@@ -1918,6 +1918,404 @@ def world(s):
     footing(s)
 
 
+# ================================================================================ the globe ==
+GC = (160.0, 97.0, 75.0)                                                 # the glass
+SHELF = 187.0                                                            # where things stand
+OAK = ("#14070a", "#2c110d", "#522412", "#83401a", "#b8682a", "#e6a04c", "#ffd490")
+
+
+def firelight(X, Y):
+    """The fire is under the shelf, out of the picture, a little to the left; the candle has its own."""
+    f = np.exp(-(np.hypot((X - 135) / 190, (Y - 262) / 120)) ** 2)
+    c = np.exp(-(np.hypot(X - 48, Y - 108) / 62) ** 1.6)
+    return np.clip(f, 0, 1).astype(np.float32), c.astype(np.float32)
+
+
+def wall(s):
+    w = s.all
+    X, Y = s.grid(w)
+    f, c = firelight(X, Y)
+    H = 37.0
+    v = (Y + 9 + 2.0 * (noise(X, Y * 0, (90, 1), 3) - 0.5)) / H
+    i = np.floor(v)
+    u = (v - i) * 2 - 1                                                  # -1..1 over a log
+    g = F.grain(X + i * 131, Y, 5, 1.6)
+    body = np.sqrt(np.clip(1 - u * u, 0, 1))
+    t = 0.10 + 0.30 * body * (0.75 + 0.55 * np.clip(u, -0.2, 1)) + 0.13 * (g - 0.5) * body + 0.07 * (hash2(i, 1) - 0.5)
+    crack = np.abs((Y + 9) - (i * H + H * (0.42 + 0.1 * hash2(i, 5)) + 5 * (noise(X, X * 0, (46, 1), 9 + 0) - 0.5) + (X - 160) * 0.012)) < 0.45
+    t = t - 0.10 * crack * (noise(X, i * 9, (70, 1), 8) > 0.45)
+    t = t * (0.42 + 0.95 * f + 0.85 * c)
+    s.paint(w, ramp(OAK, steps(np.clip(t * 1.25, 0, 1), 16, 0.6)))
+    ch = smooth(0.90, 0.97, np.abs(u))                                   # moss and clay between
+    s.paint(w, ramp(["#0c0508", "#2a160f", "#5c3a22", "#a87444"], (0.12 + 0.75 * f + 0.7 * c) * (0.6 + 0.5 * noise(X, Y, (5, 3), 4)) * smooth(1.0, 0.95, np.abs(u))), ch)
+    s.shade(w, 0.62 * smooth(0.55, 1.25, np.hypot((X - 150) / 185, (Y - 130) / 135)), (0.05, 0.012, 0.02))
+
+
+def shelf(s):
+    w = s.win(0, SHELF - 10, 320, 240)
+    X, Y = s.grid(w)
+    f, c = firelight(X, Y)
+    g = F.grain(X, (Y - SHELF) * 2.4, 11, 1.3)
+    top = smooth(SHELF - 9, SHELF + 4, Y)
+    t = 0.20 + 0.26 * top + 0.17 * (g - 0.5) + 0.30 * f + 0.30 * np.exp(-(np.hypot((X - 48) / 60, (Y - SHELF) / 16)) ** 2)
+    s.paint(w, ramp(OAK, steps(t, 16, 0.6)), aa(SHELF - 8 - Y))
+    edge = SHELF + 7 + 1.6 * (noise(X, X * 0, (26, 1), 5) - 0.5) + 0.8 * (noise(X, X * 0, (7, 1), 6) - 0.5)
+    d = Y - edge
+    g = F.grain(X, Y, 21, 1.5)
+    adze = noise(X, Y, (19, 11), 31)
+    t = 0.30 + 0.20 * (g - 0.5) + 0.16 * (adze - 0.5) + 0.62 * f * smooth(2, 40, d) + 0.42 * np.exp(-np.maximum(d, 0) / 1.8)
+    s.paint(w, ramp(OAK, steps(t, 16, 0.6)), aa(-d))
+    s.paint(w, rgb8("#1c0a08"), aa(np.abs(d + 0.9) - 0.4) * 0.5)
+
+
+def stand(s):
+    """The globe's foot: turned walnut, a brass band with stars."""
+    cx = GC[0]
+    w = s.win(cx - 74, SHELF - 36, cx + 74, SHELF + 12)
+    X, Y = s.grid(w)
+    s.shade(w, 0.66 * aa(ellipse(X, Y, (cx + 7, SHELF + 2.5), 66, 6.5), 9), (0.05, 0.01, 0.02))
+    prof = [(SHELF - 28, 47), (SHELF - 24, 50), (SHELF - 20, 47), (SHELF - 17, 49), (SHELF - 9, 53), (SHELF - 6, 58), (SHELF - 2, 60), (SHELF + 2.4, 58)]
+    half = np.interp(Y, [q[0] for q in prof], [q[1] for q in prof])
+    bend = 3.6 * (1 - ((X - cx) / 60) ** 2)                              # we look a little down on it
+    yy = Y - bend
+    half = np.interp(yy, [q[0] for q in prof], [q[1] for q in prof])
+    d = np.maximum(np.abs(X - cx) - half, np.maximum(SHELF - 28 - yy, yy - SHELF - 1.0))
+    u = (X - cx) / half
+    s.paint(w, rgb8("#0e0508"), aa(d - 0.9))
+    lit = 0.30 + 0.34 * np.exp(-((u + 0.45) / 0.34) ** 2) + 0.12 * np.exp(-((u - 0.72) / 0.12) ** 2) - 0.22 * smooth(0.5, 1.0, np.abs(u))
+    ridge = 0.16 * np.sin((yy - SHELF) * 0.95) + 0.08 * (F.grain(X, Y, 3, 0.8) - 0.5)
+    s.paint(w, ramp(["#1c0808", "#4a1c10", "#84381a", "#c46e34", "#ffbe74"], steps(np.clip(lit + ridge + 0.14 * smooth(SHELF - 12, SHELF, yy), 0, 1), 11, 0.5)), aa(d))
+    b = np.maximum(np.abs(yy - (SHELF - 13)) - 4.1, d)
+    t = 0.34 + 0.66 * np.exp(-((u + 0.45) / 0.22) ** 2) + 0.35 * np.exp(-((u - 0.62) / 0.10) ** 2) - 0.25 * smooth(0.6, 1, np.abs(u)) + 0.18 * (SHELF - 13 - yy) / 4
+    s.paint(w, rgb8("#1c0a06"), aa(b - 0.7))
+    s.paint(w, ramp(["#3a1c08", "#8a5414", "#d49a30", "#ffd868", "#fffbd8"], steps(np.clip(t, 0, 1), 9, 0.5)), aa(b))
+    for k in range(-4, 5):
+        a = k * 0.33
+        x = cx + 50.5 * math.sin(a)
+        z = math.cos(a)
+        y = SHELF - 13 + 3.6 * (1 - ((x - cx) / 60) ** 2)
+        pts = [(x + 2.9 * (1.0 if i % 2 == 0 else 0.42) * math.cos(math.radians(-90 + 36 * i)) * max(0.25, z), y + 2.9 * (1.0 if i % 2 == 0 else 0.42) * math.sin(math.radians(-90 + 36 * i))) for i in range(10)]
+        s.paint(w, rgb8("#5a2c0a"), aa(poly(X, Y, pts), 0.8) * 0.85)
+
+
+def inside(s):
+    """The little world: this cabin, its firs, its night."""
+    cx, cy, R = GC
+    w = s.win(cx - R, cy - R, cx + R, cy + R)
+    X, Y = s.grid(w)
+    keep = s.rgb[w].copy()
+    r = np.hypot(X - cx, Y - cy) / R
+    c = ramp(["#0a1038", "#142058", "#26408a", "#4a6cb8", "#86a4de"], np.clip((Y - cy + R) / (1.45 * R), 0, 1) ** 1.2)
+    c = lerp(c, rgb8("#9cb8ea"), 0.5 * np.exp(-(np.hypot(X - 178, (Y - 62)) / 24) ** 2))
+    s.paint(w, c)
+    d = circle(X, Y, (180, 59), 9.5)
+    s.paint(w, ramp(["#c8d0e4", "#f4ecd4", "#fffbe8"], 0.9 - 0.5 * noise(X, Y, 5, 3)), aa(d))
+    rng = np.random.default_rng(8)
+    for _ in range(26):
+        x, y = rng.uniform(cx - 60, cx + 60), rng.uniform(cy - 66, cy - 18)
+        if math.hypot(x - 180, y - 59) > 16:
+            q = s.win(math.floor(x), math.floor(y / 1.2) * 1.2 + 0.1, math.floor(x) + 0.9, math.floor(y / 1.2) * 1.2 + 1.1)
+            s.glow(q, np.full(s.grid(q)[0].shape, rng.uniform(0.3, 0.9), np.float32), rgb8("#f0f4ff"))
+    hill = lambda x: cy + 17 + 4 * math.sin(x / 13.0)  # noqa: E731
+    forest(s, cx - 72, cx + 72, hill, 20, 6.0, 41, dim=0.42, haze="#3c5296", snow=0.7)
+
+    def bank(crest, tone, seed):
+        cyy = np.interp(X[0], [q[0] for q in crest], [q[1] for q in crest])[None]
+        d = Y - cyy
+        k = 0.85 * np.exp(-(np.hypot((X - 150) / 34, (Y - cy - 41) / 12)) ** 2)
+        t = tone - 0.16 * np.clip(d / 30, 0, 1) + 0.26 * (fbm(X + d, Y, (34, 8), seed, 2) - 0.5) + 0.32 * np.exp(-np.maximum(d, 0) / 1.6)
+        s.paint(w, lamplight(ramp(SNOW, steps(t, 11, 0.5)), k), aa(-d))
+    bank(curve([(84, cy + 26), (110, cy + 21), (140, cy + 24), (180, cy + 20), (212, cy + 24), (240, cy + 27)], 6), 0.62, 5)
+    pine(s, 108, cy + 40, 50, 14, 71)
+    pine(s, 214, cy + 38, 44, 12, 72)
+    s.smoke = []
+    cabin(s, 124, cy + 42, 40, 36, 21, 22, seed=9, sp=3.5, windows=((0.25, 0.36, 8, 8.5), (0.5, 1.18, 6, 6)), door=(0.68, 9.5, 15), side=(0.30, 0.74), chimney=0.55, thick=6.0, ov=4.0)
+    bank(curve([(84, cy + 46), (110, cy + 45), (140, cy + 48), (170, cy + 47), (205, cy + 42), (240, cy + 44)], 6), 0.66, 6)
+    pine(s, 196, cy + 57, 40, 13, 73)
+    pine(s, 121, cy + 60, 30, 10, 74)
+    # the edge of a ball of water: what is behind it bends, and darkens
+    v = s.rgb[w]
+    e = smooth(0.70, 1.0, r)[..., None]
+    v[:] = v * (1 - 0.62 * e) + np.array([0.02, 0.03, 0.10]) * 0.62 * e
+    v[:] = np.where((r < 1.0)[..., None], v, keep)
+
+
+def glassy(s):
+    """What makes it glass: the fire along its foot at the left, the window high up, the thin bright rim."""
+    cx, cy, R = GC
+    w = s.win(cx - R - 3, cy - R - 3, cx + R + 3, cy + R + 3)
+    X, Y = s.grid(w)
+    x, y = (X - cx) / R, (Y - cy) / R
+    r = np.hypot(x, y)
+    a = np.degrees(np.arctan2(y, x))                                     # 0 right, 90 down
+    on = aa((r - 1.0) * R, 1.0)
+    arc = lambda c, h: np.exp(-(((a - c + 180) % 360 - 180) / h) ** 2)  # noqa: E731
+    s.glow(w, on * 0.62 * smooth(0.80, 0.97, r) * arc(128, 42), rgb8("#ff8a2c"))
+    s.glow(w, on * 0.40 * smooth(0.86, 0.985, r) * arc(40, 38), rgb8("#ff9a40"))
+    s.glow(w, on * 0.42 * smooth(0.84, 0.99, r) * arc(-70, 70), rgb8("#a8c4ff"))
+    s.paint(w, rgb8("#fff0d0"), on * 0.75 * np.exp(-((r - 0.955) / 0.010) ** 2) * arc(150, 26))
+    # the window, bent over the shoulder: four panes
+    u, q = (a + 137) / 21.0, (r - 0.76) / 0.135
+    pane = (np.abs(u) < 1) & (np.abs(q) < 1) & (np.abs(u) > 0.10) & (np.abs(q) > 0.12)
+    s.paint(w, rgb8("#e8f2ff"), F.steps(np.clip(0.52 - 0.22 * q, 0, 1), 5, 0.5) * pane * 0.62)
+    s.glow(w, np.exp(-(np.hypot(x - 0.52, y + 0.66) / 0.05) ** 2) * 0.9, rgb8("#ffffff"))
+    s.paint(w, rgb8("#0a0610"), aa(np.abs((r - 1.0) * R - 0.4) - 0.5) * 0.85)
+
+
+def needles(s, pts, seed, wide=8.0, dens=5.0, light=(0.2, -1.0)):
+    """A garland of cut fir along a line: needles in three depths, the near ones where the light is."""
+    q = curve(pts, 10)
+    rng = np.random.default_rng(seed)
+    x0, x1 = min(p[0] for p in q) - wide - 8, max(p[0] for p in q) + wide + 8
+    y0, y1 = min(p[1] for p in q) - wide - 8, max(p[1] for p in q) + wide + 9
+    w = s.win(x0, y0, x1, y1)
+    X, Y = s.grid(w)
+    ln = sum(math.dist(a, b) for a, b in zip(q, q[1:]))
+
+    def draw(d, P):
+        for depth, cols, n in ((0, ("#04100c", "#0a2018"), 1.0), (1, ("#0c2c20", "#18503a"), 1.2), (2, ("#1e6444", "#3f9a5c", "#a8c860"), 0.9)):
+            for _ in range(int(ln * dens * n)):
+                i = rng.integers(0, len(q) - 1)
+                f = rng.uniform()
+                a, b = q[i], q[i + 1]
+                x, y = a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f
+                ang = math.atan2(b[1] - a[1], b[0] - a[0]) + rng.choice([-1, 1]) * rng.uniform(0.35, 1.25)
+                k = wide * rng.uniform(0.55, 1.1) * (1.12 - 0.16 * depth)
+                r0 = rng.uniform(0, 0.35) * k
+                p0, p1 = (x + r0 * math.cos(ang), y + r0 * math.sin(ang)), (x + k * math.cos(ang), y + k * math.sin(ang) + 1.2)
+                lit = 0.35 + 0.35 * math.sin(ang) * (1 if y > SHELF else -0.3) + 0.25 * math.exp(-abs(x - 110) / 90) + rng.uniform(-0.2, 0.2)
+                c = ramp(cols, np.float32(min(1, max(0, lit))))
+                d.line([P(*p0), P(*p1)], fill=tuple(int(v * 255) for v in c) + (255,), width=5)
+    c, al = F.pil(X.shape, w[1].start / 2, w[0].start / 2 * 1.2, draw)
+    s.shade(w, 0.5 * np.roll(np.roll(al, 5, 0), 4, 1), (0.05, 0.01, 0.02))
+    s.paint(w, c, al)
+
+
+def bauble(s, x, y, r, col):
+    w = s.win(x - r - 2, y - r - 5, x + r + 2, y + r + 2)
+    X, Y = s.grid(w)
+    P = [(box(X, Y, x - 1.4, y - r - 2.2, x + 1.4, y - r + 0.6, 0.4), ("#6a3a08", "#f0b840"), dict(r=1.2))]
+    d = circle(X, Y, (x, y), r)
+    t = np.clip(0.86 - np.hypot(X - x + r * 0.3, Y - y - r * 0.25) / (r * 1.55), 0, 1) + 0.55 * np.exp(-(np.hypot(X - x + r * 0.35, Y - y + r * 0.45) / (r * 0.22)) ** 2)
+    P.append((d, ramp(col, np.clip(t, 0, 1))))
+    s.paint(w, *figure(P, X, Y, outline=0.8, line_=(0.08, 0.02, 0.03)))
+
+
+def cone(s, x, y, k, turn):
+    w = s.win(x - 9 * k, y - 11 * k, x + 9 * k, y + 11 * k)
+    X, Y = s.grid(w)
+    A, B = turned(X, Y, (x, y), turn)
+    d = ellipse(A, B, (x, y), 5.2 * k, 7.8 * k)
+    v = (B - y) / (2.5 * k)
+    row = np.floor(v)
+    u = (A - x) / (3.2 * k) + 0.5 * (row % 2)
+    fr, fu = v - row, u - np.round(u)
+    t = 0.18 + 0.75 * smooth(0.95, 0.35, np.hypot(fu * 1.7, 1 - fr)) - 0.03 * (A - x)
+    s.paint(w, *figure([(d, ramp(["#1c0c0a", "#4c2814", "#8c5426", "#d09850"], t))], X, Y, outline=0.8))
+
+
+def bow(s, x, y, k=1.0):
+    w = s.win(x - 24 * k, y - 14 * k, x + 24 * k, y + 28 * k)
+    X, Y = s.grid(w)
+    RED = ("#3c0610", "#8a101c", "#c8242a", "#f2563c", "#ffa878")
+    P = []
+    for sg in (-1, 1):
+        P.append((poly(X, Y, curve([(x + sg * 1 * k, y), (x + sg * 6 * k, y + 9 * k), (x + sg * 9 * k, y + 22 * k), (x + sg * 14 * k, y + 19 * k), (x + sg * 11 * k, y + 8 * k), (x + sg * 4 * k, y - 1 * k)], 5, True)), RED, dict(r=5 * k, light=(-0.5, 0.8), bias=-0.08)))
+        lp = poly(X, Y, curve([(x, y), (x + sg * 8 * k, y - 8 * k), (x + sg * 17 * k, y - 8.5 * k), (x + sg * 18.5 * k, y - 1 * k), (x + sg * 13 * k, y + 5.5 * k), (x + sg * 6 * k, y + 4 * k)], 6, True))
+        P.append((lp, RED, dict(r=6 * k, light=(-0.4, 0.9))))
+        P.append((ellipse(X, Y, (x + sg * 11.5 * k, y - 1.4 * k), 4.4 * k, 2.6 * k, sg * -8), ("#2c0410", "#6a0c18"), dict(r=2, outline=0)))
+    P.append((ellipse(X, Y, (x, y), 3.8 * k, 4.4 * k), RED, dict(r=4 * k, light=(-0.4, 0.9), bias=0.05)))
+    s.paint(w, *figure(P, X, Y, outline=0.85, line_=(0.10, 0.01, 0.03)))
+
+
+def candle(s, x=48.0):
+    """Beeswax in a brass stick, and its light on everything near."""
+    w = s.win(x - 26, 100, x + 26, SHELF + 8)
+    X, Y = s.grid(w)
+    s.shade(w, 0.5 * aa(ellipse(X, Y, (x + 6, SHELF + 1.5), 21, 3.6), 5), (0.05, 0.01, 0.02))
+    BR = ("#3a1c08", "#8a5414", "#d49a30", "#ffd868", "#fffbd8")
+    lathe = lambda half: 0.34 + 0.62 * np.exp(-(((X - x) / half + 0.38) / 0.24) ** 2) + 0.28 * np.exp(-(((X - x) / half - 0.62) / 0.14) ** 2)  # noqa: E731
+    P = []
+    prof = [(SHELF - 25, 6.5), (SHELF - 22, 7.5), (SHELF - 20, 4.0), (SHELF - 14, 3.0), (SHELF - 11, 5.4), (SHELF - 8, 3.4), (SHELF - 5, 9), (SHELF - 2, 16), (SHELF + 1.5, 17)]
+    half = np.interp(Y, [q[0] for q in prof], [q[1] for q in prof])
+    d = np.maximum(np.abs(X - x) - half, np.maximum(SHELF - 25 - Y, Y - SHELF - 1.5 - 1.2 * (1 - ((X - x) / 17) ** 2)))
+    P.append((d, ramp(BR, steps(np.clip(lathe(half) - 0.02, 0, 1), 9, 0.5))))
+    e = np.maximum(np.abs(X - x) - 5.4 - 0.3 * np.sin(Y * 0.7), np.maximum(128 + 1.4 * np.cos((X - x) * 0.8) - Y, Y - SHELF + 23))
+    glow = smooth(168, 126, Y)
+    t = 0.35 + 0.30 * np.exp(-(((X - x) / 5.4 + 0.2) / 0.6) ** 2) + 0.45 * glow - 0.22 * smooth(0.4, 1.0, np.abs(X - x) / 5.4) * (1 - glow)
+    P.append((e, ramp(["#6a3418", "#c07c3c", "#eeb870", "#ffe6b0", "#fffbe6"], steps(np.clip(t, 0, 1), 10, 0.5))))
+    for dx, ln in ((-5.0, 15), (3.6, 24), (5.2, 9)):
+        P.append((taper(X, Y, (x + dx, 130), (x + dx, 130 + ln), 1.2, 1.9), ("#e0a45c", "#ffe2a8", "#fffbe6"), dict(r=1.8, outline=0.35, line=(0.5, 0.26, 0.10))))
+    P.append((taper(X, Y, (x, 129), (x + 0.6, 123), 0.7, 0.6), ("#180808",) * 2, dict(outline=0)))
+    s.paint(w, *figure(P, X, Y, outline=0.85, line_=(0.10, 0.03, 0.03)))
+
+
+def mug(s, x=268.0):
+    """Cocoa, for whoever is awake."""
+    w = s.win(x - 28, 126, x + 32, SHELF + 8)
+    X, Y = s.grid(w)
+    s.shade(w, 0.6 * aa(ellipse(X, Y, (x + 6, SHELF + 2), 24, 4), 6), (0.05, 0.01, 0.02))
+    RED = ("#2c0610", "#7a0e1a", "#b82024", "#e8502c", "#ffb070")
+    P = []
+    top, bot = SHELF - 31, SHELF + 2
+    ring = np.abs(ellipse(X, Y, (x + 17.5, SHELF - 15), 7.5, 9.0)) - 2.2
+    P.append((ring, RED, dict(r=2.4, light=(-0.5, 0.6))))
+    half = 16.5 - 1.2 * smooth(top, bot, Y)
+    d = np.maximum(np.abs(X - x) - half, np.maximum(top - Y, Y - bot - 2.4 * (np.sqrt(np.clip(1 - ((X - x) / 16) ** 2, 0, 1)) - 0.6)))
+    u = (X - x) / half
+    t = 0.40 + 0.42 * np.exp(-((u + 0.55) / 0.26) ** 2) + 0.12 * np.exp(-((u - 0.7) / 0.12) ** 2) - 0.24 * smooth(0.2, 1.0, u) + 0.10 * smooth(top, bot, Y)
+    c = ramp(RED, steps(np.clip(t, 0, 1), 11, 0.5))
+    P.append((d, c))
+    # a white band of knitting, with firs
+    yy = Y - 2.2 * np.sqrt(np.clip(1 - u * u, 0, 1))
+    band = np.maximum(np.abs(yy - (SHELF - 14)) - 6.0, d + 0.2)
+    P.append((band, ramp(["#6a3a34", "#b88c78", "#f0d8b8", "#fff8e8"], steps(np.clip(t * 1.15, 0, 1), 8, 0.5)), dict(outline=0)))
+    ang = np.arcsin(np.clip(u, -1, 1)) * 16
+    q = ang / 8.2
+    fx = (q - np.round(q)) * 8.2
+    tree = (np.abs(fx) < 0.55 * ((yy - (SHELF - 19)) % 3.4) + 0.12 * (yy - SHELF + 19)) & (yy > SHELF - 19) & (yy < SHELF - 10)
+    s.paint(w, *figure(P, X, Y, outline=0.9, line_=(0.10, 0.02, 0.03)))
+    s.paint(w, rgb8("#1c5c40"), tree * aa(band + 0.4) * 0.92)
+    P = []
+    P.append((ellipse(X, Y, (x, top + 0.5), 16.5, 4.4), RED[1:], dict(r=2, light=(-0.4, -0.9))))
+    P.append((ellipse(X, Y, (x, top + 0.9), 14.4, 3.3), ("#1c0a08", "#4a2414", "#8a5030"), dict(r=3, outline=0, light=(0.2, 0.9))))
+    cd = along(X, Y, [(x + 3, top + 2), (x + 9, top - 15)] + [(x + 14.4 + 5.0 * math.cos(math.radians(a)), top - 17.6 + 5.0 * math.sin(math.radians(a))) for a in range(-170, 30, 20)])
+    P.append((np.maximum(cd[0] - 1.9, 0 * X), np.where((np.floor((cd[1] + 0.9 * cd[2]) / 3.0) % 2 == 0)[..., None], ramp(["#8a101c", "#e8382c", "#ff8a68"], 0.55 - cd[2] / 4), ramp(["#c89c88", "#fff0dc", "#ffffff"], 0.55 - cd[2] / 4)), dict(outline=0.75)))
+    for dx, dy, r in ((-7.5, 0.2, 3.4), (-1.6, 1.3, 3.2), (-3.4, -1.2, 3.0), (10, 1.0, 2.6)):
+        P.append((box(X, Y, x + dx - r, top + dy - 1.6, x + dx + r, top + dy + 1.7, 1.4), ("#c8a898", "#fff0e0", "#ffffff"), dict(r=2, outline=0.5)))
+    s.paint(w, *figure(P, X, Y, outline=0.8, line_=(0.10, 0.02, 0.03)))
+
+
+def globe():
+    s = F.Scene("globe", 200, split=None, art=146, runs=109)
+    s.lit = []
+    wall(s)
+    shelf(s)
+    inside(s)
+    glassy(s)
+    stand(s)
+    candle(s)
+    mug(s)
+    needles(s, [(-6, 199), (20, 211), (52, 219), (84, 214), (112, 201)], 1)
+    needles(s, [(208, 201), (236, 214), (268, 219), (300, 211), (326, 199)], 2)
+    needles(s, [(108, 200), (132, 210), (160, 213), (188, 210), (212, 200)], 3, wide=6.5)
+    RED, GOLD, BLUE = ("#2c0410", "#8a0c1c", "#e02c2c", "#ff9a70", "#ffffff"), ("#3a1a04", "#9a5a10", "#f0b030", "#ffec98", "#ffffff"), ("#0a1238", "#20409a", "#4c80e0", "#b0d8ff", "#ffffff")
+    for x, y, r, c in ((30, 222, 6.0, GOLD), (60, 229, 6.6, RED), (90, 221, 5.2, BLUE), (134, 217, 4.6, RED), (188, 217, 4.6, GOLD), (232, 222, 5.4, BLUE), (262, 229, 6.6, GOLD), (292, 222, 6.0, RED)):
+        bauble(s, x, y, r, c)
+    cone(s, 45, 214, 0.95, 24)
+    cone(s, 277, 215, 0.95, -20)
+    cone(s, 160, 216, 0.9, 6)
+    bow(s, 110, 203, 0.95)
+    bow(s, 210, 203, 0.95)
+    # the light
+    X, Y = s.grid()
+    f, c = firelight(X, Y)
+    in_glass = smooth(GC[2] - 1, GC[2] - 12, np.hypot(X - GC[0], Y - GC[1]))
+    s.maps["fire"] = np.clip(1.1 * f + 0.5 * c, 0, 1) * (1 - 0.9 * in_glass)
+    s.relight = lambda m, g, rgb, w: rgb + g * 0.26 * s.maps["fire"][w][..., None] * np.array([1.0, 0.52, 0.14], np.float32) * (0.22 + rgb)
+    s.flicker(ms=120, most=40)
+    spark(s)
+    return s
+
+
+def spark(s):
+    cx, cy, R = GC
+    # the candle's flame
+    def flame(X, Y, k):
+        x = 48.6
+        sway = 1.3 * math.sin(TAU * k / 12) + 0.7 * math.sin(TAU * k * 3 / 12 + 1)
+        h = 15 + 1.6 * math.sin(TAU * k * 2 / 12 + 0.5) + 0.8 * math.sin(TAU * k * 5 / 12)
+        f = np.clip((125 - Y) / h, -0.4, 1.3)
+        mx = x + sway * f ** 2
+        d = np.abs(X - mx) - 3.5 * np.sqrt(np.clip(f + 0.22, 0, 1)) * np.clip(1.04 - f, 0, 1) ** 0.72
+        t = np.clip(-d / 3.0, 0, 1) * (0.35 + 0.75 * np.clip(f, 0, 1)) + 0.25 * np.clip(f, 0, 1)
+        core = ramp(["#e85a10", "#ffa424", "#ffe070", "#fffce0"], t * 1.25)
+        core = lerp(core, rgb8("#4a60c0"), 0.55 * smooth(0.16, -0.06, f))
+        halo = 0.36 * np.exp(-(np.hypot((X - mx) / 1.0, (Y - 117) / 1.35) / 12.0) ** 1.3) * (0.9 + 0.1 * math.sin(TAU * k * 5 / 12))
+        a = aa(d, 1.0) * (Y < 127.5)
+        return lerp(np.broadcast_to(rgb8("#ffa040"), X.shape + (3,)), core, a), np.maximum(a, halo)
+    s.animate("flame", s.win(26, 92, 72, 128), flame, 12, 20, 90, seq=[0, 1, 2, 3, 4, 5, 4, 5, 6, 7, 8, 7, 8, 9, 10, 11])
+
+    # the storm in the glass: flakes that go round, those outside faster
+    rng = np.random.default_rng(6)
+    N = 10
+    flakes = [[] for _ in range(N)]
+    for i in range(17):
+        a = 10 + 58 * ((i + rng.uniform(0, 1)) / 17) ** 0.75
+        b = a * rng.uniform(0.55, 0.95)
+        ox, oy, tl = rng.uniform(-6, 6), rng.uniform(-8, 10), rng.uniform(-0.5, 0.5)
+        m = max(1, round(TAU * (a + b) / 2 / (N * rng.uniform(3.6, 5.4))))
+        z = rng.uniform(0, 1)
+        for j in range(N * m):
+            q = TAU * j / (N * m)
+            u, v = a * math.cos(q), b * math.sin(q) + 3 * math.sin(3 * q + i)
+            x, y = cx + ox + u * math.cos(tl) - v * math.sin(tl), cy + oy + u * math.sin(tl) + v * math.cos(tl)
+            if math.hypot(x - cx, y - cy) < R - 5:
+                flakes[j % N].append((math.floor(x), math.floor(y / 1.2) * 1.2, 2 if z > 0.72 else 1, 0.62 + 0.38 * z))
+
+    def storm(X, Y, k):
+        a = np.zeros(X.shape, np.float32)
+        for x, y, n, b in flakes[k]:
+            w = crop(X, Y, x, y, x + n, y + 1.2 * n)
+            a[w] = np.maximum(a[w], b)
+        return np.broadcast_to(rgb8("#f4f8ff"), X.shape + (3,)), a
+    s.animate("storm", s.win(cx - R, cy - R, cx + R, cy + R), storm, N, 36, 75)
+
+    # its windows, and the garland's lamps
+    def lit(x0, y0, x1, y1, key):
+        q = [0.5 + 0.5 * hash2(k % 12, key % 4, 9) for k in range(12)]
+
+        def fn(X, Y, k):
+            v = s.rgb[s.win(x0 - 1, y0 - 1, x1 + 1, y1 + 1)]
+            on = (v[..., 0] > 0.5) & (v[..., 0] > v[..., 2] + 0.1)
+            return v * (0.66 + 0.40 * q[k]) + np.array([0.04, 0.02, 0.0]) * q[k], aa(box(X, Y, x0, y0, x1, y1), 0.5) * on
+        s.animate("windows", s.win(x0 - 1, y0 - 1, x1 + 1, y1 + 1), fn, 12, 8, 150)
+    for q in s.lit:
+        lit(*q)
+    HUE = [rgb8(h) for h in ("#ffb030", "#ff5030", "#ffd860")]
+
+    def lamp(x, y, i):
+        def fn(X, Y, k):
+            b = 0.25 + 0.75 * max(0.0, math.cos(TAU * (k / 12.0 - i / 3.0))) ** 0.7 if k < 9 or i % 2 else 1.0
+            d = np.hypot(X - x, Y - y)
+            c = lerp(HUE[i % 3], rgb8("#fffbe8"), np.clip(1.3 - d / 1.5, 0, 1) * 0.85 * b)
+            return c * (0.35 + 0.65 * b), np.maximum(aa(d - 1.7), 0.62 * b * np.exp(-(d / 4.6) ** 1.6))
+        s.animate("lamps", s.win(x - 9, y - 9, x + 9, y + 9), fn, 12, 22, 210)
+    for i, (x, y) in enumerate(((10, 208), (24, 206), (44, 224), (72, 216), (98, 212), (124, 203), (146, 207), (174, 207), (196, 203), (222, 211), (248, 215), (276, 226), (298, 206), (312, 207))):
+        lamp(x, y, i)
+
+    def steam(X, Y, k):
+        up = 150 - Y
+        f = np.clip(up / 46, 0, 1)
+        o = 0
+        for j, x in enumerate((258, 268)):
+            mx = x + 5 * f * np.sin(up / 8.5 - TAU * k / 12 + j * 2)
+            p = (up / 23.0 - k / 12.0 + j * 0.4) % 1.0
+            o = np.maximum(o, np.exp(-((X - mx) / (1.8 + 3.2 * f)) ** 2) * smooth(0, 5, up) * (1 - f) * (0.35 + 0.65 * np.sin(math.pi * p) ** 2))
+        return np.broadcast_to(rgb8("#ffe4c4"), X.shape + (3,)), 0.42 * o
+    s.animate("steam", s.win(244, 104, 284, 151), steam, 12, 10, 150)
+
+    # and he goes round it
+    n = 22
+    q = [None] + [(cx - 66 + 132 * (k + 0.5) / n, cy - 28 - 13 * math.sin(math.pi * (k + 0.5) / n), 13 * math.cos(math.pi * (k + 0.5) / n), k) for k in range(n)]
+
+    def fly(X, Y, k):
+        if q[k] is None:
+            return np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
+        x, y, tl, b = q[k]
+        out, al = team(X, Y, (x, y), 0.20, b, tl, mirror=True)
+        dst = [(x - 7 - 4.5 * i, y + 1 + tl * 0.075 * i + (1.5 if (i + k) % 2 else -1), (1 - i / 6.0) if (i + k) % 3 else 0.15) for i in range(6)]
+        o2, a2 = np.zeros_like(out), np.zeros_like(al)
+        sparkles(X, Y, o2, a2, dst)
+        out, al = over((out, al), (o2, a2 * (al < 0.2)))
+        return out, al * (np.hypot(X - cx, Y - cy) < R - 3)
+    s.clip("round", s.win(cx - R, cy - R + 12, cx + R, cy - 14), kept("round", fly, team, sleigh, reindeer, GC, n, q), n + 1, {"fly": [(k + 1, 130) for k in range(n)] + [(0, 60)]}, dither=0)
+    s.dither = 0.24
+    s.script = [("fade", "in", 1.5), ("rate", "storm", 55), ("sfx", "chime"), ("wait", 3.0), ("rate", "storm", 80), ("wait", 2.5), ("sfx", "bells"), ("playw", "round", "fly"), ("rate", "storm", 110), ("wait", 4.0), ("sfx", "bells"),
+                ("playw", "round", "fly"), ("wait", 1.5), ("rate", "storm", 150), ("wait", 6.0), ("fade", "out", 1.5)]
+    s.view("globe", 0)
+
+
 def raw(s, path, line=None, scale=3, crop=None):
     """The painting before it is given its colours: quick."""
     a = np.clip(s.down(s.rgb), 0, 1)
@@ -1974,7 +2372,19 @@ def stats(s):
 
 
 if __name__ == "__main__":
-    if "raw" in sys.argv:
+    if "globe" in sys.argv:
+        s = globe()
+        if "look" in sys.argv:
+            raw(s, TMP + "/g-raw.png", 0)
+            s.compile()
+            s.sheet(TMP + "/g.png", [dict(line=0, sec=1)], 1)
+            s.sheet(TMP + "/g2.png", [dict(crop=(70, 8, 250, 190), sec=2.3, poses=dict(round=k)) for k in (8, 14)] + [dict(crop=(0, 90, 160, 240), sec=1.2, level=1.0), dict(crop=(160, 90, 320, 240), sec=0.6, level=0)], 2, 5)
+            stats(s)
+            import json
+            json.dump(s.bake(), open(TMP + "/sleigh.json", "w"))
+        else:
+            s.save()
+    elif "raw" in sys.argv:
         s = F.Scene("sleigh", 400, split=None, art=128, runs=127)
         world(s)
         raw(s, TMP + "/raw0.png", 0)
