@@ -128,6 +128,7 @@ ffk_event:
     push si
     jns .nh
     and bl, 7Fh
+.hit:
     mov dx, [ffk_t]             ; what strikes the ball lights it (its flare, on
     mov si, dx                  ; the VGA) - one in 0.06 s
     sub si, [ffk_hitt]
@@ -147,6 +148,10 @@ ffk_event:
     pop si
 .no:
     ret
+.flip:                          ; (ffk_ev's: a strike's own event by itself)
+    push si
+    xor bl, bl
+    jmp short .hit
 .tab:                           ; the event, its play list, its code
     db FFEV_BUMPER, FFKQ_CAP
     dw .cap
