@@ -1,5 +1,29 @@
 [
  {
+  "id": "eightways",
+  "round": 2,
+  "name": "Eight Ways: chosen",
+  "tag": "He got the surfboard first, and lies on it in the middle of the table. Four arms up in the air where the ball falls down, four in the sea where it floats up.",
+  "play": [
+   [
+    "The hook",
+    "Two gravities. Everything comes back to him from both sides, and the two big fins at the surface kick either way, up into the sky or down at the reef. When the ball is below, he ducks his head under to look."
+   ],
+   [
+    "The dunk",
+    "Space smacks a floating ball under water, and where it floats decides where it goes: at the diver, down to the clam, or down to the moray and the wreck."
+   ],
+   [
+    "How you lose it",
+    "The current runs one way at a time and turns after each set of waves. It carries a floating ball across both fins to the urchins or the crab. Under water, eight bubbles run out and the ball goes flat."
+   ],
+   [
+    "The end",
+    "Six fins to win. All eight on is forty seconds at five times the score."
+   ]
+  ]
+ },
+ {
   "id": "overunder",
   "round": 2,
   "name": "Hang Eight: over and under",
@@ -20,30 +44,6 @@
    [
     "The end",
     "The surfboard floats out of the shop on the biggest wave of the day. Up he comes, a paddle on every arm, and rides it through the lot."
-   ]
-  ]
- },
- {
-  "id": "eightways",
-  "round": 2,
-  "name": "Hang Eight: eight ways",
-  "tag": "He got the surfboard first, and lies on it in the middle of the table. Four arms up in the air where the ball falls down, four in the sea where it floats up.",
-  "play": [
-   [
-    "The hook",
-    "Two gravities. Everything comes back to him from both sides, and the two big fins at the surface kick either way, up into the sky or down at the reef. When the ball is below, he ducks his head under to look."
-   ],
-   [
-    "You build the halves",
-    "Each fin found goes on an arm up there or down there and becomes a flipper, so the player chooses which half of the table to grow first."
-   ],
-   [
-    "How you lose it",
-    "At the surface the ball drifts to the rocks or the shore. Under water its breath runs out and it goes flat."
-   ],
-   [
-    "The end",
-    "The third wave of the last set lifts him, and he stands up: a paddle on every arm."
    ]
   ]
  },

@@ -3,15 +3,17 @@
 
     python3 docs/plans/floppy-flipper/surf/eightways.py [outdir]      # writes out/eightways*.{json,png}
 
-OUT THE BACK's table, cut through the sea at line W, with an octopus lying on a surfboard in the middle of it. Four of his
+OUT THE BACK's table (now laid out as play/layout.json has it: what the ball meets is read from there), cut through the sea at line W, with an octopus lying on a surfboard in the middle of it. Four of his
 arms go up into the air and four down into the sea, and every flipper is a paddle that one of them holds.
 HOW IT IS PAINTED: pixel art, straight into palette indices, by the class Art (from outtheback.py): a shape (a distance
 field), a ramp, a tone, a dark outline. ONLY WHAT IS SOLID HAS A DARK OUTLINE. Ocho's skin is not art but a RUN, "skin":
 NP places along him x (dark, flesh, light, gleam, freckle), so waves of colour go out along all eight arms from his head.
+What anybody does is a sprite: the pelican, the boy, gulls, clam, moray, diver; the plate is clean without them.
 He is laid over the finished plate last. The sprites "gone" and "nohead" are the plate WITHOUT him, moving water and all,
 so that a panel can take him, or his head, away and put him somewhere else.
 Places are (world x, world line); inside a figure they are true units from its own origin.
 """
+import json
 import math
 import os
 import sys
@@ -28,8 +30,6 @@ TAU, sin, cos = math.tau, math.sin, math.cos
 
 W = 308                                                 # the waterline
 HZ = 262                                                # the horizon
-PL, PR, PY = 98, 222, 335                              # the main fins' pivots
-BD = 9                                                  # the banner hangs this much lower than its numbers
 NAME = "eightways"
 SK, NP = 96, 7                                          # his skin: the first run there is; places along him from wave to wave
 WAVE = 96.0                                             # true units from crest to crest
@@ -347,6 +347,19 @@ def paint_clouds(P):
         cloud(P, *q, rp="cumlow")
 
 
+LH = 0.84                                                               # the lighthouse is this much of what it was drawn: the blimp lies over it
+
+
+def post(P):
+    """The pelican's post, in the sea off the cliff."""
+    P.at(0, 0)
+    P.put(taper((34, 199 * 1.2), (34, 316 * 1.2), 7.5, 8.5), "pile", lambda X, Y: 0.66 - 0.07 * (X - 34) + 0.14 * np.sin(X * 2.1 + S.noise(X * 2, Y / 7, 4, 3) * 5), 1.3, name="post")
+    P.put(ell(34, 199 * 1.2, 8, 2.8), "pile", 0.95, 1.2)
+    P.put(ell(34, 199 * 1.2, 4.6, 1.4), "pile", 0.6)
+    P.put(box(20, 230 * 1.2, 46, 235 * 1.2), "ropey", lambda X, Y: 0.9 - 0.6 * ((X * 0.6 + Y) % 3.4 < 1.0), clip="post")
+    P.at(0, 0)
+
+
 def headland(P):
     """The cliff, and on it the lighthouse: far away, so no dark outline."""
     edge = [(-4, 112), (16, 108), (40, 112), (70, 119), (91, 123), (97, 129), (91, 140), (94, 158), (84, 176), (88, 196), (78, 214), (82, 236), (72, 252), (78, 268), (-4, 268)]
@@ -373,7 +386,7 @@ def headland(P):
     P.put(poly([(3, -9), (5, -17), (9, -17), (13, -9)]), "vest", 0.3)
     P.put(box(-7, -7, -3, -3) | box(5, -6, 8, 0), "deep", 0.4)
     # the lighthouse
-    P.at(76, 121)
+    P.at(76, 121, LH)
     tw = poly([(-9, 0), (-6.4, -52), (6.4, -52), (9, 0)])
     P.put(tw, "white", 1.0, 0.9, line="farline", name="tower")
     for k in range(3):
@@ -403,204 +416,284 @@ def rope(P, pts, r=2.7):
     P.put(s, "ropey", tw, 1.1)
 
 
-def plane(P):
-    """The biplane, and its banner's frame: display 1 is the banner."""
-    P.at(0, BD)
-    P.put(cap([(238, 26 * 1.2), (252, 37 * 1.2), (262, 40 * 1.2)], 0.4) | cap([(238, 50 * 1.2), (252, 37 * 1.2)], 0.4), "ink", 0)
-    s = box(97, 8 * 1.2, 239, 68 * 1.2, 2)
-    wav = blob(*[(a, b * 1.2) for a, b in ((97, 9), (132, 7), (168, 9), (204, 7), (239, 9), (240, 38), (239, 67), (204, 69), (168, 67), (132, 69), (97, 67), (96, 38))])
-    P.put(wav, "cream", lambda X, Y: 0.86 + 0.13 * np.sin(X / 11 + 0.6), 1.2, dith=0.5, name="cloth")
-    P.put(s, "vest", 0.62, clip="cloth", mask=lambda X, Y: (np.floor((X + Y) / 7) % 2 == 0) & ((np.abs(lines(Y) - 38) > 26.4) | (np.abs(X - 168) > 66)))
-    P.put(box(102.6, 12.6 * 1.2, 233.4, 63.4 * 1.2, 1), "ink", 0)
-    P.put(cap([(238.5, 9 * 1.2), (238.5, 67 * 1.2)], 1.6), "wood", 0.7, 1.0, lit=0.3, fall=2)
-    P.at(284, 40 + BD)
-    P.put(poly([(-24, -3), (-31, -13), (-25, -13), (-15, -4)]), "vest", 0.45, 1.1, lit=0.2)                          # the tail
-    P.put(cap([(-27, -1), (-17, -1)], 1.6), "vest", 0.7, 1.0)
-    P.put(blob((-26, -3), (-8, -8), (8, -9), (18, -7), (20, 0), (17, 6), (4, 8), (-12, 4), (-26, 0)), "vest", 0.62, 1.2, lit=0.34, fall=6)
-    P.put(cap([(-22, -1), (12, 1)], 0.9), "wall", 0.95)
-    P.put(cap([(-1, 8), (-3, 14)], 0.8) | cap([(6, 8), (6, 14)], 0.8), "wall", 0.1)
-    P.put(ell(1, 15, 3.6), "ink", 0)
-    P.put(ell(1, 15, 1.4), "wall", 0.7)
-    for x in (-6, 9):
-        P.put(cap([(x, -20), (x + 2, 7)], 0.6), "wood", 0.3)
-    P.put(ell(-5, -10.5, 4.4, 4.6), "skin", 0.7, 1.0, lit=0.2)                                                      # the pilot
-    P.put(ell(-5.4, -12.6, 4.6, 3.4), "rock", 0.35, 0.8)
-    P.put(ell(-2.6, -10.6, 1.8), "eyew", 1.0, 0.7)
-    P.put(strand([(-8, -7), (-15, -9), (-21, -5), (-27, -8)], 1.7, 0.8), "hair", 1.0, 0.8)
-    P.put(box(-10, -22.5, 14, -19, 1.5), "fin", 0.75, 1.1, lit=0.25, fall=2)
-    P.put(box(-9, 4.6, 13, 7.6, 1.5), "fin", 0.6, 1.1, lit=0.25, fall=2)
-    P.put(ell(20, -1, 2.6, 5), "wall", 0.6, 1.0, lit=0.3)
-    P.at(0, 0)
+# ================================================================================= what the ball meets ==
+with open(os.path.join(HERE, "play", "layout.json")) as _f:
+    LAY = json.load(_f)
 
 
-def pier(P):
-    """Planks, piles and a boy: solid, so outlined."""
-    P.at(0, 0)
-    for x, lean in ((268, -2), (296, 1)):                                                                            # the piles
-        P.put(taper((x + lean, 160 * 1.2), (x, 338 * 1.2), 4.8, 5.4), "pile", lambda X, Y, x=x: 0.62 - 0.10 * (X - x) + 0.12 * np.sin(Y / 3 + S.noise(X * 2, Y / 6, 4, 3) * 6) - 0.35 * (lines(Y) > 286), 1.2, name="pile%d" % x)
-        P.put(box(x - 8, 292 * 1.2, x + 8, W * 1.2 + 4), "weed", lambda X, Y: 0.2 + 0.7 * S.noise(X, Y, 3, 5), clip="pile%d" % x, mask=lambda X, Y: lines(Y) > 293 + 6 * S.noise(X, Y * 0, 3, 7))
-    P.put(cap([(268, 178 * 1.2), (296, 230 * 1.2)], 1.8) | cap([(296, 178 * 1.2), (268, 230 * 1.2)], 1.8), "pile", 0.4, 1.0, name="xbr")
-    P.put(cap([(262, 238 * 1.2), (302, 238 * 1.2)], 2.6), "pile", 0.55, 1.0, lit=0.25, fall=3)
-    # the hut at the pier's end: ices
-    P.at(292, 152)
-    P.put(box(-17, -42, 24, 0), "teal", 0.62, 1.2, name="hut")
-    P.put(box(-17, -42, 24, 0), "teal", 0.30, clip="hut", mask=lambda X, Y: (X + 60) % 6 < 1)
-    P.put(box(-12, -31, 20, -14), "ink", 0, clip="hut")
-    P.put(box(-10, -29, 18, -16), "rock", 0.15, clip="hut")
-    P.put(box(-13, -15, 22, -12), "wood", 0.9, 0.8)
-    for k, (cx, rp, v) in enumerate(((-4, "pink", 0), (3, "hair", 1.0), (10, "weed", 1.0))):                              # three cones in the window
-        P.put(poly([(cx - 2.6, -20), (cx + 2.6, -20), (cx, -14)]), "rock", 0.75)
-        P.put(ell(cx, -21.6, 3.2), rp, v)
-    P.put(cap([(11, -44), (11, -72)], 0.9), "wall", 0.8, 0.9, name="flag")
-    aw = poly([(-21, -31), (-16, -44), (24, -44), (26, -31)])
-    P.put(aw, "wall", 1.0, 1.2, name="awn")
-    P.put(aw, "vest", 0.62, clip="awn", mask=lambda X, Y: ((X + 70 + (Y + 44) * -0.30 * np.sign(3 - X)) % 11 < 5.5))
-    P.put(aw, "vest", 0.2, clip="awn", mask=lambda X, Y: (Y > -33.5) & (np.floor((X + 70) / 5.5) % 2 == 0))
-    P.at(0, 0)
-    P.put(box(232, 151 * 1.2, 330, 160 * 1.2, 1), "wood", lambda X, Y: 0.70 + 0.35 * (S.hash2(np.floor(X / 11), 0 * X, 3) - 0.5) - 0.16 * ((lines(Y) - 151) / 9), 1.2, name="deck")
-    P.put(box(232, 151 * 1.2, 330, 160 * 1.2), "wood", 0.0, clip="deck", mask=lambda X, Y: (X % 11 < 1) | (lines(Y) > 158.6))
-    P.put(box(232, 151 * 1.2, 330, 152.2 * 1.2), "wood", 1.0, clip="deck")
+def chain(x, y):
+    """The solid line that starts at (x, line), as the game has it: its corners."""
+    out, segs = [(x, y)], [(tuple(w["a"]), tuple(w["b"])) for w in LAY["walls"]]
+    while True:
+        nx = next((s for s in segs if s[0] == out[-1]), None)
+        if not nx:
+            return out
+        segs.remove(nx)
+        out.append(nx[1])
 
 
-BOY = (243, 152, 1.2)
+def circle(cid, n=None):
+    return next((c["x"], c["y"], c["r"]) for c in LAY["circles"] if c["id"] == cid and c.get("n") == n)
 
 
-def boy(A, mood="wait"):
-    """He is fishing, and he has seen nothing. One foot has a sticking plaster on it; the other had better have a fin."""
-    A.at(*BOY)
-    A.put(taper((3, -3), (2, 14), 3.9, 2.6), "skin", 0.45, 1.1, lit=0.25, fall=3)
-    A.put(blob((-4, 16), (1, 12), (5, 14), (4, 18), (-3, 19)), "skin", 0.62, 1.0, lit=0.2, fall=3)
-    A.put(cap([(0, 14), (2.4, 16.4)], 0.8), "wall", 1.0)
-    A.put(strand([(3, -3), (-4, 1), (-9, 9)], 4.2, 2.8), "skin", 0.68, 1.1, lit=0.25, fall=3)
-    A.put(blob((-16, 9), (-10, 7), (-6, 9), (-8, 13), (-15, 14)), "skin", 0.85, 1.0, lit=0.2, fall=3)
-    A.put(blob((-6, -7), (8, -8), (10, 1), (-1, 3), (-7, 1)), "navy", 0.9, 1.1, lit=0.2, fall=4)
-    A.put(blob((-4, -22), (6, -22), (9, -8), (-4, -6)), "fin", 0.78, 1.1, lit=0.3, name="tee")
-    A.put(box(-8, -17, 12, -14.5) | box(-8, -11.6, 12, -9.6), "wall", 1.0, clip="tee")
-    A.put(ell(3.6, -27.4, 1.9, 2.3), "skin", 0.4, 0.8)
-    A.put(ell(-0.8, -28, 6.8, 6.6), "skin", 0.74, 1.1, lit=0.25, fall=5, name="boyface")
-    A.put(ell(-4.6, -25, 2.0, 1.4), "vest", 1.0, clip="boyface")
-    A.put(taper((-6.6, -27.4), (-8.6, -26.4), 1.5, 1.2), "skin", 0.80, 0.7)
-    if mood == "wait":
-        A.put(ell(-3.9, -29, 1.7, 2.1), "eyew", 1.0)
-        A.dot(-4.9, -28.6, "ink", 0)
-        A.put(cap([(-5.6, -23.4), (-3, -23.0)], 0.5), "skin", 0.0)
-    else:                                                                  # and now he has
-        A.put(ell(-3.4, -29, 2.5, 3.0), "eyew", 1.0, 0.7)
-        A.dot(-4.0, -26.6, "ink", 0)
-        A.put(ell(-4.0, -23.2, 1.5, 1.9), "vest", 0.0)
-    A.put(blob((-14, -31), (-6, -33.4), (-5, -40), (3, -41), (6.4, -33.4), (13, -30), (0, -29.4)), "hair", 0.8, 1.1, lit=0.3, fall=3, name="hat")
-    A.put(cap([(-6, -33.6), (6, -33.6)], 1.0), "vest", 0.5, clip="hat")
-    A.put(cap([(-4, -11), (-36, -33)], 0.8), "wood", 0.85, 0.8)
-    A.put(cap([(1, -18), (4, -12.6), (-5, -11.4)], 2.2), "skin", 0.6, 1.0)
-    A.put(cap([(1, -19), (3, -15)], 3.0), "fin", 0.66, 0.9)
-    A.at(0, 0)
-    x = BOY[0] - 36 * BOY[2]
-    A.put(cap([(x, 119 * 1.2), (x, 134 * 1.2)], 0.28), "wall", 1.0)                                               # his line
-    A.put(ell(x, 135 * 1.2, 3.4, 4.2), "vest", 0.7, 1.0, lit=0.3, fall=3)
-    A.put(ell(x, 137.4 * 1.2, 3.4, 2.0) & box(x - 9, 136 * 1.2, x + 11, 143 * 1.2), "wall", 1.0)
-    A.put(cap(curve([(x, 139 * 1.2), (x + 0.4, 147 * 1.2), (x - 2.6, 150 * 1.2), (x - 5.6, 147 * 1.2)], 5, False), 0.9), "wall", 0.7, 0.8)
-
-
-def pelican(P):
-    """On his post, of which he has a poor opinion."""
-    P.at(0, 0)
-    P.put(taper((33, 196 * 1.2), (33, 316 * 1.2), 7.5, 8.5), "pile", lambda X, Y: 0.66 - 0.07 * (X - 33) + 0.14 * np.sin(X * 2.1 + S.noise(X * 2, Y / 7, 4, 3) * 5), 1.3, name="post")
-    P.put(ell(33, 196 * 1.2, 8, 2.8), "pile", 0.95, 1.2)
-    P.put(ell(33, 196 * 1.2, 4.6, 1.4), "pile", 0.6)
-    P.put(box(20, 214 * 1.2, 46, 219 * 1.2), "ropey", lambda X, Y: 0.9 - 0.6 * ((X * 0.6 + Y) % 3.4 < 1.0), clip="post")
-    P.at(34, 194)
-    for x in (-6, 5):                                                                                               # orange feet, webbed: fins, more or less
-        P.put(poly([(x - 1, -4), (x + 1.5, -4), (x + 8, 3), (x - 5, 3)]), "fin", 0.45, 1.1, lit=0.2)
-    P.put(blob((-26, 2), (-18, -14), (-6, -10), (-10, -2)), "white", 0.6, 1.2)                                        # tail
-    P.put(blob((-19, -10), (-17, -30), (-4, -40), (10, -38), (16, -24), (12, -7), (0, -2), (-12, -3)), "white", 0.97, 1.3, lit=0.14, fall=9, name="body")
-    P.put(blob((0, 0), (14, -6), (18, -24), (12, -20), (4, -9)), "white", 0.6, clip="body")
-    P.put(blob((-20, -9), (-19, -28), (-8, -36), (3, -30), (5, -18), (-6, -8), (-20, 0)), "white", 0.72, 1.1, lit=0.2, fall=6, name="wing")
-    for k in range(4):
-        P.put(strand([(-4 + 2.4 * k, -30 + 3.6 * k), (-9 + 1.4 * k, -18 + 2 * k), (-19, -8 + 2.2 * k)], 1.0, 0.8), "wall", 0.25 if k else 0.5, clip="wing")
-    P.put(blob((-20, -8), (-12, -13), (-6, -8), (-19, 1)), "wall", 0.0, clip="wing")
-    neck = strand([(6, -30), (15, -42), (10, -54), (15, -62)], 7.0, 5.6)
-    P.put(neck, "white", 0.95, 1.2, lit=0.18, fall=6, name="neck")
-    P.put(strand([(12, -30), (20, -43), (15, -54), (20, -60)], 2.6, 2.0), "white", 0.62, clip="neck")
-    P.put(ell(17, -48, 10, 9.6), "white", 1.0, 1.2, lit=0.18, fall=7, name="head")
-    P.put(blob((9, -55), (2, -62), (7, -61), (6, -66), (13, -57)), "hair", 0.75, 1.0)
-    P.put(ell(21, -47.4, 4.6, 3.6), "beak", 1.0, clip="head")
-    P.put(ell(19.6, -49.4, 3.2), "eyew", 1.0, 0.7)
-    P.put(ell(20.6, -48.8, 1.6), "ink", 0)
-    P.put(box(15, -54, 25, -50.4), "white", 0.66, clip="head", mask=lambda X, Y: np.hypot(X - 19.6, Y + 49.4) < 4.2)
-    P.put(cap([(16, -50.2), (23.6, -50.2)], 0.6), "ink", 0)
-    P.put(blob((24, -47), (34, -40), (52, -24), (62, -17), (50, -15), (36, -19), (26, -30), (22, -40)), "beak", lambda X, Y: 0.9 - 0.02 * (Y + 40) - 0.4 * (np.abs((X + Y) % 8 - 4) < 0.6), 1.2, lit=0.2, name="pouch")
-    P.put(blob((22, -51), (30, -47), (48, -31), (63, -18), (65, -13.6), (60, -15), (44, -26), (24, -43)), "fin", 0.72, 1.2, lit=0.3, fall=3, name="bill")
-    P.put(ell(63, -15.6, 2.6, 2.2), "vest", 0.6, clip="bill")
-    P.at(0, 0)
-
-
-def gull(A, wing, x=0, line=0):
-    """A gull seen from below and before, gliding: wing -1 (down) .. 1 (up)."""
-    A.at(x, line)
-    for s in (-1, 1):
-        t = -8 * wing
-        A.put(blob((3 * s, -3), (12 * s, -6 + t * 0.7), (20 * s, -4 + t), (31 * s, 2 + t * 1.5), (33 * s, 4 + t * 1.5), (20 * s, 4 + t * 0.9), (9 * s, 4 + t * 0.2), (3 * s, 4)), "white", 1.0 if s < 0 else 0.70, 1.2, lit=0.12, name="w")
-        A.put(blob((24 * s, -4 + t * 1.2), (36 * s, 0 + t * 1.6), (35 * s, 8 + t * 1.5), (26 * s, 4 + t * 1.2)), "wall", 0.0, clip="w")
-        A.put(blob((8 * s, 1 + t * 0.2), (22 * s, 1 + t), (25 * s, 6 + t), (8 * s, 6)), "wall", 0.5, clip="w")
-    A.put(blob((-5, 6), (0, 3), (5, 6), (4, 13), (-4, 13)), "white", 0.65, 1.1)
-    A.put(ell(0, 2, 6, 8.6), "white", 1.0, 1.2, lit=0.2, fall=5)
-    A.put(ell(0, -6, 5.0, 4.6), "white", 1.0, 1.2, lit=0.15)
-    A.put(poly([(-2.4, -5), (2.4, -5), (0, 0.6)]), "fin", 0.45, 0.8)
-    A.dot(-3, -6.6, "ink", 0)
-    A.dot(2.6, -6.6, "ink", 0)
-
-
-def perched(A, x, line, k=0):
-    """A gull who has found somewhere to stand."""
-    A.at(x, line)
-    for q in (-2, 3):
-        A.put(cap([(q, -6), (q, 0)], 0.7), "fin", 0.45, 0.6)
-        A.put(cap([(q - 3, 0), (q + 1, 0)], 0.8), "fin", 0.45, 0.6)
-    A.put(blob((-9, -17), (-3, -21), (8, -17), (19, -9), (10, -6), (-2, -5), (-9, -10)), "white", 1.0, 1.2, lit=0.15, fall=5)
-
-# ==================================================================================== under the water ==
-def wallx(y, side):
-    if side < 0:
-        a = np.interp(y, [296, 306, 330, 352, 380, 424, 470, 520, 552, 580, 606, 625, 641], [30, 43, 46, 36, 20, 11, 10, 14, 24, 46, 76, 100, 118])
-        return a + 5 * (S.noise(y * 1.2, y * 0, 13, 3) - 0.5) + 3 * (S.noise(y * 1.2, y * 0, 5, 7) - 0.5)
-    a = np.interp(y, [306, 330, 352, 380, 424, 470, 500, 530, 556, 580, 606, 625, 641], [281, 283, 294, 306, 311, 311, 306, 300, 292, 276, 250, 232, 218])
-    return a - 5 * (S.noise(y * 1.2, y * 0, 13, 13) - 0.5) - 3 * (S.noise(y * 1.2, y * 0, 5, 17) - 0.5)
+U = lambda pts: [(a, b * 1.2) for a, b in pts]                            # noqa: E731    world lines to true units
+LEFTW, RIGHTW, TVW, LEDGEW, BOATW = [(8, 306)] + chain(40, 318), chain(312, 306), chain(88, 432), chain(81, 551)[:5], chain(138, 636)
 
 
 def reef_walls(P):
-    ys = np.arange(298, 642, 2.0)
-    for side in (-1, 1):
-        xs = wallx(ys, side)
-        ed = -6 if side < 0 else 326
-        ok = ys >= (298 if side < 0 else 304)
-        sh = poly([(ed, ys[ok][0] * 1.2)] + [(float(a), b * 1.2) for a, b in zip(xs[ok], ys[ok])] + [(ed, 641 * 1.2)])
+    """The rock that holds the sea, exactly where the ball meets it."""
+    ln = lines
+    low = LEFTW[:LEFTW.index((33, 549)) + 1]
+    right = RIGHTW[RIGHTW.index((296, 362)):] if (296, 362) in RIGHTW else RIGHTW[4:]
 
-        def tone(X, Y, hi=0.0):
-            v, e, s = facets(X + 6 * np.sin(Y / 19), Y, 17, 21, 1.0, 0.8)
-            v2, e2, s2 = facets(X, Y, 6, 5)
-            return 0.52 + 0.24 * (v - 0.5) - 0.26 * s - 0.10 * s2 - 0.35 * (e < 0.10) + hi
-        mix = lambda X, Y: S.hash2(np.floor(X), np.floor(Y / 1.2), 6)                                               # noqa: E731
-        P.put(sh, "wetrock", tone, 1.4, lit=0.30, fall=5, dith=0.5)
-        P.put(sh, "reef", tone, 0, lit=0.30, fall=5, dith=0.5, mask=lambda X, Y: lines(Y) > 316 + 40 * mix(X, Y))
-        P.put(sh, "reeflow", lambda X, Y: tone(X, Y, 0.10 - 0.36 * np.clip((lines(Y) - 540) / 100, 0, 1)), 0, lit=0.28, fall=5, dith=0.5, mask=lambda X, Y: lines(Y) >= 424)
+    def tone(X, Y, hi=0.0):
+        v, e, s = facets(X + 6 * np.sin(Y / 19), Y, 17, 21, 1.0, 0.8)
+        v2, e2, s2 = facets(X, Y, 6, 5)
+        return 0.52 + 0.24 * (v - 0.5) - 0.26 * s - 0.10 * s2 - 0.35 * (e < 0.10) + hi
+    mix = lambda X, Y: S.hash2(np.floor(X), np.floor(Y / 1.2), 6)                                               # noqa: E731
+    foot = [(-6, 552), (24, 552), (40, 574), (84, 574)] + LEDGEW[1:] + [(142, 646), (-6, 646)]
+    for pts in ([(-6, 303)] + low + [(33, 562), (-6, 562)], [(326, 352)] + right + [(326, 556)], foot, [(192, 646)] + BOATW[1:3] + [(326, 604), (326, 646)]):
+        sh = poly(U(pts))
+        P.put(sh, "wetrock", tone, 1.6, lit=0.30, fall=5, dith=0.5)
+        P.put(sh, "reef", tone, 0, lit=0.30, fall=5, dith=0.5, mask=lambda X, Y: ln(Y) > 316 + 40 * mix(X, Y))
+        P.put(sh, "reeflow", lambda X, Y: tone(X, Y, 0.10 - 0.36 * np.clip((ln(Y) - 540) / 100, 0, 1)), 0, lit=0.28, fall=5, dith=0.5, mask=lambda X, Y: ln(Y) >= 424)
 
 
 def sandbank(P):
     """The shore side of the neck: a bar of sand the piles stand in, a bucket, and a crab who is waiting."""
     P.at(0, 0)
-    sh = blob(*[(a, b * 1.2) for a, b in ((332, 296), (312, 299), (294, 303), (280, 311), (270, 322), (268, 332), (276, 341), (292, 349), (306, 360), (332, 372))])
+    sh = poly(U([(332, 298)] + RIGHTW[:RIGHTW.index((296, 362)) + 1] + [(312, 372), (332, 376)]))
 
     def tone(X, Y):
         l_ = lines(Y)
         rip = 0.10 * np.sin((l_ * 1.6 + X * 0.35 + 5 * S.noise(X, Y, 17, 3)) * 0.9)
         return 0.80 + rip + 0.24 * (S.fnoise(X, Y, 9, 4) - 0.5) - 0.5 * np.clip((l_ - 316) / 34, 0, 1)
-    P.put(sh, "sand", tone, 1.4, lit=0.22, fall=6, dith=0.6, name="bank")
-    P.put(sh, "wetsand", lambda X, Y: 1.0 - 0.75 * np.clip((lines(Y) - W) / 52, 0, 1) ** 0.8 + 0.12 * (S.fnoise(X, Y, 7, 4) - 0.5) + 0.05 * np.sin((lines(Y) * 1.6 + X * 0.35) * 0.9), clip="bank", dith=0.9, lit=0.12, fall=5,
+    P.put(sh, "sand", tone, 1.6, lit=0.22, fall=6, dith=0.6, name="bank")
+    P.put(sh, "wetsand", lambda X, Y: 1.0 - 0.75 * np.clip((lines(Y) - W) / 58, 0, 1) ** 0.8 + 0.12 * (S.fnoise(X, Y, 7, 4) - 0.5) + 0.05 * np.sin((lines(Y) * 1.6 + X * 0.35) * 0.9), clip="bank", dith=0.9, lit=0.12, fall=5,
           mask=lambda X, Y: lines(Y) > W + 2)
-    P.at(312, 302)
-    P.put(poly([(-6, -13), (6, -13), (4.4, 0), (-4.4, 0)]), "fin", 0.75, 1.1, lit=0.25)
-    P.put(ell(0, -13, 6, 1.6), "fin", 0.2, 0.8)
+
+
+def pier(P):
+    """Piles, a deck and an ice-cream hut. The deck's end, its bracket and the hut's roof are where the ball meets them."""
     P.at(0, 0)
+    for nm, x, lean, r in (("pileL", 276, -1, 4.6), ("pileR", 302, 1, 4.8)):
+        P.put(taper((x + lean, 170 * 1.2), (x, 314 * 1.2), r, r + 0.5), "pile", lambda X, Y, x=x: 0.62 - 0.10 * (X - x) + 0.12 * np.sin(Y / 3 + S.noise(X * 2, Y / 6, 4, 3) * 6) - 0.35 * (lines(Y) > 286), 1.2, name=nm)
+        P.put(box(x - 8, 288 * 1.2, x + 8, 316 * 1.2), "weed", lambda X, Y: 0.2 + 0.7 * S.noise(X, Y, 3, 5), clip=nm, mask=lambda X, Y: lines(Y) > 291 + 6 * S.noise(X, Y * 0, 3, 7))
+    P.put(cap(U([(276, 214), (302, 256)]), 1.7) | cap(U([(302, 214), (276, 256)]), 1.7), "pile", 0.4, 1.0, name="xbr")
+    P.put(cap(U([(270, 266), (308, 266)]), 2.4), "pile", 0.55, 1.0, lit=0.25, fall=3)
+    # the hut: ices
+    P.at(294, 160)
+    P.put(cap([(9, -54), (9, -80)], 0.9), "wall", 0.8, 0.9, name="flag")
+    P.put(box(-23, -44, 28, 0), "teal", lambda X, Y: 0.66 - 0.010 * (X + 23), 1.2, name="hut")
+    P.put(box(-23, -44, 28, 0), "teal", 0.24, clip="hut", mask=lambda X, Y: (X + 60) % 6 < 1)
+    P.put(box(-23, -44, 28, -33), "teal", 0.1, clip="hut")                                                       # in the shade of its awning
+    P.put(box(-16, -31, 20, -12), "ink", 0, clip="hut")
+    P.put(box(-14.6, -29.6, 18.6, -13), "wood", 0.0, clip="hut")
+    P.put(box(-14.6, -29.6, 18.6, -26), "ink", 0, clip="hut")
+    for k, (cx, rp, v) in enumerate(((-9, "pink", 0), (-1, "hair", 1.0), (7, "weed", 1.0), (14, "white", 1.0))):          # four cones in the window
+        P.put(poly([(cx - 2.8, -20), (cx + 2.8, -20), (cx, -13)]), "rock", 0.75)
+        P.put(ell(cx, -21.6, 3.3), rp, v, lit=0.0)
+        P.dot(cx - 1.2, -23, "wall", 4)
+    P.put(box(-18, -13, 22, -9.6, 1), "wood", 0.9, 1.0, lit=0.2)
+    P.at(0, 0)
+    top = chain(312, 110)                                                   # its awning, down to the boy's hat
+    aw = poly(U([(326, 109)] + top + [(259, 130), (279, 124), (326, 122)]))
+    P.put(aw, "wall", lambda X, Y: 1.0 - 0.10 * (X > 296), 1.3, name="awn")
+    P.put(aw, "vest", lambda X, Y: 0.66 - 0.16 * (X > 300), clip="awn", mask=lambda X, Y: ((X * 0.92 + 3 - 0.10 * lines(Y)) % 12) < 6)
+    P.put(aw, "ink", 0, clip="awn", mask=lambda X, Y: lines(Y) > np.interp(X, [259, 279, 326], [129.4, 123.4, 121.4]))
+    for x in range(262, 324, 6):                                            # its scalloped edge
+        y = float(np.interp(x, [259, 279, 326], [129.6, 123.6, 121.6])) * 1.2
+        P.put(ell(x + 3, y, 3.3, 3.4) & box(x - 1, y - 0.4, x + 7, y + 6), "vest" if ((x + 3) * 0.92 + 3 - 0.1 * y / 1.2) % 12 < 6 else "wall", 0.60 if ((x + 3) * 0.92 + 3 - 0.1 * y / 1.2) % 12 < 6 else 0.9, 0.9)
+    end, corner = chain(248, 157)[0], chain(248, 157)[1]                     # the deck: planks, a beam, a bracket at its end
+    P.put(poly(U([(corner[0] - 1, 168), (326, 168), (326, corner[1] + 0.8), (corner[0], corner[1] + 0.8), end, (end[0] + 6, 158)])), "wood", lambda X, Y: 0.40 - 0.02 * (lines(Y) - 168) + 0.10 * np.sin(Y / 1.7 + 2 * S.noise(X, Y, 30, 3)), 1.3, name="deck")
+    P.put(poly(U([(end[0] - 1, 158), (326, 158), (326, 167), (end[0] + 4, 167)])), "wood", lambda X, Y: 0.74 + 0.35 * (S.hash2(np.floor(X / 11), 0 * X, 3) - 0.5) - 0.02 * (lines(Y) - 158), 1.2, name="plank")
+    P.put(poly(U([(end[0] - 1, 158), (326, 158), (326, 167), (end[0] + 4, 167)])), "wood", 0.0, clip="plank", mask=lambda X, Y: (X % 11 < 1) | (lines(Y) > 165.6))
+    P.put(box(240, 158 * 1.2, 330, 159.3 * 1.2), "wood", 1.0, clip="plank")
+    for x in range(252, 320, 11):
+        P.dot(x + 5, 163 * 1.2, "wood", 0)
+    P.put(cap(U([(end[0] + 6, 168.6), (corner[0] + 3, 178.6)]), 1.2), "wood", 0.72, clip="deck")
+    P.put(cap(U([(corner[0] + 1, 179), (326, 179)]), 0.8), "wood", 0.0, clip="deck")
+    P.text(272, 172, "PIER 3", "ink", 0)
+    P.text(272, 171, "PIER 3", "wood", 3)
+    for x in (267, 300):
+        P.dot(x, 173.4 * 1.2, "ink", 0)
+        P.dot(x, 172.4 * 1.2, "wood", 3)
+
+
+def telly(P):
+    """Display 2's cabinet: a set off a boat, hung on two lines, with a boat's keel under it that carries the six shapes."""
+    P.at(0, 0)
+    for a, b in (((101, 426), (112, 322)), ((221, 426), (208, 322))):                                             # thin, and far behind the play: no outline
+        P.put(cap(U([a, b]), 0.55), "sea", lambda X, Y: 0.86 - 0.2 * (np.floor(Y / 2.4) % 2), 0)
+    for a, b in (((152, 424), (138, 409)), ((160, 424), (181, 410))):                                              # its aerial
+        P.put(cap(U([a, b]), 0.55), "wall", 0.6, 0)
+        P.put(ell(b[0], b[1] * 1.2, 1.6), "wall", 0.9, 0)
+    out = [(a, b) for a, b in TVW[:-1]]
+    sh = poly(U(out))
+    sh = Sh((sh.box[0] - 2, sh.box[1] - 2, sh.box[2] + 2, sh.box[3] + 2), lambda X, Y, f=sh.f: f(X, Y) - 1.0)
+
+    def grain(X, Y):
+        return 0.56 + 0.20 * np.sin((Y + 3 * np.sin(X / 23) + 4 * S.noise(X / 6, Y, 5, 9)) / 1.9)
+    P.put(sh, "tele", grain, 1.4, lit=0.35, fall=4, name="set")
+    P.put(sh, "tele", lambda X, Y: 0.40 + 0.24 * np.sin((Y + 5 * S.noise(X / 7, Y, 5, 2)) / 1.4) - 0.012 * (Y - 498 * 1.2), clip="set", mask=lambda X, Y: lines(Y) > 497.4, lit=0.2, fall=4)            # the keel: another wood
+    P.put(cap(U([(84, 497), (238, 497)]), 0.8), "ink", 0, clip="set")
+    P.put(cap(U([(84, 498.4), (238, 498.4)]), 0.6), "tele", 1.0, clip="set")
+    P.put(box(90, 428.6 * 1.2, 230, 483 * 1.2, 6), "ink", 0, clip="set")
+    P.put(box(91.4, 429.6 * 1.2, 228.6, 482 * 1.2, 5) - box(94.6, 431.4 * 1.2, 225.4, 480.6 * 1.2, 2), "wall", 0.45, clip="set", lit=0.35, fall=1.5)
+    for x, a in ((104, (2.4, -3.6)), (217, (-3.4, -2.4))):                   # a knob to each side, under the glass
+        P.at(x, 490.4)
+        P.put(ell(0, 0, 5.0), "wall", 0.42, 1.0, lit=0.5, fall=4)
+        P.put(cap([(0, 0), a], 0.8), "ink", 0)
+    P.at(0, 0)
+    P.put(box(114, 486.4 * 1.2, 207, 494.6 * 1.2), "ink", 0, clip="set", mask=lambda X, Y: np.floor(X) % 3 == 0)      # the loudspeaker
+    for x0, n, sd in ((97, 7, 2), (196, 5, 5), (214, 4, 8)):                 # weed on its lid: low, and part of it
+        for k in range(n):
+            x = x0 + k * 2.4
+            h = 4 + 5 * float(S.hash2(k, x0, sd))
+            P.put(strand([(x, 425 * 1.2), (x + 1.4, 425 * 1.2 - h * 0.5), (x - 1, 425 * 1.2 - h)], 1.1, 0.5), "weed", 0.35 + 0.5 * float(S.hash2(x, k, 3)), 0)
+    for x in RACKX:
+        P.put(ell(x + 0.5, 508.2 * 1.2, 8.6), "rock", 0.10, 0.9, line="tele")
+        P.put(ell(x + 0.5, 508.2 * 1.2, 8.6) - ell(x - 0.4, 507.2 * 1.2, 8.4), "tele", 0.8)
+
+
+RACKX = [108, 127, 147, 167, 187, 206]
+RACK = ["blue", "orange", "redwhite", "duck", "green", "paddle"]
+FINBITS = ("..####..", "..#..#..", "..####..", ".######.", ".######.", "########", "########", "########", "##.##.##")
+PADBITS = ("..####..", "...##...", "...##...", "...##...", "..####..", ".######.", ".######.", ".######.", "..####..")
+
+
+def rack_lamps(t):
+    """`finlamps`: blue, orange, red, duck, green, paddle."""
+    on = [(96, 190, 255), (255, 150, 50), (255, 92, 92), (255, 248, 200), (150, 240, 90), (240, 196, 110)]
+    i = t.lamprun("finlamps", 6, on, off=[K.lerp((62, 46, 58), c, 0.22) for c in on], ms=420, pattern=[[1.0 if k < n else 0.0 for k in range(6)] for n in (0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 0, 6, 0, 6, 6, 6)])
+    for k, nm in enumerate(RACK):
+        g = np.array([[c == "#" for c in r] for r in (PADBITS if nm == "paddle" else FINBITS)])
+        y, x = 508 - 4, RACKX[k] - 3
+        t.lab[y:y + 9, x:x + 8][g] = i + k
+
+
+def wreck(P):
+    """Half a rowing boat, on the shelf. Somebody's swimming things went down with it."""
+    P.at(0, 0)
+    gun = BOATW[2:]                                                          # stem, bow, and along the gunwale to the right
+    keel = [(326, 612), (290, 616), (250, 619), (222, 616), (208, 610)]
+    sh = poly(U(gun + [(326, 548.5)] + keel))
+    P.put(sh, "timber", lambda X, Y: 0.44 + 0.22 * (S.noise(X / 9, Y + X * 0.26, 1.6, 6) - 0.5) - 0.004 * (Y - 575 * 1.2), 1.5, dith=0.4, name="boat")
+    P.put(poly(U([(206, 604), (226, 588), (240, 572), (326, 548), (326, 558), (284, 569.5), (243, 581), (229, 593), (210, 606)])), "vest", lambda X, Y: 0.44 + 0.30 * (S.noise(X, Y, 5, 8) - 0.5) - 0.10 * (X > 290), clip="boat", dith=0.7)            # her top strake was red once
+    for k in range(6):                                                       # strakes: they follow the sheer, and close up at the bow
+        q = [(208 + 2 * k, 606 + 1.8 * k), (228 + k, 590 + 4.6 * k), (242, 574.5 + 8.2 * k), (284, 562 + 10.2 * k), (326, 549 + 12.0 * k)]
+        P.put(cap(curve(U(q), 6, False), 0.75), "ink", 0, clip="boat")
+        P.put(cap(curve(U([(a, b + 1.7) for a, b in q]), 6, False), 0.6), "timber", 0.80, clip="boat")
+    P.put(cap(U(gun + [(326, 548.5)]), 2.0), "timber", 0.95, 0, clip="boat")
+    P.put(cap(U([(a, b + 2.2) for a, b in gun + [(326, 548.5)]]), 0.7), "ink", 0, clip="boat")
+    P.put(blob(*U([(252, 584), (261, 580), (270, 583), (275, 579), (280, 587), (274, 595), (266, 593), (257, 597), (249, 591)])), "ink", 0, 0, name="hole")
+    P.put(ell(264, 590 * 1.2, 10), "abyss", 0.7, clip="hole")
+    P.put(blob(*U([(252, 584), (261, 580), (270, 583), (275, 579), (280, 587), (274, 595), (266, 593), (257, 597), (249, 591)])) - blob(*U([(252, 585.4), (261, 581.6), (270, 584.6), (275, 580.8), (280, 589), (274, 597), (266, 595), (257, 599), (249, 592.6)])), "timber", 0.9)
+    for x, y in ((236, 586), (247, 602), (292, 572), (292, 584), (292, 596), (308, 567), (308, 580), (308, 593)):                         # nails
+        P.dot(x, y * 1.2, "ink", 0)
+        P.dot(x + 1, y * 1.2 + 1.2, "timber", 4)
+
+
+def ledge(P):
+    """Sand on the shelf the clam sits on, and against the boat."""
+    P.at(0, 0)
+    e = [(97, 565), (106, 580), (116, 592), (126, 603)]
+    for pts in ([(-6, 572), (20, 570), (50, 574), (84, 570)] + e + [(114, 607), (88, 600), (56, 603), (28, 597), (-6, 600)], [(326, 606), (290, 609), (252, 613), (222, 611), (207, 607), (204, 614), (226, 621), (262, 622), (300, 618), (326, 620)]):
+        P.put(poly(curve(U(pts), 5)), "bluesand", lambda X, Y: 0.58 + 0.4 * (S.fnoise(X, Y, 11, 4) - 0.5) + 0.08 * np.sin(X / 2.6 + Y / 3) - 0.25 * np.clip((lines(Y) - 586) / 26, 0, 1), 0, lit=0.25, fall=6, dith=0.8,
+              mask=lambda X, Y: X < 160 + 200 * (X > 200))
+
+
+# ============================================================================ the blimp: the lid of the table ==
+MIX.update({"doped": [("wall", 0), ("wall", 1), ("cloud", 0), ("cloud", 1), ("wall", 3), ("cloud", 2), ("wall", 4)], "wline": [("wall", 2)], "timber": [("rock", 0), ("rock", 1), ("orange", 0), ("rock", 2), ("rock", 3), ("rock", 4)], "brassy": [("fin", 0), ("hair", 1), ("hair", 2), ("hair", 3)]})
+BLIMP = LAY["hulls"][0]
+
+
+def blimp(P):
+    bx, by, rx, ry = BLIMP["x"], BLIMP["y"], BLIMP["rx"], BLIMP["ry"] * 1.2
+    P.at(bx, by)
+    prof = lambda X: ry * np.sqrt(np.clip(1 - (X / rx) ** 2, 0, 1))                                              # noqa: E731
+    body = ell(0, 0, rx, ry)
+    # the far fins, then the envelope
+    for sg, v in ((-1, 0.62), (1, 0.26)):                                    # above and below: ribbed, a red rudder on the end of each
+        f = poly(curve([(62, 35 * sg), (76, 47 * sg), (92, 49 * sg), (108, 47 * sg), (112, 40 * sg), (106, 26 * sg), (90, 14 * sg)], 4))
+        P.put(f, "doped", lambda X, Y, v=v: v - 0.16 * (np.abs((X * 0.9 + Y * 0.5 * np.sign(Y)) % 9 - 4.5) < 0.55) + 0.05 * (X < 88), 1.3, lit=0.22, fall=3, name="vf")
+        P.put(box(99, -60, 130, 60), "vest", 0.60 if sg < 0 else 0.34, clip="vf", lit=0.2)
+        P.put(cap([(98.4, -60), (98.4, 60)], 0.55), "ink", 0, clip="vf")
+
+    def skin_(X, Y):
+        v = np.clip(Y / np.maximum(prof(X), 1), -1, 1)                       # round it, from the top to the belly
+        u = X / rx
+        nz = np.sqrt(np.clip(1 - v * v, 0, 1))
+        l_ = 0.80 * -v * 0.72 + 0.52 * nz - 0.30 * u * 0.6
+        bounce = 0.24 * np.clip(v - 0.72, 0, 1) / 0.28
+        quilt = 0.035 * np.cos(np.arcsin(v) / math.pi * 9 * math.pi * 2) - 0.02
+        return np.clip(0.42 + 0.62 * l_ + bounce + quilt, 0.02, 1)
+    P.put(body, "doped", skin_, 1.5, dith=0.9, name="env")
+    seam = lambda k: (lambda X, Y: np.abs(np.arcsin(np.clip(Y / np.maximum(prof(X), 1), -0.999, 0.999)) - math.pi * (k / 9 - 0.5)) * prof(X) * np.sqrt(np.clip(1 - np.clip(Y / np.maximum(prof(X), 1), -1, 1) ** 2, 0.05, 1)) < 0.55)     # noqa: E731
+    for k in range(1, 9):                                                    # gores: they meet at nose and tail
+        P.put(body, "doped", lambda X, Y: skin_(X, Y) - 0.20, clip="env", mask=lambda X, Y, k=k: seam(k)(X, Y) & (np.abs(X) < rx - 4), dith=0.5)
+    for x in (-84, -66, 66, 84):                                             # and hoops
+        P.put(body, "doped", lambda X, Y: skin_(X, Y) - 0.13, clip="env", mask=lambda X, Y, x=x: np.abs(X - x - 5 * np.sign(x) * (np.sqrt(np.clip(1 - np.clip(Y / np.maximum(prof(X), 1), -1, 1) ** 2, 0, 1)) - 1)) < 0.5, dith=0.4)
+    band = lambda Y0, Y1: (lambda X, Y: (Y / np.maximum(prof(X), 1) > Y0) & (Y / np.maximum(prof(X), 1) < Y1))                         # noqa: E731
+    P.put(body, "vest", lambda X, Y: 0.70 - 0.55 * np.clip((Y / np.maximum(prof(X), 1) - 0.60) / 0.2, 0, 1) - 0.0016 * X, clip="env", mask=band(0.64, 0.82), dith=0.7)
+    P.put(body, "cream", lambda X, Y: 0.72 - 0.0016 * X, clip="env", mask=band(0.58, 0.63), dith=0.4)
+    P.put(body, "cream", lambda X, Y: 0.46 - 0.0010 * X, clip="env", mask=band(0.83, 0.88), dith=0.4)
+    # nose: a cap, battens, the mooring ring
+    for a in (-34, -17, 0, 17, 34):
+        P.put(cap([(-rx + 3, 0.4 * a * 0.2), (-rx + 20 - abs(a) * 0.16, a * 0.72)], 0.6), "doped", 0.22, clip="env")
+    P.put(ell(-rx + 1, 0, 6.4, 8.4), "vest", 0.60, 1.2, lit=0.4, fall=5, name="nose", clip=None)
+    P.put(ell(-rx - 3.6, 4, 2.6, 3.0) - ell(-rx - 3.6, 4, 1.2, 1.4), "wall", 0.3)
+    # the near fin, across its tail
+    fin_ = poly(curve([(58, -7), (86, -13), (108, -15), (111, -8), (111, 9), (106, 15), (84, 11), (58, 5)], 5))
+    P.put(fin_, "doped", lambda X, Y: 0.86 - 0.020 * (Y + 8) - 0.05 * (np.abs((X - 58) % 11 - 5.5) < 0.6), 1.2, lit=0.2, fall=3, name="tf")
+    P.put(box(94, -30, 140, 30), "vest", lambda X, Y: 0.66 - 0.014 * Y, clip="tf")
+    P.put(cap([(93, -30), (93, 30)], 0.6), "ink", 0, clip="tf")
+    # the sign: a brass-edged box let into his flank
+    P.at(0, 0)
+    dx, dy = LAY["displays"][0]
+    x0, y0, x1, y1 = dx - 9, (dy - 7) * 1.2, dx + 137, (dy + 55) * 1.2
+    P.put(box(x0, y0, x1, y1, 6), "vest", 0.40, 1.3, lit=0.35, fall=3, name="sign")
+    P.put(box(x0 + 1.2, y0 + 1.2, x1 - 1.2, y1 - 1.2, 5) - box(x0 + 7, y0 + 6.6, x1 - 7, y1 - 6.6, 2), "vest", 0.18, clip="sign")
+    P.put(box(x0 + 6.4, y0 + 5.8, x1 - 6.4, y1 - 5.8, 2), "brassy", 0.62, 0, lit=0.5, fall=1.5, clip="sign")
+    P.put(box(dx - 1.4, (dy - 1.2) * 1.2, dx + 129.4, (dy + 49.2) * 1.2), "ink", 0)
+    # the gondola, on struts, with somebody in it
+    gx, gy, gr = circle("gondola")
+    P.at(gx, gy)
+    P.put(cap([(-9, -7), (-13, -15)], 0.6) | cap([(9, -7), (13, -15)], 0.6), "ink", 0)
+    car = blob((-14, -7), (0, -9), (14, -7), (15, 0), (11, 8), (0, 11), (-11, 8), (-15, 0))
+    P.put(car, "vest", lambda X, Y: 0.72 - 0.024 * (Y + 8) - 0.010 * X, 1.4, lit=0.35, fall=5, name="car")
+    P.put(box(-10.5, -5.4, 10.5, 2.6, 2.4), "ink", 0, clip="car")
+    P.put(box(-9.4, -4.6, 9.4, 1.8, 2), "deep", lambda X, Y: 0.60 + 0.02 * (X + Y), clip="car")
+    P.put(ell(-1, 1.6, 4.6, 4.8), "skin", 0.72, clip="car")                 # the pilot, looking down, cap and goggles
+    P.put(ell(-1, -1.8, 5.0, 3.6), "wood", 0.35, clip="car")
+    for x in (-3.0, 1.2):
+        P.put(ell(x, 0.4, 1.7), "eyew", 1.0, 0.5, clip="car")
+        P.dot(x, 1.4, "ink", 0)
+    P.put(cap([(-15, 2.4), (15, 2.4)], 1.0), "cream", 0.8, clip="car")
+    P.put(ell(0, 11.6, 3.4, 1.8), "wall", 0.3, 1.0)
+    P.at(0, 0)
+
+
+def blimp_life(t, P, solid):
+    """The sign's bulbs, a chase round its frame; the propeller behind the gondola."""
+    dx, dy = LAY["displays"][0]
+    n = 8
+    i = t.lamprun("bulbs", n, (255, 236, 140), off=(150, 74, 40), ms=90, pattern=[[1.0 if (k - f) % n in (0, 1) else 0.45 if (k - f) % n == 7 else 0.0 for k in range(n)] for f in range(n)])
+    x0, y0, x1, y1 = dx - 5, dy - 4, dx + 133, dy + 52
+    ring_ = [(x0 + (x1 - x0) * k / 16, y0) for k in range(16)] + [(x1, y0 + (y1 - y0) * k / 8) for k in range(8)] + [(x1 - (x1 - x0) * k / 16, y1) for k in range(16)] + [(x0, y1 - (y1 - y0) * k / 8) for k in range(8)]
+    X, Y = E.XW, E.YW
+    for k, (x, y) in enumerate(ring_):
+        x, y = round(x) + 0.5, round(y) + 0.5
+        q = np.hypot(X - x, Y - y * 1.2)
+        t.lab[q < 1.9] = i + k % n
+    return i
+
+
+def mooring(P):
+    """The rope from her nose to the arm that has hold of it."""
+    P.at(0, 0)
+    a = (BLIMP["x"] - BLIMP["rx"] - 3, BLIMP["y"] + 5)
+    P.put(cap(curve(U([a, (57, 58), (60, 76), (66, 90)]), 6, False), 0.75), "cream", 0.75, 0.8)
 
 
 def crab(A, x, line, snap):
@@ -665,16 +758,6 @@ def brain(P, x, line, r, rp, v=0.55, seed=0):
     P.at(0, 0)
 
 
-def shelves(P):
-    """Sand lies on what steps the walls have: pale, and the light finds it."""
-    P.at(0, 0)
-    for pts in (((-4, 560), (20, 566), (48, 577), (82, 585), (112, 596), (128, 603), (118, 609), (92, 604), (60, 599), (30, 592), (-4, 588)),
-                ((324, 566), (300, 572), (274, 579), (246, 586), (222, 594), (208, 601), (220, 606), (248, 602), (276, 596), (324, 592))):
-        sh = blob(*[(a, b * 1.2) for a, b in pts])
-        P.put(sh, "bluesand", lambda X, Y: 0.60 + 0.4 * (S.fnoise(X, Y, 11, 4) - 0.5) + 0.08 * np.sin(X / 2.6 + Y / 3) - 0.5 * np.clip((np.abs(X - 160) < 60) * (1 - np.abs(X - 160) / 60) * 1.2, 0, 1),
-              1.3, lit=0.25, fall=6, dith=0.7)
-
-
 def sponge(P, x, line, rp, n=4, h=26, seed=1):
     """Tube sponges."""
     for k in range(n):
@@ -684,164 +767,6 @@ def sponge(P, x, line, rp, n=4, h=26, seed=1):
         P.put(taper((a * 4, 2), (a * 7.4, -q), 3.2, 4.4), rp, 0.55, 1.1, lit=0.35, fall=4)
         P.put(ell(a * 7.4, -q - 1.6, 3.4, 1.8), rp, 0.0)
     P.at(0, 0)
-
-
-def telly(P):
-    """Display 2's cabinet: a set off a boat, hung from fishing floats."""
-    P.at(0, 0)
-    for a, b in (((88, 432), (76, 409)), ((250, 432), (262, 407))):
-        P.put(cap([(a[0], a[1] * 1.2), (b[0], b[1] * 1.2)], 0.7), "ropey", 0.7, 0.8)
-    for x, l, r in ((76, 402, 9), (262, 400, 9.6)):
-        P.at(x, l)
-        P.put(ell(0, 0, r), "glassy", 0.45, 1.2, lit=0.4, fall=8, name="fl")
-        P.put(cap([(-r, -3), (r, 4)], 0.5) | cap([(-r, 5), (r, -5)], 0.5) | cap([(-3, -r), (3, r)], 0.5), "ropey", 0.6, clip="fl")
-        P.put(ell(-3, -3.6, 2.2, 1.6), "wall", 1.0, clip="fl")
-    P.at(0, 0)
-    P.put(cap([(150, 428 * 1.2), (132, 408 * 1.2)], 0.7) | cap([(158, 428 * 1.2), (184, 410 * 1.2)], 0.7), "wall", 0.6, 0.8)                                        # its aerial
-    for x, l in ((132, 408), (184, 410)):
-        P.put(ell(x, l * 1.2, 1.8), "wall", 0.8, 0.8)
-    P.put(blob((140, 430 * 1.2), (146, 425 * 1.2), (162, 425 * 1.2), (168, 430 * 1.2)), "wall", 0.2, 1.0, lit=0.3)
-    P.put(box(84, 426 * 1.2, 254, 486 * 1.2, 7), "tele", lambda X, Y: 0.62 + 0.18 * np.sin((Y + 3 * np.sin(X / 23) + 4 * S.noise(X / 6, Y, 5, 9)) / 1.9), 1.5, lit=0.35, fall=4, name="set")
-    P.put(box(90, 429.4 * 1.2, 230, 482.6 * 1.2, 6), "ink", 0, clip="set")
-    P.put(box(91.4, 430.4 * 1.2, 228.6, 481.6 * 1.2, 5) - box(94.6, 431.4 * 1.2, 225.4, 480.6 * 1.2, 2), "wall", 0.45, clip="set", lit=0.35, fall=1.5)
-    for l in (441, 456):
-        P.at(242, l)
-        P.put(ell(0, 0, 6.4), "wall", 0.4, 1.1, lit=0.5, fall=4)
-        P.put(cap([(0, 0), (2.4, -4)] if l < 450 else [(0, 0), (-3.4, -3)], 0.9), "ink", 0)
-    P.at(0, 0)
-    P.put(box(234, 466 * 1.2, 251, 480 * 1.2), "ink", 0, clip="set", mask=lambda X, Y: (np.floor(Y) % 3 == 0))
-    for x0, n, sd in ((86, 9, 2), (200, 6, 5), (246, 5, 8)):                                                        # weed on its lid
-        for k in range(n):
-            x = x0 + k * 2.6
-            h = 6 + 9 * float(S.hash2(k, x0, sd))
-            P.put(strand([(x, 427 * 1.2), (x + 2, 427 * 1.2 - h * 0.5), (x - 1.5, 427 * 1.2 - h)], 1.2, 0.5), "weed", 0.35 + 0.5 * float(S.hash2(x, k, 3)), 0.6)
-    # legs, splayed; and the surf log hangs beneath
-    for a, b in (((104, 487), (98, 499)), ((234, 487), (241, 499))):
-        P.put(taper((a[0], a[1] * 1.2), (b[0], b[1] * 1.2), 2.6, 1.5), "tele", 0.5, 1.1, lit=0.3)
-
-
-RACKX = [107, 126, 145, 164, 183, 202]
-RACK = ["blue", "redwhite", "green", "orange", "paddle", "duck"]
-FINBITS = ("..####..", "..#..#..", "..####..", ".######.", ".######.", "########", "########", "########", "##.##.##")
-PADBITS = ("..####..", "...##...", "...##...", "...##...", "..####..", ".######.", ".######.", ".######.", "..####..")
-
-
-def rack(P):
-    """What he is still short of: six burnt shapes on a plank, a lamp each."""
-    P.at(0, 0)
-    for x in (112, 200):
-        P.put(cap([(x, 487 * 1.2), (x, 498 * 1.2)], 0.6), "ropey", 0.6, 0.7)
-    P.put(blob(*[(a, b * 1.2) for a, b in ((94, 500), (112, 496), (156, 497), (198, 495), (214, 500), (213, 516), (196, 520), (152, 518), (110, 521), (93, 515))]), "tele",
-          lambda X, Y: 0.45 + 0.25 * np.sin((Y + 5 * S.noise(X / 7, Y, 5, 2)) / 1.4), 1.3, lit=0.3, fall=3)
-    for x in RACKX:
-        P.put(ell(x + 0.5, 508.2 * 1.2, 8.8), "rock", 0.10, 0.9)
-
-
-def rack_lamps(t):
-    on = [(96, 190, 255), (255, 92, 92), (150, 240, 90), (255, 150, 50), (240, 196, 110), (255, 248, 200)]
-    i = t.lamprun("fins", 6, on, off=[K.lerp((62, 46, 58), c, 0.22) for c in on], ms=420, pattern=[[1.0 if k < n else 0.0 for k in range(6)] for n in (0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 0, 6, 0, 6, 6, 6)])
-    for k, nm in enumerate(RACK):
-        g = np.array([[c == "1" or c == "#" for c in r] for r in (PADBITS if nm == "paddle" else FINBITS)])
-        y, x = 508 - 4, RACKX[k] - 3
-        t.lab[y:y + 9, x:x + 8][g] = i + k
-
-
-def wreck(P):
-    """Half a rowing boat, on the shelf. Somebody's swimming things went down with it."""
-    P.at(268, 588, rot=-9)
-    P.put(blob((-46, -4), (-30, -23), (0, -27), (40, -31), (62, -34), (62, 14), (20, 16), (-20, 14)), "tele", lambda X, Y: 0.46 + 0.35 * (S.noise(X / 7, Y + X * 0.05, 2.2, 6) - 0.5) - 0.006 * (Y + 10), 1.4, name="boat")
-    for k, y in enumerate((-27, -18, -9, 0, 9)):                                                                  # strakes
-        P.put(cap([(-50, y + 9.5), (0, y + 2), (64, y - 2)], 0.8), "ink", 0, clip="boat")
-        P.put(cap([(-50, y + 11.4), (0, y + 3.9), (64, y - 0.1)], 0.7), "tele", 0.85, clip="boat")
-    P.put(cap(curve([(-46, -4), (-30, -23), (0, -27.4), (40, -31), (62, -34)], 5, False), 2.0), "tele", 0.92, 1.0, lit=0.3, fall=2)
-    P.put(blob((-16, -17), (-8, -20), (-2, -15), (3, -17), (6, -8), (1, -2), (-5, -4), (-12, 0), (-19, -7)), "ink", 0, 0, name="hole")
-    P.put(ell(-7, -8, 9), "abyss", 0.6, clip="hole")
-    for a, b in (((18, -22), (17, -8)), ((40, -26), (39, -12))):
-        P.put(cap([a, b], 1.0), "ink", 0, clip="boat")
-    P.at(0, 0)
-
-
-def clam(A, gape):
-    """The giant clam: gape 0 shut .. 1 open, a pearl in the violet."""
-    A.at(74, 566)
-    wd, n = 40, 5
-
-    def zig(x):
-        return 5.2 * np.cos(np.clip(x / wd, -1, 1) * math.pi * n) * np.clip(1.15 - np.abs(x / wd), 0, 1)
-
-    def shell(k):
-        """k -1 the upper valve, 1 the lower: its rim is the zigzag, its back a scalloped bow."""
-        def f(X, Y):
-            u = np.clip(X / wd, -1, 1)
-            back = 21 * np.clip(1 - u * u, 0, 1) ** 0.5 * (1 + 0.10 * np.cos(u * math.pi * n)) + 1
-            d1 = (Y * k - back) * 0.8
-            d2 = (zig(X) - Y) * k * 0.72
-            return np.maximum(np.maximum(d1, d2), np.abs(X) - wd)
-        return Sh((-wd - 2, -30, wd + 2, 30), f)
-
-    def ribs(k, v):
-        def f(X, Y):
-            u = X / wd / np.clip(1.12 - 0.014 * np.abs(Y), 0.6, 1.2)
-            return v + 0.30 * np.cos(u * math.pi * n) * k * -1 - 0.010 * Y + 0.10 * np.sin(np.hypot(X, Y * 1.6) / 1.7) - 0.18 * (u > 0.45)
-        return f
-    if not gape:
-        A.put(shell(1), "shell", ribs(1, 0.42), 1.4, lit=0.22, fall=5, dith=0.4)
-        A.put(shell(-1), "shell", ribs(-1, 0.60), 1.4, lit=0.30, fall=6, dith=0.4)
-        return
-    # open: the upper valve stands up behind, and shows its lining
-    h, m = 41 * gape + 3, 7
-
-    def fan(X, Y):
-        a = np.arctan2(-(Y - 6) * 40 / h, X)
-        r = np.hypot(X, (Y - 6) * 40 / h)
-        return np.maximum((r - 38 - 3.4 * np.cos(a * 2 * m - math.pi)) * min(1, h / 40), Y - 8)
-
-    def lining(X, Y):
-        a = np.arctan2(-(Y - 6) * 40 / h, X)
-        r = np.hypot(X, (Y - 6) * 40 / h)
-        return 0.16 + 0.60 * np.clip(r / 38, 0, 1) - 0.20 * np.cos(a * 2 * m) + 0.10 * (X < 0) - 0.35 * np.clip((r - 33) / 3, 0, 1) * 0
-    f = Sh((-46, -h - 8, 46, 10), fan)
-    A.put(f, "shell", 0.75, 1.4, name="fan", lit=0.35, fall=3)
-    A.put(Sh(f.box, lambda X, Y: fan(X, Y) + 3.0), "nacre", lining, clip="fan", dith=0.5)
-    A.put(cap([(-34, 1), (34, 1)], 7.5), "viol", 0.0, clip=None, mask=lambda X, Y: Y < 6)
-    z = [(x, float(zig(x)) * 0.7 - 2.5) for x in np.linspace(-35, 35, 36)]
-    A.put(cap(z, 5.2), "viol", 0.5, 1.0, lit=0.4, fall=4)
-    A.put(cap([(a, b - 3) for a, b in z], 1.0), "viol", 1.0)
-    if gape > 0.6:
-        A.put(ell(0, -13.5, 9.2), "pearl", 0.75, 1.2, lit=0.9, fall=9)
-        A.put(ell(-3.2, -17, 2.4), "wall", 1.0)
-        A.put(ell(3, -9.6, 3.4, 2.4), "coral", 1.0)
-    A.put(shell(1), "shell", ribs(1, 0.42), 1.4, lit=0.22, fall=5, dith=0.4)
-
-
-CAVE = (296, 543)
-
-
-def moray(A, k):
-    """His cave in the right-hand wall; k: how far he is out of it, 0..3."""
-    for x, l, r in ((CAVE[0], CAVE[1], 16),):
-        A.at(x, l)
-        A.put(ell(0, 0, r, r * 0.95), "abyss", 0.0, 1.0, line="viol")
-        A.put(ell(0, 0, r, r * 0.95) - ell(1.4, 2, r, r * 0.95), "reeflow", 0.55)
-    if k:
-        A.at(*CAVE)
-        L = [0, 9, 20, 27][k]
-        neck = strand([(4, 1), (-L * 0.45, 3), (-L * 0.8, -2), (-L, -4)], 8.4, 7.0)
-        A.put(neck, "eel", 0.55, 1.3, lit=0.32, fall=8, name="eel")
-        for q in range(9):
-            A.put(ell(-L * 0.9 + q * 5.0, -2 + 4.4 * sin(q * 2.2), 1.4), "eel", 0.12, clip="eel")
-        A.o = (CAVE[0] - L, CAVE[1] * 1.2 - 4, 1.0, 0.0, 1)
-        op = k == 3
-        A.put(blob((8, 8), (-4, 9 + 3 * op), (-16, 6 + 5 * op), (-15, 3 + 3 * op), (0, 1)), "eel", 0.4, 1.2, lit=0.2)
-        if op:
-            A.put(poly([(-15, 0), (4, 0), (0, 5), (-14, 7)]), "vest", 0.2)
-        A.put(blob((9, -8), (0, -10), (-9, -8), (-19, -3), (-19, 1), (-8, 3), (8, 4)), "eel", 0.62, 1.2, lit=0.3, fall=6)
-        for q in range(4):
-            A.put(poly([(-17 + 4 * q, 0.5), (-14.6 + 4 * q, 0.5), (-15.6 + 4 * q, 3.6)]), "wall", 1.0)
-        A.put(ell(-7, -5, 3.4), "fin", 1.0, 0.9)
-        A.put(ell(-8, -4.8, 1.3, 1.7), "ink", 0)
-        A.put(box(-11, -9.4, -3, -6.2), "eel", 0.4, clip=None, mask=lambda X, Y: np.hypot(X + 7, Y + 5) < 3.9)
-        A.dot(-17.4, -2.6, "ink", 0)
 
 
 def anemone(A, x, line, r, rp, ph, seed=0):
@@ -859,25 +784,52 @@ def anemone(A, x, line, r, rp, ph, seed=0):
             A.put(ell(tx, -h, 1.9), rp, 1.0)
 
 
-def kelp(A, ph, xs, foot, tops):
+def kelp(A, xs, foot, tops):
+    """Three stalks and their leaves: soft, so without an outline."""
     for j, (x, h) in enumerate(zip(xs, tops)):
         A.at(x, foot)
         n = int(h / 12)
-        pt = [(5.5 * sin(TAU * (ph - k * 0.16 + j * 0.3)) * (k / n) ** 0.7 + k * 0.4, -12 * k) for k in range(n + 1)]
-        A.put(strand(pt, 1.7, 0.9, 3), "weed", 0.33, 0.8)
+        pt = [(5.0 * sin(TAU * (0.2 - k * 0.15 + j * 0.3)) * (k / n) ** 0.7, -12 * k) for k in range(n + 1)]
         for k in range(1, n + 1):
-            s = 1 if (k + j) % 2 else -1
+            g = 1 if (k + j) % 2 else -1
             px, py = pt[k]
-            dr = 2.4 * sin(TAU * (ph - k * 0.16 - 0.1 + j * 0.3))
-            A.put(blob((px, py), (px + s * 6, py - 5), (px + s * 13 + dr, py - 5 + s * dr * 0.4), (px + s * 7, py + 0.5)), "weed", 0.5 + 0.12 * ((k * 7 + j) % 3), 0.8, lit=0.3, fall=3)
-            A.put(ell(px + s * 1.6, py, 1.7), "weed", 1.0)
+            z = 1.15 - 0.45 * k / n
+            A.put(blob((px, py + 1), (px + g * 5 * z, py - 5 * z), (px + g * 12 * z, py - 7 * z), (px + g * 17 * z, py - 5 * z), (px + g * 11 * z, py - 1), (px + g * 5 * z, py + 2)), "weed", 0.62, 0, lit=0.45, fall=3, dith=0.4)
+            A.put(strand([(px, py), (px + g * 7 * z, py - 3.4 * z), (px + g * 15 * z, py - 5 * z)], 0.5, 0.3), "weed", 0.0)
+        A.put(strand(pt, 2.0, 1.0, 5), "weed", 0.30, 0, lit=0.3, fall=2)
+        for k in range(1, n + 1):
+            A.put(ell(pt[k][0] + (1.4 if (k + j) % 2 else -1.4), pt[k][1], 1.9), "weed", 1.0)
+    A.at(0, 0)
+
+
+def kelp_light(t, solid):
+    """Its leaves are a run: three greens, in six places up the stalk, and the light goes up them."""
+    A = Art(8, 440, 80, 566)
+    kelp(A, (24, 34, 45), 562, (104, 74, 48))
+    w = np.arange(4) + E.RAMP0["weed"]
+    cols = [np.array(E.TABLE[k], np.float32) for k in w]
+    fr = []
+    for f in range(12):
+        row = []
+        for q in range(6):
+            a = max(0.0, cos(TAU * (q / 6 - f / 12))) ** 2
+            row += [K.lerp(cols[1 + n], K.lerp(cols[min(3, 2 + n)], (210, 255, 170), 0.25), 0.75 * a) for n in range(3)]
+        fr.append(row)
+    i = t.run("kelp", 18, fr, 150)
+    X, Y = np.meshgrid(np.arange(A.w) + A.x0, np.arange(A.h) + A.y0)
+    ph = np.floor((-(Y - 440) * 1.2 / 74 + X * 0.012) * 6 + (S.bayer(X.shape) - 0.5) * 0.9).astype(int) % 6
+    sl = (slice(A.y0, A.y0 + A.h), slice(A.x0, A.x0 + A.w))
+    ok = (A.ix > 0) & ~solid[sl]
+    m = ok & (A.ix > w[0])
+    t.lab[sl][ok] = A.ix[ok]
+    t.lab[sl][m] = (i + ph * 3 + (A.ix - w[1]))[m]
 
 
 def whale_lids(A, k):
-    """The eye in the dark. k 0 shut .. 4 wide open, looking up."""
-    A.at(170, 610)
-    op = [0, 0.30, 0.5, 0.82, 1.0][k]
-    hw, hh = 34, 15
+    """The eye in the dark. k 0 shut .. 3 wide open, looking up."""
+    A.at(*EYE)
+    op = [0, 0.34, 0.72, 1.0][k]
+    hw, hh = 31, 15
     if op:
         up, dn = -hh * op, hh * 0.72 * op
         sh = blob((-hw, 1), (-hw * 0.6, up * 0.8), (0, up * 1.12), (hw * 0.6, up * 0.8), (hw, 1), (hw * 0.55, dn), (0, dn * 1.2), (-hw * 0.55, dn))
@@ -896,17 +848,13 @@ def whale_lids(A, k):
 
 
 def deep_whale(P):
-    """He lies across the whole foot of the table; one takes him for the dark."""
-    P.at(170, 610)
-    sh = blob((-190, 40), (-120, 2), (-60, -26), (0, -34), (70, -28), (130, 0), (190, 40), (0, 70))
-
-    def tone(X, Y):
-        wr = 0.10 * np.cos((np.hypot(X / 1.7, Y - 2) - 20) / 1.9) * (np.hypot(X / 1.7, Y) > 21) * (np.hypot(X / 1.7, Y) < 42)
-        return 0.56 + 1.5 * wr + 0.3 * (S.fnoise(X + 200, Y, 14, 6) - 0.5) - 0.006 * np.abs(X)
-    P.put(sh, "whalelow", tone, 0, lit=0.3, fall=9, dith=0.7, mask=lambda X, Y: ~P_solid(P, X + 170, Y + 610 * 1.2))
-    for x, y, r in ((-44, -14, 3.4), (-52, -9, 2.6), (-38, -21, 2.4), (52, -13, 3.2), (60, -6, 2.4), (45, -20, 2.2), (-61, -2, 2.2)):
-        P.put(ell(x, y, r), "reeflow", 0.62, 0.8, line="abyss")
-        P.put(ell(x, y, r * 0.45), "abyss", 0)
+    """He lies across the whole foot of the table; one takes him for the dark: folds round an eye, and a few barnacles."""
+    P.at(*EYE)
+    for x, y, q in ((-41, 2, 2.2), (-36, -6, 1.7), (40, 0, 2.0), (35, -8, 1.6)):
+        P.put(ell(x, y, q), "abyss", 1.0, 0)
+        P.put(ell(x, y, q * 0.45), "abyss", 0)
+    for k in (0, 1, 2):                                                      # the folds under where an eye might be
+        P.put(strand([(-26 + 3 * k, 13 + 4 * k), (0, 17.6 + 4 * k), (26 - 3 * k, 13 + 4 * k)], 0.6, 0.6), "abyss", 0.62, 0)
     P.at(0, 0)
 
 
@@ -915,6 +863,8 @@ def P_solid(P, X, Y):
     i = np.clip(X.astype(int), 0, 319)
     return P.touch[j, i]
 
+
+EYE = (167, 614)
 
 
 def fish(A, x, y, sc=1.0, face=-1, rp="silver", v=0.7, rot=0):
@@ -935,6 +885,7 @@ def shoal(A, face, k):
 
 
 def bubble(A, r):
+    """Clean ones: a bright rim, a glint, nothing else."""
     A.at(10, 10)
     A.put(ell(0, 0, r) - ell(0, 0, r - 1.2), "deep", 0.92)
     A.put(ell(-r * 0.35, -r * 0.35, max(0.8, r * 0.24)), "wall", 1.0)
@@ -1045,7 +996,7 @@ LIT = (-0.50, -0.62, 0.60)                                                # towa
 
 def arm(A, pts, r0, r1, s0=0.0, under=1, behind=(), power=0.85, root=0.0, shade=True, net=False, span=None):
     """One arm, in whole pixels: rounded, freckled, wet, its suckers along the side `under` (+1 right of the way out).
-    behind: [(names, f0, f1)]: between those parts of its length it passes behind these remembered shapes of the plate.
+    behind: [(names, i, j)]: from its point i to its point j it passes behind these remembered shapes of the plate.
     span: only what lies between these two lengths along it, in true units."""
     P = rail(pts)
     xs, ys = P[:, 0], P[:, 1] / E.ASPECT
@@ -1069,9 +1020,14 @@ def arm(A, pts, r0, r1, s0=0.0, under=1, behind=(), power=0.85, root=0.0, shade=
         s, L = s + off, float(at[-1])
     r = r0 + (r1 - r0) * np.clip(s / L, 0, 1) ** power
     free = (s >= root) & ~cut
-    for names, f0, f1 in behind:
-        for nm in names.split("+"):
-            free &= ~(PLATE.names[nm][j0:j1, i0:i1] & (s / L >= f0) & (s / L < f1))
+    if behind:
+        far = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(P, axis=0).T))])
+        way = [float(far[np.hypot(P[:, 0] - q[0], P[:, 1] - q[1] * E.ASPECT).argmin()]) for q in pts] + [1e9]
+        for names, i, j in [(a, b, min(c, len(pts))) for a, b, c in behind]:
+            for nm in names.split("+"):
+                m = PLATE.names[nm]
+                m = m | np.roll(m, 1, 0) | np.roll(m, -1, 0) | np.roll(m, 1, 1) | np.roll(m, -1, 1)      # its outline too
+                free &= ~(m[j0:j1, i0:i1] & (s >= way[i]) & (s < way[j]))
     if shade:                                                             # his shade on another arm of his own
         dd, ss, *_ = nearest(X - 2.4, Y - 3.6, P)
         q = (dd < r0 + (r1 - r0) * np.clip(ss / L, 0, 1) ** power) & free & (v >= SK) & ((v - SK) % 5 < 4) & ((v - SK) % 5 > 0)
@@ -1157,8 +1113,11 @@ def head(A, soft=1.0):
     tc |= d < 1.4 / z
     m = d < 0
     v[m] = (SK + ph * 5 + kk)[m]
-    g = (np.abs(np.hypot(X / 1.12 + 2, Y + 14) - 38.0) < 1.1 / z) & (X < -10) & (X > -33) & (Y < -30) & (S.noise(X, Y, 5, 1) > 0.25) & m & (abs(a) < 1)
-    v[g] = ramp("hair")[3]
+    q = np.hypot((X + 21) / 1.5 + (Y + 49) * 0.4, (Y + 49) / 1.0)           # wet: one soft shine, where the sun is
+    if abs(a) < 1:
+        kk2 = m & (q < 7.5 + 5 * b)
+        v[kk2] = (SK + ph * 5 + 3)[kk2]
+        v[m & (q < 2.6)] = ramp("hair")[3]
 
 
 def below(fn, b=(-70, -70, 70, 70)):
@@ -1212,6 +1171,13 @@ def face(A, gaze=(0, 0), lid=0.34, slant=0.10, mouth="wry", small=1.0, low=0.0, 
         A.put(blob((-21, my - 6), (-10, my - 3.4), (0, my - 2.6), (10, my - 3.4), (21, my - 6), (16, my + 6), (6, my + 11), (-6, my + 11), (-16, my + 6)), "vest", 0.0, 1.5, name="mouth")
         A.put(blob((-21, my - 6), (-10, my - 3.4), (0, my - 2.6), (10, my - 3.4), (21, my - 6), (17, my + 0.4), (0, my + 2.0), (-17, my + 0.4)), "wall", 1.0, clip="mouth")
         A.put(ell(2, my + 11, 10, 5.4), "vest", 0.72, clip="mouth")
+    elif mouth == "glee":                                                   # cheeks full, and very pleased with himself
+        for g in (-1, 1):
+            A.put(ell(27 * g, my - 1, 13, 10), "ocho", 0.74, 0, lit=0.34, fall=9, dith=0.6)
+            A.put(ell(29 * g, my, 7, 4.4), "vest", 0.86, 0)
+            A.put(strand([(15 * g, my - 7), (17.6 * g, my - 1), (15 * g, my + 5)], 0.9, 0.9), "ink", 0)
+        A.put(blob((-13, my - 3), (0, my), (13, my - 3), (8, my + 6), (0, my + 8), (-8, my + 6)), "vest", 0.0, 1.4, name="mouth")
+        A.put(blob((-13, my - 3), (0, my), (13, my - 3), (10, my + 1.6), (0, my + 3), (-10, my + 1.6)), "wall", 1.0, clip="mouth")
     elif mouth == "o":
         A.put(ell(0, my + 2, 6.6, 7.0), "vest", 0.0, 1.4)
         A.put(ell(0, my + 6, 4, 2.6), "vest", 0.6)
@@ -1235,7 +1201,7 @@ FACES = dict(calm=dict(gaze=(-1, 2), lid=0.42, slant=0.05), bob=dict(gaze=(1, 6)
              downleft=dict(gaze=(-5, 6), lid=0.36, slant=0.08, mouth="smile"), downright=dict(gaze=(5, 6), lid=0.36, slant=0.08, mouth="smile"),
              innocent=dict(gaze=(-7, -5), lid=0.20, slant=-0.16, mouth="whistle"), sly=dict(gaze=(6.5, -3), lid=0.46, slant=0.26, mouth="smile"),
              blush=dict(gaze=(-2, 4), lid=0.40, slant=-0.22, mouth="smile", low=0.12, blush=1), fright=dict(gaze=(0, -2), lid=-0.05, slant=-0.10, mouth="o", small=0.62),
-             grin=dict(gaze=(3, 1), lid=0.10, slant=-0.05, mouth="grin"), grit=dict(gaze=(5, 3), lid=0.30, slant=0.30, mouth="grit", low=0.10))
+             grin=dict(gaze=(3, 1), lid=0.10, slant=-0.05, mouth="grin"), dunk=dict(gaze=(0, 7.5), lid=0.26, slant=0.16, mouth="glee"), grit=dict(gaze=(5, 3), lid=0.30, slant=0.30, mouth="grit", low=0.10))
 HY = 262                                                                  # the line between his eyes, on the board
 
 
@@ -1259,7 +1225,7 @@ LOOK = {"yellow": ("fin", 0.70, ("fin", 0.0), ("wall", 0.08)), "blue": ("blue", 
         "orange": ("oranf", 0.42, ("fin", 0.0), ("deep", 0.28)), "redwhite": ("whitef", 0.9, ("vest", 0.62), ("wall", 0.02)), "duck": ("whitef", 0.9, ("sky", 0.0), ("vest", 0.62))}
 
 
-COIL = [(4.5, -8.5), (8.5, -12.6), (11.2, -7), (12.2, 5), (14.6, 11.4), (17.2, 5), (18.6, -7), (22, -13.4), (27.5, -14.4), (30, -10.2), (26.8, -8.4)]
+COIL = [(4, -8.5), (7.6, -12.4), (10, -7), (10.8, 5), (12.8, 11.2), (15.0, 5), (16.2, -7), (19, -13.2), (24, -14.6), (26.6, -10.8), (23.6, -9)]
 
 
 def finart(A, look, x, line, ang, sc=1.0, grip=True, L=44.0, ph=0.0, foot=False, come=None, under=1, r0=6.8, net=False):
@@ -1326,28 +1292,35 @@ def finart(A, look, x, line, ang, sc=1.0, grip=True, L=44.0, ph=0.0, foot=False,
     A.o = keep
 
 
-FINS = {  # key: pivot, length, rest, up, (alt), look. Under water things fall up, so there a paddle rests raised and kicks down
-    "left": ((PL, PY), 51, 12, -36, 50, "yellow"), "right": ((PR, PY), 51, 168, 216, 130, "yellow"),
-    "left2": ((60, 206), 46, 24, -26, None, "blue"), "right2": ((256, 208), 46, 156, 206, None, "orange"),
-    "left3": ((98, 117), 45, 24, -28, None, "redwhite"), "right3": ((274, 88), 45, 172, 203, None, "duck"),
-    "left4": ((40, 428), 46, -18, 34, None, "green"), "right4": ((268, 511), 46, 196, 140, None, "paddle")}
+LOOKS = {"left": "yellow", "right": "yellow", "left2": "blue", "right2": "orange", "left3": "redwhite", "right3": "duck", "left4": "green", "right4": "paddle"}
+FINS = {}                                                                  # key: pivot, length, rest, up or None, down or None, look: the layout's
+for _f in LAY["fins"]:
+    _s = 1 if _f["side"] == "left" else -1
+    FINS[_f["key"]] = (tuple(_f["piv"]), _f["len"], _f["rest"], _f["rest"] - _s * _f["up"] if _f["up"] else None, _f["rest"] + _s * _f["down"] if _f["down"] else None, LOOKS[_f["key"]])
+_P = {k: v[0] for k, v in FINS.items()}
 ARMS = {  # key: points out from the head, thick at the root, at the end, which side its suckers are on, where its wave starts, what it goes behind
-    "left3": ([(136, 240), (124, 226), (117, 208), (111, 190), (101, 175), (84, 160), (62, 140), (54, 118), (58, 103), (72, 98), (88, 95), (98, 103), (98, 117)], 10.5, 6.6, 1, 10,
-              [("cliff+house", 0.0, 0.66), ("tower", 0.0, 0.66), ("pel", 0.0, 1.0)]),
-    "right3": ([(184, 240), (195, 228), (203, 213), (213, 200), (229, 191), (249, 186), (270, 182), (288, 168), (296, 148), (296, 122), (294, 104), (287, 91), (274, 88)], 10.5, 6.6, -1, 10,
-               [("pile268+xbr", 0.0, 0.8), ("pile296", 0.0, 0.62), ("deck+hut", 0.0, 0.80), ("flag", 0, 1), ("awn", 0.0, 0.80)]),
-    "left2": ([(140, 280), (110, 276), (86, 274), (64, 272), (42, 267), (22, 257), (20, 249), (34, 244), (48, 236), (44, 229), (23, 221), (19, 213), (30, 208), (46, 206), (60, 206)], 11.0, 6.6, -1, 40,
-              [("post", 0.50, 0.66), ("post", 0.83, 0.93)]),
-    "right2": ([(180, 280), (210, 276), (234, 275), (252, 273), (266, 268), (281, 258), (282, 250), (270, 245), (255, 239), (258, 231), (274, 224), (283, 215), (276, 208), (266, 207), (256, 208)], 11.0, 6.6, 1, 40,
-               [("pile268", 0.56, 0.72), ("pile268", 0.88, 0.965)]),
-    "left4": ([(130, 306), (104, 310), (82, 316), (70, 330), (67, 348), (58, 366), (43, 380), (29, 394), (22, 412), (28, 424), (40, 428)], 11.0, 6.6, 1, 40, []),
-    "right4": ([(190, 306), (216, 310), (238, 316), (250, 330), (253, 348), (262, 366), (280, 382), (297, 400), (304, 424), (302, 450), (307, 478), (303, 502), (289, 515), (268, 511)], 11.0, 6.6, -1, 40, []),
-    "left": ([(140, 293), (116, 290), (97, 294), (85, 307), (82, 321), (86, 332), (98, 335)], 11.5, 7.4, 1, 40, []),
-    "right": ([(180, 293), (204, 290), (223, 294), (235, 307), (238, 321), (234, 332), (222, 335)], 11.5, 7.4, -1, 40, [])}
+    "left3": ([(136, 240), (124, 226), (117, 208), (111, 190), (101, 175), (84, 160), (60, 140), (48, 120), (50, 103), (62, 93), (76, 90), _P["left3"]], 10.5, 6.0, 1, 10, [("cliff+house", 0, 7), ("tower", 0, 8)]),
+    "right3": ([(184, 240), (195, 228), (203, 214), (215, 204), (232, 198), (252, 194), (272, 190), (288, 182), (300, 166), (304, 140), (303, 116), (298, 97), (286, 84), (274, 80), _P["right3"]], 10.5, 6.0, -1, 10,
+               [("pileL+xbr+pileR", 0, 9), ("deck+plank+hut+awn", 0, 11), ("flag", 0, 99)]),
+    "left2": ([(140, 280), (110, 276), (86, 274), (64, 272), (42, 267), (22, 259), (18, 250), (32, 243), (48, 236), (46, 228), (28, 222), (14, 215), (12, 207), (22, 203.4), (36, 203.2), (50, 205.4), _P["left2"]], 11.0, 6.6, -1, 40,
+              [("post", 6, 9)]),
+    "right2": ([(180, 280), (210, 276), (234, 275), (254, 272), (270, 266), (288, 258), (290, 249), (276, 243), (261, 236), (264, 228), (282, 222), (303, 216), (308, 207), (298, 203.4), (284, 203.2), (270, 205.4), _P["right2"]], 11.0, 6.6, 1, 40,
+               [("pileL", 6, 9)]),
+    "left4": ([(130, 306), (104, 310), (82, 315), (67, 327), (62, 344), (54, 362), (38, 380), (18, 394), (4, 410), (1, 426), (8, 436), _P["left4"]], 11.0, 6.0, 1, 40, []),
+    "right4": ([(190, 306), (216, 310), (238, 315), (253, 327), (258, 344), (266, 362), (282, 380), (302, 396), (314, 418), (317, 446), (318, 474), (317, 494), (311, 500), _P["right4"]], 11.0, 6.0, -1, 40, []),
+    "left": ([(140, 293), (116, 288), (94, 288), (77, 296), (70, 308), (75, 320), _P["left"]], 11.5, 7.4, 1, 40, []),
+    "right": ([(180, 293), (204, 288), (226, 288), (243, 296), (250, 308), (245, 320), _P["right"]], 11.5, 7.4, -1, 40, [])}
+
+
+def tip(key, *pts):
+    x, y = _P[key]
+    return [(x, y)] + [(x + a, y + b) for a, b in pts]
+
+
 TIPS = {  # what an arm shows while it has no fin
-    "left2": [(60, 206), (72, 206), (84, 201), (88, 192), (81, 186), (75, 191)], "right2": [(256, 208), (244, 208), (232, 203), (228, 194), (235, 188), (241, 193)],
-    "left3": [(98, 117), (100, 127), (109, 132), (118, 128), (117, 120), (110, 120)], "right3": [(274, 88), (262, 89), (252, 85), (249, 76), (257, 72), (262, 77)],
-    "left4": [(40, 428), (53, 429), (65, 424), (69, 415), (62, 409), (56, 414)], "right4": [(268, 511), (256, 507), (245, 510), (241, 519), (248, 525), (255, 520)]}
+    "left2": tip("left2", (12, 0), (24, -5), (28, -14), (21, -20), (15, -15)), "right2": tip("right2", (-12, 0), (-24, -5), (-28, -14), (-21, -20), (-15, -15)),
+    "left3": tip("left3", (8, 5), (13, 14), (9, 22), (1, 20), (3, 13)), "right3": tip("right3", (-12, 1), (-21, 7), (-20, 16), (-12, 17), (-11, 11)),
+    "left4": tip("left4", (13, 1), (25, -4), (29, -13), (22, -19), (16, -14)), "right4": tip("right4", (-12, 2), (-23, 7), (-26, 16), (-19, 21), (-13, 16))}
 
 
 def armlen(key):
@@ -1363,19 +1336,19 @@ def limb(A, key):
 def board(A):
     """His board, floating: three quarters from the front, its deck in the air and its belly in the water. Origin: the waterline under him."""
     A.at(160, W)
-    A.put(blob((-74, 6), (-86, 28), (-78, 36), (-62, 22), (-50, 12)), "vest", 0.40, 1.2, lit=0.2)                                      # its fin, so to speak
-    hull = blob((-103, -16), (-88, 3), (-54, 20), (0, 27), (52, 21), (88, 5), (110, -20), (60, -20), (0, -20), (-60, -20))
+    A.put(blob((-74, 4), (-84, 22), (-77, 29), (-62, 17), (-50, 9)), "vest", 0.40, 1.2, lit=0.2)                                      # its fin, so to speak
+    hull = blob((-103, -16), (-88, 1), (-54, 13), (0, 18), (52, 14), (88, 3), (110, -20), (60, -20), (0, -20), (-60, -20))
     A.put(hull, "whitef", 1.0, 1.4, name="hull")
     wet = lambda X, Y: Y > 1                                                                                    # noqa: E731
     A.put(hull, "belly", lambda X, Y: 1.02 - 0.024 * Y - 0.0012 * X - 0.10 * np.cos(X / 7 + Y / 3), clip="hull", mask=wet, dith=0.9)
     slant = lambda a, b, c: (lambda X, Y: (np.abs(X) + c * Y > a) & (np.abs(X) + c * Y < b))                      # noqa: E731
     for a, b, rp, v in ((38, 47, "vest", 0.62), (51, 54, "vest", 0.62), (84, 130, "vest", 0.62)):                                     # painted bands
         A.put(hull, rp, v, clip="hull", mask=slant(a, b, 0.5))
-        A.put(hull, rp, v - 0.3, clip="hull", mask=lambda X, Y, m=slant(a, b, 0.5): m(X, Y) & (Y > 12 - 0.0010 * X * X))
-    A.put(ell(0, 11.5, 13, 11.4), "vest", 0.62, clip="hull")                                                                         # and a number
-    A.put(ell(0, 11.5, 10.4, 9.0), "wall", 1.0, clip="hull")
-    A.put(ell(0, 7.4, 4.6, 4.0) | ell(0, 15.0, 5.4, 4.6), "ink", 0, clip="hull")
-    A.put(ell(0, 7.4, 2.0, 1.6) | ell(0, 15.0, 2.5, 1.9), "wall", 1.0, clip="hull")
+        A.put(hull, rp, v - 0.3, clip="hull", mask=lambda X, Y, m=slant(a, b, 0.5): m(X, Y) & (Y > 8 - 0.0008 * X * X))
+    A.put(ell(0, 9.4, 10.6, 7.4), "vest", 0.62, clip="hull")                                                                         # and a number
+    A.put(ell(0, 9.4, 8.6, 5.8), "wall", 1.0, clip="hull")
+    A.put(ell(0, 6.8, 3.6, 2.6) | ell(0, 11.6, 4.2, 3.0), "ink", 0, clip="hull")
+    A.put(ell(0, 6.8, 1.6, 0.9) | ell(0, 11.6, 1.9, 1.2), "wall", 1.0, clip="hull")
     deck = blob((-104, -18), (-76, -28), (-30, -32), (10, -32), (60, -29), (94, -29), (115, -29), (102, -15), (60, -6), (0, -2), (-56, -5), (-92, -13))
     A.put(deck, "deckf", lambda X, Y: 0.95 + 0.012 * (Y + 6), 1.4, name="deck")
     for a, b, rp, v in ((42, 51, "vest", 0.62), (55, 58, "vest", 0.62), (88, 130, "vest", 0.72)):
@@ -1383,7 +1356,7 @@ def board(A):
     A.at(0, 0)
 
 
-MIX.update({"belly": [("deep", 5), ("deep", 6), ("deep", 7), ("deep", 8), ("wall", 4)], "foam": [("wall", 1), ("wall", 2), ("wall", 3), ("wall", 3), ("wall", 4)], "deckf": [("hair", 2), ("hair", 3), ("wall", 4)]})
+MIX.update({"belly": [("deep", 5), ("deep", 6), ("deep", 7), ("deep", 8), ("wall", 4)], "foam": [("deep", 5), ("wall", 2), ("wall", 3), ("wall", 3), ("wall", 4)], "deckf": [("hair", 2), ("hair", 3), ("wall", 4)]})
 
 
 def ocho(A, withhead=True):
@@ -1430,6 +1403,520 @@ def duckhead(A, **f):
     A.at(188, W + 62, 0.90, 176)
     head(A)
     face(A, **f)
+    A.at(0, 0)
+
+
+# ====================================================================== the people and the birds: all sprites ==
+MIX.update({"plume": [("wall", 0), ("wall", 1), ("wall", 2), ("cloud", 1), ("wall", 3), ("wall", 4)], "bill": [("fin", 0), ("fin", 1), ("fin", 2), ("fin", 3)],
+            "pouch": [("vest", 1), ("oran", 0), ("beak", 0), ("beak", 1), ("skin", 3)], "straw": [("fin", 0), ("hair", 1), ("hair", 2), ("hair", 3)], "flesh": [("skin", 0), ("skin", 1), ("skin", 2), ("skin", 3)],
+            "suit": [("ink", 0), ("deep", 1), ("deep", 2), ("sky", 0), ("sky", 1)], "inky": [("ink", 0), ("deep", 0), ("deep", 1), ("wall", 0), ("wall", 1)]})
+POST = (34, 197)
+
+
+def joined(*q):
+    s = q[0]
+    for a in q[1:]:
+        s = s | a
+    return s
+
+
+def wing(A, sh, sx, sy, name="wing"):
+    """A folded wing from its shoulder (sx, sy): three rows of feathers, each lapping the next, and the dark flight feathers."""
+    ux, uy = -0.80, 0.60
+
+    def tone(X, Y):
+        a, w = (X - sx) * ux + (Y - sy) * uy, -(X - sx) * uy + (Y - sy) * ux
+        v = np.full(X.shape, 0.97)
+        for e, n, wd, q in ((8, 0.0, 4.0, 0.80), (16, 0.5, 5.0, 0.60), (25, 0.0, 5.6, 0.13)):
+            f = (w / wd + n) % 1.0
+            edge = e + 3.0 * np.sin(np.pi * f)                               # each feather's end is round
+            v = np.where(a > edge, q + 0.10 * (f > 0.5), v)
+            v = np.where(np.abs(a - edge) < 0.75, max(0.0, q - 0.30), v)
+            v = np.where((a > edge) & (a < e + 11) & (np.minimum(f, 1 - f) < 0.10), max(0.0, q - 0.22), v)
+        return v
+    A.put(sh, "plume", tone, 1.0, line="wline", lit=0.10, fall=4, name=name)
+
+
+def stamp(A, x, line, rows, key):
+    """Pixels by hand, for what is too small for anything else: rows of letters, the first at (x, line)."""
+    for j, r in enumerate(rows):
+        for i, c in enumerate(r):
+            if c in key:
+                q, k = int(x) + i - A.x0, int(line) + j - A.y0
+                if 0 <= q < A.w and 0 <= k < A.h:
+                    A.ix[k, q] = ramp(key[c][0])[key[c][1]]
+                    A.touch[k, q] = True
+
+
+INKS = {"K": ("ink", 0), "W": ("wall", 4), "w": ("wall", 3), "s": ("skin", 1), "d": ("skin", 0), "l": ("skin", 3), "r": ("vest", 0), "R": ("vest", 2), "b": ("rock", 1), "c": ("vest", 3), "g": ("wall", 2), "o": ("oran", 0), "y": ("fin", 3),
+        "a": ("fin", 1)}
+PEYE = {"idle": ("..ooooooo..", ".ooooooooo.", ".KKKKKKKKKK", ".KWWWWKKKWK", ".KWWWWKKKWK", "..KWWWWWWK.", "...KKKKKK.."),            # half shut, and not on your side
+        "wind": ("..ooooooo..", ".KKooooooo.", ".KWKKKKoooo", ".KWWWWKKKKK", ".KWWWWKKKWK", "..KWWWWWWK.", "...KKKKKK.."),
+        "throw": ("...KKKKKK..", "..KWWWWWWK.", ".KWWWWKKKWK", ".KWWWWKKKWK", ".KWWWWWWWWK", "..KWWWWWWK.", "...KKKKKK.."),
+        "hit": ("...KKKKKK..", "..KWWWWWWK.", ".KWWWWWWWWK", ".KWWWKKWWWK", ".KWWWWWWWWK", "..KWWWWWWK.", "...KKKKKK..")}
+
+
+
+def pelican(A, pose="idle"):
+    """He has a post, a private income of fish, and a poor opinion of you. Origin: his feet on the post."""
+    P0 = {"idle": dict(lean=0, neck=[(7, -30), (15, -40), (13, -49), (9, -56), (13, -64)], hd=(16, -65), up=[(23, -70), (34, -65), (49, -50), (60, -36), (61, -31), (56, -32), (45, -42), (31, -56), (22, -60)],
+                       bag=[(22, -60), (32, -56), (46, -43), (57, -33), (48, -30), (37, -34), (27, -44), (20, -53)]),
+          "wind": dict(lean=-13, neck=[(-1, -32), (6, -42), (1, -50), (-5, -56), (-3, -64)], hd=(0, -66), up=[(7, -71), (20, -66), (42, -56), (62, -46), (64, -41), (58, -41), (40, -47), (18, -57), (6, -61)],
+                       bag=[(6, -61), (18, -58), (40, -48), (60, -42), (57, -30), (50, -19), (39, -15), (27, -19), (17, -33), (7, -49)]),
+          "throw": dict(lean=12, neck=[(12, -29), (22, -37), (23, -46), (22, -53), (26, -60)], hd=(29, -61), up=[(33, -69), (42, -78), (52, -93), (62, -104), (66, -103), (64, -97), (57, -84), (48, -70), (38, -61)],
+                        bag=[(35, -58), (46, -62), (62, -72), (74, -80), (76, -76), (68, -64), (55, -53), (42, -48), (33, -51)]),
+          "hit": dict(lean=-6, neck=[(3, -29), (8, -38), (3, -45), (0, -51), (4, -57)], hd=(7, -59), up=[(12, -67), (24, -72), (42, -80), (55, -84), (57, -80), (50, -74), (36, -66), (22, -59), (13, -57)],
+                      bag=[(12, -55), (24, -54), (40, -53), (55, -48), (56, -43), (44, -40), (30, -40), (18, -44), (11, -49)])}[pose]
+    x, l = POST
+    A.at(x, l)
+    for q, d in ((-5, 0.44), (6, 0.62)):                                                                       # webbed feet, over the edge of his post
+        A.put(cap([(q, -8), (q + 0.6, -2)], 1.5), "bill", d - 0.2, 1.0)
+        A.put(blob((q - 1.6, -4), (q + 2.4, -4), (q + 7.6, 1.8), (q + 5, 3.0), (q + 2.6, 2.0), (q, 3.2), (q - 2.6, 2.0), (q - 5, 2.6)), "bill", d, 1.0, lit=0.25, fall=2)
+        A.put(cap([(q + 0.4, -2), (q + 0.2, 1.8)], 0.4), "bill", 0.0)
+    A.at(x, l, rot=P0["lean"])
+    w_ = math.radians(P0["lean"])
+    un = lambda p: (p[0] * cos(w_) + p[1] * sin(w_), -p[0] * sin(w_) + p[1] * cos(w_))                             # noqa: E731    upright places, in the leaning bird's own axes
+    body = blob((-19, -9), (-23, -22), (-15, -35), (-1, -41), (12, -36), (17, -22), (13, -9), (3, -4), (-9, -4))
+    tail = blob((-14, -18), (-26, -8), (-32, -1), (-27, 1), (-17, -1), (-9, -6))
+    neck = strand([un(p) for p in P0["neck"]], 8.6, 5.6)
+    hd = un(P0["hd"])
+    skull = ell(hd[0], hd[1], 9.0, 8.4)
+    crest = joined(*[strand([un((P0["hd"][0] - 5, P0["hd"][1] - 6)), un((P0["hd"][0] - 11, P0["hd"][1] - 8 + 3 * k)), un((P0["hd"][0] - 15 + k, P0["hd"][1] - 4 + 5 * k))], 2.2, 0.7, 4) for k in range(2 if pose != "hit" else 3)])
+    A.put(joined(tail, body, neck, skull, crest), "plume", lambda X, Y: 0.99 - 0.30 * np.clip((X - 5 - 0.1 * Y) / 14, 0, 1) * (Y > -40), 1.5, lit=0.16, fall=7, dith=0.5, name="bird")           # ONE white bird, one line round him
+    A.put(strand([(un(p)[0] + 4.4, un(p)[1] + 1) for p in P0["neck"][1:]], 2.4, 1.8), "plume", 0.62, clip="bird", dith=0.6)                    # the shaded side of his neck
+    wing(A, blob((-31, -3), (-26, -20), (-14, -33), (0, -34), (6, -25), (2, -13), (-10, -6), (-22, -3)), 3, -31)
+    A.at(x, l)
+    A.put(blob(*P0["bag"]), "pouch", lambda X, Y: 0.70 - 0.012 * (Y + 40) + 0.006 * (X - 40), 1.3, lit=0.30, fall=6, dith=0.5, name="bag")
+    a, b = P0["bag"][0], P0["bag"][3]
+    for k in range(1, 5):                                                    # it folds the way skin does
+        f = k / 5
+        p = (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
+        A.put(strand([(p[0], p[1] + 1), (p[0] - 1.5, p[1] + 7), (p[0] - 0.5, p[1] + 13)], 0.55, 0.3), "pouch", 0.30, clip="bag")
+    A.put(blob(*P0["up"]), "bill", 0.72, 1.3, lit=0.36, fall=3, name="ub")
+    u = P0["up"]
+    A.put(cap([((u[0][0] + u[8][0]) / 2 + 3, (u[0][1] + u[8][1]) / 2), ((u[2][0] + u[6][0]) / 2, (u[2][1] + u[6][1]) / 2), ((u[3][0] + u[5][0]) / 2, (u[3][1] + u[5][1]) / 2)], 0.45), "bill", 0.0, clip="ub")
+    A.put(ell(u[4][0] - 1.4, u[4][1] - 0.5, 3.6, 3.4), "vest", 0.55, clip="ub")                                      # the hook at its end
+    h = P0["hd"]
+    stamp(A, round(x + h[0] - 3), round(l + (h[1] - 6.4) / 1.2), PEYE[pose], INKS)
+    if pose == "hit":                                                        # feathers
+        for q in range(9):
+            a = -2.9 + 2.7 * q / 8
+            rr = 30 + 16 * float(S.hash2(q, 4))
+            fx, fy = -4 + rr * cos(a), -34 + rr * sin(a) * 0.9
+            A.put(taper((fx, fy), (fx + 4 * cos(a + 0.9), fy + 4 * sin(a + 0.9)), 1.9, 0.7), "plume", 0.9, 0.7, line="wall")
+    A.at(0, 0)
+
+
+# ------------------------------------------------------------------------------------- the boy --
+HIP = (248, 158)                                                             # where he sits: the deck's end
+
+
+def boyface(A, x, line, mood, sc=1.0, rot=0.0, hat=True):
+    """Eight and a half, seen three quarters, looking left. Origin: the middle of his face."""
+    A.at(x, line, sc, rot)
+    lift = 5 if mood == "hit" else 0
+    A.put(blob((2, -8), (9, -7), (11, 1), (8, 6), (5, 0)), "wood", 0.42, 1.1)                                     # hair at the back
+    A.put(ell(8.0, 1.6, 2.7, 3.3), "flesh", 0.62, 1.1, lit=0.3)
+    A.put(ell(8.4, 1.8, 1.0, 1.6), "flesh", 0.3)
+    A.put(blob((-8.6, -5), (-4, -9), (4, -9), (8.6, -4), (8.6, 3), (5.4, 8.4), (0, 10.4), (-5, 9), (-8, 5), (-9, 0)), "flesh", 0.80, 1.3, lit=0.22, fall=6, name="bf")
+    A.put(blob((3, -9), (12, -7), (11, 6), (4, 11), (6.4, 4), (5.6, -3)), "flesh", 0.55, clip="bf")
+    if not lift:
+        A.put(box(-10, -10, 10, -5.4), "flesh", 0.45, clip="bf")                                                  # the hat's shade
+        A.put(blob((-9, -5.4), (-6, -8), (-2, -5.8), (2, -8), (6, -5.4), (9, -7), (6, -10), (-7, -10)), "wood", 0.42, clip="bf")               # his fringe
+    if lift or not hat:
+        A.put(blob((-9.4, -3), (-10, -8), (-6, -12.4), (0, -13.6), (6, -12.6), (10.4, -8), (10, -1), (7.4, -4), (4.6, -7), (1, -5.4), (-2.6, -7.4), (-6, -5)), "wood", lambda X, Y: 0.46 - 0.02 * X, 1.1, lit=0.4, fall=4)
+        A.put(joined(strand([(-3, -12), (-4, -16)], 1.4, 0.5), strand([(1, -13), (3, -17)], 1.4, 0.5)), "wood", 0.42, 0.8)
+    if hat:
+        hatwear(A, -lift * 1.6)
+    stamp(A, round(x) - 9, round(line) - 4, BOYF[mood], INKS)
+
+
+BOYF = {  # seventeen across, eleven lines: the middle of his face is at the ninth, on the fifth line
+    "idle": (".................", "..ssss...ssssss..", "..KKKK...KKKKKK..", "..KKWW...KKWWW...", "..wKKW...wKKWw...", ".s....ss...s.s...", "..s.s...s...s....", "....sKKKKKKK.....", ".....KWWrWWK.....", "......KrrrK......", "................."),
+    "nod": (".................", ".................", ".................", "..K..K...K....K..", "...KK.....KKKK...", ".s....ss...s.s...", "..s.s...s...s....", "......KKK........", "......KrK........", "......KKK........", "................."),
+    "hit": ("...bb.....bbb....", "..KKKK...KKKKK...", ".KWWWWK.KWWWWWK..", ".KWKKWK.KWWKKWK..", ".KWWWWK.KWWWWWK..", "..KKKKss.KKKKK...", ".s....ss...s.s...", ".....KKKK........", "....KrrrrK.......", "....KrRRrK.......", ".....KKKK........"),
+    "one": ("...bbb...bb......", "..b........bbb...", "..KKKK...KKKKKK..", "..WWWW...WWWWWW..", "..WKKW...WKKWWw..", "...KK.ss..KK.s...", "..s.s...s...s....", ".................", ".....KKKKKK......", "....K......K.....", "................."),
+    "cheer": (".................", "...KK.....KKKK...", "..K..K...K....K..", ".................", ".cc...ss.....cc..", ".cs.KKKKKKKKKsc..", "...KWWWWrWWWWK...", "...KWWWWrWWWWK...", "....KrrRRRrrK....", ".....KKKKKKK.....", ".................")}
+
+
+def hatwear(A, y=0.0):
+    """A straw hat that has been sat on."""
+    weave = lambda X, Y: 0.70 + 0.08 * ((np.floor(X / 1.6) + np.floor(Y / 1.6)) % 2) - 0.012 * X - 0.02 * (Y + 12)     # noqa: E731
+    A.put(blob((-8.4, -8 + y), (-7, -15 + y), (-2, -18.6 + y), (4, -18 + y), (7.6, -14 + y), (8.6, -8 + y)), "straw", weave, 1.2, lit=0.3, fall=5, name="hat")
+    A.put(box(-12, -10.6 + y, 12, -7.4 + y), "vest", lambda X, Y: 0.60 - 0.02 * X, clip="hat")
+    A.put(blob((-17.6, -5.2 + y), (-12, -9 + y), (0, -10 + y), (12, -9.4 + y), (17.4, -6.6 + y), (13, -4.6 + y), (2, -3.6 + y), (-11, -3.2 + y)), "straw", weave, 1.2, lit=0.35, fall=3, name="brim")
+    A.put(strand([(-15, -5 + y), (-4, -5.4 + y), (8, -5.8 + y), (15, -6 + y)], 0.5, 0.5), "straw", 0.3, clip="brim")
+    for hx in (-16, -9.6, 9, 15):
+        A.dot(hx, -3.0 + y, "straw", 1)
+
+
+def boy(A, pose="idle", fins=2):
+    """On the pier's end, legs over the water, rod in both hands, nothing biting. fins: how many he still has. tug: somebody has hold of one."""
+    tug = pose == "tug"
+    A.at(*HIP)
+    far, near = (2.6, 17), (-10, 16) if not tug else (-15, 9)
+    for k, (ank, knee, v) in enumerate(((far, (-2.4, 3.6), 0.50), (near, (-10, 2.8) if not tug else (-10, 1.6), 0.74))):      # far leg first
+        A.at(*HIP)
+        A.put(strand([(1.4 - 1.6 * k, -2), knee, ank], 4.0, 2.7, 5), "flesh", v, 1.2, lit=0.28, fall=3)
+        A.put(ell(knee[0] - 0.6, knee[1] - 1.4, 2.2, 1.8), "flesh", min(1, v + 0.25))
+        wx, wl = HIP[0] + ank[0], HIP[1] + ank[1] / 1.2
+        if fins > k:
+            finart(A, "orange", wx - (2 if tug and k else 0), wl + 0.8, (104 if not k else 116) if not (tug and k) else 172, 0.66 if not (tug and k) else 0.80, False, L=38, foot=True)
+        else:                                                                # a foot, with a sticking plaster
+            A.put(blob((ank[0] - 9, ank[1] + 4.4), (ank[0] - 3, ank[1] - 1), (ank[0] + 2.6, ank[1] - 1.4), (ank[0] + 3, ank[1] + 3), (ank[0] - 2, ank[1] + 6), (ank[0] - 8.6, ank[1] + 7)), "flesh", v, 1.1, lit=0.25, fall=3)
+            for q in range(3):
+                A.dot(ank[0] - 8.6 + 1.9 * q, ank[1] + 6.2 - 0.2 * q, "skin", 1)
+            A.put(cap([(ank[0] - 4, ank[1] + 0.6), (ank[0] - 1.4, ank[1] + 3.6)], 0.9), "wall", 1.0)
+    A.at(*HIP)
+    A.put(blob((-10, -6), (-2, -8.4), (8, -8), (10, 1), (3, 3.4), (-9, 5.4), (-13, 1)), "suit", 0.62, 1.2, lit=0.28, fall=5, name="bs")                           # shorts
+    A.put(cap([(-11, 3.4), (-9, -5)], 0.7), "wall", 0.75, clip="bs")
+    lean = {"nod": 2, "hit": 3}.get(pose, 0)
+    A.put(blob((-7 + lean, -19), (3 + lean, -20), (8.6, -12), (8.6, -4), (-5.6, -4), (-8.4, -12)), "bill", 0.72, 1.2, lit=0.30, fall=5, name="tee")
+    A.put(box(-14, -15.4, 14, -12.8) | box(-14, -9.6, 14, -7), "vest", lambda X, Y: 0.64 - 0.02 * X, clip="tee")
+    if pose == "cheer":
+        for g, q in ((-1, (-19, -47)), (1, (14, -49))):
+            A.put(strand([(4 * g, -17), (11 * g, -25), q], 2.9, 2.2), "flesh", 0.72 if g < 0 else 0.58, 1.1, lit=0.25)
+            A.put(taper((4 * g, -17.6), (9.6 * g, -23), 4.0, 3.9), "bill", 0.70, 1.1, lit=0.3)
+            A.put(ell(q[0], q[1] - 1, 2.9, 3.0), "flesh", 0.8, 1.0, lit=0.2)
+        A.at(HIP[0] + 14, HIP[1] - 46, 1.0, 24)                                 # his hat, in the air
+        hatwear(A, 8)
+    else:                                                                   # the rod: line, float, hook
+        tip = {"nod": (-41, -10), "hit": (-38, -40)}.get(pose, (-42, -22))
+        rod = curve([(4, -7), (-16, -13), (-32, -19 if pose != "nod" else -14), tip], 5, False)
+        A.put(cap(rod, 0.75), "wood", 0.9, 0.8)
+        A.put(cap(rod[:5], 1.3), "wood", 0.35, 0.8)
+        fl = -tip[1] + 6
+        fl = min(fl, 14) if pose != "hit" else 2
+        A.put(cap([(tip[0] + 0.5, tip[1]), (tip[0] + 0.5, fl)], 0.5), "wall", 0.9)
+        A.put(ell(tip[0], fl + 2, 3.2, 4.0), "vest", 0.68, 1.0, lit=0.35, fall=3)
+        A.put(ell(tip[0], fl + 4.4, 3.2, 2.0) & box(tip[0] - 6, fl + 2.6, tip[0] + 6, fl + 9), "wall", 1.0)
+        A.put(cap(curve([(tip[0], fl + 7), (tip[0] + 0.4, fl + 13), (tip[0] - 2.4, fl + 15.4), (tip[0] - 4.8, fl + 13)], 5, False), 0.6), "wall", 0.45, 0)
+        for a, b, c, v in (((3 + lean, -15), (1, -7), (-10, -10.6), 0.55), ((-5 + lean, -16), (-9, -8), (-17, -13), 0.76)):         # both hands on it
+            A.put(strand([a, b, c], 2.8, 2.1), "flesh", v, 1.1, lit=0.25)
+            A.put(ell(c[0], c[1], 2.8, 2.7), "flesh", min(1, v + 0.06), 1.0, lit=0.2)
+            A.put(taper((a[0], a[1] - 0.6), ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), 4.0, 3.7), "bill", v, 1.1, lit=0.3)
+    dx, dy, r = {"nod": (-7, -23, -16), "hit": (-1, -31, 8), "one": (-7, -26, -8), "cheer": (-2, -31, 4)}.get(pose, (-5, -28, 0))
+    boyface(A, HIP[0] + dx, HIP[1] + dy / 1.2, {"tug": "idle"}.get(pose, pose), 1.0, r, pose != "cheer")
+    A.at(0, 0)
+
+
+def cheer(A, k):
+    """He has lost both and forgiven everything: he holds up a number."""
+    x, l = 286, 159
+    A.at(x, l)
+    for g in (-1, 1):
+        A.put(taper((3.4 * g, -11), (3.8 * g, -1), 3.4, 2.6), "flesh", 0.74 if g < 0 else 0.5, 1.2, lit=0.25, fall=3)
+        A.put(blob((1.4 * g, -2.4), (6 * g, -2.4), (9 * g, 1), (1.4 * g, 1.4)), "flesh", 0.66, 1.0)
+    A.put(blob((-8, -17), (8, -17), (9, -8), (0, -6.6), (-9, -8)), "suit", 0.62, 1.2, lit=0.28, fall=4)
+    A.put(blob((-7, -29), (7, -29), (8, -16), (-8, -16)), "bill", 0.72, 1.2, lit=0.3)
+    boyface(A, x, l - 37 / 1.2 - k, "cheer", 1.0, -4 + 6 * k)
+    A.at(x, l - 1.6 * k)
+    A.put(box(-13, -26, 13, -8, 1), "wall", 1.0, 1.3, lit=0.1)                                                                       # out of ten
+    A.put(ell(0, -21, 4.4, 3.4) | ell(0, -13.6, 5.2, 4.0), "vest", 0.62)
+    A.put(ell(0, -21, 1.8, 1.1) | ell(0, -13.6, 2.3, 1.4), "wall", 1.0)
+    for g in (-1, 1):
+        A.put(ell(13 * g, -17, 2.8, 3.2), "flesh", 0.78, 1.0, lit=0.2)
+    A.at(0, 0)
+
+
+# ------------------------------------------------------------------------------------ the gulls --
+GLAMP = 0
+GULLF = (("KKK........KKK", ".KKKK....KKKK.", "..WWKKK.KKWW..", "..WKKW..WKKW..", "...KK....KK..."),                          # cross
+         ("..KKK....KKK..", ".KWWWK..KWWWK.", ".KWKWK..KWKWK.", ".KWWWK..KWWWK.", "..KKK....KKK.."),                          # startled
+         ("..............", "..gggg..gggg..", ".KKKKK..KKKKK.", "..WKKW..WKKW..", "...gg....gg..."))                          # half asleep
+
+
+
+def gull(A, n, k):
+    """Gull n of three, flap k (0 up, 1 level, 2 down): cross, startled, half asleep. Each carries a signal lamp."""
+    cx, cl, _ = circle("gull", n)
+    t_ = (-8.0, 0.0, 6.5)[k]
+    A.at(cx, cl + (0.8, 0, -0.8)[k])
+    for s in (-1, 1):
+        w = blob((3 * s, -5), (12 * s, -8 + t_ * 0.6), (21 * s, -6 + t_), (32 * s, 0 + t_ * 1.5), (36 * s, 4 + t_ * 1.6), (30 * s, 5 + t_ * 1.35), (21 * s, 5 + t_ * 0.9), (10 * s, 6 + t_ * 0.25), (3 * s, 5))
+        A.put(w, "plume", 1.0 if s < 0 else 0.82, 1.3, lit=0.14, fall=4, name="w")
+        sag = lambda X: t_ * np.interp(np.abs(X), [3, 12, 21, 34], [0.0, 0.45, 0.95, 1.55])                         # noqa: E731
+        A.put(w, "plume", 0.50 if s < 0 else 0.40, clip="w", mask=lambda X, Y: Y > sag(X) + 0.6 + 1.0 * np.abs(np.sin(X * 0.55)))
+        A.put(w, "plume", 0.22, clip="w", mask=lambda X, Y: np.abs(Y - sag(X) - 0.6 - 1.0 * np.abs(np.sin(X * 0.55))) < 0.45)
+        A.put(w, "plume", 0.0, clip="w", mask=lambda X, Y: np.abs(X) > 27 + 1.5 * np.sin(Y * 1.3))
+        for q in (30, 33):
+            A.dot(q * s, 2.4 + t_ * float(np.interp(q, [21, 34], [0.95, 1.55])), "wall", 4)
+    A.put(blob((-5, 8), (0, 6), (5, 8), (3.4, 15), (-3.4, 15)), "plume", 0.55, 1.1)                                # tail
+    for s in (-1, 1):
+        A.put(cap([(2.6 * s, 10), (2.0 * s, 13.6)], 0.8), "bill", 0.4, 0.6)
+    lx, ly = 0.0, 16.6
+    A.put(ell(lx, ly, 4.0), "brassy", 0.45, 1.0, lit=0.5, fall=2)
+    sl, X, Y = A.world(ell(lx, ly, 3).box, 0)
+    A.ix[sl][np.hypot(X - lx, Y - ly) < 2.7] = GLAMP + n
+    A.dot(lx - 1, ly - 1.2, "wall", 4)
+    A.put(joined(ell(0, 2.6, 7.0, 9.0), ell(0, -8.4, 8.2, 8.0)), "plume", lambda X, Y: 1.0 - 0.22 * (X > 3.2), 1.3, lit=0.12, fall=5, name="gb")
+    stamp(A, cx - 7, round(cl + (0.8, 0, -0.8)[k] - 13.6 / 1.2), GULLF[n], INKS)
+    A.put(blob((-2.8, -5.4), (0, -6.4), (2.8, -5.4), (1.6, -1.8), (0, 0.4), (-1.6, -1.8)), "bill", lambda X, Y: 0.78 - 0.5 * (X > 0.4), 0.9)
+    A.dot(0, -1.0, "vest", 2)
+    A.at(0, 0)
+
+
+# ------------------------------------------------------------------------------------- the clam --
+CLAMX = LEDGEW[0][0] - 100                                                   # it was drawn with its right lip at 100
+
+
+def clam(A, pose="open"):
+    """A giant clam that sits with its mouth up: what falls into it, it keeps for a moment. pose open (a fin in it), bare, pearl, shut."""
+    at = lambda: A.at(CLAMX, 0)                                              # noqa: E731
+    at()
+    hx, hy = 76, 598 * 1.2                                                   # where its ribs meet, under the sand
+    lo = [(38, 555), (45, 551), (52, 549)]
+    dip = [(54, 556), (57, 563), (63, 560), (69, 565), (76, 561), (82, 565), (88, 561), (94, 565), (98, 556)]
+    ro = [(100, 551), (107, 554), (113, 557)]
+    foot = [(116.6, 562), (117, 570), (112, 581), (102, 588), (89, 592), (76, 593), (62, 592), (49, 588), (39, 580), (33.6, 569), (34.6, 561)]
+    flute = lambda X, Y: np.cos((np.arctan2(X - hx, hy - Y)) * 15.0)                                             # noqa: E731
+
+    def shellv(base):
+        def f(X, Y):
+            r = np.hypot((X - hx), (Y - hy))
+            return base + 0.26 * flute(X, Y) - 0.0045 * (X - hx) + 0.03 * np.cos(r / 2.2) - 0.008 * np.maximum(0, Y - 570 * 1.2)
+        return f
+    if pose != "shut":
+        top = []                                                             # the other valve, standing up behind: a scalloped fan, and its lining
+        for k in range(29):
+            a = math.pi * (k / 28)
+            rr = 1.0 + 0.055 * cos(a * 14)
+            top.append((hx - 40.5 * rr * cos(a), 562 - 37 * rr * sin(a) ** 0.85))
+        A.put(poly(U(top + [(108, 568), (44, 568)])), "shell", 0.62, 1.5, lit=0.35, fall=3, name="fan")
+        inner = poly(U([(hx + (a - hx) * 0.90, 567 + (b - 567) * 0.90) for a, b in top] + [(110, 570), (42, 570)]))
+
+        def lining(X, Y):
+            r = np.hypot((X - hx) / 43, (Y - 566 * 1.2) / 49)
+            return 0.10 + 0.70 * np.clip(r, 0, 1) ** 1.4 - 0.12 * np.cos(np.arctan2(566 * 1.2 - Y, X - hx) * 14) - 0.10 * (X > hx + 16)
+        A.put(inner, "nacre", lining, 0, clip="fan", dith=0.6)
+        A.put(blob(*U([(45, 566), (51, 555), (63, 551), (76, 553), (89, 551), (101, 555), (108, 566), (76, 574)])), "viol", lambda X, Y: 0.16 + 0.25 * np.cos(X / 3.1) - 0.012 * (Y - 560 * 1.2), clip="fan", dith=0.6)   # his mantle, and the dark of his throat
+        A.put(ell(76, 565 * 1.2, 19, 9), "abyss", 0.0, clip="fan")
+        if pose == "open":
+            finart(A, "green", 78 + CLAMX, 566, -72, 0.84, False, L=43)
+        if pose == "pearl":
+            A.at(76 + CLAMX, 557)
+            A.put(ell(0, 0, 9.6), "pearl", 0.70, 1.3, lit=0.9, fall=9)
+            A.put(ell(1.6, 5, 5.4, 2.6), "coral", 1.0)
+            A.put(ell(-3.4, -3.8, 2.6, 2.2), "wall", 1.0)
+        at()
+        A.put(poly(curve(U(lo + dip + ro + foot), 5)), "shell", shellv(0.50), 1.5, lit=0.26, fall=6, dith=0.5)
+        lip = curve(U(lo + dip + ro), 5, False)
+        A.put(cap(lip, 2.4), "viol", 0.55, 1.1, lit=0.4, fall=2.4)
+        A.put(cap([(a, b - 1.1) for a, b in lip], 0.7), "viol", 1.0)
+        A.at(0, 0)
+        return
+    rim = [(33, 561), (39, 556), (47, 562), (56, 554), (65, 562), (76, 554), (87, 562), (96, 554), (105, 562), (112, 557), (117, 562)]
+    up = [(114, 550), (105, 541), (93, 535), (76, 532), (59, 535), (46, 541), (37, 551)]
+    A.put(poly(curve(U(rim + foot), 5)), "shell", shellv(0.46), 1.5, lit=0.24, fall=6, dith=0.5)
+
+    def upper(X, Y):
+        a = np.arctan2(X - hx, Y - 505 * 1.2)
+        return 0.66 + 0.24 * np.cos(a * 15) - 0.004 * (X - hx) + 0.03 * np.cos(np.hypot(X - hx, Y - 505 * 1.2) / 2.2) - 0.010 * (Y - 545 * 1.2)
+    A.put(poly(curve(U(rim + up), 5)), "shell", upper, 1.5, lit=0.32, fall=7, dith=0.5)
+    A.put(cap(curve(U(rim), 5, False), 0.9), "ink", 0)
+    A.at(0, 0)
+
+
+# ------------------------------------------------------------------------------------ the moray --
+CAVE = (306, 542)
+
+
+def cave(P):
+    """His door: a hole in the rock, its edge worn smooth."""
+    P.at(*CAVE)
+    P.put(blob((-13, -6), (-6, -15), (6, -16), (20, -14), (20, 14), (4, 13), (-8, 10), (-14, 3)), "reeflow", 0.9, 1.3, line="abyss")
+    P.put(blob((-11, -5), (-5, -13), (6, -14), (20, -12), (20, 12), (4, 11), (-7, 8.4), (-12, 3)), "abyss", 0.0)
+    P.at(0, 0)
+
+
+def moray(A, pose="out"):
+    """Olive and gold, all teeth, no feet: the paddle is a matter of principle."""
+    x, l, _ = circle("moray")
+    if pose == "in":                                                         # two eyes in the dark
+        A.at(x + 9, l + 1)
+        A.put(blob((-12, 2), (-9, -7), (2, -10), (12, -9), (12, 9), (0, 9)), "eel", 0.0, 0)
+        for ex in (-5.5, 3):
+            A.put(ell(ex, -2, 2.9, 3.0), "fin", 0.95, 0.9)
+            A.put(ell(ex - 0.6, -1.6, 0.9, 1.9), "ink", 0)
+        A.at(0, 0)
+        return
+    hit = pose == "hit"
+    A.at(x, l)
+
+    def coat(base):
+        def f(X, Y):
+            d1, d2 = S.cells(X + 90, Y + 40, 6.4, 3)
+            return base + 0.34 * ((d2 - d1) < 0.22) - 0.2 * (d1 < 0.2)
+        return f
+    A.put(strand([(26, -2), (17, -6), (8, -11), (0, -13)], 4, 1.4), "eel", 0.75, 1.1, lit=0.3)                       # the frill along his back
+    A.put(strand([(26, 12), (17, 8), (9, 4), (2, 1)], 12, 11), "eel", coat(0.42), 1.5, lit=0.34, fall=9, dith=0.3)
+    op = 7 if hit else 4
+    low = blob((9, 5), (-2, 6 + op * 0.4), (-13, 6 + op), (-18, 5 + op), (-18, 8 + op), (-10, 12 + op), (2, 12 + op * 0.7), (10, 11))
+    top = blob((14, -9), (5, -13), (-5, -11), (-13, -6), (-20, -3), (-22, 0.6), (-18, 3), (-6, 3), (6, 4), (14, 6))
+    A.put(low | poly([(12, 0), (-17, 1), (-16, 6 + op), (4, 10 + op * 0.5)]), "vest", 0.10, 1.5)                     # the inside of that mouth
+    A.put(blob((4, 7), (-6, 6 + op * 0.7), (-13, 7 + op * 0.8), (-5, 10 + op * 0.7), (6, 10)), "pink", 0)
+    jaw = lambda X: 5.6 + op * np.clip((8 - X) / 26, 0, 1)                                                       # noqa: E731
+    A.put(low, "eel", coat(0.34), 1.3, lit=0.25, fall=5, dith=0.3, mask=lambda X, Y: Y > jaw(X) - 0.6)
+    for k in range(4):
+        tx = -16 + 5 * k
+        ty = float(jaw(tx))
+        A.put(poly([(tx - 1.5, ty + 1), (tx + 1.5, ty + 1), (tx - 0.2, ty - 3.4)]), "wall", 1.0, 0)
+    if pose == "out":                                                       # across his mouth, and his teeth are over it
+        finart(A, "paddle", x - 1, l + 3.4, 157, 0.82, False, L=40)
+        A.at(x, l)
+    A.put(top, "eel", coat(0.50), 1.5, lit=0.34, fall=7, dith=0.3)
+    for k in range(5):
+        tx = -19 + 4.6 * k
+        A.put(poly([(tx - 1.5, 2.0), (tx + 1.5, 2.0), (tx + 0.1, 6.0)]), "wall", 1.0, 0.5)
+    e = ell(-5, -6, 4.4, 4.3)
+    A.put(e, "fin", 0.92, 1.1, name="ee")
+    A.put(ell(-5.8 if not hit else -5, -5.6, 1.3 if not hit else 0.9, 2.6 if not hit else 0.9), "ink", 0, clip="ee")
+    if not hit:
+        A.put(e & above(lambda X: -6.8 - 0.34 * (X + 5)), "ink", 0, clip="ee")
+        A.put(e & above(lambda X: -7.8 - 0.34 * (X + 5)), "eel", 0.35, clip="ee")
+    A.put(cap([(-18.6, -3), (-20.4, -6)], 0.9), "eel", 0.7, 0.7)                                                   # nostrils like chimneys
+    if hit:
+        for q in range(4):
+            A.put(cap([(-14 + 6 * q, -18 - 2 * (q % 2)), (-16 + 7 * q, -23 - 3 * (q % 2))], 0.8), "wall", 1.0, 0.6)
+    A.at(0, 0)
+
+
+# ------------------------------------------------------------------------------------ the diver --
+DIV = (160, 384)
+
+
+def diver(A, k=0, face_=-1, fins=2, hit=False, at=DIV, rot=0.0, sc=1.0):
+    """A visitor, who came to see an octopus. Origin: the middle of the body. face_ -1 swims left."""
+    fl = face_ > 0
+    s = 1 if k else -1
+    w_ = math.radians(rot)
+
+    def world(x, y):
+        x = -x if fl else x
+        return at[0] + sc * (x * cos(w_) - y * sin(w_)), at[1] + sc * (x * sin(w_) + y * cos(w_)) / 1.2
+
+    def turn(a):
+        return (180 - a if fl else a) + rot
+    home = lambda: A.at(at[0], at[1], sc, rot, fl)                                                                # noqa: E731
+    for j, (hip, knee, foot, v, a) in enumerate((((11, 2), (21, 2 + 5.5 * s), (31, 2 + 7 * s), 0.36, 2 + 20 * s), ((11, -1), (22, 1 - 5.5 * s), (32, 1 - 7 * s), 0.62, 0 - 20 * s))):         # legs: the far one first
+        home()
+        A.put(strand([hip, knee, foot], 5.0, 3.4), "suit", v, 1.3, lit=0.34, fall=5)
+        fx, fl_ = world(foot[0] + 2.4, foot[1])
+        if fins > (0 if j else 1):
+            finart(A, "redwhite", fx, fl_, turn(a), 0.60 * sc, False, L=40, foot=True)
+        else:
+            A.put(blob((foot[0], foot[1] - 3), (foot[0] + 6, foot[1] - 2.6), (foot[0] + 9.4, foot[1] + 0.6), (foot[0] + 5, foot[1] + 3), (foot[0], foot[1] + 3)), "flesh", 0.78, 1.1, lit=0.2)
+    home()
+    if not hit:
+        A.put(strand([(-8, 4), (-15, 11), (-25, 10 - 2 * s)], 3.6, 2.7), "suit", 0.34, 1.2, lit=0.3, fall=4)            # far arm
+    A.put(blob((-14, -7), (0, -9.4), (12, -7), (15, 1), (6, 8), (-12, 7)), "suit", 0.54, 1.4, lit=0.42, fall=7, dith=0.5, name="suit")
+    A.put(strand([(-13, 3), (0, 5), (14, 1.6)], 1.4, 1.2), "bill", 0.72, clip="suit")
+    A.put(box(-8, -16, 13, -8, 3.8), "bill", lambda X, Y: 0.72 - 0.03 * (Y + 12), 1.3, lit=0.4, fall=4, name="tank")
+    A.put(box(-3, -18, -1, -6) | box(7, -18, 9, -6), "ink", 0, clip="tank")
+    A.put(cap([(-8, -12), (-11, -12)], 1.4), "wall", 0.4, 0.9)
+    if hit:
+        for q in (-1, 1):
+            A.put(strand([(-9, 2), (-15 - 3 * q, 11), (-20 - 7 * q, 19)], 3.6, 2.7), "suit", 0.5 + 0.1 * q, 1.2, lit=0.3, fall=4)
+            A.put(ell(-20.6 - 7 * q, 20.4, 3.2), "flesh", 0.8, 1.0, lit=0.2)
+    else:
+        A.put(strand([(-8, 4), (-17, 9 + 2 * s), (-27, 5 + 3 * s)], 3.8, 2.8), "suit", 0.60, 1.2, lit=0.34, fall=4)       # near arm
+        A.put(ell(-29, 4.6 + 3 * s, 3.4, 3.0), "flesh", 0.84, 1.0, lit=0.2)
+    A.put(ell(-20, -5, 9.6, 9.4), "suit", 0.44, 1.4, lit=0.40, fall=6)                                              # hood
+    A.put(blob((-29, -8), (-22, -11), (-17, -8), (-17, 2), (-22, 4.4), (-28, 2)), "flesh", 0.78, 0)
+    A.put(blob((-33, -12), (-23, -13), (-15, -11), (-15, -2), (-22, -0.6), (-33, -1.4)), "vest", 0.62, 1.2, lit=0.35, fall=2)      # the mask
+    A.put(blob((-31.2, -10.2), (-23, -11), (-17, -9.4), (-17, -3.4), (-23, -2.4), (-31.2, -3)), "eyew", 1.0)
+    for ex in (-28.0, -21.0):
+        A.put(ell(ex - (0 if hit else 0.8), -6.4, 0.9 if hit else 1.5, 0.9 if hit else 2.1), "ink", 0)
+    A.put(ell(-27, 2.4, 3.4, 2.6), "wall", 0.4, 1.0, lit=0.4)                                                        # the regulator, and its hose
+    A.put(strand([(-24, 3.6), (-15, 5), (-10, -3), (-10, -11)], 1.2, 1.2), "wall", 0.06, 0.4)
+    if hit:
+        for bx_, by_, br in ((-30, -20, 3.4), (-23, -26, 2.4), (-36, -26, 2.0), (-28, -33, 1.6)):
+            A.put(ell(bx_, by_, br) - ell(bx_, by_, br - 1.1), "deep", 1.0)
+    A.at(0, 0)
+
+
+# ------------------------------------------------------------------------------ what the sea does --
+def swell(A, big):
+    """A wave from the side, walking right: its foot is the waterline, its face streams (the sea's own run)."""
+    A.at(160, W + 0.5)
+    q = [(-65, 1), (-52, -3), (-38, -12), (-24, -27), (-10, -42), (6, -52), (22, -56), (36, -52), (47, -42), (53, -30)] if big else [(-35, 1), (-26, -2.4), (-16, -9), (-6, -16), (3, -19), (11, -18), (17, -12)]
+    lip = [(47, -35), (39, -40), (31, -38), (27, -28), (30, -15), (40, -5), (54, -1), (65, 1)] if big else [(12, -13), (9, -9), (13, -4), (23, -1), (35, 1)]
+    if big:
+        A.put(poly(curve(lip[:6], 6, False) + [(49, 1), (46, -14), (49, -27)]), "sea", lambda X, Y: 0.20 + 0.012 * (X - 27), 0, dith=0.7)
+    body = poly(curve(q + lip, 6, False))
+    fx, fy = (38, -40) if big else (12, -14)
+    rr = lambda X, Y: np.hypot((X - fx) * 0.7, Y - fy)                                                            # noqa: E731
+    A.put(body, "sea", lambda X, Y: 0.40 - 0.006 * Y + 0.28 * np.exp(-((rr(X, Y) - (14 if big else 6)) / (8 if big else 5)) ** 2) + 0.06 * np.cos(np.arctan2(Y - fy, X - fx) * 11), 1.4, lit=0.15, fall=6, dith=0.6, name="wv")
+    sl, X, Y = A.world(body.box, 3)
+    u = np.arctan2(Y - fy, (X - fx) * 0.7)
+    on = A.names["wv"][sl] & (np.cos(u * 13 + 2 * S.noise(X, Y, 9, 4)) > 0.25) & (rr(X, Y) > (7 if big else 4)) & (Y < -2)
+    b = S.bayer(X.shape, (slice(sl[0].start + A.y0, None), slice(sl[1].start + A.x0, None))) - 0.5
+    p = np.floor((-rr(X, Y) / (36 if big else 22)) * SEA[1] + b * 0.8).astype(int) % SEA[1]
+    v = np.clip(np.floor((0.9 - rr(X, Y) / (90 if big else 44)) * (SEA[2] - 1) + 0.5 + b), 0, SEA[2] - 1).astype(int)
+    A.ix[sl][on] = (SEA[0] + p * SEA[2] + v)[on]
+    crest = curve(q[4 if big else 2:] + lip[:1], 6, False)
+    n = len(crest)
+    A.put(joined(*[ell(crest[int(j / 23 * (n - 1))][0] + 1.6 * (float(S.hash2(j, 1)) - 0.5), crest[int(j / 23 * (n - 1))][1] + 0.6, (1.6 + 3.6 * (j / 23) ** 2 * (0.6 + 0.7 * float(S.hash2(j, 2)))) * (1 if big else 0.72)) for j in range(24)]), "foam", 0.86, 1.2, lit=0.4, fall=3)
+    for j in range(14 if big else 6):                                        # what falls off its lip, what is blown back
+        x, y = ((46 + 14 * float(S.hash2(j, 5)), -30 + 28 * float(S.hash2(j, 6)) ** 1.3) if j % 2 else (-14 + 40 * float(S.hash2(j, 8)), -56 - 9 * float(S.hash2(j, 9)))) if big else (12 + 9 * float(S.hash2(j, 5)), -10 + 9 * float(S.hash2(j, 6)))
+        A.put(ell(x, y, 0.9 + 0.8 * float(S.hash2(j, 7))), "wall", 1.0)
+    for j in range(20 if big else 11):
+        x = (-62 + 124 * j / 19) if big else (-33 + 66 * j / 10)
+        A.put(ell(x, 0.4 + 0.8 * sin(j * 1.9), (3.6 if big else 2.6) + 1.2 * float(S.hash2(j, 11)), 2.2), "white", 0.95, 0, lit=0.35, fall=3)
+    A.at(0, 0)
+
+
+def splash(A, k):
+    """A ball going through the surface: up, out, and down again."""
+    A.at(160, W)
+    h = lambda j, m: float(S.hash2(j, 3, m))                                                                       # noqa: E731
+    r, up = (13, 17, 21)[k], (14, 27, 19)[k]
+    if k < 2:
+        jets = [strand([(a * r * 0.62, 2), (a * r * 0.95, -up * 0.62 * (1 - 0.3 * a * a)), (a * r * 1.45, -up * (1 - 0.35 * a * a) * (0.75 + 0.4 * h(j, 1)))], 3.4, 0.9) for j, a in enumerate(np.linspace(-1, 1, 7))]
+        A.put(joined(*jets, ell(0, 1, r, 4)), "foam", lambda X, Y: 0.75 - 0.012 * Y, 1.1, line="deep", lit=0.35, fall=4)
+    A.put(ell(0, 1.4, r + 3 * k, 3.6) - ell(0, 0.6, r + 3 * k - 4.5, 1.7), "white", 1.0, 0)
+    for j in range((5, 11, 13)[k]):
+        a = (j / (4, 10, 12)[k] - 0.5) * 2
+        A.put(ell(a * r * 1.7, -up * (1.15 - 0.55 * a * a) * (0.75 + 0.5 * h(j, 5)) + (8 if k == 2 else 0), 1.2 + 0.9 * h(j, 6)), "wall", 1.0, 0.6, line="deep")
+    A.at(0, 0)
+
+
+def popped(A):
+    """An urchin has had it."""
+    A.at(160, W)
+    star = poly([((19 if j % 2 else 11) * cos(TAU * j / 18), (19 if j % 2 else 11) * sin(TAU * j / 18)) for j in range(18)])
+    A.put(star, "wall", 1.0, 1.5)
+    A.put(ell(0, 0, 8.4), "bill", 0.95, 0)
+    for j, (rp, v) in enumerate((("vest", 0.62), ("white", 1.0), ("bill", 0.7), ("white", 1.0), ("sky", 0.0), ("white", 1.0), ("vest", 0.62), ("sky", 0.0))):    # its panels, going their ways
+        a = TAU * j / 8 + 0.3
+        c, q = (21 * cos(a), 19 * sin(a)), a + 0.6 * (-1) ** j
+        A.put(blob((c[0] + 6 * cos(q), c[1] + 6 * sin(q)), (c[0] + 3 * cos(q + 1.7), c[1] + 3 * sin(q + 1.7)), (c[0] - 5 * cos(q), c[1] - 5 * sin(q)), (c[0] + 2 * cos(q - 1.6), c[1] + 2 * sin(q - 1.6))), rp, v, 1.2, lit=0.3, fall=3)
+    A.at(0, 0)
+
+
+def flatball(A):
+    """What is left of one, and it knows."""
+    A.at(160, W, 1.0, -6)
+    A.put(blob((-14, 5), (-14.5, 0), (-10, -4), (-5, -2.6), (0, -6), (6, -6), (9.6, -1.4), (14, 0.4), (15, 4.6), (8, 7), (-7, 7)), "white", 1.0, 1.3, lit=0.3, fall=5, name="fb")
+    for a, b, rp, v in ((-13, -7, "vest", 0.64), (-1, 4, "bill", 0.7), (9, 13, "sky", 0.0)):
+        A.put(blob((a - 1, 10), (a + 1.4, -9), (b - 1, -9), (b + 1, 10)), rp, v, clip="fb", lit=0.2)
+    A.put(strand([(-12, 1.6), (-6, 3.4), (0, 1), (5, 3.4), (12, 3)], 0.6, 0.6), "wall", 0.12, clip="fb")
+    A.put(cap([(-4, -3), (-3, 1.4)], 0.5) | cap([(8, -2), (5.6, 1.6)], 0.5), "wall", 0.12, clip="fb")
+    A.put(cap([(1.4, -6), (2.6, -9.6)], 1.1), "wall", 1.0, 0.8)
+    A.at(0, 0)
+
+
+def inkpuff(A):
+    """What he keeps for emergencies: once a ball."""
+    A.at(160, W)
+    h = lambda j, m: float(S.hash2(j, 7, m))                                                                       # noqa: E731
+    P_ = [((24 * h(j, 1) + 5) * cos(j * 2.4), (15 * h(j, 2) + 3) * sin(j * 2.4), 8 + 6 * h(j, 3)) for j in range(17)]
+    A.put(joined(*[ell(*p) for p in P_]), "inky", 0.2, 1.3, line="deep")
+    for x, y, r in sorted(P_, key=lambda q: q[1]):
+        A.put(ell(x, y, r), "inky", lambda X, Y, x=x, y=y, r=r: 0.52 - 0.50 * np.clip((Y - y) / r, -0.7, 1) - 0.25 * np.clip((X - x) / r, -0.6, 1), lit=0.35, fall=r * 0.6, dith=0.9)
+    for j in range(14):
+        a, f = TAU * h(j, 5), 1.2 + 0.5 * h(j, 6)
+        A.put(ell(30 * f * cos(a), 19 * f * sin(a), 0.9 + 1.5 * h(j, 8)), "ink", 0)
     A.at(0, 0)
 
 
@@ -1562,49 +2049,39 @@ def moods(t):
                 fr = r["frames"]
             elif nm == "rays":
                 fr = [[m["sky"][1] if c[2] > c[0] else K.lerp(m["sky"][1], c, dict(squall=0.12, gold=1.0, deep=0.25)[sid]) for c in q] for q in r["frames"]]
-            elif nm in ("sea", "line"):
+            elif nm in ("sea", "current"):
                 ms = int(ms * dict(squall=0.62, gold=1.2, deep=1.4)[sid])
             runs[nm] = (fr, ms)
         t.scene(sid, label, note, runs, art, art_low=[f(c) for c in t.low_art])
 
 
 def top_life(t, solid, P):
-    """What moves up there: the sun's rays, the lighthouse's beam, the propeller, bulbs along the pier, balls in the pouch."""
+    """The lighthouse's beam."""
     X, Y = E.XW, E.YW
     # the beam: it turns, so what one sees of it is its length. A place d along it is lit while cos(angle) > d
-    cx, cy = 76, 121 * 1.2 - 60.5
+    cx, cy = 76, 121 * 1.2 - 60.5 * LH
     dx, dy = X - cx, Y - cy
     r = np.abs(dx) / 74
     side = dx < 0
-    m = (np.abs(dy) < 1.6 + 0.13 * np.abs(dx)) & (np.abs(dx) > 6.5) & (r < 1) & ~solid & (P.ix < 64)
+    m = (np.abs(dy) < 1.6 + 0.10 * np.abs(dx)) & (np.abs(dx) > 5.5) & (r < 1) & ~solid & (P.ix < 64)
     skyix = np.isin(P.ix, ramp("skyall"))
     m &= skyix
     m &= (np.abs(dy) < 0.6 + 0.10 * np.abs(dx)) | (S.bayer(X.shape) < 0.5)
     b = S.bayer(X.shape)
-    k = np.clip(np.floor(r * 6 + (b - 0.5) * 0.9), 0, 5).astype(int) + 6 * side
+    k = np.clip(np.floor(r * 5 + (b - 0.5) * 0.9), 0, 4).astype(int) + 5 * side
     v = np.isin(P.ix, ramp("skyall")[3:]).astype(int)
     fr = []
     for f in range(24):
         a = cos(TAU * f / 24)
         row = []
-        for q in range(12):
-            d = (q % 6 + 0.5) / 6
-            on = max(0.0, min(1.0, ((-a if q >= 6 else a) - d) * 5 + 0.5)) * (0.85 - 0.45 * d)
+        for q in range(10):
+            d = (q % 5 + 0.5) / 5
+            on = max(0.0, min(1.0, ((-a if q >= 5 else a) - d) * 5 + 0.5)) * (0.85 - 0.45 * d)
             for w in (0, 1):
                 row.append(K.lerp(E.TABLE[ramp("skyall")[2 + w]], (255, 250, 214), on * 0.78))
         fr.append(row)
-    i = t.run("beam", 24, fr, 110)
+    i = t.run("beam", 20, fr, 110)
     t.label(E.wwin(0, 0, 320, 640), m, i + k * 2 + v)
-    # bulbs from the hut to the boy's post
-    n = 7
-    i = t.lamprun("bulbs", n, [(255, 236, 130), (255, 120, 110), (130, 240, 170), (120, 210, 255), (255, 236, 130), (255, 150, 220), (130, 240, 170)], ms=160,
-                  pattern=[[1.0 if (k + f) % 3 else 0.15 for k in range(n)] for f in range(3)])
-    for k in range(n):
-        x, l = BULBS[k]
-        t.lab[(np.hypot(X - x, Y - l * 1.2) < 2.8)] = i + k
-
-
-BULBS = [(260.5 + 9 * k, 155.8) for k in range(7)]
 
 
 def wind(t, solid, P):
@@ -1630,7 +2107,7 @@ def wind(t, solid, P):
 
 def pennant(t, free):
     def fn(X, Y, k):
-        x, y = X - 304, Y - 97 * 1.2
+        x, y = X - 304, Y - 100 * 1.2
         w = 2.0 * np.sin(TAU * (x / 15 - k / 8)) * np.clip(x / 8, 0, 1)
         h = 5.2 - 0.27 * x
         d = np.maximum(np.abs(y - w) - h, np.maximum(-x, x - 14))
@@ -1638,54 +2115,34 @@ def pennant(t, free):
         c = np.where((s > 0)[..., None], E.R["fin"][3], E.R["fin"][1])
         c = np.where((d > -0.1)[..., None], E.R["ink"][0], c)
         return c, (d < 1.0).astype(np.float32)
-    t.animate("pennant", E.mwin(300, 86, 320, 106), fn, 8, 6, 90, free=free)
+    t.animate("pennant", E.mwin(300, 89, 320, 109), fn, 8, 5, 90, free=free)
+
+
+SUN = (35, 32)
 
 
 def sun_rays(t, free):
     """Sixteen rays that turn; the sun itself stands still."""
-    c = (38, 38 * 1.2)
+    c = (SUN[0], SUN[1] * 1.2)
 
-    def fn(X, Y, k):
-        r, a = np.hypot(X - c[0], Y - c[1]), np.arctan2(Y - c[1], X - c[0])
-        u = np.abs(((a / TAU * 12 + k / 8) % 1.0) - 0.5)
-        lng = np.floor(a / TAU * 12 + k / 8) % 2
-        far = 27 + 7 * lng
-        on = (r > 21) & (r < far) & (u * r * TAU / 12 < 2.9 * (1 - (r - 21) / (far - 20)) + 0.4)
-        col = np.where((r < 25)[..., None], np.array((255, 240, 170)) / 255, np.array((255, 214, 120)) / 255)
-        return col, on.astype(np.float32)
-    t.animate("rays", E.mwin(0, 0, 80, 76), fn, 8, 8, 110, free=free)
+    X, Y = E.XW, E.YW
+    r, a = np.hypot(X - c[0], Y - c[1]), (np.arctan2(Y - c[1], X - c[0]) / TAU * 16 + 0.5) % 16
+    k = np.floor(a).astype(int)
+    u = np.abs(a - k - 0.5) * r * TAU / 16
+    m = (r > 21.5) & (r < np.where(k % 2, 27, 33)) & (u < np.where(k % 2, 1.6, 2.7) * (1 - (r - 21.5) / np.where(k % 2, 7.5, 14)) + 0.3) & free & (t.lab == 0)
+    n = 8
+    i = t.run("rays", n, [[K.lerp((255, 190, 60), (255, 252, 214), max(0.0, cos(TAU * (q / n - f / 16))) ** 2) for q in range(n)] for f in range(16)], 90)
+    t.lab[m] = (i + k % n)[m]
+    gx, gy, _ = circle("gondola")
 
-    def prop(X, Y, k):
-        x, y = X - 306.4, Y - ((40 + BD) * 1.2 - 1)
-        a = np.abs(x * 3.2 + 0 * y) < 2.6
-        on = a & (np.abs(y) < 15)
-        w = 0.5 + 0.5 * np.cos(TAU * (y / 11 + k / 4))
-        return E.rc("wall", 0.55 + 0.45 * w), on & (np.abs(y) > 3)
-    t.animate("prop", E.mwin(300, 24 + BD, 314, 60 + BD), prop, 4, 5, 50, free=free)
+    def prop(X, Y, k):                                                     # behind the gondola: slow, one can count its blades
+        x, y = X - gx - 18.4, Y - gy * 1.2
+        h = 9.5 * abs(cos(math.pi * (k + 0.5) / 6))
+        return np.where((np.abs(y) < h - 1.2)[..., None], E.rc("wall", 0.62 + 0.3 * np.sign(y)), E.R["ink"][0]), ((np.abs(y) < h) & (np.abs(x) < 1.7)).astype(np.float32)
+    t.animate("prop", E.mwin(gx + 14, gy - 10, gx + 24, gy + 10), prop, 6, 5, 90, free=free)
 
 
 # ============================================================================ those who come and go ==
-def diver(A, k=0):
-    """A visitor. Origin: the middle of him or her; swims to the left, or did until just now."""
-    s = 1 if k else -1
-    A.put(strand([(14, 3), (27, 6 + 5 * s), (39, 8 + 2 * s)], 5.0, 3.4), "ink", 0, 1.0)
-    A.put(strand([(14, -1), (28, 1 - 5 * s), (40, -2 - 5 * s)], 5.4, 3.6), "navy", 0.7, 1.2, lit=0.3, fall=5)
-    A.put(blob((-14, -7), (0, -9), (15, -6), (17, 3), (4, 8), (-13, 6)), "navy", 0.62, 1.3, lit=0.4, fall=7, name="suit")
-    A.put(strand([(-12, 1), (0, 3), (15, 0)], 1.2, 1.2), "fin", 0.7, clip="suit")
-    A.put(box(-9, -15, 13, -7, 3.6), "fin", 0.66, 1.2, lit=0.4, fall=4, name="tank")
-    A.put(box(-3, -16, -1, -6) | box(7, -16, 9, -6), "ink", 0, clip="tank")
-    A.put(strand([(-9, 4), (-18, 11 + 2 * s), (-27, 9 - 3 * s)], 3.6, 2.6), "navy", 0.7, 1.1, lit=0.3, fall=4)
-    A.put(ell(-29, 8 - 3.4 * s, 3.4, 3.0), "skin", 0.8, 0.9, lit=0.2)
-    A.put(ell(-21, -5, 9.4, 9.0), "navy", 0.62, 1.2, lit=0.3, fall=5)
-    A.put(ell(-24, -4, 7.0, 7.4), "skin", 0.75, 0, lit=0.2)
-    A.put(blob((-34, -12), (-22, -13), (-14.5, -11), (-14.5, -1), (-22, 0.6), (-34, 0)), "vest", 0.62, 1.1, lit=0.3, fall=2)
-    A.put(blob((-32.4, -10.4), (-22, -11.4), (-16.4, -9.6), (-16.4, -2.4), (-22, -1), (-32.4, -1.8)), "eyew", 1.0)
-    for x in (-28.4, -21.6):
-        A.put(ell(x, -5.6, 1.3, 1.9), "ink", 0)
-    A.put(ell(-26, 2.0, 3.2, 2.4), "wall", 0.4, 0.8)
-    A.put(strand([(-23, 3), (-14, 4), (-10, -8)], 1.2, 1.2), "wall", 0.1, 0.5)
-
-
 def bigwave(A, k, f=1.0):
     """The third wave, and he is in front of it. It walks to the right; its face is a run of the sea's own colours, so it streams."""
     A.at(160, W + 2, 1.0)
@@ -1735,7 +2192,7 @@ def bigwave(A, k, f=1.0):
 def shoulder(A, k):
     """The same wave a moment later and from in front: it is breaking behind him, and he is on what is left."""
     A.at(0, 0)
-    edge = [(-20, 192), (18, 194), (52, 201), (92, 213), (134, 226), (180, 239), (230, 252), (282, 264), (345, 275)]
+    edge = [(-20, 190), (18, 196), (52, 206), (92, 219), (134, 231), (180, 242), (230, 253), (282, 264), (345, 275)]
     E_ = curve([(a, b * 1.2) for a, b in edge], 7, False)
     body = poly(E_ + [(345, (W + 9) * 1.2), (-20, (W + 9) * 1.2)])
 
@@ -1761,16 +2218,24 @@ def shoulder(A, k):
     h = lambda j, m: float(S.hash2(j, k * 3, m))                           # noqa: E731
     for j in range(30):                                                    # spray over it
         A.put(ell(2 + 130 * h(j, 1), (180 + 34 * h(j, 1) - 26 * h(j, 2)) * 1.2, 0.9 + 1.4 * h(j, 3)), "wall", 1.0)
-    puffs = [(-6 + 82 * h(j, 5) ** 1.1, 190 + 122 * h(j, 6), 8 + 10 * h(j, 7)) for j in range(64)]
-    puffs = sorted((q for q in puffs if q[0] < 44 + 0.30 * (q[1] - 192) - q[2] * 0.4), key=lambda q: q[1] - 0.8 * q[2])
-    m = None
-    for x, l, r in puffs:
-        m = ell(x, l * 1.2, r) if m is None else m | ell(x, l * 1.2, r)
-    A.put(m, "foam", 0.5, 1.4, name="foam")
-    for x, l, r in puffs:                                                  # white water: lumps like cloud, with bubbles in it
-        A.put(ell(x, l * 1.2, r), "foam", lambda X, Y, l=l, r=r: 0.58 - 0.66 * np.clip((Y - l * 1.2) / r + 0.15, -0.5, 1) + 0.22 * (S.noise(X, Y, 5, 3) - 0.5), lit=0.30, fall=r * 0.7, dith=0.9)
-    for j in range(26):                                                    # and is thrown forward
-        A.put(ell(70 + 64 * h(j, 11), (232 + 70 * h(j, 12)) * 1.2, 1 + 2.4 * h(j, 13)), "white", 0.95, 0, lit=0.2, fall=2)
+    n = len(E_)
+    crest = []
+    for j in range(44):                                                    # its crest, breaking hardest at the left and running out along the shoulder
+        f = j / 43
+        q = E_[min(n - 1, int(f * 0.80 * (n - 1)))]
+        r = 2.4 + 9.5 * (1 - f) ** 1.7 * (0.65 + 0.6 * h(j, 5))
+        crest.append((q[0] + 3 * (h(j, 6) - 0.5), q[1] + 0.35 * r - 2, r))
+        if f < 0.42:                                                       # and what has already come down, on the face under it
+            crest.append((q[0] - 4 + 9 * h(j, 7), q[1] + r * 1.5 + 7 * h(j, 8), r * 0.72))
+    A.put(joined(*[ell(*q) for q in crest]), "foam", 0.6, 1.4)
+    for x, y_, r in sorted(crest, key=lambda q: -q[1]):
+        A.put(ell(x, y_, r), "foam", lambda X, Y, y_=y_, r=r: 0.72 - 0.56 * np.clip((Y - y_) / r, -0.5, 1), lit=0.34, fall=r * 0.7, dith=0.5)
+    sl, X, Y = A.world((0, 200 * 1.2, 190, (W + 6) * 1.2), 0)                # and a lace of it left lying on the face, thinner the further down
+    under_ = Y - np.interp(X, [q[0] for q in E_], [q[1] for q in E_])
+    lace_ = S.lace((X * 0.9 + Y * 0.5) * 0.55, Y - X * 0.45, 12, 4 + k, 0.30) > 0.35 + under_ / 90 + X / 260
+    A.field(lace_ & (under_ > 10) & (S.noise(X, Y, 15, 5) > 0.35), "foam", np.full(X.shape, 0.75), 0.0, sl)
+    for j in range(20):                                                    # the board's own wake
+        A.put(ell(30 + 46 * h(j, 11), (283 + 15 * h(j, 12)) * 1.2, 1.4 + 3.4 * h(j, 13)), "foam", 0.9, 0, lit=0.3, fall=3)
     for j in range(36):
         x = 60 + 270 * j / 35
         A.put(ell(x, (W + 4 + 1.2 * sin(j * 1.9 + k * 2)) * 1.2, 5 + 3 * h(j, 9), 3.6), "white", 0.95, 0, lit=0.35, fall=4)
@@ -1791,29 +2256,6 @@ def surfboard(A, x, line, rot, L=104, w=17, number=True):
         A.put(ell(0, 0, 11.4, 7.6), "wall", 1.0, clip="deck")
         A.put(ell(0.6, -3, 4.4, 2.9) | ell(0, 2.6, 5.2, 3.2), "ink", 0, clip="deck")
         A.put(ell(0.6, -3, 2.0, 1.1) | ell(0, 2.6, 2.4, 1.2), "wall", 1.0, clip="deck")
-    A.at(0, 0)
-
-
-def cheer(A, k):
-    """The boy, who has lost a fin and forgiven everything: he holds up a number."""
-    A.at(262, 151, 1.15)
-    for g in (-1, 1):
-        A.put(taper((3 * g, -10), (3.6 * g, -1), 3.2, 2.4), "skin", 0.68 if g < 0 else 0.45, 1.1, lit=0.25, fall=3)
-        A.put(blob((1 * g, -2), (6 * g, -2), (8 * g, 1), (1 * g, 1)), "skin", 0.6, 0.9)
-    A.put(blob((-7, -15), (7, -15), (8, -7), (0, -6), (-8, -7)), "navy", 0.9, 1.1, lit=0.2, fall=4)
-    A.put(blob((-6, -26), (6, -26), (7, -14), (-7, -14)), "fin", 0.78, 1.1, lit=0.3)
-    A.put(ell(0, -31, 6.8, 6.6), "skin", 0.76, 1.1, lit=0.25, fall=5)
-    for g in (-1, 1):
-        A.put(ell(2.6 * g, -32, 1.3, 1.7), "ink", 0)
-    A.put(ell(0, -27.6, 2.8, 2.0), "vest", 0.0)
-    y = -1.6 * k
-    A.put(blob((-13, -34 + y), (-6, -36 + y), (-5, -43 + y), (4, -44 + y), (6, -36 + y), (13, -34 + y), (0, -32.6 + y)), "hair", 0.8, 1.1, lit=0.3, fall=3)
-    A.at(262, 151 - 2 * k, 1.15)
-    A.put(box(-12, -25, 12, -7, 1), "wall", 1.0, 1.2, lit=0.1)                                                                       # out of ten
-    A.put(ell(0, -19.6, 4.4, 3.4) | ell(0, -12.6, 5.2, 4.0), "vest", 0.62)
-    A.put(ell(0, -19.6, 1.8, 1.1) | ell(0, -12.6, 2.3, 1.4), "wall", 1.0)
-    for g in (-1, 1):
-        A.put(ell(12 * g, -16, 2.6, 3.0), "skin", 0.7, 0.9, lit=0.2)
     A.at(0, 0)
 
 
@@ -1945,53 +2387,61 @@ def looks(*q):
 
 
 SIX = ("left2", "right2", "left3", "right3", "left4", "right4")
-FLAP = ["gull0", "gull1", "gull2", "gull1"]
-GULLS = ["gull0", "gull1", "gull2"]
+REST = ["pel-idle", "boy-one", "gull0-1", "gull1-0", "gull2-2", "clam-pearl", "moray-bare", "diver-l0-one"]              # all of them, going about their business
+
+
+def flap(n, pts=((0, 0, 0),), loop=2.4, step=0.14, at=0):
+    q = ["gull%d-%d" % (n, k) for k in (0, 1, 2, 1)]
+    return along(q[at:] + q[:at], list(pts), loop, step)
 
 
 def bare(*keys):
     return [("bare-" + k, 0, 0) for k in keys]
 
 
+def turns(*q):
+    """Poses one after another: (name, from, to)."""
+    return [(n, 0, 0, a, b) for n, a, b in q]
+
+
 def story(t):
-    base = ["face-calm", "boy"] + GULLS
+    base = ["face-calm"] + REST
     lp = 2.4
-    t.panel("He got the board first", "Ocho has eight feet and two fins. The fins are your flippers, and they are in the middle of the table: sky above, reef below.", 197,
+    t.panel("He got the board first", "Ocho has eight feet and two fins. The fins are your flippers, and they are in the middle of the table: sky above, reef below.", 199,
             ball=[(134, 303, 0), (136, 301, 0.6), (138, 303, 1.2), (136, 305, 1.8), (134, 303, lp)], sec=0.3, hide=base + list(SIX),
             cast=looks(("calm", 0, 1.5), ("bob", 1.5, lp)) + bare("left2", "right2") + along(["ring0", "ring1"], [(105, 299, 0), (109, 299, 1.2), (105, 299, lp)], lp, 0.3) + along(["shoall0", "shoall1"], [(150, 332, 0), (120, 336, lp)], lp) +
-            [("boy", 0, 0), ("boyfin", 0, 0)], led=0)
+            [("pelfin", 0, 0)], led=0)
     lp = 2.4
-    t.panel("Up falls down", "Kick it up and it flies, off the gulls, and falls back to him. Bare arms go up there too, feeling about for a fin.", 24,
-            ball=[(140, 226, 0), (136, 176, 0.3), (128, 128, 0.62), (134, 108, 0.85), (160, 112, 1.15), (180, 142, 1.5), (184, 226, 2.0), (184, 260, lp)], sec=0.72, trail=4,
-            hide=base + list(SIX), cast=[("pelfin", 0, 0)] + bare("left3", "right3", "left2", "right2") + along(FLAP, [(64, 62, 0), (100, 50, lp)], lp) + along(FLAP, [(130, 100, 0), (112, 88, 1.15), (124, 74, 1.5), (130, 100, lp)], lp) + along(FLAP[1:], [(150, 64, 0), (186, 60, lp)], lp) +
-            [("boy", 0, 0), ("boyfin", 0, 0)], led=1)
+    t.panel("Up falls down", "A pelican throws the ball and the sky plays with it, but what goes up falls back to him. Bare arms go up there too, feeling about for a fin.", 2,
+            ball=[(74, 170, 0), (74, 170, 0.35), (92, 150, 0.45), (108, 138, 0.6), (140, 124, 0.85), (166, 130, 1.0), (186, 100, 1.3), (196, 140, 1.7), (178, 202, lp)], sec=0.82, trail=4,
+            hide=base + list(SIX), cast=turns(("pel-wind", 0, 0.38), ("pel-throw", 0.38, 1.1), ("pel-idle", 1.1, lp)) + bare("left3", "right3", "left2", "right2") + flap(0, loop=lp) + flap(1, loop=lp, at=1) + flap(2, loop=lp, at=2) +
+            [("boy-idle", 0, 0)], led=1)
     lp = 2.3
     t.panel("Down falls up", "Under water it floats back up, and he ducks his head to look. The same fin kicks DOWN: at the clam, and the diver.", 299,
-            ball=[(70, 462, 0), (92, 408, 0.4), (120, 361, 0.8), (88, 386, 1.0), (54, 400, 1.2), (47, 440, 1.5), (52, 506, lp)], sec=1.0, trail=2,
+            ball=[(70, 462, 0), (88, 404, 0.4), (112, 354, 0.8), (84, 386, 1.0), (54, 402, 1.2), (47, 440, 1.5), (52, 506, lp)], sec=1.0, trail=2,
             hide=base + list(SIX) + ["left", "right"], cast=[("nohead", 0, 0), ("duck-look", 0, 0, 0, 0.75), ("duck-grin", 0, 0, 0.75, lp)] + kick("left", [0.8], lp, "a") + kick("right", [], lp) + bare("left4") +
-            along(["diver0", "diver1"], [(0, 0, 0), (4, 3, lp / 2), (0, 0, lp)], lp, 0.3), led=2)
+            along(["divedown0", "divedown1"], [(0, 0, 0), (4, 3, lp / 2), (0, 0, lp)], lp, 0.3), led=2)
     lp = 2.8
     t.panel("Somebody's fin", "Six odd fins are about, and most are on somebody. Knock one loose, and an arm eases it off while he looks the other way.", 100,
-            ball=[(140, 250, 0), (150, 192, 0.35), (178, 152, 0.7), (150, 136, 1.1), (118, 170, 1.6), (112, 220, 2.1), (140, 250, lp)], sec=0.36, trail=4,
-            hide=base + list(SIX), cast=looks(("innocent", 0, 2.1), ("sly", 2.1, lp)) + [("pelfin", 0, 0)] + bare("left2", "left3", "right3") + [("boy", 0, 0), ("boyfin", 0, 0, 0, 1.0), ("boyfin", -1, 1, 1.0, 1.3), ("boyfin", 0, 0, 1.3, 1.6), ("boyfin", -1, 2, 1.6, lp), ("ease", 0, 0)] +
-            along(FLAP, [(60, 74, 0), (96, 66, lp)], lp), led=3)
+            ball=[(140, 250, 0), (150, 192, 0.35), (184, 146, 0.7), (150, 130, 1.1), (118, 170, 1.6), (112, 220, 2.1), (140, 250, lp)], sec=0.36, trail=4,
+            hide=base + list(SIX), cast=[("pelfin", 0, 0), ("pel-idle", 0, 0)] + looks(("innocent", 0, 2.1), ("sly", 2.1, lp)) + bare("left2", "left3", "right3") + [("boy-tug", 0, 0), ("ease", 0, 0)] + flap(0, loop=lp) + flap(1, loop=lp, at=1), led=3)
     lp = 3.0
     t.panel("One up, one down", "Every fin he finds is another flipper, up there or down here. With eight, the ball goes hand over hand.", 172, event="blush",
-            ball=[(150, 324, 0), (120, 262, 0.35), (86, 206, 0.7), (150, 192, 1.05), (228, 206, 1.4), (190, 262, 1.8), (180, 326, 2.15), (160, 350, 2.35), (150, 324, lp)], sec=1.24, trail=6,
-            hide=base + ["left", "right", "left2", "right2"], cast=looks(("upleft", 0, 1.0), ("up", 1.0, 1.2), ("upright", 1.2, 1.9), ("grin", 1.9, lp)) + kick("left", [0.0 + 0.05], lp) + kick("right", [2.15], lp) + kick("left2", [0.72], lp) + kick("right2", [1.42], lp) +
-            [("boy", 0, 0)], led=4)
+            ball=[(132, 312, 0), (118, 262, 0.35), (92, 208, 0.7), (150, 192, 1.05), (228, 208, 1.4), (196, 262, 1.8), (188, 312, 2.15), (160, 340, 2.35), (132, 312, lp)], sec=1.24, trail=6,
+            hide=base + ["left", "right", "left2", "right2"], cast=looks(("upleft", 0, 1.0), ("up", 1.0, 1.2), ("upright", 1.2, 1.9), ("grin", 1.9, lp)) + kick("left", [0.05], lp) + kick("right", [2.15], lp) + kick("left2", [0.72], lp) + kick("right2", [1.42], lp) +
+            [("pel-idle", 0, 0), ("boy-one", 0, 0)], led=4)
     lp = 2.6
     t.panel("Out of breath", "Eight bubbles, and then it goes flat and sinks to whatever lives down here. The longest arm has the moray's canoe paddle.", 440, scene="deep",
-            ball=[(190, 568, 0), (194, 558, 0.7), (210, 550, 1.4), (221, 542, 1.9), (170, 560, 2.2), (150, 566, lp)], sec=1.92, trail=2, hide=base + ["right4", "left4"],
-            cast=kick("right4", [1.9], lp) + [("wreckfin", 0, 0)] + along(["peer"], [(0, 0, 0), (2, 3, lp / 2), (0, 0, lp)], lp, 0.2) + along(["bub1"], [(196, 548, 0), (190, 450, lp)], lp) + along(["bub0"], [(210, 540, 0), (216, 452, lp)], lp) + along(["bub2"], [(180, 530, 0), (176, 446, lp)], lp),
-            hold=dict(clam=0, breath=7, eye=3, moray=4, fins=10), led=5)
+            ball=[(190, 572, 0), (206, 562, 0.7), (236, 546, 1.4), (258, 528, 1.9), (200, 558, 2.2), (170, 576, lp)], sec=1.92, trail=2, hide=base + ["right4", "left4"],
+            cast=kick("right4", [1.9], lp, "a") + [("wreckfin", 0, 0), ("clam-shut", 0, 0), ("moray-bare", 0, 0)] + along(["peer"], [(0, 0, 0), (2, 3, lp / 2), (0, 0, lp)], lp, 0.2) + along(["bub1"], [(196, 552, 0), (226, 446, lp)], lp) + along(["bub0"], [(222, 556, 0), (250, 448, lp)], lp) +
+            along(["bub2"], [(210, 520, 0), (236, 420, lp)], lp), hold=dict(air=7, eye=2, finlamps=10), led=5)
     lp = 2.0
     t.panel("The third wave", "Two small, then a big one, and it takes him with it. Put the ball on its shoulder and it rides to the pier.", 141, scene="squall", event="white",
             ball=[(232, 192, 0), (254, 206, lp / 2), (232, 192, lp)], sec=0.45, trail=3, hide=base + list(SIX) + ["left", "right"],
-            cast=[("gone", 0, 0)] + along(["wave0", "wave1"], [(-14, 6, 0), (6, 0, lp / 2), (-14, 6, lp)], lp, 0.16) + along(["lift0", "lift1"], [(2, 4, 0), (12, -3, lp / 2), (2, 4, lp)], lp, 0.16), led=6)
+            cast=[("gone", 0, 0), ("pel-hit", 0, 0), ("boy-hit", 0, 0)] + along(["wave0", "wave1"], [(-14, 6, 0), (6, 0, lp / 2), (-14, 6, lp)], lp, 0.16) + along(["lift0", "lift1"], [(2, 4, 0), (12, -3, lp / 2), (2, 4, lp)], lp, 0.16), led=6)
     t.panel("Hang eight", "All eight, and the board, and the wave. Forty seconds, and every flipper you have is a foot on it.", 106, scene="gold", event="rings",
-            ball=[(276, 186, 0), (254, 158, 0.5), (232, 120, 1.0), (254, 158, 1.5), (276, 186, lp)], sec=0.5, trail=2, hide=base + list(SIX) + ["left", "right"],
-            cast=[("gone", 0, 0)] + along(["cheer0", "cheer1"], [(24, 0, 0)], lp, 0.2) + along(["wall0", "wall1"], [(0, 0, 0), (0, -3, lp / 2), (0, 0, lp)], lp, 0.16) + along(["ride0", "ride1"], [(0, 2, 0), (2, -2, lp / 2), (0, 2, lp)], lp, 0.16), led=7)
+            ball=[(276, 200, 0), (254, 160, 0.5), (232, 120, 1.0), (254, 160, 1.5), (276, 200, lp)], sec=0.5, trail=2, hide=base + list(SIX) + ["left", "right"],
+            cast=[("gone", 0, 0), ("pel-idle", 0, 0)] + along(["cheer0", "cheer1"], [(0, 0, 0)], lp, 0.2) + along(["wall0", "wall1"], [(0, 0, 0), (0, -3, lp / 2), (0, 0, lp)], lp, 0.16) + along(["ride0", "ride1"], [(0, 2, 0), (2, -2, lp / 2), (0, 2, lp)], lp, 0.16), led=7)
 
 
 def happenings(t):
@@ -2008,35 +2458,35 @@ def happenings(t):
     mood("hunt", "He is hunting", "Stripes run out along every arm, toward the thing worth hitting", "hunt", 60, 55)
     mood("rings", "Blue rings", "He means it", "rings", 40, 60)
     mood("hide", "What octopus?", "Press nothing for three seconds and he is the cliff", "sandy", 24, 120)
-    ln, un, sea = r["line"]["frames"], r["under"]["frames"], r["sea"]["frames"]
-    t.event("splash", "A ball goes through the surface", {"line": ([white(ln[k % len(ln)], a) for k, a in enumerate((0.9, 0.7, 0.8, 0.5, 0.6, 0.3, 0.15))], 70),
+    ln, un, sea = r["current"]["frames"], r["under"]["frames"], r["sea"]["frames"]
+    t.event("splash", "A ball goes through the surface", {"current": ([white(ln[k % len(ln)], a) for k, a in enumerate((0.9, 0.7, 0.8, 0.5, 0.6, 0.3, 0.15))], 70),
                                                           "under": ([white(un[k % len(un)], a) for k, a in enumerate((0.5, 0.35, 0.2, 0.1))], 80)}, "Foam along the line, light below it")
     t.event("set", "A set comes through", {"sea": ([white(sea[(2 * k) % len(sea)], 0.32 * max(0, sin(k * 0.52)) ** 2) for k in range(24)], 60)}, "The swells close up and whiten")
-    cl = r["clam"]["frames"]
-    t.event("clam", "The clam opens", {"clam": ([cl[0], cl[2], cl[4], white(cl[4], 0.35), cl[4], white(cl[4], 0.2), cl[4], cl[4], cl[4], cl[2], cl[0]], 170)}, "A pearl, or air, or a green fin")
-    lg = r["fins"]
-    t.event("fin", "He finds a fin", {"fins": ([[lg["on"][k] if (k + q) % 3 else (255, 255, 255) for k in range(6)] for q in range(14)], 80),
+    lg = r["finlamps"]
+    t.event("fin", "He finds a fin", {"finlamps": ([[lg["on"][k] if (k + q) % 3 else (255, 255, 255) for k in range(6)] for q in range(14)], 80),
                                       "skin": ([skin_frames("blush")[k % 14] for k in range(20)], 60)}, "One more flipper")
+    t.event("sign", "The sign flashes", {"bulbs": ([[(255, 255, 240) if q % 2 else (150, 74, 40)] * 8 for q in range(14)], 90), "gulllamp": ([[(255, 255, 240) if q % 2 else (90, 20, 30)] * 3 for q in range(14)], 90)}, "All three gulls")
     ey = r["eye"]["frames"]
-    t.event("wake", "The eye opens", {"eye": ([ey[0], ey[1], ey[2], ey[1], ey[2], ey[3], ey[4], ey[4], ey[4], ey[4], ey[3], ey[1]], 160),
-                                      "kelp": ([dark(q, 0.5) for q in r["kelp"]["frames"]], 60)}, "Everything down there goes quiet")
+    t.event("wake", "The eye opens", {"eye": ([ey[0], ey[1], ey[1], ey[2], ey[1], ey[2], ey[3], ey[3], ey[3], ey[3], ey[2], ey[1]], 160),
+                                      "kelp": ([dark(q, 0.5) for q in r["kelp"]["frames"]], 100)}, "Everything down there goes quiet")
     bm = r["beam"]["frames"]
     t.event("lamp", "The lighthouse flashes", {"beam": ([white(bm[0], 0.8 if k % 2 == 0 else 0.0) for k in range(8)], 70)}, "Jackpot")
 
 
 def demo(t):
     """Seventeen seconds: up, hand over hand, down, back up, and a drift that is caught."""
-    q = [(136, 303, 0), (137, 301, 0.5), (136, 304, 0.9), (110, 250, 1.15), (86, 200, 1.45), (140, 150, 1.8), (150, 120, 2.05), (136, 118, 2.2), (126, 114, 2.3), (180, 84, 2.7), (236, 88, 3.05), (190, 120, 3.4), (222, 206, 3.95),
-         (180, 178, 4.3), (166, 240, 4.7), (164, 312, 5.0), (160, 356, 5.3), (158, 366, 5.5), (142, 340, 5.9), (110, 380, 6.15), (62, 402, 6.35), (66, 436, 6.6), (110, 540, 7.1), (180, 566, 7.6), (236, 530, 8.1), (252, 494, 8.5),
-         (236, 556, 8.9), (150, 570, 9.4), (78, 548, 9.8), (76, 546, 10.4), (66, 500, 11.0), (56, 440, 11.6), (66, 404, 12.0), (130, 356, 12.6), (156, 322, 13.0), (166, 304, 13.3), (150, 303, 13.9), (118, 304, 14.6), (110, 303, 14.9),
-         (122, 262, 15.1), (156, 246, 15.4), (180, 270, 15.7), (176, 303, 16.0), (150, 304, 16.6), (136, 303, 17.2)]
+    q = [(74, 170, 0), (74, 170, 0.6), (100, 148, 0.75), (118, 102, 1.0), (150, 124, 1.3), (182, 112, 1.6), (170, 170, 2.0), (112, 206, 2.4), (92, 206, 2.5), (150, 176, 2.8), (178, 120, 3.1), (190, 200, 3.5), (160, 260, 3.9), (136, 303, 4.2),
+         (137, 301, 4.8), (136, 304, 5.2), (150, 260, 5.4), (228, 210, 5.8), (170, 186, 6.1), (166, 312, 6.7), (150, 350, 7.0), (128, 344, 7.4), (112, 348, 7.6), (70, 400, 7.9), (44, 430, 8.1), (64, 470, 8.4), (56, 540, 8.8), (56, 552, 9.6),
+         (90, 540, 9.9), (170, 580, 10.4), (244, 540, 11.0), (270, 500, 11.4), (240, 552, 11.8), (160, 560, 12.3), (74, 500, 13.0), (62, 420, 13.6), (100, 352, 14.2), (150, 322, 14.6), (150, 304, 15.0), (118, 304, 15.8), (104, 303, 16.1),
+         (122, 262, 16.3), (156, 246, 16.6), (180, 270, 16.9), (176, 303, 17.2), (150, 304, 17.8), (74, 170, 18.4)]
     t.ball(q)
-    t.flips = [(0.9, "left"), (1.45, "left2"), (2.3, "left3"), (3.05, "right3"), (3.95, "right2"), (6.6, "left4"), (8.5, "right4"), (14.9, "left")]
+    t.flips = [(2.5, "left2"), (5.2, "left"), (5.8, "right2"), (8.1, "left4"), (11.4, "right4"), (16.1, "left")]
 
 
 # ================================================================================================= the build ==
 PLATE = None
-SEA = (0, 10, 3)
+SEA = (0, 8, 3)
+AIRX = lambda k: round(113 + 13.0 * k)                                   # noqa: E731
 
 
 def named(P, name, *fns):
@@ -2057,8 +2507,21 @@ def darker():
     return t_
 
 
+def glow(t, solid):
+    """What lives in the dark and lights up: specks that come and go, down by the eye."""
+    n = 8
+    pat = [[max(0.0, cos(TAU * (k / n - f / 16))) ** 3 for k in range(n)] for f in range(16)]
+    i = t.lamprun("glow", n, [(110, 240, 220), (150, 220, 255)] * 4, off=[(10, 34, 74)] * n, pattern=pat, ms=170)
+    for k in range(46):
+        x, l = int(100 + 150 * float(S.hash2(k, 1))), int(534 + 96 * float(S.hash2(k, 2)))
+        if not solid[l - 1:l + 2, x - 1:x + 2].any():
+            t.lab[l, x] = i + k % n
+            if k % 5 == 0:
+                t.lab[l, x + 1] = i + k % n
+
+
 def build(out):
-    global PLATE, SEA
+    global PLATE, SEA, GLAMP
     t = Back(NAME, COMMON, TOP, LOW, height=640)
     t.title, t.ball_edge = "EIGHT WAYS", True
     assert t.run("skin", NP * 5, skin_frames("calm"), 130) == SK
@@ -2066,74 +2529,75 @@ def build(out):
     y = lines(Y)
     P = PLATE = Art(0, 0, 320, 640)
     paint_sky(P)
-    P.at(38, 38)
+    P.at(*SUN)
     P.put(ell(0, 0, 18), "sunny", 0.9, 0, lit=0.5, fall=14)
     paint_clouds(P)
     P.field((y >= HZ) & (y < 424), "sea", np.where(y < W, 0.62 - 0.25 * (y - HZ) / (W - HZ), np.interp(y, [W, 330, 424], [0.72, 0.62, 0.42])) + 0.05 * (S.fnoise(X, Y, 50, 3) - 0.5), 0.8)
-    P.field(y >= 424, "sealow", np.interp(y, [424, 500, 590, 640], [0.98, 0.90, 0.60, 0.20]) + 0.06 * (S.fnoise(X, Y, 50, 3) - 0.5), 0.9)
+    P.field(y >= 424, "sealow", np.interp(y, [424, 500, 590, 640], [0.895, 0.84, 0.58, 0.20]) + 0.06 * (S.fnoise(X, Y, 50, 3) - 0.5), 0.9)
+    pit = np.hypot((X - EYE[0]) / 1.45, (Y - (EYE[1] + 4) * 1.2)) - 34         # and a dark place at the foot of it, that comes on by degrees
+    P.field((y >= 424) & (pit < 24), "sealow", np.maximum(1 / 6, np.interp(y, [424, 500, 590, 640], [0.895, 0.84, 0.58, 0.20]) * np.clip(pit / 24, 0, 1) + (1 / 6) * (1 - np.clip(pit / 24, 0, 1))), 0.9)
+    P.field((y >= 424) & (pit < 0), "sealow", np.full(y.shape, 1 / 6), 0.0)
     P.touch[:] = False
     headland(P)
-    plane(P)
+    post(P)
+    mooring(P)
+    blimp(P)
     reef_walls(P)
-    named(P, "hutall", pier)
-    P.names["deck"] = P.names["hutall"] & (E.YW < 162 * 1.2) & (E.XW > 230)
+    pier(P)
     sandbank(P)
-    named(P, "pel", pelican)
-    rope(P, [(3, 0), (3, 300)])
-    rope(P, [(317, 0), (317, 100)])
-    deep_whale(P)
-    shelves(P)
-    coral_fan(P, 22, 516, 34, "coral", 0.6, 1, 0.3)
-    coral_fan(P, 313, 372, 22, "vest", 0.55, 7, -0.5)
-    coral_fan(P, 20, 400, 26, "pink", 0, 3, 0.4)
-    sponge(P, 12, 462, "fin", 3, 24, 4)
-    brain(P, 22, 572, 18, "orange", 0.55, 2)
+    rope(P, [(8, -4), (8, 304)])
+    rope(P, [(312, -4), (312, 109)])
+    rope(P, [(312, 181), (312, 304)])
+    cave(P)
     wreck(P)
-    brain(P, 238, 603, 13, "coral", 0.5, 3)
-    coral_fan(P, 116, 598, 24, "orange", 0.7, 9, -0.2)
-    urchin(P, 40, 304, 5.0, 1)
-    urchin(P, 44, 320, 5.6, 2)
-    urchin(P, 39, 337, 4.6, 3)
-    crab(P, 296, 302, 0.7)
+    ledge(P)
+    solid0 = P.touch.copy()
+    deep_whale(P)
+    P.touch = solid0
+    coral_fan(P, 7, 520, 26, "coral", 0.6, 1, 0.1)
+    coral_fan(P, 316, 376, 20, "vest", 0.55, 7, -0.3)
+    coral_fan(P, 5, 404, 22, "pink", 0, 3, 0.2)
+    sponge(P, 3, 468, "fin", 3, 22, 4)
+    brain(P, 318, 436, 11, "orange", 0.55, 2)
+    urchin(P, 35, 307, 4.6, 1)
+    urchin(P, 43, 319, 5.0, 2)
+    urchin(P, 42, 333, 4.4, 3)
+    crab(P, 293, 305, 0.7)
     telly(P)
-    rack(P)
+    air = np.zeros((640, 320), np.int32)                                    # the breath: a lamp in each of eight clean bubbles
     for k in range(8):
-        P.at(97 + 13.6 * k, 536 + 3 * sin(k * 1.3))
-        r = 6.6 - 0.35 * k
-        P.put(ell(0, 0, r), "deep", 0.12, 0)
-        P.put(ell(0, 0, r + 1.1) - ell(0, 0, r - 0.2), "deep", 0.80)
-        P.put(ell(-r * 0.35, -r * 0.4, r * 0.28), "wall", 1.0)
+        cx, cl, r = AIRX(k), 541 + round(2 * sin(k * 1.3)), 6.4 - 0.3 * k
+        q = np.hypot(X - cx, Y - cl * 1.2)
+        rim, gl = (q >= r) & (q < r + 1.1), np.hypot(X - cx + r * 0.36, Y - cl * 1.2 + r * 0.40) < 1.3
+        P.ix[rim & (X + Y / 1.2 < cx + cl)] = ramp("deep")[7]
+        P.ix[rim & (X + Y / 1.2 >= cx + cl)] = ramp("deep")[5]
+        air[(q < r)] = k + 1
+        air[gl] = 0
+        P.ix[gl] = ramp("wall")[4]
+        P.touch |= rim | gl | (q < r)
     P.at(0, 0)
-    for x, l in BULBS:
-        P.put(ell(x, l * 1.2, 2.8), "wall", 0.0, 0.8)
     # ---------------------------------------------------------------- things that move
     solid = P.touch.copy()
     t.rgb[:] = E.up(np.concatenate([t.colours(P.ix[:424]), t.colours(P.ix[424:], "low")]))
-    box_ = (30, 512, 118, 600)
-    t.arts("clam", [(lambda A, g: (clam(A, g), A)[1])(Art(*box_), g) for g in (0, 0, 0.45, 1.0, 1.0)], 13, 600, "state", "low")
-    t.arts("moray", [(lambda A, g: (moray(A, g), A)[1])(Art(246, 520, 320, 566), g) for g in (0, 0, 0, 1, 3)], 11, 500, "state", "low")
-    t.arts("eye", [(lambda A, g: (whale_lids(A, g), A)[1])(Art(130, 588, 212, 630), g) for g in (0, 1, 2, 3, 4)], 11, 500, "state", "low")
+    t.arts("eye", [(lambda A, g: (whale_lids(A, g), A)[1])(Art(130, 592, 206, 634), g) for g in (0, 1, 2, 3)], 11, 500, "state", "low")
 
     def ane(ph):
-        A = Art(100, 540, 260, 600)
-        anemone(A, 140, 594, 13, "coral", ph)
-        anemone(A, 204, 592, 12, "coral", ph + 0.5)
+        A = Art(90, 560, 240, 620)
+        anemone(A, 112, 594, 8.5, "coral", ph)
+        anemone(A, 217, 601, 8.0, "coral", ph + 0.5)
         return A
-    t.arts("anemone", [ane(k / 8) for k in range(8)], 7, 130, zone="low")
+    t.arts("anemone", [ane(k / 8) for k in range(8)], 11, 130, zone="low")
 
-    def kel(ph):
-        A = Art(8, 424, 76, 548)
-        kelp(A, ph, (24, 38, 50), 543, (84, 66, 46))
-        return A
-    t.arts("kelp", [kel(k / 10) for k in range(10)], 8, 120, zone="low")
     # the waterline itself
     F = 12
 
-    def surf_y(x, k):
-        return W * 1.2 + 1.7 * np.sin(TAU * (x / 80 - k / F)) + 0.9 * np.sin(TAU * (x / 32 + k / F) + 1)
+    def surf_y(x, k):                                                     # everything on the surface goes to the RIGHT: played backwards, the current has turned
+        u = x / 53.333 - k / F
+        return W * 1.2 + 1.9 * np.sin(TAU * u + 0.55 * np.sin(TAU * u)) + 0.8 * np.sin(TAU * (x / 26.667 - k / F) + 1)
 
     def meniscus(X_, Y_, k):
         q = Y_ - surf_y(X_, k)
+        u = (X_ / 53.333 - k / F) % 1.0                                      # where in the wave
         c = np.empty(X_.shape + (3,), np.float32)
         d = E.R["deep"]
         c[:] = d[4]
@@ -2142,8 +2606,12 @@ def build(out):
         c = np.where((q >= 3.4)[..., None], d[7], c)
         c = np.where((q >= 6.0)[..., None], d[6], c)
         c = np.where(((q < -1.5) & (q > -3.6))[..., None], d[3], c)
-        return c, ((q > -3.6) & (q < 8.4)).astype(np.float32)
-    t.animate("line", E.mwin(0, W - 6, 320, W + 9), meniscus, F, 9, 90, free=~solid)
+        cap_ = (q < -1.2) & (q > -1.2 - 5.0 * np.clip(1 - np.abs(u - 0.68) / 0.13, 0, 1))                          # a little white horse on every wave
+        c = np.where(cap_[..., None], 1.0, c)
+        dash = (q > 6.0) & (q < 7.6) & (np.abs(u - 0.30) < 0.12) | (q > 3.4) & (q < 5.2) & (np.abs(u - 0.86) < 0.07)   # and light that goes along under it
+        c = np.where(dash[..., None], 1.0, c)
+        return c, ((q > -3.6) & (q < 8.4) | cap_).astype(np.float32)
+    t.animate("current", E.mwin(0, W - 7, 320, W + 9), meniscus, F, 13, 85, free=~solid)
     t.zone = "top"
     sun_rays(t, ~solid)
     pennant(t, ~solid)
@@ -2163,7 +2631,7 @@ def build(out):
         c = K.lerp(c, (6, 74, 140), 0.75 * max(0, 1 - abs(p - 0.86) / 0.16))
         c = K.lerp(c, (120, 226, 214), 0.75 * max(0, 1 - abs(p - 0.16) / 0.14))
         return K.lerp(c, (255, 255, 255), max(0, 1 - abs(p - 0.05) / 0.10) * (0.50 + 0.50 * v))
-    SEA = (t.water("sea", sl, ~solid[sl] & (lines(YY) >= HZ), ph, lev, sea, 10, 3, ms=120), 10, 3)
+    SEA = (t.water("sea", sl, ~solid[sl] & (lines(YY) >= HZ), ph, lev, sea, 8, 3, ms=140), 8, 3)
     # sun in the water
     sl = E.wwin(0, W - 2, 320, 640)
     XX, YY = E.XW[sl], E.YW[sl]
@@ -2180,23 +2648,21 @@ def build(out):
     t.water("under", sl, on & ~solid[sl], u / 74 + 0.25 * S.noise(XX, YY, 40, 9), dep, under, 11, 2, ms=110)
     t.zone = "low"
     rack_lamps(t)
-    breath = np.zeros((640, 320), np.int32)
-    for k in range(8):
-        cx, cy, r = 97 + 13.6 * k, 536 + 3 * sin(k * 1.3), 6.6 - 0.35 * k
-        q = np.hypot(X - cx, Y - cy * 1.2)
-        gl = np.hypot(X - cx + r * 0.35, Y - cy * 1.2 + r * 0.4) < r * 0.28
-        breath[(q < r) & ~gl] = k + 1
     f8 = [[1.0 if k < n else 0.0 for k in range(8)] for n in (8, 7, 6, 5, 4, 3, 2, 1, 0)]
-    i = t.lamprun("breath", 8, [(255, 110, 90), (255, 190, 80)] + [(150, 240, 250)] * 6, off=[(6, 40, 92)] * 8, pattern=f8, ms=900)
-    t.lab[breath > 0] = i + breath[breath > 0] - 1
+    i = t.lamprun("air", 8, [(255, 110, 90), (255, 190, 80)] + [(150, 240, 250)] * 6, off=[(8, 44, 92)] * 8, pattern=f8, ms=900)
+    t.lab[air > 0] = i + air[air > 0] - 1
+    kelp_light(t, solid)
+    glow(t, solid)
     t.zone = "top"
     top_life(t, solid, P)
+    blimp_life(t, P, solid)
+    GLAMP = t.lamprun("gulllamp", 3, [(255, 70, 60), (255, 220, 80), (110, 240, 130)], off=[(84, 20, 34), (96, 66, 20), (20, 70, 44)], ms=420, pattern=[[1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 1, 0]])
     wind(t, solid, P)
     t.zone = None
     # ---------------------------------------------------------------- Ocho, over all of it
     d1, d2 = dots()
-    t.display(104, 14 + BD, d1, 1600)
-    t.display(96, 432, d2, 1600)
+    t.display(*LAY["displays"][0], d1, 1600)
+    t.display(*LAY["displays"][1], d2, 1600)
     clean = t.index()
     clean[clean == 0] = 1
     O, B = Art(0, 0, 320, 640), Art(0, 0, 320, 640)
@@ -2233,24 +2699,27 @@ def build(out):
         out_ = []
         for k in range(n):
             A = Art(max(0, x - 62), l - 54, min(320, x + 62), l + 54)
-            finart(A, look, x, l, a0 + (up - a0) * k / (n - 1), 1.0, True, L, PH[key], come=ARMS[key][0], under=ARMS[key][3], r0=ARMS[key][2], net=key in ("left", "right", "left4", "right4"))
+            z = max(0.80, min(1.0, L / 44))                                 # a short one is a smaller fin, not a stump
+            finart(A, look, x, l, a0 + (up - a0) * k / (n - 1), z, True, L / z, PH[key], come=ARMS[key][0], under=ARMS[key][3], r0=ARMS[key][2] / z, net=key in ("left", "right", "left4", "right4"))
             ys, xs = np.nonzero(A.ix)
             a, b, c, d = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
             out_.append((int(A.x0 + c), int(A.y0 + a), A.ix[a:b, c:d].astype(np.uint8)))
         return out_
     t.frames = {}
     for key, (piv, L, rest, up, alt, look) in FINS.items():
-        t.frames[key, up] = frames(key, up)
         for w_, q in (("", up), ("a", alt)):
             if q is not None:
                 t.frames[key, q] = fr = frames(key, q)
                 for k, (x, l, px) in enumerate(fr):
                     t.sprites["fin-%s-%s" % (key, w_ + str(k) if k else "0")] = dict(x=x, y=l, px=px)
-    t.flippers = [dict(dict(key=key, piv=piv, len=L, rest=rest, up=up, r0=6, r1=6), **(dict(alt=alt) if alt else {})) for key, (piv, L, rest, up, alt, look) in FINS.items()]
+    t.flippers = [dict(dict(key=key, piv=piv, len=L, rest=rest, up=alt if up is None else up, r0=6, r1=6), **(dict(alt=alt) if alt is not None and up is not None else {})) for key, (piv, L, rest, up, alt, look) in FINS.items()]
     # ---------------------------------------------------------------- the cast
     for key, pts in TIPS.items():
         A = Art(0, pts[0][1] - 60, 320, pts[0][1] + 60)
-        arm(A, pts, 6.6, 1.5, PH[key] * WAVE, ARMS[key][3] * (1 if key in ("left3", "right3") else -1), power=1.0, shade=False)
+        tail = rail(ARMS[key][0])[::-1]
+        far = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(tail, axis=0).T))])
+        tail = [(float(q[0]), float(q[1]) / E.ASPECT) for q in [tail[int(np.abs(far - m).argmin())] for m in (16, 12, 8, 4)]]
+        arm(A, tail + pts, ARMS[key][2], 1.5, PH[key] * WAVE - 16, ARMS[key][3], power=1.4, root=5.0, shade=False, net=key in ("left4", "right4"))
         A.sprite(t, "bare-" + key)
     for nm, f in FACES.items():
         A = Art(90, HY - 40, 230, HY + 44)
@@ -2264,36 +2733,49 @@ def build(out):
     A = Art(0, 400, 120, 540)
     peer(A)
     A.sprite(t, "peer", ~((np.arange(120)[None] >= 83) & (np.arange(400, 540)[:, None] >= 424)))
-    for nm, f in (("boy", "wait"), ("boyup", "seen")):
-        A = Art(180, 80, 280, 200)
-        boy(A, f)
-        A.sprite(t, nm)
-    A = Art(0, 170, 100, 240)                                             # what the pelican is standing on, and will not say
-    finart(A, "blue", 33, 200, 21, 0.86, False)
-    A.sprite(t, "pelfin")
-    A = Art(190, 530, 320, 620)
-    finart(A, "duck", 268, 588, 247, 0.84, False)
-    A.sprite(t, "wreckfin")
-    A = Art(170, 130, 280, 220)
-    finart(A, "orange", 230, 163, 171, 0.86, False, foot=True)
-    A.sprite(t, "boyfin")
-    A = Art(170, 130, 300, 240)
-    arm(A, [(256, 208), (242, 213), (226, 212), (208, 206), (194, 196), (186, 183), (185, 170), (191, 160), (199, 160), (203, 167), (199, 174)], 6.6, 2.2, PH["right2"] * WAVE, 1, power=1.0)
-    A.sprite(t, "ease")
+    def one(name, fn, x0=0, y0=0, x1=320, y1=640, keep=None):
+        A = Art(x0, y0, x1, y1)
+        fn(A)
+        A.sprite(t, name, keep)
+    for q in ("idle", "wind", "throw", "hit"):
+        one("pel-" + q, lambda A: pelican(A, q), -10, 90, 130, 220)
+    one("pelfin", lambda A: finart(A, "blue", 31, 198.5, 9, 0.80, False, L=43), 0, 170, 110, 230)                      # what he is standing on, and will not say
+    for q in ("idle", "nod", "hit", "one", "cheer", "tug"):
+        n = 1 if q == "one" else 2
+        one("boy-" + q, lambda A: boy(A, q, n), 180, 80, 300, 220)
+        if q in ("idle", "nod", "hit", "cheer"):
+            one("boy-%s-one" % q, lambda A: boy(A, q, 1), 180, 80, 300, 220)
+    for n in range(3):
+        for k in range(3):
+            one("gull%d-%d" % (n, k), lambda A: gull(A, n, k), 60, 80, 260, 200)
+    for q in ("open", "bare", "pearl", "shut"):
+        one("clam-" + q, lambda A: clam(A, q), -10, 500, 130, 610)
+    for q in ("in", "out", "bare", "hit"):
+        one("moray-" + q, lambda A: moray(A, q), 230, 500, 320, 590)
+    one("wreckfin", lambda A: finart(A, "duck", 265, 590, 252, 0.80, False, L=42), 220, 530, 320, 620)
+    for f, c in ((-1, "l"), (1, "r")):
+        for k in (0, 1):
+            one("diver-%s%d" % (c, k), lambda A: diver(A, k, f), 90, 330, 230, 430)
+            one("diver-%s%d-one" % (c, k), lambda A: diver(A, k, f, 1), 90, 330, 230, 430)
+    one("diver-hit", lambda A: diver(A, 0, -1, 2, True), 90, 330, 230, 430)
+    one("diver-hit-one", lambda A: diver(A, 0, -1, 1, True), 90, 330, 230, 430)
     for k in (0, 1):
-        A = Art(170, 330, 320, 450)
-        s_, tw = 1 if k else -1, -42                                       # head down, feet up: a visitor who has stopped, and is looking
-        A.at(265, 392, 1.1, tw)
-        diver(A, k)
-        o, w_ = A.o, math.radians(tw)
-        for fx, fy, a in ((38, 8 + 2 * s_, 16 + 14 * s_), (39, -2 - 5 * s_, -4 - 14 * s_)):
-            finart(A, "redwhite", 265 + 1.1 * (fx * cos(w_) - fy * sin(w_)), 392 + 1.1 * (fx * sin(w_) + fy * cos(w_)) / 1.2, a + tw, 0.66, False, foot=True)
-        A.o = o
-        A.sprite(t, "diver%d" % k)
+        one("divedown%d" % k, lambda A: diver(A, k, -1, 2, False, (268, 388), -42, 1.05), 170, 320, 320, 450)
+    for q, big in (("small", False), ("big", True)):
+        one("swell-" + q, lambda A: swell(A, big), 60, W - 70, 260, W + 8)
+        sp = t.sprites["swell-" + q]
+        t.sprites["swell-%s-l" % q] = dict(x=320 - sp["x"] - sp["px"].shape[1], y=sp["y"], px=sp["px"][:, ::-1].copy())
+    for k in range(3):
+        one("splash%d" % k, lambda A: splash(A, k), 90, W - 60, 230, W + 20)
+    one("pop", popped, 100, W - 50, 220, W + 50)
+    one("flat", flatball, 100, W - 50, 220, W + 50)
+    one("ink", inkpuff, 80, W - 60, 240, W + 60)
+    one("ease", lambda A: arm(A, [_P["right2"], (243, 214), (226, 213), (208, 207), (194, 197), (187, 184), (188, 171), (195, 163), (203, 164), (205, 172), (200, 177)], 6.6, 2.2, PH["right2"] * WAVE, 1, power=1.0), 170, 130, 300, 240)
+    for k in (0, 1):
         A = Art(-60, 120, 380, W + 12)
         bigwave(A, k)
         A.sprite(t, "wave%d" % k)
-        A = Art(200, 60, 320, 160)
+        A = Art(230, 60, 320, 180)
         cheer(A, k)
         A.sprite(t, "cheer%d" % k)
         A = Art(0, 160, 320, W + 12)
@@ -2316,11 +2798,7 @@ def build(out):
         A = Art(0, 0, 20, 20)
         bubble(A, r)
         A.sprite(t, "bub%d" % k)
-    for k, w in enumerate((0.8, 0.1, -0.6)):
-        A = Art(0, 0, 90, 70)
-        gull(A, w, 45, 34)
-        A.sprite(t, "gull%d" % k)
-    t.cast = ["face-calm", "boy", ["gull0", 84, 52], ["gull1", 136, 84], ["gull2", 148, 54]]
+    t.cast = ["face-calm"] + REST
     fc = lambda n: ["face-" + n] + t.cast[1:]                                                                          # noqa: E731
     t.scene_cast = {"noon": t.cast, "squall": fc("grit"), "gold": fc("blush"), "deep": fc("sly")}
     moods(t)
