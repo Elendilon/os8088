@@ -8,7 +8,8 @@
 ;                    the VIDEO card's level. When it has run out the prop is in
 ;                    the pose its state has it in
 ;   THE LAMPS        on the CGA and the Hercules a box each: [ffk_lit], worked
-;                    out when what they read has changed or the blink has turned
+;                    out when what they read has changed or a blink has turned
+;                    (the slow blink alone: the four lamps that have it)
 ;   THE LOOSE        the bug, a card falling, a part, a chip thrown out, and the
 ;                    captive ball: ffloose.inc's slots, one of the first four and
 ;                    the ball an image
@@ -693,8 +694,10 @@ ffk_boxes:
     ret
 
 ; -----------------------------------------------------------------------------
-; ffk_lampw - THE SMALL CARDS' LAMPS: [ffk_lit] made again when a word it reads
-; has changed or a blink has turned, and those whose answer changed told
+; ffk_lampw - THE SMALL CARDS' LAMPS (and the VGA's, from ffk_colours): [ffk_lit]
+; made again when a word it reads has changed or the quick blink has turned - when
+; the slow one alone has, the four lamps that have it - and those whose answer
+; changed told. Clobbers everything but DS
 ; -----------------------------------------------------------------------------
 %macro FFK_SG 1
     rol ax, 1
