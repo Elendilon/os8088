@@ -1584,6 +1584,17 @@ ffe_dlate:
 .write:
     cmp byte [ffe_dwait], 0
     je .r
+    ; WHILE A FLIPPER IS AT WORK a card that owes its rows to the glass writes none here
+    ; (FLIPPER-SPEC 118.12). What this pass writes in time the image has left is paid on the
+    ; glass after the NEXT sync - three writes and 11.4k clocks of a stroke's image on the
+    ; CGA - and that image has nothing left. 99.2 holds the displays' own turn so; the wait
+    ; stays bounded by ffe_display's (55: a group in half a second, whatever the clock says).
+    ; The VGA's rows are on the glass when they are written and owe nothing
+    cmp byte [ffe_hot], 0
+    je .wr
+    test byte [ffe_k + FFK_FLAGS], FFKF_PRE
+    jz .r
+.wr:
     call ffe_dtime
     mov cl, [ffe_dshift]
     shr ax, cl
@@ -2806,8 +2817,14 @@ ffe_play:
     je .s
     dec byte [ffe_hot]
 .s:
-    cmp byte [ffe_sn], 1        ; from the second step on the clock is read, and what
-    jb .take                    ; one takes; from the third a step has to fit
+    mov al, [ffe_sn]            ; from the second step on the clock is read, and what
+    cmp al, 1                   ; one takes; from the third a step has to fit
+    jb .take
+    cmp cx, 1                   ; (THE IMAGE'S LAST STEP, AND ONE IT HAS WHATEVER IT TAKES: no
+    jne .look                   ; look. At every refresh that is an image's second step, and
+    cmp al, [ffe_smin]          ; the look was 450 clocks whose answer nothing asked for -
+    jb .take                    ; 118.12)
+.look:
     push cx
     call ffe_wnow               ; AX = now, CX = what a step takes
     mov cx, ax
@@ -2936,6 +2953,7 @@ ffe_play:
     cmp byte [ffe_onq], 0
     je .place
     call ffe_wnow
+    mov [ffe_st], ax            ; (the next step's look, if there is to be one: from here)
     jc .one
     mov bx, [ffe_nk]
     add ax, [ffe_need + bx]
@@ -3934,7 +3952,6 @@ ffe_np1:    dw 0                ; poses a flipper, less one
 ; what the host reads back (tests/flipper/ffe1.py)
 ffe_frames: dw 0                ; frames presented
 ffe_miss:   dw 0                ; ...that took a third refresh
-ffe_ones:   dw 0                ; ...that every refresh made one image (118.12)
 ffe_tos:    dw 0                ; waits that gave up
 ffe_per:    dd 0                ; the last frame's period, PIT counts
 ffe_cam:    dw 0                ; the view's top line
@@ -3942,6 +3959,8 @@ ffe_bcx:    dw 0                ; the ball: centre x, world pixels
 ffe_bcy:    dw 0                ; ...its line, card lines
 ffe_bfr:    dw 0                ; ...its frame
 ffe_bfl:    dw 0                ; ...and 1 when it was sent as on the floor
+ffe_ones:   dw 0                ; frames that every refresh made one image (118.12): behind
+                                ; what ffe1.py reads as one run of words, which stands
 ; the clock
 ffe_subs:   dw 0
 ffe_pitl:   dw 0
