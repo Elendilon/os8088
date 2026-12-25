@@ -754,15 +754,30 @@ the arms' paths are drawn by hand to today's pivots and want looking at if a pad
 - **Whether it is fun**, which only playing says. First things to ask of it: does a ball falling through the gap
   and floating back up feel right; is the turn of the current seen in time; is the dunk used.
 - The current shows as foam moving on the surface, arrows on the lower display and a word on the upper one. The waves could show it too.
-- **Which song** (14.6).
 - Nudge and tilt are not in it.
 - The final mode is a score and a light. The picture of him standing on the wave is painted and not used in play.
 
-### 14.6 The music: five to choose from
+### 14.6 The music: chosen
 
-[SURF-MUSIC.md](floppy-flipper/surf/music/SURF-MUSIC.md). *Eight Feet* (a sunny stomp), *Third Wave* (surf at full tilt), *Slack Tide*
-(lap steel and ukulele), *Other People's Feet* (the heist) and *Sunday Set* (steel pan). All original, in the game's
-own format, and in the table's page to be heard while playing, on an AdLib or a PC speaker.
+[SURF-MUSIC.md](floppy-flipper/surf/music/SURF-MUSIC.md). The owner chose from five (2026-12-25): *Eight Feet* for the table, *Third Wave* for
+HANG EIGHT, *Sunday Set* for another mode (14.7). Six stings lie over them: a fin won, each mode's start, a mode's end, a ball lost, the game over.
 
 **The music dives with the ball.** Each song has a dress for above the water, the band, and one for under it: the same tune,
-slow and soft, with bubbles for drums. The change falls within half a bar, and the engine can do it already.
+slow and soft, with bubbles for drums. The change falls within about a second, and the engine can do it already.
+
+### 14.7 The push, and the SUNDAY SET
+
+**The push.** The owner, playing: a floating ball "just falls to one side, and dies". So it did: the fins at the surface reach
+from x 80 to 240, and past a fin's shoulder no key did anything. Now a fin's key, when the ball floats where that fin is not, kicks water at it: it
+goes AWAY from that side, left key to the right. The first push from the very edge brings it back over the fin against the
+current. Each is weaker than the last (125, 105, 85, 65, 45) until a fin or a fall takes the ball off the surface. The goal line says which key when the ball is out there.
+
+| scripted, an hour each, aiming, missing 30% | without | with |
+|---|---|---|
+| a ball, median | 16 s | 47 to 52 s |
+| lost to the urchins or the crab, a game | 2.6 | 2.6 |
+
+(Three balls a game either way, so it is the length of a ball that moves.) A script that misses little now plays seven minutes and more: if that is so of people too, weaken the later pushes first.
+
+**The SUNDAY SET.** A light on each gull. All three lit, and the waves come one after another for thirty seconds, every other one big,
+and a ride pays double. After the first the gulls want lighting twice. HANG EIGHT ends it. A mode's clock stands while no ball is in play, and in HANG EIGHT a lost ball comes back.

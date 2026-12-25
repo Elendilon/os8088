@@ -1,0 +1,16 @@
+; "A Set Coming" - a sting: once, over the tune, which then goes on. For the table (SURF-MUSIC.md)
+song s_sun "A Set Coming"
+groove 7
+unit 16
+rows 16
+measure 16
+spkbass
+voice lead twang
+voice bass sbass
+voice chord stab
+voice drum kick
+lead A = o5 q2 v15 g8. >c16 r8 e8 g8. e16 r8 g8 |
+bass A = o2 q3 v14 c8. c16 r8 g8 >c8. <g16 r8 g8 |
+chord A = o4 q2 v12 [e g >c]8. [e g >c]16 r8 [e g >c]8 [e g >c]8. [e g >c]16 r8 [f g b]8 |
+drum A = v13 k8 q4 h16 h16 v12 q0 y8 y8 k8 T8 y8 v12 q3 s8 |
+order A A A A
