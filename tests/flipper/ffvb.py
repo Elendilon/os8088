@@ -127,6 +127,8 @@ class Prof:
                 self.rb[v["ffv_rb%d" % w] - r * (w // 2 + (w & 1) + 3)] = (w, r)
         self.stops = {at("ffv_pcopy"): "pcopy", at("ffv_clist.go"): "clgo", at("ffv_planes"): "planes",
                       at("ffv_v_ballc.work"): "work", g.at("..@ff_t_frame"): "frame"}
+        if "ffv_bcopy" in v:                     # (a ball's whole box, by its record)
+            self.stops[at("ffv_bcopy")] = "bcopy"
         logs = {}
         for k in v:
             if k.startswith("..@ffv_t_"):
@@ -257,6 +259,9 @@ class Prof:
                     continue
                 if name == "pcopy":
                     ev.append((c, "pcopy", (r["bx"], r["bp"], r["ax"])))
+                elif name == "bcopy":
+                    wh = struct.unpack("<HH", m.read(g.vbase + r["bx"] + 4, 4))       # (B_W, B_H)
+                    ev.append((c, "pcopy", wh + (80,)))
                 elif name == "clgo":
                     ev.append((c, "pcopy", self.code[r["cx"]] + (0,)))
                 elif name == "planes":
