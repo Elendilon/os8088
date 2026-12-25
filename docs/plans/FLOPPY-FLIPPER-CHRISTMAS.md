@@ -4,7 +4,8 @@
 dark wood, a fireplace, a tree, Santa, a cat; new ideas for mechanics first, and storyboards;
 not held to the engine as it stands; at the quality of Event Horizon, 640K and ESCAPEMENT, with
 a lot of palette animation, and copying none of them. Nothing here is decided, no layout has
-been played, and no engine work has started. Section 10 says what each would ask of the engine.
+been played, and no engine work has started. All six are painted, with storyboards that play (section 12, which also has
+the recommendation). Where a picture and the numbers in sections 4 to 9 differ, the picture is later. Section 10 says what each would ask of the engine.
 
 | | in one line | what is new in the *play* | the flippers | the cat |
 |---|---|---|---|---|
@@ -430,3 +431,74 @@ out along a flipper, a little early or late. **Sums, not play**, and only for th
 - **"Not while they are looking" fails if waiting is free.** Heads down three seconds and up two: a shot at any time goes unseen 61
   times in 100, but one made just after a head goes down always does. Hence the rule that they look up when you dawdle.
 
+## 12. Side by side
+
+| | THE CAT DID IT | STUCK | SNOWBALL | DO NOT SHAKE | NO PEEKING | PASS THE SPROUTS |
+|---|---|---|---|---|---|---|
+| the brief: dark wood, fire, tree, Santa, cat | all of it, in one room | all of it, in one house | all, with a hill of snow above | wood and fire are outside the glass | behind the doors, and in the frame | all, seen from above |
+| the new idea in the *play* | a ball you leave behind comes back with all the others | the toy travels down the table | the ball grows and melts | shaking is the game | the ball goes behind the picture | a target must not see you |
+| how much of a ball it touches | every shot: hang it, or keep it | where he is changes one screen at a time | every second | whenever you dare | more each day | every shot |
+| what a new player does in the first ten seconds | meets the cat, loses one at the side, looks for the train | laughs, then hits him on the hat | rolls down the hill and through a door | shakes it | opens a door | gets one back in the face |
+| what a good player does | hangs eleven, and knows when to stop | keeps the fire low | is the right size at the right door | shakes once, and rings the bell | digs the warren that suits them | watches heads, not the ball |
+| the risk | the middle is full: the ball lives in two sides, 60 to 80 wide | little room: rooms 170 wide, an attic 46 lines tall | a boulder is slow, and slow can be dull | two lanes 36 wide past the church | thin at the start, by design | hands hold the cutlery; 150 clear between the plates |
+| engine work asked for | the most, if six balls must be real | the least | middling: ball sizes | middling | middling, and the most art | little |
+| CGA and Hercules | good | good | middling | poor | good | good |
+
+**The recommendation is THE CAT DID IT.** It is the table that was asked for: one warm dark room with the tree, the fire,
+Santa and the cat in it, and it could be no other table. Its hook is a decision on every shot, how greedy to be, and the player can see the
+answer coming in a cat's face. The odd geometry held up in a grey box. Its price is the multiball: six real balls
+are too much for a 4.77 MHz machine, so two would be real and the rest would fall on drawn paths (section 10).
+
+**SNOWBALL is the best new idea for a ball** and runs it close: nothing else here changes the game every second, and the sums gave it a rhythm nobody
+had designed. If what is wanted is the boldest play, it is this one. **PASS THE SPROUTS** is the funniest, looks like no other pinball table, and asks
+little of the engine. Any of the three is worth a playable grey box next.
+
+DO NOT SHAKE has the best single picture, the eye behind the steeple, and needs its village laid out again before it is a table. STUCK tells the best story and has the
+least room to play in. NO PEEKING is the one to come back to every day, and asks for the most painting.
+
+**What painting them settled, or did not:**
+
+- **THE CAT DID IT:** the boughs vanished against the tree until each had snow on its needles and a red bow: **snow means it moves**. The cat fills the safe
+  middle of the bottom view, so nothing else may. The tree bursts when she jumps but does not lean: that would take a second plate.
+- **STUCK:** he is 153 lines tall, so nearly every view shows nearly all of him, and "how far down" needs no words. Six places are really five. The second display
+  leaves the stairs 60 lines, not enough to fall down.
+- **SNOWBALL:** the paws are at line 534, not 588, so that her whole face shows below them. The run sheds the ball between the pond and the firs, straight at the snowman's
+  place. Three of the eight panels share a framing.
+- **DO NOT SHAKE:** the Duchess, her paw, the drifts and the hand are sprites as large as the screen, though few and rare; only the pupil, the
+  snow in the air and the lights are palette. The displays are the church's front and the bandstand.
+- **PASS THE SPROUTS:** a crown seen truly from above looked like a cupcake: the heads tilt. Each plate has a ring, gold for safe, red for caught. The pudding
+  is the best mode: everybody looks one way. The gravy runs down the left side to your fork, not down the runner.
+- **NO PEEKING:** the rooms are only a reward when the card is dark, so the table should get darker as the month goes on. The shadow needed a bright rim and a
+  little of its red foil. The doors take both sides, which leaves the middle, about 140 wide, flat: the upper half wants a flipper of its own.
+  Three of the eight panels share a framing.
+
+| | THE CAT DID IT | STUCK | SNOWBALL | DO NOT SHAKE | NO PEEKING | PASS THE SPROUTS |
+|---|---|---|---|---|---|---|
+| moving colours: common, top, low (of 96, 64, 64) | 96, 59, 58 | 96, 57, 64 | 93, 61, 62 | 92, 62, 64 | 96, 61, 57 | 96, 64, 58 |
+| share of the table's pixels that move | 29% | 16% | 21% | 21% | 26% | 31% |
+| colour writes per 35 Hz frame, on average, top and foot (about 98 fit) | 48, 50 | 47, 51 | 44, 51 | 45, 50 | 59, 55 | 42, 36 |
+| the plate, zlib level 9 (ESCAPEMENT's is about 76KB) | 55,286 | 44,355 | 54,058 | 52,954 | 40,082 | 46,916 |
+
+Averages in each table's first state, by the scripts that painted them. No frame's worst case has been scheduled, nothing here has run on
+the engine or in an emulator, and what the characters cost in video memory has not been counted: price that first for whichever is chosen.
+
+`python3 floppy-flipper/xmas/mkpage.py` builds `site/`, a page where every storyboard panel plays with its palette running, and each table can be looked round, in
+each of its moods. **The ball follows drawn paths. No layout has been played and no shot has been proved.**
+
+![THE CAT DID IT](floppy-flipper/xmas/out/catdid-story.png)
+![STUCK](floppy-flipper/xmas/out/stuck-story.png)
+![SNOWBALL](floppy-flipper/xmas/out/snowball-story.png)
+![DO NOT SHAKE](floppy-flipper/xmas/out/shake-story.png)
+![NO PEEKING](floppy-flipper/xmas/out/nopeek-story.png)
+![PASS THE SPROUTS](floppy-flipper/xmas/out/sprouts-story.png)
+
+## 13. Thought of, and left
+
+- **Midnight:** the Nutcracker's battle on the parlour floor, two armies of toys and a front line your shots push up or down the table. The best of
+  those left out. It lost to PASS THE SPROUTS because a battle is a tug of war, and a dinner is funnier.
+- **Unwrapping:** the table is one enormous parcel; the ball tears the paper off in strips and finds out what table it is on. NO PEEKING has its idea, with better manners.
+- **The night shift:** Santa's workshop at four in the morning, belts, paint, one elf awake. It is a factory, and 640K already builds things.
+- **Rooftops:** the sleigh crosses the table and drops the ball down one chimney of nine. A good mode for STUCK.
+- **The nine o'clock train:** a toy railway as the table. ESCAPEMENT has the rail; the train that stops under the drains is what was worth keeping.
+- **The shop window:** the table behind glass, a crowd of noses in front of it. A good attract mode.
+- **Naughty or nice:** not a table but a scoring rule for any of them (section 2).
