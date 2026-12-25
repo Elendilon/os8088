@@ -620,3 +620,51 @@ speed (860), by `floppy-flipper/surf/catch.py`. **A calculation, not play.**
   fins; at 120, 2.4. Event Horizon was found wanting for stretches of over 1.5 s with nothing
   touched, so 160 is the slowest it should be, and arms 3 and 4 half way down are not decoration.
 - The water slows a ball only on its way **down**. A kick is a kick.
+
+### 13.5 Side by side, painted
+
+| | OVER AND UNDER | EIGHT WAYS |
+|---|---|---|
+| liked water | both: the beach's above, the cut blue below | the cut blue, with OUT THE BACK's sky |
+| a beach | the top 300 lines | a sandbank and a pier |
+| new idea in the *play* | the ball surfs: time a kick to catch a wave | two gravities, fins that kick either way |
+| the story | a heist, with a victim on every screen of sand | he is lying on the board he cannot stand on |
+| where he is | at the foot; his arms are on every screen | in the middle, over the play |
+| in the first ten seconds | a wave takes the ball up the beach | the ball falls up |
+| what a good player does | waits for the third wave, plays the fins at the surface | plays one half to set up the other |
+| the risk | sinking is slow, and the open blue is empty as drawn | the feel at the waterline, and a hero in the ball's way |
+| engine work asked for | a wave that pushes, and carries; water that slows | gravity by place; a flipper that swings two ways |
+| CGA and Hercules | middling: the beach is strong, the wave a drawn edge | good: silhouettes, one hard line |
+
+**The recommendation is OVER AND UNDER.** It is a pinball table before it is anything else: down is
+down, the fins are at the foot, and the wave is something a player learns to catch. The
+beach is the right way up for once, so the hook explains itself. And every
+fin is a small theft with a face on it. EIGHT WAYS is the better single picture of Ocho and the
+odder game. Its standing pose, on the wave with all eight paddles out, could end either of them.
+
+**What painting them settled, or did not:**
+
+- **Bodies:** no person flips. An arm winds round a fin's foot pocket as one tapering coil and its
+  tip sticks out; the first try, stacked rolls, read as fingers.
+- **OVER AND UNDER, still open: the blue from line 320 to 420 has nothing in it to hit** but
+  the walls. It wants two or three things: jellyfish for bumpers, a mooring chain, a
+  lobster pot that takes a ball. The sand is full: five people, two umbrellas and two arms leave one
+  clear channel, about 24 wide near x 146, which is the one the big wave needs. Nobody else goes on it.
+- **EIGHT WAYS, still open:** he is about 105 wide in the middle of the play, his arms cross behind
+  it at the surface, and the rules must say which stretches are solid.
+- **He is dear.** Ocho is sprites wherever he moves: EIGHT WAYS has 103 of them, some 740,000 pixels
+  unpacked. In OVER AND UNDER he stays in his den as part of the plate, and what moves is
+  eyes, tips and fins, except in the last mode. Price that before anything else is built.
+
+| | OVER AND UNDER | EIGHT WAYS |
+|---|---|---|
+| moving colours: common, top, low (of 96, 64, 64) | 94, 61, 48 | 96, 64, 64 |
+| share of the table's pixels that move | 45% | 22% |
+| colour writes per 35 Hz frame, on average, top and foot (about 98 fit) | 44, 37 | 40, 28 |
+| the plate, zlib level 9 | 44,960 | 45,367 |
+
+As in section 12: averages in the first state, and nothing here has been played or run on
+the engine.
+
+![OVER AND UNDER](floppy-flipper/surf/out/overunder-story.png)
+![EIGHT WAYS](floppy-flipper/surf/out/eightways-story.png)
