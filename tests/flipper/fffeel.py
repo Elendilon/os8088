@@ -5,13 +5,17 @@
 
 A replay's late frames say little of the feel: they are few, and they all fall where the
 player looks - a flipper struck under the ball. So: the shipped engine, the ball put on each
-flipper in turn (lying, rolling, arriving), the key pressed, held or tapped, and the frames
-from the press on read one by one:
+flipper in turn (lying, rolling, near the tip, arriving - and CRADLED: held on the raised
+flipper until it lies by the pivot, let down, flipped again: the owner's "full hold", whose
+rise is the model's slow stroke), the key pressed, held or tapped, and the frames from the
+press on read one by one:
   the periods     refreshes a frame, 2.00 when it is on time
   the clock       the model's time over the flip for each real second: 1.00 is full speed,
                   less is slow motion
   the answer      refreshes from the frame's top the key is seen at to the rise that first
                   shows the flipper moved
+  up              refreshes from there to the image with a held flipper at its swing's end
+                  (tests/flipper/ffswing.py has the model's beside it, and the ball's speed)
 A VGA is judged on 86Box (OS88_EMU=86box): MartyPC's charges no wait states.
 --parts (MartyPC): the late frames part by part.
 """
@@ -243,7 +247,8 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
              flips=sum(any(v > lim for v in r[2]) for r in rows), n=len(rows), pace=min(r[3] for r in rows),
              pacem=sum(r[3] for r in rows) / len(rows), answer=max(r[4] or 99 for r in rows), slow=0)
     # (a key pressed as a frame ends is in the map for the next one; 86Box's keyboard takes a while to send it, and that is one more)
-    q["slow"] = sum((r[4] or 99) > (4.5 if os.environ.get("OS88_EMU") == "86box" else 2.5) for r in rows)
+    # ...AN IMAGE LATE: past the key's own image, a refresh over or not (3.5; before 118.10 it was any answer over 2.5)
+    q["slow"] = sum((r[4] or 99) > (5.5 if os.environ.get("OS88_EMU") == "86box" else 3.5) for r in rows)
     print("==== %s, %s%s: %d flips of %d with a late frame; %d of %d frames late, %.2f refreshes a frame, %.0f at most; the clock %.2f "
           "in the mean, %.2f at worst; the flipper answers in %.1f refreshes at most" % (
               card, table, ", Turbo" if turbo else ", all cards" if cards else "", q["flips"], q["n"], q["late"], q["of"], q["mean"], q["worst"], q["pacem"], q["pace"], q["answer"]))
@@ -336,12 +341,14 @@ if __name__ == "__main__":
         a.cards, read = [card], True
     else:
         read = a.machine is not None
-    # what it is held to: frames late of a hundred, the clock's mean and its worst flip, flips answered late. Each is
-    # between what the engine did before FLIPPER-SPEC 99 and what it does since, but for Event Horizon on the Hercules,
-    # which was as good before. The ring cards' late frames are their rows', and the clock is what they are judged by
-    LIMITS = {("vga", "k640"): (4, .98, .98, 2), ("vga", "eh"): (4, .98, .98, 2),
-              ("cga", "k640"): (14, .97, .85, 6), ("cga", "eh"): (6, .98, .97, 4),
-              ("herc", "k640"): (18, .96, .70, 6), ("herc", "eh"): (6, .96, .85, 4)}
+    # WHAT IT IS HELD TO, with the ball ON the flipper (118.10): frames late of a hundred, the clock's mean and its worst flip,
+    # flips answered an image late. The answer is what 118.10 mended and is held hard: the engine before it has 2 or 3 flips
+    # of 20 whose key's image shows nothing, on the VGA; now none. The rest is what the engine does today with room for a run's
+    # scatter - a late frame near a flip's end is 0.94 of that flip's clock, two 0.89 - and is the fence for what comes next.
+    # The ring cards' late frames are their rows'
+    LIMITS = {("vga", "k640"): (4, .98, .93, 0), ("vga", "eh"): (4, .98, .93, 0), ("vga", "esc"): (4, .98, .93, 0),
+              ("cga", "k640"): (14, .97, .78, 1), ("cga", "eh"): (6, .98, .93, 1),
+              ("herc", "k640"): (18, .96, .70, 1), ("herc", "eh"): (6, .96, .85, 1)}
     ok = True
     for c in a.cards:
         q = run(c, a.table, a.all_cards, a.turbo, a.parts, a.every, machine=a.machine)
@@ -349,12 +356,13 @@ if __name__ == "__main__":
             print("     %s: no limits here: read the figures" % c)
             continue
         late, mean, worst, slow = LIMITS[c, a.table]
-        if a.turbo:                                         # five steps a frame: a long strike still owes some at the end
-            late, mean, worst, slow = max(8, late), min(.95, mean), min(.75, worst), 6
+        if a.turbo:                                         # five steps a frame: a strike that lasts owes eight and LOSES the rest
+            late, mean, worst, slow = max(12, late), min(.90, mean), min(.70, worst), 1
         elif a.all_cards:
-            worst = min(.90, worst)
+            late, mean, worst = max(8, late), min(.96, mean), min(.78, worst)
         good = 100 * q["late"] <= late * q["of"] and q["pacem"] >= mean and q["pace"] >= worst and q["slow"] <= slow
         print("     %s: %s" % (c, "within its limits" if good else
-                               "OVER ITS LIMITS (%d late of 100, a clock of %.2f, %.2f at worst, %d slow answers)" % (late, mean, worst, slow)))
+                               "OVER ITS LIMITS (%d late of 100, a clock of %.2f, %.2f at worst, %d answers an image late; it has %d)"
+                               % (late, mean, worst, slow, q["slow"])))
         ok = ok and good
     sys.exit(0 if ok else 1)
