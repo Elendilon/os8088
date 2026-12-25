@@ -151,6 +151,8 @@ class Glass:
                 crop = a[oy + y0:oy + y1, int(x0 * sx):int(x1 * sx)]
             else:
                 crop = a[int(y0 * sy):int(y1 * sy), int(x0 * sx):int(x1 * sx)]
+            if not crop.size or x1 <= x0 or y1 <= y0:
+                continue
             im = Image.fromarray(crop).resize((3 * (x1 - x0), 3 * (y1 - y0)), Image.NEAREST)
             b = self.bad(obs, st)[y0:y1, x0:x1]
             red = np.zeros(b.shape + (3,), np.uint8)
@@ -220,17 +222,27 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
     with os88ui.boot("build/os8088-%d.img" % (720 if "herc_720" in machine else 360), apps=str(img), machine=machine, quick=True) as ui:
         g = ffe10.launch(ui, card)
         m = g.m
-        end = g.eat("..@ffe_t_out")
+        end = g.eat("..@ffe_t_end" if every else "..@ffe_t_out")   # (an IMAGE's end: at every refresh a frame has two)
         m.bp_exec(end)
         w = lambda n: g.word(g.eat(n))                      # noqa: E731
         ref = w("ffe_k") if False else g.word(g.eat("ffe_k") + A["FFK_REFP"])
         mir = Mirror(g, table, card)
         gl = Glass(g, table, card, glass) if glass else None
+        if gl and card != "vga":                    # (the picture is judged without the fine scroll, as every picture row's is)
+            s_ = m.read(g.eat("ffe_set"), 1)[0]
+            m.write(g.eat("ffe_set"), bytes([s_ & ~A["FFS_FINE"]]))
         swing = [f["swing"] for f in fl]
 
+        seen_rise = [None]
+
         def frame():
+            """One image. -> refreshes from the last image's present to this one's, by the engine's own samples of the clock."""
             ffe10.step(g)
-            return struct.unpack("<I", m.read(g.eat("ffe_per"), 4))[0] / ref
+            subs, pit = g.word(g.eat("ffe_vsubs")), g.word(g.eat("ffe_vpit"))
+            was, seen_rise[0] = seen_rise[0], (subs, pit)
+            if was is None:
+                return 2.0
+            return (((subs - was[0]) & 0xFFFF) * 65536 + was[1] - pit) / ref
 
         def tnow():
             return struct.unpack("<I", m.read(g.eat("ffs_t"), 4))[0]
@@ -251,7 +263,9 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                 at[marks[a]] = c - last[0]
                 if marks[a] == "flip":
                     at["flip"], last[0] = c - last[0], c
-            return struct.unpack("<I", m.read(g.eat("ffe_per"), 4))[0] / ref, at
+            subs, pit = g.word(g.eat("ffe_vsubs")), g.word(g.eat("ffe_vpit"))
+            was, seen_rise[0] = seen_rise[0], (subs, pit)
+            return (((subs - was[0]) & 0xFFFF) * 65536 + was[1] - pit) / ref if was else 2.0, at
         for _ in range(8):
             frame()
         m.key("Enter")
@@ -299,7 +313,7 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                     m.bp_exec(*(list(marks) + [end]))
                     clocked()
                 s0, t0, owe0 = mir.read(), tnow(), m.read(g.eat("ffe_owe"), 1)[0]
-                oq, cut, took, kins = g.word(g.eat("ffe_okeys")) if "ffe_okeys" in g.e else 0, [], [], []
+                oq, cut, took, kins, fields = g.word(g.eat("ffe_okeys")) if "ffe_okeys" in g.e else 0, [], [], [], []
                 # the keys an image: "1" this flipper's Shift, "2" the other, "3" both, "0" none (--taps 1010, 1300 ...)
                 nimg = IMAGES if name != "cradled" else 2 * IMAGES
                 pat = tap if isinstance(tap, str) else "1" * (tap or nimg)
@@ -355,6 +369,7 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                     cut.append(len(seq))
                     took.append(t1 - t0)
                     kins.append(kin)
+                    fields.append(m.read(g.eat("ffe_field"), 1)[0])
                     t0 = t1
                     owes.append(m.read(g.eat("ffe_owe"), 1)[0])
                     oq = g.word(g.eat("ffe_okeys")) if "ffe_okeys" in g.e else 0
@@ -369,13 +384,8 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                 # as time has it: every image its own steps, with the input the frame read for it
                 S = mir.model(s0)
                 fourths = 5 if (table == "k640" and turbo) else g.word(g.eat("ffq") + A["FFQ_STEPS"])
-                if every:
-                    fourths = fourths / 2
-                tseq, acc = [], 0.0
-                for (n_, k_), p in zip(zip(took, kins), per):
-                    acc += fourths * (p / (1 if every else 2) if os.environ.get("FF_BYTIME") else 1)
-                    tseq.append((int(acc), k_))
-                    acc -= int(acc)
+                # (at every refresh half of them an image, an odd one the frame's second image's)
+                tseq = [(fourths // 2 + (fourths & 1 and f_) if every else fourths, k_) for k_, f_ in zip(kins, fields)]
                 qt, _ = play(S, tseq, i, rate)
                 tposes = []
                 St = mir.model(s0)
@@ -385,7 +395,7 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                     tposes.append((St.fp[i] * 5 + swing[i] // 2) // swing[i])
                 rows.append(dict(spot=name, flipper=which, tap=tap, guest=qg, time=qt, same=same, of=len(guest), owes=owes, per=per,
                                  steps=took, owe0=owe0, poses=poses, tposes=tposes, told=told, wrong=wrong, worst=worst,
-                                 judged=len(shots), clocks=clocks))
+                                 judged=len(shots), clocks=clocks, spr=fourths / 2, rpi=1 if every else 2))
                 if clocks:
                     # (k clocks) an image: its steps began, they took, the picture was made by, the present; what the engine thought it needs
                     print("        clocks: " + "  ".join("%d:%d+%d>%d/%d%s" % (
@@ -406,7 +416,7 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                 upg = next((n for n, v in enumerate(poses) if v == 5), None)
                 upt = next((n for n, v in enumerate(tposes) if v == 5), None)
                 rise = "" if upg is None or upt is None else "  UP in image %d, %.0f refreshes (time's: image %d, %d; the model's rise is %s steps)" % (
-                    upg + 1, sum(per[:upg + 1]), upt + 1, 2 * (upt + 1), qt["full"])
+                    upg + 1, sum(per[:upg + 1]), upt + 1, (1 if every else 2) * (upt + 1), qt["full"])
                 rows[-1].update(up=upg, upt=upt, uprefs=sum(per[:upg + 1]) if upg is not None else None, full=qt["full"])
                 print("        poses %s (time's %s)  periods %s%s%s%s" % (
                     "".join(map(str, poses)), "".join(map(str, tposes)), "".join("%.0f" % v for v in per), rise,
@@ -416,6 +426,10 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                     frame()
         m.bp_exec()
     return rows
+
+
+LATE = 2.5
+WEAK = .85
 
 
 def summary(rows, card, table):
@@ -434,11 +448,24 @@ def summary(rows, card, table):
     print("     the guest's steps are the model's in every image" if not bad else "     THE GUEST IS NOT THE MODEL in %d flips" % bad)
     per = [v for r in rows for v in r["per"]]
     print("     %d images of %d late; steps owed %d at most, by image %s of a flip all paid; poses not the model's place: %d images"
-          % (sum(v > 2.5 for v in per), len(per), max(max(r["owes"]) for r in rows),
+          % (sum(v > LATE for v in per), len(per), max(max(r["owes"]) for r in rows),
              max(max([k + 1 for k, v in enumerate(r["owes"]) if v] or [0]) for r in rows), sum(r["told"] for r in rows)))
+    # THE CLOCK over a flip: the model's steps it had for the steps its time was worth (1.00: full speed)
+    clk = [sum(r["steps"]) / (sum(r["per"]) * r["spr"]) for r in rows]
+    ups = [(r["uprefs"], r["upt"]) for r in rows if not r["tap"] and r.get("uprefs") and r.get("upt") is not None and r["spot"] != "cradled"]
+    print("     the clock %.2f in the mean, %.2f at worst%s" % (sum(clk) / len(clk), min(clk), "" if not ups else
+          "; a held flipper is UP %.1f refreshes from the first image of the key in the mean, %.0f at most (the model's: %.1f)" % (
+              sum(u for u, _ in ups) / len(ups), max(u for u, _ in ups), sum((t + 1) * rows[0]["rpi"] for _, t in ups) / len(ups))))
     if any(r["judged"] for r in rows):
         print("     the glass: %d images wrong of %d judged, %d pixels at worst" % (sum(r["wrong"] for r in rows), sum(r["judged"] for r in rows), max(r["worst"] for r in rows)))
-    return bad
+    # WHAT IT IS HELD TO: the guest's steps are the model's; no flip leaves the ball under WEAK of the speed time gives it (an
+    # owed step taken with the next image's keys left 43 to 82%: 118.10); no pose told that is not the model's place
+    weak = [r for r in rows if r["time"]["exit"] and r["guest"]["exit"] < WEAK * r["time"]["exit"]]
+    told = sum(r["told"] for r in rows)
+    good = not bad and not weak and not told
+    print("     %s: %s" % (card, "holds" if good else "DOES NOT HOLD (%d flips not the model's, %d under %d%% of the speed, %d poses)"
+                           % (bad, len(weak), 100 * WEAK, told)))
+    return 0 if good else 1
 
 
 if __name__ == "__main__":
@@ -465,6 +492,7 @@ if __name__ == "__main__":
         import ffrate
         a.cards, a.machine = (lambda c, n: ([c], n))(*ffrate.machine(a.machine))
     bad, out = 0, {}
+    LATE = 1.5 if a.every else 2.5
     for c in a.cards:
         rows = run(c, a.table, [int(t) if len(t) == 1 else t for t in a.taps.split(",")], a.all_cards, a.turbo, a.machine,
                    a.only.split(",") if a.only else None, a.spots.split(",") if a.spots else None, a.every, a.glass, a.sheets, a.slack)
