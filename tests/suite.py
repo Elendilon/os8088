@@ -28558,7 +28558,10 @@ SOAK += (
     + _ff("k640-attract", ("ffe17.py",), _FF_K640_SHIPPED,
           "640K's attract against k640/ATTRACT.md, image by image: the pan, a "
           "look a leg, the lamps' groups, the words, a pause, help, a game "
-          "begun and ended (FLIPPER-SPEC 64.7)",
+          "begun and ended (FLIPPER-SPEC 64.7). As it begins again after a game "
+          "the VGA's walk is written as the worst launch leaves it and the "
+          "levels' lamps are the leg's from image 6 (118.15). Red: a turn put "
+          "off whenever the colours had waited (image 8)",
           (("vga", 71), ("cga", 45), ("herc", 42)))
     + _ff("k640-attract-games", ("ffe17.py", "--games"), _FF_K640,
           "A game of 640K's begun at each leg of attract is step for step the "
