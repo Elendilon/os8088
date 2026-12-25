@@ -352,6 +352,10 @@ FFS_FINE    equ 2               ; fine scroll by R5 (the 6845 cards)
 FFS_SLOW    equ 4               ; the scripted path at half speed
 FFS_STILL   equ 8               ; the ball paused
 FFS_PATH    equ 16              ; the scripted path in place of the game
+FFS_ONE     equ 32              ; THE ENGINE'S OWN, inside a frame: the ball is drawn every
+                                ; refresh and THIS frame is one image all the same (FLIPPER-
+                                ; SPEC 118.12): FFS_RATE2 is out of the byte until the frame
+                                ; ends, so everything that asks the rate has half refresh's
 
 ; =============================================================================
 ; THE TABLE FILE (FLIPPER-SPEC 6): a header, a directory, chunks
