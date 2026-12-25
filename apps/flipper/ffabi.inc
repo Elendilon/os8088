@@ -947,6 +947,9 @@ FFPL_NLAMP  equ 2               ; ...the lamps
 FFPL_BUSY   equ 4               ; ...and this image has much to do: no run steps in
                                 ; it, and one group of the rest is made
 FFPL_MARCH  equ 16              ; ...and, there: runs that go by the engine (FFPL_MF)
+FFPL_NCHS   equ 32              ; ...the lamps FFPL_QCH to FFPL_QCH + FFPL_NCH alone (640K's two lines of
+FFPL_QCH    equ 24              ; lights that chase: FLIPPER-SPEC 118.3). With FFPL_NLAMP: all, as before
+FFPL_NCH    equ 14
 FFPL_SAME   equ 8               ; ...and, a table with ends: all else is as it was told
 FFPL_MUL    equ 7               ; 13 bytes: a run's time a step, in sixteenths
 FFPL_Q      equ 20              ; 98 bytes: entries 158 up, how lit: 0 to
