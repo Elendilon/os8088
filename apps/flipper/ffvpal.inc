@@ -300,13 +300,20 @@ ffv_pset:
     pop si
     pop es
 .nrun:
-    test byte [es:si + FFPL_NEW], FFPL_NLAMP
+    mov al, [es:si + FFPL_NEW]
+    test al, FFPL_NLAMP | FFPL_NCHS
     jz .step
 ..@ffv_q_nlamp:
     mov byte [ffv_pcnt], FFV_PLN
     add si, FFPL_Q              ; THE LAMPS, against what was wanted, two at a time
     mov di, ffv_pwant + FFPL_Q
     mov cx, FFV_NLQ / 2
+    test al, FFPL_NLAMP
+    jnz .lall
+    add si, FFPL_QCH            ; (FFPL_NCHS: those alone. All 98 bytes were 1.1k clocks to
+    add di, FFPL_QCH            ; find nothing in)
+    mov cx, FFPL_NCH / 2
+.lall:
     push ds
     push es
     pop ds
