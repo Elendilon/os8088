@@ -16,7 +16,7 @@ def verdict():
     s = open(P("..", "..", "FLOPPY-FLIPPER-SURF.md")).read()
     s = s[s.index("### 13.5 "):]
     b = lambda t: re.sub(r"\*+(.+?)\*+", r"<b>\1</b>", html.escape(t.strip()))   # noqa: E731
-    s = s[:s.index("**What painting them settled")]
+    s = s[:s.index("**The recommendation is OVER AND UNDER")]
     rows = [[b(c) for c in ln.strip("|").split("|")] for ln in s.splitlines() if ln.startswith("|") and "---" not in ln]
     out = "<div class=\"scroll\"><table><thead><tr>" + "".join("<th>%s</th>" % c.title().replace("The Back", "the Back") for c in rows[0])
     out += "</tr></thead><tbody>" + "".join("<tr><th>%s</th>%s</tr>" % (r[0], "".join("<td>%s</td>" % c for c in r[1:])) for r in rows[1:])
@@ -24,7 +24,7 @@ def verdict():
     for para in re.split(r"\n\n+", s):
         if para and para[0] not in "|#!":
             out += "<p>%s</p>" % b(re.sub(r" \(section \d+\)", "", para.replace("\n", " ")))
-    return out
+    return out + "<p><b>Eight Ways was chosen.</b> It has since been repainted to fit its layout: a blimp for the upper display, a new pelican, boy, gulls, clam and moray, and a third key, the dunk.</p>"
 
 
 def main():
