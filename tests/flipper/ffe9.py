@@ -254,7 +254,8 @@ EWORDS = ("ffs_state", "ffs_ball", "ffs_locks", "ffs_mult", "ffs_t", "ffs_reg", 
           "ffs_level", "ffs_vy", "ffs_timer", "ffp_tleft", "ffp_tdue0", "ffe_msgt", "ffe_rot", "ffe_rot4",
           "ffe_rot6", "ffe_clipt0", "ffe_clipn", "ffe_clipk", "ffe_dleft", "ffe_dbud", "ffe_frames",
           "ffe_cam", "ffs_skill_lane", "ffs_charge")
-EBYTES = ("ffe_msg", "ffe_clip", "ffe_set", "ffe_long", "ffe_dpend", "ffe_dheld", "ffe_hide", "ffe_bk")
+EBYTES = ("ffe_msg", "ffe_clip", "ffe_set", "ffe_long", "ffe_dpend", "ffe_dheld", "ffe_hide", "ffe_bk",
+          "ffe_hot", "ffe_dage", "ffe_dwait", "ffe_dhold")
 EDWORDS = ("ffs_score", "ffs_last_bonus", "ffe_hi", "ffs_x", "ffs_y")
 
 
@@ -402,6 +403,7 @@ class Watch:
         rec = dict(i=self.i, phase=self.phase_, what=what, frames=s["frames"], cam=s["cam"], clip=s["clip"],
                    state=s["state"], long=s["long"], dpend=s["dpend"], nd=s["nd"], dirty=s["dirty"],
                    dbud=s["dbud"], dleft=s["dleft"], dcur=s["dcur"], dnone=s["dnone"], src=s["src"],
+                   hot=s["hot"], dage=s["dage"], dwait=s["dwait"], dhold=s["dhold"],
                    play=s["play"], msgt=s["msgt"], secs=self.model.seconds(s), mode=s["mode"], t=s["t"],
                    miss=s["miss"], held=s["dheld"], nd2=s["nd2"])
         # (for the report's "put down to" alone - no verdict reads it: is the
@@ -1003,11 +1005,13 @@ def judge(w):
             for r in recs:
                 gl = ";".join("%d:%s" % (d, ",".join("%s(%s)" % (BNAME.get(b, "r%d" % BANDS[b][0]), why(r, d, b)[:28])
                                                       for b in bb)) for d, bb, _, _ in r["glass"])
-                f.write("%5d %-18s cam %3d st %d clip %3d long %d pend %x nd %2d bud %3d left %5d cur %3d none %d "
-                        "play %d msgt %3d secs %2d held %d store %s/%s | %s | %s\n"
+                f.write("%5d %-18s cam %3d st %d clip %3d long %d pend %x nd %2d/%2d bud %3d left %5d cur %3d none %d "
+                        "play %d msgt %3d secs %2d held %d hot %d hold %2d wait %2d age %2d store %s/%s | %s | %s\n"
                         % (r["i"], r["phase"], r["cam"], r["state"], r["clip"], r["long"], r["dpend"], r["nd"],
-                           r["dbud"], r["dleft"], r["dcur"], r["dnone"], r["play"], r["msgt"], r["secs"],
-                           r["held"], len(r["store"][0]), len(r["store"][1]), r["what"], gl))
+                           r["nd2"], r["dbud"], r["dleft"], r["dcur"], r["dnone"], r["play"], r["msgt"], r["secs"],
+                           r["held"], r["hot"], r["dhold"], r["dwait"], r["dage"], len(r["store"][0]),
+                           len(r["store"][1]),
+                           r["what"], gl))
     print("       bands caught in the one refresh they were written in (right in the display's own bytes, right on "
           "the image before and after): %d" % caught)
     miss = recs[-1]["miss"] - recs[0]["miss"]
