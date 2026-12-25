@@ -15,7 +15,7 @@ now and then. 60,000 steps at 140 a second (VGA), 20,000 at 120 (CGA) and at
     python3 tests/flipper/ffk2.py [vga|cga|herc ...] [--steps N]
     python3 tests/flipper/ffk2.py cga --cost     # what a step costs, by ffe2's own way
     python3 tests/flipper/ffk2.py vga --played   # the glass against the picture, with real keys
-    python3 tests/flipper/ffk2.py cga --played 1200 --hand 8 --clock 4096   # ...one game of the hand's, every run
+    python3 tests/flipper/ffk2.py cga --played 1200 --hand 8 --clock 61440  # ...one game of the hand's, asked for
 
 FF_NOBUILD=1: the test tree (build/fftest) is there already. FF_TESTDIR: another
 one. Every run boots its own machine and ends it (the boot cache would leave
@@ -704,16 +704,26 @@ class Hand:
 def clock(g, at, t0):
     """THE HAND'S GAME IS ONE OF SEVERAL BY WHERE THE BOOT LEFT THE CLOCK: the
     step the hand begins at (640K's bug walks while the ball waits) and where
-    the PIT's count stands against the frame (which images are late, and what
-    the wheel has time for). The launch is host-timed, so a row meets a game
-    one run in several: FLIPPER-SPEC 118.15's wrong image came one run in
-    eight. Here both are asked for. The rate's key is held four images, the
-    game is PAUSED (no step is taken) until an image's rise reads the PIT at
-    `at`, and then goes on until the model has `t0` steps: the same game every
-    run. The count at a rise goes down by two refreshes an image, and a sample
-    is late by what the wait's read took - 690 counts where the tick's own
+    the PIT's count stands against the frame (which images are late, which
+    step an image puts off, what the wheel has time for). The launch is
+    host-timed, so a row meets a game one run in several: the wrong image of
+    FLIPPER-SPEC 118.15 came one run in eight. Here both are asked for. From
+    the image the game begins in the keys are an image's: the rate's key over
+    four images, the game PAUSED (no step is taken) until an image's rise
+    reads the PIT at `at`, and then on until the model has `t0` steps.
+
+    The count at a rise goes down by two refreshes an image, and a sample is
+    late by what the wait's read took - 690 counts where the tick's own
     interrupt is in it - so the place is the middle one of the last 33
-    samples, each brought on by the images since."""
+    samples, each brought on by the images since.
+
+    NOT TO THE COUNT. Two refreshes are 39,824 counts and the PIT's turn is
+    65,536: the places an image's rise can have are 16 counts apart, and
+    which 16 the launch decided. The count is held to 8 either way. A game
+    in which some image's choice - a step put off, a frame late - hangs on a
+    clock comparison inside those 16 is one of two: `cga --clock 61440`
+    (step 144) was the game with the wrong image in 9 runs of 9 on the tree
+    before the mend, 4096 in 7 of 9, 8192 in 2 of 8."""
     m = g.m
     word = lambda n: g.word(g.eat(n))      # noqa: E731
     assert m.stopped() and not m.read(g.eat("ffe_attr"), 1)[0], "clock() goes on from Game.start(stay=True)"
@@ -744,7 +754,8 @@ def clock(g, at, t0):
             w = v[-33:]
             d = sorted((w[j + 1] - w[j]) % 65536 for j in range(32))[16]
             e = sorted((x + (32 - j) * d - w[32] + 32768) % 65536 - 32768 for j, x in enumerate(w))[16]
-            if abs((w[32] + e - at + 32768) % 65536 - 32768) <= 8:
+            off = (w[32] + e - at + 32768) % 65536 - 32768
+            if -8 < off <= 8:
                 break
         assert len(v) < 12000, "no image's rise read the PIT at %d" % at
     m.key("KeyP", down=True, up=False)
@@ -752,8 +763,8 @@ def clock(g, at, t0):
     m.key("KeyP", down=False, up=True)
     while word("ffs_t") < t0:
         image()
-    print("     the clock: paused at step %d, %d images waited for the PIT at %d (the rise's sample %d); the hand "
-          "begins at step %d" % (still, len(v), at, v[-1], word("ffs_t")))
+    print("     the clock: paused at step %d, %d images waited for the PIT at %d (%+d of it by the count; the rise's "
+          "sample %d); the hand begins at step %d" % (still, len(v), at, off, v[-1], word("ffs_t")))
     m.bp_exec()
 
 
