@@ -692,11 +692,12 @@ script reads and `overlay.py` draws over the picture. **Where section 13.2 and t
 | the television 170 wide | 148 | each side of it has a paddle in the lane and the ball must still get by |
 | a pelican whose bill is a flipper; the banner | he throws the ball to start play. Hold for further: a gull is lit for the first throw | a table wants a serve, and he had the pouch for it |
 | breath, about 13 s | 8 bubbles, 8 seconds | at 13 nobody ever ran out |
+| two keys | a third, the table's own: **the dunk**. Space smacks a floating ball under water. From the middle it goes at the diver, from over the left fin down to the clam, from over the right to the moray and the wreck | there was no way to *choose* the reef. A script that knew where to kick from still got the last two fins in one game in ten |
 
 ### 14.2 The rules, as built for trying
 
 - **Fins:** the pelican (blue), the boy (orange), the diver (red), the wreck (the duck), the moray (the
-  paddle), two blows each; the clam (green), one ball into it. A fin won is a flipper from then on, and
+  paddle). Two blows each for the first three, one for the two deep ones; the clam (green) wants a ball in it. A fin won is a flipper from then on, and
   eight seconds of ball save. They are kept from ball to ball.
 - **All eight:** HANG EIGHT, 40 seconds, everything five times. Then everybody takes their own back.
 - **Waves:** a set every 25 seconds or so: small, small, big. A small one tosses a floating ball back into
@@ -705,21 +706,21 @@ script reads and `overlay.py` draws over the picture. **Where section 13.2 and t
 
 ### 14.3 Measured by script
 
-It flips when a ball is over or under a fin and aims at nothing. The second to fourth columns fail to react to
-a share of the balls. An hour and a half of table time each.
+The script flips when a ball is over or under a fin and aims at nothing. Two more play as well: they know within
+4 pixels where on a fin each thing is kicked from, and dunk for what is below. An hour of table time each. `ocheck.js`, `AIM=1 ocheck.js`.
 
-| | misses none | 15% | 30% | 50% | Event Horizon |
+| | aims, misses none | aims, misses 15% | aims, misses 30% | aims at nothing, misses 15% | Event Horizon |
 |---|---|---|---|---|---|
-| nothing touched for over 1.5 s | 22% | 24% | 30% | 36% | 66% |
-| no flipper for over 3 s | 33% | 42% | 40% | 45% | 58% |
-| a ball lasts, median | 33 s | 31 s | 23 s | 17 s | 71 s |
-| time in the sky, at the surface, in the sea | 55, 15, 30% | 56, 18, 26% | 49, 25, 26% | 45, 32, 22% | |
-| fins held at a game's end | 6 | 6 | 5 | 4 | |
+| nothing touched for over 1.5 s | 20% | 25% | 28% | 22% | 66% |
+| no flipper for over 3 s | 36% | 37% | 46% | 38% | 58% |
+| a ball lasts, median | 28 s | 25 s | 20 s | 30 s | 71 s |
+| time in the sky, at the surface, in the sea | 52, 14, 34% | 47, 19, 33% | 47, 21, 32% | 57, 19, 25% | |
+| paddles held at a game's end | 7 | 6 | 6 | 7 | |
+| **HANG EIGHT, a game** | 0.8 | 0.7 | 0.3 | 0.2 | |
 | stuck, escaped | none | none | none | none | |
 
 Event Horizon's column is its own model and player (the retro table's section 9.4): large against small
 is a fair reading, the exact percent is not. The fins come in a good order by themselves: blue and orange inside half a
-minute, red and green at about one, the duck later, the paddle hardest. **HANG EIGHT is almost never
-seen by a script** (one game in twenty at best), because it aims at nothing; whether a person gets there is the first thing to find out.
+minute or so, the paddle last, at a minute and a half.
 
 **It proves the layout holds together, not that it is fun, and not the 8088.**
