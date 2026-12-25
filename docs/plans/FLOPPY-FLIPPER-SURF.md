@@ -781,3 +781,32 @@ current. Each is weaker than the last (125, 105, 85, 65, 45) until a fin or a fa
 
 **The SUNDAY SET.** A light on each gull. All three lit, and the waves come one after another for thirty seconds, every other one big,
 and a ride pays double. After the first the gulls want lighting twice. HANG EIGHT ends it. A mode's clock stands while no ball is in play, and in HANG EIGHT a lost ball comes back.
+
+### 14.8 All eight fins have work
+
+The owner, playing: nearly every shot was from the two main fins, the top pair could not be reached, most balls drowned held under the
+television, and the push pointed the wrong way. Measured before anything moved: the main fins 8 hits a minute, the top pair 0.4, the bottom 0.1 to
+0.9; a ball at rest under the set took up to 4.0 s to slide out, half its air; and in 25 minutes no ball got into the pit.
+
+- **The push goes the way the key points**, and only when that key's own fin cannot reach the ball. So the far fin moves and the near one stays down. Replaces 14.7's direction. Three to a float (120, 85, 50).
+- **One way.** A fin that swings one way only lets a ball by from its back. All six but the main pair: they no longer block the way to themselves.
+- **The bottom pair is a pair, upside down**, across the two lanes beside the set at line 494. The ball floats up to them and they fire down across
+  the reef. By when the key goes: the clam or the moray, the wreck, then the pit.
+- **What sleeps in the pit** fills its mouth now. Two knocks and it blows: the ball goes up a column of water to a top fin.
+- **The top pair** is out at the sides, and is fed: by the spout, and by the pelican and the boy, who put the ball upstairs when their fin and the one over them are won
+  (each rests 15 s after). Off a top fin the blimp pays 5,000 and the gondola a growing jackpot.
+- **The set** lost its keel. Its loudspeaker is underneath and throws the ball out to its nearer side. The six lamps are between the knobs.
+- **Breath** counts only below line 352, so a ball under the yellow fins costs none.
+- **The hole in the wreck** was only painted. With the duck fin won, a ball that lands by it drops in and comes out with gold.
+- The edges hold the ball 0.8 s, not 1.1: more is saved now, and something has to be lost.
+
+| scripted, aiming | missing 15% | missing 30% |
+|---|---|---|
+| hits a minute of having it: main pair | 3.2, 4.5 | 3.4, 3.5 |
+| second pair | 3.3, 3.7 | 2.4, 2.3 |
+| top pair | 5.3, 2.7 | 3.2, 2.7 |
+| bottom pair | 2.7, 4.6 | 1.6, 3.2 |
+| a ball, median | 76 s | 42 s |
+| under the set, longest | 1.3 s | 0.8 s |
+
+(A script that dunks often; one that never dunks hardly meets the bottom pair.) The page has a button for each pair, to try it at once.
