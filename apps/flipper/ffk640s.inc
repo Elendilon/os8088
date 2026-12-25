@@ -79,7 +79,10 @@ ffk_sound:
     je .s3
     cmp word [ffs_state], FFST_PLAY
     jne .s3
-    call ffk_bugpl              ; SI = its line
+    call ffk_bugpl0             ; SI = its line (its list asked first: ffk_bugpl reads
+                                ; what ffk_pose answers, and was called here with the
+                                ; compare's flags - the step was heard where the bug
+                                ; was last CAUGHT: 16 frames of a game's 7,713)
     sub si, [ffe_cam]
     jb .s3
     mov bx, [ffe_l + FFL_DESC]
