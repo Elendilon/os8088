@@ -2396,7 +2396,7 @@ why only some pictures had it. `FFV_SHOW` leaves the mood out now.
 
 ## 46. The strike's compose: the new box alone (E10, VGA)
 
-*(Section 89: the glass under the old ball is not read, and the threshold is another.)*
+*(Section 89: the glass under the old ball is not read; 118.2: the threshold is `ffv_ufar`.)*
 
 Section 36's next cut, built. When the ball's old and new boxes meet and
 their union is HALF A BOX MORE than the new box (by area, two byte
@@ -3983,7 +3983,8 @@ where a ball lies in it, and so a ball never lies in more than two. ESCAPEMENT's
 
 **The walk ends itself.** A record behind the last zone lies below every line (`Z_NONE`), so finding a ball's
 first zone asks one thing a zone and not two; a ball that comes in from the zone above is on the next one's first
-line, and nothing is multiplied by 0; the VGA selects its map mask once, not once a zone. That is what pays for the
+line, and nothing is multiplied by 0; the VGA selects its map mask once, not once a zone (118.2: not at all, the
+sequencer stands at it). That is what pays for the
 walk being longer.
 
 | | VGA | CGA | Hercules |
@@ -5899,16 +5900,18 @@ There may be as many bands of rows as pay. Event Horizon's were in the head,
 
 **The glass under the old ball is never read**, its save area has that.
 
-- *A ball that crawls* - the union is under five rows more than the new box, or
-  an address and a row: the union in the compose buffer, made of the old save
-  area and the strips round it off the glass; one copy back.
-- *One that went further*, the boxes still meeting: the new save area is made of
-  the meeting, out of the old one, and strips off the glass; then as section 46.
+- *A ball that crawls* - the union has so many lines more than the new box as
+  `ffv_ufar` has for its addresses more (118.2: any for none, 9 for one, 5, 3, 2,
+  1; it was five rows, or an address and a row): the union in the compose buffer,
+  made of the old save area and the strips round it off the glass; one copy back.
+- *One that went further* than that, the boxes still meeting: the new save area is
+  made of the meeting, out of the old one, and strips off the glass; then as section 46.
 - *The same box* (a ball held on a flipper that moves): the save area stays.
 
 **What is owed to the glass is looked at once an image** (`ffv_dues`): in the view
 or not, and near the ball's two boxes or not. `ffv_ppatch` looks at the near
-ones alone; it looked at all, for each of three or four boxes.
+ones alone; it looked at all, for each of three or four boxes. *(118.2: and not at
+all while every one of them waits below the view and the ball.)*
 
 ### 89.4 The colours
 
