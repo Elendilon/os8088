@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Fireside prototypes</title>
+<meta name="claude:search" content="A picker for the scene prototypes of a Christmas demo for a 4.77 MHz PC with a VGA card. Each log cabin plays live in a 320 by 200 canvas with its fire, snow, characters and story, with the demo's carols beside it. Deep red page with cream lettering, like a Christmas card.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Berkshire+Swash&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--red:#6d1119;--deep:#470910;--cream:#fdf0d8;--gold:#f3b843;--wood:#3a1c0e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--red);color:var(--cream);font:17px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Berkshire Swash",Georgia,serif;font-weight:400;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,36px)}h3{font-size:22px}
+p{margin:.5em 0;max-width:68ch}
+.band{padding:clamp(18px,3vw,40px) max(5vw,16px)}.in{max-width:1180px;margin:auto}
+.stage{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:26px;align-items:start;margin-top:18px}
+.frame{background:var(--wood);padding:12px;border-radius:6px;box-shadow:0 0 0 2px #1d0c05,0 14px 0 -4px #2c0509}
+canvas{display:block;width:100%;aspect-ratio:4/3;image-rendering:pixelated;background:#000;touch-action:none}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+button,select{font:500 16px "Alegreya Sans",sans-serif;min-height:44px;padding:0 16px;border-radius:5px;border:0;background:var(--deep);color:var(--cream);cursor:pointer}
+button[aria-pressed=true]{background:var(--gold);color:#2b1202}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--cream);outline-offset:2px}
+select{flex:1 1 200px}label{display:block;font-weight:500;margin-top:14px}input[type=range]{width:100%;accent-color:var(--gold);height:44px}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:14px}
+.strip img{width:100%;display:block;image-rendering:pixelated;border-radius:3px}
+.dark{background:var(--deep)}.dark .strip img{outline:1px solid #7f2a30}
+article+article{margin-top:46px}dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:.8em 0}dt{font-weight:700;color:var(--gold)}dd{margin:0;max-width:70ch}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}}
+</style></head><body>
+<section class="band"><div class="in">
+<h1>Fireside: which cabin?</h1>
+<p>Each scene plays here as the 8088 plays it: 320 x 200, 256 colours, one tall picture that scrolls. Pick one, let its story run, and turn a carol on.</p>
+<div class="stage"><div><div class="frame"><canvas id="glass" aria-label="The scene, playing"></canvas></div>
+<div class="row" id="tabs"></div></div>
+<div><h2 id="nm"></h2><p id="bl"></p>
+<label for="cam">Look around yourself (drag, or let go to follow the story)</label><input id="cam" type="range" min="0" max="400" value="400">
+<div class="row"><button id="again">From the start</button><button id="hold">Pause</button></div>
+<label for="song">Carols</label><div class="row" style="margin-top:4px"><select id="song"></select><button id="play">Play</button></div>
+<p id="sn"></p></div></div>
+</div></section>
+<section class="band dark"><div class="in" id="cards"></div></section>
+<audio id="au" preload="none"></audio>
+<script src="player.js"></script>
+<script>
+{
+const WORDS = /*WORDS*/[], SONGS = /*SONGS*/[];
+const $ = (i) => document.getElementById(i), esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const p = new Player($('glass')), docs = {}; let paused = false, last = 0, cur = '', back = 0;
+const show = async (id) => {
+  cur = id; const w = WORDS.find((q) => q.id === id);
+  $('nm').textContent = w.title; $('bl').textContent = w.blurb;
+  document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === id));
+  docs[id] = docs[id] || fetch('scenes/' + id + '.json').then((r) => r.json());
+  const d = await docs[id]; if (cur !== id) return;
+  await p.load(d); p.hand = false; $('cam').max = d.lines - 200; $('cam').disabled = d.lines <= 200;
+};
+$('tabs').innerHTML = WORDS.map((w) => `<button data-id="${esc(w.id)}" aria-pressed="false">${esc(w.title)}</button>`).join('');
+$('tabs').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) show(b.dataset.id); });
+$('cards').innerHTML = WORDS.map((w) => `<article><h2>${esc(w.title)}</h2><p>${esc(w.long)}</p><div class="strip">${w.shots.map((s) => `<img src="${esc(s.src)}" alt="${esc(s.alt)}" loading="lazy" width="640" height="480">`).join('')}</div><dl>${w.facts.map((f) => `<dt>${esc(f[0])}</dt><dd>${esc(f[1])}</dd>`).join('')}</dl></article>`).join('');
+$('song').innerHTML = SONGS.map((s, i) => `<option value="${i}">${esc(s.title)}, ${Math.floor(s.sec / 60)}:${String(Math.round(s.sec % 60)).padStart(2, '0')}</option>`).join('');
+const au = $('au'), song = () => { const s = SONGS[+$('song').value]; au.src = s.src; au.play().then(() => { $('play').textContent = 'Stop'; }).catch(() => { $('sn').textContent = 'The browser did not start the sound; press Play again.'; }); };
+$('play').addEventListener('click', () => { if (au.paused) song(); else { au.pause(); $('play').textContent = 'Play'; } });
+$('song').addEventListener('change', song);
+au.addEventListener('ended', () => { $('song').value = (+$('song').value + 1) % SONGS.length; song(); });
+$('again').addEventListener('click', () => p.reset());
+$('hold').addEventListener('click', () => { paused = !paused; $('hold').textContent = paused ? 'Go on' : 'Pause'; });
+$('cam').addEventListener('input', () => { p.hand = true; p.cam = +$('cam').value; back = performance.now() + 3500; if (paused && p.d) { p.colours(p.t); p.draw(); } });
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) { paused = true; $('hold').textContent = 'Go on'; }
+const tick = (now) => {
+  const dt = now - last; last = now;
+  if (p.d) {
+    if (p.hand && now > back) { p.hand = false; if (p.move) p.move.t0 = p.t; }
+    if (!paused) p.frame(dt); else if (!p.shown) { p.frame(1); p.shown = 1; }
+    if (!p.hand) $('cam').value = p.cam;
+  }
+  requestAnimationFrame(tick);
+};
+requestAnimationFrame(tick); show(WORDS[0].id);
+}
+</script></body></html>

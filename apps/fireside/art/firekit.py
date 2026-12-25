@@ -462,12 +462,14 @@ class Scene:
             self.jobs.append(j)
         j["items"].append((win, fn, free, over))
 
-    def snow(self, group, mask, layers=((14, 1, 2.2, 0.9),), n=12, ms=70, zone=None, colour=(0.93, 0.96, 1.0), backs=2, seed=1, slant=0.0):
+    def snow(self, group, mask, layers=((14, 1, 2.2, 0.9),), n=12, ms=70, zone=None, colour=(0.93, 0.96, 1.0), backs=2, seed=1, slant=0.0, tol=0.045):
         """Snow falling through `mask` (h, 320, bool; world pixels). layers: (flakes per 1000 pixels, size 1..3,
         lines a step, brightness) - far ones small, slow and dim, near ones big and quick. A layer costs
         n x backs colours, all of them every ms. A flake falls n steps and the next on its track follows, so it
-        never stops. backs: how many tones of background it is shown against (more for a sky with a gradient)."""
-        self.snows.append(dict(group=group, mask=mask, layers=layers, n=n, ms=ms, zone=zone, colour=colour, backs=backs, seed=seed, slant=slant))
+        never stops. backs: how many tones of background it is shown against (more for a sky with a gradient). An unlit
+        place has one of those tones, so a flake is left out where the picture is further than `tol` (oklab) from all
+        of them: a string of dots there is a picture too varied for its backs - raise them, or mask that part out."""
+        self.snows.append(dict(group=group, mask=mask, layers=layers, n=n, ms=ms, zone=zone, colour=colour, backs=backs, seed=seed, slant=slant, tol=tol))
 
     def clip(self, name, win, fn, poses, seqs, hold=None, free=None, dither=None):
         """A thing that is REDRAWN. fn(X, Y, k) -> (rgb, alpha) for pose k, over the finished picture; pose 0 is
@@ -656,6 +658,8 @@ class Scene:
             cb = kmeans(Lb, B, limit=6000)
             back = np.zeros((self.h, 320), np.int32)
             back[m] = assign(Lb, cb)
+            near = np.zeros((self.h, 320), bool)
+            near[m] = np.abs(Lb - cb[back[m]]).reshape(len(ys), -1, 3).max((1, 2)) < s["tol"]
             off = np.array([bg[m][back[m] == k].mean(0) if (back[m] == k).any() else bg[m].mean(0) for k in range(len(cb))])
             for li, (dens, size, speed, bright) in enumerate(s["layers"]):
                 n = s["n"]
@@ -675,11 +679,13 @@ class Scene:
                     y = y0 - ph0
                     st = 0
                     while y <= y1:
-                        for dy in range(size if size < 3 else 2):
-                            for dx in range(size if size < 3 else 3):
-                                yy, xx = int(y) + dy, int(x + s["slant"] * (y - y0) + sw_ * math.sin(w1 + y / 17.0)) + dx
-                                if 0 <= yy < self.h and 0 <= xx < 320 and m[yy, xx] and lab2[yy, xx] < 0:
-                                    lab2[yy, xx] = i + (st % n) * len(cb) + back[yy, xx]
+                        q = [(int(y) + dy, int(x + s["slant"] * (y - y0) + sw_ * math.sin(w1 + y / 17.0)) + dx)
+                             for dy in range(size if size < 3 else 2) for dx in range(size if size < 3 else 3)]
+                        q = [(a, b) for a, b in q if 0 <= a < self.h and 0 <= b < 320 and m[a, b]]
+                        if all(near[a, b] for a, b in q):            # the whole flake, or none of it
+                            for a, b in q:
+                                if lab2[a, b] < 0:
+                                    lab2[a, b] = i + (st % n) * len(cb) + back[a, b]
                         st += 1
                         y += speed
                 k = (lab2 >= 0) & (label == 0)
