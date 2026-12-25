@@ -13,7 +13,7 @@ class Player {
     this.im = this.cx.createImageData(320, 200);
     this.onsfx = onsfx || (() => {});
     this.pal = new Float32Array(768); this.lut = new Uint32Array(256);
-    this.run = false; this.manual = 0;
+    this.rnd = Math.random;
   }
   async load(doc) {
     const d = { ...doc };
@@ -30,7 +30,7 @@ class Player {
   }
   reset() {
     const d = this.d;
-    this.px = d.plate.slice(); this.t = 0; this.pc = 0; this.until = 0; this.block = null;
+    this.px = d.plate.slice(); this.t = 0; this.pc = 0; this.jumps = []; this.until = 0; this.block = null;
     this.cam = d.views && d.views.length ? d.views[d.views.length - 1][1] : d.lines - 200;
     const first = (d.script || []).find((c) => c[0] === 'cam');
     if (first) this.cam = Math.min(d.lines - 200, (d.script[0][0] === 'cam') ? first[1] : this.cam);
@@ -76,6 +76,11 @@ class Player {
     const d = this.d; let guard = 200;
     while (guard-- && d.script && d.script.length) {
       if (this.block) { if (!this.block()) return; this.block = null; }
+      while (this.jumps.length && this.jumps[this.jumps.length - 1].at === this.pc) {
+        const j = this.jumps[this.jumps.length - 1];
+        if (j.loop && j.left > 0) { j.left--; this.pc = j.to; break; }
+        this.jumps.pop(); if (!j.loop) this.pc = j.to;
+      }
       if (this.pc >= d.script.length) { this.pc = 0; this.loops = (this.loops || 0) + 1; }
       const c = d.script[this.pc++], [op, a, b] = c;
       const cam = () => { this.move = { a: this.cam, b: a, t0: t, t1: t + MS(b) }; };
@@ -89,7 +94,11 @@ class Player {
       else if (op === 'mood') { this.mood = { a: this.mood.b, b: d.moods.indexOf(a), t0: t, t1: t + MS(b) + 1 }; }
       else if (op === 'fade') { this.fade = { a: a === 'out' ? 1 : 0, b: a === 'out' ? 0 : 1, t0: t, t1: t + MS(b) + 1 }; const e = this.fade.t1; this.block = () => this.t >= e; }
       else if (op === 'sfx') this.onsfx(a);
-      else if (op === 'maybe') { if (Math.random() * 100 >= a) this.pc += b; }
+      else if (op === 'maybe') { if (this.rnd() * 100 >= a) this.pc += b; }
+      else if (op === 'oneof') { const q = c.slice(1), k = Math.floor(this.rnd() * q.length); let at = this.pc; for (let i = 0; i < k; i++) at += q[i]; const all = q.reduce((x, y) => x + y, 0); this.jumps.push({ at: at + q[k], to: this.pc + all, left: 1 }); this.pc = at; }
+      else if (op === 'times') { const k = Array.isArray(a) ? a[0] + Math.floor(this.rnd() * (a[1] - a[0] + 1)) : a; if (k < 1) this.pc += b; else this.jumps.push({ at: this.pc + b, to: this.pc, end: this.pc + b, left: k - 1, loop: true }); }
+      else if (op === 'song') { const w = this.song && this.song(); if (w) this.block = w; }
+      else if (op === 'scene') { this.next = a; if (this.onscene) { this.onscene(a); return; } }
     }
   }
   colours(t) {

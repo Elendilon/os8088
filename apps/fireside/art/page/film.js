@@ -5,6 +5,9 @@ const cv = { getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8C
 (async () => {
   const [src, out, step, from, to] = [process.argv[2], process.argv[3], +process.argv[4], +process.argv[5] || 0, +process.argv[6] || 1e9];
   const p = new Player(cv, (s) => log.push([p.t | 0, s])), log = []; await p.load(JSON.parse(fs.readFileSync(src)));
+  let seed = +process.argv[7] || 1; p.rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  p.song = () => { const e = (Math.floor(p.t / 95000) + 1) * 95000; return () => p.t >= e; };      // (songs of 95 s)
+  p.onscene = () => { p.loops = 1; };
   const f = fs.openSync(out, 'w'); let n = 0, next = from; const marks = [];
   while (p.t < to && !p.loops) {
     p.frame(14.27);

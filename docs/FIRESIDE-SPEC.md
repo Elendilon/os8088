@@ -59,7 +59,12 @@ document has them, the mood the first, unless the script put them back itself - 
 | `("fade", "out" or "in", sec)` | waits |
 | `("sfx", name)` | an effect of section 6 |
 | `("maybe", percent, n)` | the next n commands are run that often, else skipped |
-| `("scene", name)` | fade out, another scene, fade in |
+| `("oneof", a, b, ...)` | blocks of a, b, ... commands follow: one of them is run, by chance, the others skipped |
+| `("times", k, n)` | the next n commands are run k times; k may be `[low, high]`, by chance. Not deeper than 4 |
+| `("song",)` | waits until the song that is playing has ended; without music it goes on at once |
+| `("scene", name)` | fade out, another scene from its script's start, fade in; the music goes on |
+
+A block that `maybe`, `oneof` or `times` counts is whole commands, those inside it included (a `times` of 3 counts itself and its 3 where it stands in another block).
 
 `tests/fireside/` holds the engine to the host's picture: `Scene.picture()` and a frame grabbed under MartyPC are the same pixels.
 
