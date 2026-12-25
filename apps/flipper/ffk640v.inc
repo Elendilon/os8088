@@ -432,9 +432,22 @@ ffe_props:                      ; ([ffe_wcn] is ffe_queue's to clear, and nothin
     jbe .bq
 .turn:
     mov byte [ffk_lwait], 0
-    cmp byte [ffk_cwait], 0     ; (the colours have waited: this image tells them, and the
-    jne .q                      ; runs take what they are behind by, 8k clocks with every
-    xor byte [ffk_turn], 1      ; card in. The turn is the next walk's)
+    ; THE COLOURS HAVE WAITED, and this image is not full: it tells them, and the runs
+    ; take what they are behind by, 8k clocks with every card in. The turn is the next
+    ; that comes - ONCE ([ffk_turn]'s top bit), and never a turn that FFK_WAITS full
+    ; walks have waited for: that one is taken as it was, its colours with it. Put off
+    ; whenever the colours had waited, a turn had no end while images were full two in
+    ; three - a page of the displays on its way, the view on a long road - and no lamp
+    ; was worked out, no loose thing's cell made (FLIPPER-SPEC 118.15)
+    or al, al
+    jnz .take
+    cmp byte [ffk_cwait], 0
+    je .take
+    xor byte [ffk_turn], 80h
+    js .q
+.take:
+    and byte [ffk_turn], 7Fh
+    xor byte [ffk_turn], 1
     jz .lo
     inc byte [ffk_lnow]         ; (the VGA's: ffk_colours)
     cmp byte [ffk_lamps], 0
@@ -841,16 +854,16 @@ ffk_lampw:
     call ffk_opmask             ; DL = the captive ball's steps
     rol ax, 1
     xor al, dl                  ; AX = what the lamps read, but for the blinks
-    mov cx, [ffk_b4]            ; CL, CH = the two blinks; DL, DH as the lamps have them
-    mov dx, cx
-    xchg dx, [ffk_bw]
-    cmp ax, [ffk_ssig]
+    mov cx, [ffk_b4]            ; CL, CH = the two blinks; BL, BH as the lamps have them
+    mov bx, cx                  ; (DL IS ffk_lampv's: the captive ball's steps. The blinks
+    xchg bx, [ffk_bw]           ; were kept in DX, and the shaft's lamps were the slow
+    cmp ax, [ffk_ssig]          ; blink as it last stood: FLIPPER-SPEC 118.15)
     mov [ffk_ssig], ax
     jne .all
-    cmp cx, dx
+    cmp cx, bx
     je .fan
     mov al, ch                  ; ONLY THE SLOW BLINK HAS TURNED, four times a second, the
-    or al, dh                   ; quick one 0 and asleep (awake, it is 1 as the slow one
+    or al, bh                   ; quick one 0 and asleep (awake, it is 1 as the slow one
     jnz .all                    ; turns): the lamps that have it are the wanted slot's
     mov al, cl                  ; arrow, the program that runs, the drive's two arrows and
                                 ; EXTRA, as ffk_lampv has them. All 53 were made again for

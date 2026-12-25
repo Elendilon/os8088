@@ -2170,9 +2170,14 @@ ff_main:
     ; and help's mask has nothing new to take out: 1,600 clocks of asking. The
     ; map is read in the frame of a key's interrupt AND THE ONE AFTER: the
     ; first's copy has a typed key or a tapped Shift in it for that frame alone.
-    ; With no vector of ours (protected mode: FLIPPER-SPEC 27) every frame reads
+    ; With no vector of ours (protected mode: FLIPPER-SPEC 27) every frame reads.
+    ; IT IS ASKED AFTER ff_place, 440 clocks from the frame's top, where the map was
+    ; copied when every frame read it (120 to 670 clocks in): asked first, a key
+    ; whose interrupt came in those clocks waited a frame it had not waited - help,
+    ; and a flipper (FLIPPER-SPEC 118.15). The frame's work, in another order
+    call ff_place               ; DL, DH, AX: what the music plays, and where it is
     cmp byte [ff_kneed], 0
-    je .nohelp
+    je .eng
     cmp word [ff_old9 + 2], 0
     je .kread
     dec byte [ff_kneed]
@@ -2247,7 +2252,8 @@ ff_main:
     call ff_help
     jmp .frame
 .nohelp:
-    call ff_place               ; DL, DH, AX: what the music plays, and where it is
+    call ff_place               ; (again: the keys' work has the registers)
+.eng:
     FF_ECALL FFE_FRAME          ; AL = FFX_*, BL/BH an effect, DX:CX the period
 ..@ff_t_heard:
     mov [fs_fit], ah
