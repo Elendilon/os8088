@@ -480,8 +480,9 @@ ffv_vt200:  db 0x06, 0xBF, 0x07, 0x1F, 0x10, 0x9C, 0x12, 0x8F
 %define B_H 6
 %define B_G 8                   ; ...where that is on the glass (80 x Y + A)...
 %define B_FR 10                 ; ...the frame in it...
-%define B_SH 12                 ; ...and its shift (a byte)
-%define B_SIZE 14
+%define B_SH 12                 ; ...its shift (a byte)...
+%define B_CODE 14               ; ...and the straight code that copies a box of its
+%define B_SIZE 16               ; addresses and lines (ffv_bcopy)
 
 ; -----------------------------------------------------------------------------
 ; FFV_BALLC - AX = the centre's x, DX = its line, CX = the frame, SI = FFG_*.
@@ -549,6 +550,13 @@ ffv_v_ballc:
     shl bx, 1
     add bx, ax
     mov [ffv_ng], bx
+    mov bx, di                  ; ...and the code that copies a box this wide and tall
+    shl bx, 1                   ; (ffv_bcopy: three of an image's copies are a whole
+    mov bx, [ffv_cpw + bx]      ; box, and each looked it up)
+    add bx, bp
+    add bx, bp
+    mov bx, [bx]
+    mov [ffv_n + B_CODE], bx
     inc byte [ffv_new]
     ; THE COVER'S LOOK (FLIPPER-SPEC 60): a ball on the floor whose box
     ; begins where the near map has a bit is composed UNDER what stands
@@ -775,9 +783,8 @@ ffv_v_ballc:
     mov [ffv_w + 2], ax
     FFV_AT add di
     mov si, [ffv_sold]
-    mov bx, [ffv_o + B_W]
-    mov bp, [ffv_o + B_H]
-    call ffv_lcopy
+    mov bx, ffv_o
+    call ffv_bcopy
     mov bp, [ffv_uoy]           ; above the old box, the union wide...
     or bp, bp
     jz .v1
@@ -827,9 +834,8 @@ ffv_v_ballc:
     FFV_AT add si
     mov [ffv_cpos], si
     mov di, [ffv_snew]
-    mov bx, [ffv_n + B_W]
-    mov bp, [ffv_n + B_H]
-    call ffv_lcopy
+    mov bx, ffv_n
+    call ffv_bcopy
     call ffv_planes             ; ...and the ball
     call ffv_cover
     jmp .done
@@ -998,9 +1004,8 @@ ffv_v_ballc:
 .onto:
     mov si, [ffv_snew]
     FFV_AT mov di
-    mov bx, [ffv_n + B_W]
-    mov bp, [ffv_n + B_H]
-    call ffv_lcopy
+    mov bx, ffv_n
+    call ffv_bcopy
     FFV_AT mov word [ffv_cpos]
     call ffv_planes
     jmp ffv_cover
@@ -1270,9 +1275,8 @@ ffv_wnew:
     mov [di + 2], ax
     mov si, ax
     mov di, [ffv_snew]
-    mov bx, [ffv_n + B_W]
-    mov bp, [ffv_n + B_H]
-    call ffv_lcopy
+    mov bx, ffv_n
+    call ffv_bcopy
     mov bx, ffv_n               ; (a flipper changing pose under it)
     mov di, [ffv_snew]
     call ffv_ppatch
@@ -1314,6 +1318,23 @@ ffv_wold:
 ; -----------------------------------------------------------------------------
 FFV_CWMAX   equ FFBC_MAXW
 FFV_CROWS   equ FFBC_MAXH       ; rows a width's straight code has
+%if FFV_BH > FFV_CROWS
+ %error "ffv_bcopy: a box's lines in one go of the straight code"
+%endif
+; ffv_bcopy - A BALL'S WHOLE BOX, the same from a line to the next at both ends:
+; SI = from, DI = to, BX = the box (B_W, and B_CODE: its rows' code, which
+; FFV_BALLC's placement looked up once). Clobbers all but DS
+ffv_bcopy:
+    mov cx, [bx + B_CODE]
+    mov ax, FFV_STRIDE
+    sub ax, [bx + B_W]
+    mov dx, ax
+    xor bp, bp
+    mov bx, [ffv_vseg]
+    push ds
+    mov es, bx
+    mov ds, bx
+    jmp cx                      ; STKBALANCE-OK: a jump into straight code
 ffv_lcopy:
     mov ax, FFV_STRIDE
 ; ffv_pcopy - the same from a place AX addresses to a line (a pose's store):
@@ -1830,8 +1851,26 @@ ffv_v_ballw:
     mov cl, [ffv_nw]
     xor ch, ch
     mov al, [ffv_pdue]
-    or al, cl
-    jz .out
+    or al, al
+    jnz .any
+    cmp cl, 1
+    jb .out                     ; (nothing)
+    jne .any
+    ; THE USUAL IMAGE - one copy, no pose due - straight through: the list's loop,
+    ; three calls and what they keep were 250 clocks of the 680 beside the copy
+    mov dx, 3CEh
+    mov ax, 4105h
+    out dx, ax
+    mov dx, 3C4h
+    mov ax, 0F02h
+    out dx, ax
+    mov si, [ffv_w]
+    mov di, [ffv_w + 2]
+    mov bx, [ffv_w + 4]
+    mov bp, [ffv_w + 6]
+    call ffv_lcopy
+    jmp short .mode
+.any:
     push cx
     call ffv_lmode
     cmp byte [ffv_pdue], 0      ; the flippers first: what the ball's copies
