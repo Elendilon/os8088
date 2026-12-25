@@ -344,7 +344,13 @@ FFL_POSE    equ 58              ; THE POSE STORE's segment (the 6845 cards;
                                 ; blur frames' claim (FLIPPER-SPEC 31)
 FFL_VVERB   equ 60              ; FFV_NVERB word offsets of the video verbs
 FFL_EGA     equ 60 + 2 * FFV_NVERB ; word: 1 where the CGA's module runs on an EGA
-FFL_SIZE    equ FFL_EGA + 2     ; (FLIPPER-SPEC 97.6)
+                                ; (FLIPPER-SPEC 97.6)
+FFL_SND     equ FFL_EGA + 2     ; THE SPINE'S SOUND, ITS OUTPUT (FLIPPER-SPEC 118.12): a far
+                                ; proc - offset, and FFL_SCS again - entered with BX =
+                                ; FFL_SDS as the key sampler is. The engine calls it once a
+                                ; frame that has the ball at every refresh, behind the
+                                ; frame's first image. Clobbers all but DS, ES, SS:SP
+FFL_SIZE    equ FFL_SND + 4
 
 ; --- settings (FLIPPER-SPEC 8.3) ------------------------------------------------
 FFS_RATE2   equ 1               ; the ball drawn every refresh (else half)

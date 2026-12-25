@@ -201,6 +201,22 @@ ff_ksamp:
     retf
 
 ; -----------------------------------------------------------------------------
+; ff_sndcb - THE SOUND'S OUTPUT, WHEN THE ENGINE ASKS (FLIPPER-SPEC 118.12; FFL_SND). A FAR
+; proc as ff_ksamp is, BX = our data segment: with the ball at every refresh the engine
+; comes here once a frame, behind the frame's first image, and what fs_frame left owed
+; is sent then (ffsnd.inc fs_send) - a tone, or an AdLib's batch - in the second image's
+; time and not the first's. Keeps DS, ES and the stack; the rest is spent
+; -----------------------------------------------------------------------------
+ff_sndcb:
+    push ds
+    mov ds, bx
+..@ff_t_sndb0:
+    call fs_send
+..@ff_t_sndb1:
+    pop ds
+    retf
+
+; -----------------------------------------------------------------------------
 ; ff_key9 - int 09h, OURS WHILE THE GAME RUNS (SPEC.md 53.1.1 lets a bracket have
 ; the vector; FLIPPER-SPEC 100): the kernel's and the BIOS's handlers first, then
 ; the BIOS's own two Shift bits. One that has just gone down is a press, in
@@ -743,6 +759,8 @@ ff_load:
     mov word [ff_link + FFL_KCB], ff_ksamp ; the key sampler, for the engine's
     mov [ff_link + FFL_SCS], cs ; waits (FLIPPER-SPEC 27)
     mov [ff_link + FFL_SDS], ds
+    mov word [ff_link + FFL_SND], ff_sndcb ; ...and the sound's output (118.12)
+    mov [ff_link + FFL_SND + 2], cs
     mov ax, cs                  ; REAL MODE - our code and our data are one segment -
     mov dx, ds                  ; has int 09h instead (ff_key9), and no sampler
     cmp ax, dx
@@ -2274,6 +2292,9 @@ ff_main:
     jnz .code
     jmp .frame
 .code:
+    push ax                     ; (an output left to the engine's call is sent before the
+    call fs_flush               ; sound is paused, closed or given another song: 118.12)
+    pop ax
     cmp al, FFX_SND
     jne .c2
     call fs_close               ; N: the AdLib (where there is one), the

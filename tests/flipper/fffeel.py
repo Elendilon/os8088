@@ -169,6 +169,8 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
             frame()
         names = ffe1.mark_names(g) if parts else {}
         k = 0
+        ones = lambda: w("ffe_ones") if "ffe_ones" in g.e else 0                 # noqa: E731
+        n1 = [0]                                 # (frames of a flip that every refresh made ONE image: 118.12)
 
         def dress():
             if table == "k640":
@@ -178,7 +180,7 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
 
         def flip(name, which, key, hold, before, n=FRAMES):
             """The key down, n frames read. hold: held through; else let go after three frames."""
-            p0, t0 = pose(), w("ffs_t")
+            p0, t0, o0 = pose(), w("ffs_t"), ones()
             fourths = g.word(g.eat("ffq") + A["FFQ_STEPS"])  # (5 in Turbo, 2 in Event Horizon's TIME DILATION)
             fi = next(j for j, f in enumerate(fl) if f["name"] == which)
             m.key(key, down=True, up=False)
@@ -199,6 +201,7 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
                 # (the images from the press to the last that owed a step, and the most that were owed)
                 paid.append((max([i + 1 for i, v in enumerate(owes) if v] or [0]), max(owes)))
             steps = (w("ffs_t") - t0) & 0xFFFF
+            n1[0] += (ones() - o0) & 0xFFFF
             if hold:
                 m.key(key, down=False, up=True)
             real = sum(per) / {"vga": 70, "cga": 60, "herc": 50}[card]
@@ -253,6 +256,9 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
     print("==== %s, %s%s: %d flips of %d with a late frame; %d of %d frames late, %.2f refreshes a frame, %.0f at most; the clock %.2f "
           "in the mean, %.2f at worst; the flipper answers in %.1f refreshes at most" % (
               card, table, ", Turbo" if turbo else ", all cards" if cards else "", q["flips"], q["n"], q["late"], q["of"], q["mean"], q["worst"], q["pacem"], q["pace"], q["answer"]))
+    q["one"] = n1[0]
+    if every:
+        print("     %d of the %d frames were ONE image (118.12)" % (n1[0], len(per)))
     ups = [r[6] for r in rows if r[6] and r[0] != "cradled"]
     if ups:                                                 # (a held flipper with the ball on it or coming: the swing as it is SEEN)
         q["up"], q["upmax"] = sum(ups) / len(ups), max(ups)

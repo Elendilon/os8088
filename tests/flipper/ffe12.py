@@ -174,18 +174,28 @@ def follow1(g, glass, n, rule=False):
     m, word = g.m, lambda k: g.word(g.eat(k))
     d = ffe1.T.card_desc(g.card)
     cam = dict(cam=word("ffe_cam"), dir=(m.read(g.eat("ffe_cdir"), 1)[0] ^ 0x80) - 0x80, since=word("ffe_since"))
-    c = dict(images=0, moved=0, torn=0, behind=0, rule=0, late=g.state()["miss"])
+    c = dict(images=0, moved=0, torn=0, behind=0, rule=0, one=0, late=g.state()["miss"])
     steps, older, prev, poses = {}, None, None, []
-    m.bp_exec(g.eat("..@ffe_t_end"))
+    # (A FRAME THAT CANNOT HOLD TWO IMAGES IS ONE - FLIPPER-SPEC 118.12 - so a script's images are not twice its frames:
+    # n is the most there are, and the script's end ends it. Such an image is half refresh's to the camera: all the
+    # frame's steps, the speeds by rows, no half-step)
+    over = g.eat("..@ffe_t_treplay") if rule else None
+    m.bp_exec(*[a for a in (g.eat("..@ffe_t_end"), over) if a])
     for i_ in range(n):
         m.run()
         assert m.wait_stop(60) == "breakpoint", "image %d of %d never came" % (i_, n)
+        r = m.regs()
+        if r["cs"] * 16 + r["ip"] == over:
+            break
         obs, now = glass.pic.observed(m), g.state()
         poses = (poses + [now["pose"]])[-4:]
+        one = bool(m.read(g.eat("ffe_set"), 1)[0] & A.get("FFS_ONE", 0))
+        nst = g.word(g.eat("ffq") + A["FFQ_STEPS"])
+        c["one"] += one
         if rule:
             fl, vy = m.read(g.eat("ffe_tcf"), 1)[0], struct.unpack("<h", m.read(g.eat("ffe_tvy"), 2))[0]
-            want = ffcam.step(d, cam, word("ffe_bmy"), abs(vy) * 2 * d["yk"] >> 16, vy < 0, bool(fl & 1),
-                              word("ffe_tct") if fl & 2 else None, rate2=True, fine=True)
+            want = ffcam.step(d, cam, word("ffe_bmy"), abs(vy) * (nst if one else nst >> 1) * d["yk"] >> 16, vy < 0, bool(fl & 1),
+                              word("ffe_tct") if fl & 2 else None, rate2=not one, fine=True)
             if want != now["cam"]:
                 c["rule"] += 1
                 glass.tell("the rule's line is %d (%s)" % (want, cam["why"]), 0, now)
@@ -255,15 +265,15 @@ def every(card, images, first, attract=True):
         for at in range(0, images, ffe2.RUN):
             k = min(ffe2.RUN, images - at)
             script(g, inputs[at:at + k])
-            c, h = follow1(g, glass, 2 * k - 3, rule=True)
+            c, h = follow1(g, glass, 2 * k, rule=True)
             while m.read(g.eat("ffe_tgo"), 1)[0] != 4:
                 m.run(); m.advance(frames=4); m.pause()   # host: guest frames, counted
             tot = c if tot is None else {n: tot[n] + c[n] for n in c}
             for v, n in h.items():
                 hist[v] = hist.get(v, 0) + n
         small = min(abs(v) for v in hist if v)
-        print("     the game: %d images, the view moved on %d, %d wrong, %d not at the rule's line; the ball's box behind the beam %d; %d late (this machine's)\n"
-              "       lines an image: %s" % (tot["images"], tot["moved"], tot["torn"], tot["rule"], tot["behind"], tot["late"],
+        print("     the game: %d images (%d a frame of their own: 118.12), the view moved on %d, %d wrong, %d not at the rule's line; the ball's box behind the beam %d; %d late (this machine's)\n"
+              "       lines an image: %s" % (tot["images"], tot["one"], tot["moved"], tot["torn"], tot["rule"], tot["behind"], tot["late"],
                                            "  ".join("%d: %d" % v for v in sorted(hist.items()))))
         ok = not tot["torn"] and not tot["rule"] and tot["behind"] <= tot["images"] // 50 and small == row and any(v % d["rowl"] for v in hist)
         # the view between two rows, and back to half refresh by the key

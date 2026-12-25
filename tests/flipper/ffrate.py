@@ -375,12 +375,12 @@ def late(p):
 MAIN = {"flip": "after the sync", "end": "the frame's end", "out": "the spine", "frame": "keys", "step": "the steps",
         "cam": "camera", "pose": "poses", "rows": "rows", "disp": "displays", "comp": "compose", "mid": "wheel",
         "mrise": "wheel", "dlate": "displays late", "dlate1": "ahead", "wait": "wait"}
-PARTS = ["after the sync", "(ball write)", "(palette)", "(rows after)", "the frame's end", "the spine", "(sound)", "keys",
+PARTS = ["after the sync", "(ball write)", "(palette)", "(rows after)", "the frame's end", "(sound sent)", "the spine", "(sound)", "keys",
          "the steps", "(the model)", "camera", "poses", "rows", "displays", "(by its budget)", "compose", "(the module's)", "wheel",
          "(commits)", "(poses)", "displays late", "(loose things)", "ahead", "WORK", "wait 1", "wait", "PERIOD"]
 PAIRS = {"phys": "(the model)", "v_comp": "(the module's)", "v_boxw": "(ball write)", "v_pal": "(palette)",
          "v_pend": "(rows after)", "snd": "(sound)", "v_commit": "(commits)", "v_pose": "(poses)", "loose": "(loose things)",
-         "dsp": "(by its budget)"}
+         "dsp": "(by its budget)", "sndb": "(sound sent)"}
 
 
 def marks_of(g):
@@ -394,6 +394,9 @@ def marks_of(g):
     for k in ("dsp0", "dsp1"):                          # (the display's turn from its look at the clock: 118.12)
         if "..@ffe_q_" + k in g.e:
             out[g.eat("..@ffe_q_" + k)] = k
+    for k in ("sndb0", "sndb1"):                        # (the sound's output, when the engine calls for it)
+        if "..@ff_t_" + k in g.s:
+            out[g.at("..@ff_t_" + k)] = k
     return out
 
 

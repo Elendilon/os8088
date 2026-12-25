@@ -402,6 +402,10 @@ ffe_v_frame:
 .nset:
     mov [ffe_need + bx], ax
 .need:
+    test byte [ffe_set], FFS_ONE ; (a frame that is one image: the sound's output here, its
+    jz .need1                   ; work done and the clock not yet looked at for the waits)
+    call ffe_snd
+.need1:
     mov byte [ffe_kmid], 0
     test byte [ffe_set], FFS_RATE2
     jnz .present
@@ -519,6 +523,7 @@ ffe_v_frame:
     inc byte [ffe_field]
     cmp byte [ffe_field], 2
     jae .last
+    call ffe_snd                ; (behind the first image of two: the sound's output)
     jmp .field
 .last:
     ; A FRAME IS ITS LAST IMAGE'S RISE TO ITS LAST IMAGE'S RISE (118.12). It was field 0's to
@@ -551,7 +556,8 @@ ffe_v_frame:
 %endif
     test byte [ffe_set], FFS_ONE ; (a frame that was one image: the player's rate again)
     jz .two
-    xor byte [ffe_set], FFS_ONE | FFS_RATE2
+    and byte [ffe_set], ~FFS_ONE
+    or byte [ffe_set], FFS_RATE2
 .two:
     mov al, FFX_GO
     call ffa_code                   ; ATTRACT: FFX_NEW when a game began in it
@@ -567,6 +573,18 @@ ffe_v_frame:
     mov cx, [ffe_per]
     mov dx, [ffe_per + 2]
     FF_VERB_OUT
+
+; ffe_snd - THE FRAME'S OWN TURN IS NOT ALL THE FIRST IMAGE'S (FLIPPER-SPEC 118.12). The
+; spine's sound was stepped and sent between two frames: up to 15k clocks on the speaker
+; and 30k on an AdLib where an effect starts, all of it before the first image of two. Its
+; output - what the arm makes of the sub-ticks - is the spine's FFL_SND, a far proc as the
+; key sampler is, called ONCE A FRAME THAT HAS THE BALL AT EVERY REFRESH: behind the first
+; image's present when the frame is two, behind its work when it is one. At half refresh
+; it is never called, and the spine sends as it always did. Clobbers all but DS, ES
+ffe_snd:
+    mov bx, [ffe_l + FFL_SDS]
+    call far [ffe_l + FFL_SND]
+    ret
 
 ; -----------------------------------------------------------------------------
 ; ffe_palt - FFV_PAL's arguments at a present (FLIPPER-SPEC 54): AL = the
