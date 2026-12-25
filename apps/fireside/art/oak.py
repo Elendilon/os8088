@@ -75,7 +75,7 @@ def light(X, Y, m="eve", glow=0.0):
     low = {"eve": 1.0, "night": 0.05, "dawn": 0.3}[m]
     high = {"eve": 1.0, "night": 0.08, "dawn": 0.3}[m]
     sky = {"eve": 1.0, "night": 0.42, "dawn": 1.15}[m]
-    cool = {"eve": 0.10, "night": 0.46, "dawn": 0.55}[m]
+    cool = {"eve": 0.10, "night": 0.36, "dawn": 0.55}[m]
     o = np.zeros(X.shape + (3,), np.float32)
 
     def add(c, k):
@@ -115,10 +115,10 @@ def light(X, Y, m="eve", glow=0.0):
         c = 262.0 - 118.0 * u
         w_ = 8.0 + 24.0 * u
         bar_ = smooth(1.0, 0.72, np.abs(X - c) / w_) * (Y > 607)
-        add((1.25, 0.86, 0.42), foot * bar_ * np.where(Y > HALL + 2, 1.0, 0.42))
+        add((1.25, 0.86, 0.42), foot * bar_ * (Y > 676))
     if m == "night":
         d = np.hypot((X - 118) / 1.6, Y - 580)
-        add((0.36, 0.22, 0.12), foot * 0.6 * np.exp(-(d / 50) ** 2))
+        add((0.46, 0.22, 0.10), foot * 0.6 * np.exp(-(d / 50) ** 2))
     return o
 
 
@@ -1828,7 +1828,11 @@ def upstairs(hs):
         f.blob([(x - 5, y - 8), (x + 5, y - 8), (x + 7.4, y), (x + 5, y + 8), (x - 5, y + 8), (x - 7.4, y)], ["#e08c28", "#ffcc58", "#fff6b8"], n=3, k=5, ink=1.0, tone=lambda X, Y, d: 1.05 - np.hypot(X - x, Y - y - 1) / 9.5 - 0.16 * (np.mod(Y - y + 8, 4.0) < 0.9))
         for q in (-8.6, 8.6):
             f.stroke([(x - 4.4, y + q), (x + 4.4, y + q)], 1.8, "#7c4420")
-    hs.fig(144, 274, 172, 308, lamp, em=0.35)
+        for q, w_ in ((-4.6, 6.0), (0.2, 7.2), (5.0, 6.0)):                              # its ribs, and the fireflies' own light behind the paper
+            f.stroke([(x - w_, y + q), (x, y + q + 0.9), (x + w_, y + q)], 0.9, "#c06818")
+        f.oval((x - 0.4, y + 2.4), 2.0, 2.4, "#fffce8", ink=0)
+        f.stroke([(x, y + 9), (x, y + 14)], 1.0, "#c02828")
+    hs.fig(144, 274, 172, 312, lamp, em=0.8)
 
     def pegs(f):
         """Skates, a scarf, a snow shovel; a drawing the small one made."""
@@ -2224,9 +2228,9 @@ def clips_hall(hs):
         x, y, r = DOOR
         opendoor(f)
         if p == "hare":
-            harestand(f, (x - 4, HALL - 1), 0.0, snow=1)
+            harestand(f, (x + 13, HALL - 9), 0.0, snow=1)
         elif p == "hare2":
-            harestand(f, (x - 4, HALL - 1), 1.0, snow=1)
+            harestand(f, (x + 13, HALL - 9), 1.0, snow=1)
 
     # two mice, dancing on the cloth among the supper
     mw = s.win(222, 646, 284, 682)
@@ -2239,17 +2243,17 @@ def clips_hall(hs):
         a = {**dict(coat=RED, hat=None, tilt=t1, arms="up" if p[1] % 2 or p[0] == "squeak" else "fold", tail=-1, face=0.8), **e}
         b = {**dict(coat=BLUE, tilt=t2, arms="up" if not p[1] % 2 and p[0] == "dance" or p[0] == "squeak" else "fold", tail=1, face=-0.8), **e}
         if p[0] == "nut":                                                       # and one of them has a chestnut that is nobody's in particular
-            x = {1: 238.0, 2: 224.5, 3: 229.0}[p[1]]
-            a.update(dict(eyes="wide" if p[1] < 3 else "smile", tilt=(-10, 12, 0)[p[1] - 1], arms="up" if p[1] < 3 else "fold", face=-0.9))
+            x = {1: 246.0, 2: 241.0, 3: 243.5}[p[1]]
+            a.update(dict(eyes="wide" if p[1] < 3 else "smile", tilt=(-5, 5, 0)[p[1] - 1], arms="fold", face=-0.9))
             b.update(dict(eyes="open", look=(-0.6, 0), arms="fold", tilt=0))
             t1, h1, t2, h2 = 0, (2, 0, 0)[p[1] - 1], 0, 0
             mouse(f, (x, 679 - h1), k=1.02, **a)
-            c = (x + (0.0 if p[1] < 3 else -1.0), 679 - h1 - (30.0 if p[1] < 3 else 9.5))
+            c = (x - 1.0, 679 - h1 - 9.5)
             f.blob([(c[0] - 5, c[1] + 2.4), (c[0] - 4, c[1] - 2.6), (c[0], c[1] - 5.6), (c[0] + 4, c[1] - 2.6), (c[0] + 5, c[1] + 2.4)], ["#3a120a", "#7c2c12", "#c86434", "#f0a070"], r=3, n=4, k=5)
             f.oval((c[0], c[1] + 2.0), 3.6, 1.2, "#e8c088", ink=0)
         else:
-            mouse(f, (231.5 + 0.4 * t1, 679 - h1), k=1.02, **a)
-        mouse(f, (268.5 + 0.4 * t2, 679 - h2), k=0.96, **b)
+            mouse(f, (243.5 + 0.4 * t1, 679 - h1), k=1.02, **a)
+        mouse(f, (272.0 + 0.4 * t2, 679 - h2), k=0.96, **b)
     jig = [(0, 170), (1, 220), (2, 170), (3, 220)]
     posed(s, "mice", mw, drawm, PM, dict(idle=jig * 7 + [(0, 300), (4, 900), (0, 400)] + jig * 9 + [(0, 300), (4, 900), (0, 700), (7, 260), (8, 260), (7, 260), (8, 260), (9, 2600), (0, 500)] + jig * 8, rest=[(0, 1900), (4, 500)], door=[(0, 60), (5, 1700), (0, 200)], gone=[(6, 1000)], steal=[(0, 200), (7, 260), (8, 260), (7, 260), (8, 260), (9, 2600), (0, 300)]), "idle", k=0.45, at=(236, 662), free=~hs.nothing, lt=(-0.6, -0.5))
     X, Y = s.grid(mw)
@@ -2263,8 +2267,8 @@ def clips_hall(hs):
 
     # the hedgehogs, behind the table
     hw = s.win(200, 604, 280, 680)
-    M, L_ = (228.0, 667.0), (259.0, 666.0)
-    PH = [((), ()), (("blink",), ()), (("eat",), ()), ((), ("up",)), ((), ("blink",)), (("look",), ("eat",)), (("door",), ("door",)), (("up",), ("up",)), None, (("side",), ("s1",)), (("side",), ("s2",)), (("blink",), ("s3",))]
+    M, L_ = (228.0, 667.0), (259.0, 657.0)
+    PH = [((), ()), (("blink",), ("blink",)), (("eat",), ()), None, None, (("look",), ("eat",)), (("door",), ("door",)), (("up",), ("up",)), None, (("side",), ("s1",)), (("side",), ("s2",)), (("blink",), ("s3",))]
 
     def drawg(f, p):
         a = dict(eyes="open", look=(0.4, 0.3), k=1.14, gown=BLUE)
@@ -2272,17 +2276,17 @@ def clips_hall(hs):
         for w_ in p[0]:
             a.update(dict(blink=dict(eyes="shut"), eat=dict(arms="eat", eyes="shut"), look=dict(look=(1.2, 0.5), tilt=6), door=dict(eyes="wide", look=(0.9, -0.6), mouth="o"), up=dict(eyes="smile", mouth="grin", arms="up"), side=dict(look=(1.3, 0.3), eyes="open", mouth="o"))[w_])
         for w_ in p[1]:
-            b.update(dict(blink=dict(eyes="shut"), eat=dict(arms="eat", eyes="smile"), up=dict(arms="up", eyes="smile", mouth="grin"), door=dict(eyes="wide", look=(0.8, -0.6), mouth="o"), s1=dict(at=(253.0, 666.0), tilt=-10, arms="up", eyes="smile"), s2=dict(at=(265.0, 666.6), tilt=12, arms="up", eyes="wide", mouth="grin"),
-                          s3=dict(at=(262.0, 666.0), tilt=-5, arms="up", eyes="smile", mouth="grin"))[w_])
+            b.update(dict(blink=dict(eyes="shut"), eat=dict(arms="eat", eyes="smile"), up=dict(arms="up", eyes="smile", mouth="grin"), door=dict(eyes="wide", look=(0.8, -0.6), mouth="o"), s1=dict(at=(253.0, 657.0), tilt=-10, arms="up", eyes="smile"), s2=dict(at=(265.0, 657.0), tilt=12, arms="up", eyes="wide", mouth="grin"),
+                          s3=dict(at=(262.0, 657.0), tilt=-5, arms="up", eyes="smile", mouth="grin"))[w_])
         hedgehog(f, M, **a)
         hedgehog(f, b.pop("at", L_), **b)
     fr = front & columns(s, 208, 277) & ~mice_
-    posed(s, "hogs", hw, drawg, PH, dict(idle=[(0, 1900), (1, 150), (0, 1500), (2, 1100), (0, 1300), (3, 700), (0, 900), (4, 150), (0, 1300), (5, 1300), (0, 900), (4, 150), (0, 2100), (3, 700), (0, 1700), (2, 1100), (0, 1500), (9, 900), (10, 1100), (11, 900), (9, 500), (10, 1000), (11, 700), (7, 1200), (0, 2600)], door=[(0, 100), (6, 2300), (0, 200)], cheer=[(0, 100), (7, 1500), (0, 200)], gone=[(8, 1000)], slide=[(0, 200), (9, 900), (10, 1100), (11, 900), (9, 500), (10, 1000), (11, 700), (7, 1200), (0, 200)]), "idle", k=0.45, at=(236, 660), free=fr, lt=(-0.6, -0.5))
+    posed(s, "hogs", hw, drawg, PH, dict(idle=[(0, 1900), (1, 150), (0, 1500), (2, 1100), (0, 1300), (7, 900), (0, 900), (1, 150), (0, 1300), (5, 1300), (0, 900), (1, 150), (0, 2100), (7, 900), (0, 1700), (2, 1100), (0, 1500), (9, 900), (10, 1100), (11, 900), (9, 500), (10, 1000), (11, 700), (7, 1200), (0, 2600)], door=[(0, 100), (6, 2300), (0, 200)], cheer=[(0, 100), (7, 1500), (0, 200)], gone=[(8, 1000)], slide=[(0, 200), (9, 900), (10, 1100), (11, 900), (9, 500), (10, 1000), (11, 700), (7, 1200), (0, 200)]), "idle", k=0.45, at=(236, 660), free=fr, lt=(-0.6, -0.5))
 
     # the mole, who mostly sleeps, and smells everything first
     PO = [dict(), dict(drop=0.8, mouth="o"), dict(nose=1.6, tilt=5), dict(nose=-1.6, tilt=-4), dict(eyes="open", tilt=-5, nose=-0.6), dict(tilt=12, drop=2.4), dict(feel=-3.0, nose=-1.4, tilt=-6, mouth="o"), dict(feel=3.4, nose=1.6, tilt=7, mouth="o"), dict(specs="on", tilt=0)]
     posed(s, "mole", s.win(272, 618, 308, 680), lambda f, p: mole(f, (292, 668), k=0.92, **p), PO,
-          dict(doze=[(0, 1500), (1, 1300)] * 5 + [(0, 700), (2, 260), (3, 260), (2, 260), (4, 1700)] + [(0, 1500), (1, 1300)] * 3 + [(0, 200)] + [(6, 420), (7, 420)] * 4 + [(0, 600), (8, 2600)], sniff=[(0, 60), (2, 260), (3, 260), (2, 260), (3, 260), (4, 1900), (0, 300)], sleep=[(5, 4000)], hunt=[(0, 200)] + [(6, 420), (7, 420)] * 5 + [(0, 700), (8, 3400), (0, 300)]), "doze", k=0.45, at=(276, 660), free=front & columns(s, 277, 308) & ~mice_, lt=(-0.7, -0.4))
+          dict(doze=[(0, 1500), (1, 1300)] * 5 + [(0, 700), (8, 1700)] + [(0, 1500), (1, 1300)] * 3 + [(0, 200)] + [(6, 420), (7, 420)] * 4 + [(0, 600), (8, 2600)], sniff=[(0, 60), (6, 260), (7, 260), (6, 260), (7, 260), (0, 200), (8, 1900), (0, 300)], sleep=[(5, 4000)], hunt=[(0, 200)] + [(6, 420), (7, 420)] * 5 + [(0, 700), (8, 3400), (0, 300)]), "doze", k=0.45, at=(276, 660), free=front & columns(s, 277, 308) & ~mice_, lt=(-0.7, -0.4))
 
     x, y, r = DOOR
     dw = s.win(x - r - 1, y - r - 1, x + r + 1, HALL + 3)
@@ -2294,7 +2298,7 @@ def clips_hall(hs):
                 f = Fig(X, Y)
                 draw(f, p)
                 dm[F.Scene.small(win)] |= F.Scene.down(f.al) > 0.02
-    posed(s, "door", dw, drawd, [None, "hare", "hare2", "open"], dict(open=[(3, 500), (1, 1500), (2, 160), (1, 160), (2, 160), (1, 900), (3, 700), (0, 200)]), None, k=0.35, at=(250, 640), free=front & ~dm & ~mice_, lt=(-0.6, -0.5), cut=lambda X, Y: 1.0 * (Y < 650))
+    posed(s, "door", dw, drawd, [None, "hare", "hare2", "open"], dict(open=[(3, 500), (1, 1500), (2, 160), (1, 160), (2, 160), (1, 900), (3, 700), (0, 200)]), None, k=0.35, at=(250, 640), free=front & ~dm & ~mice_, lt=(-0.6, -0.5), cut=lambda X, Y: 1.0 * (Y < 636))
 
     # the stockings go up, small and great
     HUNG = [(92, 547.6, 0.98, 1, dict(cols=TWEED, stripe=None, sg=1)), (106, 551.6, 0.70, 2, dict(cols=["#241c30", "#4a4058", "#7c7088", "#b8acbc"], patch=True, sg=1)), (118, 553.2, 0.74, 1, dict(cols=BLUE, stripe="#fff0dc", sg=1)), (128.4, 553.4, 0.50, 1, dict(cols=GOLD, sg=1)),
@@ -2484,7 +2488,7 @@ def clips_trunk(hs):
     posed(s, "clock", s.win(176, 252, 204, 266), drawc, [None, 0.0, 1.0], dict(strike=[(1, 160), (2, 260), (1, 160)] * 4 + [(0, 200)]), None, k=0.45, at=(180, 296), lt=(-0.7, -0.5), free=columns(s, 183, 206))
 
     # the little sack comes down the stair, a step at a time
-    steps_ = [(x - (6 if y == 261 else 0), y - 9.5) for x, y, _ in STAIR][::-1]
+    steps_ = [(round(x - (6 if y == 261 else 0)), round((y - 9.5) / 1.2) * 1.2) for x, y, _ in STAIR][::-1]
     PK = [None] + steps_[1:-3:2]
     PK += [(212, 168), (196, 187), (LAND[0], LAND[1] - 5), (229, 148.6)]                                                  # and before that along the bough, to the owl's door
 
@@ -2492,8 +2496,11 @@ def clips_trunk(hs):
         if c not in steps_:
             tinysack(f, c, 0.8, turn=-28 if c[1] > 145 else 4)
             return
-        i = steps_.index(c)
-        tinysack(f, c, 0.92, turn=(-9, 8)[i // 2 % 2])
+        x, y = c
+        f.oval((x, y + 11.0), 9.0, 2.7, ["#8c6018", "#f0c040", "#fff0a0"], r=2, n=3, ink=0)
+        tinysack(f, c, 0.92, turn=-6)
+        for a, b, r in ((-12, -6, 1.0), (11, -9, 1.0), (-9, 7, 0.8), (13, 4, 0.8), (-5, -14, 0.8), (7, -17, 1.0), (-14, 2, 0.7)):
+            f.oval((x + a, y + b), r, r, "#ffe880", ink=0)
     n = len(PK) - 4
     down = [(i, 900) for i in range(1, n)]
     sw = s.win(140, 126, 250, 600)
@@ -2504,11 +2511,7 @@ def clips_trunk(hs):
         for i in range(m):
             a = F.Scene.down(fn(gx, gy, i)[1]) > 0.3
             hs.late[q] |= a if free is None else a & free[q]
-    GX, GY = s.grid(sw)
-    night_ = light(GX, GY, "night") / np.maximum(light(GX, GY), 0.05)
-
     def lantern_(X, Y, i):
-        """At night only: what is near it is seen again in its own colours, a little green and gold."""
         s.now = "asis"
         if PK[i] is None:
             return np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
@@ -2516,13 +2519,7 @@ def clips_trunk(hs):
         f = Fig(X, Y, light=(-0.6, -0.7))
         drawk2(f, c)
         al = f.al * ((X > 181) | (Y > 222))
-        d = np.hypot(X - c[0], Y - c[1] - 2)
-        g = steps(np.clip(1.10 - d / 14.0, 0, 1), 2, 0.0) if c in steps_ else np.zeros(X.shape, np.float32)
-        g = g * (np.abs(X - 186) < 45)
-        bg = s.rgb[sw] * (night_ * (1 - g[..., None]) + g[..., None] * np.array([1.05, 1.12, 0.72], np.float32))
-        a = al[..., None]
-        fig_ = np.clip(f.rgb * np.array([0.98, 0.92, 0.80], np.float32), 0, 1)
-        return np.clip(bg * (1 - a) + fig_ * a, 0, 1), np.maximum((g > 0.02) * 1.0, al)
+        return np.clip(f.rgb * (np.array([1.12, 0.92, 0.55], np.float32) if c in steps_ else np.array([0.98, 0.92, 0.80], np.float32)), 0, 1), al
     s.clip("sack", sw, lantern_, len(PK),  dict(there=[(n + 2, 500)], slide=[(n + 2, 500), (n + 3, 260), (n, 220), (n + 1, 260), (0, 60)], down=[(0, 30)] + down[:-1] + [(n - 1, 1600), (0, 100)]), None, dither=0.0, free=~hs.late)
 
 
@@ -2551,7 +2548,7 @@ def clips_crown(hs):
             tinysack(f, (OWL[0] + 3, OWL[1] + 10), 0.95)
         candle(f, SILL[0], SILL[1], 8.5)
     ow = s.win(122, 158, 180, 220)
-    posed(s, "owl", ow, draw, PO, dict(read=[(0, 2300), (1, 170), (0, 1900), (6, 1300), (0, 1500), (1, 170), (0, 1200), (2, 1100), (1, 150), (2, 700), (3, 1500), (1, 150), (0, 1900)], around=[(2, 1500), (1, 150), (2, 900), (3, 1600), (1, 150), (0, 900)], see=[(4, 2600)], wink=[(4, 500), (5, 1700), (4, 500)], take=[(4, 200), (7, 900), (8, 1300), (9, 1500), (8, 400), (2, 900)]), "read",
+    posed(s, "owl", ow, draw, PO, dict(read=[(0, 2300), (1, 170), (0, 1900), (6, 1300), (0, 1500), (1, 170), (0, 1200), (2, 1100), (1, 150), (2, 700), (3, 1500), (1, 150), (0, 1900)], around=[(2, 1500), (1, 150), (2, 900), (3, 1600), (1, 150), (0, 900)], see=[(4, 2600)], wink=[(4, 500), (5, 1700), (4, 500)], take=[(4, 200), (7, 900), (8, 3200), (2, 900)]), "read",
           k=0.18, at=(150, 100), lt=(-0.6, -0.1), cut=lambda X, Y: 1.0 * (F.poly(X, Y, curve([(OWL[0] - 23, OWL[1] + 6), (OWL[0] - 21, OWL[1] - 12), (OWL[0] - 12, OWL[1] - 25), (OWL[0] + 2, OWL[1] - 38), (OWL[0] + 18, OWL[1] - 36), (OWL[0] + 26, OWL[1] - 18), (OWL[0] + 28, OWL[1] + 20), (OWL[0], OWL[1] + 24), (OWL[0] - 28, OWL[1] + 20)], 6, closed=True)) < 0))
 
     posed(s, "robin", s.win(62, 114, 98, 144), lambda f, p: robin(f, **p), [dict(), dict(look=1.6), dict(sing=1.4), dict(puff=0.9), dict(hop=2.4), None],
@@ -2571,8 +2568,23 @@ def clips_crown(hs):
         return {**hush, "face": {**hush["face"], **q}}
     PZ += [("far", 296, 60, 1.25, 0), ("near", face(eyes="us"), 0.4, 6), ("near", face(eyes="you", brow=0.4), 0.4, 2), ("near", face(eyes="you", brow=0.4), 0.4, 3), ("near", face(eyes="wink"), 0.4, 3), ("near", face(eyes="us"), 0.4, 3)]
 
+    if GLIDE:
+        PZ += [("glide", 84, -18), ("glide", 44, -10), ("glide", 16, -4), ("glide", 5, 0)]
+    still, here = PZ[nf + 5], {}
+
     def drawz(f, p):
         lt_at, lk = (200, 100), 0.35
+        if p[0] == "glide":
+            if not here:
+                g = Fig(f.X, f.Y, light=f.light) if hasattr(f, "light") else Fig(f.X, f.Y, light=(-0.4, -0.8))
+                drawz(g, still)
+                here.update(rgb=g.rgb, al=g.al)
+            dx, dy = p[1] * SS, p[2] * SS
+            for a, b in ((f.rgb, here["rgb"]), (f.al, here["al"])):
+                a[...] = 0
+                h, w = b.shape[:2]
+                a[max(0, dy):h + min(0, dy), dx:] = b[max(0, -dy):h - max(0, dy), :w - dx]
+            return
         if p[0] == "far":
             farsleigh(f, p[1], p[2], p[3], p[4])
         elif p[0] == "mid":
@@ -2586,13 +2598,15 @@ def clips_crown(hs):
                 f.stroke([hand, (land[0], land[1] - 6)], 0.9, "#ffe8a0")
                 tinysack(f, land, 0.8)
     a, w0, e, h_, g_, o0 = range(nf, nf + 6)
+    glide = [(nf + 6, 140), (nf + 7, 140), (nf + 8, 160), (nf + 9, 200)]
     away = np.ones((s.h, 320), bool)
     away[int(131 / 1.2):, 226:250] = False                                       # there the sack will lie
     posed(s, "sleigh", s.win(0, 12, 320, 156), drawz, PZ,
-          dict(cross=[(0, 60)] + [(i, 330) for i in range(1, nf)] + [(0, 100)], come=[(0, 60), (a, 500), (w0, 700)], wait=[(w0, 900)], lower=[(w0, 1300), (e, 1300)], hush=[(h_, 1500), (g_, 3000), (h_, 500)], hold=[(h_, 200)], bye=[(o0, 1700)], leave=[(o0, 200), (a, 500), (0, 100)]), None, k=0.35, at=(200, 100), lt=(-0.4, -0.8), free=away)
+          dict(cross=[(0, 60)] + [(i, 330) for i in range(1, nf)] + [(0, 100)], come=[(0, 60)] + (glide if GLIDE else [(a, 500)]) + [(w0, 700)], wait=[(w0, 900)], lower=[(w0, 1300), (e, 1300)], hush=[(h_, 1500), (g_, 3000), (h_, 500)], hold=[(h_, 200)], bye=[(o0, 1700)], leave=[(o0, 200)] + (glide[::-1] if GLIDE else [(a, 500)]) + [(0, 100)]), None, k=0.35, at=(200, 100), lt=(-0.4, -0.8), free=away)
 
 
 LAND = (238.0, 145.0)
+GLIDE = True                                      # he glides in and out: the same picture, slid by whole pixels
 
 
 # -------------------------------------------------------------------------------------------- colours that move --
@@ -2686,6 +2700,7 @@ def runs(hs):
         xc = x0 + 2 + (1.0 + 4 * h) * np.sin(TAU * (1.3 * h - q))
         a = smooth(1.0, 0.2, np.abs(X - xc) / (1.4 + 4.0 * h)) * 0.42 * (1 - h) * (0.6 + 0.4 * np.sin(TAU * (2 * h - q))) * (Y < y0)
         return rgb8("#f8e8d8"), a
+    lights = np.concatenate([F.Scene.down(np.log(np.maximum(hs.pool[m, 0.0], 0.05))) for m in ("night", "dawn")], -1)
     s.animate("steam", s.win(78, 618, 100, 647), tagged("candle", steam), 16, 5, 120, zone="low")
 
     # a small enchantment about the stockings (the script runs it)
@@ -2697,8 +2712,17 @@ def runs(hs):
             d = np.minimum(np.maximum(u - 0.6, v - 5.0 * b), np.maximum(u - 4.6 * b, v - 0.7))
             return lerp3(rgb8("#ffe060"), 0.6 * b), aa(d) * (b > 0) * min(1, b + 0.3)
         return g
-    for i, (x, y) in enumerate(((98, 536), (113, 541), (127, 538), (142, 542), (156, 538), (99, 584), (113, 572), (129, 568), (150, 570), (163, 560), (120, 530), (149, 531))):
-        s.animate("magic", s.win(x - 6, y - 6, x + 6, y + 6), tagged("magic", magic(x, y, i)), 9, 9, 0, kind="state", zone="low", over=True)
+    for i, (x, y) in enumerate(((98, 536), (113, 541), (127, 538), (142, 542), (156, 538), (164, 544), (106, 529), (120, 530), (149, 531), (163, 530), (135, 547))):
+        w_ = s.win(x - 6, y - 6, x + 6, y + 6)
+        sw = F.Scene.small(w_)
+        d = F.Scene.down(s.rgb)[sw]
+        d = np.concatenate([d, 0.5 * lights[sw]], -1)
+        if i == 0:
+            up_ = F.Scene.small(s.win(100, 526, 166, 549))
+            wood = np.median(np.concatenate([F.Scene.down(s.rgb)[up_], 0.5 * lights[up_]], -1).reshape(-1, 9), 0)
+        plain = np.zeros((s.h, 320), bool)
+        plain[sw] = np.abs(d - wood).sum(-1) < 0.12
+        s.animate("magic", w_, tagged("magic", magic(x, y, i)), 9, 9, 0, kind="state", zone="low", over=True, free=plain)
 
     aurora(hs)
     # stars that twinkle, where the lights are not
@@ -2801,7 +2825,7 @@ def relighter(hs):
     s.relight = relight
 
 
-def calm(s, bare, tol=0.046, wide=0.062):
+def calm(s, bare, tol=0.040, wide=0.055):
     """The plate's colours chosen so that they pack: a pixel keeps the colour of the one before it, or above it, when that is nearly as
     good as its own best."""
     best = s.match
@@ -2832,7 +2856,7 @@ def calm(s, bare, tol=0.046, wide=0.062):
     def match2(L, z, y0, x0, gain, flat=None):
         """A figure's pixel keeps the colour of the pose before where that is nearly right."""
         out = match(L, z, y0, x0, gain, flat)
-        if flat is None and L.shape[1] < 320:
+        if flat is None and (z, y0, y0 + L.shape[0]) not in list(s.zone_rows()):
             at = (z, y0, x0, L.shape[:2])
             ids, cen = s.table[z]
             look = np.zeros((256, L.shape[-1]), np.float32)
@@ -2845,6 +2869,23 @@ def calm(s, bare, tol=0.046, wide=0.062):
             before["was"].append(out)
         return out
     s.match = match2
+    kits = getattr(F.thrift, "kits", F.thrift)
+
+    def thrift(idx, tgt, pal, art, may, tol, **q):
+        """The kit's, and after it no stripes: where two colours take turns pixel by pixel on a plain ground, one of them is enough."""
+        kits(idx, tgt, pal, art, may, tol, **q)
+        for ax in (1, 0):
+            v = idx if ax else idx.T
+            ok = may if ax else may.T
+            m = np.zeros(v.shape, bool)
+            m[:, 2:-2] = (v[:, 1:-3] == v[:, 3:-1]) & (v[:, 2:-2] == v[:, 4:]) & (v[:, 2:-2] != v[:, 1:-3]) & ok[:, 2:-2]
+            m[:, ::2] = False
+            to = np.roll(v, 1, 1)
+            near = np.sqrt(((pal[to] - pal[v]) ** 2).sum(-1)) < 0.12
+            v[m & near] = to[m & near]
+        return idx
+    thrift.kits = kits
+    F.thrift = thrift
 
 
 def paint(hs):
@@ -2877,7 +2918,7 @@ def script():
             ("wait", 5), ("sfx", "knock"), ("wait", 1.0), ("sfx", "knock"), ("loop", "badger", "rest"), ("loop", "mice", "rest"), ("wait", 1.4), ("play", "mole", "sniff"), ("play", "hogs", "door"), ("play", "mice", "door"),
             ("play", "door", "open"), ("sfx", "creak"), ("wait", 0.5), ("sfx", "whoosh"), ("rate", "candles", 45), ("rate", "steam", 45), ("wait", 4.0), ("rate", "candles", 130), ("rate", "steam", 120),
             ("loop", "hare", "cold"), ("play", "hare", "come"), ("sfx", "thump"), ("wait", 6), ("loop", "hare", "eat"), ("sfx", "ding"), ("wait", 5), ("play", "hogs", "cheer"), ("loop", "badger", "play"), ("loop", "mice", "idle"), ("wait", 8)]
-            + some(2, 4) + [("wait", 4),
+            + some(2, 4) + [("song",), ("wait", 4),
             # the stockings, and to bed
             ("loop", "badger", "rest"), ("loop", "mice", "rest"), ("wait", 3), ("loop", "stockings", "some"), ("sfx", "tick"), ("wait", 3), ("play", "hogs", "cheer"), ("loop", "stockings", "hung"), ("sfx", "tick"), ("wait", 4), ("play", "badger", "yawn"), ("wait", 3), ("loop", "badger", "sleep"),
             ("loop", "hare", "sleep"), ("loop", "mole", "sleep"), ("wait", 4), ("loop", "squirrels", "sleep"), ("loop", "hogs", "gone"), ("loop", "mice", "gone"), ("loop", "beds", "sleep"), ("play", "beds", "tuck"), ("wait", 2), ("cam", 200, 9),
@@ -2896,7 +2937,7 @@ def script():
 
 
 def build():
-    s = F.Scene("oak", 600, split=(170, 430), art=(54, 36, 62), runs=(32, 108, 75))
+    s = F.Scene("oak", 600, split=(170, 430), art=(62, 42, 66), runs=(32, 108, 75))
     hs = House(s)
     paint(hs)
     hs.finish()
@@ -2909,10 +2950,15 @@ def build():
     X, Y = np.meshgrid(np.arange(320) + 0.5, (np.arange(600) + 0.5) * 1.2)
     lab = F.oklab(F.Scene.down(s.rgb))
     hue = np.hypot(lab[..., 1] - 0.055, lab[..., 2] - 0.075)
+    jar_ = (np.abs(X - 94) < 6) & (Y > 372) & (Y < 393)
     s.heavy *= np.where((Y > 236) & (X > side(Y) + 20) & (X < side(Y, True) - 20) & (hue > 0.05), 4.0, 1.0)
     s.heavy *= np.where(np.hypot(X - 287, Y - 60) < 13, 12.0, 1.0)
+    s.heavy *= np.where((np.hypot(X - 37, Y - 175) < 13) & (hue > 0.05) | jar_, 8.0, 1.0)                                                                # the mistletoe, the glow-worms
     s.heavy *= np.where((X < side(Y)) | (X > side(Y, True)), 0.6, 1.0)
     s.heavy *= np.where((Y > 204) & (Y < 242) & (X > 60) & (X < 260), 4.0, 1.0) * np.where((Y > 482) & (Y < 517) & (X > 50) & (X < 270), 2.2, 1.0)       # where the banks of colour meet
+    box_ = (X > 91) & (X < 170) & (Y > 522) & (Y < 592)                              # the wall where the enchantment waits, exactly
+    s.heavy *= np.where(box_, 5.0, 1.0)
+    hs.bare &= ~box_
     clips_hall(hs)
     clips_crown(hs)
     clips_trunk(hs)

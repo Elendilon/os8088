@@ -1548,7 +1548,7 @@ def sleigh(X, Y, at, S=1.0, turn=0.0, santa="fly0", fall=None):
     # the sack, full: a sugar cane, a bear, a drum, a doll's house for all we know
     cane = along(U, V, [(36.0, -34)] + [(40.0 + 3.6 * math.cos(math.radians(q)), -47.0 + 3.8 * math.sin(math.radians(q))) for q in range(-180, 20, 20)])
     f(cane[0] - 1.7, np.where((np.floor((cane[1] + 0.8 * cane[2]) / 2.6) % 2 == 0)[..., None], ramp(["#a01420", "#ff4a44", "#ff9a88"], 0.55 - cane[2] / 4), ramp(["#a8a0b8", "#fff8f0", "#ffffff"], 0.55 - cane[2] / 4)), outline=0.6)
-    tx, ty = 29.0, -44.5
+    tx, ty = 36.5, -51.0
     bear = ("#3c2018", "#80502c", "#bc8448", "#ecc080", "#fff0c8")
     f(union(circle(U, V, (tx - 4.2, ty - 4.4), 2.5), circle(U, V, (tx + 4.2, ty - 4.4), 2.5)), bear, r=2 * S)
     f(union(circle(U, V, (tx - 4.1, ty - 4.2), 1.2), circle(U, V, (tx + 4.1, ty - 4.2), 1.2)), ("#b06850", "#f0b090"), r=1 * S, outline=0)
@@ -1697,10 +1697,15 @@ HERO = (244.0, 152.0)
 BEATS = 6
 
 
+GLIDE_IN = (146, 62, 16)                                 # how far from his place, at the right, a step at a time
+GLIDE_OUT = (9, 62, 150, 250)
+
+
 def hero_poses():
-    """The whole flight, ONE sequence: a spark far off at the right, round toward us, a long gallop before the moon, everyone a line up
-    and a line down in his turn; a hand up; a parcel; and away over the lights at the left. -> [dict], {name: seq}, {name: when, s}"""
-    hang = dict(at=HERO, S=1.0, tilt=7.0)
+    """The whole flight, ONE sequence. Small and far he goes by from the left; then, near, he glides in from the right, ONE picture that
+    slides by whole pixels (it costs the disk a few bytes a step), brakes before the moon, and gallops there, the whole of it a line up
+    and a line down; a hand up; a parcel; and he draws away to the left. -> [dict], {name: seq}, {name: when, s}"""
+    hang = lambda k, **m: dict(dict(at=(HERO[0], HERO[1] + 1.2 * (k >= 3)), S=1.0, tilt=7.0, beat=k, dust=k // 2 * 2), **m)  # noqa: E731
     q, fly, mark, now = [None], [], {}, 0
 
     def go(ms, k):
@@ -1711,42 +1716,56 @@ def hero_poses():
     def new(ms, **k):
         q.append(k)
         go(ms, len(q) - 1)
-    for i, (x, y, S, tl) in enumerate(((310, 94, 0.06, 6), (300, 85, 0.11, 5), (288, 82, 0.19, 2), (272, 92, 0.34, -2))):
-        new((560, 540, 480, 400)[i], at=(x, y), S=S, tilt=tl, beat=i, santa="fly%d" % (i % 3))
-    full = (HERO, 1.0, 7.0)                                               # the last step in two halves: the deer first, then he after them
-    new(150, at=(272, 92), S=0.34, tilt=-2, lead=full, beat=0, santa="fly1")
-    g = len(q)
-    q += [dict(hang, beat=k, santa="fly%d" % (k // 3), dust=k // 2 * 2) for k in range(BEATS)]
-    h = len(q)
-    q += [dict(hang, beat=k, santa="hail%d" % k, dust=0) for k in (0, 1)]
+    q += [hang(k, santa="fly%d" % (k // 3)) for k in range(BEATS)]
+    base = 1 + 2                                                          # the picture that slides: the third beat, all legs out
+    n = 9
+    for i in range(n):
+        f = i / (n - 1.0)
+        new(330, at=(64 + 276 * f, 190 - 112 * f ** 0.8), S=0.15 + 0.07 * f, tilt=16 - 8 * f, beat=i * 2, santa="fly%d" % (i % 2), mirror=True)
+    go(1500, 0)
+    mark["enter"] = now
+    for i, d in enumerate(GLIDE_IN):
+        q.append(dict(slide=(base, d, 0)))
+        go((230, 230, 290)[i], len(q) - 1)
+    k0 = 2
 
-    def beats(n, ms=150):
-        for _ in range(n):
-            for k in range(BEATS):
-                go(ms, g + k)
+    def beats(a, b, ms=160):
+        """The gallop from beat a up to, not with, beat b."""
+        for k in range(a, b):
+            go(ms, 1 + k % BEATS)
     mark["near"] = now
-    beats(8)
+    beats(k0, 48)
     mark["hail"] = now
+    h = len(q)
+    q += [hang(k + 4, santa="hail%d" % k) for k in (0, 1)]
     for _ in range(8):
         go(420, h)
         go(420, h + 1)
-    beats(8)
+    beats(0, 41 + 1)
     mark["give"] = now
     for ms, m in ((2400, dict(santa="give")), (450, dict(santa="given", fall=8)), (380, dict(santa="given", fall=24)), (300, dict(santa="given", fall=41)), (1000, dict(santa="given")), (1100, dict(santa="flywink"))):
         if m.get("fall") == 8:
             mark["drop"] = now
-        new(ms, **dict(hang, dust=4, beat=5, **m))
-    beats(7)
+        new(ms, **hang(5, **m))
+    beats(0, 33)
     mark["leave"] = now
-    new(150, at=HERO, S=1.0, tilt=7.0, lead=((166, 100), 0.36, 13), beat=0, santa="fly0")
-    for i, (x, y, S, tl) in enumerate(((166, 100, 0.36, 13), (112, 70, 0.21, 11), (64, 50, 0.12, 8), (26, 39, 0.07, 6))):
-        new((280, 380, 480, 560)[i], at=(x, y), S=S, tilt=tl, beat=i, santa="fly%d" % (i % 3))
-    q += [dict(star=(12, 36.0, 1.0)), dict(star=(12, 36.0, 0.6))]
-    n = len(q)
-    for ms, k in ((160, n - 1), (260, n - 2), (160, n - 1), (300, n - 2), (160, n - 1), (300, 0)):
-        go(ms, k)
+    for i, d in enumerate(GLIDE_OUT):
+        q.append(dict(slide=(base, -d, 0)))
+        go((270, 230, 210, 210)[i], len(q) - 1)
+    go(300, 0)
     mark["gone"] = now
     return q, {"fly": fly}, {k: v / 1000.0 for k, v in mark.items()}
+
+
+def solid(X, q):
+    """A figure whose every pixel is its own or the sky's, none mixed: then its picture is the same wherever it has slid to."""
+    rgb, a = q
+    h, w = a.shape
+    d = lambda v: v.reshape((h // 2, 2, w // 2, 2) + v.shape[2:]).mean((1, 3))  # noqa: E731
+    m = d(a)
+    c = d(rgb * a[..., None]) / np.maximum(m, 1e-3)[..., None]
+    up = lambda v: np.repeat(np.repeat(v, 2, 0), 2, 1)  # noqa: E731
+    return up(c), up((m > 0.5).astype(np.float32))
 
 
 def hero(poses):
@@ -1757,16 +1776,12 @@ def hero(poses):
         p = poses[k]
         if p is None:
             return np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
-        if "star" in p:
-            out, al = np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
-            sparkles(X, Y, out, al, [p["star"]])
-            return out, al
+        if "slide" in p:                                                  # (Town.compile lays the picture there)
+            return np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
         p = dict(p)
         at, S, tilt, beat = p.pop("at"), p.pop("S"), p.pop("tilt"), p.pop("beat")
         lead = p.pop("lead", None)
         n, fall = p.pop("dust", None), p.pop("fall", None)
-        if S < 0.2:
-            p = {}
         out, al = team(X, Y, at, S, beat, tilt, lead=lead, **p)
         dst = []
         if n is not None:                                                # the dust streams back past his runners
@@ -1776,7 +1791,7 @@ def hero(poses):
         else:
             for i, (u, v, z) in enumerate(dust[:14]):
                 f = i / 14.0
-                sgn = 1
+                sgn = -1 if p.get("mirror") else 1
                 dst.append((at[0] + sgn * (30 * S + 26 * f), at[1] + v * 3 * (0.3 + S) + (12 if tilt > 5 else -7) * f, z * (1 - f)))
         o2, a2 = np.zeros_like(out), np.zeros_like(al)
         sparkles(X, Y, o2, a2, dst)
@@ -1789,7 +1804,7 @@ def hero(poses):
             c, a = figure(P, X, Y, outline=0.75, line_=INK)
             a = a * (Y < 199.0 + 2.5 * np.sin(X / 3.0))                   # the cloud below takes it
             out, al = over((out, al), (c, a))
-        return out, al
+        return solid(X, (out, al)) if S > 0.9 else (out, al)
     return fn
 
 
@@ -1830,7 +1845,7 @@ def small(poses):
 CARROT = (SX - 15.7, SY - 63.0)                                          # its tip
 
 
-BOX = 60.21                                                              # when the parcel is down, on the snowman's clock (s)
+BOX = 59.99                                                              # when the parcel is down, on the snowman's clock (s)
 
 
 FLIGHT = 15.0                                                            # from the bells to the first of the sleigh, s
@@ -1967,6 +1982,19 @@ def parcel_poses():
     fall = [(k + 1, 322) for k in range(n)] + [(a, 90), (a + 1, 110), (a + 2, 1300)]
     box_ = [(a + 3, 70), (a + 2, 70)] * 2 + [(a + 2, 300)] + [(a + 3, 60), (a + 2, 60)] * 3 + [(a + 4, 90), (a + 5, 110), (a + 6, 110)]
     return q, {"fall": fall + box_ + [(a + 7, 300)], "done": [(a + 7, 3000)]}
+
+
+def same_size(q, y0, y1):
+    """{pose: (the first of its size that is whole between the heights y0 and y1, right, down)}: one picture a size, on whole pixels."""
+    o, first = {}, {}
+    for k, p in enumerate(q):
+        if p and "size" in p and p["chute"] >= 1 and p["at"][1] <= y1 and p["at"][1] - 36 * p["size"] >= y0:
+            first.setdefault(p["size"], k)
+    for k, p in enumerate(q):
+        if p and "size" in p and p["chute"] >= 1 and first.get(p["size"], k) != k and p["at"][1] + 2 >= y0 and p["at"][1] - 36 * p["size"] <= y1:
+            b = first[p["size"]]
+            o[k] = (b, int(round(p["at"][0] - q[b]["at"][0])), int(round((p["at"][1] - q[b]["at"][1]) / 1.2)))
+    return o
 
 
 def parcel(poses):
@@ -2166,7 +2194,7 @@ def pond():
 
     def round_(k):
         a = TAU * k / n
-        return (80 + 25 * math.cos(a), G + 172.6 + 5.0 * math.sin(a)), -math.sin(a)
+        return (80 + 25 * math.cos(a), G + 173.6 + 4.6 * math.sin(a)), -math.sin(a)
     for k in range(n):
         q.append([round_(k) + (math.sin(TAU * k / 4), "glide"), still])
     a = q[0][0]
@@ -2755,13 +2783,13 @@ def kept(name, fn, *srcs):
 
 def players(s):
     q, sq, _ = hero_poses()
-    s.clip("team", s.win(0, 28, 320, 205), kept("team", hero(q), hero, hero_poses, team, sleigh, reindeer, present, sparkles, TEAM, COATS, HERO, cast.santa_claus, cast.SANTA, cast.outdoors), len(q), sq, dither=0)
+    s.clip("team", s.win(0, 28, 320, 205), kept("team", hero(q), hero, hero_poses, team, sleigh, reindeer, present, sparkles, TEAM, COATS, HERO, cast.santa_claus, cast.SANTA, cast.outdoors), len(q), sq, dither=0, slides={k: p["slide"] for k, p in enumerate(q) if p and "slide" in p}, near={2: (1, 0, 0), 3: (2, 0, 0), 4: (1, 0, 1), 5: (2, 0, 1), 6: (3, 0, 1), **{k: (1, 0, 0) if q[k]["beat"] < 3 else (6, 0, 0) for k in range(7, len(q)) if q[k]["S" if "S" in q[k] else "slide"] == 1.0 and "slide" not in q[k]}})
     town_ = np.zeros((s.h, 320), bool)
     town_[400:] = True
     q, sq = small_pass()
     s.clip("far", s.win(0, G, 320, G + 36), kept("far", small(q), small, small_pass, team, sleigh, reindeer, TEAM, COATS, cast.santa_claus, cast.SANTA), len(q), sq, dither=0, free=town_)
     q, sq = evening()
-    s.clip("snowman", s.win(146, G + 124, 283, G + 240), kept("folk", folk(q), folk, evening, snowman, hare, snowball, MOUTHS, SX, SY, BOX), len(q), sq, hold="idle", dither=0)
+    s.clip("snowman", s.win(146, G + 124, 282, G + 240), kept("folk", folk(q), folk, evening, snowman, hare, snowball, MOUTHS, SX, SY, BOX), len(q), sq, hold="idle", dither=0)
     q, sq = pond()
     s.clip("pond", s.win(40, G + 141, 126, G + 184), kept("pond", skaters(q), skaters, pond, skater, person, KID), len(q), sq, hold="round", dither=0)
     q, sq = deer_poses()
@@ -2777,10 +2805,10 @@ def players(s):
     # the parcel falls through two clips, one above the other: neither may be taller than a view. Both are started at once
     q, sq = parcel_poses()
     fn = kept("parcel", parcel(q), parcel, parcel_poses, present, LAND)
-    s.clip("parcel-sky", s.win(196, 190, 320, G), fn, len(q), {"fall": [(k if q[k] and "flop" not in q[k] and q[k]["at"][1] < G + 40 else 0, ms) for k, ms in sq["fall"]][:N_FALL]}, dither=0, free=~town_)
-    s.clip("parcel", s.win(240, G, 320, G + 238), fn, len(q), {"fall": [(k if "flop" in q[k] or q[k]["at"][1] > G else 0, ms) for k, ms in sq["fall"]], "done": sq["done"]}, dither=0, free=town_)
+    s.clip("parcel-sky", s.win(196, 190, 320, G), fn, len(q), {"fall": [(k if q[k] and "flop" not in q[k] and q[k]["at"][1] < G + 40 else 0, ms) for k, ms in sq["fall"]][:N_FALL]}, dither=0, free=~town_, slides=same_size(q, 0, G - 1))
+    s.clip("parcel", s.win(240, G, 320, G + 238), fn, len(q), {"fall": [(k if "flop" in q[k] or q[k]["at"][1] > G else 0, ms) for k, ms in sq["fall"]], "done": sq["done"]}, dither=0, free=town_, slides=same_size(q, G + 1, 999))
     right = np.zeros((s.h, 320), bool)
-    right[:, 266:] = True                                                 # (behind the snowman's hat)
+    right[:, 266:282] = True                                                # (behind the snowman's hat)
     # a slab of snow lets go of the big house's roof
     s.clip("slide", s.win(256, G + 98, 285, G + 142), slide, 7, {"slide": [(1, 260), (2, 160), (3, 110), (4, 100), (5, 160), (6, 260), (0, 300)]}, dither=0, free=right)
     s.clip("curtain", s.win(224, G + 117, 237, G + 130), shade_, 6, {"pass": [(1, 260), (2, 300), (3, 1600), (4, 300), (5, 260), (0, 200)]}, dither=0)
@@ -2990,8 +3018,11 @@ class Town(F.Scene):
     as its own best (`calm`, oklab), less where the eye rests (`heavy`). After hearth.py's Calm."""
     calm, clipcalm = float(os.environ.get("CALM", 0.045)), float(os.environ.get("CLIPCALM", 0.070))
 
-    def clip(self, name, win, fn, poses, *a, **k):
+    def clip(self, name, win, fn, poses, *a, slides=None, near=None, **k):
+        """slides: {pose: (another, pixels right, lines down)}: it is that one's figure, moved. near: {pose: the same}, which pose to
+        look at for what may stay as it was (if not the one before)."""
         super().clip(name, win, fn, Poses(poses), *a, **k)
+        self.clips_[-1].update(slides=slides or {}, near=near or {})
 
     def match(self, L, z, y0, x0, gain, flat=None):
         idx = super().match(L, z, y0, x0, gain, flat).astype(np.int32)
@@ -3015,6 +3046,9 @@ class Town(F.Scene):
     still = float(os.environ.get("STILL", 0.045))                                                         # how nearly right a figure's pixel may be left as the pose before had it
     lights = 0.050                                                        # the same, for the lights in the sky: along a line and down a column
 
+    rough = float(os.environ.get("ROUGH", 0.055))                         # and for the rock and the woods (`wild`)
+    wild = None
+
     def compile(self, verbose=True):
         """The kit's, and then two savings it has not: a figure's pixel that was nearly right in the pose before stays; and
         the northern lights repeat themselves where nobody can see that they do."""
@@ -3030,6 +3064,14 @@ class Town(F.Scene):
                 a, b = rows[0], rows[-1] + 1
                 p = self.plate[a:b].copy()
                 self.plate[a:b] = F.thrift(p, pal[p], pal, art, art[p], self.lights)
+        if self.thrift:                                                   # rock and needles hide what a wall or a face would show
+            lab = self.lab_(self.full)
+            for z, y0, y1 in self.zone_rows():
+                ids, cen = self.table[z]
+                pal, art = np.zeros((256, cen.shape[1]), np.float32), np.zeros(256, bool)
+                pal[ids], art[ids] = cen, True
+                p = self.plate[y0:y1].copy()
+                self.plate[y0:y1] = F.thrift(p, lab[y0:y1], pal, art, art[p] & self.wild[y0:y1], self.rough)
         for c in self.clips_:
             sw = self.small(c["win"])
             was, now = old[sw], self.plate[sw]
@@ -3047,9 +3089,19 @@ class Town(F.Scene):
                 hv = self.still / np.sqrt(np.maximum(1.0, self.heavy[sw][r0:r1] / 2.0))
                 for k in range(1, len(px)):
                     L = self.lab_(c["F"][k])[r0:r1]
-                    a = px[k - 1][r0:r1]
+                    b, dx, dy = c["near"].get(k, (k - 1, 0, 0))
+                    a = np.roll(px[b], (dy, dx), (0, 1))[r0:r1]
                     ok = c["A"][k][r0:r1] & art[a] & (((L - pal[a]) ** 2).sum(-1) < hv * hv)
                     px[k][r0:r1] = np.where(ok, a, px[k][r0:r1])
+            h, w = px[0].shape
+            for k, (b, dx, dy) in c["slides"].items():
+                ys, xs = np.nonzero(c["A"][b])
+                y, x = ys + dy, xs + dx
+                m = (y >= 0) & (y < h) & (x >= 0) & (x < w)
+                if c["free"] is not None:
+                    m[m] = c["free"][sw][y[m], x[m]]
+                px[k] = px[0]
+                px[k][y[m], x[m]] = px[b][ys[m], xs[m]]
 
 
 def raw(s, path, line=None, scale=3, crop=None):
@@ -3088,6 +3140,15 @@ def build():
     s.thrift = float(os.environ.get("THRIFT", 0.035))
     s.flat[s.small(s.win(150, G + 150, 320, G + 240))] = True              # where things pass: calm, and cheap to put back
     s.flat |= s.down((np.hypot(X - MOON[0], Y - MOON[1]) < MOON[2]).astype(np.float32)) > 0.5
+    s.wild = np.zeros((600, 320), bool)
+    s.wild[200:400] = True
+    s.wild[400:452] = True
+    s.wild[s.small(s.win(262, 380, 308, 424))] = False                    # the hut
+    s.wild[s.small(s.win(66, 408, 92, 446))] = False                      # the stag
+    s.wild[s.small(s.win(36, G - 2, 64, G + 62))] = False                 # the steeple
+    s.wild[s.small(s.win(120, G + 24, 320, G + 62))] = False              # the upper village
+    s.wild[s.small(s.win(0, G + 66, 44, G + 240))] = True
+    s.wild[s.small(s.win(288, G + 128, 320, G + 240))] = True
     alive(s)
     m = np.zeros((600, 320), bool)
     m[256:596] = True
