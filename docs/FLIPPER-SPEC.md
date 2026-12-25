@@ -3157,7 +3157,9 @@ them:
   Rows that have waited half a second of images with none written anywhere
   are given one group's budget whatever the clock says: one frame in that
   half second may run over. This is fault 3's floor, for the machine that has
-  no idle time either.
+  no idle time either. The group is `FFV_DSHOW`'s: on the CGA and the Hercules
+  it goes to the display shown, and the other display is written by the late
+  pass alone. What holds that pass has its own bound (118.15).
 - **The status page's turn is time's.** `[ffe_rot]` was a count of images
   that were not long; it is the sum of the frames' own periods now, in ticks
   of 65,536 PIT counts (73 and 109: four seconds and six).
@@ -7158,7 +7160,8 @@ IMAGE has may now differ by a few.
 
 The scripts of the test engine (`[ffe_tgo]` 3) have the steps they had.
 
-**What waits while a flipper is at work** (`[ffe_hot]`, eight images from a strike): the displays'
+**What waits while a flipper is at work** (`[ffe_hot]`, eight images from a strike; it is counted
+down by an image's steps, so it stands while none is taken: a pause, 118.15): the displays'
 turn that was taken "time or not" (`FFE_OWNWAIT`: up to 33k clocks, on 640K's pages); and an image
 is long, so props and words wait (24), from three quarters of a refresh. 640K's colour runs, 16k clocks
 a step with all of them awake, wait six busy images where they waited three. A strike's event goes to the
@@ -9426,7 +9429,9 @@ and after and is another thing: a flipper in the view paid behind the beam where
 **Smaller.**
 
 - `ffe_dlate`: while a flipper is at work a card that owes its rows to the glass writes none in an image's time left
-  (they were paid after the next sync: 11.4k clocks of a stroke's image on the CGA, 118.9). 55's wait bounds it.
+  (they were paid after the next sync: 11.4k clocks of a stroke's image on the CGA, 118.9). 55's wait bounds it for
+  the display shown. It does not reach the other display, and `[ffe_hot]` stands through a pause: that display waits
+  twelve passes at most and is then written alone (`FFE_DHOLD`, 118.15).
 - The VGA keeps the least a waiting group of the display shown takes (`FD_MIN`; the ring cards did: 105.5), and a late
   pass given less makes no look, 5k to 8k clocks. The CGA's and the Hercules's modules are byte for byte the same.
 - Event Horizon's walk is a frame's second image's at every refresh (`ffe_props`, `ffehf.inc`): the first has the

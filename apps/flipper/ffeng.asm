@@ -1498,6 +1498,13 @@ ffe_dtime:
     xor ax, ax
     ret
 
+FFE_DHOLD   equ FFE_HOTN + 4    ; late passes running that a flipper at work may hold THE
+                                ; OTHER DISPLAY's on a card that owes its rows to the glass
+                                ; (118.15). A flip is over before it and none of its images
+                                ; pays: a stroke strikes in four images at most (640K's, the
+                                ; ball lying on the upper flipper; fffeel.py) and the last
+                                ; holds FFE_HOTN. 0.40 s on a CGA and 0.48 on a Hercules, at
+                                ; either rate of the ball: under 55's half second
 FFE_OWNMIN  equ 900             ; PIT counts worth asking a table's page with
 FFE_OWNWAIT equ 12               ; images without: then it is asked all the same...
 ; (...with FFE_OWNLEAST: ffabi.inc)
@@ -1535,7 +1542,7 @@ ffe_dlate:
 .go:
     mov al, [ffe_dpend]
     or al, [ffe_dwait]
-    jz .r
+    jz .r0                      ; (nothing is owed: no pass is held - [ffe_dhold])
     cmp byte [ffe_dsig + 1], 6  ; A TABLE THAT DRAWS ITS OWN always has a look to
     jne .go1                    ; take (FLIPPER-SPEC 86): with no time for one,
     call ffe_dtime              ; out at once - this pass's own way in is what
@@ -1589,13 +1596,29 @@ ffe_dlate:
     ; WHILE A FLIPPER IS AT WORK a card that owes its rows to the glass writes none here
     ; (FLIPPER-SPEC 118.12). What this pass writes in time the image has left is paid on the
     ; glass after the NEXT sync - three writes and 11.4k clocks of a stroke's image on the
-    ; CGA - and that image has nothing left. 99.2 holds the displays' own turn so; the wait
-    ; stays bounded by ffe_display's (55: a group in half a second, whatever the clock says).
-    ; The VGA's rows are on the glass when they are written and owe nothing
-    cmp byte [ffe_hot], 0
-    je .wr
+    ; CGA - and that image has nothing left. 99.2 holds the displays' own turn so. The VGA's
+    ; rows are on the glass when they are written and owe nothing.
+    ; THE DISPLAY SHOWN waits so for as long as the flipper works: ffe_display's bound is its
+    ; own (55: a group in half a second, whatever the clock says).
+    ; THE OTHER DISPLAY HAS NO SUCH BOUND - that one is FFV_DSHOW's and never reaches it;
+    ; on these cards nothing but this pass writes it - SO IT WAITS FFE_DHOLD PASSES RUNNING
+    ; AND NO MORE (118.15): then it is owed, and the next pass with the time writes it,
+    ; alone (DX = 1, as with a ball's box by the display shown), whatever the flipper does.
+    ; The count begins again when rows are written, when no flipper works and when nothing
+    ; is owed. [ffe_hot] is counted down by ffe_play's steps and STANDS while none is taken:
+    ; a pause that began within FFE_HOTN images of a strike held this pass for all of it,
+    ; PAUSED was not on the display out of view 1.8 s on, and the view came to it
+    ; (flipper-displays-herc)
     test byte [ffe_k + FFK_FLAGS], FFKF_PRE
-    jz .r
+    jnz .wr
+    cmp byte [ffe_hot], 0
+    je .wr0
+    cmp byte [ffe_dhold], FFE_DHOLD
+    jae .wr
+    inc byte [ffe_dhold]
+    ret
+.wr0:
+    mov byte [ffe_dhold], 0
 .wr:
     call ffe_dtime
     mov cl, [ffe_dshift]
@@ -1605,11 +1628,15 @@ ffe_dlate:
     jbe .w1
     mov ax, FFE_DLCHUNK
 .w1:
+    mov dx, 1                   ; (owed for a flipper - on a VGA and with none at work the
+    cmp byte [ffe_dhold], 0     ; count is 0: the other display alone)
+    jne .wo
     push ax                     ; a ball's box by a display (ffe_dbox): looked at when a
     call ffe_dbox               ; call is to be made, not in a pass that has no time for
     pop ax                      ; one - at every refresh that is most of them
     mov dl, [ffe_dby]           ; (FLIPPER-SPEC 118.6)
     xor dh, dh
+.wo:
     mov cx, [ffe_cam]           ; ...and the lines the view moves in it (a
     sub cx, [ffe_shown]         ; card that owes its rows to the glass pays
     jns .w2a                    ; them after the sync, with the view's - when
@@ -1619,12 +1646,20 @@ ffe_dlate:
     je .w2c
     xor cx, cx
 .w2c:
-    mov byte [ffe_dlw], 1
+    cmp byte [ffe_dhold], 0     ; (THE PASS A FLIPPER OWED HAS NOT SPENT THE WAIT unless it
+    jne .w2d                    ; writes: with [ffe_dlw] set and nothing written no Shift
+    mov byte [ffe_dlw], 1       ; is sampled until the next frame's top - 118.15)
+.w2d:
     FFE_VCALL FFV_DLATE         ; AL: 1 rows owed to the glass, 2 rows written,
     mov [ffe_dwait], ah         ; 4 of the display shown; AH = rows waiting
     test al, 2
     jz .w2b
-    mov byte [ffe_dage], 0      ; (rows were written: nothing has waited)
+    mov byte [ffe_dlw], 1
+    cmp byte [ffe_dhold], 0     ; (rows were written: nothing has waited - but THE OTHER
+    jne .w2e                    ; DISPLAY's alone, owed for a flipper, leave the display
+    mov byte [ffe_dage], 0      ; shown's wait as old as it was: its bound is that age,
+.w2e:                           ; and one such pass in twelve would keep it from ever coming due)
+    mov byte [ffe_dhold], 0     ; (...and no pass has been held)
 .w2b:
     test al, 1
     jz .w3
@@ -1636,6 +1671,8 @@ ffe_dlate:
     jz .r
     call ffe_ksamp
     jmp .write
+.r0:
+    mov byte [ffe_dhold], 0
 .r:
     ret
 
@@ -3866,6 +3903,8 @@ ffe_dwait:  db 0                ; rows of the displays that wait (FFV_DSHOW's
 ffe_dlw:    db 0                ; the late pass worked in this image
 ffe_dage:   db 0                ; images running in which rows waited and
                                 ; none was written (ffe_display's bound)
+ffe_dhold:  db 0                ; late passes running that were held for a flipper
+                                ; at work and wrote nothing (ffe_dlate's: FFE_DHOLD)
 ffe_dby:    db 0                ; a ball's box is by a display (ffe_dbox)
 ffe_dch:    db 0                ; the last image's ball: hidden...
     align 2, db 0
