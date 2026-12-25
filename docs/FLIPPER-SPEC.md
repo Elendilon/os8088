@@ -9704,3 +9704,31 @@ the displays', and not looked into here. `[ffe_hot]` still stands through a paus
 readers (the camera's three quarters of a refresh, 640K's page turn). A late pass that calls `FFV_DLATE` and
 writes nothing sets `[ffe_dlw]` on the VGA and for a ball's box by the display shown, and that frame's wait
 samples no Shift.
+
+**And one that was there before the pass began.** A row green in the one run was red in four of twelve of an
+agent's own (`flipper-k640-played-cga`): the game its hand plays is one of several, by the boot's clock.
+
+- **A lamp across the edge the view was leaving, in two poses for a refresh** (the CGA; `flipper-k640-played-cga`
+  red one run in eight). The wheel (19) commits a prop's next pose before the image's sync, on the glass that still
+  shows the image before, and judges the beam by that view's lines. `FFV_COMMIT` wrote the sprite in the view TO
+  COME alone. On the CGA the wheel runs while the view moves up to 12 lines an image: a sprite with lines in the
+  rows the view was leaving kept the old pose there, and one committed ahead of the beam showed so for a refresh.
+  640K's fifth heat cell (lines 276 to 285), the view going from 96 to 92: dark on lines 276 to 283, lit on 284;
+  six pixels of image 1019. At the head of a view going down the same: 3 to 26 pixels. **It is older than this
+  pass**: 64.6 has it (2026-12-23), the plan had it among the known faults, `ffe2.py --played` allowed "a row that
+  is leaving keeps the pose it had" and `ffe10.py` counted it; the base of this pass has it (16 games forced, 2
+  red, 4 wrong images, each such a commit; the head 16 and 3). 640K's row never allowed it. Now the commit's lines
+  are the view to come's and what the glass shows (`[ffv_top]`, `[ffv_crow]`): the rows are in the ring, the wheel
+  commits only when the view moved no more than the ring's slack. `FFV_WCAL` does the same, so the wheel's price has
+  it: 166 clocks a commit of 9.1k. `ffcga` 42,880 bytes (42,800), `ffherc` 51,392 (51,328); no cluster. The mend:
+  38 forced games (24 on its first form, a called routine), 0 red, ten such commits and ten right images; the row 6 of 6; with the two lines out, red 3 of
+  3. The flips are as they were (`fffeel.py`, late of 216: the CGA 5 to 6 before and now, the Hercules 3 to 8 and
+  3 to 8; 86Box at 7.16 MHz, every refresh, 0 of 192 and 0 of 156 both). `ffe2.py` and `ffe10.py` hold the glass to
+  a whole sprite. The Hercules never had it: its slack is 0, and no commit is taken while its view moves (2,078
+  commits read, none).
+- **The hand's game is the boot's** (`ffk2.py --played --hand`). The launch is host-timed: the model had 144 to 152
+  steps as the hand began, and the PIT's count stood anywhere against the frame. Each is another game: 640K's bug
+  walks while the ball waits, and a late frame owes steps. `--clock COUNT[,STEP]` pauses the game until an image's
+  rise reads the PIT at COUNT and lets the hand begin at STEP. `cga --clock 61440` was the game with the wrong
+  image 8 runs of 8. Not to the count: an image's rise can stand at places 16 counts apart, which 16 is the
+  launch's, and a game with a clock comparison inside them is one of two (4096: 6 of 7).
