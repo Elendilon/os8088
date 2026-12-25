@@ -6,7 +6,8 @@
     python3 tests/flipper/ffmedia.py make [NAME ...]       # cut the files of docs/pr-media/flipper/ out of the takes
     python3 tests/flipper/ffmedia.py all
 
-Not a suite row: it checks nothing. It needs `make`, `make flipperdisk`, `make marty`, node, ffmpeg, Pillow and numpy.
+Not a suite row: it checks nothing. It needs `make`, `make flipperdisk`, `make marty`, node, ffmpeg, Pillow, numpy and
+gifsicle (the attract loops).
 FFMEDIA=dir: where the takes are, for build/ffmedia.
 
 THE PLAYER reads the engine's own words out of the machine after each image's steps, puts them in the model
@@ -525,6 +526,20 @@ def show(table):
         r.tick(hz * 30)
 
 
+def loop(table, leg=None, secs=80):
+    """The attract show over and over, for a loop. leg: (the show's own word for the leg it is on, the leg) - it is
+    written back each time, so that every pass is that leg's: 640K in one look, ESCAPEMENT at one hour. This and no
+    other take writes into the guest"""
+    with Rec("loop-" + table, "vga", table) as r:
+        r.play_from_window(table)
+        r.roll("a")
+        for _ in range(secs * HZ["vga"] // 2):
+            if leg:                               # (the one before: the show goes on to the next as the view comes to rest)
+                r.m.write(r.ebase + r.e[leg[0]], bytes([leg[1] - 1 & 255]))
+            r.more["cam"] = r.w("ffe_cam")
+            r.tick(2)
+
+
 def desk(card):
     """The game opened from the desktop: the disk of the three tables, the window, its options, a table chosen, played"""
     with Rec("desk-" + card, card, "all") as r:
@@ -586,6 +601,9 @@ TAKES = {
     "show-eh": lambda: show("eh"),
     "show-k640": lambda: show("k640"),
     "show-esc": lambda: show("esc"),
+    "loop-eh": lambda: loop("eh"),
+    "loop-k640": lambda: loop("k640", ("ffka_leg", 3)),    # VGA: 256 colours
+    "loop-esc": lambda: loop("esc", ("ffzq_leg", 0)),      # seven o'clock
     "desk-vga": lambda: desk("vga"),
     "desk-cga": lambda: desk("cga"),
     "desk-herc": lambda: desk("herc"),
@@ -687,6 +705,37 @@ def gif(out, take, a, b, fps=20, crop=None, reel="a", size=None):
     say(out + ".gif", b - a)
 
 
+def attract(out, take, size, step, lossy=0, where=OUT):
+    """The show there and back, for ever: cut in the half second the view rests at an end, where the picture one whole pass
+    later is most nearly the same; every `step`th picture, each with its own colours. lossy: gifsicle's, 0 none"""
+    import numpy as np
+    r = Reel(take)
+    raw = subprocess.run(FF[:3] + ["-i", str(W / (r.name + ".mkv")), "-vf", VIEW[r.card], "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                         check=True, stdout=subprocess.PIPE).stdout
+    f = np.frombuffer(raw, np.uint8).reshape(-1, 200, 320, 3)
+    cam = [d["cam"] for d in r.shots][:len(f)]
+    rests, i = [], 0                              # (first, last) picture of each rest
+    while i < len(cam):
+        j = i
+        while j + 1 < len(cam) and cam[j + 1] == cam[i]:
+            j += 1
+        if j - i >= 5 and cam[i] in (min(cam), max(cam)):
+            rests.append((i, j))
+        i = j + 1
+    off = lambda a, b: int((np.abs(f[a].astype(np.int16) - f[b]).sum(-1) > 24).sum())      # noqa: E731
+    n, a, b = min((off(a, b) + off(a - 1, b - 1), a, b) for p, q in zip(rests, rests[2:]) for a in range(p[0], p[1] + 1) for b in range(q[0], q[1] + 1))
+    k = (b - a) // step
+    pick = [a + round(q * (b - a) / k) for q in range(k)]
+    tmp, end = W / (out + ".raw.gif"), where / (out + ".gif")
+    subprocess.run(FF + ["-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "320x200", "-r", "%.5f" % (k * r.fps / (b - a)), "-i", "-", "-filter_complex",
+                         "scale=%d:%d:flags=neighbor,split[x][y];[x]palettegen=reserve_transparent=0:stats_mode=single[p];[y][p]paletteuse=new=1:dither=none" % size,
+                         "-loop", "0", str(tmp)], input=f[pick].tobytes(), check=True)
+    subprocess.run(["gifsicle", "-O3", "--no-warnings"] + (["--lossy=%d" % lossy] if lossy else []) + [str(tmp), "-o", str(end)], check=True)
+    tmp.unlink()
+    print("   the join: %d of 64,000 dots differ" % (n // 2))
+    print("   %-42s %6.2f MB  %.1f s" % (end.name, end.stat().st_size / 1e6, (b - a) / r.fps))
+
+
 def still(out, take, t, reel="a"):
     r = Reel(take, reel)
     n = round(r.at(t) * r.fps)
@@ -744,7 +793,9 @@ FILES = {
     "eh-singularity.gif": lambda n: gif(n, "eh-vga", ("LOCK", 2, -1.0), ("LOCK", 2, 5.4), 15),
     "eh-bumpers.gif": lambda n: gif(n, "modes", ("LANES", 0, -0.7), ("LANES", 0, 4.0)),
     "eh-lights-out.gif": lambda n: gif(n, "modes", ("MODE", 2, 2.2), ("MODE", 2, 6.0), 15),
-    "eh-attract.gif": lambda n: gif(n, "show-eh", 1.5, 12.9, 9, reel="attract", size=(320, 240)),
+    "eh-attract.gif": lambda n: attract(n, "loop-eh", (320, 240), 2),
+    "640k-attract.gif": lambda n: attract(n, "loop-k640", (320, 240), 2),
+    "esc-attract.gif": lambda n: attract(n, "loop-esc", (320, 240), 3),
     "640k-two-video-cards.gif": lambda n: gif(n, "k640-vga", ("=CARD", 0, -0.6), ("=CARD", 1, 2.0)),
     "640k-256-colours.gif": lambda n: gif(n, "k640-vga", ("=CARD", 2, -0.6), ("=CARD", 2, 3.0)),
     "640k-a-disk-read.gif": lambda n: gif(n, "k640-vga", ("DISK.2", 0, -0.9), ("DISK.2", 0, 3.2)),
@@ -793,6 +844,14 @@ FILES = {
 }
 
 
+# (bigger ones, for a place that takes 20MB: by name alone, and left beside the takes)
+BIGGER = {
+    "eh-attract-big.gif": lambda n: attract(n, "loop-eh", (640, 480), 1, 80, W),
+    "640k-attract-big.gif": lambda n: attract(n, "loop-k640", (640, 480), 1, 28, W),
+    "esc-attract-big.gif": lambda n: attract(n, "loop-esc", (640, 480), 2, 0, W),
+}
+
+
 def main():
     if len(sys.argv) < 2 or sys.argv[1] not in ("list", "take", "make", "all"):
         print(__doc__)
@@ -808,7 +867,7 @@ def main():
     if what in ("make", "all"):
         OUT.mkdir(parents=True, exist_ok=True)
         for f in names if what == "make" and names else FILES:
-            FILES[f](f.rsplit(".", 1)[0])
+            {**FILES, **BIGGER}[f](f.rsplit(".", 1)[0])
     return 0
 
 

@@ -353,12 +353,12 @@ snd_detach:
     jb .off
     cmp ch, OPL_NCH
     jne .two
-    mov ax, 0x0500              ; 105h <- 0: OPL2 mode, as a cold chip is
-    call opl_wr1
+    call opl_new0               ; 105h <- 0: OPL2 mode, as a cold chip is
 .two:
     call opl_tmrst              ; mask both timers, reset the flags: the
-    mov ax, 0xBD00              ; state a cold AdLib is in
-    call opl_wr
+                                ; state a cold AdLib is in (BDh is 0 already:
+                                ; opl_init zeroed it and opl_regok lets no
+                                ; claimer write it)
     call opl_state_init         ; forget every claim: a reload starts clean
 .done:
     mov byte [drv_up], 0
@@ -467,6 +467,10 @@ opl_defpatch:
 ; opl_wr1 - the same, into an OPL3's SECOND bank (38Ah/38Bh, SPEC.md 34.12).
 ; On an OPL2 nothing answers there, or the decode aliases it onto 388h - which
 ; is exactly what opl_probe's OPL3 test reads
+; opl_new0 - 105h <- 0: an OPL3 back in OPL2 mode (four callers). AX is the
+; write's; the flags are kept, as opl_wr keeps them. FALLS INTO opl_wr1
+opl_new0:
+    mov ax, 0x0500
 opl_wr1:
     push dx
     mov dx, 0x38A
@@ -517,7 +521,8 @@ opl_wrp:
 ; at the end: the probe writes registers before anything is known, and what
 ; it takes then is what ships here - 6 and 35, AdLib's own counts, right on
 ; every machine. opl_dly, inside the attach, stores this machine's pair; an
-; image is attached once (snd_attach), so nothing has to put these back.
+; image is attached once (snd_attach), so nothing has to put these back - and
+; a 286 or later with an OPL2 is never stored at all: it is what ships.
 opl_nd:     db OPL_ND_AT        ; reads after the data write
 opl_na:     dw OPL_NA_AT        ; ...and after the address write (a WORD: the
                                 ; load is CX's, and its high byte stays 0).
@@ -1007,8 +1012,7 @@ opl_xrelease:
     mov byte [opl_xown], 0xFF
     cmp byte [opl_xmode], SND_OPL3
     jne .pat
-    mov ax, 0x0500              ; 105h <- 0: OPL2 mode
-    call opl_wr1
+    call opl_new0               ; 105h <- 0: OPL2 mode
     mov ax, 0xC800
     call opl_wr
 .pat:
@@ -1510,8 +1514,11 @@ snd_attach:
     mov byte [drv_up], 1
     cmp byte [sbl_verhi], 4     ; a DSP 4 (an SB16 or a true compatible)
     jb .sbo                     ;   carries an OPL3-class chip: its short
-    mov al, SND_OPL3            ;   write delays (SPEC.md 34.12.1), whatever
-    call opl_dly                ;   opl_kind_probe made of the second bank
+                                ;   write delays (SPEC.md 34.12.1), whatever
+                                ;   opl_kind_probe made of the second bank.
+                                ;   The bus-bound pair on any CPU: no XT has
+                                ;   that card, and 2 and 4 are right on one
+    mov word [opl_nd], (OPL3_NA_AT << 8) | OPL3_ND_AT
 .sbo:
     call mix_probe              ; save/test/restore; no mixer reset (34.15)
     call snd_sb_pub             ; the stream verb, the tick, the caps and the
@@ -1557,7 +1564,9 @@ snd_attach:
                                 ; DSP tier attach?", since nothing else can
                                 ; put that string on the page.
 .nosb:
-    call mpu_probe              ; THE THIRD REASON TO ATTACH (SPEC.md 34.13):
+    push si
+    call mpu_find               ; (an ALS100+'s switched on: 34.13.4)
+    pop si                      ; THE THIRD REASON TO ATTACH (SPEC.md 34.13):
     mov ax, snd_s_mpu           ; an MPU-401 alone is worth loading for - a
     call snd_upnm               ; module on the connector is a whole synth
                                 ; the package reaches through DSV_PKGCALL
@@ -1632,20 +1641,14 @@ opl_probe:
     push bx
     push cx
     push dx
+    push bp
     call opl_state_init         ; before any write: a reload starts clean
     call opl_tmrst              ; mask both timers, reset the IRQ flags
     mov dx, 0x388
     in al, dx
     mov bl, al                  ; s1: the flags must read clear
-    mov ax, 0x02FF              ; timer 1 count FFh (overflows in 80us)
-    call opl_wr
-    mov ax, 0x0421              ; start timer 1, timer 2 masked
-    call opl_wr
-    mov cx, 200                 ; >= 80us of counted status reads on any
-.wait:                          ; bus (an ISA `in` is ~1-6us; QEMU: instant)
-    in al, dx
-    loop .wait
-    in al, dx
+    mov bp, opl_wr              ; timer 1 through bank 0, and >= 80us
+    call opl_t1run
     mov bh, al                  ; s2: overflow + timer-1 flags must be set
     call opl_tmrst              ; clean up: mask + reset, leaving the flags
     and bl, 0xE0                ; clear for the next reader
@@ -1661,10 +1664,28 @@ opl_probe:
                                 ; verb a freshly loaded image gets (the
                                 ; [drv_up] note in snd_attach) and only
                                 ; opl_kind_probe, past both tests, writes it
+    pop bp
     pop dx
     pop cx
     pop bx
     pop ax
+    ret
+
+; opl_t1run - run timer 1 and read the status: count FFh (it overflows in
+; 80us), start it with timer 2 masked, then >= 80us of counted status reads on
+; any bus (an ISA `in` is ~1-6us; QEMU: instant). The presence test's and the
+; kind test's, which differ only in the bank they write through.
+; in:  BP = opl_wr or opl_wr1, DX = 388h; out: AL = the status; clobbers AH, CX
+opl_t1run:
+    mov ax, 0x02FF
+    call bp
+    mov ax, 0x0421
+    call bp
+    mov cx, 200
+.wait:
+    in al, dx
+    loop .wait
+    in al, dx
     ret
 
 
@@ -1673,11 +1694,12 @@ opl_probe:
 ; in:  a chip that has just passed the timer dance, its flags reset;
 ;      DX = 388h
 ; out: [opl_kind] = SND_OPL2 / SND_OPL3, and the write's two counts for it on
-;      this CPU (it ENDS IN opl_dly); clobbers AX, BX, CX, DX - which
+;      this CPU (it ENDS IN opl_dly); clobbers AX, BX, CX, DX, BP - which
 ;      opl_probe, the one caller, banks (driver size pass 1)
 ;
 ; TWO TESTS, and an OPL3 must pass both. The first is the one every period
-; driver used: an OPL2 reads 1s in status bits 1-2 and an OPL3 0s. It is not
+; driver used: an OPL2 reads 1s in BOTH status bits 1-2 (one alone is no
+; OPL2's answer, and Linux takes it for an OPL3 too). It is not
 ; enough here, because an EMULATED OPL2 may read 0s there too (one that
 ; returns only the flag bits), and a player that then believed in a second
 ; bank would send half its voices nowhere. So the second asks the bank
@@ -1685,78 +1707,78 @@ opl_probe:
 ; unused, and the 4-op select, which is zeroed again below - and the timer
 ; never runs; on an OPL2 whose decode ALIASES 38Ah onto 388h it is 02h/04h,
 ; and it does.
+;
+; NEW (105h) IS SET FIRST. Out of NEW mode a YMF262 masks the bank bit of
+; every register but 105h, so there 38Ah IS bank 0, the timer ran and every
+; genuine OPL3 was called an OPL2 (an ALS100+, 86Box's SB16). An aliasing
+; OPL2 has no register 05h and ignores the write.
 ; -----------------------------------------------------------------------------
 opl_kind_probe:
-    mov byte [opl_kind], SND_OPL2
+    mov bh, SND_OPL2            ; BH = the kind, to the end
     in al, dx                   ; (DX = 388h, opl_probe's: every call between
                                 ; keeps it)
-    test al, 0x06
-    jnz .out                    ; 1s in bits 1-2: an OPL2
-    mov ax, 0x02FF              ; timer 1 through the SECOND bank's ports
+    and al, 0x06
+    cmp al, 0x06
+    je .out                     ; 1s in bits 1-2: an OPL2
+    mov ax, 0x0501              ; NEW, or the second bank is the first
     call opl_wr1
-    mov ax, 0x0421
-    call opl_wr1
-    mov cx, 200                 ; the same >= 80us the presence test waits
-.wait:
-    in al, dx
-    loop .wait
-    in al, dx
+    mov bp, opl_wr1             ; timer 1 through the SECOND bank's ports,
+    call opl_t1run              ; and the same >= 80us the presence test waits
     mov bl, al
     mov ax, 0x0400              ; 104h <- 0 (or 04h on an alias: unmasked
     call opl_wr1                ; and stopped, then masked and reset below)
     mov ax, 0x0200
     call opl_wr1
+    call opl_new0               ; OPL2 mode again, until a claim asks
     call opl_tmrst
     and bl, 0xE0
     jnz .out                    ; the timer RAN: 38Ah is 388h, an OPL2
-    mov byte [opl_kind], SND_OPL3
+    inc bh                      ; SND_OPL3
+%if SND_OPL3 != SND_OPL2 + 1
+  %error "opl_kind_probe makes an OPL3 of an OPL2 by one inc"
+%endif
 .out:
-    mov al, [opl_kind]          ; ...and its write delays, by what it is
+    mov [opl_kind], bh          ; ...and its write delays, by what it is
                                 ; FALLS THROUGH
 
 ; -----------------------------------------------------------------------------
 ; opl_dly - a register write's two counts for THIS machine (SPEC.md 34.12.1)
-; in:  AL = SND_OPL3 an OPL3-class chip's, anything else an OPL2's
-; out: [opl_na], [opl_nd]; clobbers AX (flags)
+; in:  BH = SND_OPL2 / SND_OPL3 (opl_kind_probe's, which falls in: the one way
+;      here)
+; out: [opl_na], [opl_nd] - or the image's own, on a 186 or later with an
+;      OPL2; clobbers AX, CL
 ;
 ; BY CHIP AND BY CPU FAMILY, NEVER BY A MEASUREMENT: a count timed at attach
 ; is wrong the moment a turbo switch is thrown, and no switch changes which
-; family the processor is. Tier 0 is three families and they are told apart
-; here: the kernel's CPU_F_NEC is a V20 or V30, and an 80186/80188 - which
-; reads as tier 0 too, and whose clock goes to 25 MHz - masks a shift count
-; to five bits where an 8088 shifts all 33 times. A 186 keeps the long
-; counts, as a 286 and everything after it does.
+; family the processor is. ONE TEST draws the line the counts need: an 8088,
+; 8086, V20 or V30 shifts AL all 33 times and leaves 0; an 80186 and every
+; processor since masks the count to five bits and shifts once. So everything
+; from the 186 up takes the bus-bound counts, with no tier asked - a 186 reads
+; as tier 0 and its clock goes to 25 MHz - and the kernel's CPU_F_NEC tells a
+; V20 or V30 from an 8088 or 8086.
 ; -----------------------------------------------------------------------------
 opl_dly:
-    push cx
-    mov ch, al                  ; the chip, across the far call
-    call OSAPI_CPU_INFO         ; AL = the tier, AH = the feature bits
-    or al, al
-    jnz .at                     ; a 286 or later: the bus bounds a read
-%if CPU_8086 != 0
-  %error "opl_dly tests the tier for zero"
-%endif
+    call OSAPI_CPU_INFO         ; AH = the feature bits
+    mov al, 1
+    mov cl, 33
+    shl al, cl
+    jnz .at                     ; a 186 or later: the bus bounds a read
     test ah, CPU_F_NEC
     mov ax, (OPL_NA_NEC << 8) | OPL_ND_NEC
     jnz .xt                     ; a V20 or V30
-    mov al, 1
-    mov cl, 33
-    shl al, cl                  ; 0 on an 8088 or 8086; 2 (a shift by one)
-    jnz .at                     ;   on an 80186 or 80188
     mov ax, (OPL_NA_86 << 8) | OPL_ND_86
 .xt:
-    cmp ch, SND_OPL3
+    cmp bh, SND_OPL3
     jne .put
     mov ax, (OPL3_N_XT << 8) | OPL3_N_XT
     jmp short .put
 .at:
-    mov ax, (OPL_NA_AT << 8) | OPL_ND_AT
-    cmp ch, SND_OPL3
-    jne .put
+    cmp bh, SND_OPL3
+    jne .out                    ; 6 and 35: what the image ships
     mov ax, (OPL3_NA_AT << 8) | OPL3_ND_AT
 .put:
     mov [opl_nd], ax            ; AL = the data's count, AH = the address's
-    pop cx                      ;   ([opl_na]'s high byte is 0 and stays so)
+.out:                           ;   ([opl_na]'s high byte is 0 and stays so)
     ret
 
 ; -----------------------------------------------------------------------------
@@ -1780,24 +1802,24 @@ opl_init:
     call opl_wr
     cmp byte [opl_kind], SND_OPL3
     jne .one
-    mov ax, 0x2000              ; an OPL3's SECOND bank too: a warm restart
-.zero1:                         ; inherits whatever the last program left
-                                ; there, and a player's claim reads it as
+    mov ax, 0x0501              ; an OPL3's SECOND bank too - in NEW mode,
+    call opl_wr1                ; or these land in bank 0: a warm restart
+    mov ax, 0x2000              ; inherits whatever the last program left
+.zero1:                         ; there, and a player's claim reads it as
     call opl_wr1                ; silence until it writes it (SPEC.md 34.12)
     inc ah
     cmp ah, 0xF6
     jb .zero1
     mov ax, 0x0400              ; 104h <- 0: 2-op
     call opl_wr1
-    mov ax, 0x0500              ; 105h <- 0: OPL2 mode until a claim asks
-    call opl_wr1
+    call opl_new0               ; 105h <- 0: OPL2 mode until a claim asks
 .one:
     mov ch, 9                   ; the default voice on all nine channels
     jmp opl_defpat              ; (its RET is ours)
 
     SBL_ONCE                    ; sb.inc: the reset scan and the IRQ
                                 ; discovery, through sbl_find (SPEC.md 34.5)
-    MPU_ONCE                    ; mpu.inc: mpu_probe and its three helpers
+    MPU_ONCE                    ; mpu.inc: mpu_find, mpu_probe, helpers
     OS88_PIN                    ; ...and os88_pin, whose one caller is
                                 ; mpu_probe (SPEC.md 51.9.2)
     CVX_ONCE                    ; covox.inc: cvx_probe, falling into snd_upnm
