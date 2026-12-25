@@ -557,7 +557,7 @@ def main():
             print("    retraces missed %d in %d frames" % (s1["miss"] - s0["miss"], s1["frames"] - s0["frames"]))
             dump[rate] = im
             shots[rate], p.shots = p.shots, []
-        m.key("Escape"); m.advance(frames=30)
+        m.key("Escape"); m.advance(frames=30)   # host: guest frames, counted (the game leaves; nothing is read after)
     if a.glass:
         Path(a.glass).write_bytes(pickle.dumps(dict(shots=shots, disp=p.disp, boxes=p.boxes)))
     if a.json:
