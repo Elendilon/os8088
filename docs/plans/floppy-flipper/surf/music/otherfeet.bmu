@@ -1,0 +1,91 @@
+; "Other People's Feet" - the heist. D minor on tiptoe, 126 BPM, the 16ths leaning a little (7 and 6
+; sub-ticks): a bar is 104 (1.9 s). A bass that walks, a clarinet that waits, and freezes when somebody looks.
+; An original tune. Intro 2 (the bass alone); A 8, A' 8; B 8 (F major: nothing to see here); A' 8
+song otherfeet "Other People's Feet"
+groove 7 6
+unit 16
+rows 16
+measure 16
+spkbass
+dissonant
+scale d e f g a b- c+ c g+ f+ b
+sea 4
+voice lead reed
+voice bass sbass
+voice chord stab
+voice drum kick
+lead A1 = o4 q5 v14 r4 d8 r8 f8 e8 d8 r8 |
+lead A2 = o4 q5 v14 r8 a8 g+8 a8 r4 f8 r8 |
+lead A3 = o4 q5 v14 r4 g8 r8 b-8 a8 g8 r8 |
+lead A4 = o5 q5 v14 r8 d8 c+8 d8 r4 <b-8 r8 |
+lead A5 = o5 q4 v14 r8 f8 e8 f8 d8 f8 a4 |
+lead A6 = o5 q4 v14 l8 b- r a r g+ r g r |
+lead A7 = o5 q4 v14 e8 g8 r8 e8 c+8 e8 r8 <a8 |
+lead A8 = o5 q4 v15 d8 r8 r4 r8 l16 a a >d8 r8 |
+lead A9 = o5 q4 v15 d8 r8 r4 r2 |
+lead B1 = @organ o5 q3 v13 c4 f8 a8 >c4 <a4 |
+lead B2 = @organ o5 q3 v13 b-8 g8 e8 g8 >c4 <b-4 |
+lead B3 = @organ o5 q3 v13 a8 >c8 <a8 f8 c4 f4 |
+lead B4 = @organ o5 q3 v13 e4 g4 <a4 >c+4 |
+lead B5 = @organ o5 q3 v13 d4 f8 a8 >d4 <a4 |
+lead B6 = @organ o5 q3 v13 b-8 a8 g8 b-8 >d4 <b-4 |
+lead B7 = o5 q4 v14 g+8 r8 b8 r8 e8 r8 g+8 r8 |
+lead B8 = o5 q4 v14 a8 r8 g8 r8 e8 r8 c+8 r8 |
+bass W1 = o2 q6 v13 l8 d r f r a r g+ g |
+bass W2 = o2 q6 v13 l8 d r f r a >c+ d <a |
+bass W3 = o2 q6 v13 l8 g r b- r >d r c+ c |
+bass W4 = o2 q6 v13 l8 g r b- r >d <b- a g+ |
+bass W5 = o2 q6 v13 l8 b- r >d r f r e d |
+bass W6 = o2 q6 v13 l8 g+ r b r >d r <b g+ |
+bass W7 = o2 q6 v13 l8 a r >c+ r e r <a g |
+bass W8 = o2 q6 v14 d8 r8 r4 r4 a8 r8 |
+bass F1 = o2 q5 v13 l8 f r >c r <f r >c r |
+bass C1 = o2 q5 v13 l8 c r g r c r g r |
+bass E1 = o2 q5 v13 l8 e r b r e r g+ r |
+chord cN = o4 q6 v10 r4 [f a >d]8 r8 r4 [f a >d]8 r8 |
+chord cG = o4 q6 v10 r4 [g b- >d]8 r8 r4 [g b- >d]8 r8 |
+chord cB = o4 q6 v10 r4 [f b- >d]8 r8 r4 [f b- >d]8 r8 |
+chord cA = o4 q6 v10 r4 [e g >c+]8 r8 r4 [e g >c+]8 r8 |
+chord cF = o4 q5 v11 r8 [f a >c]8 r8 [f a >c]8 r8 [f a >c]8 r8 [f a >c]8 |
+chord cC = o4 q5 v11 r8 [e g b-]8 r8 [e g b-]8 r8 [e g b-]8 r8 [e g b-]8 |
+chord cE = o4 q9 v10 r4 [d g+ b]8 r8 r4 [d g+ b]8 r8 |
+chord cX = o4 q3 v13 [f a >d]8 r8 r4 r2 |
+drum D0 = v7 q4 h8 r8 v12 s8 r8 v7 h8 r8 v12 s8 v6 h8 |
+drum D1 = v11 K8 v7 q4 h8 v12 s8 v6 h8 v11 q0 K8 v7 q4 h8 v12 s8 v6 h8 |
+drum D2 = v14 k8 r8 r4 r4 v12 q2 l16 S S s s |
+drum D3 = v13 k8 v8 q4 h8 v13 s8 v8 h8 v13 q0 k8 K8 v13 q4 s8 v8 h8 |
+order - W1 cN D0
+order - W2 cN D0
+loop 2
+order A1 W1 cN D1
+order A2 W2 cN D1
+order A3 W3 cG D1
+order A4 W4 cG D1
+order A5 W1 cN D1
+order A6 W5 cB D1
+order A7 W7 cA D1
+order A8 W8 cX D2
+order A1 W1 cN D1
+order A2 W2 cN D1
+order A3 W3 cG D1
+order A4 W4 cG D1
+order A5 W1 cN D1
+order A6 W5 cB D1
+order A7 W7 cA D1
+order A9 W8 cX D2
+order B1 F1 cF D3
+order B2 C1 cC D3
+order B3 F1 cF D3
+order B4 W7 cA D3
+order B5 W1 cN D3
+order B6 W3 cG D3
+order B7 E1 cE D1
+order B8 W7 cA D2
+order A1 W1 cN D1
+order A2 W2 cN D1
+order A3 W3 cG D1
+order A4 W4 cG D1
+order A5 W1 cN D1
+order A6 W5 cB D1
+order A7 W7 cA D1
+order A9 W8 cX D2
