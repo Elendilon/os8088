@@ -15,6 +15,7 @@ now and then. 60,000 steps at 140 a second (VGA), 20,000 at 120 (CGA) and at
     python3 tests/flipper/ffk2.py [vga|cga|herc ...] [--steps N]
     python3 tests/flipper/ffk2.py cga --cost     # what a step costs, by ffe2's own way
     python3 tests/flipper/ffk2.py vga --played   # the glass against the picture, with real keys
+    python3 tests/flipper/ffk2.py cga --played 1200 --hand 8 --clock 61440  # ...one game of the hand's, asked for
 
 FF_NOBUILD=1: the test tree (build/fftest) is there already. FF_TESTDIR: another
 one. Every run boots its own machine and ends it (the boot cache would leave
@@ -86,8 +87,10 @@ class Game(ffe1.Game):
 
     TABLE = "ffk640"
 
-    def start(self):
-        """ffe1's; the shipped engine opens in attract (ffe17.py's), so out of it."""
+    def start(self, stay=False):
+        """ffe1's; the shipped engine opens in attract (ffe17.py's), so out of it.
+        stay: the guest is left stopped at the end of the image the game began
+        in, the stop still set (clock())."""
         t, m = super().start(), self.m
         if m.read(self.eat("ffe_attr"), 1)[0]:
             m.pause()
@@ -102,8 +105,9 @@ class Game(ffe1.Game):
             else:
                 raise AssertionError("Enter began no game")
             m.key("Enter", down=False, up=True)
-            m.bp_exec()
-            m.run()
+            if not stay:
+                m.bp_exec()
+                m.run()
         return t
 
     def state(self):
@@ -697,13 +701,81 @@ class Hand:
         self.down = want
 
 
-def played(card, images, shots=True, seed=0):
+def clock(g, at, t0):
+    """THE HAND'S GAME IS ONE OF SEVERAL BY WHERE THE BOOT LEFT THE CLOCK: the
+    step the hand begins at (640K's bug walks while the ball waits) and where
+    the PIT's count stands against the frame (which images are late, which
+    step an image puts off, what the wheel has time for). The launch is
+    host-timed, so a row meets a game one run in several: the wrong image of
+    FLIPPER-SPEC 118.15 came one run in eight. Here both are asked for. From
+    the image the game begins in the keys are an image's: the rate's key over
+    four images, the game PAUSED (no step is taken) until an image's rise
+    reads the PIT at `at`, and then on until the model has `t0` steps.
+
+    The count at a rise goes down by two refreshes an image, and a sample is
+    late by what the wait's read took - 690 counts where the tick's own
+    interrupt is in it - so the place is the middle one of the last 33
+    samples, each brought on by the images since.
+
+    NOT TO THE COUNT. Two refreshes are 39,824 counts and the PIT's turn is
+    65,536: the places an image's rise can have are 16 counts apart, and
+    which 16 the launch decided. The count is held to 8 either way. A game
+    in which some image's choice - a step put off, a frame late - hangs on a
+    clock comparison inside those 16 is one of two: `cga --clock 61440`
+    (step 144) was the game with the wrong image in 8 runs of 8 on the tree
+    before the mend, 4096 in 6 of 7, 8192 in 2 of 8."""
+    m = g.m
+    word = lambda n: g.word(g.eat(n))      # noqa: E731
+    assert m.stopped() and not m.read(g.eat("ffe_attr"), 1)[0], "clock() goes on from Game.start(stay=True)"
+
+    def image(n=1):
+        for _ in range(n):
+            m.run()
+            assert m.wait_stop(60) == "breakpoint", "the frame never ended"
+
+    m.key("Digit1", down=True, up=False)          # (from the image the game began in, the keys are an image's:
+    image(4)                                      # the song stands with the game, and what it costs an image
+    m.key("Digit1", down=False, up=True)          # is where it stood)
+    image(2)
+    assert not m.read(g.eat("ffe_set"), 1)[0] & T.A["FFS_RATE2"], "Digit1 left the ball at every refresh"
+    m.key("KeyP", down=True, up=False)
+    image(2)
+    m.key("KeyP", down=False, up=True)
+    image(2)
+    still = word("ffs_t")
+    image(2)
+    assert word("ffs_t") == still and m.read(g.eat("ffe_set"), 1)[0] & T.A["FFS_STILL"], "P paused nothing"
+    assert still < t0, "the game was paused at step %d: the hand cannot begin at %d" % (still, t0)
+    v = []
+    while True:
+        image()
+        v.append(word("ffe_vpit"))
+        if len(v) >= 33:
+            w = v[-33:]
+            d = sorted((w[j + 1] - w[j]) % 65536 for j in range(32))[16]
+            e = sorted((x + (32 - j) * d - w[32] + 32768) % 65536 - 32768 for j, x in enumerate(w))[16]
+            off = (w[32] + e - at + 32768) % 65536 - 32768
+            if -8 < off <= 8:
+                break
+        assert len(v) < 12000, "no image's rise read the PIT at %d" % at
+    m.key("KeyP", down=True, up=False)
+    image(2)
+    m.key("KeyP", down=False, up=True)
+    while word("ffs_t") < t0:
+        image()
+    print("     the clock: paused at step %d, %d images waited for the PIT at %d (%+d of it by the count; the rise's "
+          "sample %d); the hand begins at step %d" % (still, len(v), at, off, v[-1], word("ffs_t")))
+    m.bp_exec()
+
+
+def played(card, images, shots=True, seed=0, at=None):
     """THE GLASS AGAINST THE PICTURE WITH THE GAME PLAYED BY REAL KEYS: each
     finished frame compared with what the guest's state says is on it - the
     plate under the view, the four flippers in the poses it reports, the
     chips that are gone, the ball at its place or none (ffe1.Picture) - at
     half refresh, and at every refresh. The Shifts are held 8 images in 20 (seed:
-    kchecks.py's player holds them, one rate only, and what it built is told);
+    kchecks.py's player holds them, one rate only, and what it built is told;
+    at: (the PIT's count, the step) the hand begins at - clock());
     pictures go to build/flipper/k640-*.png."""
     import random
     ok = True
@@ -711,12 +783,15 @@ def played(card, images, shots=True, seed=0):
         g = Game(ui, card)
         g.shot("k640-%s-window.png" % card)
         print("==== %s: load, Enter to the first frame: %.1f s (%.1f in reads, %.1f unpacking, %d reads)"
-              % ((card,) + g.start()))
+              % ((card,) + g.start(stay=bool(at))))
+        if at:
+            clock(g, *at)
         m, pic = g.m, Picture(card)
         drops = lambda: struct.unpack("<I", m.read(g.eat("ffs_drops"), 4))[0]      # noqa: E731
         names = {v: k for k, v in dict(PLAY=0, WAIT=1, CARRY=2, DRAINED=3, OVER=4, BUS=5, DRIVE=6, FREEZE=7).items()}
         for rate, key, on in (("half refresh", "Digit1", False), ("every refresh", "Digit2", True)):
-            g.setting(key, T.A["FFS_RATE2"], on)
+            if not at or on:
+                g.setting(key, T.A["FFS_RATE2"], on)
             rnd = random.Random(5)
             m.bp_exec(g.eat("..@ffe_t_end"))
             s0 = g.state()
@@ -1585,6 +1660,9 @@ if __name__ == "__main__":
     ap.add_argument("--played", type=int, nargs="?", const=600, default=0, metavar="IMAGES",
                     help="the shipped engine (build/), played: each frame against the picture")
     ap.add_argument("--hand", type=int, default=0, metavar="SEED", help="--played by kchecks.py's player")
+    ap.add_argument("--clock", metavar="COUNT[,STEP]",
+                    help="--played: the game the hand plays, asked for - the PIT's count at the rise of the image "
+                         "the game goes on from a pause in, and the model's step the hand begins at (144)")
     ap.add_argument("--frames", action="store_true", help="the frame, part by part, by ffe2's own way")
     ap.add_argument("--chips", action="store_true", help="the shipped engine: the bank knocked out and stood up again")
     ap.add_argument("--captive", action="store_true", help="the shipped engine: the captive ball's flight")
@@ -1601,7 +1679,9 @@ if __name__ == "__main__":
             subprocess.run(["make", "build/640k-360.img"], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
         TEST = ROOT / "build"
         ffe1.OUT.mkdir(parents=True, exist_ok=True)
-        sys.exit(0 if all([drive(c) if a.door else captive(c) if a.captive else looks(c) if a.looks else staged(c) if a.chips else played(c, a.played, seed=a.hand) for c in a.cards]) else 1)
+        at = [int(x) for x in a.clock.split(",")] if a.clock else None
+        at = at and (at[0], at[1] if len(at) > 1 else 144)
+        sys.exit(0 if all([drive(c) if a.door else captive(c) if a.captive else looks(c) if a.looks else staged(c) if a.chips else played(c, a.played, seed=a.hand, at=at) for c in a.cards]) else 1)
     build()
     if a.halves_every:
         ffe1.OUT.mkdir(parents=True, exist_ok=True)

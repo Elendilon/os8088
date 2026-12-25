@@ -264,10 +264,12 @@ class Watch:
                         d[a - top:b - top, fx:fx + bw] = False
                         break
                 else:
-                    # A LAMP ON THE VIEW'S EDGE ROWS may show one pose on the rows
+                    # A LAMP ON THE VIEW'S EDGE ROWS showed one pose on the rows
                     # the next view keeps and the other on the row it loses: the
-                    # wheel commits to the NEXT image's view a refresh before
-                    # that view is shown (FLIPPER-SPEC 64.6). Counted, not failed
+                    # wheel committed to the NEXT image's view a refresh before
+                    # that view is shown (FLIPPER-SPEC 64.6). Counted and not
+                    # failed until the commit was made the glass's too
+                    # (118.15); counted still, to say what it is, and failed
                     edge = 2 * self.pic.d["rowl"]
                     if a - top - cut < edge or top + h - cut - b < edge:
                         rows = [[bool((got[r] == box[a - fy + r, :got.shape[1]]).all()) for box in boxes]
@@ -287,6 +289,8 @@ class Watch:
             if best is None or n < best[0]:
                 best = (n, shows, len(tornhere))
         self.torn += best[2]
+        if best[2]:
+            self.fail(i, "%d lamp(s) on the view's edge rows in two poses by row (FLIPPER-SPEC 118.15)" % best[2])
         if best[0]:
             self.fail(i, "the glass is not the table at the view's line with each lamp in one of its poses: "
                          "%d pixels" % best[0])
