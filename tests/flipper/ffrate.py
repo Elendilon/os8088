@@ -4,7 +4,7 @@
 
     python3 tests/flipper/ffrate.py MACHINE [--table eh|k640] [--replay N] [--no-fine] [--flips N]
                                     [--rates half,every] [--plain] [--runs N] [--json FILE]
-                                    [--turbo] [--anatomy | --clock]
+                                    [--turbo] [--anatomy | --clock] [--as X]
     MACHINE   marty-CARD                    MartyPC, 4.77 MHz (cga, herc, vga; +sb a Sound Blaster)
               CPU-MHZ-CARD[+sb]             86Box: 8088, v20, 8086, v30, 286, 386sx at 4.77, 7.16, 8 ...
                                             cga, herc, ega, or an 86Box name of a VGA (oti037c, oti067, et4000ax;
@@ -12,6 +12,9 @@
     --turbo   MartyPC's own --turbo: an XT's crystal undivided, 14.3 MHz. No image is late there
     --anatomy MartyPC: an image's clocks part by part (the engine's labels, logged)
     --clock   any machine: the engine's own clock at two places of every image, in PIT counts
+    --as X    the frame decides as a machine X times slower would (the test engine's [ffe_tscl]): with
+              --turbo --anatomy, 2 is an 8088 at 7.16 MHz with no waits, 2.1 with the OTI's; then the lines
+              "reckoned" are of the frames THAT machine would have made one image (FLIPPER-SPEC 118.12)
     --runs N  each machine and table N times, a boot each; then the range of the N
     --json F  every figure printed, and each frame's period, as JSON in F
 
@@ -178,7 +181,7 @@ class Bench:
         import ffstage
         self.A = ffe1.T.A
         self.table, self.card, self.mach = table, card, mach
-        self.look, self.images, self.fields, self.marks = None, [], 1, {}
+        self.look, self.images, self.fields, self.marks, self.ones = None, [], 1, {}, []
         if table == "esc":
             import ffs2
             G = ffs2.Game
@@ -277,16 +280,21 @@ class Bench:
         assert m.read(at, 1)[0] == 0xE8, "..@ffe_t_mid is not a call any more"
         w = lambda k: g.word(g.eat(k))                  # noqa: E731
         byte = lambda k: m.read(g.eat(k), 1)[0]         # noqa: E731
-        m.bp_exec(at + 3)
+        over = g.eat("..@ffe_t_treplay")                # (the script's last frame is over: a frame that is ONE image
+        m.bp_exec(at + 3, over)                         # - 118.12 - has no second, so the count is not known before)
         last = None
         for i in range(n):
             m.run()
             assert m.wait_stop(120) == "breakpoint", "image %d of %d never came" % (i, n)
+            r = m.regs()
+            if r["cs"] * 16 + r["ip"] == over:
+                break
             rise = (w("ffe_psubs") << 16) - w("ffe_ppit")            # (the count runs down)
             if out:
                 out[-1]["period"] = (rise - last) & 0xFFFFFFFF
             last = rise
-            out.append(dict(tag=tag, i=i, frame=i // self.fields, field=byte("ffe_field"), mid=m.regs()["ax"], sat=w("ffe_sat"),
+            out.append(dict(tag=tag, i=i, frame=w("ffe_ti"), field=byte("ffe_field"), mid=r["ax"], sat=w("ffe_sat"),
+                            one=bool(byte("ffe_set") & self.A.get("FFS_ONE", 0)),
                             steps=byte("ffe_sn"), strike=w("ffe_nk") // 2, long=byte("ffe_long"), owe=byte("ffe_owe"),
                             hot=byte("ffe_hot"), need=[w("ffe_need"), g.word(g.eat("ffe_need") + 2)]))
         m.bp_exec()
@@ -331,6 +339,7 @@ class Bench:
         n = self.tcam
         log = m.read(g.eat("ffe_tlog"), n * len(keys))
         out = [struct.unpack_from("<H", log, n * i + 8)[0] for i in range(len(keys))]
+        self.ones += [bool(log[n * i + 6] & 4) for i in range(len(keys))]      # (ffe_tlogcam's flags: 4, a frame of one image)
         return [(v if v > 1.9 * self.ref else v + 65536) / self.ref for v in out]
 
     def flips(self, rec, every, fine):
@@ -346,9 +355,11 @@ class Bench:
             self.still(True)                            # (the view comes, the ball kept where it lies)
             self.frames([0] * 40)
             self.still(False)
+            self.ones = []
             p = self.frames([0] * 2 + [key] * FRAMES + [0] * 2, tag="flip %d at %.2f" % (i, u))
             vy = struct.unpack("<h", self.m.read(self.g.eat("ffs_vy"), 2))[0]
             out.setdefault(i, []).append(p[2:2 + FRAMES] + [u, vy])
+            self.one_by = [a + b for a, b in zip(getattr(self, "one_by", [0] * FRAMES), self.ones[2:2 + FRAMES])]
         return out
 
 
@@ -364,11 +375,12 @@ def late(p):
 MAIN = {"flip": "after the sync", "end": "the frame's end", "out": "the spine", "frame": "keys", "step": "the steps",
         "cam": "camera", "pose": "poses", "rows": "rows", "disp": "displays", "comp": "compose", "mid": "wheel",
         "mrise": "wheel", "dlate": "displays late", "dlate1": "ahead", "wait": "wait"}
-PARTS = ["after the sync", "(ball write)", "(palette)", "(rows after)", "the frame's end", "the spine", "(sound)", "keys",
-         "the steps", "(the model)", "camera", "poses", "rows", "displays", "compose", "(the module's)", "wheel",
+PARTS = ["after the sync", "(ball write)", "(palette)", "(rows after)", "the frame's end", "(sound sent)", "the spine", "(sound)", "keys",
+         "the steps", "(the model)", "camera", "poses", "rows", "displays", "(by its budget)", "compose", "(the module's)", "wheel",
          "(commits)", "(poses)", "displays late", "(loose things)", "ahead", "WORK", "wait 1", "wait", "PERIOD"]
 PAIRS = {"phys": "(the model)", "v_comp": "(the module's)", "v_boxw": "(ball write)", "v_pal": "(palette)",
-         "v_pend": "(rows after)", "snd": "(sound)", "v_commit": "(commits)", "v_pose": "(poses)", "loose": "(loose things)"}
+         "v_pend": "(rows after)", "snd": "(sound)", "v_commit": "(commits)", "v_pose": "(poses)", "loose": "(loose things)",
+         "dsp": "(by its budget)", "sndb": "(sound sent)"}
 
 
 def marks_of(g):
@@ -379,6 +391,12 @@ def marks_of(g):
     out = {a: k for a, k in names.items() if k in keep}
     if "..@ffp_t_fhit" in g.e:
         out[g.eat("..@ffp_t_fhit")] = "fhit"
+    for k in ("dsp0", "dsp1"):                          # (the display's turn from its look at the clock: 118.12)
+        if "..@ffe_q_" + k in g.e:
+            out[g.eat("..@ffe_q_" + k)] = k
+    for k in ("sndb0", "sndb1"):                        # (the sound's output, when the engine calls for it)
+        if "..@ff_t_" + k in g.s:
+            out[g.at("..@ff_t_" + k)] = k
     return out
 
 
@@ -386,8 +404,10 @@ def images_of(hits, tag, fields):
     """[(mark, clocks)] of one script -> a dict an image: clocks a part. The first image
     is not kept: its last present is the hold's, before the trace"""
     out, cur, last, t0, open_ = [], None, None, None, {}
-    n = -1
+    n, fr, fld, top = -1, -1, 0, False
     for k, c in hits:
+        if k == "frame":                                # (the spine's: a frame begins. Its images are those presented
+            top = True                                  # before the next - one, where the frame chose to be one: 118.12)
         if k == "fhit":
             if cur is not None:
                 cur["strike"] += 1
@@ -407,13 +427,20 @@ def images_of(hits, tag, fields):
         last = (k, c)
         if k == "flip":
             n += 1
+            fr, fld, top = (fr + 1, 0, False) if top else (fr, fld + 1, False)
             if cur is not None:
                 p = cur["parts"]
                 p["PERIOD"] = c - t0
                 p["WORK"] = p["PERIOD"] - p.get("wait", 0) - p.get("wait 1", 0)
+                cur["frame"], cur["field"] = fr, fld
                 out.append(cur)
             t0 = c
-            cur = dict(tag=tag, i=n + 1, frame=(n + 1) // fields, field=(n + 1) % fields, strike=0, steps=0, parts={})
+            cur = dict(tag=tag, i=n + 1, frame=0, field=0, strike=0, steps=0, parts={})
+    last_of = {}
+    for im in out:                                      # (how many images its frame had)
+        last_of[im["frame"]] = max(last_of.get(im["frame"], 0), im["field"])
+    for im in out:
+        im["of"] = last_of[im["frame"]] + 1
     return out
 
 
@@ -453,8 +480,11 @@ def anatomy(images, title, ref):
 #   RK_BOX     86Box's 8088 does the frame's code in this much of MartyPC's clocks (the same replay images on both,
 #              86Box worked back to no waits: 0.87 to 0.90 at 7.16 MHz, 0.91 at 4.77)
 #   RK_BW, RK_COMP  accesses a clock of the ball's write and of the module's compose, fitted to what three cards
-#              of 86Box's charge the same images (FLIPPER-SPEC 118.1)
-RK_REF, RK_SHARE, RK_BOX, RK_BW, RK_COMP = 102150, 1.0, 0.89, 0.050, 0.022
+#              of 86Box's charge the same images (FLIPPER-SPEC 118.1). FITTED AGAIN ON ROUND ONE'S CODE (118.12): the
+#              compose and the write lost clocks and kept their accesses, so the base's 0.050 and 0.022 read 60% of
+#              what the OTI and the IBM VGA charge 1,487 images now (310 to 390 accesses a replay's image, 990 to
+#              1,190 a flip's); and 86Box's 8088 is 0.91 of MartyPC's there, where it was 0.89
+RK_REF, RK_SHARE, RK_BOX, RK_BW, RK_COMP = 102150, 1.0, 0.91, 0.069, 0.038
 RK_ROWS = (("86Box's 8088 at 7.16 MHz, the OTI (6 clocks a byte): the check", RK_BOX, 6.0, 1.0),
            ("a real 8088 at 7.16 MHz, a card with no waits", 1.0, 0.0, 1.0),
            ("a real 8088 at 7.16 MHz, the OTI", 1.0, 6.0, 1.0),
@@ -469,17 +499,23 @@ def reckon(images, title):
     out = []
     if not images:
         return out
+    ones = {}
+    n1 = len({(im["tag"], im["frame"]) for im in images if im.get("of", 2) == 1})
+    nf = len({(im["tag"], im["frame"]) for im in images})
+    print("     %s: %d of %d frames were ONE image (118.12)" % (title, n1, nf))
     print("     %s, reckoned of these clocks for other machines (a frame is late at three refreshes):" % title)
     for name, cpu, tax, speed in RK_ROWS:
         by, over = {}, []
         for im in images:
             p = im["parts"]
-            w = (p["WORK"] - p.get("displays late", 0) - p.get("ahead", 0)) * RK_SHARE * cpu / speed
+            w = (p["WORK"] - p.get("displays late", 0) - p.get("ahead", 0) - p.get("(by its budget)", 0)) * RK_SHARE * cpu / speed
             w += (RK_BW * p.get("(ball write)", 0) + RK_COMP * p.get("(the module's)", 0)) * tax
-            by.setdefault((im["tag"], im["frame"]), []).append(max(1, math.ceil(w / RK_REF)))
-            if w > RK_REF:
-                over.append(w - RK_REF)
-        fr = [sum(v) for v in by.values() if len(v) == 2]
+            one = im.get("of", 2) == 1                  # (a frame of one image: two refreshes are its own)
+            by.setdefault((im["tag"], im["frame"]), []).append(max(2 if one else 1, math.ceil(w / RK_REF)))
+            ones[im["tag"], im["frame"]] = one
+            if w > RK_REF * (2 if one else 1):
+                over.append(w - RK_REF * (2 if one else 1))
+        fr = [sum(v) for k, v in by.items() if len(v) == 2 or ones[k]]
         out.append(dict(machine=name, late=sum(x >= 3 for x in fr), of=len(fr), images_over=len(over), images=len(images),
                         over_mean=round(sum(over) / len(over)) if over else 0, over_most=round(max(over)) if over else 0))
         print("       %-62s %3d of %d frames late; %3d images over a refresh%s" % (
@@ -574,13 +610,15 @@ def main():
                     "14.3 MHz. Nothing is late there: what an image wants")
     ap.add_argument("--anatomy", action="store_true", help="MartyPC: an image's clocks part by part, by logged marks")
     ap.add_argument("--clock", action="store_true", help="any machine: the engine's own clock an image, stopped at")
+    ap.add_argument("--as", dest="scale", type=float, default=0, help="the frame decides as a machine this many times slower "
+                    "would: [ffe_tscl], the test engine's (2: with --turbo, an 8088 at 7.16 MHz)")
     a = ap.parse_args()
     if a.states:
         print(json.dumps(states(*a.states, a.flips, a.plain)))
         return
     import ffe1
     import os88ui
-    ffe1.B = ROOT / "build/fftest"
+    ffe1.B = Path(os.environ.get("FF_TESTDIR") or ROOT / "build/fftest")      # (ffk2.py's own word for it)
     doc = dict(tool="ffrate", late_over=2.5, frames_a_flip=FRAMES, flips=a.flips, fine=not a.no_fine, plain=a.plain,
                replay=a.replay, rates=a.rates.split(","), runs=a.runs, results=[])
     try:
@@ -607,6 +645,9 @@ def main():
                         name, ", 14.3 MHz" if a.turbo else "", table, "/".join("%d" % v for v in wt), b.ref,
                         "; run %d of %d" % (run + 1, a.runs) if a.runs > 1 else ""), flush=True)
                     one = dict(card_counts=wt, refresh_counts=b.ref, rates={})
+                    if a.scale:
+                        b.m.write(b.g.eat("ffe_tscl"), struct.pack("<H", round(a.scale * 256)))
+                        print("     the frame decides as a machine %.2f times slower would" % a.scale)
                     res["runs"].append(one)
                     if a.anatomy:
                         assert marty, "--anatomy counts MartyPC's clocks; --clock is for any machine"
@@ -618,12 +659,14 @@ def main():
                         every = r == "every"
                         q = one["rates"][r] = {}
                         if rec:
+                            b.one_by = [0] * FRAMES
                             fl = b.flips(rec, every, not a.no_fine)
                             rows = []
                             print("     %s refresh:" % r)
                             tot, n = show(rec, fl, rows)
-                            print("     %s refresh, the flips: %d of %d frames late" % (r, tot, n), flush=True)
-                            q["flips"] = dict(late=tot, of=n, flippers=rows)
+                            print("     %s refresh, the flips: %d of %d frames late%s" % (r, tot, n, "; ONE image: %d, by the frame "
+                                  "from the key %s" % (sum(b.one_by), b.one_by) if every else ""), flush=True)
+                            q["flips"] = dict(late=tot, of=n, flippers=rows, one=sum(b.one_by), one_by_frame=b.one_by)
                             if b.look:                  # (the images from the key's frame on)
                                 ims, b.images = [im for im in b.images if 2 <= im["frame"] < 2 + FRAMES], []
                                 q["flips"]["images"] = ims
@@ -632,15 +675,18 @@ def main():
                                 if b.look == "anatomy" and a.turbo and every:
                                     q["flips"]["reckoned"] = reckon(ims, "the flips")
                         if a.replay:
+                            b.ones = []
                             p = replay(b, a.replay, every, not a.no_fine)
                             l = late(p)
+                            n1 = sum(b.ones)
                             run_ = best = 0
                             for x in l:
                                 run_ = run_ + 1 if x else 0
                                 best = max(best, run_)
-                            print("     %s refresh, the replay: %d of %d frames late, the longest run %d" % (
-                                r, sum(l), len(l), best), flush=True)
-                            q["replay"] = dict(late=sum(l), of=len(l), longest_run=best, periods=[round(x, 3) for x in p])
+                            print("     %s refresh, the replay: %d of %d frames late, the longest run %d%s" % (
+                                r, sum(l), len(l), best, "; ONE image: %d of %d" % (n1, len(b.ones)) if every else ""), flush=True)
+                            q["replay"] = dict(late=sum(l), of=len(l), longest_run=best, periods=[round(x, 3) for x in p],
+                                               one=n1, one_of=len(b.ones))
                             if b.look:
                                 ims, b.images = b.images, []
                                 q["replay"]["images"] = ims

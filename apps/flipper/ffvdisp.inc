@@ -27,6 +27,7 @@
 %define fd_bss ffv_dbss
 %define FD_TWO
 %define FD_GROUPS               ; a line's dot rows are written together or
+%define FD_MIN                  ; ...and the least a waiting group takes is kept (118.12)
 %define fd_gs ffv_dgs           ; not at all (ffdmd.inc fd_write; FLIPPER-SPEC 48)
 %define fd_ge ffv_dge
 %define FD_STEPPED              ; (the clips' clock is the engine's: ffv_dfront)
@@ -303,13 +304,17 @@ ffv_dlate:
     jbe .cap
     mov ax, [ffv_dcap]
 .cap:
-    cmp ax, [fd_min]            ; (nothing fits, as the last look had it, and no row
-    jae .look                   ; has come since)
+%endif
+    ; NOTHING FITS, as the last look had it, and no row has come since: no look. fd_write
+    ; goes over every group to find that out, 5k to 8k clocks in a pass that was given less
+    ; than any of them takes. The ring cards kept the least a waiting group takes (105.5);
+    ; the VGA does now (FLIPPER-SPEC 118.12)
+    cmp ax, [fd_min]
+    jae .look
     mov cl, [fd_nd]
     cmp cl, [fd_nm]
     je .oth
 .look:
-%endif
     push bx
     mov byte [fd_nof], 1        ; (this is spare time: nothing is forced in it)
     call fd_write

@@ -37,6 +37,18 @@ ffe_props:
     je .npl
     call ffe_due
 .npl:
+    ; THE WALK ONCE A FRAME AT EVERY REFRESH (FLIPPER-SPEC 118.12): in the frame's second
+    ; image, as half refresh has it in its one - so nothing a frame's steps did is told
+    ; later than there - and the first has the plunger above and the queue alone. A frame
+    ; that is one image (FFS_RATE2 is out of [ffe_set] then) walks in it. The quiet walk
+    ; was 2,000 clocks of every image, 1,100 of them its hash; a struck prop's frames are
+    ; frames again, where they were images and half as long as at half refresh
+    test byte [ffe_set], FFS_RATE2
+    jz .w1
+    cmp byte [ffe_field], 0
+    jne .w1
+    jmp ffe_queue
+.w1:
     cmp byte [ffe_long], 0      ; A LONG IMAGE (ffe_play) with the drop bank
     je .nl                      ; as it was: nothing is looked at - the blink
     mov ax, [ffs_drops]         ; and a struck prop's count are a step clock's
