@@ -243,8 +243,7 @@ def ridge(s, crest, y1, seed, tone, trees, h, gap, dim, bare=()):
             continue
         stand.append((crest(x) + rng.uniform(0, gap) ** 1.0, x))
     for y, x in sorted(stand):
-        q = h * rng.uniform(0.70, 1.25)
-        pine(s, x, y, q, q * rng.uniform(0.26, 0.33), int(rng.integers(1 << 30)), dim=dim, haze="#33458c", snow=0.66)
+        pine(s, **twin(x, y, h, seed), dim=dim, haze="#33458c", snow=0.66)
 
 
 RUN = [(262, 407), (246, 413), (236, 420), (247, 428), (262, 434), (266, 442), (250, 450), (232, 455), (222, 463), (232, 471)]      # the torches' way down
@@ -445,13 +444,19 @@ def pine(s, x, y, h, w, seed, tiers=None, snow=0.8, dim=0.0, haze="#33427c", sid
     s.paint(win, *F.pil(X.shape, win[1].start / 2, win[0].start / 2 * 1.2, draw))
 
 
+def twin(x, y, h, seed, kinds=4):
+    """One of `kinds` trees of a wood, on whole pixels: a tree that has stood before costs the disk next to nothing."""
+    k = int(hash2(np.float32(x), np.float32(y), seed) * kinds) % kinds
+    q = h * (0.70, 0.88, 1.04, 1.22)[k % 4]
+    return dict(x=math.floor(x) + 0.5, y=math.floor(y / 1.2) * 1.2, h=round(q / 1.2) * 1.2, w=q * (0.31, 0.28, 0.30, 0.27)[k % 4], seed=1000 + 7 * k)
+
+
 def forest(s, x0, x1, crest, h, gap, seed, **k):
     """A row of firs along a curve: crest(x) -> where they stand."""
     rng = np.random.default_rng(seed)
     x = x0
     while x < x1:
-        q = h * rng.uniform(0.65, 1.25)
-        pine(s, x, crest(x) + rng.uniform(-1, 2), q, q * rng.uniform(0.25, 0.33), int(rng.integers(1 << 30)), **k)
+        pine(s, **twin(x, crest(x) + rng.uniform(-1, 2), h, seed), **k)
         x += gap * rng.uniform(0.6, 1.4)
 
 
@@ -1639,7 +1644,7 @@ def team(X, Y, at, S=1.0, beat=0.0, tilt=0.0, spread=1.0, mirror=False, lead=Non
         dx, dy = dx * w[1] * spread, dy * w[1]
         return w[0][0] + dx * ct - dy * st, w[0][1] + dx * st + dy * ct
     at, S, tilt = lead or (AT, SZ, TL)
-    bob = lambda k: 1.2 * (((beat + k) % 6) < 3) if S > 0.5 else 0.0  # noqa: E731  a line up, a line down: one after another, like a wave under them
+    bob = lambda k: 0.0  # noqa: E731  (a line up and a line down for each would be another 20 KB of disk)
     order = [1, 3, 0, 2, 4]
     pos = {}
     for i, (who, dx, dy, ph) in enumerate(TEAM):
@@ -1706,34 +1711,36 @@ def hero_poses():
     def new(ms, **k):
         q.append(k)
         go(ms, len(q) - 1)
-    for i, (x, y, S, tl) in enumerate(((312, 96, 0.06, 6), (304, 87, 0.09, 6), (296, 81, 0.14, 4), (287, 79, 0.21, 1), (277, 84, 0.32, -2), (266, 97, 0.48, -2), (254, 120, 0.72, 2))):
-        new((460, 440, 400, 360, 310, 260, 220)[i], at=(x, y), S=S, tilt=tl, beat=i, santa="fly%d" % (i % 3))
+    for i, (x, y, S, tl) in enumerate(((312, 96, 0.06, 6), (304, 86, 0.10, 5), (294, 80, 0.16, 3), (283, 82, 0.26, 0), (268, 98, 0.42, -2))):
+        new((480, 460, 420, 360, 300)[i], at=(x, y), S=S, tilt=tl, beat=i, santa="fly%d" % (i % 3))
     full = (HERO, 1.0, 7.0)                                               # the last step in two halves: the deer first, then he after them
-    new(140, at=(254, 120), S=0.72, tilt=2, lead=full, beat=0, santa="fly0")
+    new(150, at=(268, 98), S=0.42, tilt=-2, lead=full, beat=0, santa="fly1")
     g = len(q)
     q += [dict(hang, beat=k, santa="fly%d" % (k // 2), dust=k) for k in range(BEATS)]
     h = len(q)
-    q += [dict(hang, beat=k, santa="hail%d" % (2 <= k < 5), dust=k) for k in range(BEATS)]
+    q += [dict(hang, beat=k, santa="hail%d" % (k // 3), dust=k) for k in (0, 3)]
 
-    def beats(a, n, ms=150):
+    def beats(n, ms=150):
         for _ in range(n):
             for k in range(BEATS):
-                go(ms, a + k)
+                go(ms, g + k)
     mark["near"] = now
-    beats(g, 7)
+    beats(8)
     mark["hail"] = now
-    beats(h, 6)
-    beats(g, 6)
+    for _ in range(8):
+        go(420, h)
+        go(420, h + 1)
+    beats(8)
     mark["give"] = now
-    for ms, m in ((2400, dict(santa="give")), (500, dict(santa="given", fall=5)), (420, dict(santa="given", fall=17)), (340, dict(santa="given", fall=30)), (280, dict(santa="given", fall=43)), (900, dict(santa="given")), (1100, dict(santa="flywink"))):
-        if m.get("fall") == 5:
+    for ms, m in ((2400, dict(santa="give")), (450, dict(santa="given", fall=8)), (380, dict(santa="given", fall=24)), (300, dict(santa="given", fall=41)), (1000, dict(santa="given")), (1100, dict(santa="flywink"))):
+        if m.get("fall") == 8:
             mark["drop"] = now
         new(ms, **dict(hang, dust=5, beat=5, **m))
-    beats(g, 6)
+    beats(7)
     mark["leave"] = now
-    new(130, at=HERO, S=1.0, tilt=7.0, lead=((204, 126), 0.72, 11), beat=0, santa="fly0")
-    for i, (x, y, S, tl) in enumerate(((204, 126, 0.72, 11), (166, 98, 0.48, 12), (134, 78, 0.34, 11), (104, 62, 0.24, 10), (76, 52, 0.16, 9), (48, 44, 0.11, 7), (24, 38, 0.07, 6))):
-        new((210, 230, 250, 280, 320, 370, 420)[i], at=(x, y), S=S, tilt=tl, beat=i, santa="fly%d" % (i % 3))
+    new(150, at=HERO, S=1.0, tilt=7.0, lead=((176, 108), 0.46, 13), beat=0, santa="fly0")
+    for i, (x, y, S, tl) in enumerate(((176, 108, 0.46, 13), (128, 76, 0.28, 11), (88, 57, 0.17, 9), (52, 45, 0.10, 7), (24, 38, 0.06, 6))):
+        new((230, 270, 330, 400, 480)[i], at=(x, y), S=S, tilt=tl, beat=i, santa="fly%d" % (i % 3))
     q += [dict(star=(12, 36.0, 1.0)), dict(star=(12, 36.0, 0.6))]
     n = len(q)
     for ms, k in ((160, n - 1), (260, n - 2), (160, n - 1), (300, n - 2), (160, n - 1), (300, 0)):
@@ -1823,7 +1830,7 @@ def small(poses):
 CARROT = (SX - 15.7, SY - 63.0)                                          # its tip
 
 
-BOX = 56.48                                                              # when the parcel is down, on the snowman's clock (s)
+BOX = 60.27                                                              # when the parcel is down, on the snowman's clock (s)
 
 
 FLIGHT = 15.0                                                            # from the bells to the first of the sleigh, s
@@ -1949,16 +1956,16 @@ LAND = (295.0, G + 233)
 
 def parcel_poses():
     q = [None]
-    n = 38
+    n = 30
     y0, y1 = 228.0, LAND[1]
     for k in range(n):
         f = 0.62 * (k + 1) / n + 0.38 * ((k + 1) / n) ** 2
-        x = LAND[0] - 82 * max(0.0, 1 - (k + 1) / 13.0) ** 1.6
+        x = LAND[0] - 82 * max(0.0, 1 - (k + 1) / 11.0) ** 1.6
         q.append(dict(size=0.34 + 0.76 * f ** 3.0, at=(float(math.floor(x)) + 0.0, float(math.floor((y0 + (y1 - y0) * f) / 1.2) * 1.2)), sway=(0, 0, 0, 0, 1, 1, 1, 1)[k % 8], chute=min(1.0, 0.4 + k * 0.3)))
     a = len(q)
     q += [dict(at=LAND, flop=1), dict(at=LAND, flop=2), dict(at=LAND, flop=3), dict(at=LAND, flop=3, shake=1), dict(at=LAND, flop=3, lid=7), dict(at=LAND, flop=3, lid=14, nose=(294, G + 212)),
           dict(at=LAND, flop=3, open_=True, nose=(288, G + 180)), dict(at=LAND, flop=3, open_=True)]
-    fall = [(k + 1, 230) for k in range(n)] + [(a, 90), (a + 1, 110), (a + 2, 1300)]
+    fall = [(k + 1, 290) for k in range(n)] + [(a, 90), (a + 1, 110), (a + 2, 1300)]
     box_ = [(a + 3, 70), (a + 2, 70)] * 2 + [(a + 2, 300)] + [(a + 3, 60), (a + 2, 60)] * 3 + [(a + 4, 90), (a + 5, 110), (a + 6, 110)]
     return q, {"fall": fall + box_ + [(a + 7, 300)], "done": [(a + 7, 3000)]}
 
@@ -2377,7 +2384,7 @@ def sledge(poses):
 
 
 SHADE = (226.9, 233.7, G + 127.8)                                        # the big house's window by the door: its two sides and its sill
-N_FALL = 38
+N_FALL = 30
 
 
 def clockhands(X, Y, k):
@@ -2538,8 +2545,8 @@ def alive(s):
     def aurora(X, Y, k):
         b1 = bayer(X, Y)
         b2 = bayer(X + 2, Y + 3 * 1.2)
-        q = k + (b1 - 0.5) * float(os.environ.get("AD", 2.2))                                          # the round is shaded into the next step by a dither, not a line
-        YY = Y + (b2 - 0.5) * float(os.environ.get("AH", 5.0))
+        q = k + (b1 - 0.5) * float(os.environ.get("AD", 1.6))                                          # the round is shaded into the next step by a dither, not a line
+        YY = Y + (b2 - 0.5) * float(os.environ.get("AH", 3.5))
         out, al = np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
         for c, a in (curtain(X, YY, q, (66, -14, 9, 47, 0.4, 2.5), 70, 6, 88, 1, 0.90, TEAL, 5, -40, 330), curtain(X, YY, q, (118, -40, 15, 38, 2.0, 3.5), 104, 5, 62, 1, 1.12, GREEN, 3.5, -40, 196),
                      curtain(X, YY, q, (112, 26, 13, 33, 4.2, 3.0), 84, 7, 74, -1, 1.05, ROSE, 5, 120, 350)):
@@ -2920,7 +2927,7 @@ def story(s):
         (fly, "play", "team", "fly"), (fly + 1.0, "sfx", "bells"), (fly + 2.4, "rate", "wisps", 60), (fly + 5.0, "sfx", "bells"), (fly + M["hail"] + 0.4, "sfx", "hoho"), (fly + M["hail"] + 3.4, "sfx", "bells"), (fly + M["give"] - 2.0, "sfx", "bells"), (fly + M["drop"], "sfx", "whoosh"),
         (fly + M["drop"] + 2.6, "sfx", "hoho"), (fly + M["leave"], "sfx", "whoosh"), (fly + M["leave"] + 0.6, "sfx", "bells"), (fly + M["gone"] - 0.8, "sfx", "chime"),
         # and there it goes
-        (down, "play", "parcel-sky", "fall"), (down, "play", "parcel", "fall"), (down + 1.7, "pan", 400, 7.0), (down + 2.0, "rate", "wisps", 210), (down + 8.95, "sfx", "thump"), (down + 10.4, "sfx", "knock"),
+        (down, "play", "parcel-sky", "fall"), (down, "play", "parcel", "fall"), (down + 1.7, "pan", 400, 7.0), (down + 2.0, "rate", "wisps", 210), (down + 8.90, "sfx", "thump"), (down + 10.35, "sfx", "knock"),
         (Z("fly1", -0.3), "sfx", "poof"), (Z("land"), "sfx", "ding"), (Z("glow2"), "sfx", "chime"), (Z("joy1"), "sfx", "bells"),
         # this one stays where it is
         (Z("flash"), "sfx", "ding"), (Z("tumble"), "sfx", "thump")], L + 1.0)
@@ -2941,7 +2948,7 @@ def story(s):
     script += [("fade", "out", 2.5), ("loop", "snowman", "idle"), ("loop", "pond", "round"), ("loop", "singers", "sing"), ("loop", "clock", "t0"), ("loop", "lamplighter", None), ("loop", "parcel", None), ("mood", "evening", 0.1)]
     script += [("state", "win-" + g, 0) for g in WINDOWS] + [("state", q % k, 0) for k in (1, 2, 3) for q in ("lamp%d", "fire%d")] + [("scene", "oak")]
     s.script = script
-    want = down + 8.95 - 0.45
+    want = down + 8.90 - 0.45
     assert abs(want - BOX) < 0.06, "BOX should be %.2f" % want
 
 
@@ -2982,7 +2989,7 @@ class Poses(int):
 class Town(F.Scene):
     """The kit's scene with an eye to the disk: a pixel takes the colour above it or beside it where that is very nearly as good
     as its own best (`calm`, oklab), less where the eye rests (`heavy`). After hearth.py's Calm."""
-    calm, clipcalm = float(os.environ.get("CALM", 0.030)), float(os.environ.get("CLIPCALM", 0.045))
+    calm, clipcalm = float(os.environ.get("CALM", 0.045)), float(os.environ.get("CLIPCALM", 0.070))
 
     def clip(self, name, win, fn, poses, *a, **k):
         super().clip(name, win, fn, Poses(poses), *a, **k)
@@ -3005,6 +3012,45 @@ class Town(F.Scene):
         for x in range(1, w):
             cur[:, x] = better(L[:, x], cur[:, x], cur[:, x - 1], lim[:, x] * 0.8)
         return ids[cur]
+
+    still = float(os.environ.get("STILL", 0.045))                                                         # how nearly right a figure's pixel may be left as the pose before had it
+    lights = 0.050                                                        # the same, for the lights in the sky: along a line and down a column
+
+    def compile(self, verbose=True):
+        """The kit's, and then two savings it has not: a figure's pixel that was nearly right in the pose before stays; and
+        the northern lights repeat themselves where nobody can see that they do."""
+        super().compile(verbose)
+        old = self.plate.copy()
+        for q in self.runs:
+            if q["name"] in ("aurora", "wisps") and self.thrift:
+                f = np.asarray(q["frames"], np.float32)[:, :, :3]
+                L = F.oklab(f).transpose(1, 0, 2).reshape(q["n"], -1) / math.sqrt(len(f))
+                pal, art = np.zeros((256, L.shape[1]), np.float32), np.zeros(256, bool)
+                pal[q["start"]:q["start"] + q["n"]], art[q["start"]:q["start"] + q["n"]] = L, True
+                rows = np.flatnonzero(art[self.plate].any(1))
+                a, b = rows[0], rows[-1] + 1
+                p = self.plate[a:b].copy()
+                self.plate[a:b] = F.thrift(p, pal[p], pal, art, art[p], self.lights)
+        for c in self.clips_:
+            sw = self.small(c["win"])
+            was, now = old[sw], self.plate[sw]
+            px = c["px"]
+            home = px[0] == was
+            for k in range(len(px)):
+                px[k] = np.where((px[k] == was) & home, now, px[k])
+            for z, y0, y1 in self.zone_rows():
+                r0, r1 = max(y0, sw[0].start) - sw[0].start, min(y1, sw[0].stop) - sw[0].start
+                if r1 <= r0:
+                    continue
+                ids, cen = self.table[z]
+                pal, art = np.zeros((256, cen.shape[1]), np.float32), np.zeros(256, bool)
+                pal[ids], art[ids] = cen, True
+                hv = self.still / np.sqrt(np.maximum(1.0, self.heavy[sw][r0:r1] / 2.0))
+                for k in range(1, len(px)):
+                    L = self.lab_(c["F"][k])[r0:r1]
+                    a = px[k - 1][r0:r1]
+                    ok = c["A"][k][r0:r1] & art[a] & (((L - pal[a]) ** 2).sum(-1) < hv * hv)
+                    px[k][r0:r1] = np.where(ok, a, px[k][r0:r1])
 
 
 def raw(s, path, line=None, scale=3, crop=None):
@@ -3039,7 +3085,8 @@ def build():
     s.heavy[s.small(s.win(264, 384, 304, 420))] = 7.0                      # the hut's windows, up there
     s.heavy[s.small(s.win(204, 232, 306, G))] = np.maximum(s.heavy[s.small(s.win(204, 232, 306, G))], 1.0)
     s.heavy[s.small(s.win(206, G + 204, 232, G + 224))] = 6.0            # a carrot
-    s.dither = float(os.environ.get("DITH", 0.16))
+    s.dither = float(os.environ.get("DITH", 0.0))
+    s.thrift = float(os.environ.get("THRIFT", 0.035))
     s.flat[s.small(s.win(150, G + 150, 320, G + 240))] = True              # where things pass: calm, and cheap to put back
     s.flat |= s.down((np.hypot(X - MOON[0], Y - MOON[1]) < MOON[2]).astype(np.float32)) > 0.5
     alive(s)

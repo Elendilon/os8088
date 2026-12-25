@@ -107,7 +107,7 @@ def light(X, Y, m="eve", glow=0.0):
     add((1.10, 0.70, 0.40), foot * fire * 0.92 / (1 + (d / 72) ** 1.9))
     d = np.hypot((X - 236) / 1.3, Y - 656)
     add((0.94, 0.74, 0.50), foot * table * 0.66 / (1 + (d / 52) ** 2.0))
-    add((0.27, 0.20, 0.17), foot * {"eve": 1.0, "night": 0.45, "dawn": 0.9}[m])
+    add((0.27, 0.20, 0.17), foot * {"eve": 1.0, "night": 0.30, "dawn": 0.9}[m])
     if m == "dawn":                                                                       # the sun comes in by the round window
         d = np.hypot((X - DOOR[0]) / 1.2, Y - DOOR[1] - 10)
         add((0.62, 0.42, 0.34), foot * 0.85 / (1 + (d / 58) ** 2.0))
@@ -129,10 +129,41 @@ def lit(rgb, at, k=0.5):
     return np.clip(rgb * (L * k + (1 - k) * (0.62 + 0.38 * L / g * min(g, 1.1))), 0, 1)
 
 
+NPOOL = 44
+
+
 class House(C.House):
+    def pools(self, X, Y, n=NPOOL):
+        """The light in n flat pools, each its own strength in every mood: what is flat stays flat, and packs. -> {(mood, glow): light}"""
+        if hasattr(self, "pool"):
+            return self.pool
+        keys = [(m, g) for m in ("eve", "night", "dawn") for g in (0.0, 1.0)]
+        maps = [light(X, Y, *k) for k in keys]
+        v = np.concatenate([np.log(np.maximum(q, 0.05)) * (1.5 if k[0] == "eve" else 0.75) for q, k in zip(maps, keys)], -1).reshape(-1, 18)
+        rng = np.random.default_rng(1)
+        t = v[rng.choice(len(v), 24000, replace=False)]
+        c = t[rng.choice(len(t), n, replace=False)]
+
+        def near(a):
+            return np.concatenate([((q[:, None] - c[None]) ** 2).sum(-1).argmin(1) for q in np.array_split(a, max(1, len(a) // 40000))])
+        for _ in range(24):
+            k = near(t)
+            for i in range(n):
+                if (k == i).any():
+                    c[i] = t[k == i].mean(0)
+                else:
+                    c[i] = t[rng.integers(len(t))]
+        k = near(v)
+        num = np.maximum(np.bincount(k, minlength=n), 1)
+        self.pool = {}
+        for key, q in zip(keys, maps):
+            mean = np.stack([np.bincount(k, q[..., j].reshape(-1), n) / num for j in range(3)], -1).astype(np.float32)
+            self.pool[key] = mean[k].reshape(q.shape)
+        return self.pool
+
     def finish(self):
         X, Y = self.s.grid()
-        L = light(X, Y)
+        L = self.pools(X, Y)["eve", 0.0]
         e = self.em[..., None]
         self.s.rgb[...] = np.clip(self.s.rgb * (L * (1 - e) + e), 0, 1)
 
@@ -165,11 +196,11 @@ def distance(hs):
     X, Y = s.grid(w)
     for lv, (cols, y0, a1, a2, sd) in enumerate(((["#10204c", "#1c3468", "#34548c"], 232, 9, 46, 0.6), (["#142a5c", "#26447e", "#4a70a8"], 262, 10, 33, 2.2))):
         top = y0 + a1 * np.sin(X / a2 + sd) + 3 * np.sin(X / 13.0 + sd * 3)
-        hs.put(w, ramp(cols, steps(0.95 - (Y - top) / 46 + 0.2 * np.cos(X / a2 + sd), 5, 0.3)), aa(top - Y), 1)
+        hs.put(w, ramp(cols, steps(0.95 - (Y - top) / 46 + 0.2 * np.cos(X / a2 + sd), 4, 0.1)), aa(top - Y), 1)
 
         def trees(f, lv=lv, y0=y0, a1=a1, a2=a2, sd=sd):
             r = np.random.default_rng(10 + lv)
-            for _ in range((22, 26)[lv]):
+            for _ in range((16, 18)[lv]):
                 x = r.uniform(-4, 80) if r.uniform() < 0.5 else r.uniform(244, 324)
                 y = y0 + a1 * math.sin(x / a2 + sd) + 3 * math.sin(x / 13.0 + sd * 3) + r.uniform(1, 8 + 5 * lv)
                 C.pine(f, x, y, r.uniform(9, 15) * (1 + 0.5 * lv), ("#0c1a3e", "#0e2046")[lv], ("#4468a0", "#6c90c0")[lv], lv)
@@ -185,14 +216,13 @@ def distance(hs):
         for side_ in (0, 1):
             x = -4.0 if side_ == 0 else 252.0
             while x < (76 if side_ == 0 else 324):
-                wd = r.uniform(1.6, 3.2) + 0.7 * lv
+                wd = r.uniform(2.0, 3.8) + 0.7 * lv
                 hgt = r.uniform(38, 60)
                 foot_ = y0 + a1 * math.sin(x / a2 + sd) + 2.5 * math.sin(x / 9.0 + sd * 3)
-                c_ = x + 1.2 * np.sin(Y / 17.0 + x)
+                c_ = x + 0.9 * np.sin(Y / 30.0 + x)
                 tr = np.maximum(np.abs(X - c_) - wd * (0.55 + 0.45 * np.clip((Y - foot_ + hgt) / hgt, 0, 1)), np.maximum(foot_ - hgt - Y, Y - foot_ - 2))
                 hs.put(w, rgb8(tk), aa(tr), 1)
-                hs.put(w, rgb8(cols[1]), 0.9 * aa(np.maximum(tr + 0.2, X - c_ + wd * 0.2)), 1)
-                x += r.uniform(9, 18) + 3 * lv
+                x += r.uniform(12, 22) + 3 * lv
         del band
         d = top - Y
         hs.put(w, ramp(cols, steps(0.98 - (Y - top) / 40.0 + 0.16 * np.cos(X / a2 + sd), 4, 0.15)), aa(d), 1)
@@ -207,7 +237,7 @@ def distance(hs):
         bigfir(hs, x, y, h, sd)
     g = ground(X)
     d = Y - g
-    hs.put(w, ramp(NIGHTSNOW, steps(0.95 - d / 15.0 + 0.16 * (F.noise(X, d, (18, 4), 5) - 0.5), 6, 0.3)), aa(-d))
+    hs.put(w, ramp(NIGHTSNOW, steps(0.95 - d / 15.0 + 0.16 * (F.noise(X, d, (26, 7), 5) - 0.5), 5, 0.1)), aa(-d))
 
 
 def bigfir(hs, x, y, h, seed):
@@ -234,13 +264,13 @@ def bigfir(hs, x, y, h, seed):
 # ------------------------------------------------------------------------------------------------ the tree itself --
 def inwood(X, Y, seed=5, dark=0.0):
     """The hollow's far wall: old wood that flows upward, in folds, round knots."""
-    wv = X + 5 * np.sin(Y / 38.0 + X / 60.0) + 3 * np.sin(Y / 17.0 + X / 25.0)
-    g = F.grain(Y * 0.7, wv, seed, 2.6, 0.55)
+    wv = X + 6 * np.sin(Y / 46.0 + X / 70.0)
+    g = F.grain(Y * 0.45, wv, seed, 3.2, 0.35)
     fold = 0.5 + 0.5 * np.sin(wv / 6.4 + 2.2 * np.sin(Y / 70.0) + 1.5 * F.noise(X, Y, (40, 90), seed))
     c = (X - 160) / 105.0
     t = 0.44 + 0.13 * (steps(g, 2, 0.1) - 0.5) + 0.15 * (fold - 0.5) - 0.16 * c * c - dark
     t = np.where(fold < 0.05, t - 0.13, t)
-    return ramp(WOODIN, steps(t, 6, 0.1))
+    return ramp(WOODIN, steps(t, 5, 0.1))
 
 
 def trunk(hs):
@@ -266,7 +296,7 @@ def trunk(hs):
     op = opened(X, Y)
     ridge = F.noise(X + 5 * np.sin(Y / 24.0), Y, (6.0, 34.0), 21)
     bark = ramp(BARK, steps(0.60 + 0.75 * (ridge - 0.5) - 0.30 * (np.abs(ridge - 0.5) < 0.045) - 0.03 * (dep - 3) * (X < 160) - 0.18 * (X > 160), 5, 0.1))
-    rg = np.mod(-op + 1.0 * np.sin(Y / 21.0), 3.7)
+    rg = np.mod(-op + 1.0 * np.sin(Y / 21.0), 4.4)
     sap = ramp(SAP, steps(0.74 - 0.30 * (rg < 1.0) + 0.030 * op, 5, 0.1))
     hs.put(w, bark, aa(body))
     hs.put(w, sap, aa(body) * aa(op))
@@ -453,8 +483,20 @@ def crown(hs):
 NA, NH, NP = 16, 6, 16                   # frames; heights and phases: 96 colours, exact
 
 
+def rays():
+    rng, out = np.random.default_rng(21), []
+    while len(out) < 320:
+        n = int(rng.choice([1, 2, 3, 4], p=[0.12, 0.36, 0.36, 0.16]))
+        out += [len(out) + n / 2.0] * n
+    return np.float32(out[:320])
+
+
+RAYS = rays()
+
+
 def curtains(X, Y):
     """-> (height 0..NH-1, or -1 where there is none; phase 0..1). Two folds of light, one before the other."""
+    X = RAYS[np.clip(np.floor(X).astype(int), 0, 319)]                               # a ray is one to four pixels wide, and the same all down
     best = np.full(X.shape, -1.0, np.float32)
     ph = np.zeros(X.shape, np.float32)
     for base, amp, wl, tall, sp, off, lean in ((118, 15, 118.0, 92, 74.0, 0.0, 0.0), (74, 12, 86.0, 62, -58.0, 0.4, 0.0)):
@@ -1402,7 +1444,7 @@ def hare(f, at=CHAIRH, kind="soup", eyes="open", look=(0, 0), mouth="smile", ear
     f.stroke(Q([(-26.6, -26.6 - toes * 1.3), (-23.4, -27.0 - toes)]), 0.8, "#5a3018")
     f.stroke(Q([(-26.4, -29.2 - toes * 1.3), (-23.2, -29.0 - toes)]), 0.8, "#5a3018")
     f.oval(P(-26.6, -26.0 - toes * 1.2), 1.4, 2.6, "#e8a088", ink=0)
-    if kind in ("soup", "sleep"):
+    if kind in ("soup", "sleep", "carrot"):
         # a plaid blanket, over his back and the haunch, slipping off behind
         o = f.blob(Q([(-3 + sl, -51.4), (5 + sl, -51.4 - breath), (14.4, -43 - breath), (18.4, -32), (19.6, -19), (16, -10), (8.6, -11.4), (5.4, -20), (3.4, -29), (-1.0, -37), (-6.4 + sl, -44)]), ["#142c50", "#28508c", "#4c84bc", "#8cbcd8"], r=6, n=4, k=6)
         for y in (-45, -36, -27, -18):
@@ -2161,9 +2203,9 @@ def clips_hall(hs):
     # the hare
     E = ((12, 0.0), (32, 0.9))
     cold = dict(kind="cold", ears=((-4, 0.75), (40, 0.9)), mouth="chatter")
-    P = ["chair", dict(**cold), dict(**{**cold, "ears": ((6, 0.6), (30, 1.0)), "mouth": "o"}), dict(kind="soup"), dict(kind="soup", spoon=1.0, mouth="o"), dict(kind="soup", eyes="shut", chew=0.6), dict(kind="soup", toes=2.4, eyes="smile"), dict(kind="soup", ears=((20, 0.0), (6, 0.35)), look=(0.4, -0.8)),
+    P = ["chair", dict(**cold), dict(**{**cold, "mouth": "o", "eyes": "shut"}), dict(kind="soup"), dict(kind="soup", spoon=1.0, mouth="o"), dict(kind="soup", eyes="shut", chew=0.6), dict(kind="soup", toes=2.4, eyes="smile"), dict(kind="soup", ears=((20, 0.0), (6, 0.35)), look=(0.4, -0.8)),
          dict(kind="sleep", eyes="shut", tilt=-16, ears=((58, 0.5), (74, 0.6))), dict(kind="sleep", eyes="shut", tilt=-16, mouth="o", ears=((58, 0.5), (74, 0.6))),
-         dict(kind="carrot", eyes="wide", mouth="o", ears=((4, 0.0), (18, 0.5))), dict(kind="carrot", eyes="smile", mouth="grin", ears=((10, 0.0), (30, 0.8))), dict(kind="carrot", eyes="open", chew=0.8, ears=E), ("stand", 0.0), ("stand", 1.0)]
+         dict(kind="carrot", eyes="wide", mouth="o"), dict(kind="carrot", eyes="smile", mouth="grin"), dict(kind="carrot", eyes="open", chew=0.8), ("stand", 0.0), ("stand", 1.0)]
 
     def drawh(f, p):
         if p == "chair":
@@ -2327,7 +2369,7 @@ def harestand(f, at, shake=0.0, snow=1):
     j = 1.4 if shake else 0.0
 
     def P(x, y):
-        return (at[0] + x + (j if y < -8 else 0), at[1] + y)
+        return (at[0] + x + (j if y < -39 else 0), at[1] + y)
     Q = lambda q: [P(*p) for p in q]                                                       # noqa: E731
     f.blob(Q(furry([(9, -12), (14, -14), (16, -9), (12, -5.6)], 1.4, 2.8, 5)), CREAM, sharp=True, r=3, n=4)
     for dx, b in ((5, -0.18), (-3, 0.04)):
@@ -2351,7 +2393,7 @@ def fox_draw(fn):
 
 def clips_trunk(hs):
     s = hs.s
-    PS = [("eve", {}, 0.0), ("eve", {}, 1.0), ("eve", dict(eyes="shut"), 0.5), ("eve", dict(page=0.4), 0.5), ("eve", dict(eyes="open", look=(1.4, 0.2)), 0.0), (0.0, 0.0), (1.0, 0.8), (0.0, 1.8), (1.0, 0.0), "up"]
+    PS = [("eve", {}, 0.0), ("eve", {}, 1.0), ("eve", dict(eyes="shut"), 0.5), ("eve", dict(page=0.4), 0.5), ("eve", dict(eyes="open", look=(1.4, 0.2)), 0.0), (0.0, 0.0), (1.0, 0.8), "up"]
 
     def draw(f, p):
         if p[0] == "eve":
@@ -2363,7 +2405,7 @@ def clips_trunk(hs):
         else:
             sleeper1(f, p[0])
             sleeper2(f, 1.0 - p[0], p[1])
-    posed(s, "squirrels", s.win(82, 268, 160, 370), draw, PS, dict(eve=[(0, 420), (1, 420)] * 3 + [(0, 900), (2, 180), (0, 420), (1, 420), (0, 420), (3, 300), (0, 420), (1, 420), (0, 1200), (4, 1500), (0, 700)], sleep=[(5, 1500), (6, 1500), (7, 1300), (8, 1500)], up=[(5, 60), (9, 2600), (5, 300)]), "eve", k=0.45, at=(142, 306), lt=(0.5, -0.7))
+    posed(s, "squirrels", s.win(82, 268, 160, 370), draw, PS, dict(eve=[(0, 420), (1, 420)] * 3 + [(0, 900), (2, 180), (0, 420), (1, 420), (0, 420), (3, 300), (0, 420), (1, 420), (0, 1200), (4, 1500), (0, 700)], sleep=[(5, 1700), (6, 1500)], up=[(5, 60), (7, 2600), (5, 300)]), "eve", k=0.45, at=(142, 306), lt=(0.5, -0.7))
 
     # the hedgehogs in bed: two noses over the quilt
     def drawb(f, p):
@@ -2475,7 +2517,7 @@ def clips_trunk(hs):
         drawk2(f, c)
         al = f.al * ((X > 181) | (Y > 222))
         d = np.hypot(X - c[0], Y - c[1] - 2)
-        g = steps(np.clip(1.15 - d / 20.0, 0, 1), 3, 0.05) if c in steps_ else np.zeros(X.shape, np.float32)
+        g = steps(np.clip(1.10 - d / 14.0, 0, 1), 2, 0.0) if c in steps_ else np.zeros(X.shape, np.float32)
         g = g * (np.abs(X - 186) < 45)
         bg = s.rgb[sw] * (night_ * (1 - g[..., None]) + g[..., None] * np.array([1.05, 1.12, 0.72], np.float32))
         a = al[..., None]
@@ -2518,9 +2560,9 @@ def clips_crown(hs):
     # the sleigh: very small and far, then here
     nx, ny, nk = NEAR
     PZ = [None]
-    path = curve([(318, 26), (268, 44), (214, 34), (160, 50), (108, 40), (56, 56), (6, 40)], 3)[1:-1]
+    path = curve([(318, 26), (268, 44), (214, 34), (160, 50), (108, 40), (56, 56), (6, 40)], 2)[1:-1]
     for i, (x, y) in enumerate(path):
-        PZ.append(("far", x, y, 0.62 + 0.012 * i, i % 2))
+        PZ.append(("far", round(x), round(y / 1.2) * 1.2, 0.70, i % 2))
     nf = len(PZ)
     who = cast.SANTA
     hush = {q: v for q, v in who["lowered"].items() if q != "sack"}
@@ -2547,7 +2589,7 @@ def clips_crown(hs):
     away = np.ones((s.h, 320), bool)
     away[int(131 / 1.2):, 226:250] = False                                       # there the sack will lie
     posed(s, "sleigh", s.win(0, 12, 320, 156), drawz, PZ,
-          dict(cross=[(0, 60)] + [(i, 230) for i in range(1, nf)] + [(0, 100)], come=[(0, 60), (a, 500), (w0, 700)], wait=[(w0, 900)], lower=[(w0, 1300), (e, 1300)], hush=[(h_, 1500), (g_, 3000), (h_, 500)], hold=[(h_, 200)], bye=[(o0, 1700)], leave=[(o0, 200), (a, 500), (0, 100)]), None, k=0.35, at=(200, 100), lt=(-0.4, -0.8), free=away)
+          dict(cross=[(0, 60)] + [(i, 330) for i in range(1, nf)] + [(0, 100)], come=[(0, 60), (a, 500), (w0, 700)], wait=[(w0, 900)], lower=[(w0, 1300), (e, 1300)], hush=[(h_, 1500), (g_, 3000), (h_, 500)], hold=[(h_, 200)], bye=[(o0, 1700)], leave=[(o0, 200), (a, 500), (0, 100)]), None, k=0.35, at=(200, 100), lt=(-0.4, -0.8), free=away)
 
 
 LAND = (238.0, 145.0)
@@ -2689,7 +2731,8 @@ def relighter(hs):
     s = hs.s
     X, Y = s.grid()
     maps = {}
-    base = np.maximum(light(X, Y), 0.05)
+    pool = hs.pools(X, Y)
+    base = np.maximum(pool["eve", 0.0], 0.05)
     e = hs.em[..., None]
     inside = (X > side(Y) + 12) & (X < side(Y, True) - 12) & (Y > 236)
     owlroom = np.hypot(X - OWL[0], Y - OWL[1]) < 32
@@ -2708,7 +2751,7 @@ def relighter(hs):
         return light(x, y, m, g)[0, 0] / np.maximum(light(x, y)[0, 0], 0.05)
 
     def ratio(m, g):
-        r = light(X, Y, m, g) / base
+        r = (pool[m, g] if (m, g) in pool else light(X, Y, m, g)) / base
         a, b, c = lev[m]
         k = np.where(cold | owlroom | jar_, 1.0, np.where(Y < FL1 + 6, a, np.where(Y < FL2 + 6, b, c)))[..., None]
         sky_ = np.array({"dawn": [1.10, 1.02, 1.00], "night": [0.45, 0.50, 0.62]}.get(m, [1.0, 1.0, 1.0]), np.float32)
@@ -2738,10 +2781,14 @@ def relighter(hs):
         if now == "candle":
             return s.rgb[win] * r
         if now == "fire":
-            return rgb if m == "eve" else embers(rgb, r, win)
+            if ("night", g) not in maps:
+                maps["night", g] = ratio("night", g)
+            return rgb if m == "eve" else embers(rgb, maps["night", g][win], win)
         if isinstance(now, tuple):
             r = r[0, 0] * 0 + figlight(now, m, g)
             r = np.maximum(r, 0.30)
+            if m == "night" and now[1] < 236:
+                return np.clip(rgb * np.array([0.84, 0.90, 0.98], np.float32), 0, 1)
             r = np.minimum(r, r[..., :1] * 1.45 + 0.12)
             return np.clip(rgb * r, 0, 1)
         r = np.minimum(r, r[..., :1] * 1.6 + 0.10)
@@ -2754,7 +2801,7 @@ def relighter(hs):
     s.relight = relight
 
 
-def calm(s, tol=0.050):
+def calm(s, bare, tol=0.046, wide=0.062):
     """The plate's colours chosen so that they pack: a pixel keeps the colour of the one before it, or above it, when that is nearly as
     good as its own best."""
     best = s.match
@@ -2769,7 +2816,7 @@ def calm(s, tol=0.050):
         hue_ = np.tile(np.array([1.0, 1.8, 1.8], np.float32), L.shape[-1] // 3)
         L, look = L * hue_, look * hue_
         d = np.sqrt(((L - look[out]) ** 2).sum(-1))
-        w = tol * (0.6 + np.clip(L[..., 0], 0.2, 0.9))
+        w = np.where(bare[y0:y0 + L.shape[0], x0:x0 + L.shape[1]], wide, tol) * (0.6 + np.clip(L[..., 0], 0.2, 0.9))
         for x in range(1, L.shape[1]):
             c = out[:, x - 1]
             q = np.sqrt(((L[:, x] - look[c]) ** 2).sum(-1))
@@ -2779,7 +2826,25 @@ def calm(s, tol=0.050):
             q = np.sqrt(((L[y] - look[c]) ** 2).sum(-1))
             out[y] = np.where(q < d[y] + 0.8 * w[y], c, out[y])
         return out
-    s.match = match
+
+    before = {}
+
+    def match2(L, z, y0, x0, gain, flat=None):
+        """A figure's pixel keeps the colour of the pose before where that is nearly right."""
+        out = match(L, z, y0, x0, gain, flat)
+        if flat is None and L.shape[1] < 320:
+            at = (z, y0, x0, L.shape[:2])
+            ids, cen = s.table[z]
+            look = np.zeros((256, L.shape[-1]), np.float32)
+            look[ids] = cen
+            if before.get("at") != at:
+                before.update(at=at, was=[])
+            for q in before["was"][-1:] + before["was"][:2]:
+                d = np.sqrt(((L - look[q]) ** 2).sum(-1))
+                out = np.where(d < 0.045, q, out)
+            before["was"].append(out)
+        return out
+    s.match = match2
 
 
 def paint(hs):
@@ -2787,8 +2852,12 @@ def paint(hs):
     a, b = F.Scene.down(side(Y)), F.Scene.down(side(Y, True))
     x = F.Scene.down(X)
     hs.wood = (x < a - 2) | (x > b + 2)
-    for fn in (sky, distance, trunk, floors, crown, hall, carvings, larder, hearth, door, stairs, hangings, cord, twigtree, table, upstairs, pantry):
+    for fn in (sky, distance, trunk, floors, crown, hall):
         fn(hs)
+    bare = hs.s.rgb.copy()
+    for fn in (carvings, larder, hearth, door, stairs, hangings, cord, twigtree, table, upstairs, pantry):
+        fn(hs)
+    hs.bare = F.Scene.down((np.abs(bare - hs.s.rgb).sum(-1) < 0.004).astype(np.float32)) > 0.99                # walls, bark, snow and wood: broad tones do
 
 
 def script():
@@ -2831,11 +2900,12 @@ def build():
     hs = House(s)
     paint(hs)
     hs.finish()
+    s.thrift = 0.035
     s.moods = ["eve", "night", "dawn"]
     relighter(hs)
     s.flicker()
     s.dither = 0.0
-    calm(s)
+    calm(s, hs.bare)
     X, Y = np.meshgrid(np.arange(320) + 0.5, (np.arange(600) + 0.5) * 1.2)
     lab = F.oklab(F.Scene.down(s.rgb))
     hue = np.hypot(lab[..., 1] - 0.055, lab[..., 2] - 0.075)

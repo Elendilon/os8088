@@ -1691,7 +1691,7 @@ def bulbs(p):
             core = ramp(c, 0.10 + 0.84 * on)
             halo = lerp(rgb8("#0c2a1c"), rgb8(c[1]), 0.42 * on)
             return np.where((q < 1.7)[..., None], core, halo), np.where(q < 2.9, 1.0, 0.0)
-        s.animate("bulbs", w, fn, 4, 20, 420, zone="low")
+        s.animate("bulbs", w, fn, 4, 16, 420, zone="low")
 
 
 def treestar(p):
@@ -1772,18 +1772,17 @@ def burst(p):
 def room_runs(p):
     s = p.s
     burst(p)
-    s.animate("fire", s.win(118, 584, 202, 654), flames, 16, 33, 75, zone="low", free=~p.before)
+    s.animate("fire", s.win(118, 584, 202, 654), flames, 16, 31, 75, zone="low", free=~p.before)
     treestar(p)
     bulbs(p)
     glints(p)
     candle_flames(p)
     pendulum(p)
     m = mask_window(s)
-    r, g, b = (F.Scene.down(s.rgb)[..., i] for i in range(3))
-    sky = np.stack([r, g, b], -1)
-    m &= np.abs(sky - rgb8(PANE)).max(-1) < 0.02
-    s.flat |= m
-    s.snow("pane", m, layers=((60, 1, 1.7, 0.95),), n=10, ms=100, zone="low", backs=1, seed=4, slant=0.10)
+    c = F.oklab(F.Scene.down(s.rgb))
+    dark = (c[..., 0] < 0.50) & (c[..., 2] < -0.02)                      # the night, the woods, the far hill: against the snow and the houses no flake is seen
+    m &= dark
+    s.snow("pane", m, layers=((75, 1, 1.7, 0.95),), n=8, ms=110, zone="low", backs=2, seed=4, slant=0.10, tol=0.075)
 
 
 # ------------------------------------------------------------------------------------------- the cat --
@@ -3247,8 +3246,8 @@ def roof_runs(p):
     s.animate("aurora", s.win(90, 0, 320, 108), aurora, 10, 36, 260, zone="top", free=(blue[..., 2] > blue[..., 0] * 1.5))
     m = np.zeros((s.h, 320), bool)
     m[:118] = True
-    s.snow("far", m, layers=((26, 1, 1.5, 0.75),), n=8, ms=100, zone="top", backs=2, seed=11, slant=0.12, tol=0.03)
-    s.snow("near", m, layers=((12, 2, 3.0, 1.0),), n=8, ms=80, zone="top", backs=1, seed=12, slant=0.22, tol=0.04)
+    s.snow("far", m, layers=((26, 1, 1.5, 0.75),), n=8, ms=100, zone="top", backs=2, seed=11, slant=0.12, tol=0.022)
+    s.snow("near", m, layers=((12, 2, 3.0, 1.0),), n=8, ms=80, zone="top", backs=1, seed=12, slant=0.22, tol=0.022)
 
 
 CATS = [dict(hang=0.0), dict(hang=0.0, breath=0.8), dict(hang=2.6), dict(hang=-2.4), dict(hang=0.0, ear=1.4), dict(hang=0.0, up=0.55, eyes="open", look=(-0.6, 0.6)), dict(hang=2.6, up=0.55, eyes="open", look=(-0.9, 0.7)), dict(hang=0.0, up=0.55, eyes="shut")]
@@ -3264,7 +3263,7 @@ def cat_on_shelf(X, Y, k):
 
 
 UPS = [None, dict(y=500, p=dict(cast.SANTA["stand"], scarf=1, face=dict(eyes="up", mouth="o", brow=0.8, flop=0.0))), dict(y=462, p=dict(cast.SANTA["stand"], scarf=1, face=dict(eyes="us", mouth="smile", brow=0.5))),
-       dict(y=462, p=dict(cast.SANTA["stand"], scarf=1, face=dict(eyes="happy", mouth="open", brow=0.6))), dict(y=350, p=dict(cast.SANTA["stand"], scarf=1))]
+       dict(y=462, p=dict(cast.SANTA["stand"], scarf=1, face=dict(eyes="happy", mouth="open", brow=0.6)))]
 
 
 def flue_scene(X, Y, k):
@@ -3292,7 +3291,7 @@ def out_of_chimney(X, Y, laugh=False):
 
 TEAMS = [dict(), dict(rudolph=dict(eyes="shut")), dict(rudolph=dict(ear=1.0)), dict(gazer=dict(eyes="shut")), dict(gazer=dict(ear=1.0)), dict(lamps=dict(chew=1.0)), dict(lamps=dict(eyes="shut", chew=0.6)), dict(sleepy=dict(ear=1.2)),
          dict(sleepy=dict(head=(1, -1), tilt=-2, eyes="open")), dict(sleepy=dict(head=(1, -1), tilt=-2, eyes="happy")),                      # 8 9 she wakes
-         "aboard", "aboardlaugh", "kick1", "kick2", "gone"]
+         "aboard", "aboardlaugh", "gone"]
 
 
 def team_pose(X, Y, k):
@@ -3305,21 +3304,11 @@ def team_pose(X, Y, k):
     if isinstance(q, dict):
         return team(X, Y, q)
     rgb, al = team(X, Y, dict(sleepy=dict(head=(1, -1), tilt=-2, eyes="open")))
-    c, a = outside(X, Y, "aboardlaugh" if q.startswith("kick") else q, (254, 199), 0.58)
+    c, a = outside(X, Y, q, (254, 199), 0.58)
     side = blob(X - SLEIGH[0], Y - SLEIGH[1], [(-38, -30), (-34, -36), (-29, -33), (-27, -25), (-14, -21), (4, -24), (22, -30), (36, -40), (44, -50), (52, -48), (50, -34), (44, -18), (60, 10), (-46, 10), (-40, -17)], 8)
     a = a * (1 - aa(side)) * (X < 290)                                  # he sits behind its side, before the sack
     k_ = a[..., None]
     rgb, al = rgb * (1 - k_) + c * k_, np.maximum(al, a)
-    if q.startswith("kick"):                                            # sixteen hoofs begin to dig
-        n = 2 if q == "kick2" else 1
-        for d in HERD:
-            for i in range(5 + 4 * n):
-                x = d["x0"] - 20 + 44 * rnd(i, d["x0"], 3) - 5 * n
-                y = d["y0"] + 1 - (4 + 15 * n) * rnd(i, d["x0"], 4)
-                f = circle(X, Y, (x, y), 1.0 + (1.6 + 1.6 * n) * rnd(i, d["x0"], 5))
-                k_ = aa(f)[..., None]
-                rgb = rgb * (1 - k_) + ramp(FROST, np.clip(0.92 - 0.07 * (Y - y), 0, 1)) * k_
-                al = np.maximum(al, aa(f))
     return rgb, al
 
 
@@ -3443,7 +3432,7 @@ def clips(p):
     # she wakes, he climbs in, they go: one sequence, 16.6 seconds, so that what never meets is never paid for
     s.clip("team", w, fn, len(TEAMS), dither=0.0, seqs=dict(
         idle=[(0, 1300), (1, 120), (0, 800), (5, 240), (0, 240), (5, 240), (0, 240), (5, 240), (0, 900), (4, 170), (0, 170), (4, 170), (0, 1500), (3, 130), (0, 700), (7, 150), (0, 1200), (2, 170), (0, 170), (2, 170), (0, 900), (6, 140), (0, 700)],
-        ready=[(0, 300)], go=[(0, 1600), (7, 170), (0, 170), (7, 170), (0, 400), (8, 1500), (9, 900), (8, 2400), (9, 160), (8, 3600), (9, 600), (10, 2200), (11, 1100), (10, 2600), (12, 520), (13, 2140), (14, 400)], away=[(14, 1000)]), hold="idle")
+        ready=[(0, 300)], go=[(0, 1600), (7, 170), (0, 170), (7, 170), (0, 400), (8, 1500), (9, 900), (8, 2400), (9, 160), (8, 3600), (9, 600), (10, 2200), (11, 1100), (10, 2600), (11, 500), (10, 2160), (12, 400)], away=[(12, 1000)]), hold="idle")
     o = cast.out_clip(s, STANDS, ROOFZ, ("stand", "pat", "laugh"), None, free=clear_of_team(s, p))
     ow, ofn, no = s.win(118, 30, 232, 214), o["fn"], o["poses"]
     small = o["win"]
@@ -3469,7 +3458,7 @@ def clips(p):
     s.clip("far", s.win(0, 0, 226, 78), lambda X, Y, k: little_sleigh(X, Y, *WAY[k], turn=-10) if k else (np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)), len(WAY), dither=0.0, seqs=dict(
         fly=[(0, 100)] + [(k, 560) for k in range(1, len(WAY))] + [(0, 300)]))
     # the loft
-    s.clip("flue", s.win(FLUE[0] - 4, FLUE[1] - 4, FLUE[2] + 4, FLUE[3] + 10), flue_scene, len(UPS), dict(up=[(0, 100), (1, 700), (2, 1900), (3, 1100), (2, 900), (4, 500), (0, 100)]), free=p.fluemask, dither=0.0)
+    s.clip("flue", s.win(FLUE[0] - 4, FLUE[1] - 4, FLUE[2] + 4, FLUE[3] + 10), flue_scene, len(UPS), dict(up=[(0, 100), (1, 700), (2, 2100), (3, 1100), (2, 1100), (0, 100)]), free=p.fluemask, dither=0.0)
     M = [("tree", 0), ("tree", 1), ("tree", 2), ("level", 0), ("gift", 0), None]
     s.clip("mice", s.win(*MICE), lambda X, Y, k: mice(X, Y, *M[k]) if M[k] else (np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)), len(M), dither=0.0, seqs=dict(
         idle=[(0, 700), (1, 160), (0, 160), (1, 160), (0, 1500), (2, 700), (0, 300), (2, 900), (0, 900)],
@@ -3531,7 +3520,7 @@ def lights(p):
     s.maps["warm"] = np.clip(1.05 * fire + 0.55 * np.exp(-(np.hypot((X - 50) / 60, (Y - 590) / 110)) ** 2) * room + 0.9 * np.exp(-(np.hypot(X - LANTERN[0], Y - 370) / 66) ** 2) * (Y > 238) * (Y < 470), 0, 1).astype(np.float32)
     s.maps["out"] = (1 - smooth(214, 240, Y)).astype(np.float32)
     s.maps["high"] = np.clip(1 - Y / 150, 0, 1).astype(np.float32)
-    s.moods = ["base", "hush", "flurry"]
+    s.moods = ["base", "hush"]
 
     def relight(mood, g, rgb, win):
         f, wm, out, hi = (s.maps[k][win][..., None] for k in ("fire", "warm", "out", "high"))
@@ -3539,8 +3528,6 @@ def lights(p):
         if mood == "hush":
             inn = q * (0.52 + 0.54 * wm) * lerp(np.array([0.86, 0.84, 1.10], np.float32), np.array([1.06, 0.96, 0.84], np.float32), wm[..., 0])
             q = inn * (1 - out) + q * out * np.array([0.90, 0.92, 0.98], np.float32)
-        elif mood == "flurry":                                          # snow from sixteen hoofs: for a moment there is nothing else
-            q = q * 0.05 * out + out * np.array([0.82, 0.89, 1.0], np.float32) * (0.95 - 0.16 * hi) + q * (1 - out)
         if g:
             q = q * (1 + g * f * np.array([0.34, 0.25, 0.14], np.float32)) + g * f * 0.012
         return q
@@ -3550,7 +3537,7 @@ def lights(p):
     s.still = np.where(s.soft, 0.0, 1.0).astype(np.float32)
     # where the eye rests: k, how much its colours count when the palette is chosen; c, how much of the calm it gets. Logs, floor and stone get all of it
     for bb, k, c in (((24, 478, 76, 514), 2.0, 0.5), ((6, 510, 104, 660), 2.0, 0.55), ((0, 655, 92, 720), 2.4, 0.4), ((84, 512, 112, 556), 2.5, 0.35), ((142, 520, 178, 556), 2.0, 0.4), ((210, 512, 240, 556), 2.5, 0.35), ((84, 484, 114, 536), 1.5, 0.5),
-                     ((138, 484, 184, 530), 2.0, 0.4), ((82, 548, 238, 602), 2.4, 0.4), ((212, 492, 244, 532), 4.0, 0.25), ((234, 502, 316, 560), 2.0, 0.35), ((192, 640, 224, 662), 2.0, 0.4), ((116, 616, 204, 664), 1.2, 0.5), ((282, 676, 320, 720), 1.5, 0.45),
+                     ((138, 484, 184, 530), 5.0, 0.3), ((82, 548, 238, 602), 2.4, 0.4), ((212, 492, 244, 532), 4.0, 0.25), ((234, 502, 316, 560), 2.0, 0.35), ((234, 502, 316, 524), 5.0, 0.35), ((192, 640, 224, 662), 2.0, 0.4), ((116, 616, 204, 664), 1.2, 0.5), ((282, 676, 320, 720), 1.5, 0.45),
                      ((84, 668, 130, 706), 1.5, 0.5), ((96, 678, 226, 718), 1.0, 0.7), ((236, 562, 290, 614), 1.5, 1.0),
                      ((36, 366, 118, 424), 4.0, 0.3), ((36, 412, 108, 458), 1.6, 0.45), ((70, 318, 98, 356), 12.0, 0.3), ((36, 314, 56, 354), 3.0, 0.4), ((98, 314, 122, 362), 3.0, 0.4), ((226, 268, 266, 324), 2.5, 0.35), ((206, 324, 234, 376), 2.0, 0.4),
                      ((206, 384, 292, 466), 3.5, 0.35), ((226, 324, 290, 388), 1.6, 0.5),
@@ -3595,8 +3582,8 @@ def script(p):
         # the roof: out he comes, and there is one who has not woken; and then she wants his scarf
         ("loop", "mice", "bed"), ("sfx", "poof"), ("playw", "him", "out"), ("sfx", "bells"), ("playw", "him", "stand"), ("play", "him", "pat"), ("play", "team", "go"), ("loop", "team", "away"), ("play", "him", "tug"), ("play", "him", "laugh"), ("play", "him", "go"),
         ("wait", 4.5), ("sfx", "bells"), ("wait", 4), ("sfx", "hoho"), ("wait", 5.0), ("sfx", "bells"), ("wait", 1.4), ("sfx", "hoho"), ("wait", 1.2),
-        # sixteen hoofs in deep snow
-        ("sfx", "hoof"), ("wait", 0.8), ("mood", "flurry", 0.9), ("wait", 0.6), ("sfx", "whoosh"), ("wait", 2.6), ("mood", "hush", 2.4), ("wait", 2.6),
+        # sixteen hoofs in deep snow: it flies, for a moment one sees nothing at all, and the roof is empty
+        ("sfx", "hoof"), ("rate", "near-0", 34), ("rate", "far-0", 45), ("wait", 3.0), ("sfx", "whoosh"), ("fade", "out", 0.7), ("mood", "hush", 0.2), ("wait", 1.2), ("fade", "in", 1.6), ("rate", "near-0", 80), ("rate", "far-0", 100), ("wait", 1.2),
         ("sfx", "bells"), ("playw", "far", "fly"), ("wait", 5), ("play", "cat", "down"), ("loop", "cat", "gone"), ("play", "santa", "cat"), ("loop", "santa", "curl"),
         # down through the house: all are in bed but one. And home; the cat has moved
         ("loop", "winmouse", "wave"), ("cam", 200, 8), ("wait", 3), ("sfx", "snore"), ("wait", 4), ("cam", 400, 8), ("wait", 6), ("playw", "santa", "peep"), ("wait", 5), ("playw", "mrs", "wave@green"), ("wait", 6)]
@@ -3667,6 +3654,7 @@ def build(parts="room"):
     PARTS = parts
     s = Calm("home", 600, split=(165, 400), art=(76, 66, 66), runs=(16, 97, 97))
     s.dither = 0.15
+    s.thrift = 0.035
     p = Pic(s)
     if "roof" in parts:
         paint_roof(p)
