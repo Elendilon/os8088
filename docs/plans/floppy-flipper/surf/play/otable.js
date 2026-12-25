@@ -14,7 +14,7 @@ function eightways(B) {
   t.line([[8, 306], [8, 4], [312, 4], [312, 306]], {r: 1.5});
   t.hull('blimp', 168, 36, 106, 42);                                        // the blimp: the lid of the table
   t.disc(168, 82, 12, {id: 'gondola', kick: 60});
-  t.disc(118, 122, 11, {id: 'gull', n: 0, kick: 150}).disc(202, 118, 11, {id: 'gull', n: 1, kick: 150}).disc(160, 152, 11, {id: 'gull', n: 2, kick: 150});
+  t.disc(122, 134, 11, {id: 'gull', n: 0, kick: 150}).disc(202, 118, 11, {id: 'gull', n: 1, kick: 150}).disc(160, 152, 11, {id: 'gull', n: 2, kick: 150});
   t.disc(34, 164, 17, {id: 'pelican', kick: 90}).line([[8, 196], [44, 198]], {r: 1.5}).line([[44, 198], [62, 205]], {r: 2});                    // the pelican on his post, and the arm's curl in front of it
   t.line([[312, 110], [278, 114], [258, 126]], {r: 1.5}).disc(242, 142, 15, {id: 'boy', kick: 90}).line([[248, 157], [262, 180]], {r: 1.5}).line([[262, 180], [312, 180]], {r: 1.5});  // the hut's roof, the boy, the pier's deck
   t.line([[312, 197], [276, 198], [258, 205]], {r: 2});
@@ -51,7 +51,7 @@ function eightways(B) {
     if (g.hang && g.t > g.hang) { g.hang = 0; g.say('WHAT A RIDE'); for (const f of FINS) { g.T.flips.find(q => q.name === f.id).on = false } g.got = {}; g.blows = {}; g.emit('hangend') }
     // the sets: small, small, big, then a lull
     if (g.t > g.set3 && b.st !== 'wait') { g.wave(g.setn === 2); g.emit('swell', g.setn); if (g.setn === 2) g.say('THE BIG ONE'); if (g.setn === 2) g.turn = g.t + 3; g.set3 = g.t + [3.4, 3.4, 18][g.setn]; g.setn = (g.setn + 1) % 3 }
-    if (g.turn && g.t > g.turn) { g.turn = 0; g.safe = 0; g.side = -g.side; g.emit('turn', g.side) }
+    if (g.turn && g.t > g.turn) { g.turn = 0; g.safe = 0; g.side = -g.side; if (!g.msg) g.say(g.side > 0 ? 'CURRENT > > >' : 'CURRENT < < <'); g.emit('turn', g.side) }
     // the edges: the urchins, or the crab, take a moment to get hold of it; the current or a wave may take it out again
     const at = b.st === 'free' && g.under === 0.5 ? (b.x < t.edge[0] ? 'urchin' : b.x > t.edge[1] ? 'crab' : '') : ''; if (at) { g.nip = (g.nip || 0) + 1 / 140; if (g.nip > 1.1) { g.nip = 0; return t.lose(g, at) } } else g.nip = 0
     if (b.st === 'free' && !g.flat) { if (g.under === 1) { g.air -= 1 / 140; if (g.air <= 0) { g.flat = true; g.say('FLAT'); g.emit('flat'); const y = b.y / A; g.carry([[b.x, b.y / A], [b.x + (160 - b.x) * .5, Math.max(y, 540)], [160, 616]], 2.4, q => t.lose(q, 'flat'), 'flat') } } else g.air = Math.min(AIR, g.air + 1 / 20) } };

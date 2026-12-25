@@ -640,7 +640,7 @@ speed (860), by `floppy-flipper/surf/catch.py`. **A calculation, not play.**
 | engine work asked for | a wave that pushes, and carries; water that slows | gravity by place; a flipper that swings two ways |
 | CGA and Hercules | middling: the beach is strong, the wave a drawn edge | good: silhouettes, one hard line |
 
-**The recommendation is OVER AND UNDER.** It is a pinball table before it is anything else: down is
+**The recommendation is OVER AND UNDER** (the owner chose EIGHT WAYS: section 14). It is a pinball table before it is anything else: down is
 down, the fins are at the foot, and the wave is something a player learns to catch. The
 beach is the right way up for once, so the hook explains itself. And every
 fin is a small theft with a face on it. EIGHT WAYS is the better single picture of Ocho and the
@@ -724,3 +724,29 @@ is a fair reading, the exact percent is not. The fins come in a good order by th
 minute or so, the paddle last, at a minute and a half.
 
 **It proves the layout holds together, not that it is fun, and not the 8088.**
+
+### 14.4 The quality pass
+
+![EIGHT WAYS, repainted](floppy-flipper/surf/out/eightways-story.png)
+
+`eightways.py` reads `play/layout.json` on every run, so the walls, paddles and circles are drawn where the ball meets them;
+the arms' paths are drawn by hand to today's pivots and want looking at if a paddle moves more than a few pixels.
+
+- **The upper display is the sign on an airship's flank**, and the airship is the lid of the table. One of Ocho's arms
+  holds its mooring rope. The pilot looks down; the gondola is something to hit.
+- **Drawn again from nothing:** the pelican (his neck was an egg laid on his body, his eye an empty square), the boy (his
+  nose floated off his face, he had no eye and no line on his rod), the gulls (no eyes; now one is cross, one startled, one half
+  asleep), the clam (a broken outline), the moray (a ghost of him was smeared into the plate), the diver, the hut and pier,
+  the television, the wreck, the kelp.
+- **Numbers:** common 94, top 63 and low 62 moving colours; 38 and 31 colour writes a 35 Hz frame on average; the plate
+  44,516 bytes at zlib level 9. **150 sprites, about 954,000 pixels unpacked**: most of it is the storyboard's big poses,
+  but the paddles, faces and people the game needs have not been priced, and must be before the engine.
+
+### 14.5 Still open
+
+- **Whether it is fun**, which only playing says. First things to ask of it: does a ball falling through the gap
+  and floating back up feel right; is the turn of the current seen in time; is the dunk used.
+- The current shows as foam moving on the surface, arrows on the lower display and a word on the upper one. The waves could show it too.
+- The page has effects and no music.
+- Nudge and tilt are not in it.
+- The final mode is a score and a light. The picture of him standing on the wave is painted and not used in play.
