@@ -610,10 +610,10 @@ ffv_v_ballc:
     jne .work                   ; long image withholds the cover)
 .idle:
     mov al, FFR_NONE
-    cmp byte [ffv_pdue], 0      ; a flipper due on the glass is something to
-    je .idle1                   ; write - and a ball that has not moved is
-    xor al, al                  ; composed again, over the flipper as it
-                                ; will be
+    mov ah, [ffv_pdue]          ; a flipper due on the glass is something to
+    or ah, [ffv_pnow]           ; write - and a ball that has not moved is
+    jz .idle1                   ; composed again, over the flipper as it
+    xor al, al                  ; will be
     cmp byte [ffv_new], 0
     jne .work
 .idle1:
@@ -1123,6 +1123,12 @@ ffv_v_ballc:
     mov byte [ffv_zgo], 0
 .o10:
     mov [ffv_zrow0], al
+    cmp byte [ffv_pnow], 0      ; (a flipper the view is coming up to: now - ffv_dues)
+    je .o11
+    push ax
+    call ffv_pearly
+    pop ax
+.o11:
 ..@ffv_t_comp1:
     FF_VERB_OUT
 
@@ -1132,6 +1138,7 @@ ffv_v_ballc:
 ; ball's, the old or the new, or lie between them: those few are [ffv_nl], and
 ; ffv_ppatch looks at no other. Clobbers everything but DS
 ffv_dues:
+    mov byte [ffv_pnow], 0
     mov word [ffv_pmin], 0FFFFh
     mov word [ffv_ptop], 0FFFFh ; (the highest of those that wait)
     xor ax, ax                  ; what holds both boxes: AX to BX, CX to DX
@@ -1213,6 +1220,27 @@ ffv_dues:
     jae .out
     cmp dx, [ffv_line]
     jbe .out
+    ; A FLIPPER THE VIEW COMES UP TO IS PAID BEFORE THE PRESENT (FLIPPER-SPEC 118.12). One
+    ; that changed pose out of the view waits, and is due in the image whose view first
+    ; has a line of it. Coming down that is its first lines, which its list writes first, a
+    ; view's length ahead of the beam. COMING UP it is its LAST lines, on the view's first:
+    ; the list has them last, 4k to 5k clocks after the rise, and the beam is on the view's
+    ; first line 5.6k after it at 4.77 MHz - the upper flipper's foot stood in its old pose
+    ; for a refresh (flipper-played-vga at every refresh: 4 runs of 10). But no line of it
+    ; is on the glass NOW - all of it is over the view that shows, [ffv_cur], until the
+    ; flip - so it goes at this verb's end, before the wait, and races nothing. (A table
+    ; with ends, whose shown line is the palette's to say, and a loose thing's cells: as
+    ; they were.)
+    cmp bx, [ffv_nfl]
+    jae .in
+    cmp dx, [ffv_cur]
+    ja .in
+    cmp word [ffv_zbk], 0
+    jne .in
+    mov byte [ffv_pq + bx], 2
+    mov byte [ffv_pnow], 1
+    jmp short .near
+.in:
     mov byte [ffv_pq + bx], 1
     mov byte [ffv_pdue], 1
     cmp ax, [ffv_pmin]          ; (the highest of the due)
@@ -2350,6 +2378,31 @@ ffv_posew:
 .r:
     ret
 
+; ffv_pearly - the flippers ffv_dues marked 2, store to glass, NOW: none of their lines
+; is on the glass that shows (FLIPPER-SPEC 118.12). A flipper's box meets no other's.
+; Clobbers everything but DS
+ffv_pearly:
+    mov byte [ffv_pnow], 0
+    call ffv_lmode
+    xor di, di
+.f:
+    cmp di, [ffv_oln]
+    jae .r
+    xor bh, bh
+    mov bl, [ffv_ol + di]
+    inc di
+    cmp byte [ffv_pq + bx], 2
+    jne .f
+    push di
+    call ffv_pone
+    pop di
+    jmp short .f
+.r:
+    mov dx, 3CEh                ; (write mode 0 again, as FFV_BALLW leaves it)
+    mov ax, 4005h
+    out dx, ax
+    ret
+
 ; ffv_pone - sprite BX's owed lines, store to glass. Write mode 1. Preserves BX.
 ; A FLIPPER whose pose on the glass is known is paid BY A LIST (FLIPPER-SPEC 38,
 ; 89): tools/fftable.py has, for each pair of poses, the bands of rows, each as
@@ -3298,6 +3351,7 @@ ffv_rx1:    dw 0
 ffv_ry0:    dw 0
 ffv_ry1:    dw 0
 ffv_vend:   dw 0                ; ...and the line past the view
+ffv_pnow:   db 0, 0             ; a flipper is to be paid before the present (ffv_dues)
 ffv_ptop:   dw 0                ; the first line of the highest that waits out of the view,
 ffv_pkb:    dw 0                ; ...less a box's lines, and less the view's: [ffv_anyo]
 ffv_pkv:    dw 0                ; is 2 while a walk can be told from them
