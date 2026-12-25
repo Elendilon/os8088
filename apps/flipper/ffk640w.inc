@@ -178,10 +178,9 @@ ffkw_event:
  %error "ffkw_event has two lines for one event"
 %endif
 ; a message: its page, its rank, its half seconds
-%macro FFKW_SAY 3
-    mov ax, FFWP_%1 | (%2) << 8
-    mov bl, %3
-    jmp ffkw_say
+%macro FFKW_SAY 3                ; (three bytes behind a call that does not come back)
+    call ffkw_sayd
+    db FFWP_%1, %2, %3
 %endmacro
 .chip:
     mov dx, 12
@@ -323,8 +322,12 @@ ffkw_event:
 ; ffkw_say - AL = a page, AH its rank, BL its half seconds, [ffkw_n]'s points and
 ; argument: a message, up at once - or, when one of a higher rank is (or its like,
 ; from 3 up), behind it: from 3 up; the others are not said. One of 3 up that is
-; put off comes back after
+; put off comes back after. ffkw_sayd - the same, the three behind its call
 ; -----------------------------------------------------------------------------
+ffkw_sayd:                      ; STKBALANCE-NET: -2
+    pop si
+    lodsw
+    mov bl, [si]
 ffkw_say:
     mov [ffkw_n], ax
     mov al, bl

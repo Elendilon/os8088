@@ -5290,7 +5290,7 @@ each card's rate). The clock behind them stands through HALT.
 
 **An image has the captive ball if it moved, and then the lamps or one loose
 thing, in turn.** Neither when a flipper changes pose in it or the view moves five
-lines, for two images at most. A chip out of its socket and the drive's door are
+lines, for two images at most; four at every refresh, the same time (118.7). A chip out of its socket and the drive's door are
 told in the image they happen in; the wheel has the rest.
 
 **A loose thing** (the bug, a card, a part, a chip, the captive ball) has holes, may
@@ -7497,7 +7497,7 @@ at the most, and what could be done is that nothing else makes those images late
 
 - **640K's loose things look at the clock** (`ffe_props`, the VGA): a cell made is 15k to 40k clocks, and they
   were drawn in the first image that was not called long. One that is a refresh old when its props come now
-  puts them off, 12 images at most (`FFK_LWAITS`).
+  puts them off, 12 images at most (`FFK_LWAITS`). At every refresh: half a refresh old, and 24 (118.7).
 - **An image is to be ready 2,400 counts before its present**, not 1,400: half of the late ones had missed by less.
 
 Turbo, every card fitted, 86Box, the mean of three runs, before / now: over nine images 7.3 / 5.0 of 144 late,

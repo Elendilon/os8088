@@ -35,6 +35,7 @@ ffg_run:
     call ffe_wnow
     mov [ffg_t0], ax
     pop ax
+    jc .r                       ; (past a word since the present: nothing has the time)
     cmp al, [ffg_pg]
     je .same
     push ax
@@ -84,10 +85,9 @@ ffg_run:
 .r:
     mov al, [ffg_more]
     ret
-.live:                          ; THE PAGE STANDS: what has changed of it
-    mov bx, FFG_CLOOK
-    call ffg_time
-    jc .r
+.live:                          ; THE PAGE STANDS: what has changed of it. (The clock was
+    cmp word [ffe_dleft], FFG_CLOOK ; read a dozen counts ago: not again, 560 clocks)
+    jb .r
     mov word [ffg_op], ffg_ops
     mov word [ffg_k], 0
 .c:
