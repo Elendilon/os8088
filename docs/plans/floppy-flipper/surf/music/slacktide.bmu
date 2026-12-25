@@ -1,0 +1,78 @@
+; "Slack Tide" - he is lying on the board. Lap steel and ukulele, F major, 96 BPM with the 8ths swung:
+; a row is a third of a beat (11, 12 and 11 sub-ticks), a bar twelve rows (2.5 s). An original tune.
+; `:2` and `:1` are a swung pair. The steel comes up to a note from a step under it (`&`).
+; Intro 1; A 8, A' 8 (F, F7, B flat, B flat minor and home); B 8 (B flat, F ... round by A and D minor)
+song slacktide "Slack Tide"
+groove 11 12 11
+unit 24
+rows 12
+measure 12
+spkbass
+scale f g a b- c d e e- d- c+ b
+sea 2
+voice lead steel
+voice bass sbass
+voice chord uke
+voice drum kick
+lead I1 = r:9 o5 q3 v13 c:2 d:1 |
+lead A1 = o5 q2 v14 e:1&f:5 d:2 c:1 <a:3 |
+lead A2 = o4 q2 v14 b:1&>c:5 <a:2 >c:1 e-:3 |
+lead A3 = o5 q2 v14 d:1&e-:1&d:4 <b-:2 >d:1 f:3 |
+lead A4 = o5 q2 v14 e:1&f:2 d-:3 <b-:3 >d-:3 |
+lead A5 = o5 q2 v14 c:5 <a:1 >c:3 f:3 |
+lead A6 = o5 q2 v14 f+:1&g:5 f:2 d:1 <b:3 |
+lead A7 = o5 q2 v14 c:3 e:2 d:1 <b-:3 >e:3 |
+lead A8 = o5 q3 v14 e:1&f:8 r:1 c:1 d:1 |
+lead A9 = o5 q3 v14 e:1&f:8 r:1 f:1 a:1 |
+lead B1 = o5 q2 v14 a:1&b-:5 a:2 f:1 d:3 |
+lead B2 = o5 q2 v14 b:1&>c:5 <a:2 f:1 c:3 |
+lead B3 = o5 q2 v14 d:3 f:2 a:1 b-:3 f:3 |
+lead B4 = o5 q3 v14 g+:1&a:8 r:3 |
+lead B5 = o5 q2 v14 a:3 g:2 e:1 c+:3 e:3 |
+lead B6 = o5 q2 v14 e:1&f:5 e:2 d:1 a:3 |
+lead B7 = o5 q2 v14 g:3 f:2 d:1 <b:3 >d:3 |
+lead B8 = o5 q2 v14 c:3 <b-:3 g:3 >c:2 d:1 |
+bass F = o2 q3 v12 f:6 >c:6 |
+bass F7 = o2 q3 v12 f:6 e-:6 |
+bass Bb = o2 q3 v12 b-:6 f:6 |
+bass G = o2 q3 v12 g:6 d:6 |
+bass C = o2 q3 v12 c:6 g:6 |
+bass FC = o2 q3 v12 f:3 a:3 >c:3 <a:3 |
+bass A = o2 q3 v12 a:6 e:6 |
+bass Dm = o2 q3 v12 d:6 a:6 |
+bass FF = o2 q3 v12 f:6 f:3 c:3 |
+chord uF = o4 q2 v12 r:3 [f a >c]:2 [f a >c]:1 r:3 [f a >c]:2 [f a >c]:1 |
+chord uF7 = o4 q2 v12 r:3 [e- a >c]:2 [e- a >c]:1 r:3 [e- a >c]:2 [e- a >c]:1 |
+chord uBb = o4 q2 v12 r:3 [f b- >d]:2 [f b- >d]:1 r:3 [f b- >d]:2 [f b- >d]:1 |
+chord uBm = o4 q2 v12 r:3 [f b- >d-]:2 [f b- >d-]:1 r:3 [f b- >d-]:2 [f b- >d-]:1 |
+chord uG7 = o4 q2 v12 r:3 [f g b]:2 [f g b]:1 r:3 [f g b]:2 [f g b]:1 |
+chord uC7 = o4 q2 v12 r:3 [e b- >c]:2 [e b- >c]:1 r:3 [e b- >c]:2 [e b- >c]:1 |
+chord uA7 = o4 q2 v12 r:3 [e a >c+]:2 [e a >c+]:1 r:3 [e a >c+]:2 [e a >c+]:1 |
+chord uDm = o4 q2 v12 r:3 [f a >d]:2 [f a >d]:1 r:3 [f a >d]:2 [f a >d]:1 |
+drum D1 = v10 K:3 q8 v9 S:2 v6 h:1 q0 v9 K:3 q8 v9 S:2 v6 h:1 |
+order I1 F uF D1
+loop 1
+order A1 F uF D1
+order A2 F7 uF7 D1
+order A3 Bb uBb D1
+order A4 Bb uBm D1
+order A5 F uF D1
+order A6 G uG7 D1
+order A7 C uC7 D1
+order A8 FC uF D1
+order A1 F uF D1
+order A2 F7 uF7 D1
+order A3 Bb uBb D1
+order A4 Bb uBm D1
+order A5 F uF D1
+order A6 G uG7 D1
+order A7 C uC7 D1
+order A9 FF uF D1
+order B1 Bb uBb D1
+order B2 F uF D1
+order B3 Bb uBb D1
+order B4 FC uF D1
+order B5 A uA7 D1
+order B6 Dm uDm D1
+order B7 G uG7 D1
+order B8 C uC7 D1

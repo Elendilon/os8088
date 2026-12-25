@@ -1,0 +1,87 @@
+; "Eight Feet" - the bright one: a stomp for a sunny day. A major with a G natural when it struts,
+; 149 BPM: rows of 5 and 6 sub-ticks, a bar 88 (1.61 s). An original tune.
+; Intro 2; A 8, A 8 (the strut, twang); B 8 (organ over it, C sharp minor and home); A 8
+song eightfeet "Eight Feet"
+groove 6 5
+unit 16
+rows 16
+measure 16
+spkbass
+scale a b c+ d e f+ g+ g d+
+sea 4
+voice lead twang
+voice bass sbass
+voice chord stab
+voice drum kick
+lead I1 = r2 r8 o5 q2 v14 e8 f+8 g+8 |
+lead A1 = o5 q2 v15 l8 a e c+ e a4 b8 a8 |
+lead A2 = o5 q2 v15 f+4 d4 r8 f+8 g+8 a8 |
+lead A3 = o5 q2 v15 l8 g+ e <b >e g+4 a8 g+8 |
+lead A4 = o5 q2 v15 @tw5M e4. @twang c+8 r8 e8 f+8 g+8 |
+lead A5 = o5 q2 v15 l8 a e c+ e >c+4 <b8 a8 |
+lead A6 = o5 q2 v15 b4 a8 f+8 d4 f+8 a8 |
+lead A7 = o5 q2 v15 l8 g+ b g+ e d e f+ g+ |
+lead A8 = o5 q2 v15 @tw1M a4. @twang g8 f+8 e8 d8 c+8 |
+lead A9 = o5 q2 v15 a8 a8 r8 a8 r2 |
+lead B1 = @organ o6 q3 v14 c+4. <b8 g+4 e4 |
+lead B2 = @organ o5 q3 v14 a4. b8 >c+4 <a4 |
+lead B3 = @organ o5 q3 v14 f+4. g+8 a4 >d4 |
+lead B4 = @organ o6 q3 v14 c+4 <b4 a2 |
+lead B5 = @organ o6 q3 v14 c+4. d+8 e4 c+4 |
+lead B6 = @organ o6 q3 v14 d4. c+8 <b4 f+4 |
+lead B7 = @organ o5 q2 v14 l8 a f+ d+ f+ b a f+ d+ |
+lead B8 = o5 q1 v14 l16 e e e e g+ g+ g+ g+ b b b b >d d d d |
+bass A = o2 q2 v13 l8 a a >e <a >c+ <a >e <a |
+bass D = o2 q2 v13 l8 d d a d f+ d a d |
+bass E = o2 q2 v13 l8 e e b e g+ e b e |
+bass Cm = o2 q2 v13 l8 c+ c+ g+ c+ e c+ g+ c+ |
+bass Fm = o2 q2 v13 l8 f+ f+ >c+ <f+ a f+ >c+ <f+ |
+bass B = o2 q2 v13 l8 b b >f+ <b >d+ <b >f+ <b |
+bass Bm = o2 q2 v13 l8 b b >f+ <b >d <b >f+ <b |
+bass AX = o2 q2 v14 a8 a8 r8 a8 r4 e8 e8 |
+chord cA = o4 q2 v11 r8 [e a >c+]8 r8 [e a >c+]8 r8 [e a >c+]8 r8 [e a >c+]8 |
+chord cD = o4 q2 v11 r8 [f+ a >d]8 r8 [f+ a >d]8 r8 [f+ a >d]8 r8 [f+ a >d]8 |
+chord cE = o4 q2 v11 r8 [e g+ b]8 r8 [e g+ b]8 r8 [e g+ b]8 r8 [e g+ b]8 |
+chord cCm = o4 q2 v11 r8 [e g+ >c+]8 r8 [e g+ >c+]8 r8 [e g+ >c+]8 r8 [e g+ >c+]8 |
+chord cFm = o4 q2 v11 r8 [f+ a >c+]8 r8 [f+ a >c+]8 r8 [f+ a >c+]8 r8 [f+ a >c+]8 |
+chord cB = o4 q2 v11 r8 [f+ a b]8 r8 [f+ a b]8 r8 [f+ a b]8 r8 [f+ a b]8 |
+chord cBm = o4 q2 v11 r8 [f+ b >d]8 r8 [f+ b >d]8 r8 [f+ b >d]8 r8 [f+ b >d]8 |
+drum D0 = v14 k4 k4 k8 k8 q3 s8 s8 |
+drum D1 = v14 k8 v8 q3 h8 v14 s8 s8 v14 q0 k8 v8 q3 h8 v14 s8 v8 h8 |
+drum D2 = v14 k8 v8 q3 h8 v14 s8 s8 v14 q0 l16 T T T T t t t t |
+drum D3 = v14 q0 k8 k8 r8 k8 q3 l16 S S s s q0 T8 t8 |
+order - AX - D0
+order I1 A cA D2
+loop 2
+order A1 A cA D1
+order A2 D cD D1
+order A3 E cE D1
+order A4 A cA D2
+order A5 A cA D1
+order A6 D cD D1
+order A7 E cE D1
+order A8 A cA D2
+order A1 A cA D1
+order A2 D cD D1
+order A3 E cE D1
+order A4 A cA D2
+order A5 A cA D1
+order A6 D cD D1
+order A7 E cE D1
+order A9 AX - D3
+order B1 Cm cCm D1
+order B2 Fm cFm D1
+order B3 D cD D1
+order B4 A cA D2
+order B5 Cm cCm D1
+order B6 Bm cBm D1
+order B7 B cB D1
+order B8 E cE D2
+order A1 A cA D1
+order A2 D cD D1
+order A3 E cE D1
+order A4 A cA D2
+order A5 A cA D1
+order A6 D cD D1
+order A7 E cE D1
+order A9 AX - D3

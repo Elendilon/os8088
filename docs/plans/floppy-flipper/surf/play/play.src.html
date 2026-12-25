@@ -22,6 +22,7 @@ button:focus-visible,canvas:focus-visible{outline:3px solid var(--foam);outline-
 #big{position:absolute;inset:0;margin:auto;width:max-content;height:max-content;font:400 32px Shrikhand,serif;padding:14px 34px 16px;background:var(--sun);color:#2a0b04}#big[hidden]{display:none}
 #goal{font-weight:700;font-size:19px;margin:12px 0 0;min-height:1.6em}
 #pads{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:10px 0 14px;max-width:calc((100vh - 150px)*4/3)}#pads button{min-height:62px;font-size:18px}
+fieldset{border:0;margin:18px 0 14px;padding:0}legend{font:400 24px/1.1 Shrikhand,Georgia,serif;padding:0;margin-bottom:8px}#about{margin:0 0 12px;max-width:66ch;min-height:3.1em}.gap{width:14px}label{display:flex;flex-wrap:wrap;gap:12px;align-items:center;font-weight:700;min-height:44px}input[type=range]{accent-color:var(--sun);width:min(260px,60vw);height:32px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}#keys{margin:0;max-width:72ch}kbd{font:700 14px Figtree,sans-serif;background:var(--sea);border-radius:4px;padding:2px 7px}
 #text{padding:clamp(26px,4vw,54px) 0 clamp(34px,5vw,70px)}#text .in{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:26px 42px}#text p{margin:0}
 @media(max-width:700px){#rig .in{grid-template-columns:minmax(0,1fr) 62px;gap:14px}#whole{height:auto;width:100%}#big{font-size:23px;padding:10px 20px}#whole{grid-row:1}#ctl{grid-column:1/-1}}
@@ -33,6 +34,9 @@ button:focus-visible,canvas:focus-visible{outline:3px solid var(--foam);outline-
 <div id="ctl"><p id="goal" role="status"></p><div id="pads"><button id="pl" type="button">Left</button><button id="ps" type="button">Dunk</button><button id="pr" type="button">Right</button></div>
 <div class="row"><button id="again" type="button">New game</button><button id="auto" type="button" aria-pressed="false">Watch it play</button><button id="mute" type="button" aria-pressed="true">Sound</button><button id="look" type="button" aria-pressed="false">Look round</button><button id="slow" type="button" aria-pressed="false">Half speed</button></div>
 <div class="row"><button id="fin" type="button">Give me a fin</button><button id="swell" type="button">Send the big wave</button><button id="turn" type="button">Turn the current</button></div>
+<fieldset id="band"><legend>Music</legend><div class="row" id="songs"></div><p id="about"></p>
+<div class="row"><button id="fm" type="button" aria-pressed="true">AdLib card</button><button id="spk" type="button" aria-pressed="false">PC speaker</button><span class="gap"></span><button id="dball" type="button" aria-pressed="true">Follows the ball</button><button id="dair" type="button" aria-pressed="false">Above water</button><button id="dsea" type="button" aria-pressed="false">Under water</button></div>
+<label>Music volume <input id="mvol" type="range" min="0" max="100" value="60"></label></fieldset>
 <p id="keys"><kbd>←</kbd> <kbd>→</kbd> or both <kbd>Shift</kbd> keys work the fins on that side. <kbd>Space</kbd> dunks a ball that is floating. To start a ball, hold any of them and let go: the pelican throws it, further the longer you hold.</p></div>
 </div></div>
 <div id="text"><div class="in">
@@ -42,13 +46,15 @@ button:focus-visible,canvas:focus-visible{outline:3px solid var(--foam);outline-
 <div><h3>Six fins to find</h3><p>Two blows each on the pelican, the boy and the diver, one on the wreck and the moray, and a ball into the clam. Each goes on another arm and is another flipper. All eight is forty seconds at five times the score.</p></div>
 <div><h3>The third wave</h3><p>Small, small, big. Have the ball at the surface when the big one comes and it rides the crest and is thrown off the top.</p></div>
 <div><h3>Hold your breath</h3><p>Eight bubbles is eight seconds under water. Then the ball goes flat and sinks to whoever lives down there. The clam gives you air, and so does coming up.</p></div>
+<div><h3>The music dives too</h3><p>Every song is played by the game's own sequencer as an AdLib card or a PC speaker would sound it. When the ball goes under, the band stops and the same tune goes on slowly, as it would be heard down there, until the ball comes up.</p></div>
 <div><h3>What this is</h3><p>A layout to try, with rough physics that uses the finished tables' gravity and fin speed. It says how the table might feel, and nothing about speed on the real machine.</p></div>
 </div></div></main>
 <script>
 /*ENGINE*/
+/*SOUND*/
 </script><script src="eightways.js"></script><script>
 {
-const FONT=/*FONT*/{},{Game,Auto,HZ,A,SEA}=OF,{eightways,FINS}=OT,$=i=>document.getElementById(i),mod=(a,n)=>((a%n)+n)%n,b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const MUSIC=/*MUSIC*/{},FONT=/*FONT*/{},{Game,Auto,HZ,A,SEA}=OF,{eightways,FINS}=OT,$=i=>document.getElementById(i),mod=(a,n)=>((a%n)+n)%n,b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const inflate=async s=>new Uint8Array(await new Response(new Blob([b64(s)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
 let D=null,g,keys=0,pad=0,auto=null,on=false,acc=0,last=0,cam=60,look=false,snd=true,slow=false,ac=null,wake=0,cur=0,flash={},puffs=[],spin,drag=null,deepT=0,n3=0,flow=0;
 const vc=$('view').getContext('2d'),wc=$('whole').getContext('2d');
@@ -113,29 +119,46 @@ let nb=null;function hiss(v,d,lo=900,when=0){if(!ac||!snd)return;if(!nb){nb=ac.c
 const run=(ns,v,gap,d,type)=>ns.forEach((n,i)=>tone(440*2**((n-69)/12),v,d,i*gap,type));
 const FX={flip:()=>tone(150,.1,.07,0,'triangle',90),gull:()=>{tone(1500,.07,.12,0,'sawtooth',900);tone(1300,.05,.1,.1,'sawtooth',800)},gondola:()=>tone(520,.1,.12),blimp:()=>tone(110,.14,.18,0,'sine',80),pelican:()=>tone(240,.13,.2,0,'sawtooth',150),boy:()=>tone(620,.1,.2,0,'square',420),diver:()=>tone(300,.12,.25,0,'sine',620),boat:()=>tone(130,.14,.12),moray:()=>tone(190,.12,.25,0,'sawtooth',110),shut:()=>{tone(200,.15,.1);run([72,79,84],.07,.08,.3)},
 splash:()=>hiss(.2,.3,1100),dunk:()=>{tone(120,.2,.14,0,'triangle',60);hiss(.3,.35,700)},smack:()=>hiss(.08,.12,1500),dive:()=>tone(420,.05,.25,0,'sine',160),surface:()=>tone(200,.05,.2,0,'sine',500),wave:()=>hiss(.22,.7,600),ride:()=>{hiss(.3,1.2,700);run([64,67,71,76,79,83],.08,.09,.25)},fin:()=>run([60,64,67,72,76],.1,.07,.3),hang:()=>run([64,67,71,76,79,83,88],.11,.09,.4),lost:()=>{tone(900,.16,.05,0,'square');tone(400,.12,.6,.05,'sine',60)},saved:()=>run([67,72],.09,.1,.25),flat:()=>tone(330,.12,1.4,0,'sawtooth',50),turn:()=>hiss(.08,1.2,400),launch:()=>tone(180,.12,.25,0,'triangle',420),eye:()=>tone(55,.2,.9,0,'sine',40)};
+// ---- the music: the game's sequencer over the songs (../music), an OPL2 or a square wave (../../web/shell/sound.js)
+const SONGS=[['eightfeet','Eight Feet','A sunny surf stomp in A: twangy guitar, then a combo organ. The brightest, and the one most like a theme tune.'],['thirdwave','Third Wave','Surf at full tilt: fast picked guitar over a galloping band, in the sharp-edged scale the first surf records used.'],['slacktide','Slack Tide','Lap steel and ukulele, swung and lazy. He is lying on the board and has nowhere to be.'],['otherfeet',"Other People's Feet",'The heist. A walking bass, a clarinet on tiptoe, and an innocent organ in the middle when somebody looks.'],['sundayset','Sunday Set','Steel pan and hand drums, everything leaning three, three and two. A beach with somebody selling ices.'],['','None','']];
+const mu={song:'eightfeet',arm:'fm',dress:'ball',fit:0,want:0,node:null,gain:null,send:null};try{const k=JSON.parse(localStorage.eightways_music||'{}');if(SONGS.some(q=>q[0]===k.song))mu.song=k.song;if(k.arm==='spk')mu.arm='spk'}catch{}
+async function band(){if(mu.node||mu.busy||!ac)return;mu.busy=1;const o={snd:b64(MUSIC.snd),songs:Object.fromEntries(Object.entries(MUSIC.songs).map(([k,v])=>[k,b64(v)]))};mu.gain=ac.createGain();mu.gain.connect(ac.destination);vol();
+const src="const L=("+FlipSoundLib+")();registerProcessor('flip',class extends AudioWorkletProcessor{constructor(o){super();this.e=new L.Engine(sampleRate,o.processorOptions);this.port.onmessage=m=>this.e.op(m.data)}process(i,o){this.e.render(o[0][0]);return true}})";
+try{try{await ac.audioWorklet.addModule(URL.createObjectURL(new Blob([src],{type:'text/javascript'})))}catch{await ac.audioWorklet.addModule('data:text/javascript;base64,'+btoa(src))}const n=mu.node=new AudioWorkletNode(ac,'flip',{numberOfInputs:0,outputChannelCount:[1],processorOptions:o});mu.send=q=>n.port.postMessage(q)}
+catch{const e=new(FlipSoundLib().Engine)(ac.sampleRate,o),n=mu.node=ac.createScriptProcessor(2048,0,1);n.onaudioprocess=ev=>e.render(ev.outputBuffer.getChannelData(0));mu.send=q=>e.op(q)}
+mu.node.connect(mu.gain);mu.send(['on',snd]);mu.send(['arm',mu.arm]);mu.send(['song',mu.song||null,mu.fit])}
+const vol=()=>{if(mu.gain)mu.gain.gain.value=($('mvol').value/100)**2*1.6};
+function wake_(){try{ac??=new AudioContext();ac.resume();band()}catch{}}
+function dress(dt){const deep=mu.dress==='sea'||mu.dress==='ball'&&on&&(g.flat||g.b.st==='hold'||g.under===1&&g.b.st==='free');mu.want=deep?mu.want+dt:0;const f=mu.dress==='sea'||mu.want>.18?1:0;if(f!==mu.fit){mu.fit=f;mu.send?.(['fit',f])}}
+const pressed=(ids,id)=>ids.forEach(i=>$(i).setAttribute('aria-pressed',i===id)),keepm=()=>{try{localStorage.eightways_music=JSON.stringify({song:mu.song,arm:mu.arm})}catch{}};
+const back=()=>on&&$('view').focus({preventScroll:true});
+function pickSong(id){mu.song=id;$('songs').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',SONGS[i][0]===id));$('about').textContent=SONGS.find(q=>q[0]===id)[2];if(mu.send)mu.send(['song',id||null,mu.fit]);keepm()}
+SONGS.forEach(([id,n])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.onclick=()=>{wake_();pickSong(id);back()};$('songs').append(b)});pickSong(mu.song);pressed(['fm','spk'],mu.arm);
+for(const a of['fm','spk'])$(a).onclick=()=>{wake_();mu.arm=a;pressed(['fm','spk'],a);mu.send?.(['arm',a]);keepm()};
+for(const[i,d]of[['dball','ball'],['dair','air'],['dsea','sea']])$(i).onclick=()=>{wake_();mu.dress=d;mu.want=d==='sea'?1:0;pressed(['dball','dair','dsea'],i)};$('mvol').oninput=()=>{wake_();vol()};
 function events(){for(const[id,n]of g.ev){flash[id]=wake;const b=g.b,y=b.y/A;if(id==='gull')flash['gull'+n]=wake;if(id==='splash')puffs.push({x:b.x,y:306,t:wake});if(id==='fin'||id==='hang'){flash.blush=wake;setTimeout(()=>flash.grin=wake,900)}if(id==='ride')flash.grin=wake;if(id==='lost'||id==='flat')flash.fright=wake;if(id==='lost'&&n!=='flat')puffs.push({x:g.popx,y:306,t:wake,kind:'pop'});if(['pelican','boy','moray','boat'].includes(id))flash.grit=wake;
 if(id==='launch')$('goal').dataset.k='';if(FX[id]&&!(id==='flip'&&wake-(flash.fl??-1)<.09)&&!(id==='blimp'&&wake-(flash.bl??-1)<.2)){if(id==='flip')flash.fl=wake;if(id==='blimp')flash.bl=wake;FX[id]()}}if(g.under===.5)g.popx=g.b.x}
 function goal(){const f=next(),s=g.over?`Game over. ${fmt(g.score)} points, ${won()+2} of 8 fins.`:g.hang?'Hang eight! Everything pays five times.':g.b.st==='wait'?'Hold a key, and let go: the pelican throws.':g.under===1&&g.air<4?'Out of breath soon: up, or into the clam.':f?({left2:'The pelican is standing on a blue fin. Hit him.',right2:'The boy on the pier has orange fins. Hit him.',left3:'The diver has red fins. Dunk the ball on him from the middle.',right3:'A duck fin is in the wreck. Dunk from the far right.',left4:'A green fin is in the clam. Dunk from over the left fin.',right4:'The moray has a paddle. Dunk from over the right fin.'})[f.id]+(g.blows[f.by]?' Once more.':''):'';if($('goal').textContent!==s)$('goal').textContent=s}
 function frame(now){requestAnimationFrame(frame);if(!D||now-last<14)return;const dt=Math.min(.05,(now-last)/1000);last=now;wake+=dt;
 if(on){acc+=dt*(slow?.5:1);while(acc>1/HZ){acc-=1/HZ;g.step(auto?auto.keys():keys|pad);events()}if(g.over){on=false;$('big').hidden=false;$('big').textContent='Play again'}}else if(!g.over)for(const m of g.T.movers)if(m.x==null){m.x=m.pts[0][0];m.y=m.pts[0][1];m.dir=1}
-const b=g.b,x=b.x,y=b.y/A;roll(x,y);deepT=g.under===1&&y>352&&b.st==='free'?deepT+dt:b.st==='hold'?deepT:Math.max(0,Math.min(.6,deepT)-dt*2);displays();goal();
+const b=g.b,x=b.x,y=b.y/A;dress(dt);roll(x,y);deepT=g.under===1&&y>352&&b.st==='free'?deepT+dt:b.st==='hold'?deepT:Math.max(0,Math.min(.6,deepT)-dt*2);displays();goal();
 const lut=colours(dt);draw(x,y);
 if(!look){const lead=b.st==='free'?Math.max(-30,Math.min(30,b.vy*.055)):0,at=y+lead,to=at-cam<62?at-62:at-cam>138?at-138:cam;cam+=(to-cam)*Math.min(1,dt*8)}cam=Math.max(0,Math.min(D.h-200,cam));
 const top=Math.round(cam),o=D.out,V=lut[top<212?0:1],v=frame.o??=new Uint32Array((frame.img=new ImageData(320,200)).data.buffer);for(let i=0,j=top*320;i<64000;i++,j++)v[i]=V[D.buf[j]];vc.putImageData(frame.img,0,0);
 if(++n3%4===0){const cut=312*320;for(let i=0;i<D.buf.length;i++)o[i]=lut[i<cut?0:1][D.buf[i]];wc.putImageData(D.img,0,0);wc.strokeStyle='#fff';wc.lineWidth=3;wc.strokeRect(2,top+2,316,196)}}
 function start(){g=new Game(eightways,Date.now()%99991);flash={};puffs=[];spin={R:R0()};acc=0;deepT=0;if(auto)auto=new Auto(g,Date.now()%997,.1)}
-function play(){try{ac??=new AudioContext();ac.resume()}catch{}if(!on)start();on=true;$('big').hidden=true;setLook(false);$('view').focus({preventScroll:true})}
+function play(){wake_();if(!on)start();on=true;$('big').hidden=true;setLook(false);$('view').focus({preventScroll:true})}
 const setLook=v=>{look=v;$('look').setAttribute('aria-pressed',v)},K={ArrowLeft:1,ShiftLeft:1,KeyZ:1,ArrowRight:2,ShiftRight:2,Slash:2,Space:4};
 addEventListener('keydown',e=>{const btn=e.target.closest?.('button');if(btn&&(e.code==='Space'||e.code==='Enter'))return;const k=K[e.code];if(k){keys|=k;if(on)e.preventDefault()}if(e.code==='Enter'&&!on)play()});
 addEventListener('keyup',e=>{const k=K[e.code];if(k)keys&=~k});addEventListener('blur',()=>keys=pad=0);
 for(const[id,k]of[['pl',1],['pr',2],['ps',4]]){const b=$(id);b.onpointerdown=e=>{if(!on)play();pad|=k;b.setPointerCapture(e.pointerId)};b.onpointerup=b.onpointercancel=()=>pad&=~k;b.oncontextmenu=e=>e.preventDefault()}
-$('big').onclick=play;$('again').onclick=()=>{on=false;play()};$('mute').onclick=()=>{snd=!snd;$('mute').setAttribute('aria-pressed',snd)};
+$('big').onclick=play;$('again').onclick=()=>{on=false;play()};$('mute').onclick=()=>{snd=!snd;mu.send?.(['on',snd]);$('mute').setAttribute('aria-pressed',snd)};
 $('auto').onclick=()=>{auto=auto?null:new Auto(g,7,.1);$('auto').setAttribute('aria-pressed',!!auto);if(auto&&!on)play()};$('look').onclick=()=>setLook(!look);$('slow').onclick=()=>{slow=!slow;$('slow').setAttribute('aria-pressed',slow)};
-const back=()=>$('view').focus({preventScroll:true});$('fin').onclick=()=>{if(!on)play();const f=next();if(f){g.blows[f.by]=f.need-1;g.ev.length=0;g.T.fin1(g,f.by);events()}back()};
+$('fin').onclick=()=>{if(!on)play();const f=next();if(f){g.blows[f.by]=f.need-1;g.ev.length=0;g.T.fin1(g,f.by);events()}back()};
 $('swell').onclick=()=>{if(!on)play();g.wave(true);g.say('THE BIG ONE');back()};$('turn').onclick=()=>{g.side=-g.side;if(on)FX.turn();back()};
 $('view').onpointerdown=e=>{if(!on)return;drag=[e.clientY,cam];e.currentTarget.setPointerCapture(e.pointerId)};$('view').onpointermove=e=>{if(drag){setLook(true);cam=drag[1]-(e.clientY-drag[0])*200/e.currentTarget.clientHeight}};$('view').onpointerup=$('view').onpointercancel=()=>drag=null;
 $('whole').onpointerdown=$('whole').onpointermove=e=>{if(e.buttons){setLook(true);const r=e.currentTarget.getBoundingClientRect();cam=(e.clientY-r.top)/r.height*D.h-100}};
 if(self.EIGHTWAYS)prep(EIGHTWAYS).then(d=>{D=d;const near=(r,G,B)=>{let m=1e9,k=1;for(let i=1;i<48;i++){const c=d.base,q=(c[i*3]-r)**2+(c[i*3+1]-G)**2+(c[i*3+2]-B)**2;if(q<m){m=q;k=i}}return k};d.foam=near(255,255,255);d.wet=near(12,104,160);start();requestAnimationFrame(frame)}).catch(e=>{$('goal').textContent='The pictures did not load. Reload the page to try again.';console.error(e)});else $('goal').textContent='The pictures did not load. Reload the page to try again.';
-self.__t={g:()=>g,play,cam:c=>{setLook(true);cam=c},keys:k=>keys=k,auto:()=>$('auto').click(),flash:()=>flash};
+self.__t={mu,g:()=>g,play,cam:c=>{setLook(true);cam=c},keys:k=>keys=k,auto:()=>$('auto').click(),flash:()=>flash};
 }
 </script></body></html>

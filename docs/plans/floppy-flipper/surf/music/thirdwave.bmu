@@ -1,0 +1,97 @@
+; "Third Wave" - surf at full tilt. E, with a flat second and a sharp third (the scale the first surf
+; guitarists brought from home), 164 BPM: a row is a 16th of 5 sub-ticks, a bar 80 (1.46 s).
+; The tune is picked in 16ths, two and four to a note. An original tune.
+; Intro 2; A 8, A' 8 (the riff); B 8 (the lift: long notes over A minor, G, F, E); A' 8; C 4 (drums, and the guitar falling)
+song thirdwave "Third Wave"
+groove 5
+unit 16
+rows 16
+measure 16
+spkbass
+scale e f g+ a b c d g
+sea 4
+voice lead twang
+voice bass sbass
+voice chord stab
+voice drum kick
+lead I1 = r1 |
+lead I2 = o6 q1 v13 l16 e d+ d c+ c <b a+ a g+ g f+ f e d+ d c+ |
+lead A1 = o5 q1 v14 l16 e e e e <b b >r8 e e f f e e <b b |
+lead A2 = o5 q1 v14 l16 c c c c <b b g+ g+ a a a a b b b b |
+lead A3 = o4 q1 v14 l16 a a a a >r8 c c <b b a a >d d c c |
+lead A4 = o4 q1 v14 l16 b b b b g+ g+ b b >e4 r4 |
+lead A5 = o5 q1 v14 l16 g+ g+ g+ g+ e e r8 g+ g+ a a g+ g+ e e |
+lead A6 = o5 q1 v14 l16 f f f f e e c c d d d d e e e e |
+lead A7 = o5 q1 v14 l16 a a g+ g+ f f e e f f e e d d c c |
+lead A8 = o4 q1 v14 l16 b b >c c <b b a a g+ g+ g+ g+ e4 |
+lead B1 = o5 q3 v15 a4. b8 @tw3M >c4 @twang <a4 |
+lead B2 = o5 q3 v15 @tw5M b4. @twang a8 g4 d4 |
+lead B3 = o5 q3 v15 @tw3M a4. @twang g8 f4 c4 |
+lead B4 = o4 q3 v15 @tw5M b2 @twang >e4 g+4 |
+lead B5 = o5 q3 v15 @tw1m a4. @twang >c8 e4 c4 |
+lead B6 = o6 q3 v15 @tw5M d4. @twang c8 <b4 g4 |
+lead B7 = o5 q3 v15 a4 f8 a8 >c4 <a4 |
+lead B8 = o5 q1 v14 l16 g+ g+ g+ g+ b b b b >d d d d <b b g+ g+ |
+lead C1 = o4 q1 v15 e8 e8 r4 r2 |
+lead C3 = o4 q1 v15 f8 f8 r4 r2 |
+lead C4 = o6 q1 v14 l16 e e e e d d c c <b b a a g+ g+ f f |
+bass E1 = o2 q1 v13 l8 e e e e b e >e <b |
+bass F1 = o2 q1 v13 l8 f f f f >c <f >f c |
+bass A1b = o2 q1 v13 l8 a a a a >e <a >a e |
+bass D1 = o2 q1 v13 l8 d d d d a d >d <a |
+bass G1 = o2 q1 v13 l8 g g g g >d <g >g d |
+bass CE = o2 q1 v13 l8 >c <a >c <a b b e b |
+bass DE = o2 q1 v13 l8 d d f f e e e e |
+bass EX = o2 q1 v14 e8 e8 r4 e8 r8 r4 |
+bass FX = o2 q1 v14 f8 f8 r4 f8 r8 r4 |
+chord cE = o4 q2 v11 r8 [e g+ b]8 r8 [e g+ b]8 r8 [e g+ b]8 r8 [e g+ b]8 |
+chord cA = o4 q2 v11 r8 [e a >c]8 r8 [e a >c]8 r8 [e a >c]8 r8 [e a >c]8 |
+chord cF = o4 q2 v11 r8 [f a >c]8 r8 [f a >c]8 r8 [f a >c]8 r8 [f a >c]8 |
+chord cG = o4 q2 v11 r8 [d g b]8 r8 [d g b]8 r8 [d g b]8 r8 [d g b]8 |
+chord cD = o4 q2 v11 r8 [d f a]8 r8 [d f a]8 r8 [d f a]8 r8 [d f a]8 |
+chord cAE = o4 q2 v11 r8 [e a >c]8 r8 [e a >c]8 r8 [e g+ b]8 r8 [e g+ b]8 |
+chord cDE = o4 q2 v11 r8 [d f a]8 r8 [d f a]8 r8 [e g+ b]8 r8 [e g+ b]8 |
+drum D0 = v14 q0 l16 T T T T T T T T t t t t t t t t |
+drum D1 = v14 k8 v9 q3 h8 v14 s8 s8 v14 q0 K8 k8 v14 q3 s8 v9 h8 |
+drum D2 = v14 k8 v9 q3 h8 v14 s8 s8 v14 q0 K8 T8 v14 q3 l16 s S s S |
+drum D3 = v14 q0 l16 k8 y y T T t t y y T T t t k k |
+drum D4 = v14 q0 l16 T T y y T T t t q1 S S S S s s s s |
+order I1 E1 - D0
+order I2 E1 cE D2
+loop 2
+order A1 E1 cE D1
+order A2 CE cAE D1
+order A3 A1b cA D1
+order A4 E1 cE D2
+order A5 E1 cE D1
+order A6 DE cDE D1
+order A7 D1 cD D1
+order A8 E1 cE D2
+order A1 E1 cE D1
+order A2 CE cAE D1
+order A3 A1b cA D1
+order A4 E1 cE D2
+order A5 E1 cE D1
+order A6 DE cDE D1
+order A7 D1 cD D1
+order A8 E1 cE D2
+order B1 A1b cA D1
+order B2 G1 cG D1
+order B3 F1 cF D1
+order B4 E1 cE D2
+order B5 A1b cA D1
+order B6 G1 cG D1
+order B7 F1 cF D1
+order B8 E1 cE D4
+order A1 E1 cE D1
+order A2 CE cAE D1
+order A3 A1b cA D1
+order A4 E1 cE D2
+order A5 E1 cE D1
+order A6 DE cDE D1
+order A7 D1 cD D1
+order A8 E1 cE D2
+order C1 EX - D3
+order C1 EX - D3
+order C3 FX - D3
+order C4 E1 cE D4
