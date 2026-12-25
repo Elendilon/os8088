@@ -151,7 +151,7 @@ class Prof:
         for a in self.outs:
             logs.setdefault(a, "out")       # (an OUT that is also a mark: none is)
         if glass:                               # --glass: the marks an image is read at are stops
-            for k in ("comp0", "boxw1", "pose0"):
+            for k in ("comp0", "boxw1", "pose0", "commit0"):   # (a commit is a pose asked for too)
                 a_ = at("..@ffv_t_" + k)
                 del logs[a_]
                 self.stops[a_] = k
@@ -245,11 +245,11 @@ class Prof:
                         break
                     continue
                 r = m.regs()
-                if name in ("comp0", "boxw1", "pose0"):     # (--glass)
+                if name in ("comp0", "boxw1", "pose0", "commit0"):     # (--glass)
                     ev.append((c, name, flat))
                     if name == "comp0":
                         self.cur = dict(args=(r["ax"], r["dx"], r["cx"], r["si"]), poses=self.poses[:])
-                    elif name == "pose0":
+                    elif name in ("pose0", "commit0"):
                         self.poses.append((r["ax"], r["dx"]))
                     elif self.cur is not None:
                         self.cur["line"] = g.word(g.vat("ffv_line"))
