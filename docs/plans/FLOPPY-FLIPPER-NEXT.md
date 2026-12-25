@@ -21,6 +21,8 @@ or to the section it names. Nothing here is promised. "Section N" is FLIPPER-SPE
   and white, with no fine scroll and none of 640K's looks (97.6).
 - **The next table: EIGHT WAYS**, the surf table, chosen 2026-12-25. Painted, and a rough layout of it
   plays in a page; no engine work has begun: [FLOPPY-FLIPPER-SURF.md](FLOPPY-FLIPPER-SURF.md), section 14.
+- **Another after it.** Six Christmas designs, the same way as the surf table's six:
+  [FLOPPY-FLIPPER-CHRISTMAS.md](FLOPPY-FLIPPER-CHRISTMAS.md).
 - **Tables in reserve.** NO CARRIER came second to 640K, has a playable layout and a ball
   the owner picked ([RETRO](completed/FLOPPY-FLIPPER-RETRO.md) 9.3); VBLANK and SIDE B there too.
   OVERWOUND, MINERVA, ANTICLOCKWISE, COMPLICATIONS and OPUS 8088 are in
