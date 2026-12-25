@@ -5,7 +5,7 @@
    "Santa warms his feet while Mrs. Claus knits the scarf"
   ],
   [
-   45000,
+   52000,
    "The loft, with the sleeping elf"
   ],
   [
@@ -19,38 +19,38 @@
  ],
  "town": [
   [
-   37000,
+   25000,
+   "The sky it opens on"
+  ],
+  [
+   52000,
    "The mountain above the town"
   ],
   [
-   62000,
+   75000,
    "The town and its tree"
   ],
   [
-   112000,
-   "The hare has the snowman's nose"
-  ],
-  [
-   189000,
+   192000,
    "The sleigh before the moon, the scarf flying"
   ]
  ],
  "oak": [
   [
-   4000,
-   "The burrow under the roots"
+   10000,
+   "The owl under the aurora"
   ],
   [
-   140000,
-   "The hare has soup by the fire"
-  ],
-  [
-   222000,
+   53000,
    "The squirrels' room"
   ],
   [
-   262000,
-   "The owl under the aurora"
+   150000,
+   "The hare has soup by the fire"
+  ],
+  [
+   352000,
+   "Christmas morning"
   ]
  ]
 }
