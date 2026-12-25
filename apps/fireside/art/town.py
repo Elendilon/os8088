@@ -2532,6 +2532,20 @@ def far_from_moon(X, Y):
     return np.hypot(X - MOON[0], Y - MOON[1]) - MOON[2]
 
 
+def falling(X, Y, k):
+    """A shooting star, eight pieces of a line one after another: frame 0 is none."""
+    (x0, y0), (x1, y1) = (134.5, 5.4), (62.5, 37.8)
+    L = math.hypot(x1 - x0, y1 - y0)
+    u = ((X - x0) * (x1 - x0) + (Y - y0) * (y1 - y0)) / L
+    v = np.abs((X - x0) * (y1 - y0) - (Y - y0) * (x1 - x0)) / L
+    j = np.floor(u / L * 8)
+    on = (v < 0.62) & (j >= 0) & (j < 8)
+    b = np.zeros_like(X)
+    for d, q in ((1, 1.0), (2, 0.55), (3, 0.26)):
+        b = np.where(j == k - d, q, b)
+    return rgb8("#f4f8ff"), np.where(on, b, 0.0)
+
+
 def alive(s):
     rng = np.random.default_rng(77)
     tw = []
@@ -2575,8 +2589,8 @@ def alive(s):
     def aurora(X, Y, k):
         b1 = bayer(X, Y)
         b2 = bayer(X + 2, Y + 3 * 1.2)
-        q = k + (b1 - 0.5) * float(os.environ.get("AD", 1.6))                                          # the round is shaded into the next step by a dither, not a line
-        YY = Y + (b2 - 0.5) * float(os.environ.get("AH", 3.5))
+        q = k + (b1 - 0.5) * 1.6                                          # the round is shaded into the next step by a dither, not a line
+        YY = Y + (b2 - 0.5) * 3.5
         out, al = np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
         for c, a in (curtain(X, YY, q, (66, -14, 9, 47, 0.4, 2.5), 70, 6, 88, 1, 0.90, TEAL, 5, -40, 330), curtain(X, YY, q, (118, -40, 15, 38, 2.0, 3.5), 104, 5, 62, 1, 1.12, GREEN, 3.5, -40, 196),
                      curtain(X, YY, q, (112, 26, 13, 33, 4.2, 3.0), 84, 7, 74, -1, 1.05, ROSE, 5, 120, 350)):
@@ -2584,6 +2598,7 @@ def alive(s):
             al = 1 - (1 - al) * (1 - np.clip(a, 0, 1))
         c = out / np.maximum(al, 1e-3)[..., None]
         return np.clip(c, 0, 1), np.clip(al * 1.05, 0, 0.94)
+    s.animate("falling", s.win(50, 0, 150, 60), falling, 11, 8, 0, kind="state", zone="top")
     s.animate("aurora", s.win(0, 0, 320, 190), aurora, FA, 70, 360, zone="top", free=s.open_sky & s.off_moon)
 
     # wisps that sail across: streaming fast when the sleigh does
@@ -2927,7 +2942,9 @@ def story(s):
     script += [("state", "win-" + g, 0) for g in WINDOWS] + [("state", q % k, 0) for k in (1, 2, 3) for q in ("lamp%d", "fire%d")] + [("rate", "wisps", 260)]
     script += [("loop", "snowman", "idle"), ("loop", "pond", "round"), ("loop", "deer", "idle"), ("loop", "singers", "sing"), ("loop", "sledge", "wait"), ("loop", "clock", "t0"), ("loop", "lamplighter", None), ("loop", "parcel", None)]
     # the sky, for as long as one looks at a sky; and down, slowly
-    script += [("wait", 20.0), ("cam", 210, 14.0), ("wait", 3.0), ("cam", 400, 12.0), ("rate", "wisps", 210)]
+    star = [x for k in range(1, 11) for x in (("state", "falling", k), ("wait", 0.06))] + [("state", "falling", 0)]
+    script += [("state", "falling", 0), ("wait", 8.0)] + star + [("wait", 4.0), ("rate", "aurora", 200), ("rate", "wisps", 110), ("wait", 10.0), ("rate", "aurora", 360), ("rate", "wisps", 260), ("wait", 5.0)] + star + [("wait", 8.5)]
+    script += [("cam", 210, 14.0), ("wait", 3.0), ("cam", 400, 12.0), ("rate", "wisps", 210)]
     # evening: the lamps
     Q, S = lamplighter()
     T, L = when(Q, S, "round")
@@ -2976,7 +2993,7 @@ def story(s):
     script += [("loop", "clock", "t6"), ("sfx", "ding"), ("wait", 2.2), ("sfx", "ding"), ("wait", 2.4)]
     # and the hare goes home; the lights in the north are left
     script += [("play", "snowman", "bye"), ("loop", "snowman", "alone"), ("wait", 5.5), ("play", "deer", "watch"), ("wait", 1.5)] + candle_("down", 2) + [("wait", 1.0), ("sfx", "bells"), ("play", "far", "cross"), ("wait", 2.0), ("play", "snowman", "doze"), ("wait", 1.0),
-               ("rate", "wisps", 260), ("cam", 0, 24.0), ("wait", 5.0), ("song",)]
+               ("rate", "wisps", 260), ("cam", 0, 24.0), ("wait", 6.0)] + star + [("wait", 2.0), ("rate", "aurora", 240), ("song",), ("rate", "aurora", 360)]
     script += [("fade", "out", 2.5), ("loop", "snowman", "idle"), ("loop", "pond", "round"), ("loop", "singers", "sing"), ("loop", "clock", "t0"), ("loop", "lamplighter", None), ("loop", "parcel", None), ("mood", "evening", 0.1)]
     script += [("state", "win-" + g, 0) for g in WINDOWS] + [("state", q % k, 0) for k in (1, 2, 3) for q in ("lamp%d", "fire%d")] + [("scene", "oak")]
     s.script = script
@@ -3048,7 +3065,7 @@ def thrift(idx, tgt, pal, art, may, tol, lit=6.5, copy=12.0, reach=64, lam=3.0):
 class Town(F.Scene):
     """The kit's scene with an eye to the disk: a pixel takes the colour above it or beside it where that is very nearly as good
     as its own best (`calm`, oklab), less where the eye rests (`heavy`). After hearth.py's Calm."""
-    calm, clipcalm = float(os.environ.get("CALM", 0.045)), float(os.environ.get("CLIPCALM", 0.070))
+    calm, clipcalm = 0.045, 0.070
 
     def clip(self, name, win, fn, poses, *a, slides=None, near=None, **k):
         """slides: {pose: (another, pixels right, lines down)}: it is that one's figure, moved. near: {pose: the same}, which pose to
@@ -3075,10 +3092,10 @@ class Town(F.Scene):
             cur[:, x] = better(L[:, x], cur[:, x], cur[:, x - 1], lim[:, x] * 0.8)
         return ids[cur]
 
-    still = float(os.environ.get("STILL", 0.045))                                                         # how nearly right a figure's pixel may be left as the pose before had it
+    still = 0.045                                                         # how nearly right a figure's pixel may be left as the pose before had it
     lights = 0.050                                                        # the same, for the lights in the sky: along a line and down a column
 
-    rough = float(os.environ.get("ROUGH", 0.060))                         # and for the rock and the woods (`wild`)
+    rough = 0.060                         # and for the rock and the woods (`wild`)
     wild = None
 
     def compile(self, verbose=True):
@@ -3093,6 +3110,8 @@ class Town(F.Scene):
                 if q["name"] in ("aurora", "wisps"):
                     f = np.asarray(q["frames"], np.float32)[:, :, :3]
                     L = F.oklab(f).transpose(1, 0, 2).reshape(q["n"], -1) / math.sqrt(len(f))
+                    L = L - L.mean(0)
+                    L = L @ np.linalg.svd(L, full_matrices=False)[2][:7].T   # (what tells them apart is in a few numbers: quicker)
                     pal, art = np.zeros((256, L.shape[1]), np.float32), np.zeros(256, bool)
                     pal[q["start"]:q["start"] + q["n"]], art[q["start"]:q["start"] + q["n"]] = L, True
                     rows = np.flatnonzero(art[self.plate].any(1))
@@ -3173,8 +3192,8 @@ def build():
     s.heavy[s.small(s.win(264, 384, 304, 420))] = 7.0                      # the hut's windows, up there
     s.heavy[s.small(s.win(204, 232, 306, G))] = np.maximum(s.heavy[s.small(s.win(204, 232, 306, G))], 1.0)
     s.heavy[s.small(s.win(206, G + 204, 232, G + 224))] = 6.0            # a carrot
-    s.dither = float(os.environ.get("DITH", 0.0))
-    s.thrift = float(os.environ.get("THRIFT", 0.035))
+    s.dither = 0.0
+    s.thrift = 0.035
     s.flat[s.small(s.win(150, G + 150, 320, G + 240))] = True              # where things pass: calm, and cheap to put back
     s.flat |= s.down((np.hypot(X - MOON[0], Y - MOON[1]) < MOON[2]).astype(np.float32)) > 0.5
     s.wild = np.zeros((600, 320), bool)

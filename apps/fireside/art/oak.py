@@ -1988,7 +1988,7 @@ def pantry(hs):
 OWLC = ["#2c1814", "#5c3a28", "#906440", "#c49860", "#f0d49c"]
 
 
-def owl(f, eyes="open", look=(0.0, 0.0), tilt=0.0, wing=0.0, mouth=0, up=0.0, candle_=True, book=True, puff=0.0):
+def owl(f, eyes="open", look=(0.0, 0.0), tilt=0.0, wing=0.0, mouth=0, up=0.0, candle_=True, book=True, puff=0.0, page=0.0):
     """At his door, a book on the sill, a nightcap on: broad, tufted, and he misses nothing. eyes: open, wide, half, shut, or wink."""
     ox, oy = OWL
 
@@ -2048,6 +2048,8 @@ def owl(f, eyes="open", look=(0.0, 0.0), tilt=0.0, wing=0.0, mouth=0, up=0.0, ca
             f.blob([(c[0], c[1] - 3.6), (c[0] + sg * 5, c[1] - 5.8), (c[0] + sg * 10.4, c[1] - 5.6), (c[0] + sg * 10.6, c[1] + 1.8), (c[0] + sg * 5, c[1] + 1.4), (c[0], c[1] + 3.2)], CREAM[2:], r=2, n=3, k=3, ink=0.6, line="#8c5c3c", bias=-0.1 * (sg > 0))
             for a in (-3.0, -1.0, 1.0):
                 f.stroke([(c[0] + sg * 2.4, c[1] + a - 0.2), (c[0] + sg * 8.8, c[1] + a - 1.0)], 0.6, "#a88468")
+        if page:                                                                        # a leaf on its way over
+            f.blob([(c[0], c[1] + 3.0), (c[0], c[1] - 3.8), (c[0] + 3.4 * page, c[1] - 9.6), (c[0] + 6.6 * page, c[1] - 10.8), (c[0] + 6.4 * page, c[1] - 3.4), (c[0] + 3.0 * page, c[1] - 1.0)], CREAM[2:] + ["#fffdf4"], r=2, n=3, k=3, ink=0.7, line="#8c5c3c")
 
 
 SILL = (128.0, 212.4)                                                          # where the owl's candle stands
@@ -2528,7 +2530,7 @@ def hedgehog_face(f, c, k, eyes, bonnet):
 def clips_crown(hs):
     s = hs.s
     PO = [dict(look=(0.0, 1.6), eyes="half"), dict(eyes="shut"), dict(look=(1.4, -1.0)), dict(look=(-1.5, -0.4), tilt=-4), dict(eyes="wide", look=(1.6, -1.4), tilt=5), dict(eyes="wink", look=(1.4, -0.8), tilt=5), dict(eyes="shut", wing=0.0, puff=1.0, mouth=1.4),
-          dict(eyes="open", look=(1.4, 1.6), wing=1.0, tilt=4), dict(look=(0.4, 1.8), book=False, sack=True), dict(eyes="smile", book=False, sack=True)]
+          dict(eyes="open", look=(1.4, 1.6), wing=1.0, tilt=4), dict(look=(0.4, 1.8), book=False, sack=True), dict(look=(0.8, 1.6), eyes="half", page=1.0), dict(look=(-0.8, 1.6), eyes="half", page=-1.0)]
 
     def draw(f, p):
         q = dict(p)
@@ -2538,11 +2540,23 @@ def clips_crown(hs):
             tinysack(f, (OWL[0] + 3, OWL[1] + 10), 0.95)
         candle(f, SILL[0], SILL[1], 8.5)
     ow = s.win(122, 158, 180, 220)
-    posed(s, "owl", ow, draw, PO, dict(read=[(0, 2300), (1, 170), (0, 1900), (6, 1300), (0, 700)], around=[(2, 1500), (1, 150), (2, 900), (3, 1600), (1, 150), (0, 900)], see=[(4, 2600)], wink=[(4, 500), (5, 1700), (4, 500)], take=[(4, 200), (7, 900), (8, 3200), (2, 900)]), "read",
+    posed(s, "owl", ow, draw, PO, dict(read=[(0, 2300), (1, 170), (0, 1700), (9, 260), (10, 260), (0, 1900), (1, 170), (0, 700), (6, 1300), (0, 700)], around=[(2, 1500), (1, 150), (2, 900), (3, 1600), (1, 150), (0, 900)], see=[(4, 2600)], wink=[(4, 500), (5, 1700), (4, 500)], take=[(4, 200), (7, 900), (8, 3200), (2, 900)]), "read",
           k=0.18, at=(150, 100), lt=(-0.6, -0.1), cut=lambda X, Y: 1.0 * (F.poly(X, Y, curve([(OWL[0] - 23, OWL[1] + 6), (OWL[0] - 21, OWL[1] - 12), (OWL[0] - 12, OWL[1] - 25), (OWL[0] + 2, OWL[1] - 38), (OWL[0] + 18, OWL[1] - 36), (OWL[0] + 26, OWL[1] - 18), (OWL[0] + 28, OWL[1] + 20), (OWL[0], OWL[1] + 24), (OWL[0] - 28, OWL[1] + 20)], 6, closed=True)) < 0))
 
-    posed(s, "robin", s.win(62, 114, 98, 144), lambda f, p: robin(f, **p), [dict(), dict(look=1.6), dict(sing=1.4), dict(puff=0.9), dict(hop=2.4), None],
-          dict(sit=[(0, 1900), (1, 700), (0, 900), (3, 1300), (0, 700)], sing=[(0, 200), (2, 160), (0, 120), (2, 160), (0, 120), (2, 420), (0, 260), (2, 160), (0, 120), (2, 500), (0, 300)], away=[(4, 120), (5, 1000)], gone=[(5, 1000)]), "sit", k=0.45, at=(80, 100), lt=(-0.6, -0.7))
+    # with him in one clip, for it is made with the first picture: a star that falls, once, high over his bough
+    def drawr(f, p):
+        robin(f, **{k: v for k, v in p.items() if k != "star"})
+        if "star" not in p:
+            return
+        a, b = p["star"]
+        q = [(60 - 44 * u, 6 + 25 * u ** 1.15) for u in np.linspace(max(a, 0.0), min(b, 1.0), 7)]
+        for k, (w_, c_) in enumerate(((0.8, "#7090d8"), (1.1, "#c0dcff"), (1.5, "#ffffff"))):
+            f.stroke(q[2 * k:], w_, c_, ends=1 if k < 2 else 0)
+        if b < 1:
+            f.oval(q[-1], 1.4, 1.4, "#ffffff", ink=0)
+    sits = [(0, 1900), (1, 700), (0, 900), (3, 1300), (0, 700)]
+    posed(s, "robin", s.win(8, 2, 98, 144), drawr, [dict(), dict(look=1.6), dict(sing=1.4), dict(puff=0.9), dict(hop=2.4), None] + [dict(star=q) for q in ((-0.1, 0.2), (0.05, 0.5), (0.35, 0.8), (0.65, 1.0))],
+          dict(first=sits + [(4, 110), (0, 1400)] + sits + [(0, 900), (6, 110), (7, 110), (8, 110), (9, 140), (0, 300), (1, 1500), (0, 900), (3, 1700)] + sits + [(4, 110), (0, 900)] + sits, sit=sits, sing=[(0, 200), (2, 160), (0, 120), (2, 160), (0, 120), (2, 420), (0, 260), (2, 160), (0, 120), (2, 500), (0, 300)], away=[(4, 120), (5, 1000)], gone=[(5, 1000)]), "first", k=0.45, at=(80, 100), lt=(-0.6, -0.7))
 
     # the sleigh: very small and far, then here
     nx, ny, nk = NEAR
@@ -2904,8 +2918,9 @@ def script():
         return [("times", times, len(body))] + body
     return ([("cam", 0, 0.1),
              # the crown first, and the reader in it; then down the tree, past the squirrels
-             ("wait", 6), ("play", "robin", "sing"), ("wait", 5), ("play", "owl", "around"), ("wait", 7), ("cam", 200, 9), ("wait", 3), ("play", "squirrels", "page"), ("wait", 4), ("play", "fox", "walk"), ("wait", 8), ("cam", 400, 7), ("wait", 3)]
-            + rattle + [("play", "badger", "sing"), ("wait", 7), ("play", "mole", "hunt"), ("wait", 7), ("play", "hogs", "slide"), ("wait", 9), ("play", "mice", "steal"), ("wait", 5)] + some([1, 2], 2, small) + [("song",),
+             # (it stands long: behind it the loader makes the rest; the owl's and the robin's holds are there from the start)
+             ("wait", 20), ("play", "owl", "around"), ("wait", 8), ("loop", "robin", "sit"), ("play", "robin", "sing"), ("wait", 9), ("cam", 200, 9), ("wait", 2), ("play", "squirrels", "page"), ("wait", 2), ("play", "fox", "walk"), ("wait", 7), ("cam", 400, 7), ("wait", 2)]
+            + rattle + [("play", "badger", "sing"), ("play", "mole", "hunt"), ("wait", 6), ("play", "hogs", "slide"), ("wait", 7)] + [("song",),
             # somebody at the door: a gust, and every head turns
             ("wait", 4), ("loop", "badger", "rest"), ("loop", "mice", "rest"), ("wait", 1), ("sfx", "knock"), ("wait", 1.0), ("sfx", "knock"), ("play", "mole", "sniff"), ("wait", 1.4),
             ("play", "door", "open"), ("sfx", "creak"), ("wait", 0.5), ("sfx", "whoosh"), ("rate", "candles", 45), ("rate", "steam", 45), ("play", "hogs", "door"), ("play", "mice", "door"), ("play", "badger", "look"), ("wait", 4.4), ("rate", "candles", 130), ("rate", "steam", 120),

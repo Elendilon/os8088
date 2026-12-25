@@ -3538,13 +3538,23 @@ def clips(p):
         keep = keep * (np.hypot(X - round(x), Y - round(y / 1.2) * 1.2 - 1) > 2.4)
     keep = keep * (np.hypot(X - p_lamps[-1][0], Y - p_lamps[-1][1]) > 3.4)
 
-    def fn(X, Y, k):
-        rgb, a = team_pose(X, Y, k)
-        return rgb, a if TEAMS[k] == "gone" else a * keep
-    # she wakes, he climbs in, they go: one sequence, 16.6 seconds, so that what never meets is never paid for
-    s.clip("team", w, fn, len(TEAMS), dither=0.0, seqs=dict(
+    def part(x0, x1, own):
+        """The deer and the sleigh are two clips: a pose is made in its whole box, and between them is only roof."""
+        m = np.s_[:, int((x0 - X[0, 0]) * F.SS + 0.5):int((x1 - X[0, 0]) * F.SS + 0.5)]
+
+        def fn(X_, Y_, k):
+            k = own[k]
+            rgb, a = team_pose(X, Y, k)
+            return rgb[m], (a if TEAMS[k] == "gone" else a * keep)[m]
+        return s.win(x0, TEAM[1], x1, TEAM[3]), fn, len(own)
+    GONE = len(TEAMS) - 1
+    # she wakes, he climbs in, they go: both begin together, 17.3 seconds, so that what never meets is never paid for
+    w, fn, n = part(0, 152, list(range(10)) + [GONE])
+    s.clip("team", w, fn, n, dither=0.0, seqs=dict(
         idle=[(0, 1300), (1, 120), (0, 800), (5, 240), (0, 240), (5, 240), (0, 240), (5, 240), (0, 900), (4, 170), (0, 170), (4, 170), (0, 1500), (3, 130), (0, 700), (7, 150), (0, 1200), (2, 170), (0, 170), (2, 170), (0, 900), (6, 140), (0, 700)],
-        ready=[(0, 300)], go=[(0, 1600), (7, 170), (0, 170), (7, 170), (0, 400), (8, 1500), (9, 900), (8, 2400), (9, 160), (8, 3600), (9, 600), (10, 2200), (11, 1100), (10, 2600), (11, 500), (10, 2560), (12, 400)], away=[(12, 1000)]), hold="idle")
+        ready=[(0, 300)], go=[(0, 1600), (7, 170), (0, 170), (7, 170), (0, 400), (8, 1500), (9, 900), (8, 2400), (9, 160), (8, 3600), (9, 600), (8, 8060), (10, 400)], away=[(10, 1000)]), hold="idle")
+    w, fn, n = part(196, 320, [0, 10, 11, GONE])
+    s.clip("sleigh", w, fn, n, dither=0.0, seqs=dict(go=[(0, 11670), (1, 2200), (2, 1100), (1, 2600), (2, 500), (1, 1660), (3, 400)], away=[(3, 1000)]))
     o = cast.out_clip(s, STANDS, ROOFZ, ("stand", "pat", "laugh"), None, free=clear_of_team(s, p))
     ow, ofn, no = s.win(118, 30, 232, 214), o["fn"], o["poses"]
     small = o["win"]
@@ -3680,7 +3690,8 @@ def script(p):
              [("play", "mouse", "come"), ("wait", 2.2), ("playw", "cat", "look"), ("wait", 2)], [("playw", "robin", "visit"), ("wait", 2)], [("play", "santa", "laugh"), ("wait", 0.8), ("playw", "mrs", "laugh"), ("wait", 2)]]
     s.script = [
         # an evening at home. He warms his feet, she knits; whatever happens, happens
-        ("cam", 400, 0.1), ("wait", 6), ("playw", "mrs", "blink"), ("wait", 2), ("play", "santa", "look"), ("playw", "mrs", "santa"), ("wait", 3)]
+        # (the first quarter of a minute is only the rocking, his toes and the fire: behind it the loader makes the others ready)
+        ("cam", 400, 0.1), ("wait", 16), ("playw", "mrs", "blink"), ("wait", 3), ("play", "santa", "look"), ("playw", "mrs", "santa"), ("wait", 3)]
     s.script += block(*small[1:]) + [("wait", 3)]
     s.script += [
         # upstairs meanwhile
@@ -3694,7 +3705,7 @@ def script(p):
         ("loop", "owl", "watch"), ("loop", "mice", "watch"), ("loop", "team", "ready"), ("cam", 200, 5), ("wait", 0.6), ("sfx", "poof"), ("play", "flue", "up"), ("wait", 2.6), ("sfx", "hoho"), ("wait", 3.2), ("loop", "owl", "idle"),
         ("play", "elf", "stir"), ("sfx", "snore"), ("wait", 3), ("cam", 0, 6),
         # the roof: out he comes, and there is one who has not woken; and then she wants his scarf
-        ("loop", "mice", "bed"), ("sfx", "poof"), ("playw", "him", "out"), ("sfx", "bells"), ("playw", "him", "stand"), ("play", "him", "pat"), ("play", "team", "go"), ("loop", "team", "away"), ("play", "him", "tug"), ("play", "him", "laugh"), ("play", "him", "go"),
+        ("loop", "mice", "bed"), ("sfx", "poof"), ("playw", "him", "out"), ("sfx", "bells"), ("playw", "him", "stand"), ("play", "him", "pat"), ("play", "team", "go"), ("play", "sleigh", "go"), ("loop", "team", "away"), ("loop", "sleigh", "away"), ("play", "him", "tug"), ("play", "him", "laugh"), ("play", "him", "go"),
         ("wait", 4.5), ("sfx", "bells"), ("wait", 4), ("sfx", "hoho"), ("wait", 5.0), ("sfx", "bells"), ("wait", 1.4), ("sfx", "hoho"), ("wait", 1.2),
         # sixteen hoofs in deep snow: it flies, for a moment one sees nothing at all, and the roof is empty
         ("sfx", "hoof"), ("rate", "near-0", 34), ("rate", "far-0", 45), ("wait", 2.4), ("sfx", "whoosh"), ("mood", "flurry", 0.7), ("wait", 1.9), ("mood", "hush", 1.8), ("wait", 1.4), ("rate", "near-0", 80), ("rate", "far-0", 100), ("wait", 1.2),
