@@ -5,6 +5,10 @@ water and beach of HIGH TIDE are liked; "humans don't twist well to become our
 'flippers'"; the flipper paddles are loved, and "Hang Eight works - an octopus can bend
 that way". So: another round, on one idea made of those three. Section 13 is it.
 
+**The owner chose EIGHT WAYS (2026-12-25)**, with three notes: make the upper display part of
+the picture ("a blimp maybe?"), a quality pass on "the stork and guy sitting, and anything
+else you think is weak", and then a playable table. Section 14 is that.
+
 **Status: blue sky, for argument.** The owner asked for the next table to be a
 surf table: a sunny beach, waves, a surfboard and, this being Floppy Flipper, a
 character with swim fins; ideas for mechanics and storyboards first, not held to
@@ -668,3 +672,55 @@ the engine.
 
 ![OVER AND UNDER](floppy-flipper/surf/out/overunder-story.png)
 ![EIGHT WAYS](floppy-flipper/surf/out/eightways-story.png)
+
+## 14. EIGHT WAYS, chosen: the layout that plays
+
+`floppy-flipper/surf/play/`: `oengine.js` (the grey-box engine of the retro and clockwork
+rounds, with a sea in it), `otable.js` (the layout and the rules), `ocheck.js` (plays it by script),
+`play.src.html` (the page; `mkplay.py` builds `site/`). `export.js` writes `layout.json`, which the painting
+script reads and `overlay.py` draws over the picture. **Where section 13.2 and this differ, this is right.**
+
+### 14.1 What playing it changed
+
+| as designed | as it plays | why |
+|---|---|---|
+| the surface drifts outward, from the middle to both sides | it runs **one way at a time**, and turns after each set of waves | drifting outward, a ball lasted 8 seconds. Now it crosses both fins, only the side it is running to is dangerous, and reading the current is a skill |
+| the opening between the main fins about 19 | 40 | here it is not the drain. It is the way down to the reef, and wants to be used |
+| the main pivots at line 335 | 324 | a floating ball has to lie within a kick of them |
+| the edges take the ball | the urchins, or the crab, need 1.1 s to get hold of it | a wave, or the turn of the current, can take it out of their hands |
+| waves from the left, a ride to the pier | they come the way the current runs, and throw the ball off the top at the far side | the crab took twice as many balls as the urchins |
+| the television 170 wide | 148 | each side of it has a paddle in the lane and the ball must still get by |
+| a pelican whose bill is a flipper; the banner | he throws the ball to start play. Hold for further: a gull is lit for the first throw | a table wants a serve, and he had the pouch for it |
+| breath, about 13 s | 8 bubbles, 8 seconds | at 13 nobody ever ran out |
+| two keys | a third, the table's own: **the dunk**. Space smacks a floating ball under water. From the middle it goes at the diver, from over the left fin down to the clam, from over the right to the moray and the wreck | there was no way to *choose* the reef. A script that knew where to kick from still got the last two fins in one game in ten |
+
+### 14.2 The rules, as built for trying
+
+- **Fins:** the pelican (blue), the boy (orange), the diver (red), the wreck (the duck), the moray (the
+  paddle). Two blows each for the first three, one for the two deep ones; the clam (green) wants a ball in it. A fin won is a flipper from then on, and
+  eight seconds of ball save. They are kept from ball to ball.
+- **All eight:** HANG EIGHT, 40 seconds, everything five times. Then everybody takes their own back.
+- **Waves:** a set every 25 seconds or so: small, small, big. A small one tosses a floating ball back into
+  the air. The big one carries it, for 10,000 more each time, and the current turns behind it.
+- **Lost:** to the urchins, to the crab, or flat. Each opens the eye a little.
+
+### 14.3 Measured by script
+
+The script flips when a ball is over or under a fin and aims at nothing. Two more play as well: they know within
+4 pixels where on a fin each thing is kicked from, and dunk for what is below. An hour of table time each. `ocheck.js`, `AIM=1 ocheck.js`.
+
+| | aims, misses none | aims, misses 15% | aims, misses 30% | aims at nothing, misses 15% | Event Horizon |
+|---|---|---|---|---|---|
+| nothing touched for over 1.5 s | 20% | 25% | 28% | 22% | 66% |
+| no flipper for over 3 s | 36% | 37% | 46% | 38% | 58% |
+| a ball lasts, median | 28 s | 25 s | 20 s | 30 s | 71 s |
+| time in the sky, at the surface, in the sea | 52, 14, 34% | 47, 19, 33% | 47, 21, 32% | 57, 19, 25% | |
+| paddles held at a game's end | 7 | 6 | 6 | 7 | |
+| **HANG EIGHT, a game** | 0.8 | 0.7 | 0.3 | 0.2 | |
+| stuck, escaped | none | none | none | none | |
+
+Event Horizon's column is its own model and player (the retro table's section 9.4): large against small
+is a fair reading, the exact percent is not. The fins come in a good order by themselves: blue and orange inside half a
+minute or so, the paddle last, at a minute and a half.
+
+**It proves the layout holds together, not that it is fun, and not the 8088.**
