@@ -117,7 +117,11 @@ def fm_cases(image, syms):
         m = Card(image, syms, fm=fm)
         _, _, _, cf = m.run("opl_probe", keep=ALL)
         check(not cf and m.get("opl_kind") == want, name + ": told apart")
-        check(m.get("opl_fast") == (want == OPL3), name + ": its delays")
+        # SPEC.md 34.12.1: the harness's CPU masks a shift count, so it is the
+        # bus-bound row - an OPL3's 2 and 4, an OPL2's 6 and 35 as the image
+        # ships them
+        check((m.get("opl_na", 2), m.get("opl_nd")) ==
+              ((2, 4) if want == OPL3 else (6, 35)), name + ": its delays")
         check(fm.reg[1] == 0x20 and fm.reg[0xBD] == 0, name + ": initialised")
         check(fm.reg[0x105] == 0, name + ": left in OPL2 mode")
         check(fm.flags == 0, name + ": the timer flags left clear")
