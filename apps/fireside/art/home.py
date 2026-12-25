@@ -1655,7 +1655,7 @@ def candle_flames(p):
             d = np.abs(X - x - lean * f * f) - 1.75 * np.sqrt(np.clip(f + 0.12, 0, 1)) * (1 - f) ** 0.6 * 1.25
             d = np.where((Y > y + 1.6) | (Y < y + 1.5 - h), 2.0, d)
             return ramp(["#ff9a20", "#ffe060", "#fffbe0"], 0.5 - d * 0.6 + 0.2 * (f < 0.5)), aa(d, 0.8)
-        s.animate("candles", w, fn, 8, 10, 130, zone="low")
+        s.animate("candles", w, fn, 8, 8, 130, zone="low")
 
 
 # light bulbs on the tree: four colours, two circuits each, chasing down the wire
@@ -1770,7 +1770,7 @@ def burst(p):
 def room_runs(p):
     s = p.s
     burst(p)
-    s.animate("fire", s.win(118, 584, 202, 654), flames, 16, 34, 75, zone="low", free=~p.before)
+    s.animate("fire", s.win(118, 584, 202, 654), flames, 16, 33, 75, zone="low", free=~p.before)
     treestar(p)
     bulbs(p)
     glints(p)
@@ -1804,7 +1804,7 @@ def cat(X, Y, breath=0.0, up=0.0, look=(0, 0), eyes="shut", tail=0.0, ear=0.0, h
     parts.append((hip, FUR, dict(r=7, bias=-0.10, outline=0.35, **lt)))
     # tail: round her front, its tip beats
     if hang is not None:                                                # it hangs down from where she lies, and swings
-        tp = [(196, 706), (202, 711), (204 + 0.3 * hang, 719), (203 + 0.9 * hang, 727), (199 + 1.7 * hang, 733 - 0.12 * hang * hang)]
+        tp = [(194, 706), (199, 710), (200.5 + 0.3 * hang, 716), (200 + 0.8 * hang, 722), (198 + 1.4 * hang, 727 - 0.10 * hang * hang)]
     else:
         tp = None
     tp = tp or [(202, 706), (196, 712.5), (184, 713.5), (175, 712.5 - tail * 2.0), (169 - tail * 1.0, 709.5 - tail * 6.0)]
@@ -2834,7 +2834,7 @@ def mouse_tree(p):
     s.paint(w, ramp(GOLD, 0.85), aa(d))
 
 
-BED = (208.0, 288.0, 402.0, 456.0)
+BEDBOX = (208.0, 288.0, 402.0, 456.0)
 ELF = (240, 380, 290, 432)
 
 
@@ -2857,7 +2857,7 @@ def patches(u, v, t, pal=(RED, LINEN, SHAWL, GOLD, BLUE), c=11.4):
 def bed(p):
     """The apprentice's bed under the round window: he has worked all the year, and sleeps through the great night."""
     s = p.s
-    x0, x1, y0, y1 = BED
+    x0, x1, y0, y1 = BEDBOX
     shadow_at(p, 250, 460, 52, 5.5, 0.85)
     # headboard, footboard: carved, a heart sawn through
     for x, top, wd, k in ((x1 - 6, 386, 4.2, 1.0), (x0 + 3, 410, 3.6, 1.1)):
@@ -3184,7 +3184,7 @@ def roof_runs(p):
         tone = np.clip(tone - np.where(d < core, 0, np.where(d < mid, 1, 2)), 0, 4)
         rgb = np.stack([rgb8(c) for c in ("#36447e", "#4a5890", "#6270a2", "#7d8ab6", "#98a4c8")])[tone.astype(int)]
         return rgb, 1.0 * (d < edge) * (h > 1) * (fade > 0.04)
-    s.animate("smoke", s.win(130, 0, 250, 92), smoke, 8, 20, 150, zone="top")
+    s.animate("smoke", s.win(130, 0, 250, 92), smoke, 8, 19, 150, zone="top")
 
     def twinkle(X, Y, k):
         rgb = np.zeros(X.shape + (3,), np.float32) + rgb8("#dfe8ff")
@@ -3248,7 +3248,7 @@ def roof_runs(p):
 
 
 CATS = [dict(hang=0.0), dict(hang=0.0, breath=0.8), dict(hang=2.6), dict(hang=-2.4), dict(hang=0.0, ear=1.4), dict(hang=0.0, up=0.55, eyes="open", look=(-0.6, 0.6)), dict(hang=2.6, up=0.55, eyes="open", look=(-0.9, 0.7)), dict(hang=0.0, up=0.55, eyes="shut")]
-SHELF = (8.0, -157.4)                           # from where she is drawn to where she lies: the mantel
+SHELF = (3.0, -157.4)                           # from where she is drawn to where she lies: the mantel
 
 
 def cat_on_shelf(X, Y, k):
@@ -3267,40 +3267,28 @@ def flue_scene(X, Y, k):
     """Up he comes: his hat, himself (he stops, and looks out at the mice), his boots."""
     if not UPS[k]:
         return np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
-    return cast.santa_claus(X, Y, UPS[k]["p"], (FC - 1, UPS[k]["y"]), 0.80, False, [((160, 470, 60), np.array([1.0, 0.62, 0.30]) * 1.5, 120.0, 0.25), ((-0.8, -0.3, 0.6), np.array([0.62, 0.44, 0.28]), None, 0.2)], (0.24, 0.16, 0.17))
+    return cast.santa_claus(X, Y, UPS[k]["p"], (FC - 1, UPS[k]["y"]), 0.80, False, [((160, 470, 60), np.array([1.0, 0.66, 0.36]) * 2.4, 160.0, 0.3), ((-0.8, -0.3, 0.7), np.array([1.05, 0.80, 0.55]), None, 0.3)], (0.34, 0.24, 0.24))
 
 
-NIGHTLAMPS = [((-0.55, -0.75, 0.55), np.array([0.86, 0.90, 1.10]) * 0.92, None, 0.2), ((0.7, 0.2, 0.5), np.array([0.34, 0.28, 0.34]), None, 0.3)]
-NIGHTAMB = (0.24, 0.24, 0.34)
 ROOFZ = 0.62
+STANDS = (178.0, 207.0)                         # between the chimney and the sleigh; his mitten then lands on the sleeper's neck
+RIM = (FC + 2, CAPY + 46)
 
 
-def him(X, Y, body, at, scarf=1, z=ROOFZ, flip=False, **face):
-    """Santa out of doors, in the moon's light."""
-    q = dict(body=body, scarf=scarf, face=dict(dict(eyes="us", mouth="smile", brow=0.3), **face))
-    return cast.santa_claus(X, Y, q, at, z, flip, NIGHTLAMPS, NIGHTAMB)
+def outside(X, Y, pose, at, z=ROOFZ, flip=False):
+    return cast.outdoors(X, Y, dict(cast.SANTA[pose]), at, z, flip)
 
 
-OUT = [None, "rim", "rimlaugh", "stand", "blink", "bend", "bendlaugh"]
-
-
-def on_roof(X, Y, k):
-    """At the chimney's rim, beside the chimney, bent over the one that sleeps."""
-    a = OUT[k]
-    if not a:
-        return np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
-    if a.startswith("rim"):
-        rgb, al = him(X, Y, "stand", (FC + 1, CAPY + 44), eyes="far" if a == "rim" else "happy", mouth="o" if a == "rim" else "open")
-        rim = CAPY + 3.2 * np.sqrt(np.clip(1 - ((X - FC) / 22) ** 2, 0, 1)) - 0.5
-        return rgb, al * np.where(np.abs(X - FC) < 22, aa(Y - rim), aa(Y - CAPY + 6))
-    if a in ("stand", "blink"):
-        return him(X, Y, "stand", (180, 207), eyes="us" if a == "stand" else "shut")
-    return him(X, Y, "bend", (180, 207), eyes="down" if a == "bend" else "happy", mouth="smile" if a == "bend" else "open")
+def out_of_chimney(X, Y, laugh=False):
+    """He has come up as far as his belt, and rests a moment on the rim."""
+    rgb, al = outside(X, Y, "rooflaugh" if laugh else "roof", RIM)
+    rim = CAPY + 3.2 * np.sqrt(np.clip(1 - ((X - FC) / 22) ** 2, 0, 1)) - 0.5
+    return rgb, al * np.where(np.abs(X - FC) < 22, aa(Y - rim), aa(Y - CAPY + 6))
 
 
 TEAMS = [dict(), dict(rudolph=dict(eyes="shut")), dict(rudolph=dict(ear=1.0)), dict(gazer=dict(eyes="shut")), dict(gazer=dict(ear=1.0)), dict(lamps=dict(chew=1.0)), dict(lamps=dict(eyes="shut", chew=0.6)), dict(sleepy=dict(ear=1.2)),
          dict(sleepy=dict(head=(1, -1), tilt=-2, eyes="open")), dict(sleepy=dict(head=(1, -1), tilt=-2, eyes="happy")),                      # 8 9 she wakes
-         "aboard", "aboard2", "gone"]
+         "aboard", "aboardlaugh", "gone"]
 
 
 def team_pose(X, Y, k):
@@ -3312,10 +3300,10 @@ def team_pose(X, Y, k):
         return behind[0], a
     if isinstance(q, dict):
         return team(X, Y, q)
-    awake = dict(sleepy=dict(head=(1, -1), tilt=-2, eyes="open"))
-    rgb, al = team(X, Y, awake)
-    c, a = him(X, Y, "sit", (252, 214), z=0.60, eyes="us" if q == "aboard" else "happy", mouth="smile" if q == "aboard" else "open")
-    a = a * (1 - aa(blob(X - SLEIGH[0], Y - SLEIGH[1], [(-38, -30), (-34, -36), (-29, -33), (-27, -25), (-14, -21), (4, -24), (22, -30), (36, -40), (44, -50), (52, -48), (50, -34), (44, -18), (60, 10), (-46, 10), (-40, -17)], 8))) * (Y < 190)
+    rgb, al = team(X, Y, dict(sleepy=dict(head=(1, -1), tilt=-2, eyes="open")))
+    c, a = outside(X, Y, q, (254, 199), 0.58)
+    side = blob(X - SLEIGH[0], Y - SLEIGH[1], [(-38, -30), (-34, -36), (-29, -33), (-27, -25), (-14, -21), (4, -24), (22, -30), (36, -40), (44, -50), (52, -48), (50, -34), (44, -18), (60, 10), (-46, 10), (-40, -17)], 8)
+    a = a * (1 - aa(side)) * (X < 290)                                  # he sits behind its side, before the sack
     k_ = a[..., None]
     return rgb * (1 - k_) + c * k_, np.maximum(al, a)
 
@@ -3324,7 +3312,7 @@ p_lamps, behind = [], [None]
 
 
 def little_sleigh(X, Y, x, y, z=1.0, turn=-12.0):
-    """Far off, against the moon: four and a sleigh, a scarf behind them. Going left and up."""
+    """Far off, against the moon: four and a sleigh, a scarf behind them. Going left, away over the mountains."""
     U, V = F.turned(X, Y, (x, y), turn)
     u, v = (U - x) / z, (V - y) / z
     d = np.minimum(blob(u, v, [(6, -1), (8, -4), (10, -1.4), (17, -2.4), (20, -6), (21, -2), (18, 2.4), (8, 2.4)], 4), circle(u, v, (15, -6.4), 3.6))
@@ -3345,7 +3333,7 @@ def little_sleigh(X, Y, x, y, z=1.0, turn=-12.0):
     return rgb, np.maximum(aa(d * z), aa(np.minimum(red, sc) * z))
 
 
-WAY = [None, (196, 84, 0.62), (160, 66, 0.66), (124, 56, 0.70), (92, 52, 0.74), (62, 48, 0.78), (30, 38, 0.80), (2, 24, 0.82)]
+WAY = [None, (196, 17, 0.84), (160, 25, 0.80), (124, 33, 0.76), (90, 40, 0.72), (58, 46, 0.68), (28, 52, 0.64), (2, 58, 0.60)]
 
 
 def clips(p):
@@ -3363,14 +3351,31 @@ def clips(p):
     def fn(X, Y, k):
         rgb, a = team_pose(X, Y, k)
         return rgb, a if TEAMS[k] == "gone" else a * keep
+    # she wakes, he climbs in, they go: one sequence, 16.6 seconds, so that what never meets is never paid for
     s.clip("team", w, fn, len(TEAMS), dither=0.0, seqs=dict(
         idle=[(0, 1300), (1, 120), (0, 800), (5, 240), (0, 240), (5, 240), (0, 240), (5, 240), (0, 900), (4, 170), (0, 170), (4, 170), (0, 1500), (3, 130), (0, 700), (7, 150), (0, 1200), (2, 170), (0, 170), (2, 170), (0, 900), (6, 140), (0, 700)],
-        still=[(0, 1000)],
-        wake=[(0, 200), (7, 170), (0, 170), (7, 170), (0, 400), (8, 1500), (9, 900), (8, 800)], up=[(8, 1700), (9, 160), (8, 1100)],
-        aboard=[(8, 200), (10, 1500), (11, 900), (10, 800)], off=[(10, 100), (12, 400)], away=[(12, 1000)], back=[(12, 100), (10, 120), (8, 120), (0, 200)]), hold="idle")
-    s.clip("him", s.win(118, 20, 232, 212), on_roof, len(OUT), dither=0.0, free=clear_of_team(s, p), seqs=dict(
-        out=[(0, 100), (1, 1300), (2, 900), (1, 400), (3, 900)], stand=[(3, 1900), (4, 150), (3, 900)], pat=[(3, 200), (5, 900), (6, 1100), (5, 700), (6, 900), (3, 400)], go=[(3, 200), (0, 300)]))
-    s.clip("far", s.win(0, 0, 226, 108), lambda X, Y, k: little_sleigh(X, Y, *WAY[k]) if k else (np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)), len(WAY), dither=0.0, seqs=dict(
+        ready=[(0, 300)], go=[(0, 1600), (7, 170), (0, 170), (7, 170), (0, 400), (8, 1500), (9, 900), (8, 1700), (9, 160), (8, 2700), (10, 1700), (11, 900), (10, 4300), (12, 400)], away=[(12, 1000)]), hold="idle")
+    o = cast.out_clip(s, STANDS, ROOFZ, ("stand", "pat", "laugh"), None, free=clear_of_team(s, p))
+    ow, ofn, n = s.win(118, 30, 232, 214), o["fn"], o["poses"]
+    small = o["win"]
+
+    def out(X, Y, k):
+        """0: nobody. 1, 2: at the rim. Then the cast's poses."""
+        rgb, a = np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
+        if k in (1, 2):
+            return out_of_chimney(X, Y, k == 2)
+        if k > 2:
+            c, al = ofn(X, Y, k - 3)
+            i0, j0 = small[0].start - ow[0].start, small[1].start - ow[1].start
+            m = np.s_[max(0, i0):min(X.shape[0], i0 + al.shape[0]), max(0, j0):min(X.shape[1], j0 + al.shape[1])]
+            q = np.s_[m[0].start - i0:m[0].stop - i0, m[1].start - j0:m[1].stop - j0]
+            rgb[m], a[m] = c[q], al[q]
+        return rgb, a
+    sq = {k: [(a + 3, ms) for a, ms in v] for k, v in o["seqs"].items()}
+    s.clip("him", ow, out, n + 3, dither=0.0, free=clear_of_team(s, p), seqs=dict(
+        sq, out=[(0, 100), (1, 1300), (2, 1000), (1, 500), (3, 500)], go=[(3, 200), (0, 300)]))
+    s.lit_alone.append(ow)
+    s.clip("far", s.win(0, 0, 226, 78), lambda X, Y, k: little_sleigh(X, Y, *WAY[k], turn=-10) if k else (np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)), len(WAY), dither=0.0, seqs=dict(
         fly=[(0, 100)] + [(k, 330) for k in range(1, len(WAY))] + [(0, 300)]))
     # the loft
     s.clip("flue", s.win(FLUE[0] - 4, FLUE[1] - 4, FLUE[2] + 4, FLUE[3] + 10), flue_scene, len(UPS), dict(up=[(0, 100), (1, 700), (2, 1900), (3, 1100), (2, 900), (4, 500), (0, 100)]), free=p.fluemask, dither=0.0)
@@ -3388,7 +3393,7 @@ def clips(p):
     s.clip("cat", s.win(166, 516, 220, 580), cat_on_shelf, len(CATS) + 1, dither=0.0, seqs=dict(
         sleep=[(0, 500), (1, 900), (0, 500), (1, 900), (0, 300), (2, 260), (0, 200), (3, 260), (0, 200), (2, 260), (0, 600), (1, 900), (4, 140), (0, 140), (4, 140)],
         look=[(0, 100), (4, 160), (5, 1300), (6, 300), (5, 300), (6, 300), (5, 900), (7, 160), (5, 700), (7, 500), (0, 200)], down=[(0, 100), (5, 900), (8, 300)], gone=[(8, 1000)]), hold="sleep")
-    c = cast.santa_clip(s, mrs_at=MRS_AT, acts=("warm", "look", "laugh", "evening", "away"))
+    c = cast.santa_clip(s, mrs_at=MRS_AT, acts=("warm", "look", "laugh", "evening", "away"), extra=dict(ready=[("sock", 200)]))
     n, own = c["poses"], c["fn"]
     snug = [dict(), dict(breath=1.0), dict(up=0.5, eyes="open", look=(0.8, 0.3)), dict(up=0.5)]
 
@@ -3400,8 +3405,9 @@ def clips(p):
     gone = c["seqs"]["away"][0][0]
     c.update(fn=both, poses=n + len(snug), seqs=dict(c["seqs"], cat=[(gone, 300), (n + 2, 1500), (n + 3, 500), (n, 300)], curl=[(n, 900), (n + 1, 900), (n, 900), (n + 1, 900), (n, 500)], peep=[(n, 200), (n + 2, 1700), (n + 3, 500), (n, 300)]))
     s.clip("santa", **c)
-    s.clip("mrs", **cast.mrs_clip(s, at=MRS_AT, z=1.0, work="long", hold="rock5", acts=("rock5", "blink", "santa", "count", "stitch", "evening", "still@green", "blink@green", "wave", "doze", "wake"),
-                                  extra={"doze@green": [("blink", 500), ("doze", 1500), ("doze2", 1500), ("doze", 1500), ("doze2", 1500), ("doze", 700)]} if False else None))
+    s.clip("mrs", **cast.mrs_clip(s, at=MRS_AT, z=1.0, work="long", hold="rock5", acts=("rock5", "blink", "santa", "evening", "stitch@green", "blink@green"),
+                                  extra={"ready": [("knit", 200)],
+                                         "doze@green": [("knit@green", 300), ("blink@green", 700)] + [("doze@green", 1500), ("doze2@green", 1500)] * 3 + [("blink@green", 400), ("knit@green", 300)]}))
 
 
 MRS_AT = (268.0, 702.0)
@@ -3459,30 +3465,39 @@ def script(p):
     s.view("roof", 0)
     s.view("loft", 200)
     s.view("room", 400)
+
+    def block(*q):
+        """oneof: each of q is a list of commands."""
+        return [("oneof",) + tuple(len(a) for a in q)] + [c for a in q for c in a]
+
+    def again(k, q):
+        return [("times", k, len(q))] + q
+
+    def sparks():                                                       # a log settles
+        return [("sfx", "pop")] + [c for k in (1, 2, 3, 4, 5, 6) for c in (("state", "burst", k), ("wait", 0.13))] + [("state", "burst", 0)]
     s.script = [
-        # the room, quiet. She knits, the cat sleeps, the snow falls.
-        ("wait", 6), ("sfx", "creak"), ("wait", 2), ("play", "mrs", "us"), ("wait", 4),
-        # a thump on the roof
-        ("sfx", "bells"), ("wait", 1.2), ("sfx", "thump"), ("play", "cat", "wake"), ("playw", "mrs", "hear"), ("loop", "cat", "look"), ("loop", "mrs", "watch"), ("wait", 1.0),
-        ("cam", 200, 5), ("wait", 3.0), ("play", "owl", "watch"), ("wait", 2), ("cam", 0, 5),
-        # himself
-        ("sfx", "hoho"), ("playw", "santa", "greet"), ("playw", "santa", "eye"), ("play", "rudolph", "up"),
-        ("play", "santa", "chimney"), ("wait", 1.4), ("sfx", "chime"), ("wait", 1.6), ("sfx", "poof"), ("wait", 2.0), ("play", "rudolph", "us"), ("wait", 4.2), ("sfx", "pop"), ("playw", "santa", "belly"),
-        ("playw", "santa", "think"), ("sfx", "chime"), ("loop", "santa", "aha"), ("wait", 1.4),
-        # he goes fishing
-        ("loop", "santa", "fish"), ("sfx", "tick"), ("wait", 2.6), ("loop", "owl", "watch"), ("cam", 200, 4.5), ("wait", 0.4), ("loop", "mice", "watch"), ("play", "flue", "down"), ("wait", 4.3), ("loop", "mice", "idle"),
-        ("loop", "mrs", "hear"), ("cam", 400, 4.5), ("loop", "owl", "idle"),
-        ("play", "hook", "fish"), ("loop", "hook", "stand"), ("play", "mrs", "wide"), ("wait", 2.4), ("sfx", "ding"), ("loop", "mrs", "watch"), ("loop", "cat", "us"), ("wait", 2.2),
-        # and the hook does not go home with nothing
-        ("sfx", "tick"), ("wait", 3.0), ("sfx", "meow"), ("wait", 0.8), ("playw", "mrs", "laugh"), ("loop", "mrs", "us"),
-        ("cam", 200, 4), ("loop", "mice", "watch"), ("play", "flue", "up"), ("play", "owl", "watch"), ("wait", 2.6), ("loop", "mice", "idle"), ("cam", 0, 4),
-        ("playw", "santa", "bite"), ("sfx", "hoho"), ("loop", "santa", "idle"), ("playw", "santa", "eat"), ("play", "rudolph", "us"), ("wait", 0.8),
-        # home again. The lamps go down
-        ("loop", "mrs", "rock"), ("cam", 400, 7), ("sfx", "meow"), ("play", "cat", "look"), ("play", "mrs", "watch"), ("wait", 2.6), ("play", "cat", "us"), ("playw", "mrs", "laugh"), ("loop", "cat", "sleep"), ("play", "cat", "doze"),
-        ("wait", 1), ("mood", "hush", 3), ("wait", 5), ("sfx", "chime"), ("play", "mrs", "us"), ("wait", 4.5),
-        # and Christmas morning: up through the house to the pink snow, where he waves
-        ("mood", "dawn", 6), ("wait", 5), ("cam", 0, 10), ("sfx", "bells"), ("play", "rudolph", "us"), ("playw", "santa", "greet"), ("sfx", "hoho"), ("wait", 0.8), ("fade", "out", 2.5),
-        ("loop", "hook", None), ("mood", "base", 0.1), ("cam", 400, 0.5), ("wait", 0.6), ("fade", "in", 2)]
+        # an evening at home. He warms his feet, she knits; whatever happens, happens
+        ("cam", 400, 0.1), ("wait", 8), ("playw", "mrs", "blink"), ("wait", 4)]
+    s.script += again(2, block([("play", "santa", "look"), ("playw", "mrs", "santa"), ("wait", 3)], [("playw", "mrs", "blink"), ("wait", 5)], [("playw", "cat", "look"), ("wait", 2)], sparks() + [("wait", 4)]) + [("wait", 4)])
+    s.script += [("playw", "santa", "laugh"), ("wait", 3), ("playw", "cat", "look"), ("wait", 2), ("playw", "mrs", "santa"), ("song",),
+        # it is time. Both begin together, so both wait for a beat first
+        ("loop", "santa", "ready"), ("loop", "mrs", "ready"), ("sfx", "ding"), ("wait", 10), ("play", "santa", "evening"), ("play", "mrs", "evening"), ("loop", "santa", "away"), ("loop", "mrs", "stitch@green"),
+        ("wait", 5.5), ("playw", "cat", "look"), ("wait", 5.9), ("sfx", "chime"), ("wait", 2.2), ("sfx", "whoosh"), ("wait", 0.3), ("sfx", "poof"), ("state", "burst", 2), ("wait", 0.15), ("state", "burst", 4), ("wait", 0.15), ("state", "burst", 0),
+        ("wait", 1.4),
+        # up through the house. The mice have something for him, for the road
+        ("loop", "owl", "watch"), ("loop", "mice", "watch"), ("loop", "team", "ready"), ("cam", 200, 5), ("wait", 0.6), ("sfx", "poof"), ("play", "flue", "up"), ("wait", 2.6), ("sfx", "hoho"), ("wait", 3.2), ("loop", "mice", "idle"), ("loop", "owl", "idle"),
+        ("play", "elf", "stir"), ("sfx", "snore"), ("wait", 3), ("cam", 0, 6),
+        # the roof: out he comes, and there is one who has not woken
+        ("sfx", "poof"), ("playw", "him", "out"), ("sfx", "bells"), ("playw", "him", "stand"), ("play", "him", "pat"), ("play", "team", "go"), ("loop", "team", "away"), ("play", "him", "laugh"), ("play", "him", "go"),
+        ("wait", 4.0), ("sfx", "hoof"), ("wait", 5.2), ("sfx", "bells"), ("wait", 2.4), ("sfx", "hoho"), ("wait", 2.0),
+        # sixteen hoofs in deep snow
+        ("sfx", "hoof"), ("mood", "flurry", 0.8), ("wait", 0.6), ("sfx", "whoosh"), ("wait", 3.2), ("mood", "base", 2.2), ("wait", 3.0),
+        ("sfx", "bells"), ("playw", "far", "fly"), ("wait", 7),
+        # home again: the cat has moved
+        ("play", "cat", "down"), ("loop", "cat", "gone"), ("play", "santa", "cat"), ("loop", "santa", "curl"), ("cam", 200, 9), ("wait", 5), ("sfx", "snore"), ("wait", 3), ("cam", 400, 8), ("wait", 6),
+        ("playw", "santa", "peep"), ("wait", 4), ("song",), ("mood", "hush", 8), ("wait", 9), ("playw", "mrs", "blink@green"), ("wait", 7)] + sparks() + [("wait", 7), ("playw", "santa", "peep"), ("wait", 6)]
+    s.script += again(2, block(sparks() + [("wait", 6)], [("playw", "santa", "peep"), ("wait", 4)], [("playw", "mrs", "blink@green"), ("wait", 6)]))
+    s.script += [("playw", "santa", "peep"), ("playw", "mrs", "doze@green"), ("song",), ("scene", "town")]
 
 
 # ------------------------------------------------------------------------------------- putting it together --
@@ -3598,18 +3613,6 @@ if __name__ == "__main__":
             o = dict(line=int(v[0]), sec=v[1]) if len(v) == 2 else dict(crop=v[:4], sec=v[4])
             shots.append(dict(o, mood=int(z.pop("mood", 0)), poses={k: int(n) for k, n in z.items()}))
         s.sheet(sys.argv[2], shots, scale=3)
-        if s.clips_:
-            c = s.clips_[-2]
-            print("  rock:", [int((c["px"][a[0]] != c["px"][b[0]]).sum()) for a, b in zip(c["seqs"]["rock"], c["seqs"]["rock"][1:])])
-            def pairs(c):
-                q = {(a[0], b[0]) for v in c["seqs"].values() for a, b in zip(v, v[1:])} | {(v[-1][0], w[0][0]) for v in c["seqs"].values() for w in c["seqs"].values()} | {(0, v[0][0]) for v in c["seqs"].values()} | {(v[-1][0], 0) for v in c["seqs"].values()}
-                n = 0
-                for a, b in q:
-                    m = c["px"][a] != c["px"][b]
-                    n += len(F.zlib.compress(np.packbits(m).tobytes(), 9)) + len(F.zlib.compress(c["px"][b][m].tobytes(), 9)) if a != b else 0
-                return len(q), n
-            print("  pairs:", [(c["name"],) + pairs(c) for c in s.clips_], sum(pairs(c)[1] for c in s.clips_))
-            print("  packed:", [(c["name"], len(F.zlib.compress(np.concatenate([(c["px"][k] ^ c["px"][k - 1]) for k in range(c["poses"])]).tobytes(), 9))) for c in s.clips_], len(F.zlib.compress(s.plate.tobytes(), 9)))
     elif len(sys.argv) > 1:                       # look <out.png> <parts> <shot> ... : a line, or x0,y0,x1,y1,scale
         s, p = build(sys.argv[2])
         look(sys.argv[1], s, [tuple(int(v) for v in q.split(",")) if "," in q else int(q) for q in sys.argv[3:]])

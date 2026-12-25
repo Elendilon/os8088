@@ -141,43 +141,176 @@ def clouds(s):
     cumulus(s, 208, 352, 222, 160, 28, 18, 0.04)
 
 
-def peak(s, ax, ay, sl, sr, foot, seed, near=1.0, haze="#4a5c9c", jag=1.0):
-    """One mountain: apex, the slopes of its two sides, where its foot is. Moonlight from the right and above."""
-    H = foot - ay
-    w = s.win(ax - H * sl - 14, ay - 3, ax + H * sr + 14, foot)
+def ridged(X, Z, cell, seed, octaves=5):
+    """Noise with a crease along its top: what frost and ice leave of a mountain."""
+    out, amp, tot, w = 0, 1.0, 0, 1.0
+    for o in range(octaves):
+        n = 1 - np.abs(2 * noise(X * 1.0 + 7.3 * o, Z, cell / 2.0 ** o, seed + 13 * o) - 1)
+        n = n * n * w
+        out, tot = out + n * amp, tot + amp
+        w = np.clip(n * 1.7, 0, 1)
+        amp *= 0.5
+    return out / tot
+
+
+PEAKS = [  # across (-1..1 is the picture), depth, height, how broad
+    (-0.30, 2.30, 1.30, 0.98), (-0.02, 2.62, 0.98, 0.60), (0.66, 2.10, 0.92, 0.80), (-1.10, 2.55, 0.74, 0.75), (1.22, 2.60, 0.80, 0.70)]
+
+
+def massif(s):
+    """The mountain over the town: one great peak and its lesser brother, broad shoulders, a glacier between them, fans of snow at the
+    foot. It is a landscape in heights, seen from the valley and lit by the moon at the right, with the green of the sky on it."""
+    x0, x1, nz = -0.02, 1.02, 620
+    sx = (np.arange(s.W) + 0.5) / s.W * 2 - 1
+    z = np.linspace(3.5, 0.75, nz)[:, None]                               # far to near
+    Xw = (sx[None] * z * 0.46).astype(np.float32)
+    Z = np.broadcast_to(z, Xw.shape).astype(np.float32)
+
+    def height(X, Z):
+        base = np.zeros(X.shape, np.float32)
+        wob = 0.16 * (fbm(X, Z, 0.5, 3, 3) - 0.5)
+        for a, b, h, w in PEAKS:
+            r_ = np.hypot(X - a + wob, (Z - b) * 0.80 + wob * 0.7) / w
+            base = np.maximum(base, h * np.clip(1 - r_, 0, 1) ** 1.22 + 0.13 * h * np.exp(-(r_ * 6.0) ** 1.2))
+        ice_ = np.exp(-((X - 0.20 - 0.34 * (2.3 - Z) - 0.05 * np.sin(Z * 9)) / 0.085) ** 2) * smooth(1.15, 1.6, Z) * smooth(2.75, 2.3, Z)
+        rough = ridged(X, Z, 0.46, 5, 5)
+        fine = ridged(X, Z, 0.13, 9, 3)
+        up = np.clip(base / 0.35, 0, 1)
+        h = base * (0.72 + 0.50 * rough) + 0.050 * up * (fine - 0.4) * (1 - 0.8 * ice_)
+        h = h - 0.05 * ice_ * up
+        fan = 0.055 * smooth(1.0, 1.9, Z) * fbm(X, Z, (0.22, 0.6), 21, 3)
+        return h + fan, ice_
+    H, ice_ = height(Xw, Z)
+    e = 0.012
+    hx = (height(Xw + e, Z)[0] - H) / e
+    hz = (height(Xw, Z + e)[0] - H) / e
+    n = np.sqrt(hx * hx + hz * hz + 1)
+    L = np.array([0.80, 0.50, 0.34])                                      # toward the moon: right, up, a little behind us
+    L = L / np.sqrt((L ** 2).sum())
+    lit = np.clip((-hx * L[0] + L[1] + hz * L[2] * 0.9) / n, 0, 1)
+    green = np.clip((hx * 0.62 + 0.40 + hz * 0.45) / n, 0, 1)             # the aurora stands at the left
+    steep = 1 / n
+    rock = smooth(0.42, 0.33, steep + 0.12 * (fbm(Xw, Z, 0.05, 31, 2) - 0.5)) * smooth(0.10, 0.25, H)
+    strat = 0.5 + 0.5 * np.sin(H * 52 + 5 * noise(Xw, Z, 0.2, 8))
+    t = 0.10 + 0.92 * lit ** 1.1
+    snow_ = ramp(["#121c50", "#213276", "#3a52a0", "#5f7cc4", "#92aee2", "#c6d8f8", "#f4f8ff"], steps(np.clip(t, 0, 1), 10, 0.4))
+    stone = ramp(["#0f1238", "#1f2450", "#383c6c", "#5e5e88", "#8c88a4"], steps(np.clip(0.08 + 0.75 * lit + 0.16 * (strat - 0.5), 0, 1), 7, 0.4))
+    c = lerp(snow_, stone, rock * 0.92)
+    crev = ice_ * (np.abs(((Z * 26 + 2.2 * np.sin(Xw * 34)) % 1.0) - 0.5) < 0.14) * smooth(1.2, 1.5, Z)
+    c = lerp(c, rgb8("#2a5a94"), crev * 0.65)
+    c = c + (green ** 2 * (1 - lit) * smooth(0.25, 0.9, H))[..., None] * np.array([0.02, 0.21, 0.15]) * (1 - 0.5 * rock)[..., None]
+    air = smooth(1.3, 3.4, Z) * 0.34                                      # what lies between
+    c = lerp(c, rgb8("#4054a0"), air)
+    # to the glass: far first, each strip covering what is behind it
+    top_, eye = 452.0, 0.10
+    sy = top_ - (H - eye) / Z * 338.0
+    row = np.clip(((sy / F.ASPECT) * F.SS), 0, s.H).astype(np.int32)
+    out = np.zeros((s.H, s.W), np.int32) - 1
+    rows = np.arange(s.H)[:, None]
+    lo, hi = int(225 / 1.2 * 2), int(500 / 1.2 * 2)
+    for k in range(nz):
+        m = rows[lo:hi] >= row[k][None]
+        out[lo:hi][m] = np.broadcast_to(k, (hi - lo, s.W))[m]
+    w = s.win(0, 225, 320, 500)
+    k = out[w]
+    cols = np.broadcast_to(np.arange(s.W)[None], k.shape)
+    on = k >= 0
+    pic = c[np.maximum(k, 0), cols]
+    # the skyline catches the light
+    edge = np.zeros(k.shape, np.float32)
+    edge[2:] = ((k[2:] - k[:-2]) < -18) | (on[2:] & ~on[:-2])
+    tone = lit[np.maximum(k, 0), cols]
+    pic = lerp(pic, rgb8("#eef4ff"), edge * smooth(0.30, 0.65, tone) * 0.7)
+    s.paint(w, pic, on.astype(np.float32))
+
+
+def ridge(s, crest, y1, seed, tone, trees, h, gap, dim, bare=()):
+    """A whole hill of its own: dark snow from its crest down, firs standing on it in clumps. Nothing behind shows through.
+    bare: (x0, x1) stretches where no tree grows."""
+    xs = np.arange(-6, 327, 3.0)
+    w = s.win(0, min(crest(x) for x in xs) - 4, 320, y1)
     X, Y = s.grid(w)
-    t = np.maximum(Y - ay, 0)
-    e = lambda k, c: (fbm(Y * 0 + k * 31.0 + seed, Y, (1, c), seed + k, 4) - 0.5)  # noqa: E731
-    g = smooth(0, 12, t)
-    xl = ax - t * sl + e(1, 26) * 16 * jag * g
-    xr = ax + t * sr + e(2, 24) * 16 * jag * g
-    rx = ax + (e(3, 34) * 34 * jag + (sr - sl) * t * 0.12) * g
-    q = (X - rx) / (t * 0.5 * (sl + sr) + 5)
-    sp = fbm(q * 34 + e(5, 20) * 10, t, (9, 46), seed + 9, 3) - 0.5
-    sp2 = fbm(X + t * 0.7 * np.sign(X - rx), Y, (5, 11), seed + 12, 3) - 0.5
-    lit = X - rx + sp * 10 > 0
-    v = np.where(lit, 0.74 + sp * 0.62 + sp2 * 0.25 - 0.18 * np.clip(q, 0, 1), 0.33 + sp * 0.44 + sp2 * 0.18 + 0.05 * np.clip(-q, 0, 1))
-    rock = (sp2 * 1.2 + sp) > np.where(lit, 0.24, 0.17) + 0.10 * smooth(24, 0, t)
-    c = ramp(["#141b44", "#222f68", "#3a4c8e", "#6076b6", "#93a8da", "#c8d8f6", "#f2f6ff"], steps(v, 9, 0.35))
-    c = lerp(c, ramp(["#10163a", "#33427c"], np.clip(v, 0, 1)), rock * 0.62)
-    mist = smooth(0.34, 1.0, t / H)
-    c = lerp(c, rgb8(haze), np.clip(1 - near + mist * 0.72, 0, 1))
-    s.paint(w, c, aa(np.maximum(xl - X, X - xr), 1.0) * (Y > ay))
+    cy = np.interp(X[0], xs, [crest(x) for x in xs])[None] + (noise(X, X * 0, (7, 1), seed) - 0.5) * 1.6
+    d = Y - cy
+    t = tone - 0.20 * np.clip(d / 40, 0, 1) + 0.24 * (fbm(X + d, Y, (46, 11), seed + 3, 2) - 0.5) + 0.24 * np.exp(-np.maximum(d, 0) / 2.0) * (0.5 + 0.5 * X / 320)
+    s.paint(w, ramp(SNOW, steps(t, 11, 0.5)), aa(-d, 1.0))
+    rng = np.random.default_rng(seed)
+    stand = []
+    for _ in range(trees):
+        x = rng.uniform(-4, 324)
+        if any(a < x < b for a, b in bare) or noise(np.float32(x), np.float32(seed), 34, seed + 9) < 0.26:
+            continue
+        stand.append((crest(x) + rng.uniform(0, gap) ** 1.0, x))
+    for y, x in sorted(stand):
+        q = h * rng.uniform(0.70, 1.25)
+        pine(s, x, y, q, q * rng.uniform(0.26, 0.33), int(rng.integers(1 << 30)), dim=dim, haze="#33458c", snow=0.66)
+
+
+RUN = [(262, 407), (246, 413), (236, 420), (247, 428), (262, 434), (266, 442), (250, 450), (232, 455), (222, 463), (232, 471)]      # the torches' way down
 
 
 def mountains(s):
-    """Three ranges, the far ones paler; cloud lies between them, and firs climb the feet of the nearest."""
-    for q in ((22, 262, 0.72, 0.70, 470, 1), (112, 248, 0.62, 0.72, 470, 2), (196, 258, 0.70, 0.60, 470, 3), (262, 240, 0.66, 0.70, 470, 4), (326, 262, 0.7, 0.7, 470, 5)):
-        peak(s, *q[:5], q[5], near=0.50, haze="#5666ac")
-    streak(s, 90, 330, 130, 13, 31, 0.55)
-    streak(s, 250, 316, 110, 11, 35, 0.6)
-    for q in ((-8, 292, 0.80, 0.86, 520, 11), (150, 300, 0.80, 0.74, 520, 13), (68, 282, 0.70, 0.72, 520, 15), (300, 286, 0.72, 0.8, 520, 17), (222, 296, 0.66, 0.70, 520, 19)):
-        peak(s, *q[:5], q[5], near=0.97, haze="#4a5aa2")
-    mist(s, 398, 16, 41, 0.60)
-    for k, (y, h, dim) in enumerate(((432, 15, 0.62), (450, 18, 0.50), (468, 22, 0.38), (486, 26, 0.26))):
-        run = lambda x: y + 15 * math.sin(x / (41.0 + 7 * k) + 1.7 * k) + 6 * math.sin(x / 17.0 + k)  # noqa: E731,B023
-        forest(s, -4, 326, run, h, 6.5 + 0.6 * k, 50 + k, dim=dim, haze="#46569e", snow=0.62)
-    mist(s, 462, 11, 47, 0.42)
+    """A lesser range far off; the massif; mist in the valley at its foot; then hill before hill, each whole, down to the town."""
+    for x, y, a, b, sd in ((40, 316, 1.5, 1.3, 1), (110, 330, 1.7, 1.5, 2), (214, 322, 1.4, 1.6, 3), (280, 310, 1.3, 1.4, 4), (330, 326, 1.4, 1.2, 5)):
+        far_range(s, x, y, a, b, sd)
+    massif(s)
+    mist(s, 424, 15, 41, 0.72)
+    a = lambda x: 424 + 9 * math.sin(x / 43.0 + 0.5) - 10 * math.exp(-((x - 268) / 34.0) ** 2) + 3 * math.sin(x / 13.0)  # noqa: E731
+    ridge(s, a, 520, 61, 0.42, 190, 15, 14, 0.40, bare=((222, 282),))
+    # the open slope: a piste, and a hut above it
+    w = s.win(210, 402, 292, 478)
+    X, Y = s.grid(w)
+    q = curve(RUN, 7)
+    d, _, sd = along(X, Y, q)
+    s.paint(w, ramp(SNOW, 0.66 - 0.12 * smooth(0, 7, d) + 0.10 * (noise(X, Y, (9, 3), 4) - 0.5)), smooth(8.5, 4.0, d) * 0.80)
+    s.paint(w, rgb8("#22356e"), aa(np.abs(d - 1.0) - 0.35, 0.8) * 0.45)
+    s.lit, s.smoke, s.fairy = [], [], []
+    cabin(s, 270, 414, 17, 15, 9, 10, seed=77, sp=2.1, windows=((0.28, 0.25, 3.8, 4.2),), door=(0.70, 3.8, 6.0), side=(0.5,), sw=(3.6, 4.0), dim=0.06, ov=2.2, thick=3.2, chimney=0.55, ck=0.62)
+    cx, cy, _ = s.smoke[0]
+    w = s.win(cx - 6, cy - 44, cx + 26, cy)
+    X, Y = s.grid(w)
+    up = np.clip((cy - Y) / 42, 0, 1)
+    s.paint(w, rgb8("#94a4d6"), 0.6 * smooth(1.0, 0.2, np.abs(X - cx - 15 * up ** 1.4 - 1.8 * np.sin(up * 9)) / (1.3 + 5 * up)) * (1 - up) * (Y < cy))
+    w = s.win(256, 398, 306, 424)
+    X, Y = s.grid(w)
+    s.paint(w, rgb8("#ffb050"), 0.55 * np.exp(-(np.hypot((X - 279) / 11, (Y - 415.6) / 2.6)) ** 2) * (Y > 413.5))
+    pine(s, 262, 416, 17, 5, 5, dim=0.2, haze="#33458c")
+    pine(s, 304, 420, 20, 6, 6, dim=0.2, haze="#33458c")
+    mist(s, 452, 9, 47, 0.50)
+    b = lambda x: 456 + 9 * math.sin(x / 38.0 + 2.6) + 4 * math.sin(x / 15.0) + 8 * math.exp(-((x - 240) / 30.0) ** 2)  # noqa: E731
+    ridge(s, b, 560, 63, 0.38, 200, 19, 16, 0.26, bare=((60, 92), (214, 246)))
+    stag(s, 76, b(76) + 1.0, 0.46)
+    mist(s, 484, 8, 49, 0.36)
+
+
+def far_range(s, ax, ay, sl, sr, seed):
+    w = s.win(ax - 170, ay - 3, ax + 170, 450)
+    X, Y = s.grid(w)
+    t = np.maximum(Y - ay, 0)
+    e = lambda k, c: fbm(X * 0 + k * 31.0 + seed, Y, (1, c), seed + k, 4) - 0.5  # noqa: E731
+    g = smooth(0, 12, t)
+    xl, xr = ax - t * sl + e(1, 20) * 22 * g, ax + t * sr + e(2, 18) * 22 * g
+    rx = ax + (e(3, 26) * 30 + t * 0.10) * g
+    q = (X - rx) / (t * 0.5 * (sl + sr) + 5)
+    sp = fbm(q * 30, t, (7, 34), seed + 9, 3) - 0.5
+    v = np.where(X - rx + sp * 9 > 0, 0.58 + sp * 0.5, 0.26 + sp * 0.35)
+    c = lerp(ramp(["#1c2a66", "#34488c", "#5c74b4", "#92a8d8"], steps(v, 7, 0.4)), rgb8("#3c519e"), np.clip(0.36 + 0.5 * smooth(20, 90, t), 0, 1))
+    s.paint(w, c, aa(np.maximum(xl - X, X - xr), 1.0) * (Y > ay))
+
+
+def stag(s, x, y, S):
+    """He stands where he can see all of it."""
+    w = s.win(x - 16, y - 32, x + 16, y + 3)
+    X, Y = s.grid(w)
+    c, a = doe(X, Y, (x, y), S, "up")
+    s.paint(w, c * np.array([0.62, 0.62, 0.80]) + np.array([0.02, 0.03, 0.09]), a)
+    P = 9.0 + 0 * X
+    for sg in (-1, 1):
+        r0 = (x + 14.2 * S + sg * 1.0, y - 39.5 * S)
+        a, b = (r0[0] + sg * 1.7 - 1.0, r0[1] - 3.0), (r0[0] + sg * 1.2 - 0.6, r0[1] - 6.2)
+        P = union(P, seg(X, Y, r0, a) - 0.45, seg(X, Y, a, b) - 0.4, seg(X, Y, a, (a[0] + sg * 1.9, a[1] - 1.4)) - 0.35, seg(X, Y, b, (b[0] + sg * 1.3, b[1] - 1.6)) - 0.3)
+    s.paint(w, rgb8("#0c1030"), aa(P - 0.4) * 0.8)
+    s.paint(w, rgb8("#c8b89c"), aa(P, 0.7))
 
 
 def mist(s, y, h, seed, k):
@@ -195,8 +328,7 @@ def mist(s, y, h, seed, k):
 SNOW = ("#0f1740", "#1b2b60", "#2c4482", "#4766aa", "#7394d4", "#acc6f4", "#eef5ff")
 WARM = np.array([1.0, 0.60, 0.20], np.float32)
 # what shines: x, y (on the ground, units), how far, how strong
-LAMPS = [(153, G + 163, 66, 1.0), (247, G + 137, 38, 0.75), (272, G + 131, 26, 0.5), (102, G + 128, 34, 0.80), (52, G + 107, 30, 0.75), (300, G + 122, 22, 0.5), (91, G + 151, 26, 0.65),
-         (212, G + 66, 60, 0.16), (205, G + 96, 24, 0.40)]
+LAMPS = [(153, G + 163, 66, 1.0), (247, G + 137, 38, 0.75), (272, G + 131, 26, 0.5), (102, G + 128, 34, 0.80), (52, G + 107, 30, 0.75), (300, G + 122, 22, 0.5), (91, G + 151, 26, 0.65)]
 
 
 def warmth(X, Y, flat=0.42, lamps=LAMPS):
@@ -207,10 +339,16 @@ def warmth(X, Y, flat=0.42, lamps=LAMPS):
     return o
 
 
+DUSK = ["#2c3e84", "#4e4890", "#8a5a80", "#cc8250", "#f8b450", "#ffe08c"]
+
+
 def lamplight(c, k, gain=0.95):
-    """Lamplight falling on a colour: k 0..1."""
-    k = np.clip(k, 0, 1)[..., None]
-    return np.clip(c * (1 - 0.72 * k * np.array([0.0, 0.42, 1.0])) + k * WARM * gain * (0.20 + 0.85 * c.mean(-1, keepdims=True)), 0, 1)
+    """Lamplight falling on a colour: k 0..1. Not mixed (blue and orange make mud): it goes the way a painter's evening goes, from
+    blue by violet and rose to gold, as bright as the thing it falls on."""
+    k = np.clip(k, 0, 1)
+    lum = np.asarray(c, np.float32).mean(-1, keepdims=True)
+    warm = ramp(DUSK, k ** 0.85) * (0.42 + 1.30 * lum) * (gain / 0.95)
+    return np.clip(lerp(np.asarray(c, np.float32), warm, smooth(0.02, 0.42, k)), 0, 1)
 
 
 def ground(s, crest, foot, seed, tone=0.5, fall=0.35, rough=1.0, rim=0.35, lit=1.0, ink=SNOW, shadows=()):
@@ -813,8 +951,9 @@ def lamp_iron(X, Y, x, y, h, big, on, wreath=True):
     lit = ramp(["#ff8c1c", "#ffc848", "#fff2b0", "#ffffff"], 1.15 - d)
     dark = ramp(["#101838", "#24386c", "#5a78b0"], 0.35 + 0.3 * (X - x) / k / 3 - 0.2 * (Y - cy) / k / 3)
     f(pane, lerp(dark, lit, on), outline=0.8 * k)
-    f(np.maximum(np.abs(X - x) - 0.34 * k, pane), (IRON[0],) * 2, outline=0)
-    f(np.maximum(np.abs(np.abs(X - x) - 2.55 * k + 0.14 * (Y - cy + 3.4 * k)) - 0.40 * k, pane), (IRON[0], IRON[1]), outline=0)
+    if on < 0.5:
+        f(np.maximum(np.abs(X - x) - 0.34 * k, pane), (IRON[0],) * 2, outline=0)
+    f(np.maximum(np.abs(np.abs(X - x) - 2.55 * k + 0.14 * (Y - cy + 3.4 * k)) - (0.40 - 0.22 * on) * k, pane), (IRON[0], IRON[1]), outline=0)
     f(poly(X, Y, [(x - 4.0 * k, cy - 3.2 * k), (x + 4.0 * k, cy - 3.2 * k), (x + 1.2 * k, cy - 6.4 * k), (x - 1.2 * k, cy - 6.4 * k)]), IRON)
     e = union(ellipse(X, Y, (x, cy - 5.2 * k), 4.0 * k, 1.9 * k), ellipse(X, Y, (x, cy - 6.9 * k), 1.9 * k, 1.2 * k))
     f(np.maximum(e, Y - cy + 3.9 * k), SNOW[2:], tone=0.45 + 0.6 * (relief(e, 2 * k, (0.5, -1)) - 0.35), outline=0.5)
@@ -910,7 +1049,7 @@ def bigfir(s, x=153.0, y=G + 161, h=106.0, w=35.0):
     q = s.win(x - 70, y - h - 14, x + 70, y + 12)
     X, Y = s.grid(q)
     d = np.hypot((X - x) / 1.0, (Y - (y - h * 0.36)) / 1.5)
-    s.glow(q, 0.46 * np.exp(-(d / 34) ** 2), rgb8("#ff9c40"))
+    s.glow(q, 0.40 * np.exp(-(d / 30) ** 2), rgb8("#ff7a28"))
     e = np.hypot((X - x - 1) / (w * 1.12), (Y - y + 1) / 7.5)
     s.shade(q, 0.62 * smooth(1.05, 0.55, e), (0.10, 0.06, 0.16))
     e = box(X, Y, x - 5, y - 4, x + 5, y + 3.4, 1.5)                      # the tub it stands in
@@ -1782,7 +1921,7 @@ def evening():
     fl = lambda q: dict(q, flip=True)  # noqa: E731
     Q = dict(nose="red", shine=0.5, blush=1.0, mouth="smile")
     add("bye1", dict(Q, gaze=(-1.8, 2.4)), fl(sit(200, ears=(-20, 2))))
-    add("bye2", dict(Q, gaze=(-1.8, 2.4), arm=26), fl(leap(198, G + 232)))
+    add("bye2", dict(Q, gaze=(-1.8, 2.4), arm=26), fl(leap(206, G + 233)))
     add("bye3", dict(Q, gaze=(-1.8, 2.4), arm=26), fl(leap(166, G + 247)))
     add("alone", dict(Q, gaze=(-1.6, 1.0)))
     add("doze", dict(Q, lid=1.0))
@@ -2039,12 +2178,12 @@ def pond():
     """One goes round; one stands, and tries a turn now and then; a tumble; a look at the sky. -> poses, seqs"""
     n = 10
     q = []
-    B = (52, G + 167)
+    B = (60, G + 168)
     still = (B, 1.0, 0.0, "glide")
 
     def round_(k):
         a = TAU * k / n
-        return (84 + 29 * math.cos(a), G + 171 + 5.6 * math.sin(a)), -math.sin(a)
+        return (80 + 25 * math.cos(a), G + 172.6 + 5.0 * math.sin(a)), -math.sin(a)
     for k in range(n):
         q.append([round_(k) + (math.sin(TAU * k / 5), "glide"), still])
     a = q[0][0]
@@ -2068,7 +2207,7 @@ def skaters(poses):
 def singers(X, Y, k):
     """Four and a dog by the lamp before the baker's: a book, a lantern on a pole, and one who cannot sing. k: 0, 1 the sway of it;
     2 all look up; 3 quiet, books down; 4 the dog joins in."""
-    y = G + 147
+    y = G + 145.5
     a, b, up = [("o", None, 0), (None, "o", 0), ("smile", "smile", 26), (None, None, 0), ("o", "o", 0)][k]
 
     def book(f, U, V, h1, h2):
@@ -2416,7 +2555,7 @@ def alive(s):
         YY = Y + (b2 - 0.5) * 5.0
         out, al = np.zeros(X.shape + (3,), np.float32), np.zeros(X.shape, np.float32)
         for c, a in (curtain(X, YY, q, (66, -14, 9, 47, 0.4, 2.5), 70, 6, 88, 1, 0.90, TEAL, 5, -40, 330), curtain(X, YY, q, (118, -40, 15, 38, 2.0, 3.5), 104, 5, 62, 1, 1.12, GREEN, 3.5, -40, 196),
-                     curtain(X, YY, q, (92, 10, 12, 33, 4.2, 3.0), 84, 7, 74, -1, 1.05, ROSE, 5, 120, 350)):
+                     curtain(X, YY, q, (112, 26, 13, 33, 4.2, 3.0), 84, 7, 74, -1, 1.05, ROSE, 5, 120, 350)):
             out = out + c * a[..., None] * (1 - 0.55 * al[..., None])
             al = 1 - (1 - al) * (1 - np.clip(a, 0, 1))
         c = out / np.maximum(al, 1e-3)[..., None]
@@ -2477,14 +2616,24 @@ def alive(s):
             b = (0.0, 0.5, 1.0)[k]
             v = s.rgb[w]
             pool = np.maximum(np.exp(-1.6 * (np.hypot((X - x) / 23, (Y - y - 1) / 9)) ** 2) - 0.12, 0) / 0.88
+            soft = (bayer(X, Y) - 0.5) * 0.30
+            pool = np.where(pool > 0, np.clip(pool + soft, 0, 1), 0)
             c = lamplight(v, pool * 0.85 * b)
-            c = c + (1 - c) * (np.maximum(lamp_glow(X, Y, x, y, h, big) - 0.17, 0) * 1.3 * b)[..., None] * rgb8("#ffac48")
             ir, ia = lamp_iron(X, Y, x, y, h, big, b)
             c = lerp(c, ir, ia)
             return c, np.ones(X.shape, np.float32)
         return fn
+    def fire(x, y, h, big):
+        def fn(X, Y, k):
+            a, ia = lamp_iron(X, Y, x, y, h, big, (0.0, 0.55, 1.0)[k])
+            z, _ = lamp_iron(X, Y, x, y, h, big, 1.0)
+            o_, _ = lamp_iron(X, Y, x, y, h, big, 0.0)
+            return a, (np.abs(z - o_).max(-1) > 0.05).astype(np.float32)
+        return fn
     for name, x, y, h, big in s.lampjobs:
-        s.animate(name, s.win(x - 26, y - h - 16, x + 26, y + 11), burn(x, y, h, big), 3, 8, 0, kind="state", zone="low")
+        s.animate(name.replace("lamp", "fire"), s.win(x - 5, y - h - 5, x + 5, y - h + 6), fire(x, y, h, big), 3, 4, 0, kind="state", zone="low")
+    for name, x, y, h, big in s.lampjobs:
+        s.animate(name, s.win(x - 26, y - h - 16, x + 26, y + 11), burn(x, y, h, big), 3, 6, 0, kind="state", zone="low")
 
     # the tree's lights: they run, they climb, they all come on
     HUE = [rgb8(h) for h in ("#ff4838", "#ffc030", "#48e070", "#58a8ff")]
@@ -2505,7 +2654,7 @@ def alive(s):
             d = np.hypot(X - x, Y - y)
             c = lerp(HUE[hue], rgb8("#ffffff"), np.clip(1.25 - d / 1.0, 0, 1) * 0.75 * b)
             return c * (0.30 + 0.70 * b), np.maximum(aa(d - 1.35), 0.55 * b * np.exp(-(d / 2.6) ** 2))
-        s.animate("lights", s.win(x - 4, y - 4, x + 4, y + 4), fn, 12, 18, 210, zone="low")
+        s.animate("lights", s.win(x - 4, y - 4, x + 4, y + 4), fn, 12, 16, 210, zone="low")
     for b in s.bulbs:
         bulb(*b)
 
@@ -2516,9 +2665,28 @@ def alive(s):
             b = level(k, hue, (i + seed) % 7)
             d = np.hypot(X - x, Y - y)
             return lerp(HUE[hue], rgb8("#ffffff"), 0.6 * b) * (0.30 + 0.70 * b), d < 0.95
-        s.animate("lights", s.win(x - 2, y - 2, x + 2, y + 2), fn, 12, 18, 210, zone="low")
+        s.animate("lights", s.win(x - 2, y - 2, x + 2, y + 2), fn, 12, 16, 210, zone="low")
     for f in s.fairy:
         fairy(*f)
+
+    # torches coming down the piste, a string of them with gaps
+    q_ = curve(RUN, 12)
+    way, acc = [], 0.0
+    for a, b in zip(q_, q_[1:]):
+        L = math.dist(a, b)
+        while acc < L:
+            way.append((a[0] + (b[0] - a[0]) * acc / L, a[1] + (b[1] - a[1]) * acc / L))
+            acc += 3.0
+        acc -= L
+
+    def torch(x, y, i):
+        def fn(X, Y, k):
+            b = (1.0, 0.45, 0.12, 0.0, 0.0, 0.0)[(k - i) % 6]
+            d = np.hypot(X - x, (Y - y) / 1.1)
+            return ramp(["#c84818", "#ff9828", "#fff0a8"], np.clip(1.2 - d / 1.4, 0, 1)), b * np.exp(-(d / 1.5) ** 2)
+        s.animate("torches", s.win(x - 4, y - 4, x + 4, y + 4), fn, 6, 6, 420)
+    for i, (x, y) in enumerate(way):
+        torch(math.floor(x) + 0.5, (math.floor(y / 1.2) + 0.5) * 1.2, i)
 
     # smoke
     def smoke(cx, cy, size, seed):
@@ -2535,7 +2703,7 @@ def alive(s):
             d = np.abs(X - mx) / (r * (0.62 + 0.45 * lump))
             a = smooth(1.05, 0.35, d) * smooth(-1.0, 3.0, up) * (1 - f) ** 0.8 * (0.40 + 0.60 * lump)
             return ramp(["#8e9ad0", "#dce4fc"], np.clip(0.5 + (X - mx) / r * 0.5, 0, 1)), a * 0.95
-        s.animate("smoke", s.win(cx - 10, cy - size, cx + 26, cy + 1), fn, 12, 7, 150, zone="low")
+        s.animate("smoke", s.win(cx - 10, cy - size, cx + 26, cy + 1), fn, 12, 6, 150, zone="low")
     for k, (cx, cy, z) in enumerate(s.smoke):
         smoke(cx, cy, 14 + 44 * z ** 1.5, k)
 
@@ -2666,14 +2834,14 @@ def story(s):
             candle_("up", 2) + [("wait", 4.0)] + candle_("bed1", 2) + [("wait", 7.0)] + candle_("up", 0) + [("wait", 2.0)] + candle_("bed1", 0) + [("wait", 2.0)],
             [("wait", 9.0)], *more))
     script = [("cam", 400, 0), ("mood", "evening", 0)]
-    script += [("state", "win-" + g, 0) for g in WINDOWS] + [("state", "lamp%d" % k, 0) for k in (1, 2, 3)] + [("rate", "wisps", 210)]
+    script += [("state", "win-" + g, 0) for g in WINDOWS] + [("state", q % k, 0) for k in (1, 2, 3) for q in ("lamp%d", "fire%d")] + [("rate", "wisps", 210)]
     script += [("loop", "snowman", "idle"), ("loop", "pond", "round"), ("loop", "deer", "idle"), ("loop", "singers", "sing"), ("loop", "sledge", "wait"), ("loop", "clock", "t0"), ("loop", "lamplighter", None), ("loop", "parcel", None)]
     # evening: the lamps
     Q, S = lamplighter()
     T, L = when(Q, S, "round")
     n = len(ROUND)
     script += act([(3.0, "play", "snowman", "blink"), (6.0, "play", "deer", "watch"), (9.0, "play", "lamplighter", "round"), (9.1, "loop", "lamplighter", "rest")]
-                  + [x for k in (1, 2, 3) for x in ((9.0 + T[n + 2 * k - 1] + 0.9, "state", "lamp%d" % k, 1), (9.0 + T[n + 2 * k - 1] + 1.15, "state", "lamp%d" % k, 2), (9.0 + T[n + 2 * k - 1] + 1.15, "sfx", "ding"))], 9.0 + L + 4.0)
+                  + [x for k in (1, 2, 3) for x in ((9.0 + T[n + 2 * k - 1] + 0.8, "state", "fire%d" % k, 1), (9.0 + T[n + 2 * k - 1] + 0.95, "state", "lamp%d" % k, 1), (9.0 + T[n + 2 * k - 1] + 1.10, "state", "fire%d" % k, 2), (9.0 + T[n + 2 * k - 1] + 1.15, "state", "lamp%d" % k, 2), (9.0 + T[n + 2 * k - 1] + 1.15, "sfx", "ding"))], 9.0 + L + 4.0)
     blink = [("play", "snowman", "blink"), ("wait", 8.0)]
     script += life(3, 4, blink, blink) + [("loop", "clock", "t1"), ("song",), ("wait", 3.0)]
     # a hare, and a carrot
@@ -2711,7 +2879,7 @@ def story(s):
     # and the hare goes home
     script += [("play", "snowman", "bye"), ("loop", "snowman", "alone"), ("wait", 7.0), ("play", "deer", "watch"), ("wait", 5.0), ("sfx", "bells"), ("play", "far", "cross"), ("wait", 4.0)] + candle_("down", 2) + [("wait", 4.0), ("play", "snowman", "doze"), ("wait", 8.0), ("song",)]
     script += [("fade", "out", 2.5), ("loop", "snowman", "idle"), ("loop", "pond", "round"), ("loop", "singers", "sing"), ("loop", "clock", "t0"), ("loop", "lamplighter", None), ("loop", "parcel", None), ("mood", "evening", 0.1)]
-    script += [("state", "win-" + g, 0) for g in WINDOWS] + [("state", "lamp%d" % k, 0) for k in (1, 2, 3)] + [("scene", "oak")]
+    script += [("state", "win-" + g, 0) for g in WINDOWS] + [("state", q % k, 0) for k in (1, 2, 3) for q in ("lamp%d", "fire%d")] + [("scene", "oak")]
     s.script = script
 
 
@@ -2742,10 +2910,21 @@ def world(s):
     footing(s)
 
 
+class Poses(int):
+    """How many poses. The kit weighs a clip's colours by 2 / sqrt(poses) a pixel and pose, so forty poses of a snowman would take the
+    whole palette from the picture he stands in: here a clip counts once, however long it is."""
+
+    def __pow__(self, _):
+        return float(self) * 0.75
+
+
 class Town(F.Scene):
     """The kit's scene with an eye to the disk: a pixel takes the colour above it or beside it where that is very nearly as good
     as its own best (`calm`, oklab), less where the eye rests (`heavy`). After hearth.py's Calm."""
     calm, clipcalm = 0.030, 0.045
+
+    def clip(self, name, win, fn, poses, *a, **k):
+        super().clip(name, win, fn, Poses(poses), *a, **k)
 
     def match(self, L, z, y0, x0, gain, flat=None):
         idx = super().match(L, z, y0, x0, gain, flat).astype(np.int32)
@@ -2779,7 +2958,7 @@ def raw(s, path, line=None, scale=3, crop=None):
 
 
 def scene():
-    return Town("town", 600, split=(170, 400), art=(46, 80, 102), runs=(12, 112, 94))
+    return Town("town", 600, split=(170, 400), art=(50, 78, 96), runs=(18, 109, 90))
 
 
 def build():
@@ -2794,12 +2973,13 @@ def build():
     s.heavy[s.small(s.win(44, G + 40, 60, G + 108))] = 3.0
     s.heavy[s.small(s.win(84, G + 104, 124, G + 126))] = 3.0
     s.heavy[170:400] = 0.6
+    s.heavy[s.small(s.win(206, G + 204, 232, G + 224))] = 6.0            # a carrot
     s.dither = 0.16
     s.flat[s.small(s.win(150, G + 150, 320, G + 240))] = True              # where things pass: calm, and cheap to put back
     s.flat |= s.down((np.hypot(X - MOON[0], Y - MOON[1]) < MOON[2]).astype(np.float32)) > 0.5
     alive(s)
     m = np.zeros((600, 320), bool)
-    m[188:596] = True
+    m[256:596] = True
     m &= s.down((noise(X, Y, (9, 46), 31) > 0.40).astype(np.float32)) > 0.5  # no flake falls the whole way down one string
     s.snow("snow", m, layers=((60, 1, 2, 0.72),), n=6, ms=95, backs=2, slant=0.10, tol=0.034)
     m = m.copy()
@@ -2843,7 +3023,7 @@ if __name__ == "__main__":
         import json
         json.dump(s.bake(), open(TMP + "/town.json", "w"))
         stats(s)
-        LIT = {"lamp1": 2, "lamp2": 2, "lamp3": 2}
+        LIT = {q % k: 2 for k in (1, 2, 3) for q in ("lamp%d", "fire%d")}
         for k in (0, 100, 200, 300, 400):
             s.sheet(TMP + "/look%d.png" % k, [dict(line=k, sec=1, states=LIT)], 1)
         s.sheet(TMP + "/moods.png", [dict(line=400, sec=1), dict(line=400, sec=2, mood=1, states=dict(LIT, **{"win-" + g: 2 for g in WINDOWS[:6]}))], 2, 2)
