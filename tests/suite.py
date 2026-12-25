@@ -28498,7 +28498,9 @@ SOAK += (
           "640K's captive ball sent up its shaft at fifteen speeds, every frame "
           "against the picture: do its steps light beside it and leave no "
           "row of it behind (FLIPPER-SPEC 81)? Red: kart.py's OPX 263, whose "
-          "lamps' boxes begin a byte into the ball's",
+          "lamps' boxes begin a byte into the ball's. And are the shaft's five "
+          "lamps, as the engine has them, each lit and only behind the ball "
+          "(118.15)? Red: ffk_lampw keeping the blinks in ffk_lampv's DX",
           (("vga", 46), ("cga", 27), ("herc", 35)))
     + _ff("k640-looks", ("ffk2.py", "--looks"), _FF_K640_SHIPPED,
           "Is every look a VIDEO card, Turbo, BOOT and the saver give 640K the "

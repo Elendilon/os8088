@@ -454,7 +454,18 @@ def pages(card):
             put("ffa_over", 1000); m.write(g.eat("ffe_clip"), b"\xff")
             images(40)
             assert m.read(g.eat("ffe_attr"), 1)[0], "attract did not begin"
-        CASES = [("MONO, a ball in flight", lambda: None, 0, 0), ("VIDEO's third card just in", lambda: (still([3, 1, 1, 1, 1]), images(2)), 3, 1),
+
+        def told(look):
+            """Images until the engine has told the module the look, and no more: its colours are then still owed. A full
+            image tells the colours nothing, FFK_CWAITS of them running and three more with a lamps' turn (FLIPPER-SPEC
+            118.13) - the view is on its way to the ball `still` put down - so it is not the second image any more."""
+            for n in range(1, 11):                # (ffk640v.inc: FFK_CWAITS is 6, and 9 with the lamps' own work)
+                images(1)
+                if g.state()["look"] == look:
+                    print("     (the look is told %d images after the card went in)" % n)
+                    return n
+            raise SystemExit("the look %d was not told in %d images of the card going in" % (look, n))
+        CASES = [("MONO, a ball in flight", lambda: None, 0, 0), ("VIDEO's third card just in", lambda: (still([3, 1, 1, 1, 1]), told(3)), 3, 1),
                  ("Turbo", lambda: (still([3, 2, 2, 2, 3], 0, 1), images(30)), 4, 0), ("attract", attract, None, 0)]
         for name, prep, look, owed in CASES:
             prep()
@@ -1263,7 +1274,9 @@ def captive(card):
     """THE CAPTIVE BALL'S FLIGHT ON THE GLASS: the ball held where the view has the processor whole, and the captive
     one sent up at fifteen speeds, soft to HLT; every frame against the picture. Its steps light as it passes them, and
     on the CGA and the Hercules a lamp's box a byte into its place left the rows it had come from (kprops.py's
-    clear_of_captive)."""
+    clear_of_captive). THE SHAFT'S FIVE LAMPS as the engine has them ([ffk_lit], which the picture is judged by and
+    so cannot judge): each is lit in some image, and none in an image the ball has not been that high within two
+    flights of (FLIPPER-SPEC 118.15: they were the slow blink as it last stood, and four of them never lit)."""
     with boot(card) as ui:
         g = Game(ui, card)
         g.start()
@@ -1273,6 +1286,8 @@ def captive(card):
         put = lambda n, b: m.write(g.eat(n), b)                   # noqa: E731
         m.bp_exec(g.eat("..@ffe_t_end"))
         prev, older, bad, seen, tops, speeds = None, None, 0, 0, set(), (500, 700, 900, 1100, 1300, 1500, 600, 800, 1000, 1200, 1400, 400, 1750, 650, 1650)
+        high = [601] + list(struct.unpack("<4H", m.read(g.eat("ffq") + T.A["FFQ_PC_STEP"], 8)))   # (ffk_opmask: off its rest, then ADD, MUL, JMP, HLT)
+        been, lit, dark = [], set(), []
         for i in range(45 * len(speeds)):
             put("ffs_x", struct.pack("<iihh", 176 * 256, int(330 * 1.2 * 256), 0, 0))
             put("ffs_state", b"\0\0")
@@ -1283,6 +1298,12 @@ def captive(card):
             assert m.wait_stop(60) == "breakpoint"
             obs, now = pic.seen(m, g)
             now["st"], now["dr"] = 0, 0
+            been = (been + [g.word(g.eat("ffs_pch"))])[-90:]
+            for k, on in enumerate(m.read(g.eat("ffk_lit") + T.A["FFKL_OP"], 5)):
+                if on:
+                    lit.add(k)
+                    if max(been) < high[k] and len(dark) < 4:
+                        dark.append("image %d: step %d of the shaft is lit, and the ball has been %d high at most (the step is at %d)" % (i, k, max(been), high[k]))
             if prev is not None and i > 12:
                 if card == "herc" and pic.yoff is None:
                     pic.wrong(obs, pic.expect(prev))
@@ -1294,9 +1315,13 @@ def captive(card):
                 if w and bad <= 3:
                     print("     wrong image %d: %d pixels, the captive ball at %s, %s, %s" % (i, w, older["loose"][4], prev["loose"][4], now["loose"][4]))
             older, prev = prev, now
-        print("==== %s: %d images of the captive ball judged, %d wrong; it was at %d lines, %d to %d" % (
-            card, seen, bad, len(tops), min(tops), max(tops)))
-        return not bad and len(tops) > 20
+        if len(lit) < 5:
+            dark.append("the shaft's steps %s were never lit" % sorted(set(range(5)) - lit))
+        for d in dark:
+            print("     WRONG  %s" % d)
+        print("==== %s: %d images of the captive ball judged, %d wrong; it was at %d lines, %d to %d; the shaft's lamps %s" % (
+            card, seen, bad, len(tops), min(tops), max(tops), "WRONG" if dark else "each lit, and only behind the ball"))
+        return not bad and len(tops) > 20 and not dark
 
 
 def drive(card):

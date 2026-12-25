@@ -9001,7 +9001,8 @@ An image at every refresh pays 18k to 20k of its 68k.
   `ff_key9` says a key went down or came up; a frame that none came before asks nothing - no
   `OSAPI_KEY_MAP`, no int 16h, no look at help's mask - and the engine's copy stands. The map is read in the
   frame of a key's interrupt and the one after: the first's copy has a typed key or a tapped Shift in it
-  for that frame alone. 2,150 clocks a frame are 550. In protected mode (27) every frame reads.
+  for that frame alone. 2,150 clocks a frame are 550. In protected mode (27) every frame reads. It is asked
+  behind `ff_place`, 440 clocks from the frame's top, where the map used to be copied (118.15).
 - **The flippers' places** are compared with the last poses' as one run of words: 425 clocks an image
   are 250.
 - **The last image's ball** was kept twice, by `ffe_queue` and by `ffe_dlate`, five words exchanged an
@@ -9493,8 +9494,9 @@ stepped 2.1k; the walk with nothing to tell 2.5k; and by turns a lamps' turn or 
   for a cell at half a refresh when it is one.
 - **The captive ball's cell waits** for an image with a flipper to draw or the view on the move, as the lamps and
   the other loose things do, `FFK_WAITS` walks at most (`[ffk_pwait]`). Its height is not kept until it is told.
-- **The image that brings the colours up to date has no turn.** The runs take what they are behind by there; the
-  lamps' turn or a loose thing's cell is the next walk's.
+- **The image that brings the colours up to date has no turn**, when it is not full itself. The runs take what they
+  are behind by there; the lamps' turn or a loose thing's cell is the next that comes, once. A turn that `FFK_WAITS`
+  full walks have waited for is taken, and its colours with it (118.15).
 - **A run's missed steps are taken from registers** (`ffv_pruns.more`): the same steps, 48 clocks each for 146. After a
   flip's full images thirteen runs were 63 steps behind in the one image that is not full. All thirteen are still due
   in it, 590 clocks each: 7.6k.
