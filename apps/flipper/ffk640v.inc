@@ -8,7 +8,8 @@
 ;                    the VIDEO card's level. When it has run out the prop is in
 ;                    the pose its state has it in
 ;   THE LAMPS        on the CGA and the Hercules a box each: [ffk_lit], worked
-;                    out when what they read has changed or the blink has turned
+;                    out when what they read has changed or a blink has turned
+;                    (the slow blink alone: the four lamps that have it)
 ;   THE LOOSE        the bug, a card falling, a part, a chip thrown out, and the
 ;                    captive ball: ffloose.inc's slots, one of the first four and
 ;                    the ball an image
@@ -26,7 +27,11 @@ FFK_STAND   equ 2               ; chips the refill stands up an image
 FFK_FAR     equ 5               ; lines the view moves in an image that is full
 FFK_CWAITS  equ 6               ; (a flip is two or three images: FLIPPER-SPEC 99)
 FFK_LWAITS  equ 12              ; ...and those a late VGA image may put them off
-FFK_WAITS   equ 2               ; ...and the images running that may be
+FFK_WAITS   equ 2               ; ...and the images running that may be (at every
+                                ; refresh twice as many of each, the same time)
+%if FFS_RATE2 != 1
+ %error "ffe_props shifts its counts by FFS_RATE2"
+%endif
 FFK_NEAR    equ 64              ; lines past the view a loose thing is kept up to
                                 ; date in: four images of the camera's best
 
@@ -259,10 +264,8 @@ ffk_event:
 ; -----------------------------------------------------------------------------
 ; ffe_props - THE WALK, in every image. Clobbers everything but DS
 ; -----------------------------------------------------------------------------
-ffe_props:
-    mov byte [ffe_wcn], 0
-    mov byte [ffe_btog], 0
-    mov al, [ffe_posed]         ; (a FLIPPER changed: nothing else has yet)
+ffe_props:                      ; ([ffe_wcn] is ffe_queue's to clear, and nothing of 640K's
+    mov al, [ffe_posed]         ; reads [ffe_btog]) (a FLIPPER changed: nothing else has yet)
     mov [ffk_fposed], al
     cmp byte [ffe_pdirty], 0
     je .same
@@ -290,13 +293,59 @@ ffe_props:
     mov bx, ffk_rem
     call ffk_real
     add [ffk_t], ax
-    call ffk_skin
-    call ffk_chips              ; first: a chip's socket is what is under it
+    ; WHICH BALL (FLIPPER-SPEC 83): the bit; the phosphor while Turbo is in and
+    ; through SCREEN SAVER. The change is a flare; where it lies and how it has
+    ; rolled are the ball's own and go on. The captive ball is drawn from the same
+    ; frames, so it is told again
+    xor al, al
+    cmp word [ffs_turbo], 0
+    jne .sp
+    cmp word [ffs_mode], FFKP_SAVER
+    jne .ss
+.sp:
+    inc ax
+.ss:
+    cmp al, [ffk_skinw]
+    je .sr
+    mov [ffk_skinw], al
+    cmp byte [ffk_lamps], 0     ; (the small cards have the bit alone)
+    jne .sr
+    inc byte [ffk_pl + FFPL_HIT]
+    mov word [ffk_lp + 2 * FFKO_PC], 0FFh
+    mov ah, FFV_SKIN
+    FFE_VCALL FFV_POSE
+.sr:
+..@ffe_t_kchips0:
+    mov ax, [ffs_drops]         ; THE CHIPS first: a chip's socket is what is under it.
+    mov dx, [ffs_drops + 2]     ; Two compares when nothing changed
+    cmp ax, [ffk_shown]
+    jne .chw
+    cmp dx, [ffk_shown + 2]
+    je .chn
+.chw:
+    call ffk_chips
+.chn:
+..@ffe_t_kchips1:
     mov byte [ffk_busy], 0
     cmp byte [ffe_long], 0      ; (a long image: the rest an image later)
     jne .q
+..@ffe_t_kbox0:
     call ffk_boxes
-    call ffk_loose5             ; (the captive ball: every image it moves)
+..@ffe_t_kl50:
+    mov ax, [ffs_pch]           ; THE CAPTIVE BALL: every image it moves
+    cmp ax, [ffk_pcl]
+    jne .pgo
+    cmp word [ffk_lp + 2 * FFKO_PC], 0FFh ; (told where it lies: nothing)
+    jne .pr
+    mov ax, [ffk_pcs]           ; NEVER TOLD, where it lies: nothing until its line is
+    cmp ax, 0FFh                ; near the view - what ffk_tell would answer, 1.1k
+    je .pgo                     ; clocks on, in every image the view is elsewhere
+    call ffk_tell.near          ; (0FFh: no line is kept. It may be one, and then
+    jnc .pr                     ; this is as it was)
+.pgo:
+    call ffk_loose5
+.pr:
+..@ffe_t_kl51:
     ; AN IMAGE HAS THE LAMPS OR THE LOOSE, in turn; and neither when a flipper
     ; changes pose in it or the view moves far - its rows are 60k to 80k clocks
     ; on a Hercules - but that this may not go on (FFK_WAITS images)
@@ -310,25 +359,39 @@ ffe_props:
     jb .d1
     inc ax
 .d1:
+    ; AT EVERY REFRESH AN IMAGE IS HALF THE TIME. What is counted in images is
+    ; counted twice as far there - a flip is five images of it and was put off
+    ; for two - and an image is late at half a refresh (FLIPPER-SPEC 118.7)
+    mov cl, [ffe_set]
+    and cl, FFS_RATE2           ; CL = 1 there
+    mov ch, FFK_WAITS
+    shl ch, cl                  ; CH = the images running that may be full
+    cmp byte [ffk_lamps], 0     ; (the small cards: no page gives way there, and no
+    jne .d3                     ; clock is asked)
     mov ah, [ffg_st]            ; ...nor, on the VGA, when a page of the displays is
     or ah, [ffe_dwait]          ; on its way, or its rows: what is left here is
     jz .d2                      ; their time
-    cmp byte [ffk_lamps], 0
-    jne .d2
     inc ax
 .d2:
-    cmp byte [ffk_lamps], 0     ; ...nor when it is late already: a cell made is up
-    jne .d3                     ; to 40k clocks (FLIPPER-SPEC 103)
+    or al, al                   ; ...nor when it is late already: a cell made is up to
+    jz .clk                     ; 40k clocks (FLIPPER-SPEC 103). (Full as it is, and it
+    cmp [ffk_lwait], ch         ; may still wait: late or not, the answer is the
+    jb .d3                      ; same, and the clock's 560 clocks are not spent on it)
+.clk:
     push ax
     call ffe_wnow
     pop bx
     xchg ax, bx
     jc .full
-    cmp bx, [ffe_k + FFK_REFP]
+    mov dx, [ffe_k + FFK_REFP]
+    shr dx, cl
+    cmp bx, dx
     jb .d3
 .full:
     inc ax
-    cmp byte [ffk_lwait], FFK_LWAITS
+    mov dl, FFK_LWAITS
+    shl dl, cl
+    cmp [ffk_lwait], dl
     jae .d3
     inc byte [ffk_lwait]
     jmp .bq
@@ -336,7 +399,7 @@ ffe_props:
     or al, al
     jz .turn
     inc byte [ffk_lwait]
-    cmp byte [ffk_lwait], FFK_WAITS
+    cmp [ffk_lwait], ch
     jbe .bq
 .turn:
     mov byte [ffk_lwait], 0
@@ -345,15 +408,21 @@ ffe_props:
     inc byte [ffk_lnow]         ; (the VGA's: ffk_colours)
     cmp byte [ffk_lamps], 0
     je .q
+..@ffe_t_klamp0:
     call ffk_lampw
+..@ffe_t_klamp1:
     jmp short .q
 .lo:
+..@ffe_t_kloose0:
     call ffk_loosew
+..@ffe_t_kloose1:
     jmp short .q
 .bq:
     mov byte [ffk_busy], FFPL_BUSY
 .q:
+..@ffe_t_kq0:
     call ffe_queue
+..@ffe_t_kq1:
     mov byte [ffe_posed], 0
     mov al, [ffe_long]          ; NO COLOUR TURNS in an image that is full - long,
     or al, [ffk_busy]           ; a flipper or the view on the move, a cell made -
@@ -372,6 +441,7 @@ ffe_props:
 .free:
     mov byte [ffk_cwait], 0
 .col:
+..@ffe_t_kcol:
     jmp ffk_colours
 
 ; ffk_real - AX = steps gone by -> AX = as many of a clock that Turbo does not hurry:
@@ -389,31 +459,6 @@ ffk_real:
     div cx
     pop cx
     mov [bx], dx
-.r:
-    ret
-
-; ffk_skin - WHICH BALL (FLIPPER-SPEC 83): the bit; the phosphor while Turbo is in
-; and through SCREEN SAVER. The change is a flare; where it lies and how it has
-; rolled are the ball's own and go on. The captive ball is drawn from the same
-; frames, so it is told again. Clobbers AX, BX
-ffk_skin:
-    xor al, al
-    cmp word [ffs_turbo], 0
-    jne .p
-    cmp word [ffs_mode], FFKP_SAVER
-    jne .s
-.p:
-    inc ax
-.s:
-    cmp al, [ffk_skinw]
-    je .r
-    mov [ffk_skinw], al
-    cmp byte [ffk_lamps], 0     ; (the small cards have the bit alone)
-    jne .r
-    inc byte [ffk_pl + FFPL_HIT]
-    mov word [ffk_lp + 2 * FFKO_PC], 0FFh
-    mov ah, FFV_SKIN
-    FFE_VCALL FFV_POSE
 .r:
     ret
 
@@ -450,17 +495,9 @@ ffk_begin:
 ; and pose 1 its empty socket. One knocked out is told in the image it goes in -
 ; the ball is on it, and its box is composed with the ball's - and the refill
 ; stands two up an image, a wave across the board: 24 copies in one image were a
-; frame and a half on the VGA. Two compares when nothing changed
+; frame and a half on the VGA. (ffe_props's, when they are not as the glass has them)
 ; -----------------------------------------------------------------------------
 ffk_chips:
-    mov ax, [ffs_drops]
-    mov dx, [ffs_drops + 2]
-    cmp ax, [ffk_shown]
-    jne .walk
-    cmp dx, [ffk_shown + 2]
-    jne .walk
-    ret
-.walk:
     mov cx, FFK_STAND           ; CL = how many may still stand up
     xor si, si                  ; SI = the chip
 .c:
@@ -657,12 +694,18 @@ ffk_boxes:
     ret
 
 ; -----------------------------------------------------------------------------
-; ffk_lampw - THE SMALL CARDS' LAMPS: [ffk_lit] made again when a word it reads
-; has changed or a blink has turned, and those whose answer changed told
+; ffk_lampw - THE SMALL CARDS' LAMPS (and the VGA's, from ffk_colours): [ffk_lit]
+; made again when a word it reads has changed or the quick blink has turned - when
+; the slow one alone has, the four lamps that have it - and those whose answer
+; changed told. Clobbers everything but DS
 ; -----------------------------------------------------------------------------
 %macro FFK_SG 1
     rol ax, 1
     xor ax, [%1]
+%endmacro
+%macro FFK_SI 1                 ; ...of a word by the cards, SI behind the five of them
+    rol ax, 1
+    xor ax, [si + %1 - ffs_cards - 10]
 %endmacro
 ffk_lampw:
     mov dx, [ffe_rate]          ; the blinks: 0.25 s on and off, and half that
@@ -707,33 +750,41 @@ ffk_lampw:
     cmp byte [ffka_on], 0       ; ATTRACT'S SHOW: the lamps are as it has them, and
     je .rules                   ; the levels its leg's
     call ffk_lampl
-    inc word [ffk_lsig]
-    jmp .told
+    inc word [ffk_ssig]         ; (and the rules' lamps are all made again after it)
+    jmp .new
 .rules:
-    mov ax, [ffs_cards]
-    FFK_SG ffs_cards + 2
-    FFK_SG ffs_cards + 2
-    FFK_SG ffs_cards + 4
-    FFK_SG ffs_cards + 4
-    FFK_SG ffs_cards + 6
-    FFK_SG ffs_cards + 6
-    FFK_SG ffs_cards + 8
-    FFK_SG ffs_cards + 8
-    FFK_SG ffs_parts
-    FFK_SG ffs_parts
-    FFK_SG ffs_lit
-    FFK_SG ffs_mode
-    FFK_SG ffs_progs
-    FFK_SG ffs_dlit
+    mov ax, [ffs_heat]          ; THE HEAT'S CELLS that are lit, 0 to 7 (ffk_lampv's).
+    or ax, ax                   ; Its high byte stood here and is another some ten times
+    jz .h0                      ; a second while Turbo is in or cools: two lamp turns of
+    mov cx, 7                   ; three made every lamp again, 3.5k clocks, and the
+    mul cx                      ; VGA's other 74 after them, 8.9k (FLIPPER-SPEC 118.7)
+    div word [ffq + FFQ_HEAT_MAX]
+.h0:
+    mov [ffk_heatc], al
+    xor ax, ax                  ; the five cards' levels, two bits each: all of them,
+    mov si, ffs_cards           ; where two words one bit apart were XORed twice
+    mov cx, 5
+.c:
+    shl ax, 1
+    shl ax, 1
+    xor ax, [si]
+    inc si
+    inc si
+    loop .c                     ; (SI is behind them, and the model's words about
+    FFK_SI ffs_parts            ; them are a byte less each by it)
+    FFK_SI ffs_parts
+    FFK_SI ffs_lit
+    FFK_SI ffs_mode
+    FFK_SI ffs_progs
+    FFK_SI ffs_dlit
     FFK_SG ffs_recalc
     FFK_SG ffs_state
     FFK_SG ffs_xlit
     FFK_SG ffs_hot
-    FFK_SG ffs_turbo
-    FFK_SG ffs_found
-    FFK_SG ffk_b4               ; (and [ffk_b8])
+    FFK_SI ffs_turbo
+    FFK_SI ffs_found
     rol ax, 1
-    xor al, [ffs_heat + 1]
+    xor al, [ffk_heatc]
     FFK_SG ffk_sq + 2 * FFKN_CARD ; (a lamp waits for its card, its part)
     FFK_SG ffk_sq + 2 * FFKN_PART
     rol ax, 1
@@ -741,11 +792,46 @@ ffk_lampw:
     sbb ax, 0
     call ffk_opmask             ; DL = the captive ball's steps
     rol ax, 1
-    xor al, dl
-    cmp ax, [ffk_lsig]
-    mov [ffk_lsig], ax
+    xor al, dl                  ; AX = what the lamps read, but for the blinks
+    mov cx, [ffk_b4]            ; CL, CH = the two blinks; DL, DH as the lamps have them
+    mov dx, cx
+    xchg dx, [ffk_bw]
+    cmp ax, [ffk_ssig]
+    mov [ffk_ssig], ax
+    jne .all
+    cmp cx, dx
     je .fan
+    mov al, ch                  ; ONLY THE SLOW BLINK HAS TURNED, four times a second, the
+    or al, dh                   ; quick one 0 and asleep (awake, it is 1 as the slow one
+    jnz .all                    ; turns): the lamps that have it are the wanted slot's
+    mov al, cl                  ; arrow, the program that runs, the drive's two arrows and
+                                ; EXTRA, as ffk_lampv has them. All 53 were made again for
+                                ; them, 5.4k clocks (FLIPPER-SPEC 118.7)
+    mov bx, [ffs_lit]
+    cmp bx, 5
+    jae .f1
+    mov [ffk_lit + FFKL_WANT + bx], al
+.f1:
+    mov bx, [ffs_mode]
+    dec bx
+    cmp bx, 5
+    jae .f2
+    mov [ffk_lit + FFKL_PROG + bx], al
+.f2:
+    cmp word [ffs_cards + 2 * FFKD_DISK], 3
+    je .f3
+    cmp word [ffs_dlit], 0
+    je .f3
+    mov [ffk_lit + FFKL_DRIVE], al
+    mov [ffk_lit + FFKL_DRIVEIN], al
+.f3:
+    and al, [ffs_xlit]
+    mov [ffk_lit + FFKL_EXTRA], al
+    jmp short .new
+.all:
     call ffk_lampv
+.new:
+    inc word [ffk_lsig]         ; (ffk640c.inc's: the lamps may be others)
 .told:
     cmp byte [ffk_lamps], 0
     je .r
@@ -953,11 +1039,9 @@ ffk_lampv:
     and al, bl
 .bt:
     stosb
-    mov ax, [ffs_heat]          ; HEAT: seven cells of it
+    mov dl, [ffk_heatc]         ; HEAT: seven cells of it (ffk_lampw has how many)
+    xor dh, dh
     mov cx, 7
-    mul cx
-    div word [ffq + FFQ_HEAT_MAX]
-    mov dx, ax
     mov ah, 1
     cmp word [ffs_hot], 0
     je .h
@@ -1006,7 +1090,7 @@ ffk_lampv:
 ; ffk_haltop - HALT: HLT goes on and off by the MODEL's clock, 140 ms each, and
 ; the four steps under it stay lit
 ffk_haltop:
-    inc word [ffk_lsig]         ; (and the lamps are worked out again after it)
+    inc word [ffk_ssig]         ; (and the lamps are worked out again after it)
     mov ax, [ffs_t]
     xor dx, dx
     mov cx, [ffe_rate]
@@ -1036,21 +1120,38 @@ ffk_haltop:
 ; is not what was last told, by FFV_LOOSE: ffk_loose5 the captive ball,
 ; ffk_loosew one of the four others (a cell made is 20k to 40k clocks)
 ; -----------------------------------------------------------------------------
-ffk_loose5:
+ffk_loose5:                     ; (ffe_props's, when it has moved or may have come near)
     mov ax, [ffs_pch]
-    cmp ax, [ffk_pcl]
-    jne .go
-    cmp word [ffk_lp + 2 * FFKO_PC], 0FFh ; (told where it lies: nothing)
-    jne .r
-.go:
     mov [ffk_pcl], ax
     call ffk_pcat
+    mov [ffk_pcs], si
     mov bx, FFKO_PC
     jmp ffk_tell
-.r:
-    ret
 
 ffk_loosew:
+    ; A CARD, A PART AND A CHIP ARE AWAY NEARLY ALWAYS, and told so: no list of
+    ; theirs runs and the module has each away. Asked, each would say 0FFh and be
+    ; found told, 700 clocks a thing. Then the bug alone can have anything, and the
+    ; turn is its own when it has
+    mov si, ffk_sq + 2 * FFKN_CARD
+    lodsw
+    or ax, [si]
+    or ax, [si + 2]
+    jnz .all
+    mov si, ffk_lp + 2 * FFKO_CARD
+    lodsw
+    and ax, [si]
+    and ax, [si + 2]
+    inc al                      ; (a picture is under 0FFh: 0FFh, and all three are away)
+    jnz .all
+    call ffk_bugpl0
+    xor bx, bx
+    call ffk_tell
+    jnc .r
+    mov byte [ffk_lnext], FFKO_BUG
+.r:
+    ret
+.all:
     mov cx, 4
 .s:
     mov bl, [ffk_lnext]         ; (in turn: none keeps the others waiting)
@@ -1059,15 +1160,21 @@ ffk_loosew:
     mov [ffk_lnext], bl
     push cx
     push bx
-    shl bx, 1
-    call [ffk_lwho + bx]
+    add bx, FFKN_BUG            ; its list: AL = the pose it has, CF = 1 none runs
+    call ffk_pose               ; (keeps BX)
+    mov si, bx
+    mov dx, 0FFh                ; (...and then it is away)
+    call [bx + si + ffk_lwho - 2 * FFKN_BUG]
     pop bx
     call ffk_tell
     pop cx
     jc .r                       ; (told: that is this image's)
     loop .s
-.r:
     ret
+%if FFKO_BUG != 0 || FFKO_CARD != 1 || FFKO_PART != 2 || FFKO_CHIP != 3 || FFKX_N >= 0FFh || \
+    FFKN_CARD != FFKN_BUG + 1 || FFKN_PART != FFKN_CARD + 1 || FFKN_CHIP != FFKN_CARD + 2
+ %error "ffk_loosew: the bug is slot 0, the three with lists run on, and no picture is 0FFh"
+%endif
 ffk_lwho:   dw ffk_bugpl, ffk_cardpl, ffk_partpl, ffk_chippl
 
 ; ffk_tell - slot BX is to show picture DX (0FFh: away) at x CX, line SI. CF = 1:
@@ -1121,7 +1228,8 @@ ffk_tell:
     pop bx
     ret
 
-; the five: DX, CX, SI as ffk_tell has them. Clobber AX, BX, DI
+; the five: DX, CX, SI as ffk_tell has them. Clobber AX, BX, DI. The four with a list
+; are given what ffk_pose says of it, AL and CF, and DX = 0FFh
 ffk_pcat:                       ; the captive ball: rolling as it goes up
     mov si, ffo + FFO_PC
     mov ax, [si + 4]
@@ -1144,9 +1252,10 @@ ffk_pcat:                       ; the captive ball: rolling as it goes up
     add dx, FFLX_BALL
     mov cx, [di + FFKY_PCX]
     ret
-ffk_bugpl:
+ffk_bugpl0:                     ; (ffk_loosew's, when the bug alone is asked)
     mov bx, FFKN_BUG
     call ffk_pose
+ffk_bugpl:
     jc .on
     mov dl, al                  ; caught: where it was
     xor dh, dh
@@ -1204,9 +1313,6 @@ ffk_bugpl:
     add di, FFKY_BUG
     ret
 ffk_cardpl:
-    mov bx, FFKN_CARD
-    call ffk_pose
-    mov dx, 0FFh
     jc .r
     mov bl, al
     cmp al, 2
@@ -1228,9 +1334,6 @@ ffk_cardpl:
 .r:
     ret
 ffk_partpl:
-    mov bx, FFKN_PART
-    call ffk_pose
-    mov dx, 0FFh
     jc .r
     mov bl, al
     xor bh, bh
@@ -1247,9 +1350,6 @@ ffk_partpl:
 .r:
     ret
 ffk_chippl:
-    mov bx, FFKN_CHIP
-    call ffk_pose
-    mov dx, 0FFh
     jc .r
     cmp al, 1
     jne .p
@@ -1287,8 +1387,8 @@ ffk_vinit:
     pop es
     mov word [ffk_shown], 0FFFFh
     mov word [ffk_shown + 2], FFK_ALLHI
-    mov di, ffk_lp
-    mov cx, FFKO_N
+    mov di, ffk_pcs             ; (and no line of the captive ball's kept)
+    mov cx, FFKO_N + 1
     mov ax, 0FFh
     rep stosw
     mov si, [ffe_l + FFL_FLIP]
@@ -1331,6 +1431,7 @@ ffk_lsig:   dw 0
 ffk_chipv:  dw 0
 ffk_hitt:   dw 0                ; when the ball was last struck
 ffk_pcl:    dw 0                ; the captive ball's height as it was last told
+ffk_pcs:    dw 0FFh             ; ...and its line then (0FFh: none kept)
 ffk_lp:     times FFKO_N dw 0FFh ; the loose things, as the module was told
 ffk_lx:     times FFKO_N dw 0
 ffk_ll:     times FFKO_N dw 0
@@ -1355,5 +1456,8 @@ ffk_partn:  db 0
 ffk_chipn:  db 0
 ffk_opk:    db 0
 ffk_opon:   db 0
+ffk_heatc:  db 0                ; the heat's cells that are lit (ffk_lampw)
+ffk_ssig:   dw 0                ; what the lamps read, but the blinks; and the blinks
+ffk_bw:     dw 0                ; as [ffk_lit] has them
 ffk_lit:    times FFKL_N db 0
 ffk_litp:   times FFKL_N db 0

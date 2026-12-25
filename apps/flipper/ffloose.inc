@@ -349,11 +349,15 @@ ffv_loose:
     je .cell
     call .off                   ; ...or the plate back over the old one
 .cell:
+..@ffv_t_lcell0:
     call ffv_lcell              ; the cell: the table, without ball or thing
+..@ffv_t_lkeep0:
     mov si, [ffv_lsl]
     xor byte [si + LS_SV], 1
     call ffv_lkeep              ; the plate under it kept
+..@ffv_t_ldraw0:
     call ffv_ldraw              ; ...and the thing
+..@ffv_t_lowes0:
     mov si, ffv_lb
     mov di, [ffv_ltb]
     mov ax, [di + FFLS_C]
@@ -420,22 +424,36 @@ ffv_lstale:
     mov ax, bx
     shl bx, 1
     mov si, [ffv_recp + bx]     ; SI = its record
-    mov dx, [si + FFJF_X]       ; the cell, out to whole dots of a display: [ffv_lsr] =
-    and dl, ~1                  ; from and past, across and down
+    mov dx, [si + FFJF_Y]       ; the cell, out to whole dots of a display: [ffv_lsr] =
+    mov cx, dx                  ; from and past, across and down. Its lines first:
+    and dl, ~1
+    mov [ffv_lsr + 4], dx
+    add cx, [si + FFJF_H]
+    inc cx
+    and cl, ~1
+    mov [ffv_lsr + 6], cx
+    mov bx, [ffv_dxy + 2]       ; BY NEITHER DISPLAY'S LINES, as nearly every cell is: out.
+    cmp cx, bx                  ; (This is behind the sync, the ball's box still to
+    jbe .o1                     ; come: 0.8k clocks of looking were spent on it)
+    add bx, FV_DLINES
+    cmp dx, bx
+    jb .by
+.o1:
+    mov bx, [ffv_dxy + 6]
+    cmp cx, bx
+    jbe .out
+    add bx, FV_DLINES
+    cmp dx, bx
+    jae .out
+.by:
+    mov dx, [si + FFJF_X]
+    and dl, ~1
     mov [ffv_lsr], dx
     mov dx, [si + FFJF_X]
     add dx, [si + FFJF_W]
     inc dx
     and dl, ~1
     mov [ffv_lsr + 2], dx
-    mov dx, [si + FFJF_Y]
-    and dl, ~1
-    mov [ffv_lsr + 4], dx
-    mov dx, [si + FFJF_Y]
-    add dx, [si + FFJF_H]
-    inc dx
-    and dl, ~1
-    mov [ffv_lsr + 6], dx
     sub ax, [ffv_lfst]
     shr ax, 1
     mov ah, LS_SIZE
@@ -448,6 +466,8 @@ ffv_lstale:
     add di, 4
     cmp di, 8
     jb .d
+.out:
+..@ffv_t_lstale1:
     pop bx
     ret
 .disp:                          ; the display at DI of the two: its rows and bytes that
@@ -824,8 +844,11 @@ ffv_loose:
     je .cell
     call .off                   ; ...or the plate back over the old one
 .cell:
+..@ffv_t_lcell0:
     call ffv_lcell              ; the cell: the table, without thing or ball
+..@ffv_t_ldraw0:
     call ffv_ldraw              ; ...and the thing
+..@ffv_t_lowes0:
     call ffv_lnew
     push ds
     pop es
@@ -1174,6 +1197,7 @@ ffv_lover:
     add si, LS_SIZE
     cmp si, ffv_ls + FFLO_MAX * LS_SIZE
     jb .s
+..@ffv_t_lover1:
     ret
 
 ; -----------------------------------------------------------------------------
@@ -1209,6 +1233,7 @@ ffv_lmeets:
     call ffv_loose
     pop si
     pop ax
+..@ffv_t_lmeets1:
     ret                         ; (a box is under one thing at most)
 .n:
     add si, LS_SIZE
