@@ -279,6 +279,14 @@ tests/ffprobe/ffp2.py              advance     9  # Floppy Flipper's checks step
 
 tests/ffprobe/ffp3.py              advance    14  # Floppy Flipper's checks step the guest by whole frames (guest time, never host): registered 2026-12-23 when the game first met the full tier; convert to a guest-state wait, never raise
 
+tests/fireside/fschange.py         advance     3  # the Christmas demos' checks step the guest by whole frames (guest time, never host), as Floppy Flipper's do; what is judged is read from the guest
+
+tests/fireside/fskeys.py           advance     5  # the Christmas demos' checks step the guest by whole frames (guest time, never host), as Floppy Flipper's do; what is judged is read from the guest
+
+tests/fireside/fsloop.py           advance     3  # the Christmas demos' checks step the guest by whole frames (guest time, never host), as Floppy Flipper's do; what is judged is read from the guest
+
+tests/fireside/fsplay.py           advance     6  # the Christmas demos' checks step the guest by whole frames (guest time, never host), as Floppy Flipper's do; what is judged is read from the guest
+
 tests/fishedge.py                  advance     1  # pre-gate census 2026-11-15 (docs/plans/soak-speed-2/flake.md); convert to a guest wait, never raise
 tests/fishedge.py                  poll        1  # pre-gate census 2026-11-15 (docs/plans/soak-speed-2/flake.md); convert to a guest wait, never raise
 
@@ -589,6 +597,14 @@ tests/pkgmax.py                    poll        1  # pre-gate census 2026-11-15 (
 tests/pkgmove.py                   poll        3  # pre-gate census 2026-11-15 (docs/plans/soak-speed-2/flake.md); convert to a guest wait, never raise
 
 tests/pkgthumb.py                  poll        2  # pre-gate census 2026-11-15 (docs/plans/soak-speed-2/flake.md); convert to a guest wait, never raise
+
+tests/postcard/pcjudge.py          advance     1  # the Christmas demos' checks step the guest by whole frames (guest time, never host), as Floppy Flipper's do; what is judged is read from the guest
+
+tests/postcard/pckeys.py           advance    12  # the Christmas demos' checks step the guest by whole frames (guest time, never host), as Floppy Flipper's do; what is judged is read from the guest
+
+tests/postcard/pclib.py            advance     2  # the Christmas demos' checks step the guest by whole frames (guest time, never host), as Floppy Flipper's do; what is judged is read from the guest
+
+tests/postcard/pcplay.py           advance     3  # the Christmas demos' checks step the guest by whole frames (guest time, never host), as Floppy Flipper's do; what is judged is read from the guest
 
 tests/proxyguitest.py              deadline    2  # pre-gate census 2026-11-15 (docs/plans/soak-speed-2/flake.md); convert to a guest wait, never raise
 
