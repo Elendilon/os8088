@@ -14,15 +14,15 @@ P = lambda *a: os.path.join(HERE, *a)                                           
 
 def verdict():
     s = open(P("..", "..", "FLOPPY-FLIPPER-SURF.md")).read()
-    s = s[s.index("## 10. "):]
-    s = s[:s.index("\n## 11")]
+    s = s[s.index("### 13.5 "):]
     b = lambda t: re.sub(r"\*+(.+?)\*+", r"<b>\1</b>", html.escape(t.strip()))   # noqa: E731
+    s = s[:s.index("**What painting them settled")]
     rows = [[b(c) for c in ln.strip("|").split("|")] for ln in s.splitlines() if ln.startswith("|") and "---" not in ln]
     out = "<div class=\"scroll\"><table><thead><tr>" + "".join("<th>%s</th>" % c.title().replace("The Back", "the Back") for c in rows[0])
     out += "</tr></thead><tbody>" + "".join("<tr><th>%s</th>%s</tr>" % (r[0], "".join("<td>%s</td>" % c for c in r[1:])) for r in rows[1:])
     out += "</tbody></table></div>"
     for para in re.split(r"\n\n+", s):
-        if para and para[0] not in "|#" and not para.startswith("## "):
+        if para and para[0] not in "|#!":
             out += "<p>%s</p>" % b(re.sub(r" \(section \d+\)", "", para.replace("\n", " ")))
     return out
 

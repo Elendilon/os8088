@@ -111,6 +111,21 @@ class Surf(T.Tower):
     palette). Name one common ramp "wall": metal() and the bezels use it."""
     ball_hues = [(255, 252, 240), (238, 58, 48), (255, 204, 40), (30, 120, 214)]
 
+    ball_edge = False                                                 # True: the ball has a dark outline
+
+    def ball_dark(self):
+        return min(range(1, self.pad_[0]), key=lambda i: sum(E.TABLE[i]) + (0 if any(E.TABLE[i]) else 40))
+
+    @staticmethod
+    def edge_px(r=8.0):
+        out = []
+        for j in range(-1, 15):
+            for i in range(-1, 17):
+                q = math.hypot(i + 0.5 - 8, (j + 0.5 - 7) * E.ASPECT)
+                if r <= q < r + 1.15:
+                    out.append((i - 8, j - 7))
+        return out
+
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         self.sprites, self.cast, self.panels = {}, [], []
@@ -255,6 +270,11 @@ class Surf(T.Tower):
                 a = 0.5 + x * 0.05
                 R = np.array([[math.cos(a), -math.sin(a), 0], [math.sin(a), math.cos(a), 0], [0, 0, 1]]) @ \
                     np.array([[1, 0, 0], [0, math.cos(0.9), -math.sin(0.9)], [0, math.sin(0.9), math.cos(0.9)]])
+                if self.ball_edge and not g:                          # a dark line round it, on a busy ground
+                    for i, j in self.edge_px():
+                        X, Y = int(round(x)) + i, int(round(y)) + j
+                        if 0 <= X < 320 and 0 <= Y < self.h:
+                            buf[Y, X] = self.ball_dark()
                 for i, j, c in self.ball_px(R):
                     X, Y = int(round(x)) + i, int(round(y)) + j
                     if 0 <= X < 320 and 0 <= Y < self.h and not (g and (i + j) % 2):
@@ -323,6 +343,7 @@ class Surf(T.Tower):
                                   px=base64.b64encode(s["px"].tobytes()).decode()) for k, s in self.sprites.items()}
         doc["cast"] = [[c, 0, 0] if isinstance(c, str) else list(c) for c in self.cast]
         doc["panels"] = self.panels
+        doc["ball_edge"] = self.ball_dark() if self.ball_edge else 0
         doc["scene_cast"] = getattr(self, "scene_cast", {})           # {scene id: the cast there}, if it differs
         for q, d in zip(self.flippers, doc["flippers"]):
             if "alt" in q:
@@ -406,6 +427,7 @@ def look(out):
     t.water("sea", sl, YY < shore, ph, np.clip(0.62 * caustic(XX, YY, 17, 2) + 0.4 * deep ** 2 + 0.35 * lace(XX, YY, 9, 3) * deep, 0, 1), sea, 16, 5, ms=70)
     t.flippers = [dict(key="left", piv=(108, 172), len=44, rest=24, up=-28, alt=60, r0=6, r1=6, draw=fin_draw()),
                   dict(key="right", piv=(212, 172), len=44, rest=156, up=208, r0=6, r1=6, draw=fin_draw())]
+    t.ball_edge = True
     t.panel("The kit", "Water, sand, a pair of fins and the ball.", 0, ball=[(60, 40, 0), (200, 100, 1.2)], sec=0.7, trail=3, up=("left!",))
     idx = t.save(out)
     t.strip(t.with_flippers(idx), (0, 0.3, 0.6), sx=3, crop=(0, 0, 320, 200)).save(os.path.join(out, "surfkit-look.png"))

@@ -1,4 +1,9 @@
-# The surf table - six designs to choose from (first pass)
+# The surf table - six designs, and what became of them
+
+**The owner's answer to the first pass (2026-12-25):** the water of OUT THE BACK and the
+water and beach of HIGH TIDE are liked; "humans don't twist well to become our
+'flippers'"; the flipper paddles are loved, and "Hang Eight works - an octopus can bend
+that way". So: another round, on one idea made of those three. Section 13 is it.
 
 **Status: blue sky, for argument.** The owner asked for the next table to be a
 surf table: a sunny beach, waves, a surfboard and, this being Floppy Flipper, a
@@ -497,3 +502,169 @@ Averages in each table's first state, by the scripts that painted them; LONGBOAR
 state is 76 and 80. No frame's worst case has been scheduled, and nothing here has run on
 the engine or in an emulator. The characters are sprites, and what they cost in video
 memory has not been counted: it is the first thing to price for whichever is chosen.
+
+## 13. The second pass: HANG EIGHT, at the beach
+
+What was liked, and where it goes:
+
+| liked | what it becomes |
+|---|---|
+| the octopus, whose arms can really do it | Ocho does all the flipping. **Nobody else's body is ever a flipper** |
+| the flipper paddles | an arm holds one at its tip: seven odd swim fins and a canoe paddle, which he says is close enough |
+| OUT THE BACK's water: the cut edge, the shafts of light, blue going down to ink | where he lives |
+| HIGH TIDE's water and beach: waves that run up the sand, wet it, and drain | where the fins are |
+| Floyd, Juno, Dutch, Mabel | they stay, as people at the beach, and as victims |
+
+**The story is a heist.** Ocho has watched the surfers for years. He has two fins and eight
+feet. The other six are on the beach, *on somebody's foot*. Each is won with the ball, each
+from somebody who is looking the other way, and each goes on another arm, which is
+another flipper from then on. With all eight, and the board, he surfs, and the whole beach
+stands up to look.
+
+Two takes. The cast, the fins and the story are the same; what differs is where he is,
+and what the sea does to the ball.
+
+### 13.1 Take A: OVER AND UNDER
+
+*The picture divers take with half the lens in the water.*
+
+Above the waterline, a beach climbing away from you in the sun. Below it, the sea cut
+open like a tank, and him at the bottom of it. His arms go up the sides, through the
+rocks, **out of the water and on to the sand**.
+
+**The hook: the ball surfs.** This beach is the right way up for pinball: the sand is the
+top of the table and slopes down to the sea, so a ball on it rolls down to the water, as
+it would. And the waves **run up**. A ball at the surface when a wave comes is picked up
+and carried, up over the wet sand as far as that wave goes, among the towels and the
+umbrellas. Then it drains, and the ball comes back down with it. You are not waiting for
+a wave to happen to you, as on HIGH TIDE: you are down there with a fin, **timing a kick to
+the surface to catch one**. Small, small, big: the third one goes all the way.
+
+**The second hook: two speeds.** On the sand the ball is quick. When it drops through the
+surface it is slow, with bubbles behind it (it has a slow puncture), and there is time to look and aim.
+Fast, slow; loud, quiet; every ball goes through both.
+
+**The layout** (640 lines).
+
+| y | zone | what is there |
+|---|---|---|
+| 0-70 | the front | a boardwalk, palms, striped awnings; **display 1** is the board over the surf shop, at (96, 12). The surfboard he wants stands in its window |
+| 70-215 | **the beach** | seen steeply from the sea. Umbrellas (bumpers); Floyd face down on his towel in blue fins, asleep; Mabel in a deck chair, in green ones; a child with a castle, a bucket and duck fins; the lifeguard's chair with an orange pair hung on it. Arms 7 and 8 lie up the edges of the sand, left (30, 176), right (290, 162): when they are still they are the colour of sand |
+| 215-300 | **the swash** | waves run up it, wet it dark, leave a line of foam and drain. A crab. A flip-flop that goes up and down with every one. Arms 5 and 6 at the surface, (34, 292), (286, 292): **these are the two that put the ball on a wave** |
+| 300-320 | the waterline | the sea's surface, a bright cut edge across the whole table |
+| 320-430 | the blue | shafts of light, a shoal, the underside of a swimmer (Dutch, treading water, one red fin half off) and of a paddling board (Juno's feet, yellow). Kelp on the left, a ledge on the right. Arms 3 and 4, (30, 410), (292, 398) |
+| 430-480 | **display 2** at (96, 432) | the sunken television |
+| 480-640 | the den | the reef, a clam (the lock), a moray who has the frogman's black fin; Ocho. The two main fins, about 19 between their resting tips |
+
+**The rules.**
+- **Six fins, six people, six small jokes.** Floyd's come off when a wave reaches his towel.
+  Mabel does not notice; she is reading. The lifeguard must be facing the other way. Dutch's is
+  pulled from below. The child swaps hers for the bucket, fairly. The moray's is the hard one.
+- **The arms on the sand** hide: still, they are sand; flipped, they flash orange and
+  somebody drops an ice cream.
+- **Tide:** the water comes higher with every fin, so the third wave goes further up, and
+  the last people, and the shop, come within reach.
+- **Ink**, once a ball, over the drain.
+- **The final mode, hang eight.** The board floats out of the shop on the biggest wave of the day. Ocho comes
+  up out of the water on it, a fin on every edge, and rides it up the beach through the lot.
+  People hold up numbers.
+
+**The look.** Half the screen's worth of sun and half of blue, and one view, the waterline's, that has both.
+*Morning, high tide, gold, moonlight* (when the beach is empty and his arms go shopping).
+
+### 13.2 Take B: EIGHT WAYS
+
+*He got the board first. Nobody told him about standing up.*
+
+OUT THE BACK, with somebody in the middle who can do it. The waterline crosses the
+middle of the table and Ocho lies on his board in it, on his stomach, four arms up in
+the air and four down in the sea.
+
+**The hook: two gravities, eight arms.** Above the water the ball falls; below, it floats up. Everything
+comes back to him from both sides, and the two big fins at the surface kick either way,
+which an octopus's arm does without wincing. Every fin he finds goes on an arm **up there
+or down there**, so the player builds the table's two halves: more sky, or more reef.
+
+**The layout:** OUT THE BACK's (section 3), with these changes. Ocho on the board, head and eyes
+above the water, at (160, 280): he looks up for the ball, and **ducks under to look down**.
+The main fins at the surface, pivots about (106, 336) and (214, 336). Arms up: one round the cliff's foot to (52, 176),
+one up the pier's leg to (274, 170), two more reaching the sky's middle. Arms down: (44, 424), (282, 424), and two at the reef.
+Fins to find: on the boy fishing on the pier, under the pelican, on a diver, in the clam, on the wreck, in the moray's cave.
+
+**The look.** The hard sun, white cloud and aquarium blue of the first pass. *Noon, squall, gold, deep.*
+
+### 13.3 What was settled before painting
+
+- **The opening between the resting main fins is about 19**, as 640K's now is
+  (`floppy-flipper/k640/TUNING.md`) and Event Horizon's always was. The first pass had 16 to 26.
+- **A paddle must look held, or worn.** Every flipper's root is an arm's last curl of suckers.
+- **Eight flippers, two keys.** The left key works the arms on the left. Never more than
+  four in one view.
+- **The ball gets a dark outline** where it crosses anything busy (OUT THE BACK's lesson).
+- **Each material keeps to its own colours** (three of the six painters had to work round the kit's
+  habit of borrowing sand for skin).
+
+### 13.4 Can the ball catch a wave? (take A)
+
+Worked out in one dimension with the game's own gravity (306 units a second a second) and top
+speed (860), by `floppy-flipper/surf/catch.py`. **A calculation, not play.**
+
+- **Without a rule the waves would be pointless.** A middling kick from the den, 600, goes
+  through the surface and to the top of the beach by itself. So **the splash costs the ball
+  speed**: it keeps 45% of it. Then a middling kick comes up as far as the wet sand, the hardest there is
+  gets half way up the beach (line 151), and only a wave goes to the top.
+- **The timing is kind.** With a wave every three seconds and every third one big, a kick from the den
+  at no particular moment catches the big one 17 times in 100, a small one 42, and nothing 40. To mean it, there is
+  a window of about 1.5 seconds in every nine from the den, and 2 from the fins at the surface.
+- **Sinking is the quiet part, and must be short.** At 160 units a second the ball takes 1.8 s from the surface to the main
+  fins; at 120, 2.4. Event Horizon was found wanting for stretches of over 1.5 s with nothing
+  touched, so 160 is the slowest it should be, and arms 3 and 4 half way down are not decoration.
+- The water slows a ball only on its way **down**. A kick is a kick.
+
+### 13.5 Side by side, painted
+
+| | OVER AND UNDER | EIGHT WAYS |
+|---|---|---|
+| liked water | both: the beach's above, the cut blue below | the cut blue, with OUT THE BACK's sky |
+| a beach | the top 300 lines | a sandbank and a pier |
+| new idea in the *play* | the ball surfs: time a kick to catch a wave | two gravities, fins that kick either way |
+| the story | a heist, with a victim on every screen of sand | he is lying on the board he cannot stand on |
+| where he is | at the foot; his arms are on every screen | in the middle, over the play |
+| in the first ten seconds | a wave takes the ball up the beach | the ball falls up |
+| what a good player does | waits for the third wave, plays the fins at the surface | plays one half to set up the other |
+| the risk | sinking is slow, and the open blue is empty as drawn | the feel at the waterline, and a hero in the ball's way |
+| engine work asked for | a wave that pushes, and carries; water that slows | gravity by place; a flipper that swings two ways |
+| CGA and Hercules | middling: the beach is strong, the wave a drawn edge | good: silhouettes, one hard line |
+
+**The recommendation is OVER AND UNDER.** It is a pinball table before it is anything else: down is
+down, the fins are at the foot, and the wave is something a player learns to catch. The
+beach is the right way up for once, so the hook explains itself. And every
+fin is a small theft with a face on it. EIGHT WAYS is the better single picture of Ocho and the
+odder game. Its standing pose, on the wave with all eight paddles out, could end either of them.
+
+**What painting them settled, or did not:**
+
+- **Bodies:** no person flips. An arm winds round a fin's foot pocket as one tapering coil and its
+  tip sticks out; the first try, stacked rolls, read as fingers.
+- **OVER AND UNDER, still open: the blue from line 320 to 420 has nothing in it to hit** but
+  the walls. It wants two or three things: jellyfish for bumpers, a mooring chain, a
+  lobster pot that takes a ball. The sand is full: five people, two umbrellas and two arms leave one
+  clear channel, about 24 wide near x 146, which is the one the big wave needs. Nobody else goes on it.
+- **EIGHT WAYS, still open:** he is about 105 wide in the middle of the play, his arms cross behind
+  it at the surface, and the rules must say which stretches are solid.
+- **He is dear.** Ocho is sprites wherever he moves: EIGHT WAYS has 103 of them, some 740,000 pixels
+  unpacked. In OVER AND UNDER he stays in his den as part of the plate, and what moves is
+  eyes, tips and fins, except in the last mode. Price that before anything else is built.
+
+| | OVER AND UNDER | EIGHT WAYS |
+|---|---|---|
+| moving colours: common, top, low (of 96, 64, 64) | 94, 61, 48 | 96, 64, 64 |
+| share of the table's pixels that move | 45% | 22% |
+| colour writes per 35 Hz frame, on average, top and foot (about 98 fit) | 44, 37 | 40, 28 |
+| the plate, zlib level 9 | 44,960 | 45,367 |
+
+As in section 12: averages in the first state, and nothing here has been played or run on
+the engine.
+
+![OVER AND UNDER](floppy-flipper/surf/out/overunder-story.png)
+![EIGHT WAYS](floppy-flipper/surf/out/eightways-story.png)
