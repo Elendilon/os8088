@@ -1692,9 +1692,28 @@ ffv_stales:
 .r:
     ret
 
+; FV_ALSO - the row at [%1] is the top of a view the glass shows too: AX =
+; the first row and DX = the last top row of the views a commit is of, with
+; it. Clobbers SI
+%macro FV_ALSO 1
+    mov si, [%1]
+    cmp si, ax
+    jae %%a
+    mov ax, si
+%%a:
+    cmp si, dx
+    jbe %%b
+    mov dx, si
+%%b:
+%endmacro
+
 ; FFV_COMMIT - AX = a sprite, DX = its pose: on the glass NOW (the wheel's
 ; commit: the engine has judged the beam and the deadline). The lines the
-; ring holds are the view shown and the one the next image shows
+; ring holds are the view shown and the one the next image shows: BOTH are
+; the commit's. The glass still shows the view this image leaves, and the
+; engine judged the beam by that view's lines: a lamp across the edge the
+; view was leaving, written in the view to come alone, stood for a refresh
+; with its lines there in the old pose (FLIPPER-SPEC 118.15)
 ffv_v_commit:
     FF_VERB_IN
     cld
@@ -1704,10 +1723,13 @@ ffv_v_commit:
     mov byte [ffv_gowe + bx], 0
     call ffv_stales
     mov ax, [ffv_new]           ; the ring holds the view about to be shown
+    mov dx, ax
+    FV_ALSO ffv_top             ; ...and what the glass shows of another yet
+    FV_ALSO ffv_crow            ; (the 6845's own row, in a half-step: 67)
+    add dx, FV_ROWS
     mov cl, FV_LSH
     shl ax, cl
-    mov dx, ax
-    add dx, FV_ROWS * FV_RL
+    shl dx, cl
     mov [ffv_wlo], ax
     mov [ffv_whi], dx
     call ffv_glass
@@ -1734,6 +1756,10 @@ ffv_v_wcal:
     mov dx, ax
     add dx, cx
     call ffv_vtrim
+    mov ax, [ffv_new]           ; (the views a commit is of: 118.15)
+    mov dx, ax
+    FV_ALSO ffv_top
+    FV_ALSO ffv_crow
     mov bx, [ffv_nfl]
     call ffv_sbox
     mov byte [ffv_stale], 1
