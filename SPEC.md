@@ -80328,13 +80328,21 @@ that sets 105h writes C8h ← 30h, and the release puts back 00h. Every
 single-write key-off silences the note the package actually played.
 
 **Which chip: two tests, and an OPL3 must pass both** (`opl_kind_probe`).
-Status bits 1-2 read 1 on an OPL2 and 0 on an OPL3 - every period driver's
-test - but an EMULATED OPL2 may answer 0s there too, and a player that then
+Status bits 1-2 both read 1 on an OPL2 and 0 on an OPL3 - every period
+driver's test, and one bit alone is not an OPL2's answer (Linux's rule) - but an EMULATED OPL2 may answer 0s there too, and a player that then
 believed in a second bank would send half its voices nowhere. So the second
 test asks the bank: timer 1 programmed through 38Ah runs on an OPL2 whose
 decode aliases 38Ah onto 388h, and never on an OPL3, where those are 102h and
 104h. An OPL3's second bank is zeroed at init as the first always was: a warm
 restart inherits whatever the last program left there.
+
+**Both the test and that zeroing set NEW (105h ← 1) first and clear it
+after.** Out of NEW mode a YMF262 masks the bank bit of every register except
+105h, so 38Ah is bank 0 there. Until 2026-12-22 the test did not set it, so
+the timer ran and a genuine OPL3 was reported as an OPL2. An Avance ALS100+
+was reported so from the field, and 86Box's Sound Blaster 16 had been put
+down to the emulator. The zeroing had the same fault and cleared bank 0
+twice. An aliasing OPL2 has no register 05h and ignores the write.
 
 **Cost: 603 bytes of `SOUND.DRV`** (6,686 → 7,289), no kernel byte. The
 allocator's two tables grew from 9 entries to 18, `opl_wr` became the bank-0
@@ -80356,15 +80364,21 @@ a turbo button to make stale.
 
 | CPU (how `opl_dly` knows) | an OPL2 | an OPL3-class chip |
 |---|---|---|
-| 8088, 8086 and their CMOS and second-source parts (`OSAPI_CPU_INFO`: `CPU_8086`, no `CPU_F_NEC`, a shift count of 33 not masked) | **3 and 14** | 1 and 1 |
-| NEC V20, V30, V40, V50 (`CPU_8086` and `CPU_F_NEC`) | **4 and 21** | 1 and 1 |
-| 80186, 80188 (`CPU_8086`, and `shl al, cl` with CL = 33 shifts by one) | 6 and 35 | 2 and 4 |
-| `CPU_286` and later | 6 and 35 | 2 and 4 |
+| 8088, 8086 and their CMOS and second-source parts (`shl al, cl` with CL = 33 leaves 0: every one of the 33 shifts is made; no `CPU_F_NEC`) | **3 and 14** | 1 and 1 |
+| NEC V20, V30, V40, V50 (the same 0, and `OSAPI_CPU_INFO`'s `CPU_F_NEC`) | **4 and 21** | 1 and 1 |
+| 80186, 80188, the 286 and every processor since (the shift is by ONE: the count is masked to five bits) | 6 and 35 | 2 and 4 |
+
+**One test draws the line**, and it is the line the counts need: the
+processors whose clocks are in the data sheets below shift all 33 times, and
+everything from the 80186 on - whose clock goes to 25 MHz and beyond, and
+where the bus bounds a read - masks the count. No tier is asked: an 80186
+reads as `CPU_8086`.
 
 The image ships 6 and 35, so the probe's own writes, made before the chip
-and the CPU are known, take the long counts on every machine.
+and the CPU are known, take the long counts on every machine - and on the
+last row an OPL2 is never stored at all.
 
-**The last two rows are what the driver always did**: 6 and 35 are AdLib's
+**The last row is what the driver always did**: 6 and 35 are AdLib's
 own published counts, for a machine where the BUS bounds a read. An 8-bit
 card's I/O cycle on the AT bus is 6 bus clocks (0.72 us at 8.33 MHz), so
 the reads alone are 4.3 us and 25.2 us there. On a bus run faster than
@@ -80440,12 +80454,15 @@ and what it gives up is the price.
 **Which chip is an OPL3-class one** is as it was: `opl_kind_probe` says so
 (both of its tests: the status bits and the timer through 38Ah), OR the
 Sound Blaster beside it answers DSP version 4 or later - an SB16 or a true
-compatible, every one of which carries an OPL3-class chip. The second is
-not a guess at the bank: 86Box's SB16, a YMF262, fails the probe's
-second-bank test and stays `SND_OPL2` for the claim, which is what that test
-is for, while its delays are an OPL3's. `opl_kind_probe` ends in `opl_dly`
-with the kind it found, and `snd_attach` calls it again with `SND_OPL3` for
-the DSP. On `286-mega`'s Sound Blaster 16 the writes' delays were ~2% of the
+compatible, every one of which carries an OPL3-class chip. The second
+decides the delays alone and never the claim's mode; it dates from when the
+probe called 86Box's SB16, a YMF262, an OPL2 (§34.12), and since the probe
+sets NEW first that card is `SND_OPL3` by the probe itself. `opl_kind_probe`
+falls into `opl_dly` with the kind it found, which is the one way in; for
+the DSP, `snd_attach` stores 2 and 4 itself, on any CPU (no XT carries such
+a card, and 2 and 4 are right on one). The probe's own writes - the NEW
+write and the second bank's zeroing among them - are made before `opl_dly`
+has run, at the image's 6 and 35. On `286-mega`'s Sound Blaster 16 the writes' delays were ~2% of the
 machine in Kirby's Dream Land (RealDMG's FM sound, a few registers a channel
 each frame) before the short counts, which a profile that sorted every
 address at or above F0000h as the BIOS had been reporting as the BIOS's
@@ -80462,18 +80479,30 @@ sniff (`drvp_wr`, `kernel/driver.inc`) keeps 6 and 35 on every machine: it
 makes six writes a boot.
 
 **Bytes.** `opl_wrp` lost its two tests of `[opl_fast]` (the byte is gone)
-and loads two cells instead: what the driver KEEPS is **14 bytes smaller**
-(every keep offset of 34.15.1 moves down 14: 5,768 / 5,884 / 6,101 / 8,568),
-and each write is two compares and two branches shorter on every machine.
-`opl_dly` is attach-only, past `snd_keepmix`, and is handed back with the
-rest (34.15.1): 55 bytes, of which 10 came out of the probe beside it (a
-`mov dx` that `opl_probe` had already made, and a write of BDh that the
-zeroing loop had already made). The image is 10,944 -> 10,975 bytes: the
-same 512-byte rung at load (11,264), and the same rungs after every cut
-(6,144, or 8,704 with a mixer). `tools/os88drv.py` rounds the IMAGE; the
-kernel rounds the keep offset (51.1.3). On kern_mega, where the image runs
-above 1MB whole and a cut buys nothing (51.1.3), that is 31 bytes MORE, not
-14 fewer.
+and loads two cells instead, and each write is two compares and two branches
+shorter on every machine. `opl_dly` is attach-only, past `snd_keepmix`, and
+is handed back with the rest (34.15.1): 46 bytes. It landed on a driver that
+34.13.4 had just grown by 237 attach-only bytes, which left the debug disk's
+build (`-DSNDDIAG`, 127.3) ONE byte under its load rung, so the change was
+made to pay for itself and more, on every build:
+
+| | before (34.13.4's driver) | now |
+|---|---:|---:|
+| the image (`build/sound.bin`); its 512-byte rung at load | 11,181; 11,264 | **11,176**; 11,264 |
+| the debug disk's image; its rung | 13,311; 13,312 | **13,306**; 13,312 |
+| kept after attach: the tiers / + PicoMEM / + MPU-401 (all rung 6,144) | 5,782 / 5,898 / 6,115 | **5,759 / 5,875 / 6,092** |
+| kept with a mixer (rung 8,704) | 8,582 | **8,559** |
+
+What paid: the probe's kind is carried in BH and `inc`ed; the presence
+test's and the kind test's timer runs are one routine (`opl_t1run`, the
+writer in BP); `105h <- 0` is `opl_new0`, three bytes that fall into
+`opl_wr1`, for its four callers; a `mov dx` that `opl_probe` had already
+made; and two writes of BDh <- 0 that could change nothing - the init's,
+which the zeroing loop had just made, and the detach's, since no claimer may
+write BDh (`opl_regok`). So a machine keeps **23 bytes fewer** and the image
+is 5 smaller; kern_mega, which keeps the image whole above 1MB (51.1.3), is 5
+smaller too. `tools/os88drv.py` rounds the IMAGE; the kernel rounds the keep
+offset (51.1.3).
 
 **Measured** (MartyPC's 8088, one `opl_wr` from its first instruction to its
 `ret`, the counts set in the guest's memory, clocks):
@@ -80492,27 +80521,33 @@ No emulator here drops a write that comes too soon: MartyPC's AdLib hands
 each write to its chip at once (`devices/adlib.rs`), and 86Box's YM3812
 queues every write and applies it a fixed interval after the last
 (`OPL2_WriteRegBuffered`, `snd_opl2_nuked.c`). So no row can go red for a
-short count, and the case above is arithmetic. Three things hold it:
+short count, and the case above is arithmetic. Four things hold it:
 
 - **The build.** The four tier-0 counts are named constants beside
   `opl_wrp`, and `%if` re-derives each loop from the sheet's clocks, at
   12 MHz or 16 MHz, against the chip's need and 15%: a count lowered
   without its proof is `%error`.
-- **The choice, read out of a guest** (2026-12-24, the built driver on a
+- **The choice, read out of a guest** (2026-12-25, the built driver on a
   scratch system disk): MartyPC's 8088 with its OPL3-class chip, 1 and 1;
   86Box's 8088 with a Sound Blaster 2.0's YM3812, 3 and 14; its V20, 4 and
-  21; its 286 (`mr286`), 6 and 35; that 286 with a Sound Blaster 16, 2 and 4
-  by way of the DSP's version.
+  21; its 286 (`mr286`), 6 and 35; that 286 with a Sound Blaster 16,
+  `SND_OPL3` by the probe (34.12's NEW) and 2 and 4.
 - **The gaps, counted.** MartyPC's clocks between the two `out`s of a write
   and between a data `out` and the next address `out`, over Floppy Flipper's
   attract song: with 3 and 14 the least are 177 and 1,051 clocks, so on
   that path the address wait holds to 52 MHz and the data wait to 44.
 
-**Not run anywhere: the 80186 row.** No 86Box board takes an 80186 or 80188
-and MartyPC has neither, so that arm rests on Intel's documented difference
-(the 186 masks a shift count to five bits; the 8086 does not). And a V20's
-or a V30's clocks are NEC's sheet's: MartyPC's V20 agrees the loop is no
-faster than an 8088's on the 8-bit bus, and nothing here times a V30.
+- **The bus-bound row, on scripted ports.** `tests/als100.py` (row
+  `als100`) runs `opl_probe` on five models of the chip under a CPU that
+  masks the count, and requires 2 and 4 for an OPL3 and the image's 6 and 35
+  for an OPL2.
+
+**No 80186 has run it**, but its arm is no longer its own: the masked shift
+is what every 286 and later takes, in 86Box's guests above and in that row.
+The 8088's and the V20's arms need a CPU that does not mask: MartyPC's and
+86Box's do, and the row's cannot. And a V20's or a V30's clocks are NEC's
+sheet's: MartyPC's V20 agrees the loop is no faster than an 8088's on the
+8-bit bus, and nothing here times a V30.
 
 **And a real YM3812 has not heard these counts.** That is one listen on a
 5150 with a Sound Blaster 2.0 or an AdLib: a tune with fast runs, for a note
@@ -80631,6 +80666,44 @@ Three changes, with no new verb:
 
 `tests/essaux.py` (row `essaux`) runs the shipped routines against a model
 that does not ACK in UART mode, and runs a `--break` arm itself.
+
+#### 34.13.4 An Avance ALS100+'s MPU-401 is switched on
+
+**The card has an MPU-401 and a machine can leave it off.** It is a Plug and
+Play logical device of its own, beside the Sound Blaster, the FM and the game
+port, so firmware or a tool that configured the Sound Blaster has not
+necessarily configured it. The mixer then works and neither base answers.
+
+The card has the same setting in its mixer, and Avance's own DOS setup
+(`A3INIT.EXE`, the ALS100+ package) uses that and never selects the MPU's
+logical device:
+
+| mixer index | what |
+|---|---|
+| `DFh` | the chip, in the high nibble; A3INIT refuses any but 2 |
+| `CAh` | bit 0: the MPU-401 is enabled |
+| `CCh`, `CDh` | its base, high byte then low |
+| `CEh` | its IRQ, low nibble; A3INIT writes 0 when it disables the interface |
+
+`mpu_find` runs `mpu_probe` and, only when that finds nothing, asks this card.
+**Every gate is before the first write**: a CT1745-class mixer (`[mix_kind]`
+3), `DFh`'s high nibble 2, a port pin that is not Off, and a base where eight
+ports read FFh, since 330h is also an Adaptec's. An interface already on at a
+base the search does not try (Plug and Play may choose 100h-3F0h) is probed
+there, and nothing is written. Otherwise it is enabled at 330h, or 300h, or
+the pinned port alone, with **no IRQ**, since this driver polls. A register
+that does not read back means another chip: all three are put back and there
+is no MPU-401. The card is left enabled at detach, as the mixer's levels are
+(§34.15).
+
+No bus-wide Plug and Play sequence is sent: isolation would reassign every
+other card's select number for the sake of one card's MIDI port.
+
+**Cost, with §34.12's probe fix: 237 bytes of `SOUND.DRV`** (10,944 → 11,181;
+185 on the disk under `PKGZ`), all attach-only, so no machine keeps them.
+`tests/als100.py` (row `als100`) runs the shipped routines against models of
+the FM chips and of this card, and breaks each fix itself. **No physical
+ALS100+ has run it** (docs/FIELD-NOTES.md 77).
 
 ### 34.14 The Covox Speech Thing — a DAC on the parallel port (`SOUND.DRV`, `drivers/sound/covox.inc`, `apps/os88spk.inc`)
 
@@ -187299,6 +187372,14 @@ mid-picture writes the rest of that chunk into a buffer the UI task has
 already freed — the check at the top of the pass is true when the pass starts
 and stale 512 stores later.
 
+**A picture belongs to the selection that asked for it.** Moving down the list
+faster than the pictures arrive leaves one on its way for a program that is no
+longer selected. It is let finish rather than abandoned, so a held arrow key
+does not open and drop a connection per row, and `wr_picok` = 2 records that
+the selection has moved: the handler then never shows it, and fetches the
+picture of whatever is selected by then. Up to v1.0.20261220 the late picture
+was drawn beside the new selection, whose own was never asked for.
+
 #### 92.5.1 The catalog and the transfer claim MOVE (NO-PINNING)
 
 **Both of the package's claims are declared movable** (§66.2), with one proc,
@@ -187383,6 +187464,12 @@ can read it.
 What it costs is three cells off a list row, 13 rather than 16, and that is
 the right side to lose them on: a list row is an *index* and the detail pane
 is where the title is shown in full.
+
+**So a title has to be told apart by what its row shows**: 13 cells, and 9
+while the record is marked `NEW` (the tag and the space before it take four).
+`tools/os88wire.py` refuses a catalog in which two rows would read the same,
+when it packs one and when it verifies one. v1.0.20261220's four editions of
+Volt Rally were four rows of `Volt Rall NEW`.
 
 `y2 = 18 + PH - 1` and `PH = ch - 29`, so the visible row count is
 `(PH - 2) / 16`: **12 rows on VGA and Hercules, 6 on CGA**, which is the
@@ -278490,6 +278577,13 @@ height in desktop modes. Mode 13h always uses 200 lines.
   stage the desktop pixels and palette before the first window repaint.
   All three detail levels sample 160 consecutive sky columns across the
   viewport, wrapping at 256. High detail clips each pixel independently.
+- **The opening view.** A mission starts high enough to see over the ridge
+  between the pad and the first radar, which is above what hover assist
+  would hold (40 above the ground at the starting collective). The hover
+  keeps that height until the pilot changes the collective or turns the
+  assist off, and gives it up slowly once the helicopter flies off. That
+  height is also in sight of the missiles, so no enemy fires until the pilot
+  first flies or shoots. Turning on the spot does neither.
 - **Controls.** Keyboard (WASD/Arrows, Q/E collective, Z/X strafe, H hover,
   Space/Ctrl Vulcan, Enter/Tab Hydra rockets, M/LShift Hellfire, R radar zoom,
   1–4 mission briefing, F1 detail tier, F2 cockpit toggle, F3 telemetry, F4 music, F8
@@ -278534,7 +278628,8 @@ deliberately exercise the audio failures. See the
 
 Music Wire is The Wire (§92) for music: a window that searches, browses and
 downloads ProTracker modules from **The Mod Archive** (modarchive.org)
-through a proxy on `os8088.com`, drawn in the manner of a 2004 music store
+through a proxy on `os8088.com`, and MIDI files from `os8088.com`'s own
+store (147.12), drawn in the manner of a 2004 music store
 (the brushed-metal bar, the LCD lozenge, a source list and a striped song
 list). **Play** plays a song in the window itself, from memory, with
 Tracker's replayer (147.11); **Download...** saves it to a disk. Music Wire
@@ -278589,7 +278684,7 @@ Three GETs, every parameter ASCII:
 
 `S` is one of `search` (with `q`, the user's text), `genre` (with `q`, a
 genre number from 147.5's table), `tophits`, `topscore`, `featured`, `new`,
-`random`. `P` is the page, from 1 (a missing `p` is 1). `Q` is encoded by the
+`random`, and 147.12's `midi` and `midistyle`. `P` is the page, from 1 (a missing `p` is 1). `Q` is encoded by the
 machine: `A-Z a-z 0-9 - _ .` as they are, a space as `+`, every other byte
 `%XX`; at most 24 typed characters. The proxy drops a byte past `0x7E` (it
 cannot know the code page) and refuses a control byte with `400`.
@@ -278681,7 +278776,8 @@ Exactly 256 bytes.
 
 ### 147.5 The browse table is the machine's
 
-The genres are The Mod Archive's numbers and do not change; the table is in
+The rows are STORE (The Mod Archive's), MIDI (147.12), GENRES (The Mod
+Archive's) and LIBRARY. The genres are The Mod Archive's numbers and do not change; the table is in
 the package (`mwtxt.inc`) and costs no request. Shipped: Chiptune 54, Demo
 Style 55, Electronic 1, Techno 7, Trance 71, Ambient 2, Drum & Bass 6, Video
 Game 8, Soundtrack 43, Jazz 29, Funk 32, Rock 13, Pop 12, Classical 20,
@@ -278762,7 +278858,7 @@ repaint takes 630 ms and a selection change 116 ms.
   memory, never onto a disk. The transport disks above the LCD are the
   player's: `|<<` and `>>|` the rows either side, the round `>` play and
   pause.
-- **LIBRARY > Downloaded** lists the `.MOD` files in the library's folder:
+- **LIBRARY > Downloaded** lists the `.MOD` and `.MID` files in the library's folder:
   the folder the last download was saved to, or before any, `MEDIA/` at the
   root of the volume the package stands on (where it stays if there is
   none). Play plays one from there (147.11).
@@ -278945,3 +279041,75 @@ package's bss, and the XT figures. The memory a song takes is its own bytes
 plus the ring (8KB in XT mode, 8 or 16KB at 11kHz, §45.18) and the driver's
 pool for background PCM. The speaker uses its ring plus PWM and shaper
 tables for the duration of playback.
+
+### 147.12 MIDI files - the library, and MIDIRack's engine
+
+**The library is the Mutopia Project's** (mutopiaproject.org): classical and
+traditional pieces, each typeset by a volunteer and each public domain, CC BY
+or CC BY-SA. It is served from OUR R2 bucket and nothing is proxied.
+`../os8088-web/tools/mutopia.py` fetches, indexes and uploads it;
+`data/mutopia.json` there records every file's licence, maker, size and
+SHA-256, and a piece whose licence it does not know is left out. **A
+collection without a licence for each file is not added to it.**
+
+**The wire format is 147.3's and 147.4's**, with these meanings:
+
+- `src=midi` is the whole library, by composer and title; with `&q=Q` it is a
+  search (every word of `Q`, in the title, the people or the instrument).
+- `src=midistyle&q=N` is one shelf: 1 Baroque, 2 Classical, 3 Romantic, 4
+  Folk, 5 Hymn, 6 Jazz, 7 Modern, 8 Renaissance, 9 Song; 32 Piano, 33 Guitar,
+  34 Organ. The numbers are fixed.
+- **An id of 500,000,000 or more is a MIDI file.** `info` and `get` take it as
+  they take any other. `get` is at most `MM_FILEMAX`, 64,512 bytes: the
+  sequencer reads a file whole through one segment (§105.3).
+- A list record's name ends `.MID`, its channels are 0 and its rating 0xFF;
+  the artist is the composer's surname. Titles that begin alike on one page
+  are shortened in the middle, so that the ends show; `info` has the whole.
+- `MWI1`'s flags gain **bit 3, `MI_MIDI`**. Then the genre field is the
+  instruments, downloads are 0, and the four text lines are the licence, the
+  maker, `mutopiaproject.org` and Mutopia's own number for the piece.
+- `/music/v1/credits` is a page for people: every file, its licence and maker.
+
+**The maker is shown with the piece**, because the CC licences ask it: the
+strip's last line is `CC BY-SA 4.0 - Typeset by NAME` in the wide and mid
+faces, and the About card names the credits page in all three.
+
+**The engine is MIDIRack's, by inclusion** - never a copy - and
+`build/midirack.bin` is byte-identical before and after:
+
+| what | where |
+|---|---|
+| the sequencer, the channels and voices | `apps/midirack/mrseq.inc`, `mrchan.inc` |
+| the FM chip and the speaker's tone; MIDI out | `mrfm.inc`, `mrmid.inc` |
+| the output numbers, the clock, the real-time pass | `mrdef.inc`, `mrclk.inc`, `mrrt.inc`, moved out of `mrout.inc` and `midirack.asm` verbatim |
+| the tables and their expansion | `mrtab.inc` under `MRT_FMONLY` (no names, no synth, no wavetable), `mrunz.inc` |
+
+`apps/muswire/mwmidi.inc` is what is Music Wire's: the names those files read
+and the load, open, pause and close around them.
+
+**Its memory is Tracker's.** One song is held at a time, so the sequencer's
+and the voices' state lie over `mp_outbuf` and the expanded FM tables over
+`mp_voltab`. Both are cleared and filled at a MIDI load, and `mp_load` and
+`mp_gen` write them before a module reads them. Nothing of the engine is read
+once `mm_close` has returned.
+
+**A song is a MIDI file if it begins `MThd`**, whatever its name, so the
+store and the library share one path from 147.11's step 4 on. There
+`mrq_load` checks it, a dry run (§105.4) prices it, and the first output that
+opens plays it: **the FM chip, else an MPU-401, else the speaker's one square
+wave**. All three play behind the desktop and none takes the PCM ring. There
+is no output setting; MIDIRack has one.
+
+**The worker's pass** for a MIDI song is `mrw_rt` (§105.8.1), then the LCD's
+clock, then a step of the HTTP client only when the next event is at least
+`MM_NETGAP` (40 ms) away. It yields while an event is near and sleeps a tick
+otherwise. The heard clock is the sequencer's own, in units of PIT / 64, and
+`[mw_crate]` is what a second is in either player. Pause silences the output
+and holds the clock and the chip; the end, a new song and the close give the
+chip back. The worker's stack is MIDIRack's class, `OS88_STACK_384`.
+
+**The dry run is on the UI task and the desktop waits for it.** Measured on a
+4.77 MHz 5150 with an AdLib card (MartyPC): 0.70 to 0.82 ms an event, so
+3.6 s for a 22 KB rag of 5,132 events and 6.0 s for a 30 KB toccata of 7,308,
+and playback of either was never behind its clock. The library's median file is 4 KB
+and one in ten is over 17 KB.
