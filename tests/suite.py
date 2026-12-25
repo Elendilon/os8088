@@ -28602,6 +28602,14 @@ SOAK += (
     + _ff("k640-shift-tap", ("fftap.py", "--table", "k640"), _FF_K640_SHIPPED,
           "The same on 640K",
           (("vga", 40), ("cga", 40), ("herc", 40)))
+    + _ff("key-frame", ("ffkeyat.py",), _FF_BOTH,
+          "Is a flipper's key the frame's it came in, on both tables (FLIPPER-SPEC "
+          "118.15)? Both Shifts, Z and M down with the game stopped at the frame's "
+          "top and 120 and 250 clocks into it: the engine has the key and the "
+          "flipper moves in THAT frame; in the engine's frame, behind it and "
+          "behind the sound: in the next. Red: the frame asking whether a key "
+          "moved at its top (118.6 as it was: every key at the top a frame late)",
+          (("vga", 32), ("cga", 24)))
     + _ff("rise", ("ffe16.py",), _FF_SHIPPED,
           "Is the blank a VGA frame waits for the one it takes, the wait begun "
           "at every 20 clocks of the last 1,000 before it (FLIPPER-SPEC 87.2)? "
