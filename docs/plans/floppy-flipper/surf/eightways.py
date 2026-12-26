@@ -884,7 +884,7 @@ def shoal(A, face, k):
 def school(A, face, k):
     """The table's own: nine of them, small enough to draw, in the lane beside the set. At (60, 40)."""
     A.at(60, 40)
-    for j, (x, y) in enumerate(((-15, -2), (-7, -11), (-6, 6), (1, -3), (4, 12), (8, -13), (11, 4), (16, -5), (-2, -20))):
+    for j, (x, y) in enumerate(((-15, -2), (-7, -11), (-6, 6), (1, -3), (4, 12), (8, -13), (11, 4), (16, -5))):
         fish(A, x * -face + 1.4 * sin(k * 3 + j * 2), y + 1.8 * cos(k * 3 + j * 1.3), 0.95, face, "silver", 0.5 + 0.45 * ((j + 2 * k) % 3 == 0), 6 * sin(j + k * 3))
 
 
@@ -1233,7 +1233,10 @@ LOOK = {"yellow": ("fin", 0.70, ("fin", 0.0), ("wall", 0.08)), "blue": ("blue", 
 COIL = [(4, -8.5), (7.6, -12.4), (10, -7), (10.8, 5), (12.8, 11.2), (15.0, 5), (16.2, -7), (19, -13.2), (24, -14.6), (26.6, -10.8), (23.6, -9)]
 
 
-def finart(A, look, x, line, ang, sc=1.0, grip=True, L=44.0, ph=0.0, foot=False, come=None, under=1, r0=6.8, net=False):
+SLIM = 1.0                                                                 # how wide a blade is, of what was first painted: the table's own are slimmer (fit.py)
+
+
+def finart(A, look, x, line, ang, sc=1.0, grip=True, L=44.0, ph=0.0, foot=False, come=None, under=1, r0=6.8, net=False, hand=None):
     """A paddle at (x, line), its blade toward `ang` (0 right, 90 down): foot pocket, ribs, a blade that spreads to a scalloped tip.
     grip: the arm that holds it ends round the pocket. come: that arm's own points, so that its last bit is painted again without a join."""
     keep = A.o
@@ -1242,6 +1245,9 @@ def finart(A, look, x, line, ang, sc=1.0, grip=True, L=44.0, ph=0.0, foot=False,
     A.phase = lambda X, Y: ph + X / WAVE
     if grip:                                                              # the arm's own tip, a turn and a half round the pocket: over, behind, over, and out
         ox, oy, _, a_, fl = A.o
+        if hand is not None:                                             # the hand stays as it is at rest, and only what it holds swings: that much less to change
+            hl = cos(math.radians(hand)) < 0
+            a_, fl = math.radians(hand - 180 if hl else hand), -1 if hl else 1
         out = lambda s, y: (ox + sc * (fl * s * cos(a_) - y * sin(a_)), (oy + sc * (fl * s * sin(a_) + y * cos(a_))) / E.ASPECT)     # noqa: E731
         g = -3 if look == "paddle" else 0
         tail = rail(come)[::-1]                                           # the arm as it is painted, its last bit again: so there is no join
@@ -1257,15 +1263,15 @@ def finart(A, look, x, line, ang, sc=1.0, grip=True, L=44.0, ph=0.0, foot=False,
     if look == "paddle":
         A.put(cap([(-15, 0), (24, 0)], 2.5), "paddle", 0.55, 1.2, lit=0.45, fall=3)
         A.put(cap([(-16, -3.6), (-16, 3.6)], 2.6), "paddle", 0.55, 1.2, lit=0.4, fall=3)
-        A.put(blob((17, -2), (24, -7.4), (34, -10.4), (44, -9), (49, -3.5), (49, 3.5), (44, 9), (34, 10.4), (24, 7.4), (17, 2)), "paddle", 0.62, 1.3, lit=0.34, fall=5, name="fin")
+        A.put(blob(*[(a, b * (0.35 + 0.65 * SLIM)) for a, b in ((17, -2), (24, -7.4), (34, -10.4), (44, -9), (49, -3.5), (49, 3.5), (44, 9), (34, 10.4), (24, 7.4), (17, 2))]), "paddle", 0.62, 1.3, lit=0.34, fall=5, name="fin")
         A.put(box(39, -14, 44, 14), "vest", 0.62, clip="fin", lit=0.2)
         A.put(cap([(20, 0), (37, 0)], 0.8), "paddle", 0.2, clip="fin")
         A.put(cap([(24, -5), (34, -7.6)], 0.8), "paddle", 1.0, clip="fin")
     else:
         rp, v, rib, pocket = LOOK[look]
-        half = lambda s: 7.4 + 7.8 * E.smooth(13, L - 6, s)                                                    # noqa: E731
+        half = lambda s: (7.4 + 7.8 * E.smooth(13, L - 6, s)) * (1 if s < 13 else SLIM + (1 - SLIM) * max(0, 1 - (s - 13) / 7))      # noqa: E731
         top = [(-4, -5.6), (4, -7.4), (13, -6.8)] + [(s, -float(half(s))) for s in (20, 27, 34, L - 2)]
-        end = [(L + 1.6, -10.6), (L - 1.4, -7.4), (L + 1.8, -3.6), (L - 0.6, 0), (L + 1.8, 3.6), (L - 1.4, 7.4), (L + 1.6, 10.6)]
+        end = [(a, b * SLIM) for a, b in ((L + 1.6, -10.6), (L - 1.4, -7.4), (L + 1.8, -3.6), (L - 0.6, 0), (L + 1.8, 3.6), (L - 1.4, 7.4), (L + 1.6, 10.6))]
         A.put(poly(curve(top, 4, False) + end + curve([(a, -b) for a, b in top[::-1]], 4, False)), rp, lambda X, Y: v - 0.012 * Y + 0.004 * (X - 24), 1.35, lit=0.30, fall=4, name="fin")
         if look == "redwhite":
             for s in (18, 29.5, 41):
@@ -1685,11 +1691,11 @@ def tern(A, n, k=1, sit=False, thief=False):
     else:
         t_ = (-6.0, 0.0, 4.6)[k]
         for s in (-1, 1):
-            w = blob((2 * s, -3), (8 * s, -5 + t_ * 0.6), (14 * s, -4 + t_), (21 * s, t_ * 1.5), (23.5 * s, 2.6 + t_ * 1.6), (19 * s, 3.4 + t_ * 1.35), (13 * s, 3.4 + t_ * 0.9), (6 * s, 4 + t_ * 0.25), (2 * s, 4))
+            w = blob((2 * s, -3), (8 * s, -5 + t_ * 0.6), (13 * s, -4 + t_), (17.6 * s, t_ * 1.4), (19.6 * s, 2.6 + t_ * 1.5), (16.4 * s, 3.4 + t_ * 1.3), (12 * s, 3.4 + t_ * 0.9), (6 * s, 4 + t_ * 0.25), (2 * s, 4))
             A.put(w, "plume", 1.0 if s < 0 else 0.84, 1.1, lit=0.14, fall=3, name="w")
             sag = lambda X: t_ * np.interp(np.abs(X), [2, 8, 14, 22], [0.0, 0.45, 0.95, 1.55])                     # noqa: E731
             A.put(w, "plume", 0.44, clip="w", mask=lambda X, Y: Y > sag(X) + 0.8)
-            A.put(w, "plume", 0.0, clip="w", mask=lambda X, Y: np.abs(X) > 18.6)
+            A.put(w, "plume", 0.0, clip="w", mask=lambda X, Y: np.abs(X) > 15.4)
         A.put(blob((-3.4, 5), (0, 4), (3.4, 5), (2.4, 10), (-2.4, 10)), "plume", 0.55, 0.9)
     if thief:
         A.put(poly([(-3.4, 11), (3.4, 11), (0, 21)]), "hair", 0.45, 1.0, lit=0.3, fall=2, name="cone")
@@ -2814,7 +2820,9 @@ def build(out):
     # ---------------------------------------------------------------- the paddles
     PH = {k: (ARMS[k][4] + armlen(k)) / WAVE for k in ARMS}
 
-    def frames(key, up, n=5):
+    def frames(key, up, n=5, slim=1.0):
+        global SLIM
+        SLIM = slim
         (x, l), L, a0, *_ = FINS[key]
         look = FINS[key][-1]
         out_ = []
@@ -2825,6 +2833,7 @@ def build(out):
             ys, xs = np.nonzero(A.ix)
             a, b, c, d = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
             out_.append((int(A.x0 + c), int(A.y0 + a), A.ix[a:b, c:d].astype(np.uint8)))
+        SLIM = 1.0
         return out_
     t.frames = {}
     for key, (piv, L, rest, up, alt, look) in FINS.items():
@@ -2833,6 +2842,16 @@ def build(out):
                 t.frames[key, q] = fr = frames(key, q)
                 for k, (x, l, px) in enumerate(fr):
                     t.sprites["fin-%s-%s" % (key, w_ + str(k) if k else "0")] = dict(x=x, y=l, px=px)
+    for key, (piv, L, rest, up, alt, look) in FINS.items():                   # ...and the TABLE's own, "tfin-": what a VGA has room for (fit.py)
+        global SLIM
+        for w_, q in (("", up), ("a", alt)):
+            for k in range(3) if q is not None else ():
+                (x, l), z = piv, 0.7
+                A = Art(max(0, x - 62), l - 54, min(320, x + 62), l + 54)
+                SLIM = 0.8
+                finart(A, look, x, l, rest + (q - rest) * k / 2, z, True, L / z, PH[key], come=ARMS[key][0], under=ARMS[key][3], r0=ARMS[key][2] / z, net=key in ("left", "right", "left4", "right4"), hand=rest)
+                SLIM = 1.0
+                A.sprite(t, "tfin-%s-%s" % (key, w_ + str(k) if k else "0"))
     t.flippers = [dict(dict(key=key, piv=piv, len=L, rest=rest, up=alt if up is None else up, r0=6, r1=6), **(dict(alt=alt) if alt is not None and up is not None else {})) for key, (piv, L, rest, up, alt, look) in FINS.items()]
     # ---------------------------------------------------------------- the cast
     for key, pts in TIPS.items():
@@ -2862,6 +2881,8 @@ def build(out):
         one("pel-" + q, lambda A: pelican(A, q), -10, 90, 130, 220)
     for k in range(6):
         one("pel-puff%d" % k, lambda A: pelican(A, "wind", k / 5), -10, 90, 130, 220)
+    for k in range(3):
+        one("pouch%d" % k, lambda A: pelican(A, "wind", k / 2), -10, 90, 130, 220)
     one("pelfin", lambda A: finart(A, "blue", 31, 198.5, 9, 0.80, False, L=43), 0, 170, 110, 230)                      # what he is standing on, and will not say
     for q in ("idle", "nod", "hit", "one", "cheer", "tug"):
         n = 1 if q == "one" else 2
@@ -2891,14 +2912,16 @@ def build(out):
         for k in (0, 1):
             one("diver-%s%d" % (c, k), lambda A: diver(A, k, f), 90, 330, 230, 430)
             one("diver-%s%d-one" % (c, k), lambda A: diver(A, k, f, 1), 90, 330, 230, 430)
-            one("frog-%s%d" % (c, k), lambda A: diver(A, k, f, sc=0.64), 90, 330, 230, 430)                       # ...and as the table has him: what it can draw
-            one("frog-%s%d-one" % (c, k), lambda A: diver(A, k, f, 1, sc=0.64), 90, 330, 230, 430)
+            one("frog-%s%d" % (c, k), lambda A: diver(A, k, f, sc=0.56), 90, 330, 230, 430)                       # ...and as the table has him: what it can draw
+            one("frog-%s%d-one" % (c, k), lambda A: diver(A, k, f, 1, sc=0.56), 90, 330, 230, 430)
     one("diver-hit", lambda A: diver(A, 0, -1, 2, True), 90, 330, 230, 430)
     one("diver-hit-one", lambda A: diver(A, 0, -1, 1, True), 90, 330, 230, 430)
-    one("frog-hit", lambda A: diver(A, 0, -1, 2, True, sc=0.64), 90, 330, 230, 430)
-    one("frog-hit-one", lambda A: diver(A, 0, -1, 1, True, sc=0.64), 90, 330, 230, 430)
+    one("frog-hit", lambda A: diver(A, 0, -1, 2, True, sc=0.56), 90, 330, 230, 430)
+    one("frog-hit-one", lambda A: diver(A, 0, -1, 1, True, sc=0.56), 90, 330, 230, 430)
     for k in range(3):
         one("curl%d" % k, lambda A: curl(A, k), 120, W - 30, 200, W + 14)
+    q = t.sprites["curl1"]
+    t.sprites["curl-l"] = dict(x=320 - q["x"] - q["px"].shape[1], y=q["y"], px=q["px"][:, ::-1].copy())
     for q in ("open", "in"):
         one("car-" + q, lambda A: hatch(A, q), 140, 60, 200, 120)
     for k in (0, 1):
