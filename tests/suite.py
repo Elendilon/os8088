@@ -28465,6 +28465,22 @@ SOAK += (
           "pole's turn (FLIPPER-SPEC 92.2). A travel to the left was once the "
           "top speed: a ball barely moving showed the blur",
           (("vga", 25), ("cga", 25), ("herc", 25)))
+    + _ff("cradle-still", ("ffstay.py",), ("build/escap360.img", "build/os8088-360.img"),
+          "A ball held in a cradle is drawn STILL (FLIPPER-SPEC 118.17). It "
+          "rests in a cycle of four steps across a unit's line, and an image "
+          "of other than four steps used to show the other half: the pole "
+          "turned and the ball changed frame where it lay (the owner's "
+          "twitch, 2026-12-26). ESCAPEMENT's right flipper, the phase moved "
+          "both ways - a step owed at half refresh, then every refresh - and "
+          "the drawn place, frame and pole the same in every image; let go, "
+          "the ball rolls and is drawn where it is. Red with the rule out "
+          "(--spoil), and when the phase never moved",
+          (("vga", 25), ("cga", 16)))
+    + _ff("k640-cradle-still", ("ffstay.py", "--table", "k640", "--turbo"), _FF_K640_SHIPPED,
+          "The same on 640K, where a cradled ball rocks over half a unit and "
+          "Turbo's five steps a frame move the phase by themselves: no step "
+          "is written",
+          (("vga", 24),))
     + _ff("camera", ("ffe2.py", "--camera"), _FF_TEST,
           "Is the view's line the dead-zone rule's on every one of 6,144 "
           "images (FLIPPER-SPEC 49)? tests/flipper/ffcam.py is the rule",

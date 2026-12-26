@@ -476,7 +476,9 @@ def played(card, images=360):
                     want = pull or back
                     got = m.read(g.eat("ffe_ptru") + pli, 1)[0]
                     held = play_ and w_("ffs_gate") and y > resty - PLREST and -64 < vy < 64
-                    line = (((y >> 8) & 0xFFFF) * yk) >> 16
+                    # (the line is of the place the ball is DRAWN from, [ffe_y]: a ball that has moved less
+                    # than a unit is drawn where it was - FLIPPER-SPEC 118.17)
+                    line = (((struct.unpack("<i", m.read(g.eat("ffe_y"), 4))[0] >> 8) & 0xFFFF) * yk) >> 16
                     dy = pldy[pull] if pull and held else 0
                     bcy = w_("ffe_bcy")
                     # (a long image looks at no prop: the pose asked for may be

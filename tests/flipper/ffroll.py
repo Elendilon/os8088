@@ -12,6 +12,10 @@ model's own words (the ball's place now and an image ago):
   direction  the blur frame's, the nearest of eight to the travel's
   turn       the pole is the last image's turned by travel / 8 about the axis across it
              (an exact rotation, here), and the frame shown is one of its nearest
+  stay       a ball within a unit, both ways, of the place it is drawn from is drawn
+             there still ([ffe_x], [ffe_y] as they were), at speed 0, its pole not turned;
+             any other is drawn from its own place, and the travel is all of it since the
+             pole last followed (FLIPPER-SPEC 118.17)
 A long image turns no pole and finds no direction (92.2): its speed and blur are held.
 Nothing is said unless slow travel each way, fast travel and rest were all met.
 """
@@ -55,7 +59,8 @@ def run(card, images):
         g = ffe1.Game(ui, card)
         g.start()
         m = g.m
-        a = {k: g.eat(k) for k in ("ffs_x", "ffs_y", "ffe_ox", "ffe_px", "ffe_spd", "ffe_blur", "ffe_bfr", "ffe_hide", "ffe_long")}
+        a = {k: g.eat(k) for k in ("ffs_x", "ffs_y", "ffe_ox", "ffe_px", "ffe_spd", "ffe_blur", "ffe_bfr", "ffe_hide", "ffe_long",
+                                   "ffe_x", "ffe_stay")}
         w = lambda k, n, f: struct.unpack(f, m.read(a[k], n))              # noqa: E731
         print("==== %s: the ball's animation against its travel" % card)
         met = {}
@@ -63,7 +68,8 @@ def run(card, images):
             g.setting(key, A["FFS_RATE2"], on)
             m.bp_exec(g.eat("..@ffe_t_end")); m.run(); assert m.wait_stop(60) == "breakpoint"
             pole, blur = np.array(w("ffe_px", 6, "<3h"), float), m.read(a["ffe_blur"], 1)[0]
-            seen = dict(rest=0, slow_left=0, slow_right=0, slow_up=0, slow_down=0, fast=0, blurred=0, long=0)
+            seen = dict(rest=0, slow_left=0, slow_right=0, slow_up=0, slow_down=0, fast=0, blurred=0, long=0, stayed=0, kept=0)
+            drawn = w("ffe_x", 8, "<2i")                   # the place the ball is drawn from, 24.8
             worst, total, turns, far = 0.0, 0.0, 0, 0.0
             for i in range(images):
                 k = i % 240
@@ -77,10 +83,25 @@ def run(card, images):
                 dx, dy = ((v + 32768) % 65536 - 32768 for v in (x - ox, y - oy))
                 hide, lng, spd, bfr = (m.read(a["ffe_hide"], 1)[0], m.read(a["ffe_long"], 1)[0], m.read(a["ffe_spd"], 1)[0], w("ffe_bfr", 2, "<H")[0])
                 was, pole = pole, np.array(w("ffe_px", 6, "<3h"), float)
+                # THE BALL STAYS (118.17): the model's place within a unit of the drawn one, both ways
+                place, was_at, drawn = struct.unpack("<2i", m.read(a["ffs_x"], 8)), drawn, w("ffe_x", 8, "<2i")
+                # (and a travel under two units since the pole last followed: one that came out of a
+                # wormhole where the view waited for it has moved)
+                stay = not hide and all(abs(p - d) <= 255 for p, d in zip(place, was_at)) and abs(dx) < 2 and abs(dy) < 2
+                off = []
+                if bool(m.read(a["ffe_stay"], 1)[0]) != stay:
+                    off.append("the ball %s, %.3f and %.3f units from where it was drawn" % (
+                        "did not stay" if stay else "stayed", *((p - d) / 256 for p, d in zip(place, was_at))))
+                elif drawn != (was_at if stay else drawn if hide else place):
+                    off.append("drawn from (%.3f, %.3f), not from (%.3f, %.3f)" % tuple(v / 256 for v in drawn + (was_at if stay else place)))
+                if stay:
+                    seen["stayed"] += 1; seen["kept"] += bool(dx or dy)
+                    dx = dy = 0                             # (its travel is still to come: [ffe_ox] stands)
+                    if (pole != was).any():
+                        off.append("the ball stayed and its pole turned")
                 hi, lo = max(abs(dx), abs(dy)), min(abs(dx), abs(dy))
                 want = 0 if hide else min(60, hi + (3 * lo >> 3))
                 blur = 1 if want >= ON else 0 if want < OFF else blur
-                off = []
                 if spd != want:
                     off.append("its speed is %d, its travel's %d" % (spd, want))
                 if (bfr >= B0) != bool(blur):

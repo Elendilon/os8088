@@ -14,6 +14,7 @@
     to(x, y, dt) {
       if (this.x === null) { this.x = x; this.y = y; return; }
       const dx = x - this.x, dy = y - this.y, d = Math.hypot(dx, dy);
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) { if (dt > 0) this.v *= 0.5; return; }       // IT STAYS (FLIPPER-SPEC 118.17): a ball lying in a cradle is drawn where it was, not turned
       this.x = x; this.y = y;
       if (d > 70) return;                          // it was moved, not rolled
       if (dt > 0) this.v += (d / dt - this.v) * 0.5;
@@ -23,6 +24,7 @@
       const u2 = u * c + p[2] * s, z = -u * s + p[2] * c, q = [u2 * a - w * b, u2 * b + w * a, z], n = Math.hypot(...q);
       this.p = q.map(v => v / n);
     }
+    where(x, y) { return this.x === null ? [x >> 8, y] : [Math.floor(this.x), Math.round(this.y * 256)]; }       // where it is drawn, of the model's place (8.8): whole units across, 8.8 down
     frame(t) {
       if (this.v >= 560) this.fast = true; else if (this.v < 455) this.fast = false;    // 16 and 13 pixels an image at 35 a second
       if (this.fast) {

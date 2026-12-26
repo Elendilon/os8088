@@ -332,7 +332,8 @@
       this.scene();
       if (S.state === ST_PLAY && !this.show) {
         const pull = this.pulled(), rides = pull && this.held() ? this.D.props.find(p => p.kind === "plunger").ball_dy[pull] : 0;      // it rides the plunger's cap down
-        this.drawBall(this.ball.frame(this.now), S.x >> 8, line(S.y) + rides, S.level === 0);
+        const [x, y8] = this.ball.where(S.x, S.y);    // (where it is drawn: FLIPPER-SPEC 118.17)
+        this.drawBall(this.ball.frame(this.now), x, line(y8) + rides, S.level === 0);
       }
       this.colours(this.lut, this.lamps());
       if (this.help) this.drawHelp();

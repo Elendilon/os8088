@@ -3088,13 +3088,15 @@ ffe_play:
 .nk:                            ; sampled here, 1.3k clocks - FLIPPER-SPEC 27)
     call [ffth + FFTH_WHERE]      ; -> [ffe_hide], SI = the place
 .pl:
-    ; THE DRAWN BALL DOES NOT FOLLOW A MOVE OF LESS THAN HALF A UNIT (FLIPPER-SPEC 118.17).
+    ; THE DRAWN BALL DOES NOT FOLLOW A MOVE OF LESS THAN A UNIT (FLIPPER-SPEC 118.17).
     ; [ffe_x], [ffe_y] are the place the ball is drawn from, and they stay while the place
-    ; is within half a unit of them both ways: the ball is drawn where it was, with the
-    ; frame it had, the pole not turned. A ball lying in a cradle rests in a cycle of four
-    ; steps, a hundredth of a unit ACROSS a unit's line. An image of other than four steps -
-    ; a step owed or paid, a late frame's two, every refresh's two - showed the other half
-    ; of it, the pole turned a unit and back, and the ball changed frame where it lay.
+    ; is within a unit of them both ways: the ball is drawn where it was, with the frame it
+    ; had, the pole not turned. A ball lying in a cradle does not lie still: it rests in a
+    ; cycle of four steps, a hundredth of a unit ACROSS a unit's line (ESCAPEMENT's right
+    ; flipper), or rocks over half a unit (640K's). An image of other than four steps - a
+    ; step owed or paid, a late frame's two, Turbo's five, every refresh's two - showed
+    ; another part of it, the pole turned a unit and (a long image turns none) not always
+    ; back, and the ball changed frame where it lay.
     ; The travel an image that stays does not show is not lost: [ffe_stay] keeps the next
     ; image's [ffe_ox], [ffe_oy] where they are (ffe_play's top), so the pole turns by all
     ; of it when the ball next moves.
@@ -3107,20 +3109,21 @@ ffe_play:
     mov bx, dx                  ; two units or more either way: it moved, and the place is
     inc bx                      ; not looked at (a ball in play: 30 clocks)
     cmp bx, 2
+..@ffe_t_stay:                  ; (tests/flipper/ffstay.py takes the rule out here)
     ja .mv
     mov bx, ax
     inc bx
     cmp bx, 2
     ja .mv
-    mov bx, [si + 4]            ; ...by half a unit of the place it is drawn from, or more?
+    mov bx, [si + 4]            ; ...by a unit from the place it is drawn from, or more?
     sub bx, [ffe_y]
-    add bx, 7Fh
-    cmp bx, 0FEh
+    add bx, 0FFh
+    cmp bx, 1FEh
     ja .mv
     mov bx, [si]
     sub bx, [ffe_x]
-    add bx, 7Fh
-    cmp bx, 0FEh
+    add bx, 0FFh
+    cmp bx, 1FEh
     ja .mv
     mov bx, [si + 5]            ; (the low words say nothing of 256 units: a ball that was
     sub bx, [ffe_y + 1]         ; hidden is drawn from where it will next appear)
