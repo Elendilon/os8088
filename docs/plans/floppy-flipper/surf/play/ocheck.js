@@ -9,7 +9,7 @@ let shown = 0;
 const MIN = +(process.argv[2] || 60), med = a => { a = [...a].sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0 }, pc = (a, b) => Math.round(100 * a / (b || 1));
 for (const miss of process.argv[3] ? [+process.argv[3]] : [0, 0.15, 0.3, 0.5]) {
   let steps = 0, games = 0, balls = [], lost = {}, ev = {}, sky = 0, surf = 0, sea = 0, quiet = 0, wait = 0, stuck = 0, out = 0, finT = {}, scores = [], hangs = 0, nfin = [], seed = 1, glen = [], loops = {};
-  while (steps < MIN * 60 * 140) { const g = new F.Game(B => eightways(B, process.env.SKY), seed), a = new F.Auto(g, seed++, miss); a.nopush = !!process.env.NOPUSH; if (process.env.AIM) { a.aim = aims(g); a.dunk = dunks(g) } let box = null, rep = {}; let born = 0, last = 0, lastFlip = 0, px = 0, py = 0, still = 0, was = 'wait';
+  while (steps < MIN * 60 * 140) { const g = new F.Game(B => eightways(B, process.env.SKY || undefined), seed), a = new F.Auto(g, seed++, miss); a.nopush = !!process.env.NOPUSH; if (process.env.AIM) { a.aim = aims(g); a.dunk = dunks(g) } let box = null, rep = {}; let born = 0, last = 0, lastFlip = 0, px = 0, py = 0, still = 0, was = 'wait';
     while (!g.over && g.t < 1800) { g.step(a.keys()); steps++; const b = g.b;
       if (b.st === 'free') { if (was === 'wait') { born = last = lastFlip = g.t } const w = g.wet(); w >= 1 ? sea++ : w > 0 ? surf++ : sky++; if (g.t - last > 1.5) quiet++; if (g.t - lastFlip > 3) wait++;
         if (Math.hypot(b.x - px, b.y - py) > 3) { px = b.x; py = b.y; still = g.t } else if (g.t - still > 6) { stuck++; console.log('  STUCK at', b.x.toFixed(0), (b.y / 1.2).toFixed(0), 'seed', seed - 1, 't', g.t.toFixed(1)); g.over = true }

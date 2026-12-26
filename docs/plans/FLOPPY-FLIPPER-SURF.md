@@ -844,3 +844,25 @@ but immortal (a ball 107 to 127 s), so the edges begin at 60 and 260, not 52 and
 
 (45 minutes of play each, so five to ten games: the medians move by half from run to run.)
 
+### 14.10 `round` is chosen, and what may move
+
+The owner took `round`: it gives the SUNDAY SET a moving target. The push stays as it is. `perch` and `pass` are still on the page.
+
+**Can it be drawn?** By what is measured of the finished tables, not by a run of this one. 640K's loose things go 16k to 32k clocks a move on the VGA (FLIPPER-SPEC 81) for a
+bug of 32 x 21, about 190 addresses; a frame at half refresh is 136k, and Event Horizon's parts come to 58k in the mean and near all of it in the worst 5%.
+
+| what may be anywhere | pixels | VGA addresses | against the bug | a move, by area |
+|---|---|---|---|---|
+| a gull | 48 x 23 | 299 | 1.6 | 25k to 50k |
+| the thief | 48 x 28 | 364 | 1.9 | 30k to 60k |
+| the shoal, redrawn | 50 x 35 | 490 | 2.6 | 40k to 80k |
+| **the diver** | 96 x 39 | 975 | 5.1 | **80k to 165k** |
+| **the big wave** | 132 x 55 | 1,870 | 9.8 | **more than a frame** |
+
+- **The gulls: yes, one an image, in turn**, as 640K's are, and none in an image that scrolls or moves a flipper. Each then steps 11.7 times a second. The page does this now (`turn()`), and
+  the ball meets them where they are drawn. A smaller gull is the first cut if it is late.
+- **The thief is one of the three**: it goes for the ice cream, puts its mask on, and finds its place again after. There is never a fourth.
+- **The shoal** is nine fish, not seventeen, and comes out of the rocks into the lane beside the set, one side or the other, where the diver never is.
+- **The diver and the big wave are not affordable as they are drawn.** Not solved. The diver wants to be smaller, or to move only his fins and go by in steps; the wave wants to be colours, as the water is.
+  This comes before the table is built, and so does a measurement of a gull's move on the emulated XT: every figure in the last column is a sum.
+
