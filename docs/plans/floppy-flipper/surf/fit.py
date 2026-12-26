@@ -70,12 +70,13 @@ CAST = {  # what stands in one place and changes its picture: kept in RAM as wha
     "Ocho looks about": ["face-calm", "face-left", "face-right", "face-up"], "...grins, or is not amused": ["face-calm", "face-grin", "face-sour"],
     "the pelican's pouch": ["pouch0", "pouch1", "pouch2"], "the boy": ["boy-idle-one", "boy-hit-one"], "the clam": ["clam-open", "clam-pearl"], "the moray": ["moray-out", "moray-in"]}
 LOOSE = {  # what may be anywhere: whole pictures, in RAM; the first of each is the size of its cell
-    "gulls": ["tern0-0", "tern0-2", "thief-0"], "diver": ["frog-%s%d" % (c, k) for c in "lr" for k in (0, 1)],
+    "gulls": ["tern0-0", "tern0-2", "thief-0"], "diver": ["frog-%s%d" % (c, k) for c in "lr" for k in (0, 1)] + ["frog-hit-l", "frog-hit-r"],
     "shoal": ["schooll0", "schoolr0"], "bottle": ["bottle0", "bottle2"], "crest": ["curl1", "curl-l"]}
 
 
-FACES = [("tern0-0", "tern1-0"), ("tern0-0", "tern2-0"), ("tern0-0", "thief-0")] + [("frog-%s%d" % (c, k), "frog-%s%d-one" % (c, k)) for c in "lr" for k in (0, 1)]
-# one bird: a face and a lamp, or a mask and an ice cream, laid over it; and the diver's foot when its fin is gone
+FACES = [("tern0-0", "tern1-0"), ("tern0-0", "tern2-0"), ("tern0-0", "thief-0")] + [("frog-%s%d" % (c, k), "frog-%s%d-one" % (c, k)) for c in "lr" for k in (0, 1)] + [("frog-%s0" % c, "frog-hit-" + c) for c in "lr"]
+# one bird: a face and a lamp, or a mask and an ice cream, laid over it; the diver's foot when its fin is gone, and the front half of him when he is struck
+PARTLY = {"thief-0", "frog-hit-l", "frog-hit-r"}                          # in the lists for their size: kept as those parts
 
 
 def part(a, b):
@@ -121,7 +122,7 @@ def main():
     print("  LEFT IN THE CARD: %d" % left)
     if left < 0:
         bad.append("the card is %d addresses short" % -left)
-    lb = sum(S[n]["w"] * S[n]["h"] + 2 * S[n]["h"] for v in LOOSE.values() for n in v if n != "thief-0") + sum(part(*q) for q in FACES)
+    lb = sum(S[n]["w"] * S[n]["h"] + 2 * S[n]["h"] for v in LOOSE.values() for n in v if n not in PARTLY) + sum(part(*q) for q in FACES)
     print("  their pictures, in RAM: %d bytes of the 17,000 the ball's segment has" % lb)
     if lb > 17000:
         bad.append("the loose pictures are %d bytes over" % (lb - 17000))
