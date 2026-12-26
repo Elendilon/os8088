@@ -70,6 +70,7 @@ def run(card, images):
             pole, blur = np.array(w("ffe_px", 6, "<3h"), float), m.read(a["ffe_blur"], 1)[0]
             seen = dict(rest=0, slow_left=0, slow_right=0, slow_up=0, slow_down=0, fast=0, blurred=0, long=0, stayed=0, kept=0)
             drawn = w("ffe_x", 8, "<2i")                   # the place the ball is drawn from, 24.8
+            hidden = m.read(a["ffe_hide"], 1)[0]            # ...and whether the last image drew it
             worst, total, turns, far = 0.0, 0.0, 0, 0.0
             for i in range(images):
                 k = i % 240
@@ -85,9 +86,10 @@ def run(card, images):
                 was, pole = pole, np.array(w("ffe_px", 6, "<3h"), float)
                 # THE BALL STAYS (118.17): the model's place within a unit of the drawn one, both ways
                 place, was_at, drawn = struct.unpack("<2i", m.read(a["ffs_x"], 8)), drawn, w("ffe_x", 8, "<2i")
-                # (and a travel under two units since the pole last followed: one that came out of a
-                # wormhole where the view waited for it has moved)
-                stay = not hide and all(abs(p - d) <= 255 for p, d in zip(place, was_at)) and abs(dx) < 2 and abs(dy) < 2
+                # (and a travel under two units since the pole last followed, and a ball the last image
+                # drew: one that comes out of a wormhole where the view waited for it has moved)
+                stay = not hide and not hidden and all(abs(p - d) <= 255 for p, d in zip(place, was_at)) and abs(dx) < 2 and abs(dy) < 2
+                hidden = hide
                 off = []
                 if bool(m.read(a["ffe_stay"], 1)[0]) != stay:
                     off.append("the ball %s, %.3f and %.3f units from where it was drawn" % (
