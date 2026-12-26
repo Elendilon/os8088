@@ -74,7 +74,8 @@ LOOSE = {  # what may be anywhere: whole pictures, in RAM; the first of each is 
     "shoal": ["schooll0", "schoolr0"], "bottle": ["bottle0", "bottle2"], "crest": ["curl1", "curl-l"]}
 
 
-FACES = [("tern0-0", "tern1-0"), ("tern0-0", "tern2-0"), ("tern0-0", "thief-0")]    # one bird: a face and a lamp, or a mask and an ice cream, laid over it
+FACES = [("tern0-0", "tern1-0"), ("tern0-0", "tern2-0"), ("tern0-0", "thief-0")] + [("frog-%s%d" % (c, k), "frog-%s%d-one" % (c, k)) for c in "lr" for k in (0, 1)]
+# one bird: a face and a lamp, or a mask and an ice cream, laid over it; and the diver's foot when its fin is gone
 
 
 def part(a, b):

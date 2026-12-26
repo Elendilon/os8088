@@ -32,7 +32,7 @@ As first painted the eight fins alone were 2.2 times all the VGA has over. **`su
 | the fins in the card, addresses | 8,648 | 13,168, with the next line |
 | loose things: cells and what is under them | 3,416 | |
 | **left in the card** | **1,104** | |
-| the loose things' pictures, RAM | 13,157 bytes | 17,000 |
+| the loose things' pictures, RAM | 13,879 bytes | 17,000 |
 | the cast that stands in one place, RAM | 17,034 bytes | 20,000 |
 
 What was done for it, and is on the page:
@@ -40,7 +40,7 @@ What was done for it, and is on the page:
 - **The fins**: blades 0.8 as wide, all of it 0.7 of the size it had, three places a way and not five, and **the hand stays still**: only what it holds swings. The physics is what it was.
 - **The top pair and the bottom pair take turns in one place** in the card: no view shows both. They are changed over as the view crosses the middle.
 - **Ocho has seven faces**, not eighteen: about him five ways, a grin, not amused. **His head no longer goes under water**: 119 x 112 was a third of a frame's memory at a stroke and lay across the diver.
-- **The pelican** is one bird with three sizes of pouch. The boy has two poses, the clam and the moray two each. The diver is 54 x 22 and is not seen to be hit.
+- **The pelican** is one bird with three sizes of pouch. The boy has two poses, the clam and the moray two each. The diver is 54 x 22 and is not seen to be hit; the foot his fin is gone from is a small box laid over him.
 - **The gulls** are one bird, three faces, and a mask with an ice cream.
 
 **It wants from the engine**: tables of poses by flipper (one count serves all now), five bands a pose and not three, and one new thing: **a box whose poses are in RAM**, written in a frame's slack. None exists on the VGA.
@@ -62,7 +62,7 @@ to say**: one 360KB disk of its own as the others have is what is assumed.
 After ESCAPEMENT's order, which took seven hours from its contract to the whole table. Its lessons: the engine does not wait for the model; the integer table is not the float one, and is
 played again; **a rule changed after the engine has it costs most**; the size on disk was found late; the late frames came only with words and sound on.
 
-- [ ] **0. Fit and freeze.** `fit.py` green (done); the owner has played the cut picture and agreed the rules; a gull's move timed.
+- [ ] **0. Fit and freeze.** `fit.py` green (done); the owner has played the cut picture (2026-12-26: the thinner fins are fine); a gull's move timed.
 - [ ] **1a. The model.** `surf/model/`: `olayout.py` (the one place for positions, and it writes the painter's `layout.json`), `otable.py` (the map, the regions), `osim.py`, THE specification, whole numbers only, on
   `sim/ffsim.py`; `osim.js`, the same; a trace that holds one to the other and refuses unless every event is met; `ochecks.py`, the scripted players beside the page's. Done when nothing sticks, loops or
   gets out at the three rates, and the players' figures are near the page's.
