@@ -754,15 +754,59 @@ the arms' paths are drawn by hand to today's pivots and want looking at if a pad
 - **Whether it is fun**, which only playing says. First things to ask of it: does a ball falling through the gap
   and floating back up feel right; is the turn of the current seen in time; is the dunk used.
 - The current shows as foam moving on the surface, arrows on the lower display and a word on the upper one. The waves could show it too.
-- **Which song** (14.6).
 - Nudge and tilt are not in it.
 - The final mode is a score and a light. The picture of him standing on the wave is painted and not used in play.
 
-### 14.6 The music: five to choose from
+### 14.6 The music: chosen
 
-[SURF-MUSIC.md](floppy-flipper/surf/music/SURF-MUSIC.md). *Eight Feet* (a sunny stomp), *Third Wave* (surf at full tilt), *Slack Tide*
-(lap steel and ukulele), *Other People's Feet* (the heist) and *Sunday Set* (steel pan). All original, in the game's
-own format, and in the table's page to be heard while playing, on an AdLib or a PC speaker.
+[SURF-MUSIC.md](floppy-flipper/surf/music/SURF-MUSIC.md). The owner chose from five (2026-12-25): *Eight Feet* for the table, *Third Wave* for
+HANG EIGHT, *Sunday Set* for another mode (14.7). Six stings lie over them: a fin won, each mode's start, a mode's end, a ball lost, the game over.
 
 **The music dives with the ball.** Each song has a dress for above the water, the band, and one for under it: the same tune,
-slow and soft, with bubbles for drums. The change falls within half a bar, and the engine can do it already.
+slow and soft, with bubbles for drums. The change falls within about a second, and the engine can do it already.
+
+### 14.7 The push, and the SUNDAY SET
+
+**The push.** The owner, playing: a floating ball "just falls to one side, and dies". So it did: the fins at the surface reach
+from x 80 to 240, and past a fin's shoulder no key did anything. Now a fin's key, when the ball floats where that fin is not, kicks water at it: it
+goes AWAY from that side, left key to the right. The first push from the very edge brings it back over the fin against the
+current. Each is weaker than the last (125, 105, 85, 65, 45) until a fin or a fall takes the ball off the surface. The goal line says which key when the ball is out there.
+
+| scripted, an hour each, aiming, missing 30% | without | with |
+|---|---|---|
+| a ball, median | 16 s | 47 to 52 s |
+| lost to the urchins or the crab, a game | 2.6 | 2.6 |
+
+(Three balls a game either way, so it is the length of a ball that moves.) A script that misses little now plays seven minutes and more: if that is so of people too, weaken the later pushes first.
+
+**The SUNDAY SET.** A light on each gull. All three lit, and the waves come one after another for thirty seconds, every other one big,
+and a ride pays double. After the first the gulls want lighting twice. HANG EIGHT ends it. A mode's clock stands while no ball is in play, and in HANG EIGHT a lost ball comes back.
+
+### 14.8 All eight fins have work
+
+The owner, playing: nearly every shot was from the two main fins, the top pair could not be reached, most balls drowned held under the
+television, and the push pointed the wrong way. Measured before anything moved: the main fins 8 hits a minute, the top pair 0.4, the bottom 0.1 to
+0.9; a ball at rest under the set took up to 4.0 s to slide out, half its air; and in 25 minutes no ball got into the pit.
+
+- **The push goes the way the key points**, and only when that key's own fin cannot reach the ball. So the far fin moves and the near one stays down. Replaces 14.7's direction. Three to a float (120, 85, 50).
+- **One way.** A fin that swings one way only lets a ball by from its back. All six but the main pair: they no longer block the way to themselves.
+- **The bottom pair is a pair, upside down**, across the two lanes beside the set at line 494. The ball floats up to them and they fire down across
+  the reef. By when the key goes: the clam or the moray, the wreck, then the pit.
+- **What sleeps in the pit** fills its mouth now. Two knocks and it blows: the ball goes up a column of water to a top fin.
+- **The top pair** is out at the sides, and is fed: by the spout, and by the pelican and the boy, who put the ball upstairs when their fin and the one over them are won
+  (each rests 15 s after). Off a top fin the blimp pays 5,000 and the gondola a growing jackpot.
+- **The set** lost its keel. Its loudspeaker is underneath and throws the ball out to its nearer side. The six lamps are between the knobs.
+- **Breath** counts only below line 352, so a ball under the yellow fins costs none.
+- **The hole in the wreck** was only painted. With the duck fin won, a ball that lands by it drops in and comes out with gold.
+- The edges hold the ball 0.8 s, not 1.1: more is saved now, and something has to be lost.
+
+| scripted, aiming | missing 15% | missing 30% |
+|---|---|---|
+| hits a minute of having it: main pair | 3.2, 4.5 | 3.4, 3.5 |
+| second pair | 3.3, 3.7 | 2.4, 2.3 |
+| top pair | 5.3, 2.7 | 3.2, 2.7 |
+| bottom pair | 2.7, 4.6 | 1.6, 3.2 |
+| a ball, median | 76 s | 42 s |
+| under the set, longest | 1.3 s | 0.8 s |
+
+(A script that dunks often; one that never dunks hardly meets the bottom pair.) The page has a button for each pair, to try it at once.

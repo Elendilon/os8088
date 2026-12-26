@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EIGHT WAYS' music: five songs to choose from, over tools/ffmusic.py (IMPORTED, never edited).
+"""EIGHT WAYS' music: the songs and the stings, over tools/ffmusic.py (IMPORTED, never edited).
 
 A SONG HAS TWO DRESSES that share every beat: `air`, the band, as its .bmu has it, and `sea`, the same bars as they are heard
 under water. The sea dress is not written: under() makes it from the air's, so it cannot be another tune. A pattern of
@@ -27,6 +27,8 @@ import ffmusic as M  # noqa: E402
 
 BANK = os.path.join(HERE, "bank.bmb")
 SONGS = ["eightfeet", "thirdwave", "slacktide", "otherfeet", "sundayset"]
+CHOSEN = ["eightfeet", "thirdwave", "sundayset"]                         # the owner's choice: the table, HANG EIGHT, the SUNDAY SET. The others stay as sources
+STINGS = ["s_fin", "s_hang", "s_sun", "s_calm", "s_lost", "s_over"]    # once, over the tune; one dress
 LEAD, BASS, CHORD, DRUM = range(4)
 
 
@@ -55,6 +57,9 @@ def load(name, bank):
         raise M.ScoreError("%s: %s" % (name, e))
     finally:
         os.unlink(f.name)
+    if name in STINGS:
+        s.orders = [s.order]
+        return s
     s.sea = sea[0]
     s.voice = {k: v for k, v in s.voice.items()}
     air, out = list(s.order), []
@@ -181,6 +186,8 @@ def halve(s):
 
 
 def pack(s, bank):
+    if len(s.orders) == 1:
+        return bytes(M.build_song(s, bank))
     v = halve(s)
     v.order = v.orders[0] + v.orders[1]
     if len(v.order) > 510:
@@ -196,7 +203,7 @@ def pack(s, bank):
 def dressed(s, f):
     """one dress, whole bars, as a stock ffmusic song: for the check"""
     v = copy.copy(s)
-    v.id, v.order = "%s/%s" % (s.id, ("air", "sea")[f]), s.orders[f]
+    v.id, v.order = "%s/%s" % (s.id, ("air", "sea")[f]), s.orders[f % len(s.orders)]
     if f:
         v.scale = s.scale
     return v
@@ -206,25 +213,27 @@ def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "check"
     bank = M.parse_bank(BANK)
     snd = M.build_snd(bank)
-    only = [a for a in sys.argv[2:] if a in SONGS]
-    songs = [load(n, bank) for n in (only or SONGS)]
+    only = [a for a in sys.argv[2:] if a in SONGS + STINGS]
+    songs = [load(n, bank) for n in (only or SONGS + STINGS)]
     if cmd == "check":
         finds = []
         for s in songs:
-            for f in (0, 1):
+            for f in range(len(s.orders)):
                 v = dressed(s, f)
-                finds += M.check_song(v, M.build_song(v, bank), snd, bank, [35], verbose="-v" in sys.argv)
-            print("%-10s %5d bytes packed, both dresses; a pass %.1f s" % (s.id, len(pack(s, bank)), M.row_ticks(s.groove, s.rows)[-1] * (len(s.order) - s.loop) / M.TICK_HZ))
+                warm = M.build_song(dressed(load("eightfeet", bank), 0), bank) if s.id in STINGS else None      # a sting is cut into a tune that is playing
+                finds += M.check_song(v, M.build_song(v, bank), snd, bank, [35], verbose="-v" in sys.argv, warm=warm)
+            print("%-10s %5d bytes packed; a pass %.1f s" % (s.id, len(pack(s, bank)), M.row_ticks(s.groove, s.rows)[-1] * (len(s.order) - s.loop) / M.TICK_HZ))
         print("%d finding(s)" % len(finds))
         for x in finds:
             print("  " + x)
     elif cmd == "emit":
+        songs = [s for s in songs if s.id in CHOSEN + STINGS]
         b = lambda x: base64.b64encode(x).decode()                                   # noqa: E731
         json.dump(dict(snd=b(snd), songs={s.id: b(pack(s, bank)) for s in songs}, names={s.id: s.name for s in songs}), open(os.path.join(HERE, "songs.json"), "w"))
         print("songs.json: the bank %d bytes, songs %s" % (len(snd), ", ".join("%s %d" % (s.id, len(pack(s, bank))) for s in songs)))
     elif cmd == "wav":
         for s in songs:
-            for f in (0, 1):
+            for f in range(len(s.orders)):
                 v = dressed(s, f)
                 p = M.build_song(v, bank)
                 for arm in ("fm", "spk"):
