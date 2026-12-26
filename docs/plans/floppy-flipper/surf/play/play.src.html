@@ -133,7 +133,7 @@ if(fxs.cone){const c=fxs.cone;c.y+=c.v*.016;c.v+=5;['..PPP..','.PPPPP.','.PPPPP.
 put(taken('left4')||recent('shut',1.3)&&g.show?'clam-pearl':'clam-open');
 put(taken('right4')||recent('moray',.5)?'moray-in':'moray-out');
 if(!taken('right3'))put('wreckfin');
-const m=g.T.movers[0];if(m.x!=null){const T=Math.floor(wake*35/2)*2/35;put('frog-'+(m.dir>0?'r':'l')+(Math.floor(T/.23)&1)+(taken('left3')?'-one':''),m.x-160,m.y/A-384)}
+const m=g.T.movers[0];if(m.x!=null){const T=Math.floor(wake*35/2)*2/35;put('frog-'+(recent('diver',.5)?'hit-'+(m.dir>0?'r':'l'):(m.dir>0?'r':'l')+(Math.floor(T/.23)&1))+(taken('left3')?'-one':''),m.x-160,m.y/A-384)}
 if(g.shoal){const S=g.shoal,q=D.sprites['school'+(S.in<0?'l':'r')+'0'],X0=Math.round(q.x+S.x-60),Y0=Math.round(q.y+S.y-33);for(let j=0;j<q.h;j++)for(let i=0;i<q.w;i++){const c=q.px[j*q.w+i],X=X0+i;if(c&&X>23&&X<301)D.buf[(Y0+j)*320+X]=c}}else if(recent('shoalgone',.7)){const a=wake-flash.shoalgone;for(let i=0;i<16;i++){const q=i*2.4,X=Math.round(fxs.x+Math.cos(q)*(14+a*90)),Y=Math.round(fxs.y+Math.sin(q)*(8+a*50));if(X>2&&X<316&&Y>312)for(let k=0;k<4;k++)D.buf[Y*320+X+k]=k<3?D.foam:D.spray}}
 if(g.bottle)put('bottle'+fl(2,.5)*2,g.bottle.x-160,Math.sin(wake*2.6)*1.6);
 // foam on the surface, going the way the current goes

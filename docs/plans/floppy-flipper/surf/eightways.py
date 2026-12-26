@@ -1931,12 +1931,15 @@ def diver(A, k=0, face_=-1, fins=2, hit=False, at=DIV, rot=0.0, sc=1.0):
     A.put(blob((-33, -12), (-23, -13), (-15, -11), (-15, -2), (-22, -0.6), (-33, -1.4)), "vest", 0.62, 1.2, lit=0.35, fall=2)      # the mask
     A.put(blob((-31.2, -10.2), (-23, -11), (-17, -9.4), (-17, -3.4), (-23, -2.4), (-31.2, -3)), "eyew", 1.0)
     for ex in (-28.0, -21.0):
-        A.put(ell(ex - (0 if hit else 0.8), -6.4, 0.9 if hit else 1.5, 0.9 if hit else 2.1), "ink", 0)
+        if hit and sc < 0.7:                                                 # small as he is, startled is two specks in a white mask
+            A.dot(ex + (-1.0 if ex < -25 else 1.6), -6.2, "ink", 0)
+        else:
+            A.put(ell(ex - (0 if hit else 0.8), -6.4, 0.9 if hit else 1.5, 0.9 if hit else 2.1), "ink", 0)
     A.put(ell(-27, 2.4, 3.4, 2.6), "wall", 0.4, 1.0, lit=0.4)                                                        # the regulator, and its hose
     A.put(strand([(-24, 3.6), (-15, 5), (-10, -3), (-10, -11)], 1.2, 1.2), "wall", 0.06, 0.4)
     if hit:
         for bx_, by_, br in ((-30, -20, 3.4), (-23, -26, 2.4), (-36, -26, 2.0), (-28, -33, 1.6)):
-            A.put(ell(bx_, by_, br) - ell(bx_, by_, br - 1.1), "deep", 1.0)
+            A.put(ell(bx_, by_, br) - ell(bx_, by_, br - (1.1 if sc > 0.7 else 2.4)), "deep", 1.0)
     A.at(0, 0)
 
 
@@ -2944,8 +2947,9 @@ def build(out):
             one("frog-%s%d-one" % (c, k), lambda A: diver(A, k, f, 1, sc=0.56), 90, 330, 230, 430)
     one("diver-hit", lambda A: diver(A, 0, -1, 2, True), 90, 330, 230, 430)
     one("diver-hit-one", lambda A: diver(A, 0, -1, 1, True), 90, 330, 230, 430)
-    one("frog-hit", lambda A: diver(A, 0, -1, 2, True, sc=0.56), 90, 330, 230, 430)
-    one("frog-hit-one", lambda A: diver(A, 0, -1, 1, True, sc=0.56), 90, 330, 230, 430)
+    for f, c in ((-1, "l"), (1, "r")):                                       # ...and struck, either way about, no bigger than he is: his arms go out
+        for nf, w in ((2, ""), (1, "-one")):
+            one("frog-hit-%s%s" % (c, w), lambda A: diver(A, 0, f, nf, True, sc=0.56), 90, 330, 230, 430)
     for k in range(3):
         one("curl%d" % k, lambda A: curl(A, k), 120, W - 30, 200, W + 14)
     q = t.sprites["curl1"]
