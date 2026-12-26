@@ -1,0 +1,85 @@
+# EIGHT WAYS in the engine
+
+**Status: begun 2026-12-26.** The table is designed and plays in a page: [FLOPPY-FLIPPER-SURF.md](FLOPPY-FLIPPER-SURF.md), section 14. This is the plan for making it a table of
+Floppy Flipper: the fit first, then the waves. The engine is [FLIPPER-SPEC](../FLIPPER-SPEC.md). Three readings of the engine are behind it (physics and code; picture, memory and time; how
+ESCAPEMENT was made). **Nothing of this table has run in the engine or been timed.** A figure below is read from the spec, worked out by a tool, or said to be a sum.
+
+## 1. What this table asks that no other has
+
+| | the engine now | what it takes |
+|---|---|---|
+| eight flippers | four: `FFE_NFLMAX`, `FFJ_MAXFL`, `ffs_*` arrays of four, `FFO FLIP` 4 records first, `SWING0..3`, `ffp_ftab` | about a day. Places every table shares move, so `FF_IFACE` 2 becomes 3 and all tables are built again. `FFO_CAP` 640 must go to 744: 640K's 552 bytes and four records more are 656 |
+| a flipper that swings both ways | a place 0 to SWING with one rest at 0 | the table's own stroke, one flipper whose rest is part way: about 150 bytes. A strike with a negative speed raises no FLIP event now |
+| one let by from its back | not there | a byte a flipper, about 40 bytes and 35 clocks a test |
+| one that is not there until won | - | its key 0 and a band no ball is in: nothing |
+| water | gravity, and forces by place (640K's wind) | in the table's own step, by the ball's line. **The current is 0.8, and the bob's damping under 1, in the engine's whole 1/256ths a step: they need a remainder a direction**, or they round to nothing |
+| gulls and a diver to hit | 640K's bug, ESCAPEMENT's pendulum | a test by line, then across. A gull's place is a rule on the model's clock, or the model is not one |
+| Space | read already; 640K's Turbo | nothing |
+| nudge and tilt | each table's own | this table has none; its Options line and help must not offer it |
+| 60 events, 30 regions, ten states, seven carried paths | 255, 255, a word, legs made on the host | they fit. A path's first leg starts where the ball is |
+
+**The hit is no dearer with eight**: their bands of lines are apart, so no step asks more than two.
+
+**The tightest numbers.** The TEST engine has 752 bytes left of what a part may be. A table has 35,328 bytes for its code, its zeros and a card's head; the flippers' normals of
+these swings would be 12.7KB of it at 8 bytes a place, and ESCAPEMENT's are 5.2. Left and right mirror each other: one set for both is about 6.4KB, and then it fits, not by much.
+
+## 2. The picture: cut until it fits
+
+As first painted the eight fins alone were 2.2 times all the VGA has over. **`surf/fit.py` prices the picture and says so** when a pose is painted; it holds:
+
+| | is | room |
+|---|---|---|
+| the fins in the card, addresses | 8,648 | 13,168, with the next line |
+| loose things and his face under the board: cells and what is under them | 3,713 | |
+| **left in the card** | **807** | |
+| the loose things' pictures, RAM | 13,879 bytes | 17,000 |
+| the cast that stands in one place, RAM | 19,782 bytes | 20,000 |
+
+What was done for it, and is on the page:
+
+- **The fins**: blades 0.8 as wide, all of it 0.7 of the size it had, three places a way and not five, and **the hand stays still**: only what it holds swings. The physics is what it was.
+- **The top pair and the bottom pair take turns in one place** in the card: no view shows both. They are changed over as the view crosses the middle.
+- **Ocho has six faces**, not eighteen: about him four ways, a grin, not amused. They are in RAM: from one look to another 200 to 370 addresses change, 14k to 25k clocks by the sum of a blit's 68 an address, inside what an image has over.
+- **His head goes under water small, and by steps** (the owner's idea). 119 x 112 at a stroke was a third of a frame's memory and lay across the diver. Now his face goes from the head above, which is the plate as it is painted,
+  and one of 36 x 34 is let down between the fins, where no other picture ever comes: 9, 18, 27 and 34 lines, a step every other image, some 6k to 21k clocks each. It comes down over itself, so only going up has
+  anything to put back: 306 addresses kept in the card. Two pictures, which differ by where he looks. In all 3.7KB.
+  **Coming up, his own face is back before the view is there** (the owner): he starts when the ball will be at the surface within half a second or the view turns up, and is up at once if his head above is about to be seen. In 126 s of
+  scripted play and 19 looks, no picture of a view going up had him without eyes. In the engine that face is written while its lines are out of the view.
+- **The gulls** are one bird, three faces, and a mask with an ice cream.
+
+**What the 20,000 and the 17,000 are.** The 17,000 is what a sum leaves of one claim's 64KB after the ball, its lists and the cover. **The 20,000 is ours**, a figure to plan by: a 640KB machine had 80.5KB free in play with Event
+Horizon on a VGA (92.9), and the help pages want 64 of it when H is pressed, which leaves about 15. The window's part, 27.5KB, stays in memory for the way back and can be given up; with that it is about 40. This table's own
+use is not known until a launch of it is measured (wave 2), and the figure is set again then.
+
+**It wants from the engine**: tables of poses by flipper (one count serves all now), five bands a pose and not three, and one new thing: **a box whose poses are in RAM**, written in a frame's slack. None exists on the VGA.
+
+**The small cards have no art and no design yet**, and theirs is the harder fit: boxes are kept whole there. A Hercules has about 85KB for poses, and a sum over these cuts comes to about 89.
+
+## 3. Time
+
+Of a VGA frame of 136k clocks at half refresh, 640K leaves 60k in the mean and 8k in the dearest twentieth. A gull's move is 32k by the same sum that gives 640K's bug 24k, which was measured at 22k. So
+one loose thing moves an image, in turn, and none in an image that flips or scrolls. **This is the first thing to measure, on the emulated XT, before the engine is changed for it.**
+
+## 4. The disk
+
+A 720KB disk with the game's three tables has 52 clusters over: a fourth table is not on it. The others have a 360KB disk each, game and table, and this one must come in at about 275KB for that. **The owner's
+to say**: one 360KB disk of its own as the others have is what is assumed.
+
+## 5. The waves
+
+After ESCAPEMENT's order, which took seven hours from its contract to the whole table. Its lessons: the engine does not wait for the model; the integer table is not the float one, and is
+played again; **a rule changed after the engine has it costs most**; the size on disk was found late; the late frames came only with words and sound on.
+
+- [ ] **0. Fit and freeze.** `fit.py` green (done); the owner has played the cut picture (2026-12-26: the thinner fins are fine); a gull's move timed.
+- [ ] **1a. The model.** `surf/model/`: `olayout.py` (the one place for positions, and it writes the painter's `layout.json`), `otable.py` (the map, the regions), `osim.py`, THE specification, whole numbers only, on
+  `sim/ffsim.py`; `osim.js`, the same; a trace that holds one to the other and refuses unless every event is met; `ochecks.py`, the scripted players beside the page's. Done when nothing sticks, loops or
+  gets out at the three rates, and the players' figures are near the page's.
+- [ ] **1b. The engine**: eight flippers, a flipper with its rest part way, one let by from behind. Done when the other three tables' trace and picture rows pass.
+- [ ] **1c. A table file** with a step that stands in: `tools/ffsurf.py`, the plate, the split palette. Done when the picture check is green over the gap.
+- [ ] **1d. The small cards**: the picture made again for each from the layout's numbers, never made less from the colour one.
+- [ ] **1e. A ball**, the owner's choice; **1f. the pages of words and the effects**: the clips and songs are made.
+- [ ] **2. The step and the rules** in the engine, every value of every step the model's, on three cards. The memory a launch takes is measured.
+- [ ] **3a. What moves**: poses in RAM, loose things, lamps, the camera's lift. **3b.** the displays, sound, attract, help. **3c.** the web page's table.
+- [ ] **4. Together, and timed** with everything on, and a flip with the ball on it.
+- [ ] **5. The owner plays it** in the engine, and it is mended.
+- [ ] **6. Registered**: the rows, the disk, the manual, the release's papers.

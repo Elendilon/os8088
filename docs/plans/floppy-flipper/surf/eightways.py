@@ -602,7 +602,7 @@ def ledge(P):
 
 # ============================================================================ the blimp: the lid of the table ==
 MIX.update({"doped": [("wall", 0), ("wall", 1), ("cloud", 0), ("cloud", 1), ("wall", 3), ("cloud", 2), ("wall", 4)], "wline": [("wall", 2)], "timber": [("rock", 0), ("rock", 1), ("orange", 0), ("rock", 2), ("rock", 3), ("rock", 4)], "brassy": [("fin", 0), ("hair", 1), ("hair", 2), ("hair", 3)]})
-BLIMP = LAY["hulls"][0]
+BLIMP = dict(x=168, y=36, rx=106, ry=35)                                  # a picture: nothing meets her but the gondola
 
 
 def blimp(P):
@@ -879,6 +879,13 @@ def shoal(A, face, k):
         a, r = j * 2.4, 5.6 * math.sqrt(j)
         x, y = r * cos(a) * 1.75 + 2 * sin(k * 2 + j), r * sin(a) * 0.95 + 1.6 * cos(k * 2 + j * 1.3)
         fish(A, x, y, 0.92, face, "silver", 0.45 + 0.5 * ((j + 2 * k) % 4 == 0) + 0.12 * (j % 2), 7 * sin(j + k * 2))
+
+
+def school(A, face, k):
+    """The table's own: nine of them, small enough to draw, in the lane beside the set. At (60, 40)."""
+    A.at(60, 40)
+    for j, (x, y) in enumerate(((-15, -2), (-7, -11), (-6, 6), (1, -3), (4, 12), (8, -13), (11, 4), (16, -5))):
+        fish(A, x * -face + 1.4 * sin(k * 3 + j * 2), y + 1.8 * cos(k * 3 + j * 1.3), 0.95, face, "silver", 0.5 + 0.45 * ((j + 2 * k) % 3 == 0), 6 * sin(j + k * 3))
 
 
 def bubble(A, r):
@@ -1198,6 +1205,7 @@ FACES = dict(calm=dict(gaze=(-1, 2), lid=0.42, slant=0.05), bob=dict(gaze=(1, 6)
              downleft=dict(gaze=(-5, 6), lid=0.36, slant=0.08, mouth="smile"), downright=dict(gaze=(5, 6), lid=0.36, slant=0.08, mouth="smile"),
              innocent=dict(gaze=(-7, -5), lid=0.20, slant=-0.16, mouth="whistle"), sly=dict(gaze=(6.5, -3), lid=0.46, slant=0.26, mouth="smile"),
              blush=dict(gaze=(-2, 4), lid=0.40, slant=-0.22, mouth="smile", low=0.12, blush=1), fright=dict(gaze=(0, -2), lid=-0.05, slant=-0.10, mouth="o", small=0.62),
+             sour=dict(gaze=(0, -6), lid=0.50, slant=0.02, mouth="grit"), sourer=dict(gaze=(-6, 2), lid=0.52, slant=0.12, mouth="grit"),
              grin=dict(gaze=(3, 1), lid=0.10, slant=-0.05, mouth="grin"), dunk=dict(gaze=(0, 7.5), lid=0.26, slant=0.16, mouth="glee"), grit=dict(gaze=(5, 3), lid=0.30, slant=0.30, mouth="grit", low=0.10))
 HY = 262                                                                  # the line between his eyes, on the board
 
@@ -1225,7 +1233,10 @@ LOOK = {"yellow": ("fin", 0.70, ("fin", 0.0), ("wall", 0.08)), "blue": ("blue", 
 COIL = [(4, -8.5), (7.6, -12.4), (10, -7), (10.8, 5), (12.8, 11.2), (15.0, 5), (16.2, -7), (19, -13.2), (24, -14.6), (26.6, -10.8), (23.6, -9)]
 
 
-def finart(A, look, x, line, ang, sc=1.0, grip=True, L=44.0, ph=0.0, foot=False, come=None, under=1, r0=6.8, net=False):
+SLIM = 1.0                                                                 # how wide a blade is, of what was first painted: the table's own are slimmer (fit.py)
+
+
+def finart(A, look, x, line, ang, sc=1.0, grip=True, L=44.0, ph=0.0, foot=False, come=None, under=1, r0=6.8, net=False, hand=None):
     """A paddle at (x, line), its blade toward `ang` (0 right, 90 down): foot pocket, ribs, a blade that spreads to a scalloped tip.
     grip: the arm that holds it ends round the pocket. come: that arm's own points, so that its last bit is painted again without a join."""
     keep = A.o
@@ -1234,6 +1245,9 @@ def finart(A, look, x, line, ang, sc=1.0, grip=True, L=44.0, ph=0.0, foot=False,
     A.phase = lambda X, Y: ph + X / WAVE
     if grip:                                                              # the arm's own tip, a turn and a half round the pocket: over, behind, over, and out
         ox, oy, _, a_, fl = A.o
+        if hand is not None:                                             # the hand stays as it is at rest, and only what it holds swings: that much less to change
+            hl = cos(math.radians(hand)) < 0
+            a_, fl = math.radians(hand - 180 if hl else hand), -1 if hl else 1
         out = lambda s, y: (ox + sc * (fl * s * cos(a_) - y * sin(a_)), (oy + sc * (fl * s * sin(a_) + y * cos(a_))) / E.ASPECT)     # noqa: E731
         g = -3 if look == "paddle" else 0
         tail = rail(come)[::-1]                                           # the arm as it is painted, its last bit again: so there is no join
@@ -1249,15 +1263,15 @@ def finart(A, look, x, line, ang, sc=1.0, grip=True, L=44.0, ph=0.0, foot=False,
     if look == "paddle":
         A.put(cap([(-15, 0), (24, 0)], 2.5), "paddle", 0.55, 1.2, lit=0.45, fall=3)
         A.put(cap([(-16, -3.6), (-16, 3.6)], 2.6), "paddle", 0.55, 1.2, lit=0.4, fall=3)
-        A.put(blob((17, -2), (24, -7.4), (34, -10.4), (44, -9), (49, -3.5), (49, 3.5), (44, 9), (34, 10.4), (24, 7.4), (17, 2)), "paddle", 0.62, 1.3, lit=0.34, fall=5, name="fin")
+        A.put(blob(*[(a, b * (0.35 + 0.65 * SLIM)) for a, b in ((17, -2), (24, -7.4), (34, -10.4), (44, -9), (49, -3.5), (49, 3.5), (44, 9), (34, 10.4), (24, 7.4), (17, 2))]), "paddle", 0.62, 1.3, lit=0.34, fall=5, name="fin")
         A.put(box(39, -14, 44, 14), "vest", 0.62, clip="fin", lit=0.2)
         A.put(cap([(20, 0), (37, 0)], 0.8), "paddle", 0.2, clip="fin")
         A.put(cap([(24, -5), (34, -7.6)], 0.8), "paddle", 1.0, clip="fin")
     else:
         rp, v, rib, pocket = LOOK[look]
-        half = lambda s: 7.4 + 7.8 * E.smooth(13, L - 6, s)                                                    # noqa: E731
+        half = lambda s: (7.4 + 7.8 * E.smooth(13, L - 6, s)) * (1 if s < 13 else SLIM + (1 - SLIM) * max(0, 1 - (s - 13) / 7))      # noqa: E731
         top = [(-4, -5.6), (4, -7.4), (13, -6.8)] + [(s, -float(half(s))) for s in (20, 27, 34, L - 2)]
-        end = [(L + 1.6, -10.6), (L - 1.4, -7.4), (L + 1.8, -3.6), (L - 0.6, 0), (L + 1.8, 3.6), (L - 1.4, 7.4), (L + 1.6, 10.6)]
+        end = [(a, b * SLIM) for a, b in ((L + 1.6, -10.6), (L - 1.4, -7.4), (L + 1.8, -3.6), (L - 0.6, 0), (L + 1.8, 3.6), (L - 1.4, 7.4), (L + 1.6, 10.6))]
         A.put(poly(curve(top, 4, False) + end + curve([(a, -b) for a, b in top[::-1]], 4, False)), rp, lambda X, Y: v - 0.012 * Y + 0.004 * (X - 24), 1.35, lit=0.30, fall=4, name="fin")
         if look == "redwhite":
             for s in (18, 29.5, 41):
@@ -1403,6 +1417,30 @@ def duckhead(A, **f):
     A.at(0, 0)
 
 
+PEEK = (144, 322, 36, 34)                                                   # between the two fins, under the board, over the diver: no other picture ever comes here
+
+
+def peek(A, g):
+    """Bent double over the edge of his board, as the TABLE has it: a small face the wrong way up, let down a few lines a picture. g -1, 0, 1: which way he looks."""
+    x0, y0, w, h = PEEK
+    A.phase = lambda X, Y: np.hypot(X, Y - 30) / WAVE
+    A.at(x0 + w / 2, y0)
+    A.put(blob((-17, -8), (17, -8), (17.2, 10), (16.6, 24), (12, 34), (0, 38.4), (-12, 34), (-16.6, 24), (-17.2, 10)), "ocho", lambda X, Y: 0.60 - 0.010 * X - 0.004 * Y, 1.2, lit=0.4, fall=8, dith=0.7, name="pk")
+    for x, y, q in ((-3, 34.5, 1.8), (6, 33, 1.3), (-10, 31, 1.2)):          # freckles, on what is now underneath
+        A.put(ell(x, y, q), "ocho", 0.12, 0, clip="pk")
+    A.phase = Art.phase
+    for s in (-1, 1):
+        e = ell(8.0 * s, 20, 7.4, 8.0)
+        A.put(e, "eyew", 1.0, 1.1, name="pe")
+        A.put(ell(8.0 * s + 2.4 * g, 18.6, 4.6), "ink", 0, clip="pe")
+        A.put(ell(8.0 * s + 2.4 * g, 18.6, 3.8), "fin", 0.75, clip="pe")
+        A.put(cap([(8.0 * s + 2.4 * g - 1.8, 18.6), (8.0 * s + 2.4 * g + 1.8, 18.6)], 1.2), "ink", 0, clip="pe")
+        A.dot(8.0 * s + 2.4 * g - 2, 16.4, "wall", 4)
+        A.put(e & above(lambda X: 14.6 + 0.0 * X) if False else e & below(lambda X: 25.2 + 0.0 * X), "ocho", 0.42, clip="pe")                                 # his lids hang the other way
+    A.put(cap([(-6, 7.4), (-2, 5.6), (4, 5.8), (7, 8.2)], 0.8), "ink", 0)      # a smile, upside down
+    A.at(0, 0)
+
+
 # ====================================================================== the people and the birds: all sprites ==
 MIX.update({"plume": [("wall", 0), ("wall", 1), ("wall", 2), ("cloud", 1), ("wall", 3), ("wall", 4)], "bill": [("fin", 0), ("fin", 1), ("fin", 2), ("fin", 3)],
             "pouch": [("vest", 1), ("oran", 0), ("beak", 0), ("beak", 1), ("skin", 3)], "straw": [("fin", 0), ("hair", 1), ("hair", 2), ("hair", 3)], "flesh": [("skin", 0), ("skin", 1), ("skin", 2), ("skin", 3)],
@@ -1454,8 +1492,8 @@ PEYE = {"idle": ("..ooooooo..", ".ooooooooo.", ".KKKKKKKKKK", ".KWWWWKKKWK", ".K
 
 
 
-def pelican(A, pose="idle"):
-    """He has a post, a private income of fish, and a poor opinion of you. Origin: his feet on the post."""
+def pelican(A, pose="idle", breath=None):
+    """He has a post, a private income of fish, and a poor opinion of you. Origin: his feet on the post. breath 0..1, winding up: how much he has in his pouch."""
     P0 = {"idle": dict(lean=0, neck=[(7, -30), (15, -40), (13, -49), (9, -56), (13, -64)], hd=(16, -65), up=[(23, -70), (34, -65), (49, -50), (60, -36), (61, -31), (56, -32), (45, -42), (31, -56), (22, -60)],
                        bag=[(22, -60), (32, -56), (46, -43), (57, -33), (48, -30), (37, -34), (27, -44), (20, -53)]),
           "wind": dict(lean=-13, neck=[(-1, -32), (6, -42), (1, -50), (-5, -56), (-3, -64)], hd=(0, -66), up=[(7, -71), (20, -66), (42, -56), (62, -46), (64, -41), (58, -41), (40, -47), (18, -57), (6, -61)],
@@ -1464,6 +1502,9 @@ def pelican(A, pose="idle"):
                         bag=[(35, -58), (46, -62), (62, -72), (74, -80), (76, -76), (68, -64), (55, -53), (42, -48), (33, -51)]),
           "hit": dict(lean=-6, neck=[(3, -29), (8, -38), (3, -45), (0, -51), (4, -57)], hd=(7, -59), up=[(12, -67), (24, -72), (42, -80), (55, -84), (57, -80), (50, -74), (36, -66), (22, -59), (13, -57)],
                       bag=[(12, -55), (24, -54), (40, -53), (55, -48), (56, -43), (44, -40), (30, -40), (18, -44), (11, -49)])}[pose]
+    if breath is not None:                                                   # an empty pouch hangs; a full one is a balloon that rests on his chest
+        lo, hi = [(56, -36), (47, -31), (36, -32), (25, -39), (15, -48), (7, -56)], [(72, -29), (68, -6), (46, 7), (20, 3), (4, -16), (0, -44)]
+        P0 = dict(P0, bag=[(6, -61), (18, -58), (40, -48), (60, -42)] + [(a + (c - a) * breath, b + (d - b) * breath) for (a, b), (c, d) in zip(lo, hi)])
     x, l = POST
     A.at(x, l)
     for q, d in ((-5, 0.44), (6, 0.62)):                                                                       # webbed feet, over the edge of his post
@@ -1485,7 +1526,11 @@ def pelican(A, pose="idle"):
     A.at(x, l)
     A.put(blob(*P0["bag"]), "pouch", lambda X, Y: 0.70 - 0.012 * (Y + 40) + 0.006 * (X - 40), 1.3, lit=0.30, fall=6, dith=0.5, name="bag")
     a, b = P0["bag"][0], P0["bag"][3]
-    for k in range(1, 5):                                                    # it folds the way skin does
+    if breath is not None and breath > 0.3:                                  # taut, and it shines
+        c = np.mean(P0["bag"], axis=0)
+        A.put(ell(c[0] - 4 - 8 * breath, c[1] - 2, 2 + 5 * breath, 1.6 + 3.4 * breath), "pouch", 1.0, 0, clip="bag")
+        A.put(ell(c[0] - 6 - 8 * breath, c[1] - 3, 1 + 2.2 * breath, 1 + 1.4 * breath), "wall", 1.0, 0, clip="bag")
+    for k in range(1, 5) if breath is None or breath < 0.3 else ():          # it folds the way skin does
         f = k / 5
         p = (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
         A.put(strand([(p[0], p[1] + 1), (p[0] - 1.5, p[1] + 7), (p[0] - 0.5, p[1] + 13)], 0.55, 0.3), "pouch", 0.30, clip="bag")
@@ -1494,7 +1539,9 @@ def pelican(A, pose="idle"):
     A.put(cap([((u[0][0] + u[8][0]) / 2 + 3, (u[0][1] + u[8][1]) / 2), ((u[2][0] + u[6][0]) / 2, (u[2][1] + u[6][1]) / 2), ((u[3][0] + u[5][0]) / 2, (u[3][1] + u[5][1]) / 2)], 0.45), "bill", 0.0, clip="ub")
     A.put(ell(u[4][0] - 1.4, u[4][1] - 0.5, 3.6, 3.4), "vest", 0.55, clip="ub")                                      # the hook at its end
     h = P0["hd"]
-    stamp(A, round(x + h[0] - 3), round(l + (h[1] - 6.4) / 1.2), PEYE[pose], INKS)
+    stamp(A, round(x + h[0] - 3), round(l + (h[1] - 6.4) / 1.2), PEYE["throw" if breath is not None and breath > 0.9 else pose], INKS)
+    if breath is not None and breath > 0.7:                                  # red in the face
+        A.put(ell(h[0] + 1, h[1] + 4.6, 3.4, 2.0), "vest", 0.85, 0)
     if pose == "hit":                                                        # feathers
         for q in range(9):
             a = -2.9 + 2.7 * q / 8
@@ -1626,7 +1673,7 @@ GULLF = (("KKK........KKK", ".KKKK....KKKK.", "..WWKKK.KKWW..", "..WKKW..WKKW.."
 
 def gull(A, n, k):
     """Gull n of three, flap k (0 up, 1 level, 2 down): cross, startled, half asleep. Each carries a signal lamp."""
-    cx, cl, _ = circle("gull", n)
+    cx, cl = ((122, 134), (202, 118), (160, 152))[n]                          # (the big ones, as the storyboards have them)
     t_ = (-8.0, 0.0, 6.5)[k]
     A.at(cx, cl + (0.8, 0, -0.8)[k])
     for s in (-1, 1):
@@ -1650,6 +1697,67 @@ def gull(A, n, k):
     stamp(A, cx - 7, round(cl + (0.8, 0, -0.8)[k] - 13.6 / 1.2), GULLF[n], INKS)
     A.put(blob((-2.8, -5.4), (0, -6.4), (2.8, -5.4), (1.6, -1.8), (0, 0.4), (-1.6, -1.8)), "bill", lambda X, Y: 0.78 - 0.5 * (X > 0.4), 0.9)
     A.dot(0, -1.0, "vest", 2)
+    A.at(0, 0)
+
+
+# ...and as the table has them: half the size, so that there is sky between them. Drawn at (100, 100); the game puts them where they are
+GULLS = (("KKK...KKK", ".WKK.KKW.", ".WWK.KWW."), ("KKK...KKK", "KWKK.KKWK", "KKK...KKK"), ("ggg...ggg", "KKK...KKK", ".WK...KW."))
+MASK = ("KKKKKKKKK", "KWWKKKWWK", "KKKKKKKKK")
+
+
+def tern(A, n, k=1, sit=False, thief=False):
+    """Gull n, flap k, or sitting with its wings folded; or the one with the mask, who has somebody's ice cream."""
+    A.at(100, 100)
+    if sit:
+        for s in (-1, 1):
+            A.put(blob((3 * s, -4), (7.4 * s, -1), (8.6 * s, 5), (6.6 * s, 11), (3 * s, 11)), "plume", 0.45 if s > 0 else 0.6, 1.1, lit=0.2, fall=3)
+            A.put(cap([(2.2 * s, 10), (2.6 * s, 13.4)], 0.7), "bill", 0.4, 0.6)
+    else:
+        t_ = (-6.0, 0.0, 4.6)[k]
+        for s in (-1, 1):
+            w = blob((2 * s, -3), (8 * s, -5 + t_ * 0.6), (13 * s, -4 + t_), (17.6 * s, t_ * 1.4), (19.6 * s, 2.6 + t_ * 1.5), (16.4 * s, 3.4 + t_ * 1.3), (12 * s, 3.4 + t_ * 0.9), (6 * s, 4 + t_ * 0.25), (2 * s, 4))
+            A.put(w, "plume", 1.0 if s < 0 else 0.84, 1.1, lit=0.14, fall=3, name="w")
+            sag = lambda X: t_ * np.interp(np.abs(X), [2, 8, 14, 22], [0.0, 0.45, 0.95, 1.55])                     # noqa: E731
+            A.put(w, "plume", 0.44, clip="w", mask=lambda X, Y: Y > sag(X) + 0.8)
+            A.put(w, "plume", 0.0, clip="w", mask=lambda X, Y: np.abs(X) > 15.4)
+        A.put(blob((-3.4, 5), (0, 4), (3.4, 5), (2.4, 10), (-2.4, 10)), "plume", 0.55, 0.9)
+    if thief:
+        A.put(poly([(-3.4, 11), (3.4, 11), (0, 21)]), "hair", 0.45, 1.0, lit=0.3, fall=2, name="cone")
+        A.put(ell(0, 9.4, 4.6), "vest", 0.9, 1.0, lit=0.5, fall=3)
+        A.put(ell(-1.4, 7.6, 1.2), "wall", 1.0)
+    else:
+        lx, ly = 0.0, 9.0 if sit else 11.2
+        if n is not None:
+            A.put(ell(lx, ly, 3.1), "brassy", 0.45, 0.9)
+            sl, X, Y = A.world(ell(lx, ly, 3).box, 0)
+            A.ix[sl][np.hypot(X - lx, Y - ly) < 2.1] = GLAMP + n
+    A.put(joined(ell(0, 1.4, 4.7, 5.6), ell(0, -5.6, 6.0, 5.8)), "plume", lambda X, Y: 1.0 - 0.22 * (X > 2.4), 1.2, lit=0.12, fall=4)
+    stamp(A, 96, round(100 - 8.6 / 1.2), MASK if thief else GULLS[n], INKS)
+    A.put(blob((-2.0, -3.4), (0, -4.2), (2.0, -3.4), (1.1, -0.8), (0, 0.8), (-1.1, -0.8)), "bill", lambda X, Y: 0.78 - 0.5 * (X > 0.3), 0.8)
+    A.at(0, 0)
+
+
+def splat(A, k):
+    """What a gull let go of, on his head. k 0 it lands, 1 it sits there, 2 it runs, 3 there is not much left. At (160, 220)."""
+    A.at(160, 220)
+    bits = {0: [ell(0, 0, 9, 4.5)] + [ell(a * 13, -5 - 4 * (1 - a * a), 1.8) for a in (-1, -0.45, 0.3, 0.9)], 1: [ell(0, 0, 9.5, 5), ell(-7, 3, 4, 3), ell(7, 2, 4.4, 3)],
+            2: [ell(0, 0, 8.6, 4.6), cap([(-6, 2), (-6.6, 14)], 2.2), cap([(1, 2), (1.4, 24)], 2.6), cap([(7, 2), (7.4, 10)], 2.0), ell(1.5, 25, 3.2)],
+            3: [ell(0, 1, 4.6, 2.4), cap([(1, 14), (1.4, 30)], 1.5), ell(1.6, 31, 2.5), ell(-6.6, 15, 2)]}[k]
+    A.put(joined(*bits), "plume", lambda X, Y: 1.0 - 0.10 * (X > 3), 1.0, line="plume", lit=0.3, fall=3)
+    if k in (1, 2):
+        A.put(ell(-1, -0.6, 2.6, 1.5), "plume", 0.30)
+    A.at(0, 0)
+
+
+def bottle(A, k):
+    """A bottle that floats on its side, with a letter in it. k: how the water has it. At (160, the waterline)."""
+    A.at(160, W - 2, 1.0, (-24, -14, -4)[k])
+    A.put(joined(box(-11, -4.6, 6, 4.6, 3), box(4, -2.2, 13, 2.2, 1)), "weed", 0.80, 1.2, lit=0.35, fall=4, name="glass")
+    A.put(box(-8, -2.6, 3.4, 2.4, 0.8), "wall", 1.0, 0, clip="glass")
+    A.put(cap([(-5.6, -0.8), (1.2, -0.8)], 0.4), "vest", 0.4, clip="glass")
+    A.put(cap([(-5.6, 0.9), (-0.8, 0.9)], 0.4), "ink", 0, clip="glass")
+    A.put(box(12, -2.2, 15.4, 2.2, 0.6), "timber", 0.8, 0.9)
+    A.put(cap([(-8.6, -3.2), (3, -3.2)], 0.5), "wall", 1.0)
     A.at(0, 0)
 
 
@@ -1833,6 +1941,36 @@ def diver(A, k=0, face_=-1, fins=2, hit=False, at=DIV, rot=0.0, sc=1.0):
 
 
 # ------------------------------------------------------------------------------ what the sea does --
+def curl(A, k):
+    """What the ball rides on: all of a wave that is drawn. Going right; the game turns it round. At (160, the waterline)."""
+    A.at(160, W)
+    A.put(blob((-22, 4), (-15, -3), (-5, -9), (7, -11), (17, -7 + k), (21, 0), (19, 5), (0, 6)), "sea", lambda X, Y: 0.62 - 0.03 * Y, 1.0, line="deep", lit=0.3, fall=4)
+    A.put(joined(*[ell(x, y + (0.9, -0.9, 0.2)[(k + j) % 3], q) for j, (x, y, q) in enumerate(((-20, 3, 2.6), (-13, -1.6, 3.0), (-5, -6.4, 3.4), (4, -9, 3.6), (12, -8, 3.8), (18, -3, 3.6), (20, 3, 3.0)))]), "white", 1.0, 0.8, line="deep", lit=0.3, fall=3)
+    for j in range(6):
+        A.put(ell(-24 + 9 * j + 2 * k, -10 - 6 * float(S.hash2(j, k, 4)), 1.0), "wall", 1.0)
+    A.at(0, 0)
+
+
+def hatch(A, q):
+    """The gondola with its belly open, as it is in HANG EIGHT and at no other time; `in`: with a beach ball in the window and the pilot behind it."""
+    gx, gy, gr = circle("gondola")
+    A.at(gx, gy)
+    if q == "open":
+        for s in (-1, 1):                                                    # two doors that hang down, and the light out of it
+            A.put(poly([(5.4 * s, 8.6), (10.8 * s, 6.0), (15.6 * s, 14.6), (12.4 * s, 17.2)]), "vest", 0.80 if s < 0 else 0.55, 1.1, lit=0.3, fall=3)
+        A.put(poly([(-7.6, 6.6), (7.6, 6.6), (6.0, 11.4), (-6.0, 11.4)]), "ink", 0, 1.0)
+        A.put(poly([(-6.4, 7.4), (6.4, 7.4), (4.6, 10.4), (-4.6, 10.4)]), "fin", 0.95, 0)
+    else:
+        A.put(box(-9.4, -4.6, 9.4, 1.8, 2), "deep", 0.55, 0.8)
+        A.put(ell(4.6, -0.8, 4.4), "wall", 1.0, 0.9, name="bb")
+        A.put(ell(4.6, -0.8, 4.4), "vest", 0.7, clip="bb", mask=lambda X, Y: np.cos(np.arctan2(Y + 0.8, X - 4.6) * 3) > 0.35)
+        A.put(ell(-4.4, 1.0, 3.6, 3.8), "skin", 0.72, 0.6)
+        A.put(ell(-4.4, -2.2, 4.0, 2.4), "wood", 0.35)
+        for x in (-6.0, -2.8):
+            A.dot(x, 0.6, "ink", 0)
+    A.at(0, 0)
+
+
 def swell(A, big):
     """A wave from the side, walking right: its foot is the waterline, its face streams (the sea's own run)."""
     A.at(160, W + 0.5)
@@ -2458,6 +2596,13 @@ def happenings(t):
     ln, un, sea = r["current"]["frames"], r["under"]["frames"], r["sea"]["frames"]
     t.event("splash", "A ball goes through the surface", {"current": ([white(ln[k % len(ln)], a) for k, a in enumerate((0.9, 0.7, 0.8, 0.5, 0.6, 0.3, 0.15))], 70),
                                                           "under": ([white(un[k % len(un)], a) for k, a in enumerate((0.5, 0.35, 0.2, 0.1))], 80)}, "Foam along the line, light below it")
+    # A WAVE IS COLOURS: 2.6 s in from the horizon, then the line goes white from end to end and the light goes down after it. 36 pictures of 100 ms
+    for nm, big in (("small", 0.35), ("big", 1.0)):
+        ks = range(36)
+        sf = [[c for j in range(12) for v in (0, 1) for c in [tuple(np.clip(t.seafn((j + 0.5) / 12, v, (k * 0.077) % 1, 1.12 * (k / 26) ** 1.5 if k < 30 else None, big), 0, 255))]] for k in ks]
+        up = [max(0.0, 1 - abs(k - 26.5) / 1.6) if k < 27 else max(0.0, 1 - (k - 26.5) / (5 + 4 * big)) for k in ks]
+        t.event("wave-" + nm, "A wave comes in", {"sea": (sf, 100), "current": ([[K.lerp(q, (255, 255, 255), (0.55 + 0.45 * big) * a * (1 - 0.35 * ((j * 5 + k * 3) % 13 < 4))) for j, q in enumerate(ln[k % len(ln)])] for k, a in enumerate(up)], 100),
+                                                  "under": ([white(un[k % len(un)], (0.35 + 0.45 * big) * up[max(0, k - 1)]) for k in ks], 100)}, "A line on the horizon, and then it is here")
     t.event("set", "A set comes through", {"sea": ([white(sea[(2 * k) % len(sea)], 0.32 * max(0, sin(k * 0.52)) ** 2) for k in range(24)], 60)}, "The swells close up and whiten")
     lg = r["finlamps"]
     t.event("fin", "He finds a fin", {"finlamps": ([[lg["on"][k] if (k + q) % 3 else (255, 255, 255) for k in range(6)] for q in range(14)], 80),
@@ -2619,16 +2764,25 @@ def build(out):
     XX, YY = E.XW[sl], E.YW[sl]
     z = np.maximum(lines(YY) - HZ, 0.2)
     bend = 0.10 * np.sin(XX / 47 + 1) + 0.06 * np.sin(XX / 21) + 0.16 * (S.noise(XX, YY * 0, 60, 4) - 0.5)
-    ph = 1.55 * np.log(z + 2.4) + bend
+    ph = np.clip(np.log((z + 2.4) / 2.4) / np.log(48 / 2.4) + 0.10 * bend, 0, 0.999)                          # 0 the horizon, 1 the board
     tex = S.ripple(XX, YY * 1.0, 4.6, 3, 5) * np.clip(z / 14, 0.25, 1)
     lev = np.clip(0.15 + 0.85 * tex, 0, 1)
 
-    def sea(p, v):
+    def sea(p, v, f, crest=None, big=0.0):
+        """Band p at time f of the loop: four swells walking in. crest: where a wave of a set has got to."""
+        q = (3.6 * p - f) % 1
         c = K.grad([(8, 104, 168), (24, 156, 196), (140, 226, 224)], 0.10 + 0.8 * v)
-        c = K.lerp(c, (6, 74, 140), 0.75 * max(0, 1 - abs(p - 0.86) / 0.16))
-        c = K.lerp(c, (120, 226, 214), 0.75 * max(0, 1 - abs(p - 0.16) / 0.14))
-        return K.lerp(c, (255, 255, 255), max(0, 1 - abs(p - 0.05) / 0.10) * (0.50 + 0.50 * v))
-    SEA = (t.water("sea", sl, ~solid[sl] & (lines(YY) >= HZ), ph, lev, sea, 8, 3, ms=140), 8, 3)
+        c = K.lerp(c, (6, 74, 140), 0.75 * max(0, 1 - abs(q - 0.86) / 0.18))
+        c = K.lerp(c, (120, 226, 214), 0.75 * max(0, 1 - abs(q - 0.16) / 0.16))
+        c = K.lerp(c, (255, 255, 255), max(0, 1 - abs(q - 0.05) / 0.12) * (0.35 + 0.40 * v))
+        if crest is not None:
+            w, d = 0.05 + 0.06 * big, p - crest                                # a dark back and face, and white on top: the sea stands up
+            c = K.lerp(c, (4, 52, 112), (0.55 + 0.4 * big) * max(0, 1 - abs(d - w * 1.9) / (w * 1.8)))
+            c = K.lerp(c, (10, 88, 150), (0.35 + 0.3 * big) * max(0, 1 - abs(d + w * 2.2) / (w * 2.0)))
+            c = K.lerp(c, (255, 255, 255), (0.75 + 0.25 * big) * min(1, 1.5 * max(0, 1 - abs(d) / w)))
+        return c
+    SEA = (t.water("sea", sl, ~solid[sl] & (lines(YY) >= HZ), ph, lev, sea, 12, 2, frames=10, ms=130), 12, 2)
+    t.seafn = sea
     # sun in the water
     sl = E.wwin(0, W - 2, 320, 640)
     XX, YY = E.XW[sl], E.YW[sl]
@@ -2690,7 +2844,9 @@ def build(out):
     # ---------------------------------------------------------------- the paddles
     PH = {k: (ARMS[k][4] + armlen(k)) / WAVE for k in ARMS}
 
-    def frames(key, up, n=5):
+    def frames(key, up, n=5, slim=1.0):
+        global SLIM
+        SLIM = slim
         (x, l), L, a0, *_ = FINS[key]
         look = FINS[key][-1]
         out_ = []
@@ -2701,6 +2857,7 @@ def build(out):
             ys, xs = np.nonzero(A.ix)
             a, b, c, d = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
             out_.append((int(A.x0 + c), int(A.y0 + a), A.ix[a:b, c:d].astype(np.uint8)))
+        SLIM = 1.0
         return out_
     t.frames = {}
     for key, (piv, L, rest, up, alt, look) in FINS.items():
@@ -2709,6 +2866,16 @@ def build(out):
                 t.frames[key, q] = fr = frames(key, q)
                 for k, (x, l, px) in enumerate(fr):
                     t.sprites["fin-%s-%s" % (key, w_ + str(k) if k else "0")] = dict(x=x, y=l, px=px)
+    for key, (piv, L, rest, up, alt, look) in FINS.items():                   # ...and the TABLE's own, "tfin-": what a VGA has room for (fit.py)
+        global SLIM
+        for w_, q in (("", up), ("a", alt)):
+            for k in range(3) if q is not None else ():
+                (x, l), z = piv, 0.7
+                A = Art(max(0, x - 62), l - 54, min(320, x + 62), l + 54)
+                SLIM = 0.8
+                finart(A, look, x, l, rest + (q - rest) * k / 2, z, True, L / z, PH[key], come=ARMS[key][0], under=ARMS[key][3], r0=ARMS[key][2] / z, net=key in ("left", "right", "left4", "right4"), hand=rest)
+                SLIM = 1.0
+                A.sprite(t, "tfin-%s-%s" % (key, w_ + str(k) if k else "0"))
     t.flippers = [dict(dict(key=key, piv=piv, len=L, rest=rest, up=alt if up is None else up, r0=6, r1=6), **(dict(alt=alt) if alt is not None and up is not None else {})) for key, (piv, L, rest, up, alt, look) in FINS.items()]
     # ---------------------------------------------------------------- the cast
     for key, pts in TIPS.items():
@@ -2727,6 +2894,10 @@ def build(out):
         A = Art(90, W + 1, 260, 440)
         duckhead(A, **f)
         A.sprite(t, "duck-" + nm)
+    for g, nm in ((-1, "l"), (1, "r")):
+        A = Art(PEEK[0], PEEK[1], PEEK[0] + PEEK[2], PEEK[1] + PEEK[3])
+        peek(A, g)
+        A.sprite(t, "peek-" + nm)
     A = Art(0, 400, 120, 540)
     peer(A)
     A.sprite(t, "peer", ~((np.arange(120)[None] >= 83) & (np.arange(400, 540)[:, None] >= 424)))
@@ -2736,6 +2907,10 @@ def build(out):
         A.sprite(t, name, keep)
     for q in ("idle", "wind", "throw", "hit"):
         one("pel-" + q, lambda A: pelican(A, q), -10, 90, 130, 220)
+    for k in range(6):
+        one("pel-puff%d" % k, lambda A: pelican(A, "wind", k / 5), -10, 90, 130, 220)
+    for k in range(3):
+        one("pouch%d" % k, lambda A: pelican(A, "wind", k / 2), -10, 90, 130, 220)
     one("pelfin", lambda A: finart(A, "blue", 31, 198.5, 9, 0.80, False, L=43), 0, 170, 110, 230)                      # what he is standing on, and will not say
     for q in ("idle", "nod", "hit", "one", "cheer", "tug"):
         n = 1 if q == "one" else 2
@@ -2745,6 +2920,17 @@ def build(out):
     for n in range(3):
         for k in range(3):
             one("gull%d-%d" % (n, k), lambda A: gull(A, n, k), 60, 80, 260, 200)
+    for n in range(3):
+        for k in range(3):
+            one("tern%d-%d" % (n, k), lambda A: tern(A, n, k), 60, 70, 140, 130)
+        one("tern%d-sit" % n, lambda A: tern(A, n, 1, True), 60, 70, 140, 130)
+    for k in range(3):
+        one("thief-%d" % k, lambda A: tern(A, None, k, False, True), 60, 70, 140, 130)
+        one("bottle%d" % k, lambda A: bottle(A, k), 130, W - 24, 190, W + 20)
+    for k in range(4):
+        one("splat%d" % k, lambda A: splat(A, k), 130, 200, 190, 256)
+    one("snack-pel", lambda A: (A.at(0, 0), fish(A, 92, 163 * 1.2, 1.5, -1, "silver", 0.8, 28)), 60, 140, 120, 190)          # what a friend has got, so one sees who is fed
+    one("snack-boy", lambda A: (A.at(0, 0), fish(A, 231, 176 * 1.2, 1.4, -1, "silver", 0.8, 80)), 205, 150, 260, 200)
     for q in ("open", "bare", "pearl", "shut"):
         one("clam-" + q, lambda A: clam(A, q), -10, 500, 130, 610)
     for q in ("in", "out", "bare", "hit"):
@@ -2754,8 +2940,18 @@ def build(out):
         for k in (0, 1):
             one("diver-%s%d" % (c, k), lambda A: diver(A, k, f), 90, 330, 230, 430)
             one("diver-%s%d-one" % (c, k), lambda A: diver(A, k, f, 1), 90, 330, 230, 430)
+            one("frog-%s%d" % (c, k), lambda A: diver(A, k, f, sc=0.56), 90, 330, 230, 430)                       # ...and as the table has him: what it can draw
+            one("frog-%s%d-one" % (c, k), lambda A: diver(A, k, f, 1, sc=0.56), 90, 330, 230, 430)
     one("diver-hit", lambda A: diver(A, 0, -1, 2, True), 90, 330, 230, 430)
     one("diver-hit-one", lambda A: diver(A, 0, -1, 1, True), 90, 330, 230, 430)
+    one("frog-hit", lambda A: diver(A, 0, -1, 2, True, sc=0.56), 90, 330, 230, 430)
+    one("frog-hit-one", lambda A: diver(A, 0, -1, 1, True, sc=0.56), 90, 330, 230, 430)
+    for k in range(3):
+        one("curl%d" % k, lambda A: curl(A, k), 120, W - 30, 200, W + 14)
+    q = t.sprites["curl1"]
+    t.sprites["curl-l"] = dict(x=320 - q["x"] - q["px"].shape[1], y=q["y"], px=q["px"][:, ::-1].copy())
+    for q in ("open", "in"):
+        one("car-" + q, lambda A: hatch(A, q), 140, 60, 200, 120)
     for k in (0, 1):
         one("divedown%d" % k, lambda A: diver(A, k, -1, 2, False, (268, 388), -42, 1.05), 170, 320, 320, 450)
     for q, big in (("small", False), ("big", True)):
@@ -2788,6 +2984,9 @@ def build(out):
             A = Art(0, 0, 120, 70)
             shoal(A, f, k)
             A.sprite(t, "shoal%s%d" % (c, k))
+            A = Art(0, 0, 120, 70)
+            school(A, f, k)
+            A.sprite(t, "school%s%d" % (c, k))
         A = Art(0, 0, 60, 24)
         ring(A, k)
         A.sprite(t, "ring%d" % k)

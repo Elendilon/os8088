@@ -810,3 +810,114 @@ television, and the push pointed the wrong way. Measured before anything moved: 
 | under the set, longest | 1.3 s | 0.8 s |
 
 (A script that dunks often; one that never dunks hardly meets the bottom pair.) The page has a button for each pair, to try it at once.
+
+### 14.9 An open sky, three things more to do, and deaths
+
+The owner: the blimp and three gulls 74 pixels across filled the sky; a gull hit from above should now and then let something go on him; two or three mechanics more; the push once every few seconds.
+
+**The blimp is a picture.** The ball goes in front of her; only the gondola is solid, and off a top fin it is the jackpot. The gulls are redrawn at half the size (47
+across, 18 sitting) and there are **three skies to choose from, on the page** (`eightways(B, sky)`):
+
+| `sky` | the gulls | gull hits a minute | what it is like |
+|---|---|---|---|
+| `perch` | sit on the lighthouse, the awning and his head. One that is hit takes a turn round the sky, not solid, and comes back | 5.3 | the middle is always clear |
+| `pass` | cross together in a V, 7.5 s; then nothing for as long | 2.5 | the emptiest; a Sunday Set is rare |
+| `round` | go round the edge, a third of the way apart | 8.6 | the busiest |
+
+**What a gull lets go.** Hit from above, about one in three and never twice in 80 s, it waits until it is over his head. It lands, it sits, it runs down, and
+is gone in 14 s; the big wave, or the ball well under so that he puts his head down to look, washes it off at once for 2,500. He has two faces for it. It costs the player nothing.
+
+**One thing more in each part of the table.**
+- **The shoal** (under the board). The ball through it feeds the pelican, and the next one baits the boy's hook; what each has got is drawn on him. Fed, he takes one
+  ball off his side's edge and puts it back in the sky. This is the save the push used to be, and it is earned.
+- **A message in a bottle** (on the surface). In behind the third wave, on the current. The ball opens it: fish for both, the big wave, 50,000, a Sunday Set, or a knock on what sleeps.
+- **Stop thief** (in the sky). A gull in a mask takes an ice cream off the pier and has nine seconds to the cliff. 20,000 down to 5,000; the third one back is an extra ball, once a game.
+
+**Deaths.** The push is one, 110, and then nothing for 4.5 s; PUSH on the television is lit when he has it. With the friends' saves that alone made the scripts all
+but immortal (a ball 107 to 127 s), so the edges begin at 60 and 260, not 52 and 268, and have the ball in 0.5 s, not 0.8; and a shoal comes 32 s after the last was fed on.
+
+| scripted, aiming, missing 30% | `perch` | `pass` | `round` |
+|---|---|---|---|
+| a ball, median | 49 to 96 s | 36 s | 28 s |
+| lost at the edges, a game | 3.4 | 3.1 | 3.0 |
+| saved by a friend, a minute | 0.7 | 0.6 | 0.6 |
+
+(45 minutes of play each, so five to ten games: the medians move by half from run to run.)
+
+### 14.10 `round` is chosen, and what may move
+
+The owner took `round`: it gives the SUNDAY SET a moving target. The push stays as it is. `perch` and `pass` are still on the page.
+
+**Can it be drawn?** By what is measured of the finished tables, not by a run of this one. 640K's loose things go 16k to 32k clocks a move on the VGA (FLIPPER-SPEC 81) for a
+bug of 32 x 21, about 190 addresses; a frame at half refresh is 136k, and Event Horizon's parts come to 58k in the mean and near all of it in the worst 5%.
+
+| what may be anywhere | pixels | VGA addresses | against the bug | a move, by area |
+|---|---|---|---|---|
+| a gull | 48 x 23 | 299 | 1.6 | 25k to 50k |
+| the thief | 48 x 28 | 364 | 1.9 | 30k to 60k |
+| the shoal, redrawn | 50 x 35 | 490 | 2.6 | 40k to 80k |
+| **the diver** | 96 x 39 | 975 | 5.1 | **80k to 165k** |
+| **the big wave** | 132 x 55 | 1,870 | 9.8 | **more than a frame** |
+
+- **The gulls: yes, one an image, in turn**, as 640K's are, and none in an image that scrolls or moves a flipper. Each then steps 11.7 times a second. The page does this now (`turn()`), and
+  the ball meets them where they are drawn. A smaller gull is the first cut if it is late.
+- **The thief is one of the three**: it goes for the ice cream, puts its mask on, and finds its place again after. There is never a fourth.
+- **The shoal** is nine fish, not seventeen, and comes out of the rocks into the lane beside the set, one side or the other, where the diver never is.
+- **The diver and the big wave are not affordable as they are drawn.** Not solved. The diver wants to be smaller, or to move only his fins and go by in steps; the wave wants to be colours, as the water is.
+  This comes before the table is built, and so does a measurement of a gull's move on the emulated XT: every figure in the last column is a sum.
+
+### 14.11 The wave is colours, the gondola has a door, and what the rest costs
+
+**The wave** was the weakest thing on the table and the dearest. What was drawn of it is gone. The far sea was twelve swells' worth of bands that repeated; now each of twelve
+bands is one place between the horizon and the board (24 colours, as before), so one wave can be seen to come:
+
+1. A white line with a dark back walks in from the horizon, 2.65 s. The display says which it is.
+2. The view draws down a little, then lifts and falls with it: 13 lines for the big one, 5 for a small one. It is the camera.
+3. The waterline goes white from end to end and the light goes down after it.
+
+It is here **along the whole surface at once**, for half a second. So the rule is one line: watch the horizon, and be floating when it gets here. A small one tosses the
+ball; on the big one it rides, and what it rides on, 49 x 19, is all of a wave that is drawn. The three runs it moves are 59 colours ten times a second, inside the 98 a frame.
+
+**The gondola is shut.** Off a top fin it is a knock, and each puts 25,000 more behind the door, from 50,000. **In HANG EIGHT its doors hang open and it takes the ball**: three seconds
+on the blimp's display (`clips/gondola`), HANG EIGHT's clock standing, and then the ball comes out with the pot, at five times. This replaces 14.8's jackpot off a top fin.
+
+**His eyes are not a palette flip, and need not be.** A look is a pose, as a flipper's is. From one look about to another 200 to 367 VGA addresses change, 299 in the
+mean, of the face's 960; a flipper's pose is 588. All eighteen faces kept as what differs from the calm one are 5,894 addresses of store. The palette has no room: 94 of the 96 common colours are taken.
+
+**The diver** is 62 x 26, 0.64 of what he was: 442 addresses to 975. He and the shoal take turns. So 14.10's table now reads: a gull 299, the thief 364, the curl under a
+ridden ball 247, the diver 442, the shoal 490; and nothing over that may be anywhere.
+
+**Still not priced:** his head under water (`duck-look`, 119 x 112, a place and not a loose thing, but 3,472 addresses at once), the spout, and a move timed on the emulated XT.
+
+### 14.12 The displays' clips, and the throw
+
+**Eleven clips** for the two 64 x 24 displays, 220 frames, 22,317 bytes packed: [SCLIPS.md](floppy-flipper/surf/clips/SCLIPS.md); `clips/reel.html` plays them all. Ten are on the page. A clip
+plays only while the ball is held, so its length is the hold, and every clock of the game stands with it (`t.play`, `t.pause` in `otable.js`):
+
+| clip | s | display | when |
+|---|---|---|---|
+| `gondola` | 3.0 | blimp | the ball goes in, in HANG EIGHT |
+| `hang` | 2.0 | the nearer | the eighth fin |
+| `sunset` | 1.5 | the nearer | a SUNDAY SET begins |
+| `spout` | 1.5 | television | the second knock, before it blows |
+| `gold`, `pearl` | 1.25, 1.33 | television | in the wreck; in the clam, once its fin is won |
+| `scoop`, `hook` | 1.0 | blimp | the pelican, the boy, has the ball off an edge |
+| `flat` | 2.42 | television | as it sinks |
+| `gameover` | 1.83 | the nearer | the last ball |
+
+`ride` is made and not used: nothing holds a ball that is on a wave. Twelve pages of words are made too, and are not on the page.
+
+**The camera frames the display.** This is the engine's, for every table (FLIPPER-SPEC 43), and the page follows it now: the whole display with six lines round it and the place the ball will come
+out of, the nearest line that has both; where none has, the display, and back to the ball for the last half second. Measured in a browser: every clip whole in view within
+0.22 s of its start, and the ball in view at each release. `hang` has the furthest to go and is whole for 68% of its length.
+
+**The pelican's throw** went into the gondola at 18 of 21 strengths. It is flatter now, `30 + 120p` across and `190 + 30p` up: none meets it, the nearest by 11. A soft one comes down in the
+middle, a harder one further right, 0.65 to 0.9 of the pull is on the boy, and a full one mostly goes by him.
+
+### 14.13 The pelican takes a breath
+
+How long the key has been held is how much breath he has: his pouch fills in six steps (`pel-puff0` to `5`), a balloon on his chest and his face red at the last, a tone and a breath higher at each,
+and six bars climb on the blimp's display, which is in view above him. Then he blows, and the ball goes out on it.
+
+**The layout is done, by the owner's word (2026-12-26): next is the engine.** What that takes is [FLOPPY-FLIPPER-SURF-ENGINE.md](FLOPPY-FLIPPER-SURF-ENGINE.md).
+
