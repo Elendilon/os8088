@@ -8796,8 +8796,11 @@ a logged breakpoint at every label of the colours' routines.
 
 **The runs awake are a list** (`ffv_prlist`, `[ffv_pral]`, `[ffv_prag]`): `ffv_pruns` walked all of a table's
 runs whenever one was due, 150 clocks one awake and 100 one asleep. The list is made when the wake word
-changes; one awake and not due is 75 clocks, one asleep nothing; its end is a record that is always far
-behind (`[ffv_prsen]`). A stepped group joins the queue in line. 640K 1,797 to 1,170 clocks an image; with
+changes; one awake and not due is 75 clocks (80 with 118.16's instruction, reckoned), one asleep nothing; its
+end is a record kept 100 ticks behind (`[ffv_prsen]`), judged as a run is: by the sign of its time less now.
+**As this was first built that was JG on the subtraction's own flags, which compares the two times**: for 100
+ticks of the clock's every 65,536 the end read as a run not yet due and the walk left the list (118.16: the
+freeze of 2026-12-26). A stepped group joins the queue in line. 640K 1,797 to 1,170 clocks an image; with
 every card in 3,272 to 2,682; ESCAPEMENT 2,240 to 1,648.
 
 **Event Horizon's cycles are looked at by straight code**, eight bytes a cycle, entered at the table's first

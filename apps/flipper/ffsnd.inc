@@ -1907,7 +1907,8 @@ fs_spk:
     jz .blip                    ; where FSV_DYN goes 0 when a macro runs out
     mov bx, [di + FSV_T0]
     sub bx, [fs_v + FSV_T0]
-    jg .lead
+    or bx, bx                   ; (keyed AFTER it: the difference's sign, for the song's
+    jg .lead                    ; sub-ticks are a word that wraps - FLIPPER-SPEC 118.16)
 .blip:
     sub cx, ax
     mov bh, 2
