@@ -30,17 +30,19 @@ As first painted the eight fins alone were 2.2 times all the VGA has over. **`su
 | | is | room |
 |---|---|---|
 | the fins in the card, addresses | 8,648 | 13,168, with the next line |
-| loose things: cells and what is under them | 3,416 | |
-| **left in the card** | **1,104** | |
+| loose things and his face under the board: cells and what is under them | 3,713 | |
+| **left in the card** | **807** | |
 | the loose things' pictures, RAM | 13,879 bytes | 17,000 |
-| the cast that stands in one place, RAM | 17,034 bytes | 20,000 |
+| the cast that stands in one place, RAM | 19,782 bytes | 20,000 |
 
 What was done for it, and is on the page:
 
 - **The fins**: blades 0.8 as wide, all of it 0.7 of the size it had, three places a way and not five, and **the hand stays still**: only what it holds swings. The physics is what it was.
 - **The top pair and the bottom pair take turns in one place** in the card: no view shows both. They are changed over as the view crosses the middle.
-- **Ocho has seven faces**, not eighteen: about him five ways, a grin, not amused. **His head no longer goes under water**: 119 x 112 was a third of a frame's memory at a stroke and lay across the diver.
-- **The pelican** is one bird with three sizes of pouch. The boy has two poses, the clam and the moray two each. The diver is 54 x 22 and is not seen to be hit; the foot his fin is gone from is a small box laid over him.
+- **Ocho has six faces**, not eighteen: about him four ways, a grin, not amused. They are in RAM: from one look to another 200 to 370 addresses change, 14k to 25k clocks by the sum of a blit's 68 an address, inside what an image has over.
+- **His head goes under water small, and by steps** (the owner's idea). 119 x 112 at a stroke was a third of a frame's memory and lay across the diver. Now his face goes from the head above, which is the plate as it is painted,
+  and one of 36 x 34 is let down between the fins, where no other picture ever comes: 9, 18, 27 and 34 lines, a step every other image, some 6k to 21k clocks each. It comes down over itself, so only going up has
+  anything to put back: 306 addresses kept in the card. Two pictures, which differ by where he looks. In all 3.7KB.
 - **The gulls** are one bird, three faces, and a mask with an ice cream.
 
 **It wants from the engine**: tables of poses by flipper (one count serves all now), five bands a pose and not three, and one new thing: **a box whose poses are in RAM**, written in a frame's slack. None exists on the VGA.

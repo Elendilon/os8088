@@ -1417,6 +1417,30 @@ def duckhead(A, **f):
     A.at(0, 0)
 
 
+PEEK = (144, 322, 36, 34)                                                   # between the two fins, under the board, over the diver: no other picture ever comes here
+
+
+def peek(A, g):
+    """Bent double over the edge of his board, as the TABLE has it: a small face the wrong way up, let down a few lines a picture. g -1, 0, 1: which way he looks."""
+    x0, y0, w, h = PEEK
+    A.phase = lambda X, Y: np.hypot(X, Y - 30) / WAVE
+    A.at(x0 + w / 2, y0)
+    A.put(blob((-17, -8), (17, -8), (17.2, 10), (16.6, 24), (12, 34), (0, 38.4), (-12, 34), (-16.6, 24), (-17.2, 10)), "ocho", lambda X, Y: 0.60 - 0.010 * X - 0.004 * Y, 1.2, lit=0.4, fall=8, dith=0.7, name="pk")
+    for x, y, q in ((-3, 34.5, 1.8), (6, 33, 1.3), (-10, 31, 1.2)):          # freckles, on what is now underneath
+        A.put(ell(x, y, q), "ocho", 0.12, 0, clip="pk")
+    A.phase = Art.phase
+    for s in (-1, 1):
+        e = ell(8.0 * s, 20, 7.4, 8.0)
+        A.put(e, "eyew", 1.0, 1.1, name="pe")
+        A.put(ell(8.0 * s + 2.4 * g, 18.6, 4.6), "ink", 0, clip="pe")
+        A.put(ell(8.0 * s + 2.4 * g, 18.6, 3.8), "fin", 0.75, clip="pe")
+        A.put(cap([(8.0 * s + 2.4 * g - 1.8, 18.6), (8.0 * s + 2.4 * g + 1.8, 18.6)], 1.2), "ink", 0, clip="pe")
+        A.dot(8.0 * s + 2.4 * g - 2, 16.4, "wall", 4)
+        A.put(e & above(lambda X: 14.6 + 0.0 * X) if False else e & below(lambda X: 25.2 + 0.0 * X), "ocho", 0.42, clip="pe")                                 # his lids hang the other way
+    A.put(cap([(-6, 7.4), (-2, 5.6), (4, 5.8), (7, 8.2)], 0.8), "ink", 0)      # a smile, upside down
+    A.at(0, 0)
+
+
 # ====================================================================== the people and the birds: all sprites ==
 MIX.update({"plume": [("wall", 0), ("wall", 1), ("wall", 2), ("cloud", 1), ("wall", 3), ("wall", 4)], "bill": [("fin", 0), ("fin", 1), ("fin", 2), ("fin", 3)],
             "pouch": [("vest", 1), ("oran", 0), ("beak", 0), ("beak", 1), ("skin", 3)], "straw": [("fin", 0), ("hair", 1), ("hair", 2), ("hair", 3)], "flesh": [("skin", 0), ("skin", 1), ("skin", 2), ("skin", 3)],
@@ -2870,6 +2894,10 @@ def build(out):
         A = Art(90, W + 1, 260, 440)
         duckhead(A, **f)
         A.sprite(t, "duck-" + nm)
+    for g, nm in ((-1, "l"), (1, "r")):
+        A = Art(PEEK[0], PEEK[1], PEEK[0] + PEEK[2], PEEK[1] + PEEK[3])
+        peek(A, g)
+        A.sprite(t, "peek-" + nm)
     A = Art(0, 400, 120, 540)
     peer(A)
     A.sprite(t, "peer", ~((np.arange(120)[None] >= 83) & (np.arange(400, 540)[:, None] >= 424)))
