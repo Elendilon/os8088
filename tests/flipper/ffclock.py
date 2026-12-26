@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Floppy Flipper: A TABLE THAT HAS BEEN OPEN FOR EIGHT MINUTES GOES ON (FLIPPER-SPEC 118.16).
 
-    python3 tests/flipper/ffclock.py [vga|cga|herc ...] [--table esc|k640|eh ...] [--only attract|game|cradle]
+    python3 tests/flipper/ffclock.py [vga|cga|herc ...] [--table esc|k640|eh ...] [--only attract|game|cradle|wake|flash]
                                      [--before TICKS] [--frames N]
 
 The VGA's colours run on a clock of REFRESHES, [ffv_now], a word that wraps: 32,768 of them are 7 minutes
@@ -26,9 +26,24 @@ raised flipper. Held to:
                               was before the list left one that fell due across the half standing for
                               fifteen minutes)
 
+The clock is put an even and an odd number of ticks short (a frame is two): a run's next step falls on
+either side of the half, and one that fell due across it was the one left standing.
+
+And what else was found wrong on a word that wraps (118.16), each red with its mend out:
+
+  ESCAPEMENT, the VGA   THE TABLE STOPPED AND WENT ON (a freeze, as midnight's): with no run awake the walk
+                        puts "none is due before" 32,767 ticks on, and the runs that woke were not looked
+                        at until a look changed or the view crossed the table's middle. And the same with
+                        49,152 ticks gone by while they slept (the barrel, shut for eleven minutes): the
+                        old next step reads as far ahead. Held to: every run awake steps within its ticks.
+  Event Horizon         A LAMP'S FLASH ACROSS THE HALF OF THE MODEL'S CLOCK ([ffs_t], steps: 3 min 54 s
+                        of a game at 140 a second): one that ends behind the half is lit until then and
+                        no longer (it went out at once); one that ends in the frame before it goes out
+                        (it stayed lit for 7.8 minutes).
+
 A card with no palette (the CGA, the Hercules) has no such clock: the frames alone, with the engine's own
-count of ticks (a word of 65,536 PIT counts, an hour) put by its wrap.
-Exit status 1 when a frame does not end or a step is nobody's.
+count of ticks (a word of 65,536 PIT counts, an hour) put by its wrap, and Event Horizon's flash.
+Exit status 1 when a frame does not end, a step is nobody's, a run stands or a flash is wrong.
 """
 import argparse
 import math
@@ -141,9 +156,9 @@ def run(card, table, only, before, frames):
 
         def across(what):
             """Past the clock's half and past its wrap, `frames` frames at most each. -> False: the game is gone."""
-            for h in HORIZONS:
-                name = "%s, the clock at %04Xh" % (what, h)
-                clock(h - before & 0xFFFF)
+            for h, short in [(h, b) for h in HORIZONS for b in ((before, before + 1) if vga else (before,))]:
+                name = "%s, the clock at %04Xh less %d" % (what, h, short)
+                clock(h - short & 0xFFFF)
                 step = vga and vw("ffv_pbk") and "..@ffv_q_rstep" in g.v and g.vat("..@ffv_q_rstep")
                 m.bp_exec(*([end, step] if step else [end]))
                 n, steps = 0, [0]
@@ -169,8 +184,66 @@ def run(card, table, only, before, frames):
                 if s16(now() - h) < AFTER:
                     bad.append("%s: %d frames and the clock is at %04Xh" % (name, n, now()))
                 behind(name)
-                notes.append("%s %04Xh: %d frames%s" % (what, h, n, ", %d steps" % steps[0] if step else ""))
+                notes.append("%s %04Xh less %d: %d frames%s" % (what, h, short, n, ", %d steps" % steps[0] if step else ""))
             return True
+
+        def woken():
+            """ESCAPEMENT, the VGA: the table stopped (every run asleep), and went on - at once, and with 49,152 ticks gone by
+            in its sleep. Each run awake steps within its ticks of now."""
+            FREEZE = equ("FFST_FREEZE", "ffesca.inc")
+            for gone in (0, 0xC000):
+                name = "the table stopped and went on" + (", %d ticks gone by in its sleep" % gone if gone else "")
+                st = ew("ffs_state")[0]
+                for a, b in (("ffs_fz_st", "ffs_state"), ("ffs_fz_t", "ffs_timer"), ("ffs_fz_clip", "ffs_clip")):
+                    m.write(g.eat(a), struct.pack("<H", ew(b)[0]))
+                m.write(g.eat("ffs_timer"), struct.pack("<H", 80))
+                m.write(g.eat("ffs_state"), struct.pack("<H", FREEZE))
+                for _ in range(10):
+                    frame()
+                if any(awake for _, awake in runs()):
+                    bad.append("%s: runs are awake with the table stopped" % name)
+                for n in ("ffv_now", "ffv_prx", "ffv_pbn"):       # (the clock went on; the runs slept)
+                    m.write(g.vat(n), struct.pack("<H", vw(n) + gone & 0xFFFF))
+                for _ in range(40):
+                    frame()
+                    if ew("ffs_state")[0] == st:
+                        break
+                else:
+                    bad.append("%s: the table did not go on" % name)
+                for _ in range(45):                       # (a run that stands is 64 ticks behind by then, whatever it was)
+                    frame()
+                if not any(awake for _, awake in runs()):
+                    bad.append("%s: no run woke" % name)
+                behind(name)
+                notes.append("%s: %d runs awake" % (name, sum(awake for _, awake in runs())))
+
+        def flash():
+            """Event Horizon: a lamp's flash whose end is behind the half of the model's clock, and one whose end is in the
+            frame before it. Lit until its end, and out within two frames of it."""
+            lamp = 43                                     # (the jackpot's: lit for a while after one, by nothing else)
+            for t0, till in ((0x7FE0, 0x8010), (0x7FE1, 0x7FFE)):
+                name = "a flash until step %04Xh" % till
+                m.write(g.eat("ffs_t"), struct.pack("<H", t0))
+                m.write(g.eat("ffe_fl") + 2 * lamp, struct.pack("<H", till))
+                m.write(g.eat("ffe_flmin"), struct.pack("<H", till))
+                m.write(g.eat("ffe_flon") + lamp, b"\1")
+                m.write(g.eat("ffe_flact"), b"\1")
+                m.write(g.eat("ffe_pdirty"), b"\1")
+                out = None
+                for n in range(40):
+                    frame()
+                    t, on = ew("ffs_t")[0], m.read(g.eat("ffe_flon") + lamp, 1)[0]
+                    left = s16(till - t)
+                    if on and left <= -16 and out is None:
+                        bad.append("%s: lit %d steps after its end (step %04Xh)" % (name, -left, t))
+                        out = t
+                    if not on and out is None:
+                        out = t
+                        if left > 0:
+                            bad.append("%s: out %d steps before its end (step %04Xh)" % (name, left, t))
+                if out is None:
+                    bad.append("%s: still lit at step %04Xh" % (name, ew("ffs_t")[0]))
+                notes.append("%s: out at step %04Xh" % (name, out or 0))
 
         m.bp_exec(end)
         for _ in range(8):
@@ -188,6 +261,10 @@ def run(card, table, only, before, frames):
                 bad.append("no game began")
             if only in (None, "game"):
                 alive = across("a ball waiting")
+            if alive and only in (None, "wake") and table == "esc" and vga:
+                woken()
+            if alive and only in (None, "flash") and table == "eh":
+                flash()
         if alive and only in (None, "cradle"):
             # the right flipper's key down, the flipper up, the ball put over it and left to lie (fffeel.py's cradle)
             i = next(j for j, f in enumerate(fl) if f["key"] == "R")
@@ -230,7 +307,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("cards", nargs="*", default=["vga"])
     ap.add_argument("--table", choices=("esc", "k640", "eh"), nargs="*", default=["esc", "k640", "eh"])
-    ap.add_argument("--only", choices=("attract", "game", "cradle"))
+    ap.add_argument("--only", choices=("attract", "game", "cradle", "wake", "flash"))
     ap.add_argument("--before", type=int, default=40, help="ticks short of the horizon the clock is put at")
     ap.add_argument("--frames", type=int, default=400)
     a = ap.parse_args()
