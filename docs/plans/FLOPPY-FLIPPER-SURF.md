@@ -889,3 +889,28 @@ ridden ball 247, the diver 442, the shoal 490; and nothing over that may be anyw
 
 **Still not priced:** his head under water (`duck-look`, 119 x 112, a place and not a loose thing, but 3,472 addresses at once), the spout, and a move timed on the emulated XT.
 
+### 14.12 The displays' clips, and the throw
+
+**Eleven clips** for the two 64 x 24 displays, 220 frames, 22,317 bytes packed: [SCLIPS.md](floppy-flipper/surf/clips/SCLIPS.md); `clips/reel.html` plays them all. Ten are on the page. A clip
+plays only while the ball is held, so its length is the hold, and every clock of the game stands with it (`t.play`, `t.pause` in `otable.js`):
+
+| clip | s | display | when |
+|---|---|---|---|
+| `gondola` | 3.0 | blimp | the ball goes in, in HANG EIGHT |
+| `hang` | 2.0 | the nearer | the eighth fin |
+| `sunset` | 1.5 | the nearer | a SUNDAY SET begins |
+| `spout` | 1.5 | television | the second knock, before it blows |
+| `gold`, `pearl` | 1.25, 1.33 | television | in the wreck; in the clam, once its fin is won |
+| `scoop`, `hook` | 1.0 | blimp | the pelican, the boy, has the ball off an edge |
+| `flat` | 2.42 | television | as it sinks |
+| `gameover` | 1.83 | the nearer | the last ball |
+
+`ride` is made and not used: nothing holds a ball that is on a wave. Twelve pages of words are made too, and are not on the page.
+
+**The camera frames the display.** This is the engine's, for every table (FLIPPER-SPEC 43), and the page follows it now: the whole display with six lines round it and the place the ball will come
+out of, the nearest line that has both; where none has, the display, and back to the ball for the last half second. Measured in a browser: every clip whole in view within
+0.22 s of its start, and the ball in view at each release. `hang` has the furthest to go and is whole for 68% of its length.
+
+**The pelican's throw** went into the gondola at 18 of 21 strengths. It is flatter now, `30 + 120p` across and `190 + 30p` up: none meets it, the nearest by 11. A soft one comes down in the
+middle, a harder one further right, 0.65 to 0.9 of the pull is on the boy, and a full one mostly goes by him.
+

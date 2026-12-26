@@ -55,24 +55,30 @@ function eightways(B, sky = 'round') {
   t.displays.push([104, 12], [96, 432]);
 
   // ---- the rules
-  const pts = (g, n) => g.add(n * (g.hang > g.t ? 5 : 1)), AIR = 8, SHALLOW = 352, NIP = 0.5, STAY = 14, ABOARD = 3;
+  const pts = (g, n) => g.add(n * (g.hang > g.t ? 5 : 1)), AIR = 8, SHALLOW = 352, NIP = 0.5, STAY = 14;
+  // THE DISPLAYS' CLIPS (../clips), and how long each holds the ball: its own length. While one is on, the ball is held, every clock of the game stands, and the camera frames
+  // the display it is on (0 the blimp's, 1 the television). `ride` is not here: nothing holds a ball that is on a wave
+  const CLIP = {gondola: 3, hang: 2, spout: 1.5, sunset: 1.5, gold: 1.25, pearl: 16 / 12, scoop: 1, hook: 1, flat: 29 / 12, gameover: 22 / 12};
+  t.play = (g, name, on, then) => { g.clip = g.show = {name, on, t: g.t}; g.hold(CLIP[name], q => { q.show = null; then(q) }) };
+  // where the ball just was, and on as it was going
+  t.pause = (g, name) => { const b = g.b, v = [b.x, b.y / A, b.vx, b.vy], u = g.under; g.resume = null; t.play(g, name, v[1] < 300 ? 0 : 1, q => { q.free(...(q.resume || v)); q.under = u }) };
   t.start = g => { g.got = {}; g.blows = {}; g.hang = 0; g.set3 = 18; g.setn = 0; g.air = AIR; g.rides = 0; g.pearls = 0; g.eye = 0; g.gulls = 0; g.sun = 0; g.suns = 0; g.lap = 0; g.whale = 0; g.spouts = 0; g.gold = 0; g.jack = 0; g.pot = 50000; g.aboard = false; g.clip = null; g.top = false; g.tossed = {}; g.birds = [{}, {}, {}]; g.dirt = 0; g.drop = null; g.splat = null; g.fed = {}; g.shoal = null; g.nextshoal = 8; g.shoals = g.rnd() * 2 | 0; g.bottle = null; g.thief = null; g.home = null; g.nextthief = 25; g.caught = 0; g.extra = false; g.letters = g.rnd() * 5 | 0; g.lost = []; g.turn = 0; g.safe = 0; g.side = g.rnd() < .5 ? -1 : 1; t.serve(g) };
   t.serve = (g, saved) => { g.b.st = 'wait'; g.b.x = 74; g.b.y = 170 * A; g.b.vx = g.b.vy = 0; g.pull = 0; g.flat = false; g.air = AIR; g.saved = !!saved; g.lit = g.rnd() * 3 | 0; g.say('HOLD, AND LET GO') };
   t.toss = (g, d, at) => { const x = d < 0 ? 82 : 254, y = d < 0 ? 80 : 60; g.carry([at, [at[0] + (x - at[0]) * .3, y - 4], [x - d * 0, y - 14], [x, y]], 0.55, q => q.free(x, y, -14 * d, 0), 'toss') };
   t.count = g => Object.keys(g.got).length + 2;
   t.fin1 = (g, by, n = 1) => { const f = FINS.find(q => q.by === by); if (!f || g.got[f.id]) return false; g.blows[by] = (g.blows[by] || 0) + n; if (g.blows[by] < f.need) { g.say(f.need - g.blows[by] + ' MORE'); pts(g, 1000); return true }
     g.got[f.id] = 1; g.T.flips.find(q => q.name === f.id).on = true; pts(g, 25000); g.say(f.name + ': ' + t.count(g) + ' OF 8'); g.safe = Math.max(g.safe, g.t + 8); g.emit('fin', f.id);                                    // ink: a while with nothing to lose
-    if (t.count(g) === 8) { if (g.sun) { g.sun = 0; g.gulls = 0; g.emit('sunend') } g.hang = g.t + 40; g.safe = g.hang; g.say('HANG EIGHT!'); g.emit('hang') } return true };
+    if (t.count(g) === 8) { if (g.sun) { g.sun = 0; g.gulls = 0; g.emit('sunend') } g.hang = g.t + 40; g.safe = g.hang; g.say('HANG EIGHT!'); g.emit('hang'); t.pause(g, 'hang') } return true };
   t.lose = (g, how) => { const x = g.b.x;
     // A FRIEND: the pelican fed, or the boy's hook baited, and he has the ball out of there. Once
-    if (how === 'urchin' && g.fed.pelican) { g.fed.pelican = false; g.say('GOOD BIRD'); g.emit('scoop', 'pelican'); g.carry([[x, 306], [58, 250], [66, 176], [74, 150]], 0.8, q => q.free(98, 158, 90, -250), 'scoop'); return }
-    if (how === 'crab' && g.fed.boy) { g.fed.boy = false; g.say('A BITE'); g.emit('scoop', 'boy'); g.carry([[x, 306], [240, 270], [214, 200], [203, 146]], 1, q => q.free(200, 144, -90, -190), 'hook'); return }
-    g.lost.push(how); if (g.t < g.safe) { t.serve(g, true); g.say('SAVED'); g.emit('saved'); return } g.emit('lost', how); if (g.extra) { g.extra = false; g.say('EXTRA BALL'); t.serve(g); return } if (++g.ballno > 3) { g.over = true; g.b.st = 'over'; g.say('GAME OVER') } else t.serve(g) };
+    if (how === 'urchin' && g.fed.pelican) { g.fed.pelican = false; g.say('GOOD BIRD'); g.emit('scoop', 'pelican'); g.carry([[x, 306], [58, 250], [66, 176], [74, 150]], 0.8, q => t.play(q, 'scoop', 0, q => q.free(98, 158, 90, -250)), 'scoop'); return }
+    if (how === 'crab' && g.fed.boy) { g.fed.boy = false; g.say('A BITE'); g.emit('scoop', 'boy'); g.carry([[x, 306], [240, 270], [214, 200], [203, 146]], 1, q => t.play(q, 'hook', 0, q => q.free(200, 144, -90, -190)), 'hook'); return }
+    g.lost.push(how); if (g.t < g.safe) { t.serve(g, true); g.say('SAVED'); g.emit('saved'); return } g.emit('lost', how); if (g.extra) { g.extra = false; g.say('EXTRA BALL'); t.serve(g); return } if (++g.ballno > 3) { g.over = true; g.b.st = 'over'; g.clip = {name: 'gameover', on: x > 0 && g.b.y / A > 300 ? 1 : 0, t: g.t}; g.say('GAME OVER') } else t.serve(g) };
   t.tick = (g, edge, keys) => { const b = g.b; if (g.t - (g.msgt || 0) > 2.4) g.msg = '';
-    if (g.aboard) { g.hang += 1 / 140; g.safe += 1 / 140 }
+    if (g.show) { const d = 1 / 140; for (const k of ['safe', 'set3', 'nextthief', 'nextshoal']) g[k] += d; for (const k of ['hang', 'sun', 'turn', 'thief']) if (g[k]) g[k] += d; if (g.shoal) g.shoal.t += d; if (g.splat) g.splat.t += d }
     if (b.st === 'wait') { if (g.hang) g.hang += 1 / 140; if (g.sun) { g.sun += 1 / 140; g.set3 += 1 / 140 } }               // a mode's clock stands while there is no ball
     if (b.st === 'wait') { if (keys & 7) { g.pull = Math.min(1, g.pull + 1 / 140 / 0.9); g.pulled = true } else if (g.pulled) { g.pulled = false; g.up = g.t; g.safe = Math.max(g.saved ? 0 : g.t + 12, g.hang);                                                    // in HANG EIGHT a lost ball comes straight back
-      g.first = true; const p = g.pull; g.free(96, 168, 40 + 210 * p, -230 - 150 * p); g.pull = 0; g.emit('launch') } }
+      g.first = true; const p = g.pull; g.free(96, 168, 30 + 120 * p, -190 - 30 * p); g.pull = 0; g.emit('launch') } }
     if (g.hang && g.t > g.hang) { g.hang = 0; g.say('WHAT A RIDE'); for (const f of FINS) { g.T.flips.find(q => q.name === f.id).on = false } g.got = {}; g.blows = {}; g.emit('hangend') }
     if (g.sun && g.t > g.sun) { g.sun = 0; g.gulls = 0; g.set3 = g.t + 15; g.setn = 0; g.say('FLAT CALM'); g.emit('sunend') }
     // the sets: small, small, big, then a lull. A SUNDAY SET has no lull: small, big, small, big
@@ -102,33 +108,34 @@ function eightways(B, sky = 'round') {
     if (g.bottle) { const s = g.bottle; s.x += g.side * 17 / 140; if (b.st === 'free' && !g.flat && Math.abs(b.x - s.x) < 15 && Math.abs(b.y / A - 304) < 15) { g.bottle = null; const [say, f] = MAIL[g.letters++ % 5]; pts(g, 3000); g.emit('letter'); f(g, pts); g.say(say) } else if (s.x < 56 || s.x > 264) g.bottle = null }
     // the edges: the urchins, or the crab, take a moment to get hold of it; the current or a wave may take it out again
     const at = b.st === 'free' && g.under === 0.5 ? (b.x < t.edge[0] ? 'urchin' : b.x > t.edge[1] ? 'crab' : '') : ''; if (at) { g.nip = (g.nip || 0) + 1 / 140; if (g.nip > (t.nip ?? NIP)) { g.nip = 0; return t.lose(g, at) } } else g.nip = 0
-    if (b.st === 'free' && !g.flat) { if (g.under === 1 && b.y / A > SHALLOW) { g.air -= 1 / 140; if (g.air <= 0) { g.flat = true; g.say('FLAT'); g.emit('flat'); const y = b.y / A; g.carry([[b.x, b.y / A], [b.x + (160 - b.x) * .5, Math.max(y, 540)], [160, 616]], 2.4, q => t.lose(q, 'flat'), 'flat') } } else g.air = Math.min(AIR, g.air + 1 / 20) } };
+    if (b.st === 'free' && !g.flat) { if (g.under === 1 && b.y / A > SHALLOW) { g.air -= 1 / 140; if (g.air <= 0) { g.flat = true; g.say('FLAT'); g.emit('flat'); const y = b.y / A; g.carry([[b.x, b.y / A], [b.x + (160 - b.x) * .5, Math.max(y, 540)], [160, 616]], CLIP.flat, q => { q.clip = null; t.lose(q, 'flat') }, 'flat'); g.clip = {name: 'flat', on: 1, t: g.t} } } else g.air = Math.min(AIR, g.air + 1 / 20) } };
   t.rule = (g, id, n) => { const b = g.b;
     if (id === 'gull') { const q = g.birds[n]; if (sky === 'perch') q.up = g.t; if (b.y / A < q.y - 3 && !g.dirt && !g.drop && !g.splat && g.t > (g.nextdirt || 0) && g.rnd() < .3) { g.dirt = n + 1; g.nextdirt = g.t + 80 } }
     if (id === 'thief') { if (!g.thief) return; pts(g, 1000 * Math.min(20, Math.round(20 - 15 * (g.t - g.thief) / 9))); g.home = {n: g.thiefn, t: g.t, x: g.birds[g.thiefn].x, y: g.birds[g.thiefn].y}; g.thief = null; g.nextthief = g.t + 35; g.caught++; if (g.caught < 3) g.say(3 - g.caught + ' TO GO'); else if (g.caught === 3) { g.extra = true; g.say('EXTRA BALL') } else g.say('GOT IT BACK'); g.emit('caught'); return }
     if (id === 'gull') { pts(g, 100); if (g.first) { g.first = false; if (n === g.lit) { pts(g, 5000); g.say('GOOD THROW') } }
       // THE SUNDAY SET: a light on each gull; all three, and the waves come one after another for half a minute
-      if (!g.hang && !g.sun && !(g.gulls >> n & 1)) { g.gulls |= 1 << n; pts(g, 500); if (g.gulls === 7 && g.suns && !g.lap) { g.lap = 1; g.gulls = 0; g.say('GULLS AGAIN') } else if (g.gulls === 7) { g.lap = 0; g.sun = g.t + 30; g.safe = Math.max(g.safe, g.t + 12); g.suns++; g.set3 = g.t + 1.6; g.setn = 1; pts(g, 10000); g.say('SUNDAY SET'); g.emit('sun') } } return }
+      if (!g.hang && !g.sun && !(g.gulls >> n & 1)) { g.gulls |= 1 << n; pts(g, 500); if (g.gulls === 7 && g.suns && !g.lap) { g.lap = 1; g.gulls = 0; g.say('GULLS AGAIN') } else if (g.gulls === 7) { g.lap = 0; g.sun = g.t + 30; g.safe = Math.max(g.safe, g.t + 12); g.suns++; g.set3 = g.t + 1.6; g.setn = 1; pts(g, 10000); g.say('SUNDAY SET'); g.emit('sun'); if (b.st === 'free' && !g.flat) t.pause(g, 'sunset') } } return }
     if (id === 'flip') { g.top = n === 'left3' || n === 'right3'; return }
     // THE BLIMP: what the two at the top are for. The gondola is shut. Off a top fin it is a knock, and a knock puts 25,000 more behind the door. In HANG EIGHT the door is
     // open, and whatever comes to it goes in: the display shows what goes on in there, the clock stands, and it comes out with all that is behind the door
-    if (id === 'gondola') { if (g.hang && b.st === 'free' && !g.flat) { const n = g.pot; g.pot = 50000; g.jack++; g.aboard = true; g.emit('aboard'); g.clip = {name: 'gondola', t: g.t, on: 0};
-        g.b.x = 168; g.b.y = 82 * A; g.hold(ABOARD, q => { q.aboard = false; pts(q, n); q.say('BLIMP JACKPOT'); q.emit('jackpot'); q.free(176, 100, q.rnd() < .5 ? -70 : 70, 60) }); return }
+    if (id === 'gondola') { if (g.hang && b.st === 'free' && !g.flat) { const n = g.pot; g.pot = 50000; g.jack++; g.aboard = true; g.emit('aboard'); 
+        g.b.x = 168; g.b.y = 82 * A; t.play(g, 'gondola', 0, q => { q.aboard = false; pts(q, n); q.say('BLIMP JACKPOT'); q.emit('jackpot'); q.free(176, 100, q.rnd() < .5 ? -70 : 70, 60) }); return }
       if (g.top) { g.top = false; g.pot += 25000; pts(g, 5000); g.say('KNOCK KNOCK'); g.emit('knock') } else pts(g, 500); return }
     if (id === 'boom') { b.vy = 60; return }
     // the pelican and the boy, when they have no fin left to lose, put the ball UPSTAIRS, on the fin at the top
     if ((id === 'pelican' && g.got.left2 && g.got.left3 || id === 'boy' && g.got.right2 && g.got.right3) && b.st === 'free' && !g.flat && !(g.t < (g.tossed[id] || 0))) { g.tossed[id] = g.t + 15; pts(g, 1000); g.say('UPSTAIRS'); g.emit('toss', id); t.toss(g, id === 'pelican' ? -1 : 1, [b.x, b.y / A]); return }
     if (id === 'pelican' || id === 'boy' || id === 'diver' || id === 'boat' || id === 'moray') { if (id === 'boat' && g.t - (g.boat || -9) < 1) return; if (id === 'boat') g.boat = g.t; if (t.fin1(g, id)) return; pts(g, 500);
       // the hole in the wreck: with the duck gone there is room for a ball in it, and there is gold behind the duck
-      if (id === 'boat' && b.x > 236 && b.st === 'free' && !g.flat) { g.carry([[b.x, b.y / A], [264, 588]], 0.22, q => q.hold(0.9, q => { q.gold++; pts(q, 3000 * q.gold); q.say('GOLD'); q.emit('gold'); q.free(258, 556, -150, -120) }), 'hole') }
+      if (id === 'boat' && b.x > 236 && b.st === 'free' && !g.flat) { g.carry([[b.x, b.y / A], [264, 588]], 0.22, q => t.play(q, 'gold', 1, q => { q.gold++; pts(q, 3000 * q.gold); q.say('GOLD'); q.emit('gold'); q.free(258, 556, -150, -120) }), 'hole') }
       return }
-    if (id === 'clam' && !g.flat) { g.emit('shut'); g.hold(1.3, q => { q.air = AIR; if (!t.fin1(q, 'clam')) { q.pearls++; pts(q, 3000 * q.pearls); q.say('A PEARL') } q.free(57, 540, 30 + 60 * q.rnd(), -60) }); return }
+    if (id === 'clam' && !g.flat) { g.emit('shut'); b.x = 57; b.y = 552 * A; const out = q => { q.air = AIR; const v = [57, 540, 30 + 60 * q.rnd(), -60]; if (!t.fin1(q, 'clam')) { q.pearls++; pts(q, 3000 * q.pearls); q.say('A PEARL') } if (q.show) q.resume = v; else q.free(...v) };
+      if (g.got.left4) t.play(g, 'pearl', 1, out); else g.hold(1.3, out); return }                                                    // (the fin comes out of it the first time, and that is no pearl)
     if (id === 'wave') { const d = n.d; if (!n.big) { b.vy = -210; b.vx += 60 * d; pts(g, 200); return } g.rides++; pts(g, 10000 * g.rides * (g.sun ? 2 : 1)); g.say('RIDING IT'); g.emit('ride'); const x = b.x, e = d > 0 ? 236 : 84;   // the big one: up its shoulder, and off the top of it
       g.carry([[x, 306], [x + 24 * d, 284], [d > 0 ? Math.max(x + 40, e) : Math.min(x - 40, e), 272]], Math.max(0.6, Math.abs(e - x) / 125), q => q.free(e, 270, -70 * d, -430), 'ride'); return }
     // WHAT LIVES DOWN THERE: two knocks and he is awake, and blows; and the ball goes up with it, to the top
     if (id === 'eye' && !g.flat) { g.whale++; g.air = AIR; if (g.whale < 2) { pts(g, 5000); g.say('SOMETHING MOVED'); g.emit('stir'); return }
       g.whale = 0; g.spouts++; pts(g, 25000 * g.spouts); g.say('THAR SHE BLOWS'); g.emit('spout'); const d = g.got.left3 && (!g.got.right3 || g.spouts & 1) ? -1 : 1, x = 161 + d * 88;
-      g.carry([[b.x, 618], [161, 570], [x - d * 14, 530], [x, 490], [x, 300], [x + d * 6, 90], d < 0 ? [80, 78] : [256, 60]], 1.5, q => q.free(d < 0 ? 80 : 256, d < 0 ? 78 : 60, -14 * d, 0), 'spout'); return }  };
+      t.play(g, 'spout', 1, g => g.carry([[b.x, 618], [161, 570], [x - d * 14, 530], [x, 490], [x, 300], [x + d * 6, 90], d < 0 ? [80, 78] : [256, 60]], 1.5, q => q.free(d < 0 ? 80 : 256, d < 0 ? 78 : 60, -14 * d, 0), 'spout')); return }  };
   return t;
 }
 const api = {eightways, FINS, SKY: Object.keys(SKY), PERCH};

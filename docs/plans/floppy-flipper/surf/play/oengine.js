@@ -27,7 +27,7 @@ class Builder extends FF.Builder {
 
 class Game extends FF.Game {
   constructor(make, seed = 1) { super(() => make(Builder), seed) }
-  reset() { this.bumped = {}; this.under = 0; this.breath = 1; this.flat = false; this.waves = []; this.side = 1; this.pushed = -9; super.reset() }
+  reset() { this.bumped = {}; this.show = null; this.under = 0; this.breath = 1; this.flat = false; this.waves = []; this.side = 1; this.pushed = -9; super.reset() }
   // how much of the ball is in the water, 0 to 1
   wet(y = this.b.y) { return Math.min(1, Math.max(0, (y + R - this.sea) / (2 * R))) }
   get sea() { return SEA.line * A }
@@ -48,7 +48,7 @@ class Game extends FF.Game {
       if (this.dunking && f.up && f.down) f.way = -1; const want = keys & f.key || this.dunking && f.up && f.down ? f.way : 0, t0 = f.t, d = want - t0; f.t = t0 + Math.sign(d) * Math.min(Math.abs(d), DT / (want ? SEA.up : SEA.down)); f.a0 = f.a ?? this.angle(f); f.a = this.angle(f); f.w = (f.a - f.a0) / DT }
     this.press = 0;
     for (const m of T.movers) { const n = m.pts.length, u = (this.t / m.step) % n, k = Math.floor(u), q = m.pts[(k + 1) % n], f = u - k; m.x = m.pts[k][0] + (q[0] - m.pts[k][0]) * f; m.y = m.pts[k][1] + (q[1] - m.pts[k][1]) * f; m.dir = q[0] - m.pts[k][0]; if (m.cool > 0) m.cool -= DT }
-    for (const w of this.waves) { const was = w.t; w.t += DT; if (was < SEA.come && w.t >= SEA.come) this.emit('breaks', w) } if (this.waves.length && this.waves[0].t > SEA.come + 1.2) this.waves.shift();
+    if (!this.show) for (const w of this.waves) { const was = w.t; w.t += DT; if (was < SEA.come && w.t >= SEA.come) this.emit('breaks', w) } if (this.waves.length && this.waves[0].t > SEA.come + 1.2) this.waves.shift();
     if (b.st === 'hold') { b.t -= DT; if (b.t <= 0) { b.st = 'free'; this.then(this) } return }
     if (b.st === 'carry') { const P = this.path, e = P.L[P.L.length-1]; P.s += P.v * DT; let i = 1; while (i < P.L.length - 1 && P.L[i] < P.s) i++;
       const f = Math.min(1, (P.s - P.L[i-1]) / (P.L[i] - P.L[i-1])); b.x = P.p[i-1][0] + (P.p[i][0]-P.p[i-1][0]) * f; b.y = P.p[i-1][1] + (P.p[i][1]-P.p[i-1][1]) * f; if (P.s >= e) { b.st = 'free'; this.then(this) } return }
