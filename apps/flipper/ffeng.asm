@@ -2752,10 +2752,13 @@ FFE_ONEM    equ 1200            ; PIT counts before its present every refresh's 
                                 ; ready, by what its kind needs: or the frame is one image (118.12)
 FFE_ONEK    equ 2               ; ...and a refresh >> this sooner with a flipper struck in it
 ffe_play:
+    shr byte [ffe_stay], 1      ; (the last image's ball STAYED, 118.17: what it has travelled
+    jc .ko                      ; since the pole was last turned goes on counting)
     mov ax, [ffs_x + 1]         ; where the ball was: whole square units
     mov [ffe_ox], ax
     mov ax, [ffs_y + 1]
     mov [ffe_oy], ax
+.ko:
     call ffe_input
 %ifdef FF_TEST
     cmp byte [ffe_tgo], 3       ; the test build's REPLAY: this image's input
@@ -3085,6 +3088,53 @@ ffe_play:
 .nk:                            ; sampled here, 1.3k clocks - FLIPPER-SPEC 27)
     call [ffth + FFTH_WHERE]      ; -> [ffe_hide], SI = the place
 .pl:
+    ; THE DRAWN BALL DOES NOT FOLLOW A MOVE OF LESS THAN HALF A UNIT (FLIPPER-SPEC 118.17).
+    ; [ffe_x], [ffe_y] are the place the ball is drawn from, and they stay while the place
+    ; is within half a unit of them both ways: the ball is drawn where it was, with the
+    ; frame it had, the pole not turned. A ball lying in a cradle rests in a cycle of four
+    ; steps, a hundredth of a unit ACROSS a unit's line. An image of other than four steps -
+    ; a step owed or paid, a late frame's two, every refresh's two - showed the other half
+    ; of it, the pole turned a unit and back, and the ball changed frame where it lay.
+    ; The travel an image that stays does not show is not lost: [ffe_stay] keeps the next
+    ; image's [ffe_ox], [ffe_oy] where they are (ffe_play's top), so the pole turns by all
+    ; of it when the ball next moves.
+    cmp byte [ffe_hide], 0
+    jne .hid                    ; (a ball that is not drawn: as it was)
+    mov ax, [ffs_x + 1]
+    sub ax, [ffe_ox]            ; AX, DX = the travel, whole units
+    mov dx, [ffs_y + 1]
+    sub dx, [ffe_oy]
+    mov bx, dx                  ; two units or more either way: it moved, and the place is
+    inc bx                      ; not looked at (a ball in play: 30 clocks)
+    cmp bx, 2
+    ja .mv
+    mov bx, ax
+    inc bx
+    cmp bx, 2
+    ja .mv
+    mov bx, [si + 4]            ; ...by half a unit of the place it is drawn from, or more?
+    sub bx, [ffe_y]
+    add bx, 7Fh
+    cmp bx, 0FEh
+    ja .mv
+    mov bx, [si]
+    sub bx, [ffe_x]
+    add bx, 7Fh
+    cmp bx, 0FEh
+    ja .mv
+    mov bx, [si + 5]            ; (the low words say nothing of 256 units: a ball that was
+    sub bx, [ffe_y + 1]         ; hidden is drawn from where it will next appear)
+    inc bx
+    cmp bx, 2
+    ja .mv
+    mov bx, [si + 1]
+    sub bx, [ffe_x + 1]
+    inc bx
+    cmp bx, 2
+    ja .mv
+    mov byte [ffe_stay], 1      ; IT STAYS (its line is worked out again: a ride lowers it,
+    jmp short .still            ; FFTH_RIDE)
+.mv:
     push es
     push ds
     pop es
@@ -3094,22 +3144,24 @@ ffe_play:
     movsw
     movsw
     pop es
-    call ffe_place
-    ; --- the pole: turned by this image's travel -------------------------------
-    mov ax, [ffs_x + 1]
-    sub ax, [ffe_ox]            ; AX, DX = the travel, whole units
-    mov dx, [ffs_y + 1]
-    sub dx, [ffe_oy]
     mov bx, ax
     or bx, dx
     jz .still
-    cmp byte [ffe_hide], 0
-    jne .still
-    call ffe_turn
-    jmp ffe_pick
+    call ffe_turn               ; --- the pole: turned by the travel ---------------------
+    jmp ffe_path.on             ; (ffe_place, ffe_pick)
+.hid:
+    push es
+    push ds
+    pop es
+    mov di, ffe_x
+    movsw
+    movsw
+    movsw
+    movsw
+    pop es
 .still:
     mov byte [ffe_spd], 0
-    jmp ffe_pick
+    jmp ffe_path.on
 
 ; ffe_one1 - THIS FRAME IS ONE IMAGE (FLIPPER-SPEC 118.12): every refresh's first image
 ; takes the frame's other steps too. FFS_RATE2 is out of [ffe_set] until FFE_FRAME's end,
@@ -3858,6 +3910,7 @@ ffe_ox:     dw 0
 ffe_oy:     dw 0
 ffe_in:     db 0
 ffe_hide:   db 0
+ffe_stay:   db 0                ; the last image's ball was drawn where it was (118.17)
 ffe_long:   db 0                ; a long image (ffe_play)
 %ifdef FF_TEST
 ffe_bmy:    dw 0                ; the ball's line as the camera had it
