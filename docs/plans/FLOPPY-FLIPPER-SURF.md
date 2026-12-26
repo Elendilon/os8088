@@ -810,3 +810,37 @@ television, and the push pointed the wrong way. Measured before anything moved: 
 | under the set, longest | 1.3 s | 0.8 s |
 
 (A script that dunks often; one that never dunks hardly meets the bottom pair.) The page has a button for each pair, to try it at once.
+
+### 14.9 An open sky, three things more to do, and deaths
+
+The owner: the blimp and three gulls 74 pixels across filled the sky; a gull hit from above should now and then let something go on him; two or three mechanics more; the push once every few seconds.
+
+**The blimp is a picture.** The ball goes in front of her; only the gondola is solid, and off a top fin it is the jackpot. The gulls are redrawn at half the size (47
+across, 18 sitting) and there are **three skies to choose from, on the page** (`eightways(B, sky)`):
+
+| `sky` | the gulls | gull hits a minute | what it is like |
+|---|---|---|---|
+| `perch` | sit on the lighthouse, the awning and his head. One that is hit takes a turn round the sky, not solid, and comes back | 5.3 | the middle is always clear |
+| `pass` | cross together in a V, 7.5 s; then nothing for as long | 2.5 | the emptiest; a Sunday Set is rare |
+| `round` | go round the edge, a third of the way apart | 8.6 | the busiest |
+
+**What a gull lets go.** Hit from above, about one in three and never twice in 80 s, it waits until it is over his head. It lands, it sits, it runs down, and
+is gone in 14 s; the big wave, or the ball well under so that he puts his head down to look, washes it off at once for 2,500. He has two faces for it. It costs the player nothing.
+
+**One thing more in each part of the table.**
+- **The shoal** (under the board). The ball through it feeds the pelican, and the next one baits the boy's hook; what each has got is drawn on him. Fed, he takes one
+  ball off his side's edge and puts it back in the sky. This is the save the push used to be, and it is earned.
+- **A message in a bottle** (on the surface). In behind the third wave, on the current. The ball opens it: fish for both, the big wave, 50,000, a Sunday Set, or a knock on what sleeps.
+- **Stop thief** (in the sky). A gull in a mask takes an ice cream off the pier and has nine seconds to the cliff. 20,000 down to 5,000; the third one back is an extra ball, once a game.
+
+**Deaths.** The push is one, 110, and then nothing for 4.5 s; PUSH on the television is lit when he has it. With the friends' saves that alone made the scripts all
+but immortal (a ball 107 to 127 s), so the edges begin at 60 and 260, not 52 and 268, and have the ball in 0.5 s, not 0.8; and a shoal comes 32 s after the last was fed on.
+
+| scripted, aiming, missing 30% | `perch` | `pass` | `round` |
+|---|---|---|---|
+| a ball, median | 49 to 96 s | 36 s | 28 s |
+| lost at the edges, a game | 3.4 | 3.1 | 3.0 |
+| saved by a friend, a minute | 0.7 | 0.6 | 0.6 |
+
+(45 minutes of play each, so five to ten games: the medians move by half from run to run.)
+
