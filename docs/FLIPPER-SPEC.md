@@ -9746,3 +9746,59 @@ agent's own (`flipper-k640-played-cga`): the game its hand plays is one of sever
   rise reads the PIT at COUNT and lets the hand begin at STEP. `cga --clock 61440` was the game with the wrong
   image 8 runs of 8. Not to the count: an image's rise can stand at places 16 counts apart, which 16 is the
   launch's, and a game with a clock comparison inside them is one of two (4096: 6 of 7).
+
+### 118.16 A table open for eight minutes: the freeze of 2026-12-26, and words that wrap
+
+The owner, playing ESCAPEMENT on a VGA with a ball held on a flipper: the picture stood, no key answered,
+the music's notes died away. **A table open for 7 min 48 s on a VGA stopped for good: ESCAPEMENT and 640K,
+in attract or in a game, on any machine.** The hold was no part of it.
+
+`[ffv_now]` is a word of refreshes from the table's launch. `ffv_pruns` asked of each run awake whether its
+time was still to come by `sub ax, bp / jg`: JG reads the subtraction's flags, which compare the two times
+as signed numbers, and a time under 8000h is greater than one over it. With now at 8000h to 8063h the
+record that ends the list (118.3: 100 ticks behind) read as a run not yet due. The walk left the list and
+went on through the module's bytes; it came to the address of `[ffv_now]` itself, a "run" due now whose
+ticks are `[ffv_tick]`, 0 on a table with a palette by state, and `.more` (118.13) added 0 for ever. The
+list is round one's (3386ca19a). The compare is the palette by state's own (82): before the list it left a
+run that fell due as the clock went over standing for 15.6 minutes - two of ESCAPEMENT's and three of
+640K's, at the pass's base.
+
+**The mend is the difference's sign**: `or ax, ax` between the two. The module is as long as it was.
+
+**Every word of time was then read** (the register is `freeze-report.md` 4). Three more were wrong:
+
+- **A run that wakes is looked at now** (`ffv_zwake`, ESCAPEMENT). With no run awake - the table stopped
+  for a clip - the walk puts `[ffv_prx]` 32,767 ticks on. The list made again left it there: what turns by
+  the clock stood until a look changed or the view crossed the table's middle. A run asleep for more than
+  32,768 ticks woke with its old next step reading as ahead. `[ffv_prx]` is now when the wake word changes;
+  a run that wakes with its next step further ahead than its own ticks has it now. 640K's had both
+  (`ffv_prset`, `ffv_pspeed`). 48 bytes of the VGA's module.
+- **Event Horizon's flashes and its event's song** (`ffehf.inc`: `[ffe_flmin]`, `[ffe_fl]`, `[ffe_cend]`)
+  were the same compare on `[ffs_t]`'s low word, whose half is 3 min 54 s of a game on the VGA. A flash
+  that ended behind the half went out at once; one whose end fell in the frame before it stayed lit for
+  7.8 minutes. 6 bytes of the table's code.
+- **The speaker's "keyed after the lead"** (`ffsnd.inc`), on a song's sub-ticks: one note's choice. 2 bytes.
+
+Right as they were: Event Horizon's cycles and the ball's colours (`jns` on a difference); the engine's
+PIT ticks (an hour: only ever less a sample of some frames ago); attract's count; the displays' turn
+(it saturates). Left: FLOPPY-FLIPPER-NEXT, known faults.
+
+**The ball that twitched** before the freeze is the model's: a ball cradled on ESCAPEMENT's right flipper
+rests in a cycle of four steps, y 696.0000, 696.0000, 695.9922, 695.9922. A frame of four steps shows one of
+them; a frame that owes a step shows the other, a line away. Not changed.
+
+`tests/flipper/ffclock.py` (`flipper-esc-clock-wrap-*`, `-k640-`, `flipper-clock-wrap-*`): the shipped
+game with the clock, and every time kept against it, put 40 and 41 ticks short of its half and of its
+wrap, in attract, with a ball waiting and with a ball held; ESCAPEMENT stopped and going on, at once and
+after 49,152 ticks; a flash across the half of the model's clock. Every frame ends, every step is a run's
+that is awake, none stands. At 4c2a86270 frame 20 of attract never ends on ESCAPEMENT and 640K; at the
+base runs stand; each later mend out is its own red. A fresh game with the right flipper held froze at
+frame 16,248 before, and went on for 70,000 frames after, on each table.
+
+| bytes | before | now |
+|---|---|---|
+| the VGA's module | 39,121 | 39,169 |
+| the spine | 18,760 | 18,762 |
+| Event Horizon's code | 9,848 | 9,854 |
+
+No cluster.

@@ -1022,3 +1022,28 @@ pass began: the same wrong image at the commit the day started from.
 
 The lesson is the repository's own: an agent names the rows that cover its change, and the names
 are too few; the rows nobody named are why the whole set runs once at the end.
+
+## 2026-12-26 - the owner's freeze
+
+**Tested this day**: the freeze reproduced on MartyPC and pinned by a check on every table and card; a
+ball held for 33 minutes of game on each table on the mend; the palette's guards once each. Not tested: a
+play of eight minutes on 86Box or a real machine.
+
+The owner, the morning after the pass was merged: "Just got a freeze. Holding the ball in a cradle on the
+right flipper at the bottom of Escapement ... No key responds. No music." They had played one or two
+nights.
+
+- **It was not the cradle.** A ball held on that flipper in a fresh game went on for 16,247 frames and
+  the 16,248th never ended: 7 minutes 48 seconds after the table was opened, whatever the player did.
+- **It was the pass's.** Round one made the VGA's colour runs a list with an end that is "always far
+  behind". The walk asked "still to come?" of two TIMES with a signed jump, not of their difference: as
+  the 16-bit clock went over its half the list's end read as soon, the walk left the list, took the clock
+  itself for a run with no pace, and waited for it for ever. One instruction mends it.
+- **The same wrong compare was older and milder**: before the pass it left two of ESCAPEMENT's colour
+  runs and three of 640K's standing for a quarter of an hour. And a sweep of every word of time in the
+  game found five more of its kind, none a hang.
+- **Why 206 rows saw none of it**: not one of them has a table open for eight minutes. The check that
+  holds it now sets the clock just short of each of its two horizons and plays across.
+
+The lesson, the lead's own: a change that puts a TIME into a table wants its wrap asked about on the day
+it is made, and a pass that touches every frame wants one row that is simply long.
