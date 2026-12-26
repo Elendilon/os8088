@@ -125,6 +125,9 @@ fpk_unpack:
 .near:
     pop ds                      ; (ours)
     push ds
+%ifdef FPK_HOOK                 ; (an includer with something to do between two legs of FPK_LEG
+    FPK_HOOK                    ; bytes: a call that keeps every register. apps/postcard)
+%endif
 ..@fpk_u5:
     mov dx, strict word 0
 ..@fpk_e3:
@@ -137,6 +140,12 @@ fpk_unpack:
     shr ax, 1
     cmp ax, 8
     jb .slow
+%ifdef FPK_HOOK
+    cmp ax, FPK_LEG
+    jbe .leg
+    mov ax, FPK_LEG
+.leg:
+%endif
     add ax, di
     jc .full
     cmp ax, dx
@@ -394,6 +403,16 @@ fpk_table:
 .next:
     inc bx
 .n:
+%ifdef FPK_HOOK                 ; (a table is as long as many a leg)
+    test bl, 15
+    jnz .nh
+    push ds
+    push es
+    pop ds
+    FPK_HOOK
+    pop ds
+.nh:
+%endif
 ..@fpk_n:
     cmp bx, strict word 0
     jae .r

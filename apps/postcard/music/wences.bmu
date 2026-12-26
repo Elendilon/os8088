@@ -1,0 +1,175 @@
+; Good King Wenceslas
+; WRITTEN BY arrange.py from songs.py, which is where to change it.
+; Tempus adest floridum, Piae Cantiones, 1582 (J. M. Neale's words, 1853). G major; 126.
+; Footsteps in snow. The tune as written, for the band; then the talk between them: the page is
+; the flute, up high, and the king the horn, down low; and home together a tone up.
+song wences "Good King Wenceslas"
+groove 13
+unit 8
+rows 8
+measure 8
+spkbass
+voice lead horn
+voice bass pizz
+voice chord harp
+voice drum jing
+bass  B1 = q4 v13 o2 g:2 d:2 g:2 d:2 |
+drum  D1 = q17 v13 b:2 r:2 v11 b:2 r:2 |
+bass  B2 = q4 v13 o2 g:2 d:2 d:2 o1 a:2 |
+lead  L1 = @clar q2 v14 o4 g:2 g:2 g:2 a:2 |
+bass  B3 = q4 v13 o2 g:2 d:2 g:2 o1 a:2 |
+chord C1 = @lute q9 v3 o3 [gb>d]:2 v8 [gb>d]:2 r:2 [f+a>d]:2 |
+lead  L2 = @clar q2 v14 o4 g:2 g:2 @clar37 d:4 |
+bass  B4 = q4 v13 o2 g:2 o1 g:2 o2 d:2 o1 a:2 |
+chord C2 = r:2 @lute q9 v8 o3 [g>ce]:2 r:2 [df+a]:2 |
+lead  L3 = @clar q2 v14 o4 e:2 d:2 e:2 f+:2 |
+bass  B5 = q4 v13 o2 c:2 d:2 o1 a:2 a:2 |
+chord C3 = r:2 @lute q9 v8 o3 [dgb]:2 r:2 [da>c]:2 |
+lead  L4 = @clar58 q2 v14 o4 g:4 g:4 |
+chord C4 = r:2 @lute q9 v8 o3 [dgb]:2 r:2 [dgb]:2 |
+chord C5 = r:2 @lute q9 v8 o3 [dgb]:2 r:2 [df+a]:2 |
+chord C6 = r:2 @lute q9 v8 o3 [eg>c]:2 r:2 [df+a]:2 |
+lead  L5 = @clar q2 v14 o5 d:2 c:2 o4 b:2 a:2 |
+bass  B6 = q4 v13 o2 g:2 o1 e:2 o2 g:2 o1 a:2 |
+chord C7 = r:2 @lute q9 v8 o3 [ea>c]:2 r:2 [df+a]:2 |
+lead  L6 = @clar q2 v14 o4 b:2 a:2 @clar38 g:4 |
+bass  B7 = q4 v13 o2 g:2 o1 a:2 o2 e:2 o1 b:2 |
+chord C8 = r:2 @lute q9 v8 o3 [df+a]:2 r:2 [egb]:2 |
+lead  L7 = @clar q2 v14 o4 d:2 d:2 e:2 f+:2 |
+bass  B8 = q4 v13 o2 g:2 d:2 c:2 o1 a:2 |
+lead  L8 = @clar q2 v14 o4 g:2 g:2 @clar37 a:4 |
+bass  B9 = q4 v13 o2 e:2 o1 b:2 o2 d:2 o1 a:2 |
+chord C9 = r:2 @lute q9 v8 o3 [egb]:2 r:2 [df+a]:2 |
+chord C10 = r:2 @lute q9 v8 o3 [ea>c]:2 r:2 [df+>c]:2 |
+lead  L9 = @clar38 q2 v14 o4 g:4 @clar58 o5 c:4 |
+bass  B10 = q4 v13 o2 e:2 o1 b:2 o2 c:2 o1 g:2 |
+chord C11 = r:2 @lute q9 v8 o3 [egb]:2 r:2 [eg>c]:2 |
+lead  L10 = @clar58 q2 v14 o4 g:8 |
+chord C12 = r:2 @lute q9 v8 o3 [dgb]:2 r:2 q1 [dgb]:1 @harp v3 b:1 |
+lead  L11 = q2 v15 o4 g:2 g:2 g:2 a:2 |
+bass  B11 = q4 v13 o2 g:2 d:2 o3 g:2 o1 a:2 |
+chord C13 = q1 v3 o3 b:1 v11 o4 d:1 o3 b:1 o4 d:1 r:1 d:1 o3 a:1 o4 d:1 |
+drum  D2 = q17 v13 b:2 v9 b:2 v11 b:2 v9 b:2 |
+lead  L12 = q2 v15 o4 g:2 g:2 @horn37 d:4 |
+bass  B12 = q4 v13 o2 g:2 o1 g:2 o3 d:2 o1 a:2 |
+chord C14 = r:1 q1 v11 o4 d:1 c:1 e:1 r:1 o3 b:1 f+:1 a:1 |
+lead  L13 = q2 v15 o4 e:2 d:2 e:2 f+:2 |
+bass  B13 = q4 v13 o2 c:2 d:2 a:2 o1 a:2 |
+chord C15 = r:1 q1 v11 o4 c:1 o3 g:1 b:1 r:1 o4 c:1 o3 a:1 o4 c:1 |
+lead  L14 = @horn58 q2 v15 o4 g:4 g:4 |
+bass  B14 = q4 v13 o2 g:2 d:2 o3 g:2 o2 d:2 |
+chord C16 = r:1 q1 v11 o3 b:1 g:1 b:1 r:1 b:1 g:1 b:1 |
+lead  L15 = @flute q2 v14 o5 g:2 g:2 g:2 a:2 |
+chord C17 = r:1 q1 v11 o3 b:1 g:1 b:1 r:1 b:1 f+:1 a:1 |
+lead  L16 = @flute q2 v14 o5 g:2 g:2 d:4 |
+chord C18 = r:1 q1 v11 o3 b:1 g:1 o4 c:1 r:1 o3 b:1 f+:1 a:1 |
+lead  L17 = @flute q2 v14 o5 e:2 d:2 e:2 f+:2 |
+lead  L18 = @flute q2 v14 o5 g:4 g:4 |
+lead  L19 = q2 v15 o5 d:2 c:2 o4 b:2 a:2 |
+bass  B15 = q4 v13 o2 g:2 o1 e:2 o3 g:2 o1 a:2 |
+chord C19 = r:1 q1 v11 o3 b:1 a:1 o4 c:1 r:1 o3 b:1 f+:1 a:1 |
+lead  L20 = q2 v15 o4 b:2 a:2 g:4 |
+bass  B16 = q4 v13 o2 g:2 o1 a:2 o3 e:2 o1 b:2 |
+chord C20 = r:1 q1 v11 o3 b:1 f+:1 a:1 r:1 b:1 g:1 b:1 |
+lead  L21 = @flute q2 v14 o5 d:2 d:2 e:2 f+:2 |
+bass  B17 = q4 v13 o2 g:2 d:2 o3 c:2 o1 a:2 |
+chord C21 = r:1 q1 v11 o3 b:1 g:1 b:1 r:1 o4 c:1 o3 f+:1 a:1 |
+lead  L22 = @flute q2 v14 o5 g:2 g:2 a:4 |
+bass  B18 = q4 v13 o2 e:2 o1 b:2 o3 d:2 o1 a:2 |
+chord C22 = r:1 q1 v11 o3 b:1 g:1 b:1 r:1 a:1 f+:1 a:1 |
+lead  L23 = @flute q2 v14 o6 d:2 c:2 o5 b:2 a:2 |
+chord C23 = r:1 q1 v11 o3 b:1 a:1 o4 c:1 r:1 o3 b:1 f+:1 o4 c:1 |
+lead  L24 = @flute q2 v14 o5 g:4 o6 c:4 |
+bass  B19 = q4 v13 o2 e:2 o1 b:2 o3 c:2 o1 g:2 |
+chord C24 = r:1 q1 v11 o3 b:1 g:1 b:1 r:1 o4 c:1 o3 g:1 o4 c:1 |
+lead  L25 = @flute q2 v14 o5 g:8 |
+chord C25 = r:1 q1 v11 o3 b:1 g:1 b:1 r:1 b:1 @celes q6 v3 [b>g>d]:2 |
+lead  L26 = q2 v15 o4 a:2 a:2 a:2 b:2 |
+bass  B20 = @tuba q2 v15 o1 a:2 a:2 a:2 o2 e:2 |
+chord C26 = @celes q6 v11 o4 [c+e>a]:2 [c+e>a]:2 [c+e>a]:2 [eg+>b]:2 |
+drum  D3 = q17 v15 b:2 v11 b:2 v13 b:2 v11 b:2 |
+lead  L27 = q2 v15 o4 a:2 a:2 @horn37 e:4 |
+bass  B21 = @tuba q2 v15 o1 a:2 o2 d:2 e:2 e:2 |
+chord C27 = @celes q6 v11 o4 [c+e>a]:2 [df+>a]:2 q32 o3 [a>c+>e]:4 |
+lead  L28 = q2 v15 o4 f+:2 e:2 f+:2 g+:2 |
+bass  B22 = @tuba q2 v15 o2 d:2 o1 a:2 b:2 o2 e:2 |
+chord C28 = @celes q6 v11 o3 [a>d>f+]:2 [a>c+>e]:2 [b>d>f+]:2 [b>e>g+]:2 |
+lead  L29 = @horn58 q2 v15 o4 a:4 a:4 |
+bass  B23 = @tuba q2 v15 o1 a:2 a:2 a:2 a:2 |
+chord C29 = @celes q32 v11 o4 [c+e>a]:4 [c+e>a]:4 |
+lead  L30 = q2 v15 o5 e:2 d:2 c+:2 o4 b:2 |
+bass  B24 = @tuba q2 v15 o1 a:2 b:2 a:2 o2 e:2 |
+chord C30 = @celes q6 v11 o4 [a>c+>e]:2 [f+b>>d]:2 [ea>>c+]:2 [eg+>b]:2 |
+lead  L31 = q2 v15 o5 c+:2 o4 b:2 a:4 |
+bass  B25 = @tuba q2 v15 o1 a:2 o2 e:2 f+:2 f+:2 |
+chord C31 = @celes q6 v11 o4 [ea>>c+]:2 [eg+>b]:2 q32 [c+f+>a]:4 |
+lead  L32 = q2 v15 o4 e:2 e:2 f+:2 g+:2 |
+bass  B26 = @tuba q2 v15 o1 a:2 a:2 o2 d:2 e:2 |
+chord C32 = @celes q6 v11 o3 [a>c+>e]:2 [a>c+>e]:2 [a>d>f+]:2 [b>e>g+]:2 |
+lead  L33 = q2 v15 o4 a:2 a:2 @horn37 b:4 |
+bass  B27 = @tuba q2 v15 o2 f+:2 f+:2 e:2 e:2 |
+chord C33 = @celes q6 v11 o4 [c+f+>a]:2 [c+f+>a]:2 q32 [eg+>b]:4 |
+lead  L34 = q2 v15 o4 a:4 @horn58 o5 d:4 |
+bass  B28 = @tuba q2 v15 o2 f+:2 f+:2 d:2 d:2 |
+chord C34 = @celes q32 v11 o4 [c+f+>a]:4 [f+a>>d]:4 |
+lead  L35 = @horn58 q2 v15 o4 a:8 |
+chord C35 = @celes q84 v11 o4 [c+e>a]:8 |
+lead  L36 = @celes q6 v14 o5 a:2 o6 a:2 o5 a:2 r:2 |
+bass  B29 = q4 v13 o1 a:2 e:2 a:2 r:2 |
+drum  D4 = q17 v13 b:2 v11 b:2 v13 b:2 r:2 |
+order -    B1   -    D1
+order -    B2   -    D1
+order L1   B3   C1   D1
+order L2   B4   C2   D1
+order L3   B5   C3   D1
+order L4   B1   C4   D1
+order L1   B3   C5   D1
+order L2   B4   C6   D1
+order L3   B5   C3   D1
+order L4   B1   C4   D1
+order L5   B6   C7   D1
+order L6   B7   C8   D1
+order L3   B5   C3   D1
+order L4   B1   C4   D1
+order L7   B8   C5   D1
+order L8   B9   C9   D1
+order L5   B6   C10  D1
+order L9   B10  C11  D1
+order L10  B1   C12  D1
+order L11  B11  C13  D2
+order L12  B12  C14  D2
+order L13  B13  C15  D2
+order L14  B14  C16  D2
+order L15  B11  C17  D2
+order L16  B12  C18  D2
+order L17  B13  C15  D2
+order L18  B14  C16  D2
+order L19  B15  C19  D2
+order L20  B16  C20  D2
+order L13  B13  C15  D2
+order L14  B14  C16  D2
+order L21  B17  C21  D2
+order L22  B18  C22  D2
+order L23  B15  C23  D2
+order L24  B19  C24  D2
+order L25  B14  C25  D2
+order L26  B20  C26  D3
+order L27  B21  C27  D3
+order L28  B22  C28  D3
+order L29  B23  C29  D3
+order L26  B20  C26  D3
+order L27  B21  C27  D3
+order L28  B22  C28  D3
+order L29  B23  C29  D3
+order L30  B24  C30  D3
+order L31  B25  C31  D3
+order L28  B22  C28  D3
+order L29  B23  C29  D3
+order L32  B26  C32  D3
+order L33  B27  C33  D3
+order L30  B24  C30  D3
+order L34  B28  C34  D3
+order L35  B23  C35  D3
+order L36  B29  -    D4
+order -    -    -    -
+loop 54

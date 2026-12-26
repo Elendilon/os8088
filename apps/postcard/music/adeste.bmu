@@ -1,0 +1,68 @@
+; O Come, All Ye Faithful
+; WRITTEN BY arrange.py from songs.py, which is where to change it.
+; Adeste fideles, John Francis Wade, about 1743. G major, then A; 113. Clarinet and strings;
+; `O come, let us adore Him` begins with one voice, then two, then all; then the organ, the horn and bells.
+song adeste "O Come, All Ye Faithful"
+groove 15 14
+unit 8
+rows 32
+measure 8
+spkbass
+voice lead horn
+voice bass tuba
+voice chord strg
+voice drum jing
+lead  L1 = @celes q9 v13 o5 d:2 g:2 f+:2 a:2 q67 g:6 @clar q2 v14 o4 g:2 @clar58 g:4 @clar d:2 g:2 @clar37 a:4 @clar58 d:4 |
+bass  B1 = @harp q5 v13 o2 g:2 o3 d:2 c:2 o2 a:2 g:2 o3 d:2 c:2 o2 a:2 v12 g:2 o3 d:2 g:2 d:2 o2 d:2 a:2 o3 d:2 o2 a:2 |
+chord C1 = r:14 q2 v3 o3 [a>c]:2 v10 [b>d]:4 &[gb]:4 &[f+>d]:4 &[f+a]:4 |
+lead  L2 = @clar q2 v14 o4 b:2 a:2 b:2 o5 c:2 @clar49 o4 b:4 @clar a:2 g:2 @clar38 g:4 @clar f+:2 e:2 f+:2 g:2 a:2 b:2 |
+bass  B2 = @harp q5 v12 o2 g:2 a:2 o3 g:2 g:2 o2 d:2 b:2 o3 d:2 o2 b:2 e:2 b:2 o3 d:2 e:2 o2 d:2 b:2 o3 d:2 o2 b:2 |
+chord C2 = v10 o3 [g>d]:2 &[f+>d]:2 &[g>d]:2 &[g>e]:2 &[b>g]:4 &[a>f+]:2 &[g>e]:6 &[f+>d]:2 &[g>c+]:2 &[f+>d]:2 &[g>d]:2 &[f+>d]:2 q2 &[g>d]:2 |
+lead  L3 = @clar49 q2 v14 o4 f+:4 @clar37 e:3 @clar d:1 @clar58 d:6 r:2 @clar37 o5 d:4 @clar c:2 o4 b:2 @clar38 o5 c:4 @clar49 o4 b:4 |
+bass  B3 = @harp q5 v12 o2 a:2 o3 f+:2 g:2 e:2 o2 d:2 a:2 o3 d:2 o2 a:2 g:2 o3 d:2 a:2 g:2 o2 a:2 o3 e:2 g:2 d:2 |
+chord C3 = v10 o3 [f+>d]:4 &[g>c+]:3 &[f+a]:9 &[gb]:4 &[f+>d]:2 &[g>d]:2 &[a>e]:4 q2 &[b>g]:4 |
+lead  L4 = @clar q2 v14 o4 a:2 b:2 g:2 a:2 @clar49 f+:3 @clar e:1 d:2 g:2 g:2 f+:2 g:2 a:2 @clar58 g:4 @clar d:2 b:2 |
+bass  B4 = @harp q5 v12 o2 d:2 o3 d:2 e:2 e:2 @pizz q7 o2 d:2 f+:2 d:2 r:18 |
+chord C4 = v10 o4 [cf+]:2 o3 &[b>g]:2 &[b>e]:2 o4 &[ce]:2 o3 &[a>d]:2 &[f+>d]:2 q2 &[f+a]:2 r:16 o4 g:2 |
+lead  L5 = @clar q2 v14 o4 b:2 a:2 b:2 o5 c:2 @clar49 o4 b:4 @clar a:2 b:2 o5 c:2 o4 b:2 a:2 g:2 @clar49 f+:4 @clar g:2 o5 c:2 |
+bass  B5 = @pizz q7 v13 o2 g:2 d:2 g:2 a:2 d:2 d:2 d:2 g:2 a:2 g:2 f+:2 e:2 d:2 d:2 b:2 c:2 |
+chord C5 = q2 v10 o4 g:2 f+:2 g:2 a:2 g:4 f+:2 r:2 o3 [e>ca]:2 &[db>g]:2 &[da>f+]:2 &[gb>e]:2 &[f+a>d]:4 &[gb>d]:2 &[g>ce]:2 |
+lead  L6 = @clar49 q2 v14 o4 b:4 @clar37 a:3 @clar g:1 @clar58 g:6 r:2 @bell q9 o5 b:2 o6 d:2 c:2 o5 e:2 f+:2 a:2 g+:2 @horn q2 v15 o4 a:2 |
+bass  B6 = @pizz q7 v13 o2 d:2 d:2 d:2 d:2 g:2 g:2 g:2 g:2 g:2 d:2 c:2 o1 g:2 o2 d:2 o1 a:2 o2 e:2 o1 b:2 |
+chord C6 = v10 o3 [gb>d]:4 &[a>cf+]:3 q2 &[gb>d]:9 r:14 @organq v3 [db>e]:2 |
+drum  D1 = r:20 q0 v11 G:2 r:2 v12 D:2 r:2 v13 E:2 r:2 |
+lead  L7 = @horn58 q2 v15 o4 a:4 @horn e:2 a:2 @horn37 b:4 @horn58 e:4 @horn o5 c+:2 o4 b:2 o5 c+:2 d:2 @horn49 c+:4 @horn o4 b:2 a:2 |
+bass  B7 = q2 v15 o1 a:2 a:2 a:2 a:2 o2 e:2 e:2 e:2 e:2 o1 a:2 o2 e:2 o1 a:2 o2 d:2 e:2 e:2 e:2 f+:2 |
+chord C7 = @organq v12 o3 [a>c+e]:4 &[ea>c+]:4 &[eb>g+]:4 &[eg+b]:4 &[ea>c+]:2 &[eb>g+]:2 &[e>c+a]:2 &[f+>da]:2 &[e>c+a]:4 &[eb>g+]:2 q2 &[a>c+f+]:2 |
+drum  D2 = q0 v13 A:2 r:6 v12 E:2 r:6 v13 A:2 r:6 v12 E:2 r:6 |
+lead  L8 = q2 v15 o4 a:4 g+:2 f+:2 g+:2 a:2 b:2 o5 c+:2 @horn49 o4 g+:4 @horn37 f+:3 @horn e:1 @horn58 e:6 r:2 |
+bass  B8 = q2 v15 o2 f+:2 f+:2 e:2 o1 b:2 o2 e:2 e:2 e:2 e:2 o1 b:2 b:2 b:2 b:2 o2 e:2 e:2 e:2 e:2 |
+chord C8 = @organq v12 o3 [a>c+f+]:4 &[g+b>e]:2 &[f+a>d+]:2 &[g+b>e]:2 &[a>c+e]:2 &[g+b>e]:2 &[a>c+e]:2 &[g+b>e]:4 &[f+a>d+]:3 q2 &[eg+b]:9 |
+lead  L9 = @horn37 q2 v15 o5 e:4 @horn d:2 c+:2 d:4 @horn49 c+:4 @horn o4 b:2 o5 c+:2 o4 a:2 b:2 @horn49 g+:3 @horn f+:1 e:2 a:2 |
+bass  B9 = q2 v15 o1 a:2 a:2 b:2 o2 c+:2 o1 b:2 b:2 a:2 a:2 o2 e:2 o1 a:2 o2 f+:2 o1 b:2 o2 e:2 e:2 e:2 o1 a:2 |
+chord C9 = @organq v12 o3 [ea>c+]:4 &[eb>g+]:2 &[e>c+a]:2 &[f+>db]:4 &[e>c+a]:4 &[db>g+]:2 &[e>c+a]:2 &[a>c+f+]:2 &[b>df+]:2 q2 &[g+b>e]:4 @bell q9 v3 [eg+b]:2 v11 o4 [c+e>a]:2 |
+lead  L10 = q2 v15 o4 a:2 g+:2 a:2 b:2 @horn58 a:4 @horn e:2 o5 c+:2 c+:2 o4 b:2 o5 c+:2 d:2 @horn49 c+:4 @horn o4 b:2 o5 c+:2 |
+bass  B10 = q2 v15 o1 a:2 o2 e:2 o1 a:2 o2 e:2 o1 a:2 a:2 a:2 a:2 a:2 o2 e:2 o1 a:2 b:2 o2 e:2 e:2 e:2 o1 a:2 |
+chord C10 = @bell q9 v11 o4 [c+e>a]:2 o3 [b>e>g+]:2 o4 [c+e>a]:2 [eg+>b]:2 q38 [c+e>a]:4 q9 o3 [a>c+>e]:2 o4 [ea>>c+]:2 [ea>>c+]:2 [eg+>b]:2 [ea>>c+]:2 [f+b>>d]:2 q38 [ea>>c+]:4 q9 [eg+>b]:2 [ea>>c+]:2 |
+lead  L11 = q2 v15 o5 d:2 c+:2 o4 b:2 a:2 @horn49 g+:4 @horn a:2 o5 d:2 @horn49 c+:4 @horn37 o4 b:3 @horn a:1 @horn58 a:4 @horn a:2 o5 d:2 |
+bass  B11 = q2 v15 o1 b:2 a:2 o2 g+:2 f+:2 e:2 e:2 c+:2 d:2 e:2 e:2 e:2 e:2 o1 a:2 a:2 a:2 o2 d:2 |
+chord C11 = @bell q9 v11 o4 [f+b>>d]:2 [ea>>c+]:2 [eg+>b]:2 [c+f+>a]:2 q38 o3 [b>e>g+]:4 q9 o4 [c+e>a]:2 [f+a>>d]:2 q38 [ea>>c+]:4 q9 [eg+>b]:2 @organq q2 v3 o3 [db>e]:2 v12 [a>c+e]:6 &[a>df+]:2 |
+drum  D3 = q0 v13 A:2 r:6 v12 E:2 r:6 v13 A:2 r:6 A:2 r:6 |
+lead  L12 = @horn49 q2 v15 o5 c+:8 c+:4 @horn37 o4 b:3 @horn a:1 @horn58 a:8 r:8 |
+bass  B12 = q2 v15 o2 e:2 e:2 e:2 e:2 e:2 e:2 e:2 e:2 o1 a:8 r:8 |
+chord C12 = @organq v12 o3 [a>c+e]:12 &[b>dg+]:3 q2 &[a>c+e]:1 [a>c+e]:8 r:8 |
+drum  D4 = q0 v13 E:2 r:2 E:2 r:2 E:2 r:2 v14 E:2 r:2 v15 A:2 r:14 |
+order L1   B1   C1   -
+order L2   B2   C2   -
+order L3   B3   C3   -
+order L4   B4   C4   -
+order L5   B5   C5   -
+order L6   B6   C6   D1
+order L7   B7   C7   D2
+order L8   B8   C8   D2
+order L9   B9   C9   D2
+order L10  B10  C10  D2
+order L11  B11  C11  D3
+order L12  B12  C12  D4
+order -    -    -    -
+loop 12

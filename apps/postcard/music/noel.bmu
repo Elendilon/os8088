@@ -1,0 +1,158 @@
+; The First Noel
+; WRITTEN BY arrange.py from songs.py, which is where to change it.
+; English traditional (Sandys, 1833). D major; 109. A flute over a harp; then the
+; horn and the strings, and for the refrain bells above them.
+song noel "The First Noel"
+groove 15
+unit 8
+rows 6
+measure 6
+spkbass
+voice lead flute
+voice bass harp
+voice chord celes
+lead  L1 = @celes q10 v13 o5 f+:2 a:2 b:2 |
+bass  B1 = q1 v12 o2 d:1 a:1 o3 d:1 f+:1 g:1 d:1 |
+lead  L2 = @celes q10 v13 o5 a:2 f+:2 e:2 |
+bass  B2 = q1 v12 o2 d:1 a:1 o3 d:1 f+:1 g:1 e:1 |
+lead  L3 = @celes q10 v13 o5 d:2 b:2 g:2 |
+bass  B3 = q1 v12 o2 g:1 o3 d:1 g:1 b:1 e:1 o2 b:1 |
+lead  L4 = @celes q40 v13 o5 e:4 @flute q2 v14 f+:1 e:1 |
+bass  B4 = q1 v12 o2 a:1 o3 e:1 g:1 a:1 g:1 e:1 |
+lead  L5 = q2 v14 o5 d:3 e:1 f+:1 g:1 |
+bass  B5 = q1 v11 o2 d:1 a:1 o3 d:1 f+:1 f+:1 d:1 |
+lead  L6 = q2 v14 o5 a:4 b:1 o6 c+:1 |
+bass  B6 = q1 v11 o2 d:1 a:1 o3 d:1 f+:1 g:1 e:1 |
+lead  L7 = q2 v14 o6 d:2 c+:2 o5 b:2 |
+bass  B7 = q1 v11 o2 b:1 o3 f+:1 o4 c+:1 e:1 o3 g:1 d:1 |
+bass  B8 = q1 v11 o2 g:1 o3 d:1 g:1 b:1 g:1 d:1 |
+lead  L8 = q2 v14 o5 a:2 b:2 o6 c+:2 |
+bass  B9 = q1 v11 o2 f+:1 o3 d:1 g:1 b:1 g:1 e:1 |
+lead  L9 = q2 v14 o6 d:2 o5 a:2 g:2 |
+lead  L10 = q2 v14 o5 f+:4 f+:1 e:1 |
+bass  B10 = q1 v11 o2 d:1 a:1 o3 d:1 f+:1 d:1 o2 a:1 |
+chord C1 = r:4 @strg q2 v3 o3 [a>f+]:2 |
+chord C2 = @strg v8 o4 [f+a]:4 q2 &[da]:2 |
+lead  L11 = q2 v14 o5 a:4 o6 d:1 c+:1 |
+bass  B11 = q1 v11 o2 d:1 a:1 o3 d:1 f+:1 b:1 f+:1 |
+chord C3 = @strg v8 o4 [f+a]:4 q2 &[f+>d]:2 |
+lead  L12 = q2 v14 o5 b:4 b:2 |
+bass  B12 = q1 v11 o2 g:1 o3 d:1 g:1 b:1 e:1 o2 b:1 |
+chord C4 = @strg v8 o4 [g>d]:4 q2 &[gb]:2 |
+lead  L13 = q2 v14 o5 a:6 |
+bass  B13 = q1 v11 o2 d:1 a:1 o3 d:1 f+:1 c:1 o2 a:1 |
+chord C5 = @strg v8 o4 [f+a]:4 q2 [f+a]:2 |
+bass  B14 = q1 v11 o2 g:1 o3 d:1 a:1 o4 c+:1 o3 e:1 o2 b:1 |
+chord C6 = @strg v8 o4 [gb]:2 &[a>c+]:2 q2 &[gb]:2 |
+chord C7 = @strg v8 o4 [f+a]:2 &[gb]:2 q2 &[g>c+]:2 |
+chord C8 = @strg v8 o4 [f+a]:4 q2 &[g>c+]:2 |
+lead  L14 = q2 v14 o5 f+:4 r:2 |
+chord C9 = @strg q2 v8 o4 [f+a]:6 |
+lead  L15 = @celes q10 v13 o5 b:2 o6 d:2 c+:2 |
+bass  B15 = q1 v12 o2 g:1 o3 d:1 g:1 b:1 g:1 e:1 |
+lead  L16 = @celes q40 v13 o6 d:4 @horn q2 v15 o4 f+:1 e:1 |
+chord C10 = r:4 q10 v3 o3 [ega]:2 |
+lead  L17 = @horn58 q2 v15 o4 d:3 @horn e:1 f+:1 g:1 |
+bass  B16 = @tuba q2 v14 o2 d:4 o1 a:2 |
+chord C11 = q10 v9 o3 [df+a]:2 v7 [df+a]:2 [da>d]:2 |
+lead  L18 = @horn37 q2 v15 o4 a:4 @horn b:1 o5 c+:1 |
+bass  B17 = @tuba q2 v14 o2 d:4 o1 e:2 |
+chord C12 = q10 v9 o3 [df+a]:2 v7 [df+a]:2 [eg>c+]:2 |
+lead  L19 = @horn q2 v15 o5 d:2 c+:2 o4 b:2 |
+bass  B18 = @tuba q2 v14 o1 b:2 o2 c+:2 d:2 |
+chord C13 = q10 v9 o3 [df+b]:2 v7 [ea>c+]:2 [dgb]:2 |
+bass  B19 = @tuba q2 v14 o2 g:4 d:2 |
+chord C14 = q10 v9 o3 [dgb]:2 v7 [dgb]:2 [dgb]:2 |
+lead  L20 = @horn q2 v15 o4 a:2 b:2 o5 c+:2 |
+bass  B20 = @tuba q2 v14 o2 f+:2 g:2 o1 e:2 |
+chord C15 = q10 v9 o3 [df+a]:2 v7 [dgb]:2 [eg>c+]:2 |
+lead  L21 = @horn q2 v15 o5 d:2 o4 a:2 g:2 |
+lead  L22 = @horn49 q2 v15 o4 f+:4 @horn f+:1 e:1 |
+chord C16 = q10 v9 o3 [df+a]:2 v7 [df+a]:2 [df+a]:2 |
+chord C17 = q10 v9 o3 [df+a]:2 v7 [df+a]:2 @horn q2 v3 [f+a>d]:2 |
+lead  L23 = @bell q25 v15 o5 d:3 q1 e:1 f+:1 g:1 |
+chord C18 = @horn v10 o3 [f+>da]:4 q2 &[a>da]:2 |
+lead  L24 = @bell q40 v15 o5 a:4 q1 o6 d:1 c+:1 |
+bass  B21 = @tuba q2 v14 o2 d:4 o1 f+:2 |
+chord C19 = @horn v10 o3 [f+>da]:4 q2 &[f+>db]:2 |
+lead  L25 = @bell q40 v15 o5 b:4 q10 b:2 |
+bass  B22 = @tuba q2 v14 o2 g:4 o1 b:2 |
+chord C20 = @horn v10 o3 [g>db]:4 q2 &[g>eb]:2 |
+lead  L26 = @bell q70 v15 o5 a:6 |
+chord C21 = @horn v10 o3 [f+>da]:4 q2 &[f+>ca]:2 |
+lead  L27 = @bell q10 v15 o6 d:2 c+:2 o5 b:2 |
+bass  B23 = @tuba q2 v14 o2 g:2 o1 a:2 b:2 |
+chord C22 = @horn v10 o3 [g>db]:2 &[a>e>c+]:2 q2 &[g>eb]:2 |
+lead  L28 = @bell q10 v15 o5 a:2 b:2 o6 c+:2 |
+chord C23 = @horn v10 o3 [f+>da]:2 &[g>db]:2 q2 &[g>c+a]:2 |
+lead  L29 = @bell q10 v15 o6 d:2 o5 a:2 g:2 |
+chord C24 = @horn v10 o3 [f+>da]:4 q2 &[g>c+a]:2 |
+lead  L30 = @bell q40 v15 o5 f+:4 r:2 |
+chord C25 = @horn q2 v10 o3 [f+>da]:4 @strg v3 o4 [f+a]:2 |
+chord C26 = @strg q2 v8 o4 [gb]:6 |
+lead  L31 = q2 v14 o5 f+:6 |
+bass  B24 = q10 v13 o2 d:6 |
+chord C27 = @strg q2 v9 o4 [df+a]:6 |
+lead  L32 = q2 v14 o6 d:6 |
+order L1   B1   -    -
+order L2   B2   -    -
+order L3   B3   -    -
+order L4   B4   -    -
+order L5   B5   -    -
+order L6   B6   -    -
+order L7   B7   -    -
+order L6   B6   -    -
+order L7   B8   -    -
+order L8   B9   -    -
+order L9   B6   -    -
+order L10  B10  -    -
+order L5   B5   -    -
+order L6   B6   -    -
+order L7   B7   -    -
+order L6   B6   -    -
+order L7   B8   -    -
+order L8   B9   -    -
+order L9   B6   -    -
+order L10  B10  C1   -
+order L5   B5   C2   -
+order L11  B11  C3   -
+order L12  B12  C4   -
+order L13  B13  C5   -
+order L7   B14  C6   -
+order L8   B9   C7   -
+order L9   B6   C8   -
+order L14  B10  C9   -
+order L15  B15  -    -
+order L16  B2   C10  -
+order L17  B16  C11  -
+order L18  B17  C12  -
+order L19  B18  C13  -
+order L18  B17  C12  -
+order L19  B19  C14  -
+order L20  B20  C15  -
+order L21  B17  C12  -
+order L22  B16  C16  -
+order L17  B16  C11  -
+order L18  B17  C12  -
+order L19  B18  C13  -
+order L18  B17  C12  -
+order L19  B19  C14  -
+order L20  B20  C15  -
+order L21  B17  C12  -
+order L22  B16  C17  -
+order L23  B16  C18  -
+order L24  B21  C19  -
+order L25  B22  C20  -
+order L26  B16  C21  -
+order L27  B23  C22  -
+order L28  B20  C23  -
+order L29  B17  C24  -
+order L30  B16  C25  -
+order L7   B8   C26  -
+order L8   B9   C7   -
+order L9   B6   C8   -
+order L31  B24  C27  -
+order L32  B24  C27  -
+order -    -    -    -
+order -    -    -    -
+loop 60
