@@ -59,6 +59,13 @@ None stops a game.
   pixel of one image was wrong once on 640K's Hercules (99.3). Neither is explained.
 - **The window** lists eight tables, five at a time, with no scroll bar; scores are each
   disk's own (57.8).
+- **Words that wrap** (118.16: the freeze of 2026-12-26 and what the sweep behind it mended).
+  Left, and none stalls or stops a thing: a show's "steps since" - the game over's pages, the
+  opening while the first ball waits - begins again after 65,536 steps in the one state (7.8
+  minutes at 140 a second); a blink read off the model's clock divided (640K's HLT, RECALC's
+  slot) is a beat short as the word wraps; a clip whose last frame stands for 65,536 steps has
+  its count of frames go back to 1 (what the module then shows was not run); the speaker's bass
+  rule reads a lead silent for a whole turn of the song's clock as just ended, for two sub-ticks.
 
 ## 4. Debts
 

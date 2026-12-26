@@ -181,7 +181,8 @@ ffe_props:
     cmp byte [ffe_flact], 0     ; a flash: has the first of them run out?
     je .quiet
     mov ax, [ffe_flmin]
-    sub ax, [ffs_t]
+    sub ax, [ffs_t]             ; (a difference of two times on a word that wraps: its own
+    or ax, ax                   ; sign, not the SUB's signed compare - FLIPPER-SPEC 118.16)
     jle .walk
 .quiet:
     cmp byte [ffe_btog], 0      ; the blink turned: the wanted shot's lamps
@@ -612,6 +613,7 @@ ffe_lamps:
     je .fn
     mov ax, [si]
     sub ax, [ffs_t]
+    or ax, ax                   ; (the difference's sign: 118.16)
     jg .fk
     mov byte [ffe_flon + bx], 0
     jmp short .fn
@@ -1332,6 +1334,7 @@ ffe_muswant:
     je .cend
     mov dx, [ffe_cend]
     sub dx, [ffs_t]
+    or dx, dx                   ; (the difference's sign: 118.16)
     jg .set
 .cend:
     mov byte [ffe_csong], 0FFh
