@@ -866,3 +866,26 @@ bug of 32 x 21, about 190 addresses; a frame at half refresh is 136k, and Event 
 - **The diver and the big wave are not affordable as they are drawn.** Not solved. The diver wants to be smaller, or to move only his fins and go by in steps; the wave wants to be colours, as the water is.
   This comes before the table is built, and so does a measurement of a gull's move on the emulated XT: every figure in the last column is a sum.
 
+### 14.11 The wave is colours, the gondola has a door, and what the rest costs
+
+**The wave** was the weakest thing on the table and the dearest. What was drawn of it is gone. The far sea was twelve swells' worth of bands that repeated; now each of twelve
+bands is one place between the horizon and the board (24 colours, as before), so one wave can be seen to come:
+
+1. A white line with a dark back walks in from the horizon, 2.65 s. The display says which it is.
+2. The view draws down a little, then lifts and falls with it: 13 lines for the big one, 5 for a small one. It is the camera.
+3. The waterline goes white from end to end and the light goes down after it.
+
+It is here **along the whole surface at once**, for half a second. So the rule is one line: watch the horizon, and be floating when it gets here. A small one tosses the
+ball; on the big one it rides, and what it rides on, 49 x 19, is all of a wave that is drawn. The three runs it moves are 59 colours ten times a second, inside the 98 a frame.
+
+**The gondola is shut.** Off a top fin it is a knock, and each puts 25,000 more behind the door, from 50,000. **In HANG EIGHT its doors hang open and it takes the ball**: three seconds
+on the blimp's display (`clips/gondola`), HANG EIGHT's clock standing, and then the ball comes out with the pot, at five times. This replaces 14.8's jackpot off a top fin.
+
+**His eyes are not a palette flip, and need not be.** A look is a pose, as a flipper's is. From one look about to another 200 to 367 VGA addresses change, 299 in the
+mean, of the face's 960; a flipper's pose is 588. All eighteen faces kept as what differs from the calm one are 5,894 addresses of store. The palette has no room: 94 of the 96 common colours are taken.
+
+**The diver** is 62 x 26, 0.64 of what he was: 442 addresses to 975. He and the shoal take turns. So 14.10's table now reads: a gull 299, the thief 364, the curl under a
+ridden ball 247, the diver 442, the shoal 490; and nothing over that may be anywhere.
+
+**Still not priced:** his head under water (`duck-look`, 119 x 112, a place and not a loose thing, but 3,472 addresses at once), the spout, and a move timed on the emulated XT.
+

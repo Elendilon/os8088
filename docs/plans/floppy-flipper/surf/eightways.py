@@ -1902,6 +1902,36 @@ def diver(A, k=0, face_=-1, fins=2, hit=False, at=DIV, rot=0.0, sc=1.0):
 
 
 # ------------------------------------------------------------------------------ what the sea does --
+def curl(A, k):
+    """What the ball rides on: all of a wave that is drawn. Going right; the game turns it round. At (160, the waterline)."""
+    A.at(160, W)
+    A.put(blob((-22, 4), (-15, -3), (-5, -9), (7, -11), (17, -7 + k), (21, 0), (19, 5), (0, 6)), "sea", lambda X, Y: 0.62 - 0.03 * Y, 1.0, line="deep", lit=0.3, fall=4)
+    A.put(joined(*[ell(x, y + (0.9, -0.9, 0.2)[(k + j) % 3], q) for j, (x, y, q) in enumerate(((-20, 3, 2.6), (-13, -1.6, 3.0), (-5, -6.4, 3.4), (4, -9, 3.6), (12, -8, 3.8), (18, -3, 3.6), (20, 3, 3.0)))]), "white", 1.0, 0.8, line="deep", lit=0.3, fall=3)
+    for j in range(6):
+        A.put(ell(-24 + 9 * j + 2 * k, -10 - 6 * float(S.hash2(j, k, 4)), 1.0), "wall", 1.0)
+    A.at(0, 0)
+
+
+def hatch(A, q):
+    """The gondola with its belly open, as it is in HANG EIGHT and at no other time; `in`: with a beach ball in the window and the pilot behind it."""
+    gx, gy, gr = circle("gondola")
+    A.at(gx, gy)
+    if q == "open":
+        for s in (-1, 1):                                                    # two doors that hang down, and the light out of it
+            A.put(poly([(5.4 * s, 8.6), (10.8 * s, 6.0), (15.6 * s, 14.6), (12.4 * s, 17.2)]), "vest", 0.80 if s < 0 else 0.55, 1.1, lit=0.3, fall=3)
+        A.put(poly([(-7.6, 6.6), (7.6, 6.6), (6.0, 11.4), (-6.0, 11.4)]), "ink", 0, 1.0)
+        A.put(poly([(-6.4, 7.4), (6.4, 7.4), (4.6, 10.4), (-4.6, 10.4)]), "fin", 0.95, 0)
+    else:
+        A.put(box(-9.4, -4.6, 9.4, 1.8, 2), "deep", 0.55, 0.8)
+        A.put(ell(4.6, -0.8, 4.4), "wall", 1.0, 0.9, name="bb")
+        A.put(ell(4.6, -0.8, 4.4), "vest", 0.7, clip="bb", mask=lambda X, Y: np.cos(np.arctan2(Y + 0.8, X - 4.6) * 3) > 0.35)
+        A.put(ell(-4.4, 1.0, 3.6, 3.8), "skin", 0.72, 0.6)
+        A.put(ell(-4.4, -2.2, 4.0, 2.4), "wood", 0.35)
+        for x in (-6.0, -2.8):
+            A.dot(x, 0.6, "ink", 0)
+    A.at(0, 0)
+
+
 def swell(A, big):
     """A wave from the side, walking right: its foot is the waterline, its face streams (the sea's own run)."""
     A.at(160, W + 0.5)
@@ -2527,6 +2557,13 @@ def happenings(t):
     ln, un, sea = r["current"]["frames"], r["under"]["frames"], r["sea"]["frames"]
     t.event("splash", "A ball goes through the surface", {"current": ([white(ln[k % len(ln)], a) for k, a in enumerate((0.9, 0.7, 0.8, 0.5, 0.6, 0.3, 0.15))], 70),
                                                           "under": ([white(un[k % len(un)], a) for k, a in enumerate((0.5, 0.35, 0.2, 0.1))], 80)}, "Foam along the line, light below it")
+    # A WAVE IS COLOURS: 2.6 s in from the horizon, then the line goes white from end to end and the light goes down after it. 36 pictures of 100 ms
+    for nm, big in (("small", 0.35), ("big", 1.0)):
+        ks = range(36)
+        sf = [[c for j in range(12) for v in (0, 1) for c in [tuple(np.clip(t.seafn((j + 0.5) / 12, v, (k * 0.077) % 1, 1.12 * (k / 26) ** 1.5 if k < 30 else None, big), 0, 255))]] for k in ks]
+        up = [max(0.0, 1 - abs(k - 26.5) / 1.6) if k < 27 else max(0.0, 1 - (k - 26.5) / (5 + 4 * big)) for k in ks]
+        t.event("wave-" + nm, "A wave comes in", {"sea": (sf, 100), "current": ([[K.lerp(q, (255, 255, 255), (0.55 + 0.45 * big) * a * (1 - 0.35 * ((j * 5 + k * 3) % 13 < 4))) for j, q in enumerate(ln[k % len(ln)])] for k, a in enumerate(up)], 100),
+                                                  "under": ([white(un[k % len(un)], (0.35 + 0.45 * big) * up[max(0, k - 1)]) for k in ks], 100)}, "A line on the horizon, and then it is here")
     t.event("set", "A set comes through", {"sea": ([white(sea[(2 * k) % len(sea)], 0.32 * max(0, sin(k * 0.52)) ** 2) for k in range(24)], 60)}, "The swells close up and whiten")
     lg = r["finlamps"]
     t.event("fin", "He finds a fin", {"finlamps": ([[lg["on"][k] if (k + q) % 3 else (255, 255, 255) for k in range(6)] for q in range(14)], 80),
@@ -2688,16 +2725,25 @@ def build(out):
     XX, YY = E.XW[sl], E.YW[sl]
     z = np.maximum(lines(YY) - HZ, 0.2)
     bend = 0.10 * np.sin(XX / 47 + 1) + 0.06 * np.sin(XX / 21) + 0.16 * (S.noise(XX, YY * 0, 60, 4) - 0.5)
-    ph = 1.55 * np.log(z + 2.4) + bend
+    ph = np.clip(np.log((z + 2.4) / 2.4) / np.log(48 / 2.4) + 0.10 * bend, 0, 0.999)                          # 0 the horizon, 1 the board
     tex = S.ripple(XX, YY * 1.0, 4.6, 3, 5) * np.clip(z / 14, 0.25, 1)
     lev = np.clip(0.15 + 0.85 * tex, 0, 1)
 
-    def sea(p, v):
+    def sea(p, v, f, crest=None, big=0.0):
+        """Band p at time f of the loop: four swells walking in. crest: where a wave of a set has got to."""
+        q = (3.6 * p - f) % 1
         c = K.grad([(8, 104, 168), (24, 156, 196), (140, 226, 224)], 0.10 + 0.8 * v)
-        c = K.lerp(c, (6, 74, 140), 0.75 * max(0, 1 - abs(p - 0.86) / 0.16))
-        c = K.lerp(c, (120, 226, 214), 0.75 * max(0, 1 - abs(p - 0.16) / 0.14))
-        return K.lerp(c, (255, 255, 255), max(0, 1 - abs(p - 0.05) / 0.10) * (0.50 + 0.50 * v))
-    SEA = (t.water("sea", sl, ~solid[sl] & (lines(YY) >= HZ), ph, lev, sea, 8, 3, ms=140), 8, 3)
+        c = K.lerp(c, (6, 74, 140), 0.75 * max(0, 1 - abs(q - 0.86) / 0.18))
+        c = K.lerp(c, (120, 226, 214), 0.75 * max(0, 1 - abs(q - 0.16) / 0.16))
+        c = K.lerp(c, (255, 255, 255), max(0, 1 - abs(q - 0.05) / 0.12) * (0.35 + 0.40 * v))
+        if crest is not None:
+            w, d = 0.05 + 0.06 * big, p - crest                                # a dark back and face, and white on top: the sea stands up
+            c = K.lerp(c, (4, 52, 112), (0.55 + 0.4 * big) * max(0, 1 - abs(d - w * 1.9) / (w * 1.8)))
+            c = K.lerp(c, (10, 88, 150), (0.35 + 0.3 * big) * max(0, 1 - abs(d + w * 2.2) / (w * 2.0)))
+            c = K.lerp(c, (255, 255, 255), (0.75 + 0.25 * big) * min(1, 1.5 * max(0, 1 - abs(d) / w)))
+        return c
+    SEA = (t.water("sea", sl, ~solid[sl] & (lines(YY) >= HZ), ph, lev, sea, 12, 2, frames=10, ms=130), 12, 2)
+    t.seafn = sea
     # sun in the water
     sl = E.wwin(0, W - 2, 320, 640)
     XX, YY = E.XW[sl], E.YW[sl]
@@ -2834,8 +2880,16 @@ def build(out):
         for k in (0, 1):
             one("diver-%s%d" % (c, k), lambda A: diver(A, k, f), 90, 330, 230, 430)
             one("diver-%s%d-one" % (c, k), lambda A: diver(A, k, f, 1), 90, 330, 230, 430)
+            one("frog-%s%d" % (c, k), lambda A: diver(A, k, f, sc=0.64), 90, 330, 230, 430)                       # ...and as the table has him: what it can draw
+            one("frog-%s%d-one" % (c, k), lambda A: diver(A, k, f, 1, sc=0.64), 90, 330, 230, 430)
     one("diver-hit", lambda A: diver(A, 0, -1, 2, True), 90, 330, 230, 430)
     one("diver-hit-one", lambda A: diver(A, 0, -1, 1, True), 90, 330, 230, 430)
+    one("frog-hit", lambda A: diver(A, 0, -1, 2, True, sc=0.64), 90, 330, 230, 430)
+    one("frog-hit-one", lambda A: diver(A, 0, -1, 1, True, sc=0.64), 90, 330, 230, 430)
+    for k in range(3):
+        one("curl%d" % k, lambda A: curl(A, k), 120, W - 30, 200, W + 14)
+    for q in ("open", "in"):
+        one("car-" + q, lambda A: hatch(A, q), 140, 60, 200, 120)
     for k in (0, 1):
         one("divedown%d" % k, lambda A: diver(A, k, -1, 2, False, (268, 388), -42, 1.05), 170, 320, 320, 450)
     for q, big in (("small", False), ("big", True)):
