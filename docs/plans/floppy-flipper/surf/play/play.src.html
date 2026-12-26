@@ -92,11 +92,16 @@ else if(g.sun){words(a,32,2,'SUNDAY SET',15,F5,1);words(a,32,12,Math.ceil(g.sun-
 else if(g.thief){words(a,32,2,'STOP THIEF',11,F5,1);words(a,32,12,Math.min(20,Math.round(20-15*(g.t-g.thief)/9))+',000',15,F5,1)}
 else if(g.b.st==='wait'&&wake%6<3){words(a,32,3,'EIGHT',10,F5,1);words(a,32,13,'WAYS',15,F5,1)}
 else{const f=next();if(f){words(a,32,2,f.name,9,F3,1);const h=wrap(f.hint,10);h.slice(0,2).forEach((l,i)=>words(a,32,9+i*8-(h.length<2?-3:0),l,15,F5,1))}}
-const C=g.clip&&CLIPS[g.clip.name],kf=C?Math.floor((g.t-g.clip.t)*(C.fps||12)):0;if(C&&kf>=C.n)g.clip=null;
 words(b,32,2,fmt(g.score),15,F5,1);const k=won()+2;for(let i=0;i<8;i++){const x=3+i*7+(i>3?3:0),v=i<k?(g.hang&&wake%.4<.2?15:12):3;['0110','0110','1111','1111','1111'].forEach((r,j)=>{for(let c=0;c<4;c++)if(r[c]==='1')b[(12+j)*64+x+c]=v})}
 words(b,2,19,'BALL '+Math.min(3,g.ballno),7,F3);words(b,29,19,'PUSH',g.ready?13:3,F3);if(g.extra)words(b,60,2,'+',12,F3);const w=g.side>0?'>>>':'<<<';words(b,50,19,w,6+(wake*6|0)%4*2,F3)}
 const CLIPS=/*CLIPS*/{};for(const c of Object.values(CLIPS))c.px=b64(c.raw);
-function clip(){const c=g.clip&&CLIPS[g.clip.name];if(!c)return;const k=Math.min(c.n-1,Math.max(0,Math.floor((g.t-g.clip.t)*c.fps))),L=D.led[g.clip.on];for(let i=0;i<1536;i++)L[i]=c.px[k*1536+i]*5}
+// the engine's rule for a clip's camera (FLIPPER-SPEC 43): the display whole in view with 6 lines round it, and the place the ball will come out of too; the nearest line that has
+// both, and no move if they are there already. Where no line has both, the display, and back to the ball before it is let go
+function frameclip(b,y){const c=g.clip;if(!c||!CLIPS[c.name]||!on&&!g.over)return null;const Y=c.on?[432,480]:[12,60],lo=Math.max(0,Y[1]+6-200),hi=Math.min(D.h-200,Y[0]-6),p=c.name==='gondola'?100:y,a=Math.max(lo,p-200+24),z=Math.min(hi,p-24);
+if(a<=z)return Math.max(a,Math.min(z,cam));if(g.show&&b.st==='hold'&&b.t<.55)return Math.max(0,Math.min(D.h-200,p-100));return Math.max(lo,Math.min(hi,cam))}
+// a clip on its display, on the game's clock, or this page's when the game is over; and how far down it is
+let onclip=null,cliptime=0;
+function clip(dt){const c=g.clip&&CLIPS[g.clip.name];if(g.clip!==onclip){onclip=g.clip;cliptime=0}if(!c){return}if(on)cliptime=g.t-g.clip.t;else cliptime+=dt;const k=Math.floor(cliptime*c.fps);if(k>=c.n){if(!g.show)g.clip=null;if(!g.show)return}const L=D.led[g.clip.on],f=Math.max(0,Math.min(c.n-1,k))*1536;for(let i=0;i<1536;i++)L[i]=c.px[f+i]*5}
 function face(x,y){const b=g.b;if(g.splat&&!recent('grit',.4)&&!recent('dunk',.5))return g.t-g.splat.t<2.6?'face-sour':wake%3<1?'face-sour':'face-sourer';if(g.drop)return'face-up';if(recent('blush',1.4))return first('face-blush');if(recent('grin',1.4))return first('face-grin','face-sly');if(recent('fright',1.3)||g.nip>.25)return first('face-fright');if(recent('dunk',.6))return first('face-dunk','face-grit');if(recent('grit',.5))return first('face-grit');if(b.st==='wait')return wake%7<1.2?first('face-bob','face-calm'):first('face-left','face-calm');
 const dx=x-160,dy=y-255;if(Math.abs(dx)<26&&Math.abs(dy)<26)return first('face-calm');const v=dy<-40?'up':dy>30?'down':'',h=dx<-34?'left':dx>34?'right':'';return first('face-'+v+h,'face-'+(h||v),'face-calm')}
 function draw(x,y){const b=g.b,s=D.sprites;D.buf.set(D.px);
@@ -136,7 +141,7 @@ for(let i=0;i<34;i++){const X=p.x+p.n*(a*150-i*1.4);if(i*1.4<a*220)dot(X,306-Mat
 for(let i=0;i<20;i++){const v=45+i*37%110,u=60+i*53%95,Y=305-(u*a-150*a*a);if(Y<308)dot(p.x+p.n*v*a,Y,i%3?2:3,2,i%4?D.foam:D.wet)}continue}
 const k=Math.floor((wake-p.t)/.07);put(p.kind==='pop'?'pop':'splash'+Math.min(2,k),p.x-160,0);}
 puffs=puffs.filter(p=>wake-p.t<(p.kind==='pop'?.6:p.kind==='push'?.55:p.kind==='boom'?.3:.22));
-if(b.st!=='over'&&b.st!=='hold'){if(g.flat&&has('flat')){put('flat',x-160,y-308)}else ball(x,y)}}
+if(b.st!=='over'&&(b.st!=='hold'||g.show&&['hang','sunset','spout','hook'].includes(g.show.name))){if(g.flat&&has('flat')){put('flat',x-160,y-308)}else ball(x,y)}}
 const WAVES={};
 function colours(dt){if(!WAVES.big)for(const k of['big','small'])WAVES[k]=D.events.find(e=>e.id==='wave-'+k);const sc=D.scenes.find(s=>s.id===(g.hang?'gold':g.flat?'deep':'noon'))||D.scenes[0],lut=[];cur+=dt*g.side;flow+=dt*46*g.side;const air=g.air;
 for(const z of['top','low']){const pal=new Uint8Array(768),o=new Uint32Array(256);pal.set(D.base);if(sc.art)pal.set(sc.art);const la=sc.art_low||D.lowart;if(z==='low'&&la)pal.set(la.subarray(0,48),144);
@@ -169,7 +174,7 @@ function follow(){const t=tune();if(!mu.send||t===mu.now)return;const m='eightfe
 const sting=n=>{if(mu.song!=='-')mu.send?.(['sting',n])};
 const vol=()=>{if(mu.gain)mu.gain.gain.value=($('mvol').value/100)**2*1.6};
 function wake_(){try{ac??=new AudioContext();ac.resume();band()}catch{}}
-function dress(dt){const deep=mu.dress==='sea'||mu.dress==='ball'&&on&&(g.flat||g.b.st==='hold'||g.under===1&&g.b.st==='free');mu.want=deep?mu.want+dt:0;const f=mu.dress==='sea'||mu.want>.18?1:0;if(f!==mu.fit){mu.fit=f;mu.send?.(['fit',f])}}
+function dress(dt){const deep=mu.dress==='sea'||mu.dress==='ball'&&on&&(g.flat||g.b.st==='hold'&&g.b.y/A>320||g.under===1&&g.b.st==='free');mu.want=deep?mu.want+dt:0;const f=mu.dress==='sea'||mu.want>.18?1:0;if(f!==mu.fit){mu.fit=f;mu.send?.(['fit',f])}}
 const pressed=(ids,id)=>ids.forEach(i=>$(i).setAttribute('aria-pressed',i===id)),keepm=()=>{try{localStorage.eightways_band=JSON.stringify({song:mu.song,arm:mu.arm})}catch{}};
 const back=()=>on&&$('view').focus({preventScroll:true});
 function pickSong(id){mu.song=id;$('songs').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',SONGS[i][0]===id));$('about').textContent=SONGS.find(q=>q[0]===id)[2];if(mu.send){mu.now=tune();mu.send(['song',mu.now,mu.fit])}keepm()}
@@ -181,9 +186,9 @@ if(id==='push'){puffs.push({x:b.x-n*20,y:306,t:wake,kind:'push',n});flash.grit=w
 function goal(){const f=next(),s=g.over?`Game over. ${fmt(g.score)} points, ${won()+2} of 8 fins.`:g.hang?'Hang eight! Everything pays five times, and the gondola is open.':g.thief?'A gull has the ice cream. Hit it before it gets away.':g.sun?'Sunday Set: watch the horizon, and be floating when the big one gets here.':g.b.st==='free'&&g.under===.5&&g.b.x<84?g.ready?'Right pushes it right: get it off the urchins.':'No push yet. Hold on.':g.b.st==='free'&&g.under===.5&&g.b.x>236?g.ready?'Left pushes it left: get it away from the crab.':'No push yet. Hold on.':g.b.st==='wait'?'Hold a key, and let go: the pelican throws.':g.under===1&&g.air<4?'Out of breath soon: up, or into the clam.':f?({left2:'The pelican is standing on a blue fin. Hit him.',right2:'The boy on the pier has orange fins. Hit him.',left3:'The diver has red fins. Dunk the ball on him from the middle.',right3:'A duck fin is in the wreck. Dunk from the far right.',left4:'A green fin is in the clam. Dunk from over the left fin.',right4:'The moray has a paddle. Dunk from over the right fin.'})[f.id]+(g.blows[f.by]?' Once more.':''):'';if($('goal').textContent!==s)$('goal').textContent=s}
 function frame(now){requestAnimationFrame(frame);if(!D||now-last<14)return;const dt=Math.min(.05,(now-last)/1000);last=now;wake+=dt;
 if(on){acc+=dt*(slow?.5:1);while(acc>1/HZ){acc-=1/HZ;g.step(auto?auto.keys():keys|pad);events()}if(g.over){on=false;$('big').hidden=false;$('big').textContent='Play again'}}else if(!g.over)for(const m of g.T.movers)if(m.x==null){m.x=m.pts[0][0];m.y=m.pts[0][1];m.dir=1}
-const b=g.b,x=b.x,y=b.y/A;follow();dress(dt);roll(x,y);deepT=g.under===1&&y>352&&b.st==='free'?deepT+dt:b.st==='hold'?deepT:Math.max(0,Math.min(.6,deepT)-dt*2);displays();clip();goal();
+const b=g.b,x=b.x,y=b.y/A;follow();dress(dt);roll(x,y);deepT=g.under===1&&y>352&&b.st==='free'?deepT+dt:b.st==='hold'?deepT:Math.max(0,Math.min(.6,deepT)-dt*2);displays();clip(dt);goal();
 const lut=colours(dt);draw(x,y);
-if(!look){const lead=b.st==='free'?Math.max(-30,Math.min(30,b.vy*.055)):0,at=y+lead,to=at-cam<62?at-62:at-cam>138?at-138:cam;cam+=(to-cam)*Math.min(1,dt*8)}cam=Math.max(0,Math.min(D.h-200,cam));
+if(!look){const lead=b.st==='free'?Math.max(-30,Math.min(30,b.vy*.055)):0,at=y+lead,to=at-cam<62?at-62:at-cam>138?at-138:cam;const F=frameclip(b,y);if(F!==null)cam+=Math.max(-9,Math.min(9,F-cam))*Math.min(1,dt*60);else cam+=(to-cam)*Math.min(1,dt*8)}cam=Math.max(0,Math.min(D.h-200,cam));
 let lift=0;for(const w of g.waves){const u=w.t-SEA.come+.25;if(u>0)lift+=(w.big?13:5)*Math.sin(Math.min(1,u/1.25)*Math.PI*1.5)*Math.max(0,1-u/1.25);else if(u>-.9)lift-=(w.big?6:2)*Math.sin((u+.9)/.9*Math.PI)}
 const top=Math.max(0,Math.min(D.h-200,Math.round(cam+lift))),o=D.out,V=lut[top<212?0:1],v=frame.o??=new Uint32Array((frame.img=new ImageData(320,200)).data.buffer);for(let i=0,j=top*320;i<64000;i++,j++)v[i]=V[D.buf[j]];vc.putImageData(frame.img,0,0);
 if(++n3%4===0){const cut=312*320;for(let i=0;i<D.buf.length;i++)o[i]=lut[i<cut?0:1][D.buf[i]];wc.putImageData(D.img,0,0);wc.strokeStyle='#fff';wc.lineWidth=3;wc.strokeRect(2,top+2,316,196)}}
@@ -207,6 +212,6 @@ $('swell').onclick=()=>{if(!on)play();g.wave(true);g.say('HERE IT COMES');back()
 $('view').onpointerdown=e=>{if(!on)return;drag=[e.clientY,cam];e.currentTarget.setPointerCapture(e.pointerId)};$('view').onpointermove=e=>{if(drag){setLook(true);cam=drag[1]-(e.clientY-drag[0])*200/e.currentTarget.clientHeight}};$('view').onpointerup=$('view').onpointercancel=()=>drag=null;
 $('whole').onpointerdown=$('whole').onpointermove=e=>{if(e.buttons){setLook(true);const r=e.currentTarget.getBoundingClientRect();cam=(e.clientY-r.top)/r.height*D.h-100}};
 if(self.EIGHTWAYS)prep(EIGHTWAYS).then(d=>{D=d;const near=(r,G,B)=>{let m=1e9,k=1;for(let i=1;i<48;i++){const c=d.base,q=(c[i*3]-r)**2+(c[i*3+1]-G)**2+(c[i*3+2]-B)**2;if(q<m){m=q;k=i}}return k};d.foam=near(255,255,255);d.wet=near(12,104,160);d.gold=near(255,200,60);d.brass=near(190,110,30);d.spray=near(150,220,240);d.pink=near(255,150,136);start();requestAnimationFrame(frame)}).catch(e=>{$('goal').textContent='The pictures did not load. Reload the page to try again.';console.error(e)});else $('goal').textContent='The pictures did not load. Reload the page to try again.';
-self.__t={mu,g:()=>g,play,cam:c=>{setLook(true);cam=c},keys:k=>keys=k,auto:()=>$('auto').click(),flash:()=>flash};
+self.__t={mu,top:()=>Math.round(cam),g:()=>g,play,cam:c=>{setLook(true);cam=c},keys:k=>keys=k,auto:()=>$('auto').click(),flash:()=>flash};
 }
 </script></body></html>
