@@ -28613,6 +28613,22 @@ SOAK += (
           "behind the sound: in the next. Red: the frame asking whether a key "
           "moved at its top (118.6 as it was: every key at the top a frame late)",
           (("vga", 32), ("cga", 24)))
+    + _ff("esc-clock-wrap", ("ffclock.py", "--table", "esc"), _FF_ESC,
+          "Does ESCAPEMENT go on once it has been open eight minutes (FLIPPER-SPEC "
+          "118.16)? The VGA's colours run on a word of refreshes; the shipped game "
+          "made 40 ticks short of its half (7 min 48 s) and of its wrap, every time "
+          "kept against it moved alike, in attract, with a ball waiting and with one "
+          "held on a flipper: every frame ends, every step of a colour run is a run's "
+          "that is awake, none is left standing. Red: the OR AX,AX out of ffv_pruns "
+          "(the owner's freeze of 2026-12-26: frame 20 of attract never ends)",
+          (("vga", 30),))
+    + _ff("k640-clock-wrap", ("ffclock.py", "--table", "k640"), _FF_K640_SHIPPED,
+          "The same for 640K, whose colours are the same routine's",
+          (("vga", 30),))
+    + _ff("clock-wrap", ("ffclock.py", "--table", "eh"), _FF_SHIPPED,
+          "The same for Event Horizon, whose cycles each ask by the difference's "
+          "sign and went on before: past the half and the wrap none is left behind",
+          (("vga", 26),))
     + _ff("rise", ("ffe16.py",), _FF_SHIPPED,
           "Is the blank a VGA frame waits for the one it takes, the wait begun "
           "at every 20 clocks of the last 1,000 before it (FLIPPER-SPEC 87.2)? "
