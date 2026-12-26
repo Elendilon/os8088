@@ -1,0 +1,539 @@
+{
+ "w": 64,
+ "h": 24,
+ "levels": 4,
+ "blink_half_seconds": 0.164,
+ "values": [
+  "SCORE",
+  "POINTS",
+  "SECS",
+  "FINS"
+ ],
+ "widest": {
+  "SCORE": 10,
+  "POINTS": 9,
+  "SECS": 2,
+  "FINS": 1
+ },
+ "sprites": {},
+ "pages": [
+  {
+   "name": "overbord",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `gondola` ends: the ball let go again",
+   "until": "2 s, then `hanging`",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "MAN OVERBOARD",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 8,
+     "s": "BLIMP JACKPOT",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "POINTS": "125,000"
+   },
+   "note": "The jackpot as it stands, five times over."
+  },
+  {
+   "name": "hanging",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `hang` ends, and all through HANG EIGHT",
+   "until": "the mode's end",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 1,
+     "s": "{SCORE}",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 9,
+     "s": "HANG EIGHT",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": 2,
+     "y": 17,
+     "s": "ALL X5",
+     "level": 2
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 17,
+     "s": "{SECS}",
+     "level": 3,
+     "align": "right"
+    },
+    {
+     "op": "bar",
+     "x": 2,
+     "y": 23,
+     "w": 60,
+     "h": 1,
+     "value": "SECS",
+     "max": 40,
+     "level": 3,
+     "ground": 1
+    }
+   ],
+   "example": {
+    "SCORE": "1,268,150",
+    "SECS": 31
+   },
+   "note": ""
+  },
+  {
+   "name": "blows",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `spout` ends",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "THAR SHE BLOWS",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "POINTS": "25,000"
+   },
+   "note": ""
+  },
+  {
+   "name": "sunday",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `sunset` ends, and all through a SUNDAY SET",
+   "until": "the set's end",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 1,
+     "s": "{SCORE}",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 9,
+     "s": "SUNDAY SET",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": 2,
+     "y": 17,
+     "s": "RIDES X2",
+     "level": 2
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 17,
+     "s": "{SECS}",
+     "level": 3,
+     "align": "right"
+    },
+    {
+     "op": "bar",
+     "x": 2,
+     "y": 23,
+     "w": 60,
+     "h": 1,
+     "value": "SECS",
+     "max": 30,
+     "level": 3,
+     "ground": 1
+    }
+   ],
+   "example": {
+    "SCORE": "402,300",
+    "SECS": 24
+   },
+   "note": ""
+  },
+  {
+   "name": "riding",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `ride` ends",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "RIDING IT",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "POINTS": "30,000"
+   },
+   "note": ""
+  },
+  {
+   "name": "treasure",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `gold` ends",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "GOLD",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "POINTS": "6,000"
+   },
+   "note": ""
+  },
+  {
+   "name": "apearl",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `pearl` ends, the green fin already won",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "A PEARL",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "POINTS": "9,000"
+   },
+   "note": ""
+  },
+  {
+   "name": "afin",
+   "group": "after a clip",
+   "display": "either",
+   "when": "a fin is won; as `pearl` ends when it is the clam's",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 2,
+     "s": "GREEN FIN",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 11,
+     "s": "{FINS} OF 8",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 11,
+     "s": "{FINS} OF 8",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "FINS": 6
+   },
+   "note": "GREEN stands for whichever of the six it is: a page each, or a value."
+  },
+  {
+   "name": "goodbird",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `scoop` ends",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 2,
+     "s": "GOOD BIRD",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 14,
+     "s": "HUNGRY AGAIN",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "abite",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `hook` ends",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 2,
+     "s": "A BITE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 14,
+     "s": "IT WANTS BAIT",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "breath",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `flat` ends",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 2,
+     "s": "OUT OF",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 9,
+     "s": "BREATH",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 18,
+     "s": "COME UP FOR AIR",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "over",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `gameover` ends",
+   "until": "a key",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 1,
+     "s": "{SCORE}",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 10,
+     "s": "GAME OVER",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 17,
+     "s": "{FINS} OF 8 FINS",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "SCORE": "318,150",
+    "FINS": 5
+   },
+   "note": ""
+  }
+ ]
+}

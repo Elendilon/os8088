@@ -19,8 +19,8 @@ or to the section it names. Nothing here is promised. "Section N" is FLIPPER-SPE
 
 - **An EGA arm of its own** (the old plan's W9). An EGA plays the CGA's picture in cyan, red
   and white, with no fine scroll and none of 640K's looks (97.6).
-- **The next table: EIGHT WAYS**, the surf table, chosen 2026-12-25. Painted, and a rough layout of it
-  plays in a page; no engine work has begun: [FLOPPY-FLIPPER-SURF.md](FLOPPY-FLIPPER-SURF.md), section 14.
+- **The next table: EIGHT WAYS**, the surf table, chosen 2026-12-25. It plays in a page, and its
+  way into the engine is begun: [FLOPPY-FLIPPER-SURF-ENGINE.md](FLOPPY-FLIPPER-SURF-ENGINE.md).
 - **Another after it.** Six Christmas designs, the same way as the surf table's six:
   [FLOPPY-FLIPPER-CHRISTMAS.md](FLOPPY-FLIPPER-CHRISTMAS.md).
 - **Tables in reserve.** NO CARRIER came second to 640K, has a playable layout and a ball
