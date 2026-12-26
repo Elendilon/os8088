@@ -112,7 +112,11 @@ const fl=(k,p=.16)=>Math.floor(wake/p)%k,taken=id=>g.got[id];
 // him: his face, or his head under water when the ball has been down there a moment
 // when it has been down there a moment he folds over the edge of his board to look: his face goes, and a small one comes down between the fins, wrong way up, a step every other
 // picture; and back again when it is up. Nothing else is ever drawn there, and it is let down over itself, so a step is one small blit out of RAM
-const duck=b.st==='free'&&g.under===1&&y>350&&deepT>.12||fxs.peek>0&&deepT>0&&g.under===1,at35=Math.floor(wake*35/2);if(at35!==fxs.pk){fxs.pk=at35;fxs.peek=Math.max(0,Math.min(5,(fxs.peek||0)+(duck?1:-1)))}
+// He is back up there BEFORE the view is: he starts when the ball will be at the surface within half a second or the view turns up, and if his head above is about to be seen and
+// he is not done, he is up at once. So his head is without a face only as he goes down
+const up=cam<(fxs.cam??cam)-.3,down=cam>(fxs.cam??cam)+.3;fxs.cam=cam;if(g.under!==1||b.st!=='free')fxs.back=1;else if(up&&fxs.peek>0||b.vy<0&&y+b.vy*.5/1.2<325)fxs.back=1;else if(b.vy>30&&y>345&&!up)fxs.back=0;
+const duck=!fxs.back&&y>350&&deepT>.12,at35=Math.floor(wake*35/2);if(at35!==fxs.pk){fxs.pk=at35;fxs.peek=Math.max(0,Math.min(5,(fxs.peek||0)+(duck?1:-1)))}
+if(fxs.back&&fxs.peek>0&&cam<294&&!down)fxs.peek=0;
 if(fxs.peek>1){const q=D.sprites[x<161?'peek-l':'peek-r'],h=[9,18,27,34][fxs.peek-2],o=q.h-h;for(let j=0;j<h;j++)for(let i=0;i<q.w;i++){const c=q.px[(j+o)*q.w+i];if(c)D.buf[(q.y+j)*320+q.x+i]=c}}
 if(fxs.peek>0){}else{const f=face(x,y);if(f)put(f);if(g.splat){const k=g.t-g.splat.t;put('splat'+(k<.18?0:k<3?1:k<8?2:3),g.splat.x-160,(k>8?(k-8)*1.6:0))}}
 if(g.drop)for(let j=0;j<5;j++)for(let i=0;i<3;i++)if(!(j<2&&i!==1)&&g.drop.y>4)D.buf[Math.round(g.drop.y+j)*320+Math.round(g.drop.x+i-1)]=D.foam;
