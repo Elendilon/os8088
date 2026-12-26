@@ -914,3 +914,10 @@ out of, the nearest line that has both; where none has, the display, and back to
 **The pelican's throw** went into the gondola at 18 of 21 strengths. It is flatter now, `30 + 120p` across and `190 + 30p` up: none meets it, the nearest by 11. A soft one comes down in the
 middle, a harder one further right, 0.65 to 0.9 of the pull is on the boy, and a full one mostly goes by him.
 
+### 14.13 The pelican takes a breath
+
+How long the key has been held is how much breath he has: his pouch fills in six steps (`pel-puff0` to `5`), a balloon on his chest and his face red at the last, a tone and a breath higher at each,
+and six bars climb on the blimp's display, which is in view above him. Then he blows, and the ball goes out on it.
+
+**The layout is done, by the owner's word (2026-12-26): next is the engine.** What that takes is [FLOPPY-FLIPPER-SURF-ENGINE.md](FLOPPY-FLIPPER-SURF-ENGINE.md).
+
