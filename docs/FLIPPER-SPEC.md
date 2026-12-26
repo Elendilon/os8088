@@ -336,6 +336,11 @@ byte at (z < 0, (y + 1) x 16, (x + 1) x 16). Above 16 pixels an image the
 frame is a blur frame, by direction and a variant that never repeats; back
 below 13.
 
+**The drawn ball does not follow a move of less than a unit** (118.17): a
+ball within a unit, both ways, of the place it is drawn from is drawn there
+still, with the frame it had. What it travelled turns the pole when it next
+moves.
+
 ### 6.9 The physics's numbers have ONE source
 
 **Nothing the physics or the table needs is typed into assembly.** The
@@ -6320,6 +6325,8 @@ The length stays within 3% of 1.
   mean, 8.9 at most.
 - While a blur frame shows, the pole is on no glass and is not turned.
 - A long image (section 24) does not turn it, and that image's turn is not made up.
+- A ball that stays where it is drawn (118.17) turns no pole. The travel is from where the pole
+  was last turned to, `[ffe_ox]`, `[ffe_oy]`: an image that stays leaves them, so nothing is lost.
 - The scripted path turns by the same routine; its segments' cosines are read by nobody.
 
 ### 92.3 The normals fill in the waits

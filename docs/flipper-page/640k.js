@@ -949,6 +949,7 @@
     to(x, y, dt) {
       if (this.x === null) { this.x = x; this.y = y; return; }
       const dx = x - this.x, dy = y - this.y, d = Math.hypot(dx, dy);
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) { if (dt > 0) this.v *= 0.5; return; }       // IT STAYS (FLIPPER-SPEC 118.17): a ball lying in a cradle is drawn where it was, not turned
       this.x = x; this.y = y;
       if (d > 70) return;                          // it was moved, not rolled
       if (dt > 0) this.v += (d / dt - this.v) * 0.5;
@@ -958,6 +959,7 @@
       const u2 = u * c + p[2] * s, z = -u * s + p[2] * c, q = [u2 * a - w * b, u2 * b + w * a, z], n = Math.hypot(...q);
       this.p = q.map(v => v / n);
     }
+    where(x, y) { return this.x === null ? [x >> 8, y] : [Math.floor(this.x), Math.round(this.y * 256)]; }       // where it is drawn, of the model's place (8.8): whole units across, 8.8 down
     frame(t) {
       if (this.v >= 560) this.fast = true; else if (this.v < 455) this.fast = false;    // 16 and 13 pixels an image at 35 a second
       if (this.fast) {
@@ -1470,7 +1472,7 @@
       this.ball(this.rolls[1], T.pc.x >> 8, line(T.pc.y - S.pch));
       this.props();
       if (S.state === M.ST_CARRY) this.stamp(this.skin.spark, (Math.floor(this.now * 16) % 3) * 56, 8, 7, (S.x >> 8) - 4, line(S.y) - 3);       // a signal on the wire
-      else if (this.ballSeen()) this.ball(this.rolls[0], S.x >> 8, line(S.y));
+      else if (this.ballSeen()) { const [x, y8] = this.rolls[0].where(S.x, S.y); this.ball(this.rolls[0], x, line(y8)); }       // (where it is drawn: FLIPPER-SPEC 118.17)
     }
     paint(out) { const l = this.lut, b = this.buf; for (let i = 0; i < b.length; i++) out[i] = l[b[i]]; }
 
