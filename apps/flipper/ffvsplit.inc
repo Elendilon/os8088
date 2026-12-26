@@ -364,7 +364,13 @@ ffv_zmarch:
     ret
 
 ; ffv_zwake - [ffv_pwant + FFPL_WAKE]: the runs the engine wants, of the end that is in.
-; Clobbers AX
+; A RUN THAT WAKES IS LOOKED AT NOW (FLIPPER-SPEC 118.16). With none awake - the table
+; stopped for a clip - ffv_pruns puts [ffv_prx] 32,767 ticks on, "none is due before";
+; the list made again left it there, and what turns by the clock stood until a look
+; changed or the view crossed the table's middle. And a run asleep for more than 32,768
+; ticks (the barrel, with no song for eight minutes) has its old next step read as far
+; AHEAD: further than its own ticks, which no run awake is. Its time is now. One that is
+; behind is ffv_pruns' own ("far behind: from now"). Clobbers AX
 ffv_zwake:
     mov ax, [ffv_zwl]
     cmp byte [ffv_zcur], FFZ_LOW
@@ -374,8 +380,33 @@ ffv_zwake:
     and ax, [ffv_zw + FFPL_WAKE]
     cmp ax, [ffv_pwant + FFPL_WAKE]
     je .r
-    mov [ffv_pwant + FFPL_WAKE], ax
+    push bx
+    push dx
+    mov dx, ax
+    xchg ax, [ffv_pwant + FFPL_WAKE]
     call ffv_prlist             ; (ffv_pruns' list of them)
+    not ax
+    and dx, ax                  ; DX = those that wake
+    mov bx, ffv_zrn - RN_SIZE
+    jmp short .w1
+.w:
+    add bx, RN_SIZE
+    shr dx, 1
+    jnc .w1
+    mov ax, [bx + RN_NEXT]
+    sub ax, [ffv_now]           ; (a difference: its sign, and then how far ahead)
+    js .w1
+    cmp ax, [bx + RN_TICKS]
+    jbe .w1
+    mov ax, [ffv_now]
+    mov [bx + RN_NEXT], ax
+.w1:
+    or dx, dx
+    jnz .w
+    mov ax, [ffv_now]
+    mov [ffv_prx], ax
+    pop dx
+    pop bx
 .r:
     ret
 
