@@ -602,7 +602,7 @@ def ledge(P):
 
 # ============================================================================ the blimp: the lid of the table ==
 MIX.update({"doped": [("wall", 0), ("wall", 1), ("cloud", 0), ("cloud", 1), ("wall", 3), ("cloud", 2), ("wall", 4)], "wline": [("wall", 2)], "timber": [("rock", 0), ("rock", 1), ("orange", 0), ("rock", 2), ("rock", 3), ("rock", 4)], "brassy": [("fin", 0), ("hair", 1), ("hair", 2), ("hair", 3)]})
-BLIMP = LAY["hulls"][0]
+BLIMP = dict(x=168, y=36, rx=106, ry=35)                                  # a picture: nothing meets her but the gondola
 
 
 def blimp(P):
@@ -1198,6 +1198,7 @@ FACES = dict(calm=dict(gaze=(-1, 2), lid=0.42, slant=0.05), bob=dict(gaze=(1, 6)
              downleft=dict(gaze=(-5, 6), lid=0.36, slant=0.08, mouth="smile"), downright=dict(gaze=(5, 6), lid=0.36, slant=0.08, mouth="smile"),
              innocent=dict(gaze=(-7, -5), lid=0.20, slant=-0.16, mouth="whistle"), sly=dict(gaze=(6.5, -3), lid=0.46, slant=0.26, mouth="smile"),
              blush=dict(gaze=(-2, 4), lid=0.40, slant=-0.22, mouth="smile", low=0.12, blush=1), fright=dict(gaze=(0, -2), lid=-0.05, slant=-0.10, mouth="o", small=0.62),
+             sour=dict(gaze=(0, -6), lid=0.50, slant=0.02, mouth="grit"), sourer=dict(gaze=(-6, 2), lid=0.52, slant=0.12, mouth="grit"),
              grin=dict(gaze=(3, 1), lid=0.10, slant=-0.05, mouth="grin"), dunk=dict(gaze=(0, 7.5), lid=0.26, slant=0.16, mouth="glee"), grit=dict(gaze=(5, 3), lid=0.30, slant=0.30, mouth="grit", low=0.10))
 HY = 262                                                                  # the line between his eyes, on the board
 
@@ -1626,7 +1627,7 @@ GULLF = (("KKK........KKK", ".KKKK....KKKK.", "..WWKKK.KKWW..", "..WKKW..WKKW.."
 
 def gull(A, n, k):
     """Gull n of three, flap k (0 up, 1 level, 2 down): cross, startled, half asleep. Each carries a signal lamp."""
-    cx, cl, _ = circle("gull", n)
+    cx, cl = ((122, 134), (202, 118), (160, 152))[n]                          # (the big ones, as the storyboards have them)
     t_ = (-8.0, 0.0, 6.5)[k]
     A.at(cx, cl + (0.8, 0, -0.8)[k])
     for s in (-1, 1):
@@ -1650,6 +1651,67 @@ def gull(A, n, k):
     stamp(A, cx - 7, round(cl + (0.8, 0, -0.8)[k] - 13.6 / 1.2), GULLF[n], INKS)
     A.put(blob((-2.8, -5.4), (0, -6.4), (2.8, -5.4), (1.6, -1.8), (0, 0.4), (-1.6, -1.8)), "bill", lambda X, Y: 0.78 - 0.5 * (X > 0.4), 0.9)
     A.dot(0, -1.0, "vest", 2)
+    A.at(0, 0)
+
+
+# ...and as the table has them: half the size, so that there is sky between them. Drawn at (100, 100); the game puts them where they are
+GULLS = (("KKK...KKK", ".WKK.KKW.", ".WWK.KWW."), ("KKK...KKK", "KWKK.KKWK", "KKK...KKK"), ("ggg...ggg", "KKK...KKK", ".WK...KW."))
+MASK = ("KKKKKKKKK", "KWWKKKWWK", "KKKKKKKKK")
+
+
+def tern(A, n, k=1, sit=False, thief=False):
+    """Gull n, flap k, or sitting with its wings folded; or the one with the mask, who has somebody's ice cream."""
+    A.at(100, 100)
+    if sit:
+        for s in (-1, 1):
+            A.put(blob((3 * s, -4), (7.4 * s, -1), (8.6 * s, 5), (6.6 * s, 11), (3 * s, 11)), "plume", 0.45 if s > 0 else 0.6, 1.1, lit=0.2, fall=3)
+            A.put(cap([(2.2 * s, 10), (2.6 * s, 13.4)], 0.7), "bill", 0.4, 0.6)
+    else:
+        t_ = (-6.0, 0.0, 4.6)[k]
+        for s in (-1, 1):
+            w = blob((2 * s, -3), (8 * s, -5 + t_ * 0.6), (14 * s, -4 + t_), (21 * s, t_ * 1.5), (23.5 * s, 2.6 + t_ * 1.6), (19 * s, 3.4 + t_ * 1.35), (13 * s, 3.4 + t_ * 0.9), (6 * s, 4 + t_ * 0.25), (2 * s, 4))
+            A.put(w, "plume", 1.0 if s < 0 else 0.84, 1.1, lit=0.14, fall=3, name="w")
+            sag = lambda X: t_ * np.interp(np.abs(X), [2, 8, 14, 22], [0.0, 0.45, 0.95, 1.55])                     # noqa: E731
+            A.put(w, "plume", 0.44, clip="w", mask=lambda X, Y: Y > sag(X) + 0.8)
+            A.put(w, "plume", 0.0, clip="w", mask=lambda X, Y: np.abs(X) > 18.6)
+        A.put(blob((-3.4, 5), (0, 4), (3.4, 5), (2.4, 10), (-2.4, 10)), "plume", 0.55, 0.9)
+    if thief:
+        A.put(poly([(-3.4, 11), (3.4, 11), (0, 21)]), "hair", 0.45, 1.0, lit=0.3, fall=2, name="cone")
+        A.put(ell(0, 9.4, 4.6), "vest", 0.9, 1.0, lit=0.5, fall=3)
+        A.put(ell(-1.4, 7.6, 1.2), "wall", 1.0)
+    else:
+        lx, ly = 0.0, 9.0 if sit else 11.2
+        if n is not None:
+            A.put(ell(lx, ly, 3.1), "brassy", 0.45, 0.9)
+            sl, X, Y = A.world(ell(lx, ly, 3).box, 0)
+            A.ix[sl][np.hypot(X - lx, Y - ly) < 2.1] = GLAMP + n
+    A.put(joined(ell(0, 1.4, 4.7, 5.6), ell(0, -5.6, 6.0, 5.8)), "plume", lambda X, Y: 1.0 - 0.22 * (X > 2.4), 1.2, lit=0.12, fall=4)
+    stamp(A, 96, round(100 - 8.6 / 1.2), MASK if thief else GULLS[n], INKS)
+    A.put(blob((-2.0, -3.4), (0, -4.2), (2.0, -3.4), (1.1, -0.8), (0, 0.8), (-1.1, -0.8)), "bill", lambda X, Y: 0.78 - 0.5 * (X > 0.3), 0.8)
+    A.at(0, 0)
+
+
+def splat(A, k):
+    """What a gull let go of, on his head. k 0 it lands, 1 it sits there, 2 it runs, 3 there is not much left. At (160, 220)."""
+    A.at(160, 220)
+    bits = {0: [ell(0, 0, 9, 4.5)] + [ell(a * 13, -5 - 4 * (1 - a * a), 1.8) for a in (-1, -0.45, 0.3, 0.9)], 1: [ell(0, 0, 9.5, 5), ell(-7, 3, 4, 3), ell(7, 2, 4.4, 3)],
+            2: [ell(0, 0, 8.6, 4.6), cap([(-6, 2), (-6.6, 14)], 2.2), cap([(1, 2), (1.4, 24)], 2.6), cap([(7, 2), (7.4, 10)], 2.0), ell(1.5, 25, 3.2)],
+            3: [ell(0, 1, 4.6, 2.4), cap([(1, 14), (1.4, 30)], 1.5), ell(1.6, 31, 2.5), ell(-6.6, 15, 2)]}[k]
+    A.put(joined(*bits), "plume", lambda X, Y: 1.0 - 0.10 * (X > 3), 1.0, line="plume", lit=0.3, fall=3)
+    if k in (1, 2):
+        A.put(ell(-1, -0.6, 2.6, 1.5), "plume", 0.30)
+    A.at(0, 0)
+
+
+def bottle(A, k):
+    """A bottle that floats on its side, with a letter in it. k: how the water has it. At (160, the waterline)."""
+    A.at(160, W - 2, 1.0, (-24, -14, -4)[k])
+    A.put(joined(box(-11, -4.6, 6, 4.6, 3), box(4, -2.2, 13, 2.2, 1)), "weed", 0.80, 1.2, lit=0.35, fall=4, name="glass")
+    A.put(box(-8, -2.6, 3.4, 2.4, 0.8), "wall", 1.0, 0, clip="glass")
+    A.put(cap([(-5.6, -0.8), (1.2, -0.8)], 0.4), "vest", 0.4, clip="glass")
+    A.put(cap([(-5.6, 0.9), (-0.8, 0.9)], 0.4), "ink", 0, clip="glass")
+    A.put(box(12, -2.2, 15.4, 2.2, 0.6), "timber", 0.8, 0.9)
+    A.put(cap([(-8.6, -3.2), (3, -3.2)], 0.5), "wall", 1.0)
     A.at(0, 0)
 
 
@@ -2745,6 +2807,17 @@ def build(out):
     for n in range(3):
         for k in range(3):
             one("gull%d-%d" % (n, k), lambda A: gull(A, n, k), 60, 80, 260, 200)
+    for n in range(3):
+        for k in range(3):
+            one("tern%d-%d" % (n, k), lambda A: tern(A, n, k), 60, 70, 140, 130)
+        one("tern%d-sit" % n, lambda A: tern(A, n, 1, True), 60, 70, 140, 130)
+    for k in range(3):
+        one("thief-%d" % k, lambda A: tern(A, None, k, False, True), 60, 70, 140, 130)
+        one("bottle%d" % k, lambda A: bottle(A, k), 130, W - 24, 190, W + 20)
+    for k in range(4):
+        one("splat%d" % k, lambda A: splat(A, k), 130, 200, 190, 256)
+    one("snack-pel", lambda A: (A.at(0, 0), fish(A, 92, 163 * 1.2, 1.5, -1, "silver", 0.8, 28)), 60, 140, 120, 190)          # what a friend has got, so one sees who is fed
+    one("snack-boy", lambda A: (A.at(0, 0), fish(A, 231, 176 * 1.2, 1.4, -1, "silver", 0.8, 80)), 205, 150, 260, 200)
     for q in ("open", "bare", "pearl", "shut"):
         one("clam-" + q, lambda A: clam(A, q), -10, 500, 130, 610)
     for q in ("in", "out", "bare", "hit"):
