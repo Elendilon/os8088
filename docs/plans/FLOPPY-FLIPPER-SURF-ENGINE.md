@@ -45,7 +45,10 @@ What was done for it, and is on the page:
   anything to put back: 306 addresses kept in the card. Two pictures, which differ by where he looks. In all 3.7KB.
   **Coming up, his own face is back before the view is there** (the owner): he starts when the ball will be at the surface within half a second or the view turns up, and is up at once if his head above is about to be seen. In 126 s of
   scripted play and 19 looks, no picture of a view going up had him without eyes. In the engine that face is written while its lines are out of the view.
+- **The pelican** is one bird with three sizes of pouch; the boy has two poses, the clam and the moray two each.
+- **The diver** is 54 x 22. Struck, his front half is another (arms out, eyes wide), and the foot his fin is gone from is a small box: both are laid over him.
 - **The gulls** are one bird, three faces, and a mask with an ice cream.
+- **Still cut**: the pelican thrown back and throwing; the boy's nod and his cheer; the clam shut; the moray struck; a face that frets, one that blushes, one that grits; a gull's third wing beat; the shoal's second picture.
 
 **What the 20,000 and the 17,000 are.** The 17,000 is what a sum leaves of one claim's 64KB after the ball, its lists and the cover. **The 20,000 is ours**, a figure to plan by: a 640KB machine had 80.5KB free in play with Event
 Horizon on a VGA (92.9), and the help pages want 64 of it when H is pressed, which leaves about 15. The window's part, 27.5KB, stays in memory for the way back and can be given up; with that it is about 40. This table's own
