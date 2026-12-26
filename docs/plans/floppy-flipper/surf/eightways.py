@@ -1462,8 +1462,8 @@ PEYE = {"idle": ("..ooooooo..", ".ooooooooo.", ".KKKKKKKKKK", ".KWWWWKKKWK", ".K
 
 
 
-def pelican(A, pose="idle"):
-    """He has a post, a private income of fish, and a poor opinion of you. Origin: his feet on the post."""
+def pelican(A, pose="idle", breath=None):
+    """He has a post, a private income of fish, and a poor opinion of you. Origin: his feet on the post. breath 0..1, winding up: how much he has in his pouch."""
     P0 = {"idle": dict(lean=0, neck=[(7, -30), (15, -40), (13, -49), (9, -56), (13, -64)], hd=(16, -65), up=[(23, -70), (34, -65), (49, -50), (60, -36), (61, -31), (56, -32), (45, -42), (31, -56), (22, -60)],
                        bag=[(22, -60), (32, -56), (46, -43), (57, -33), (48, -30), (37, -34), (27, -44), (20, -53)]),
           "wind": dict(lean=-13, neck=[(-1, -32), (6, -42), (1, -50), (-5, -56), (-3, -64)], hd=(0, -66), up=[(7, -71), (20, -66), (42, -56), (62, -46), (64, -41), (58, -41), (40, -47), (18, -57), (6, -61)],
@@ -1472,6 +1472,9 @@ def pelican(A, pose="idle"):
                         bag=[(35, -58), (46, -62), (62, -72), (74, -80), (76, -76), (68, -64), (55, -53), (42, -48), (33, -51)]),
           "hit": dict(lean=-6, neck=[(3, -29), (8, -38), (3, -45), (0, -51), (4, -57)], hd=(7, -59), up=[(12, -67), (24, -72), (42, -80), (55, -84), (57, -80), (50, -74), (36, -66), (22, -59), (13, -57)],
                       bag=[(12, -55), (24, -54), (40, -53), (55, -48), (56, -43), (44, -40), (30, -40), (18, -44), (11, -49)])}[pose]
+    if breath is not None:                                                   # an empty pouch hangs; a full one is a balloon that rests on his chest
+        lo, hi = [(56, -36), (47, -31), (36, -32), (25, -39), (15, -48), (7, -56)], [(72, -29), (68, -6), (46, 7), (20, 3), (4, -16), (0, -44)]
+        P0 = dict(P0, bag=[(6, -61), (18, -58), (40, -48), (60, -42)] + [(a + (c - a) * breath, b + (d - b) * breath) for (a, b), (c, d) in zip(lo, hi)])
     x, l = POST
     A.at(x, l)
     for q, d in ((-5, 0.44), (6, 0.62)):                                                                       # webbed feet, over the edge of his post
@@ -1493,7 +1496,11 @@ def pelican(A, pose="idle"):
     A.at(x, l)
     A.put(blob(*P0["bag"]), "pouch", lambda X, Y: 0.70 - 0.012 * (Y + 40) + 0.006 * (X - 40), 1.3, lit=0.30, fall=6, dith=0.5, name="bag")
     a, b = P0["bag"][0], P0["bag"][3]
-    for k in range(1, 5):                                                    # it folds the way skin does
+    if breath is not None and breath > 0.3:                                  # taut, and it shines
+        c = np.mean(P0["bag"], axis=0)
+        A.put(ell(c[0] - 4 - 8 * breath, c[1] - 2, 2 + 5 * breath, 1.6 + 3.4 * breath), "pouch", 1.0, 0, clip="bag")
+        A.put(ell(c[0] - 6 - 8 * breath, c[1] - 3, 1 + 2.2 * breath, 1 + 1.4 * breath), "wall", 1.0, 0, clip="bag")
+    for k in range(1, 5) if breath is None or breath < 0.3 else ():          # it folds the way skin does
         f = k / 5
         p = (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
         A.put(strand([(p[0], p[1] + 1), (p[0] - 1.5, p[1] + 7), (p[0] - 0.5, p[1] + 13)], 0.55, 0.3), "pouch", 0.30, clip="bag")
@@ -1502,7 +1509,9 @@ def pelican(A, pose="idle"):
     A.put(cap([((u[0][0] + u[8][0]) / 2 + 3, (u[0][1] + u[8][1]) / 2), ((u[2][0] + u[6][0]) / 2, (u[2][1] + u[6][1]) / 2), ((u[3][0] + u[5][0]) / 2, (u[3][1] + u[5][1]) / 2)], 0.45), "bill", 0.0, clip="ub")
     A.put(ell(u[4][0] - 1.4, u[4][1] - 0.5, 3.6, 3.4), "vest", 0.55, clip="ub")                                      # the hook at its end
     h = P0["hd"]
-    stamp(A, round(x + h[0] - 3), round(l + (h[1] - 6.4) / 1.2), PEYE[pose], INKS)
+    stamp(A, round(x + h[0] - 3), round(l + (h[1] - 6.4) / 1.2), PEYE["throw" if breath is not None and breath > 0.9 else pose], INKS)
+    if breath is not None and breath > 0.7:                                  # red in the face
+        A.put(ell(h[0] + 1, h[1] + 4.6, 3.4, 2.0), "vest", 0.85, 0)
     if pose == "hit":                                                        # feathers
         for q in range(9):
             a = -2.9 + 2.7 * q / 8
@@ -2851,6 +2860,8 @@ def build(out):
         A.sprite(t, name, keep)
     for q in ("idle", "wind", "throw", "hit"):
         one("pel-" + q, lambda A: pelican(A, q), -10, 90, 130, 220)
+    for k in range(6):
+        one("pel-puff%d" % k, lambda A: pelican(A, "wind", k / 5), -10, 90, 130, 220)
     one("pelfin", lambda A: finart(A, "blue", 31, 198.5, 9, 0.80, False, L=43), 0, 170, 110, 230)                      # what he is standing on, and will not say
     for q in ("idle", "nod", "hit", "one", "cheer", "tug"):
         n = 1 if q == "one" else 2
