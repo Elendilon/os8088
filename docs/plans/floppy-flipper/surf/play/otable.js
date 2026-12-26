@@ -28,7 +28,7 @@ function eightways(B, sky = 'round') {
   const t = new B('eightways', 640); t.title = 'EIGHT WAYS'; t.fins = FINS;
   // ---- the sky
   t.line([[8, 306], [8, 4], [312, 4], [312, 306]], {r: 1.5});
-  t.disc(168, 82, 12, {id: 'gondola', kick: 60});
+  t.disc(168, 82, 12, {id: 'gondola', kick: 60});                            // shut, but in HANG EIGHT
   for (const n of [0, 1, 2]) t.disc(...PERCH[n], 8, {id: 'gull', n, kick: 150});
   t.disc(-50, 100, 9, {id: 'thief', kick: 120}); t.sky = sky;
   t.disc(34, 164, 17, {id: 'pelican', kick: 120, away: 1}).disc(24, 181, 18, {id: 'pelican', kick: 120, away: 1}).line([[8, 196], [44, 198]], {r: 1.5}).line([[44, 198], [62, 205]], {r: 2});                    // the pelican on his post, and the arm's curl in front of it
@@ -46,7 +46,7 @@ function eightways(B, sky = 'round') {
   // the television: the ceiling of the reef. Its loudspeaker is underneath, and throws out what comes to rest there
   t.line([[88, 494], [88, 432], [96, 425], [226, 425], [234, 432], [234, 494]], {r: 2, id: 'tv'});
   t.line([[161, 505], [120, 503], [88, 494]], {r: 2, id: 'boom', kick: 170, away: -1}).line([[161, 505], [202, 503], [234, 494]], {r: 2, id: 'boom', kick: 170, away: 1});
-  t.mover('diver', [[104, 384], [140, 374], [186, 378], [222, 388], [186, 396], [140, 394]], 1.5, 14);
+  t.mover('diver', [[108, 386], [140, 372], [184, 370], [218, 380], [186, 398], [142, 400]], 1.5, 11);
   // the reef
   t.line([[20, 540], [24, 547], [33, 549]], {r: 2}).line([[81, 551], [97, 560], [104, 578], [118, 606]], {r: 2}).zone('clam', 34, 548, 80, 566);   // the clam is open: into it
   t.line([[33, 549], [38, 566], [77, 566], [81, 551]], {r: 2});
@@ -55,8 +55,8 @@ function eightways(B, sky = 'round') {
   t.displays.push([104, 12], [96, 432]);
 
   // ---- the rules
-  const pts = (g, n) => g.add(n * (g.hang > g.t ? 5 : 1)), AIR = 8, SHALLOW = 352, NIP = 0.5, STAY = 14;
-  t.start = g => { g.got = {}; g.blows = {}; g.hang = 0; g.set3 = 18; g.setn = 0; g.air = AIR; g.rides = 0; g.pearls = 0; g.eye = 0; g.gulls = 0; g.sun = 0; g.suns = 0; g.lap = 0; g.whale = 0; g.spouts = 0; g.gold = 0; g.jack = 0; g.top = false; g.tossed = {}; g.birds = [{}, {}, {}]; g.dirt = 0; g.drop = null; g.splat = null; g.fed = {}; g.shoal = null; g.nextshoal = 8; g.shoals = g.rnd() * 2 | 0; g.bottle = null; g.thief = null; g.home = null; g.nextthief = 25; g.caught = 0; g.extra = false; g.letters = g.rnd() * 5 | 0; g.lost = []; g.turn = 0; g.safe = 0; g.side = g.rnd() < .5 ? -1 : 1; t.serve(g) };
+  const pts = (g, n) => g.add(n * (g.hang > g.t ? 5 : 1)), AIR = 8, SHALLOW = 352, NIP = 0.5, STAY = 14, ABOARD = 3;
+  t.start = g => { g.got = {}; g.blows = {}; g.hang = 0; g.set3 = 18; g.setn = 0; g.air = AIR; g.rides = 0; g.pearls = 0; g.eye = 0; g.gulls = 0; g.sun = 0; g.suns = 0; g.lap = 0; g.whale = 0; g.spouts = 0; g.gold = 0; g.jack = 0; g.pot = 50000; g.aboard = false; g.clip = null; g.top = false; g.tossed = {}; g.birds = [{}, {}, {}]; g.dirt = 0; g.drop = null; g.splat = null; g.fed = {}; g.shoal = null; g.nextshoal = 8; g.shoals = g.rnd() * 2 | 0; g.bottle = null; g.thief = null; g.home = null; g.nextthief = 25; g.caught = 0; g.extra = false; g.letters = g.rnd() * 5 | 0; g.lost = []; g.turn = 0; g.safe = 0; g.side = g.rnd() < .5 ? -1 : 1; t.serve(g) };
   t.serve = (g, saved) => { g.b.st = 'wait'; g.b.x = 74; g.b.y = 170 * A; g.b.vx = g.b.vy = 0; g.pull = 0; g.flat = false; g.air = AIR; g.saved = !!saved; g.lit = g.rnd() * 3 | 0; g.say('HOLD, AND LET GO') };
   t.toss = (g, d, at) => { const x = d < 0 ? 82 : 254, y = d < 0 ? 80 : 60; g.carry([at, [at[0] + (x - at[0]) * .3, y - 4], [x - d * 0, y - 14], [x, y]], 0.55, q => q.free(x, y, -14 * d, 0), 'toss') };
   t.count = g => Object.keys(g.got).length + 2;
@@ -69,6 +69,7 @@ function eightways(B, sky = 'round') {
     if (how === 'crab' && g.fed.boy) { g.fed.boy = false; g.say('A BITE'); g.emit('scoop', 'boy'); g.carry([[x, 306], [240, 270], [214, 200], [203, 146]], 1, q => q.free(200, 144, -90, -190), 'hook'); return }
     g.lost.push(how); if (g.t < g.safe) { t.serve(g, true); g.say('SAVED'); g.emit('saved'); return } g.emit('lost', how); if (g.extra) { g.extra = false; g.say('EXTRA BALL'); t.serve(g); return } if (++g.ballno > 3) { g.over = true; g.b.st = 'over'; g.say('GAME OVER') } else t.serve(g) };
   t.tick = (g, edge, keys) => { const b = g.b; if (g.t - (g.msgt || 0) > 2.4) g.msg = '';
+    if (g.aboard) { g.hang += 1 / 140; g.safe += 1 / 140 }
     if (b.st === 'wait') { if (g.hang) g.hang += 1 / 140; if (g.sun) { g.sun += 1 / 140; g.set3 += 1 / 140 } }               // a mode's clock stands while there is no ball
     if (b.st === 'wait') { if (keys & 7) { g.pull = Math.min(1, g.pull + 1 / 140 / 0.9); g.pulled = true } else if (g.pulled) { g.pulled = false; g.up = g.t; g.safe = Math.max(g.saved ? 0 : g.t + 12, g.hang);                                                    // in HANG EIGHT a lost ball comes straight back
       g.first = true; const p = g.pull; g.free(96, 168, 40 + 210 * p, -230 - 150 * p); g.pull = 0; g.emit('launch') } }
@@ -83,7 +84,7 @@ function eightways(B, sky = 'round') {
     if (g.dirt) { const n = g.dirt - 1, q = g.birds[n]; if (Math.abs(q.x - 158) < 26 && q.y < 204) { g.drop = {x: q.x, y: q.y + 8, v: 20}; g.dirt = 0; g.emit('drop') } }
     if (g.drop) { g.drop.v += 300 / 140; g.drop.y += g.drop.v / 140; if (g.drop.y > 219) { g.splat = {x: g.drop.x, t: g.t}; g.drop = null; g.say('SPLAT'); g.emit('splat') } }
     if (g.splat && g.t - g.splat.t > 14) g.splat = null;
-    if (g.splat && g.t - g.splat.t > 2.5 && (b.st === 'free' && g.under === 1 && b.y / A > 380 || g.waves.some(w => w.big && Math.abs(w.x - 160) < 20))) { g.splat = null; g.say('THAT IS BETTER'); pts(g, 2500); g.emit('clean') }
+    if (g.splat && g.t - g.splat.t > 2.5 && (b.st === 'free' && g.under === 1 && b.y / A > 380 || g.waves.some(w => w.big && w.t > 2.65))) { g.splat = null; g.say('THAT IS BETTER'); pts(g, 2500); g.emit('clean') }
     // STOP THIEF: one of the three goes for an ice cream, puts its mask on, and is off with it over the cliff; worth less the longer it takes, and the third one back is an extra ball, once a game.
     // It is a gull of the three, so there is never a fourth to draw; then it finds its place in the round again
     const th = t.circles.find(c => c.id === 'thief'); th.on = false;
@@ -109,8 +110,11 @@ function eightways(B, sky = 'round') {
       // THE SUNDAY SET: a light on each gull; all three, and the waves come one after another for half a minute
       if (!g.hang && !g.sun && !(g.gulls >> n & 1)) { g.gulls |= 1 << n; pts(g, 500); if (g.gulls === 7 && g.suns && !g.lap) { g.lap = 1; g.gulls = 0; g.say('GULLS AGAIN') } else if (g.gulls === 7) { g.lap = 0; g.sun = g.t + 30; g.safe = Math.max(g.safe, g.t + 12); g.suns++; g.set3 = g.t + 1.6; g.setn = 1; pts(g, 10000); g.say('SUNDAY SET'); g.emit('sun') } } return }
     if (id === 'flip') { g.top = n === 'left3' || n === 'right3'; return }
-    // THE BLIMP: what the two at the top are for. Off one of them, the gondola is the jackpot
-    if (id === 'gondola') { if (g.top) { g.top = false; g.jack++; pts(g, 25000 * g.jack); g.say('BLIMP JACKPOT'); g.emit('jackpot') } else pts(g, 500); return }
+    // THE BLIMP: what the two at the top are for. The gondola is shut. Off a top fin it is a knock, and a knock puts 25,000 more behind the door. In HANG EIGHT the door is
+    // open, and whatever comes to it goes in: the display shows what goes on in there, the clock stands, and it comes out with all that is behind the door
+    if (id === 'gondola') { if (g.hang && b.st === 'free' && !g.flat) { const n = g.pot; g.pot = 50000; g.jack++; g.aboard = true; g.emit('aboard'); g.clip = {name: 'gondola', t: g.t, on: 0};
+        g.b.x = 168; g.b.y = 82 * A; g.hold(ABOARD, q => { q.aboard = false; pts(q, n); q.say('BLIMP JACKPOT'); q.emit('jackpot'); q.free(168, 100, q.rnd() < .5 ? -70 : 70, 60) }); return }
+      if (g.top) { g.top = false; g.pot += 25000; pts(g, 5000); g.say('KNOCK KNOCK'); g.emit('knock') } else pts(g, 500); return }
     if (id === 'boom') { b.vy = 60; return }
     // the pelican and the boy, when they have no fin left to lose, put the ball UPSTAIRS, on the fin at the top
     if ((id === 'pelican' && g.got.left2 && g.got.left3 || id === 'boy' && g.got.right2 && g.got.right3) && b.st === 'free' && !g.flat && !(g.t < (g.tossed[id] || 0))) { g.tossed[id] = g.t + 15; pts(g, 1000); g.say('UPSTAIRS'); g.emit('toss', id); t.toss(g, id === 'pelican' ? -1 : 1, [b.x, b.y / A]); return }
@@ -120,7 +124,7 @@ function eightways(B, sky = 'round') {
       return }
     if (id === 'clam' && !g.flat) { g.emit('shut'); g.hold(1.3, q => { q.air = AIR; if (!t.fin1(q, 'clam')) { q.pearls++; pts(q, 3000 * q.pearls); q.say('A PEARL') } q.free(57, 540, 30 + 60 * q.rnd(), -60) }); return }
     if (id === 'wave') { const d = n.d; if (!n.big) { b.vy = -210; b.vx += 60 * d; pts(g, 200); return } g.rides++; pts(g, 10000 * g.rides * (g.sun ? 2 : 1)); g.say('RIDING IT'); g.emit('ride'); const x = b.x, e = d > 0 ? 236 : 84;   // the big one: up its shoulder, and off the top of it
-      g.carry([[x, 306], [x + 24 * d, 284], [d > 0 ? Math.max(x + 40, e) : Math.min(x - 40, e), 272]], Math.max(0.5, Math.abs(e - x) / 125), q => q.free(e, 270, -70 * d, -430), 'ride'); return }
+      g.carry([[x, 306], [x + 24 * d, 284], [d > 0 ? Math.max(x + 40, e) : Math.min(x - 40, e), 272]], Math.max(0.6, Math.abs(e - x) / 125), q => q.free(e, 270, -70 * d, -430), 'ride'); return }
     // WHAT LIVES DOWN THERE: two knocks and he is awake, and blows; and the ball goes up with it, to the top
     if (id === 'eye' && !g.flat) { g.whale++; g.air = AIR; if (g.whale < 2) { pts(g, 5000); g.say('SOMETHING MOVED'); g.emit('stir'); return }
       g.whale = 0; g.spouts++; pts(g, 25000 * g.spouts); g.say('THAR SHE BLOWS'); g.emit('spout'); const d = g.got.left3 && (!g.got.right3 || g.spouts & 1) ? -1 : 1, x = 161 + d * 88;
