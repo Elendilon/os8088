@@ -34,7 +34,6 @@ fieldset{border:0;margin:18px 0 14px;padding:0}legend{font:400 24px/1.1 Shrikhan
 <div id="ctl"><p id="goal" role="status"></p><div id="pads"><button id="pl" type="button">Left</button><button id="ps" type="button">Dunk</button><button id="pr" type="button">Right</button></div>
 <div class="row"><button id="again" type="button">New game</button><button id="auto" type="button" aria-pressed="false">Watch it play</button><button id="mute" type="button" aria-pressed="true">Sound</button><button id="look" type="button" aria-pressed="false">Look round</button><button id="slow" type="button" aria-pressed="false">Half speed</button></div>
 <div class="row"><button id="fin" type="button">Give me a fin</button><button id="swell" type="button">Send the big wave</button><button id="top" type="button">Try the top fins</button><button id="bot" type="button">Try the bottom fins</button><button id="fish" type="button">Feed both friends</button><button id="steal" type="button">Send the thief</button><button id="mail" type="button">Send a bottle</button><button id="poo" type="button">Upset a gull</button><button id="hang8" type="button">Hang Eight</button><button id="sun" type="button">Start a Sunday Set</button><button id="turn" type="button">Turn the current</button></div>
-<fieldset id="skies"><legend>The sky</legend><div class="row"><button id="perch" type="button" aria-pressed="false">Perched</button><button id="pass" type="button" aria-pressed="false">Passing</button><button id="round" type="button" aria-pressed="true">Circling</button></div><p id="skyabout" class="about"></p></fieldset>
 <fieldset id="band"><legend>Music</legend><div class="row" id="songs"></div><p id="about" class="about"></p>
 <div class="row"><button id="fm" type="button" aria-pressed="true">AdLib card</button><button id="spk" type="button" aria-pressed="false">PC speaker</button><span class="gap"></span><button id="dball" type="button" aria-pressed="true">Follows the ball</button><button id="dair" type="button" aria-pressed="false">Above water</button><button id="dsea" type="button" aria-pressed="false">Under water</button></div>
 <label>Music volume <input id="mvol" type="range" min="0" max="100" value="60"></label></fieldset>
@@ -57,7 +56,7 @@ fieldset{border:0;margin:18px 0 14px;padding:0}legend{font:400 24px/1.1 Shrikhan
 <div><h3>A Sunday Set</h3><p>Hit all three gulls to light them, and the waves come one after another for half a minute, every other one big. A ride pays double. After the first, the gulls want lighting twice.</p></div>
 <div><h3>Hold your breath</h3><p>Eight bubbles is eight seconds under water. Then the ball goes flat and sinks to whoever lives down there. It only counts deeper than the sunlight. The clam gives you air, and so does coming up.</p></div>
 <div><h3>The music dives too</h3><p>Eight Feet, Third Wave and Sunday Set are played by the game's own sequencer as an AdLib card or a PC speaker would sound it. When the ball goes under, the band stops and the same tune goes on slowly, as it would be heard down there, until the ball comes up.</p></div>
-<div><h3>What this is</h3><p>A layout to try, with rough physics that uses the finished tables' gravity and fin speed. It says how the table might feel, and nothing about speed on the real machine.</p></div>
+<div><h3>What this is</h3><p>A layout to try, with rough physics. Its pictures are now only those the PC has room for: slimmer fins with three places each way, eight faces, three sizes of pouch. How fast the real machine draws them is still to be measured.</p></div>
 </div></div></main>
 <script>
 /*ENGINE*/
@@ -103,35 +102,37 @@ if(a<=z)return Math.max(a,Math.min(z,cam));if(g.show&&b.st==='hold'&&b.t<.55)ret
 // a clip on its display, on the game's clock, or this page's when the game is over; and how far down it is
 let onclip=null,cliptime=0;
 function clip(dt){const c=g.clip&&CLIPS[g.clip.name];if(g.clip!==onclip){onclip=g.clip;cliptime=0}if(!c){return}if(on)cliptime=g.t-g.clip.t;else cliptime+=dt;const k=Math.floor(cliptime*c.fps);if(k>=c.n){if(!g.show)g.clip=null;if(!g.show)return}const L=D.led[g.clip.on],f=Math.max(0,Math.min(c.n-1,k))*1536;for(let i=0;i<1536;i++)L[i]=c.px[f+i]*5}
-function face(x,y){const b=g.b;if(g.splat&&!recent('grit',.4)&&!recent('dunk',.5))return g.t-g.splat.t<2.6?'face-sour':wake%3<1?'face-sour':'face-sourer';if(g.drop)return'face-up';if(recent('blush',1.4))return first('face-blush');if(recent('grin',1.4))return first('face-grin','face-sly');if(recent('fright',1.3)||g.nip>.25)return first('face-fright');if(recent('dunk',.6))return first('face-dunk','face-grit');if(recent('grit',.5))return first('face-grit');if(b.st==='wait')return wake%7<1.2?first('face-bob','face-calm'):first('face-left','face-calm');
+const FACE={'face-blush':'face-calm','face-grit':'face-calm','face-dunk':'face-bob','face-fright':'face-up','face-sourer':'face-sour','face-upleft':'face-left','face-upright':'face-right','face-downleft':'face-left','face-downright':'face-right','face-down':'face-bob'};
+function face(x,y){const n=face_(x,y);return FACE[n]||n}
+function face_(x,y){const b=g.b;if(g.splat&&!recent('grit',.4)&&!recent('dunk',.5))return g.t-g.splat.t<2.6?'face-sour':wake%3<1?'face-sour':'face-sourer';if(g.drop)return'face-up';if(recent('blush',1.4))return first('face-blush');if(recent('grin',1.4))return first('face-grin','face-sly');if(recent('fright',1.3)||g.nip>.25)return first('face-fright');if(recent('dunk',.6))return first('face-dunk','face-grit');if(recent('grit',.5))return first('face-grit');if(b.st==='wait')return wake%7<1.2?first('face-bob','face-calm'):first('face-left','face-calm');
 const dx=x-160,dy=y-255;if(Math.abs(dx)<26&&Math.abs(dy)<26)return first('face-calm');const v=dy<-40?'up':dy>30?'down':'',h=dx<-34?'left':dx>34?'right':'';return first('face-'+v+h,'face-'+(h||v),'face-calm')}
 function draw(x,y){const b=g.b,s=D.sprites;D.buf.set(D.px);
 D.leds.forEach((l,k)=>{const f=D.led[k];for(let j=0;j<48;j++)for(let i=0;i<128;i++)D.buf[(l.y+j)*320+l.x+i]=80+f[(j>>1)*64+(i>>1)]});
 const fl=(k,p=.16)=>Math.floor(wake/p)%k,taken=id=>g.got[id];
 // him: his face, or his head under water when the ball has been down there a moment
-const duck=deepT>.45&&has('nohead')&&has('duck-look');if(duck){put('nohead');put(recent('grin',1.4)&&has('duck-grin')?'duck-grin':'duck-look')}else{const f=face(x,y);if(f)put(f);if(g.splat){const k=g.t-g.splat.t;put('splat'+(k<.18?0:k<3?1:k<8?2:3),g.splat.x-160,(k>8?(k-8)*1.6:0))}}
+const duck=false;if(duck){put('nohead');put(recent('grin',1.4)&&has('duck-grin')?'duck-grin':'duck-look')}else{const f=face(x,y);if(f)put(f);if(g.splat){const k=g.t-g.splat.t;put('splat'+(k<.18?0:k<3?1:k<8?2:3),g.splat.x-160,(k>8?(k-8)*1.6:0))}}
 if(g.drop)for(let j=0;j<5;j++)for(let i=0;i<3;i++)if(!(j<2&&i!==1)&&g.drop.y>4)D.buf[Math.round(g.drop.y+j)*320+Math.round(g.drop.x+i-1)]=D.foam;
 // the others
-const wait=b.st==='wait';put(first(recent('pelican',.5)?'pel-hit':wait&&g.pull>.02?'pel-puff'+Math.min(5,g.pull*5.99|0):recent('launch',.35)?'pel-throw':'pel-idle','pel-idle'));if(!taken('left2'))put('pelfin');
-if(has('boy-idle')){const n=recent('boy',.5)?'boy-hit':g.hang?'boy-cheer':wake%9<4?'boy-nod':'boy-idle',w=taken('right2');put(!w?n:n==='boy-idle'?first('boy-one'):first(n+'-one','boy-one'))}else{put('boy');if(!taken('right2'))put('boyfin')}
+const wait=b.st==='wait';put(recent('pelican',.4)?'pouch1':wait&&g.pull>.02?'pouch'+(g.pull<.34?0:g.pull<.7?1:2):'pouch0');if(!taken('left2'))put('pelfin');
+if(has('boy-idle')){const n=recent('boy',.5)||g.hang&&wake%1<.5?'boy-hit':'boy-idle',w=taken('right2');put(!w?n:n==='boy-idle'?first('boy-one'):first(n+'-one','boy-one'))}else{put('boy');if(!taken('right2'))put('boyfin')}
 if(recent('scoop',.9)&&g.path?.name==='hook'&&b.st==='carry'){const X0=203,Y0=128;for(let k=0;k<=60;k++){const u=k/60,X=Math.round(X0+(x-X0)*u),Y=Math.round(Y0+(y-6-Y0)*u);if(X>=0&&X<320&&Y>=0)D.buf[Y*320+X]=D.foam}}
 if(g.fed?.pelican)put('snack-pel');if(g.fed?.boy)put('snack-boy',0,Math.sin(wake*2)*1.5);
-(g.birds||[]).forEach((q,i)=>{const x=q.x??PERCH[i][0],y=q.y??PERCH[i][1],fl4=[0,1,2,1][Math.floor(wake*35/3/2+i)%4];if(i===2&&q.sit!==false&&duck||g.thief&&i===g.thiefn)return;put(q.sit===false?'tern'+i+'-'+fl4:'tern'+i+'-sit',x-100,y-100+(q.sit!==false?(recent('gull'+i,.2)?-2:0):0))});
+(g.birds||[]).forEach((q,i)=>{const x=q.x??PERCH[i][0],y=q.y??PERCH[i][1],fl4=(Math.floor(wake*35/3/2+i)&1)*2;if(i===2&&q.sit!==false&&duck||g.thief&&i===g.thiefn)return;put(q.sit===false?'tern'+i+'-'+fl4:'tern'+i+'-sit',x-100,y-100+(q.sit!==false?(recent('gull'+i,.2)?-2:0):0))});
 if(recent('launch',.3)){const a=wake-flash.launch;for(let i=0;i<14;i++){const q=(i*7%14)/14,X=Math.round(98+a*230*(.4+q*.6)+i),Y=Math.round(160-a*150*(.4+q*.6)+(i%5-2)*(2+a*14));if(X<320&&Y>0)for(let k=0;k<3;k++)D.buf[Y*320+X+k]=D.foam}}
 if(g.aboard)put('car-in');else if(g.hang)put('car-open');
-if(g.thief){const q=g.birds[g.thiefn];put((g.t<g.thief?'tern'+g.thiefn+'-':'thief-')+[0,1,2,1][Math.floor(wake*35/3)%4],q.x-100,q.y-100)}
+if(g.thief){const q=g.birds[g.thiefn];put((g.t<g.thief?'tern'+g.thiefn+'-':'thief-')+(Math.floor(wake*35/6)&1)*2,q.x-100,q.y-100)}
 if(fxs.cone){const c=fxs.cone;c.y+=c.v*.016;c.v+=5;['..PPP..','.PPPPP.','.PPPPP.','..CCC..','..CCC..','...C...'].forEach((q,j)=>{for(let i=0;i<7;i++)if(q[i]!=='.'){const Y=Math.round(c.y)+j,X=Math.round(c.x)+i-3;if(Y>=0&&X>=0&&X<320)D.buf[Y*320+X]=q[i]==='P'?D.pink:D.brass}});if(c.y>300){puffs.push({x:c.x,y:306,t:wake});fxs.cone=null}}
-put(first(recent('shut',1.3)?'clam-shut':taken('left4')?'clam-pearl':'clam-open'));
-put(first(recent('moray',.5)?'moray-hit':taken('right4')?'moray-bare':wake%6<1?'moray-in':'moray-out'));
+put(taken('left4')||recent('shut',1.3)&&g.show?'clam-pearl':'clam-open');
+put(taken('right4')||recent('moray',.5)?'moray-in':'moray-out');
 if(!taken('right3'))put('wreckfin');
-const m=g.T.movers[0];if(m.x!=null){const mx=m.x,my=m.y/A,r=m.dir>0,n=recent('diver',.5)&&has('diver-hit')?'diver-hit':first('frog-'+(r?'r':'l')+fl(2,.22),'frog-l'+fl(2,.22));const o=taken('left3')?first(n+'-one',n):n;put(o,mx-160,my-384)}
-if(g.shoal){const S=g.shoal,q=D.sprites['school'+(S.in<0?'l':'r')+(Math.floor(wake*35/2/4)&1)],X0=Math.round(q.x+S.x-60),Y0=Math.round(q.y+S.y-33);for(let j=0;j<q.h;j++)for(let i=0;i<q.w;i++){const c=q.px[j*q.w+i],X=X0+i;if(c&&X>23&&X<301)D.buf[(Y0+j)*320+X]=c}}else if(recent('shoalgone',.7)){const a=wake-flash.shoalgone;for(let i=0;i<16;i++){const q=i*2.4,X=Math.round(fxs.x+Math.cos(q)*(14+a*90)),Y=Math.round(fxs.y+Math.sin(q)*(8+a*50));if(X>2&&X<316&&Y>312)for(let k=0;k<4;k++)D.buf[Y*320+X+k]=k<3?D.foam:D.spray}}
-if(g.bottle)put('bottle'+[0,1,2,1][fl(4,.35)],g.bottle.x-160,Math.sin(wake*2.6)*1.6);
+const m=g.T.movers[0];if(m.x!=null){const T=Math.floor(wake*35/2)*2/35;put('frog-'+(m.dir>0?'r':'l')+(Math.floor(T/.23)&1),m.x-160,m.y/A-384)}
+if(g.shoal){const S=g.shoal,q=D.sprites['school'+(S.in<0?'l':'r')+'0'],X0=Math.round(q.x+S.x-60),Y0=Math.round(q.y+S.y-33);for(let j=0;j<q.h;j++)for(let i=0;i<q.w;i++){const c=q.px[j*q.w+i],X=X0+i;if(c&&X>23&&X<301)D.buf[(Y0+j)*320+X]=c}}else if(recent('shoalgone',.7)){const a=wake-flash.shoalgone;for(let i=0;i<16;i++){const q=i*2.4,X=Math.round(fxs.x+Math.cos(q)*(14+a*90)),Y=Math.round(fxs.y+Math.sin(q)*(8+a*50));if(X>2&&X<316&&Y>312)for(let k=0;k<4;k++)D.buf[Y*320+X+k]=k<3?D.foam:D.spray}}
+if(g.bottle)put('bottle'+fl(2,.5)*2,g.bottle.x-160,Math.sin(wake*2.6)*1.6);
 // foam on the surface, going the way the current goes
 for(let i=0;i<7;i++){const X=Math.round(52+mod(i*31.7+flow,216)),n=[9,5,12,7,4,10,6][i];for(let k=0;k<n;k++){const q=(307+(k>1&&k<n-2?0:1))*320+X+k;if(X+k<270)D.buf[q]=D.foam}}
 // a big wave is ridden on this much of one; the rest of it is colours and the view going up and down
-if(b.st==='carry'&&g.path?.name==='ride'){const q=D.sprites['curl'+fl(3,.07)],d=g.path.p.at(-1)[0]>g.path.p[0][0],X0=Math.round(x-160+q.x-(d?6:-6)),Y0=Math.round(y-306+q.y+5);for(let j=0;j<q.h;j++)for(let i=0;i<q.w;i++){const c=q.px[j*q.w+(d?i:q.w-1-i)],X=X0+i,Y=Y0+j;if(c&&X>=0&&X<320&&Y>=0)D.buf[Y*320+X]=c}}
-for(const f of g.T.flips){if(!f.on){put('bare-'+f.name);continue}const k=Math.round(Math.abs(f.t)*4);put(k?'fin-'+f.name+'-'+(f.t<0?'a':'')+k:'fin-'+f.name+'-0')||put('fin-'+f.name+'-'+k)}
+if(b.st==='carry'&&g.path?.name==='ride'){const d=g.path.p.at(-1)[0]>g.path.p[0][0];put(d?'curl1':'curl-l',x-160+(d?-4:4),y-301)}
+for(const f of g.T.flips){if(!f.on){put('bare-'+f.name);continue}const k=Math.round(Math.abs(f.t)*2);put('tfin-'+f.name+'-'+(k?(f.t<0?'a':'')+k:'0'))}
 const dab=(X,Y,w,h,c)=>{for(let j=0;j<h;j++)for(let i=0;i<w;i++){const u=Math.round(X)+i,q=Math.round(Y)+j;if(u>=0&&u<320&&q>=0&&q<640)D.buf[q*320+u]=c}};
 // the gold behind the duck, and the spout: a column of water under the ball, all the way up from the pit
 if(taken('right3'))GOLD.forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[i]!==' ')dab(254+i,586+j,1,1,(i*3+j*5+(wake*6|0))%23===0?D.foam:r[i]==='o'?D.gold:D.brass)});
@@ -204,10 +205,6 @@ $('big').onclick=play;$('again').onclick=()=>{on=false;play()};$('mute').onclick
 $('auto').onclick=()=>{auto=auto?null:new Auto(g,7,.1);$('auto').setAttribute('aria-pressed',!!auto);if(auto&&!on)play()};$('look').onclick=()=>setLook(!look);$('slow').onclick=()=>{slow=!slow;$('slow').setAttribute('aria-pressed',slow)};
 $('fin').onclick=()=>{if(!on)play();const f=next();if(f){g.blows[f.by]=f.need-1;g.ev.length=0;g.T.fin1(g,f.by);events()}back()};
 for(const[id,q,at]of[['top',['left3','right3'],[82,80,-14]],['bot',['left4','right4'],[62,532,0]]])$(id).onclick=()=>{if(!on)play();for(const f of q)if(g.T.count(g)<7||g.got[f]){g.got[f]=1;g.T.flips.find(z=>z.name===f).on=true}g.pulled=false;g.pull=0;g.flat=false;g.air=8;g.safe=Math.max(g.safe,g.t+12);const m=g.trial=g.trial?0:1,x=m?at[0]:320-at[0]+(id==='top'?16:0);g.free(x,id==='top'&&!m?60:at[1],m?-at[2]:at[2],0);g.under=id==='bot'?1:0;back()};
-const SKIES={perch:'Three ways to keep the sky clear. Here the gulls sit out of the way: on the lighthouse, on the awning and on his head. Hit one and it goes for a turn round the sky, where the ball cannot touch it.',pass:'The three of them cross together in a V, and then the sky is empty for some seconds.',round:'The chosen one: they go round the edge of the sky and leave the middle alone. One of them moves in each picture, in turn, which is what the XT has time to draw.'};
-function sky(k){self.SKY=k;for(const i of Object.keys(SKIES))$(i).setAttribute('aria-pressed',i===k);$('skyabout').textContent=SKIES[k];try{localStorage.eightways_sky2=k}catch{}}
-for(const k of Object.keys(SKIES))$(k).onclick=()=>{sky(k);const was=on;on=false;$('big').hidden=false;start();if(was)play();back()};
-{let k='round';try{k=localStorage.eightways_sky2||k}catch{}sky(SKIES[k]?k:'round')}
 $('hang8').onclick=()=>{if(!on)play();if(!g.hang){g.ev.length=0;for(const f of FINS)if(!g.got[f.id]){g.blows[f.by]=f.need-1;g.T.fin1(g,f.by)}events()}back()};$('fish').onclick=()=>{if(!on)play();g.fed={pelican:true,boy:true};back()};$('steal').onclick=()=>{if(!on)play();if(!g.thief){g.nextthief=0;if(g.b.st==='wait')g.free(96,168,120,-300)}back()};$('mail').onclick=()=>{if(!on)play();g.bottle={x:g.side>0?80:240};back()};$('poo').onclick=()=>{if(!on)play();g.splat=null;g.drop={x:150+Math.random()*20,y:120,v:20};FX.drop();back()};
 $('sun').onclick=()=>{if(!on)play();if(!g.hang&&!g.sun){g.ev.length=0;g.gulls=3;g.lap=1;g.T.rule(g,'gull',2);events()}back()};
 $('swell').onclick=()=>{if(!on)play();g.wave(true);g.say('HERE IT COMES');back()};$('turn').onclick=()=>{g.side=-g.side;if(on)FX.turn();back()};
