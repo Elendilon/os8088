@@ -9853,3 +9853,67 @@ frame 16,248 before, and went on for 70,000 frames after, on each table.
 | Event Horizon's code | 9,848 | 9,854 |
 
 No cluster.
+
+### 118.17 A ball held in a cradle changed frame where it lay (2026-12-26)
+
+The owner, a ball held on ESCAPEMENT's right flipper, a VGA, 4.77 MHz, half refresh: "the ball will twitch
+between various position frames (and what those frames are depend on what exactly is showing at the time)".
+
+**A cradled ball is not still in the model.** On ESCAPEMENT's right flipper it rests in a cycle of four
+steps, a hundredth of a unit across a unit's line (118.16). On 640K's left it is twelve states over 0.03
+unit; on 640K's right it rocks for ever over 0.53 unit by 0.43. An image of four steps shows the same part
+every time. An image of another number shows another: a step owed or paid (99.2), a late frame's two,
+Turbo's five, every refresh's two. The model's whole unit is then one more or less, and `ffe_turn` turned
+the pole by it, 7 degrees. The turn back fell in a long image as often as not, and a long image turns no
+pole (92.2): the pole went a unit at a time one way, and the ball changed frame where it lay. It is as old
+as the cradle: the base has it wherever the head has.
+
+**The drawn ball does not follow a move of less than a unit** (`ffe_play`, at its end). `[ffe_x]`, `[ffe_y]`
+are the place the ball is drawn from. While the model's place is within a unit of them both ways (255/256)
+they stand: the ball is drawn where it was, at speed 0, the pole not turned, the frame the pole's. Its line
+is worked out again, for the plunger's ride (58.3). Otherwise the place is taken and the pole turned as
+before.
+
+- **Not this**: a ball that is not drawn; a ball the last image did not draw (`[ffe_dch]`: it is drawn
+  from where the view waited, which may be anywhere); a travel of two units or more either way since the
+  pole was last turned, which is tested first and is all a ball in play pays.
+- **No travel is lost.** `[ffe_ox]`, `[ffe_oy]` are the model's whole units the pole was last turned to.
+  `ffe_play`'s top sets them from the model, as it did, unless the last image stayed (`[ffe_stay]`): so a
+  ball that creeps turns by all it has gone when it next moves, a unit late at most, and a ball the model
+  places anew between two images is no travel, as it was.
+- A unit and not half: half would follow 640K's rocking ball from the end it last moved at.
+
+**Counted**, 86Box, an 8088 at 4.77 MHz, the OTI-037C, 250 images of a held ball; images whose frame
+changed / whose pole turned:
+
+| | base | before | now |
+|---|---|---|---|
+| ESCAPEMENT right, every refresh | 27 / 169 | 18 / 227 | 0 / 0 |
+| ...half refresh, a step forced owed every fifth image | 1 / 5 | 3 / 8 | 0 / 0 |
+| 640K left, half refresh, Turbo (nothing forced) | 17 / 35 | 34 / 78 | 0 / 0 |
+| 640K right, half refresh, Turbo | 15 / 62 | 10 / 70 | 0 / 0 |
+| 640K left / right, every refresh | 28 / 80, 20 / 44 | 53 / 104, 27 / 52 | 0 / 0 |
+
+Event Horizon's flippers, the upper ones and ESCAPEMENT's left rest inside a unit: none before or after.
+**A fresh ESCAPEMENT at half refresh, the owner's case, owes no step on 86Box here**: 0 of 2,000 images,
+at the head and at the base, with an OPL, the IBM VGA's timing, after a robot's play. Their film has one
+image in the other frame each beat of the wheels, 150 ms: two images running of six steps. Why their
+frames are late there is not known.
+
+**What it costs** (MartyPC, exact; ESCAPEMENT on the VGA): a ball in play 65 clocks an image more, of
+`ffe_play`'s own 4.2k (36 the flag at the top, 29 the test); a ball that stays 141 more, of 1.4k. A held
+ball at every refresh on ESCAPEMENT had 6 to 24 late frames in 250 to 300 images and has 1 or 2: the turn
+and the frame's write are not made. The engine 59,472 bytes (96 more), the test engine 64,368;
+`FLIPPER.O88` 80 more; no cluster.
+
+**The picture's model**: the rows read the drawn centre and frame (`[ffe_bcx]`, `[ffe_bcy]`, `[ffe_bfr]`);
+`ffe2.py`'s plunger reads the drawn line's place, `[ffe_y]`. `ffroll.py` holds the rule on every image:
+which balls stay, where each is drawn from, a pole that does not turn. The browser page's ball has the
+same rule (`kit.js`, `kpage.js`: `Rolling.to`, `where`).
+
+`tests/flipper/ffstay.py` (`flipper-cradle-still-vga`, `-cga`; `flipper-k640-cradle-still-vga`): the ball
+held, the phase moved - a step written owed at half refresh, then every refresh; on 640K Turbo's own
+steps - and the place drawn from, the centre, the frame and the pole the same in every image; let go, the
+ball is never drawn a unit from its place and rolls. It fails when the model's ball was never on both
+sides of a unit's line. With the rule out: the frame changed in 15 images of 120 on ESCAPEMENT, in 7 of
+120 on 640K under Turbo at half refresh.
