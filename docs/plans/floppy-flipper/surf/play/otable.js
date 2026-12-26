@@ -8,7 +8,10 @@ const FINS = [   // what he has to find: the paddle, whose it is, how many blows
   {id: 'left3', name: 'RED FIN', by: 'diver', need: 2, hint: 'HIT THE DIVER'}, {id: 'right3', name: 'DUCK FIN', by: 'boat', need: 1, hint: 'HIT THE WRECK'},
   {id: 'left4', name: 'GREEN FIN', by: 'clam', need: 1, hint: 'INTO THE CLAM'}, {id: 'right4', name: 'A PADDLE', by: 'moray', need: 1, hint: 'HIT THE MORAY'}];
 
-// THE SKY, three ways to try (`sky`). The blimp is a picture: the ball goes in front of her, and only the gondola is solid.
+// WHAT MOVES TAKES TURNS. 640K's bug, 32 x 21, costs the XT 16k to 32k clocks a move, of a VGA frame's 136k (FLIPPER-SPEC 81), and a gull is half as big again: so one
+// moves in an image and the next in the next: at 35 images a second each of three steps 11.7 times. turn() is the time thing n last moved
+const turn = (t, n, of = 3) => (Math.floor((t * 35 - n) / of) * of + n) / 35;
+// THE SKY, three ways to try (`sky`; `round` is the owner's choice). The blimp is a picture: the ball goes in front of her, and only the gondola is solid.
 //   perch   the gulls sit where they are out of the way: the lighthouse, the awning, his head. One that is hit takes a turn round the sky and comes back
 //   pass    the three of them cross in a V, and then the sky is empty for a while
 //   round   they go round the edge of it, a third of the way apart
@@ -17,11 +20,11 @@ const SKY = {
   perch: (g, n, q) => { const [hx, hy] = PERCH[n]; if (q.up === undefined || g.t - q.up > LAP) return {x: hx, y: hy, sit: true, on: true};
     const u = (g.t - q.up) / LAP, e = Math.min(1, u * 5, (1 - u) * 5), a = Math.atan2((hy - 140) / 45, (hx - 160) / 105) + (n === 1 ? -1 : 1) * u * 2 * Math.PI, x = 160 + 105 * Math.cos(a), y = 140 + 45 * Math.sin(a); return {x: hx + (x - hx) * e, y: hy + (y - hy) * e, sit: false, on: false} },
   pass: (g, n) => { const T = 15, c = Math.floor(g.t / T), u = g.t % T / 7.5, d = c & 1 ? -1 : 1, x = 160 + d * (-215 + 430 * u) - d * [0, 30, 60][[1, 0, 2][n]], y = 116 + [15, 0, 30][n] * .8 + 4 * Math.sin(g.t * 1.3); return {x, y, sit: false, on: x > 14 && x < 306} },
-  round: (g, n) => { const a = g.t * 2 * Math.PI / 15 + n * 2.094; return {x: 160 + 112 * Math.cos(a), y: 138 + 46 * Math.sin(a), sit: false, on: true} }};
+  round: (g, n) => { const a = turn(g.t, n) * 2 * Math.PI / 15 + n * 2.094; return {x: 160 + 112 * Math.cos(a), y: 138 + 46 * Math.sin(a), sit: false, on: true} }};
 const MAIL = [['FISH FOR ALL', g => { g.fed = {pelican: true, boy: true}; g.emit('fed', 'both') }], ['THE BIG ONE', g => { g.wave(true); g.emit('swell', 2) }], ['50,000', (g, pts) => pts(g, 50000)],
   ['GULLS LIT', g => { if (g.hang || g.sun) return; g.gulls = 3; g.lap = 1; g.T.rule(g, 'gull', 2) }], ['IT WAKES', g => { g.whale = 1; g.emit('stir') }]];
 
-function eightways(B, sky = 'perch') {
+function eightways(B, sky = 'round') {
   const t = new B('eightways', 640); t.title = 'EIGHT WAYS'; t.fins = FINS;
   // ---- the sky
   t.line([[8, 306], [8, 4], [312, 4], [312, 306]], {r: 1.5});
@@ -52,8 +55,8 @@ function eightways(B, sky = 'perch') {
   t.displays.push([104, 12], [96, 432]);
 
   // ---- the rules
-  const pts = (g, n) => g.add(n * (g.hang > g.t ? 5 : 1)), AIR = 8, SHALLOW = 352, NIP = 0.5;
-  t.start = g => { g.got = {}; g.blows = {}; g.hang = 0; g.set3 = 18; g.setn = 0; g.air = AIR; g.rides = 0; g.pearls = 0; g.eye = 0; g.gulls = 0; g.sun = 0; g.suns = 0; g.lap = 0; g.whale = 0; g.spouts = 0; g.gold = 0; g.jack = 0; g.top = false; g.tossed = {}; g.birds = [{}, {}, {}]; g.dirt = 0; g.drop = null; g.splat = null; g.fed = {}; g.shoal = null; g.nextshoal = 8; g.bottle = null; g.thief = null; g.nextthief = 25; g.caught = 0; g.extra = false; g.letters = g.rnd() * 5 | 0; g.lost = []; g.turn = 0; g.safe = 0; g.side = g.rnd() < .5 ? -1 : 1; t.serve(g) };
+  const pts = (g, n) => g.add(n * (g.hang > g.t ? 5 : 1)), AIR = 8, SHALLOW = 352, NIP = 0.5, STAY = 14;
+  t.start = g => { g.got = {}; g.blows = {}; g.hang = 0; g.set3 = 18; g.setn = 0; g.air = AIR; g.rides = 0; g.pearls = 0; g.eye = 0; g.gulls = 0; g.sun = 0; g.suns = 0; g.lap = 0; g.whale = 0; g.spouts = 0; g.gold = 0; g.jack = 0; g.top = false; g.tossed = {}; g.birds = [{}, {}, {}]; g.dirt = 0; g.drop = null; g.splat = null; g.fed = {}; g.shoal = null; g.nextshoal = 8; g.shoals = g.rnd() * 2 | 0; g.bottle = null; g.thief = null; g.home = null; g.nextthief = 25; g.caught = 0; g.extra = false; g.letters = g.rnd() * 5 | 0; g.lost = []; g.turn = 0; g.safe = 0; g.side = g.rnd() < .5 ? -1 : 1; t.serve(g) };
   t.serve = (g, saved) => { g.b.st = 'wait'; g.b.x = 74; g.b.y = 170 * A; g.b.vx = g.b.vy = 0; g.pull = 0; g.flat = false; g.air = AIR; g.saved = !!saved; g.lit = g.rnd() * 3 | 0; g.say('HOLD, AND LET GO') };
   t.toss = (g, d, at) => { const x = d < 0 ? 82 : 254, y = d < 0 ? 80 : 60; g.carry([at, [at[0] + (x - at[0]) * .3, y - 4], [x - d * 0, y - 14], [x, y]], 0.55, q => q.free(x, y, -14 * d, 0), 'toss') };
   t.count = g => Object.keys(g.got).length + 2;
@@ -81,13 +84,19 @@ function eightways(B, sky = 'perch') {
     if (g.drop) { g.drop.v += 300 / 140; g.drop.y += g.drop.v / 140; if (g.drop.y > 219) { g.splat = {x: g.drop.x, t: g.t}; g.drop = null; g.say('SPLAT'); g.emit('splat') } }
     if (g.splat && g.t - g.splat.t > 14) g.splat = null;
     if (g.splat && g.t - g.splat.t > 2.5 && (b.st === 'free' && g.under === 1 && b.y / A > 380 || g.waves.some(w => w.big && Math.abs(w.x - 160) < 20))) { g.splat = null; g.say('THAT IS BETTER'); pts(g, 2500); g.emit('clean') }
-    // STOP THIEF: a gull with an ice cream, off the pier and out over the cliff; worth less the longer it takes, and the third one back is an extra ball, once a game
-    const th = t.circles.find(c => c.id === 'thief'); th.on = !!g.thief;
-    if (g.thief) { const u = (g.t - g.thief) / 9; th.x = 284 - 330 * u; th.y = (128 - 40 * Math.sin(u * 3.2) + 9 * Math.sin(g.t * 2.2)) * A; if (u > 1) { g.thief = null; g.nextthief = g.t + 35; g.emit('away') } }
-    else if (g.t > g.nextthief && b.st === 'free' && !g.hang && !g.sun) { g.thief = g.t; g.say('STOP THIEF'); g.emit('steal') }
-    // THE SHOAL: through it, and somebody eats: the pelican first, then the hook. Fed, he has the ball out on his side, once
-    if (g.shoal) { const s = g.shoal; s.x += s.d * 42 / 140; s.y = 347 + 5 * Math.sin(s.x / 27); if (b.st === 'free' && !g.flat && g.under === 1 && Math.hypot((b.x - s.x) / 40, (b.y / A - s.y) / 15) < 1) { const w = !g.fed.pelican ? 'pelican' : !g.fed.boy ? 'boy' : ''; g.shoal = null; g.nextshoal = g.t + 32; pts(g, 2000); if (w) { g.fed[w] = true; g.say(w === 'boy' ? 'HOOK BAITED' : 'PELICAN FED') } else { pts(g, 8000); g.say('FULL UP') } g.emit('fed', w) } else if (s.x < -60 || s.x > 380) { g.shoal = null; g.nextshoal = g.t + 10 } }
-    else if (g.t > g.nextshoal) { const d = g.rnd() < .5 ? -1 : 1; g.shoal = {x: d > 0 ? -55 : 375, y: 347, d} }
+    // STOP THIEF: one of the three goes for an ice cream, puts its mask on, and is off with it over the cliff; worth less the longer it takes, and the third one back is an extra ball, once a game.
+    // It is a gull of the three, so there is never a fourth to draw; then it finds its place in the round again
+    const th = t.circles.find(c => c.id === 'thief'); th.on = false;
+    if (g.thief) { const q = g.birds[g.thiefn], T = turn(g.t, g.thiefn), u = (T - g.thief) / 9, c = t.circles.find(c => c.id === 'gull' && c.n === g.thiefn); c.on = false;
+      if (u < 0) { const f = 1 + (T - g.thief) / 1.2; q.x = g.from[0] + (284 - g.from[0]) * f; q.y = g.from[1] + (128 - g.from[1]) * f } else { q.x = 284 - 330 * u; q.y = 128 - 40 * Math.sin(u * 3.2) + 9 * Math.sin(T * 2.2); th.on = true } q.sit = false; q.on = false; th.x = q.x; th.y = q.y * A;
+      if (u > 1) { g.home = {n: g.thiefn, t: g.t, x: -40, y: 110}; g.thief = null; g.nextthief = g.t + 35; g.emit('away') } }
+    else if (g.t > g.nextthief && b.st === 'free' && !g.hang && !g.sun && !g.home) { let n = 0; g.birds.forEach((q, i) => { if (Math.hypot(q.x - 284, q.y - 128) < Math.hypot(g.birds[n].x - 284, g.birds[n].y - 128)) n = i }); g.thiefn = n; g.from = [g.birds[n].x, g.birds[n].y]; g.thief = g.t + 1.2; g.say('STOP THIEF'); g.emit('steal') }
+    if (g.home) { const h = g.home, q = g.birds[h.n], u = (turn(g.t, h.n) - h.t) / 2, c = t.circles.find(c => c.id === 'gull' && c.n === h.n); if (u >= 1) g.home = null; else { const f = Math.max(0, u); q.x = h.x + (q.x - h.x) * f; q.y = h.y + (q.y - h.y) * f; q.sit = false; c.on = false } }
+    // THE SHOAL: it comes out of the rocks into the lane beside the set, one side or the other, where the diver never is, stays a while and goes in again. The ball through it and
+    // somebody eats: the pelican first, then the hook. Fed, he has the ball out on his side, once
+    if (g.shoal) { const s = g.shoal, u = turn(g.t, 1, 2) - s.t, f = Math.max(0, Math.min(1, u / 2, (STAY - u) / 2)); s.x = 160 + s.d * (180 - 70 * f * (2 - f)); s.y = 436 + 13 * Math.sin(u * .9); s.in = u > STAY / 2 ? s.d : -s.d;
+      if (b.st === 'free' && !g.flat && g.under === 1 && f > .5 && Math.hypot((b.x - s.x) / 30, (b.y / A - s.y) / 19) < 1) { const w = !g.fed.pelican ? 'pelican' : !g.fed.boy ? 'boy' : ''; g.shoal = null; g.nextshoal = g.t + 26; pts(g, 2000); if (w) { g.fed[w] = true; g.say(w === 'boy' ? 'HOOK BAITED' : 'PELICAN FED') } else { pts(g, 8000); g.say('FULL UP') } g.emit('fed', w) } else if (u > STAY) { g.shoal = null; g.nextshoal = g.t + 7 } }
+    else if (g.t > g.nextshoal) { g.shoal = {x: -60, y: 436, d: g.shoals++ & 1 ? -1 : 1, t: g.t, in: 0} }
     // A MESSAGE IN A BOTTLE: it comes in behind the third wave and goes the way the current goes. The ball opens it
     if (g.bottle) { const s = g.bottle; s.x += g.side * 17 / 140; if (b.st === 'free' && !g.flat && Math.abs(b.x - s.x) < 15 && Math.abs(b.y / A - 304) < 15) { g.bottle = null; const [say, f] = MAIL[g.letters++ % 5]; pts(g, 3000); g.emit('letter'); f(g, pts); g.say(say) } else if (s.x < 56 || s.x > 264) g.bottle = null }
     // the edges: the urchins, or the crab, take a moment to get hold of it; the current or a wave may take it out again
@@ -95,7 +104,7 @@ function eightways(B, sky = 'perch') {
     if (b.st === 'free' && !g.flat) { if (g.under === 1 && b.y / A > SHALLOW) { g.air -= 1 / 140; if (g.air <= 0) { g.flat = true; g.say('FLAT'); g.emit('flat'); const y = b.y / A; g.carry([[b.x, b.y / A], [b.x + (160 - b.x) * .5, Math.max(y, 540)], [160, 616]], 2.4, q => t.lose(q, 'flat'), 'flat') } } else g.air = Math.min(AIR, g.air + 1 / 20) } };
   t.rule = (g, id, n) => { const b = g.b;
     if (id === 'gull') { const q = g.birds[n]; if (sky === 'perch') q.up = g.t; if (b.y / A < q.y - 3 && !g.dirt && !g.drop && !g.splat && g.t > (g.nextdirt || 0) && g.rnd() < .3) { g.dirt = n + 1; g.nextdirt = g.t + 80 } }
-    if (id === 'thief') { if (!g.thief) return; pts(g, 1000 * Math.round(20 - 15 * (g.t - g.thief) / 9)); g.thief = null; g.nextthief = g.t + 35; g.caught++; if (g.caught < 3) g.say(3 - g.caught + ' TO GO'); else if (g.caught === 3) { g.extra = true; g.say('EXTRA BALL') } else g.say('GOT IT BACK'); g.emit('caught'); return }
+    if (id === 'thief') { if (!g.thief) return; pts(g, 1000 * Math.min(20, Math.round(20 - 15 * (g.t - g.thief) / 9))); g.home = {n: g.thiefn, t: g.t, x: g.birds[g.thiefn].x, y: g.birds[g.thiefn].y}; g.thief = null; g.nextthief = g.t + 35; g.caught++; if (g.caught < 3) g.say(3 - g.caught + ' TO GO'); else if (g.caught === 3) { g.extra = true; g.say('EXTRA BALL') } else g.say('GOT IT BACK'); g.emit('caught'); return }
     if (id === 'gull') { pts(g, 100); if (g.first) { g.first = false; if (n === g.lit) { pts(g, 5000); g.say('GOOD THROW') } }
       // THE SUNDAY SET: a light on each gull; all three, and the waves come one after another for half a minute
       if (!g.hang && !g.sun && !(g.gulls >> n & 1)) { g.gulls |= 1 << n; pts(g, 500); if (g.gulls === 7 && g.suns && !g.lap) { g.lap = 1; g.gulls = 0; g.say('GULLS AGAIN') } else if (g.gulls === 7) { g.lap = 0; g.sun = g.t + 30; g.safe = Math.max(g.safe, g.t + 12); g.suns++; g.set3 = g.t + 1.6; g.setn = 1; pts(g, 10000); g.say('SUNDAY SET'); g.emit('sun') } } return }

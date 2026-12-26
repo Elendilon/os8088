@@ -881,6 +881,13 @@ def shoal(A, face, k):
         fish(A, x, y, 0.92, face, "silver", 0.45 + 0.5 * ((j + 2 * k) % 4 == 0) + 0.12 * (j % 2), 7 * sin(j + k * 2))
 
 
+def school(A, face, k):
+    """The table's own: nine of them, small enough to draw, in the lane beside the set. At (60, 40)."""
+    A.at(60, 40)
+    for j, (x, y) in enumerate(((-15, -2), (-7, -11), (-6, 6), (1, -3), (4, 12), (8, -13), (11, 4), (16, -5), (-2, -20))):
+        fish(A, x * -face + 1.4 * sin(k * 3 + j * 2), y + 1.8 * cos(k * 3 + j * 1.3), 0.95, face, "silver", 0.5 + 0.45 * ((j + 2 * k) % 3 == 0), 6 * sin(j + k * 3))
+
+
 def bubble(A, r):
     """Clean ones: a bright rim, a glint, nothing else."""
     A.at(10, 10)
@@ -2861,6 +2868,9 @@ def build(out):
             A = Art(0, 0, 120, 70)
             shoal(A, f, k)
             A.sprite(t, "shoal%s%d" % (c, k))
+            A = Art(0, 0, 120, 70)
+            school(A, f, k)
+            A.sprite(t, "school%s%d" % (c, k))
         A = Art(0, 0, 60, 24)
         ring(A, k)
         A.sprite(t, "ring%d" % k)
