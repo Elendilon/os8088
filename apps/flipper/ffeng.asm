@@ -3085,37 +3085,39 @@ ffe_play:
     sub ax, [ffe_ox]            ; AX, DX = the travel, whole units
     mov dx, [ffs_y + 1]
     sub dx, [ffe_oy]
+    mov bx, ax
+    or bx, dx
+    jz .near                    ; (no unit's line crossed: the place alone can say)
     mov bx, dx                  ; two units or more either way: it moved, and the place is
-    inc bx                      ; not looked at (a ball in play: 30 clocks)
+    inc bx                      ; not looked at (a ball in play: 35 clocks)
     cmp bx, 2
-..@ffe_t_stay:                  ; (tests/flipper/ffstay.py takes the rule out here)
     ja .mv
     mov bx, ax
     inc bx
     cmp bx, 2
     ja .mv
+.near:
     mov bx, [si + 4]            ; ...by a unit from the place it is drawn from, or more?
     sub bx, [ffe_y]
     add bx, 0FFh
     cmp bx, 1FEh
-    ja .mv
+..@ffe_t_stay:                  ; (tests/flipper/ffstay.py takes the rule out here)
+    ja .mvq
     mov bx, [si]
     sub bx, [ffe_x]
     add bx, 0FFh
     cmp bx, 1FEh
-    ja .mv
-    mov bx, [si + 5]            ; (the low words say nothing of 256 units: a ball that was
-    sub bx, [ffe_y + 1]         ; hidden is drawn from where it will next appear)
-    inc bx
-    cmp bx, 2
-    ja .mv
-    mov bx, [si + 1]
-    sub bx, [ffe_x + 1]
-    inc bx
-    cmp bx, 2
-    ja .mv
+    ja .mvq
+    cmp byte [ffe_dch], 0       ; (a ball the last image did not draw is drawn from where the
+    jne .mvq                    ; view waited for it, which may be anywhere: it has moved)
     mov byte [ffe_stay], 1      ; IT STAYS (its line is worked out again: a ride lowers it,
-    jmp short .still            ; FFTH_RIDE)
+.still:                         ; FFTH_RIDE)
+    mov byte [ffe_spd], 0
+    jmp ffe_path.on
+.mvq:
+    mov bx, ax
+    or bx, dx
+    jz .hid                     ; (no travel to turn by: its place alone)
 .mv:
     push es
     push ds
@@ -3126,9 +3128,6 @@ ffe_play:
     movsw
     movsw
     pop es
-    mov bx, ax
-    or bx, dx
-    jz .still
     call ffe_turn               ; --- the pole: turned by the travel ---------------------
     jmp ffe_path.on             ; (ffe_place, ffe_pick)
 .hid:
@@ -3141,9 +3140,7 @@ ffe_play:
     movsw
     movsw
     pop es
-.still:
-    mov byte [ffe_spd], 0
-    jmp ffe_path.on
+    jmp short .still
 
 ; ffe_one1 - THIS FRAME IS ONE IMAGE (FLIPPER-SPEC 118.12): every refresh's first image
 ; takes the frame's other steps too. FFS_RATE2 is out of [ffe_set] until FFE_FRAME's end,

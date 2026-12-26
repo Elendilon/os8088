@@ -9792,7 +9792,8 @@ PIT ticks (an hour: only ever less a sample of some frames ago); attract's count
 
 **The ball that twitched** before the freeze is the model's: a ball cradled on ESCAPEMENT's right flipper
 rests in a cycle of four steps, y 696.0000, 696.0000, 695.9922, 695.9922. A frame of four steps shows one of
-them; a frame that owes a step shows the other, a line away. Not changed.
+them; a frame that owes a step shows the other, and the pole turned for it. Not changed here: 118.17 is
+its mend, in what is drawn.
 
 `tests/flipper/ffclock.py` (`flipper-esc-clock-wrap-*`, `-k640-`, `flipper-clock-wrap-*`): the shipped
 game with the clock, and every time kept against it, put 40 and 41 ticks short of its half and of its
