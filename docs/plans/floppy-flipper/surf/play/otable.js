@@ -113,7 +113,7 @@ function eightways(B, sky = 'round') {
     // THE BLIMP: what the two at the top are for. The gondola is shut. Off a top fin it is a knock, and a knock puts 25,000 more behind the door. In HANG EIGHT the door is
     // open, and whatever comes to it goes in: the display shows what goes on in there, the clock stands, and it comes out with all that is behind the door
     if (id === 'gondola') { if (g.hang && b.st === 'free' && !g.flat) { const n = g.pot; g.pot = 50000; g.jack++; g.aboard = true; g.emit('aboard'); g.clip = {name: 'gondola', t: g.t, on: 0};
-        g.b.x = 168; g.b.y = 82 * A; g.hold(ABOARD, q => { q.aboard = false; pts(q, n); q.say('BLIMP JACKPOT'); q.emit('jackpot'); q.free(168, 100, q.rnd() < .5 ? -70 : 70, 60) }); return }
+        g.b.x = 168; g.b.y = 82 * A; g.hold(ABOARD, q => { q.aboard = false; pts(q, n); q.say('BLIMP JACKPOT'); q.emit('jackpot'); q.free(176, 100, q.rnd() < .5 ? -70 : 70, 60) }); return }
       if (g.top) { g.top = false; g.pot += 25000; pts(g, 5000); g.say('KNOCK KNOCK'); g.emit('knock') } else pts(g, 500); return }
     if (id === 'boom') { b.vy = 60; return }
     // the pelican and the boy, when they have no fin left to lose, put the ball UPSTAIRS, on the fin at the top
