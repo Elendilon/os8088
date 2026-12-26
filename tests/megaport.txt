@@ -487,3 +487,7 @@ flipper-reload-states-vga secs=45   # every sentence, and no claim left behind
 flipper-reload-damage-vga secs=75   # refused in the head, the code, each chunk and inside the bracket
 flipper-reload-scores-vga secs=75   # the close negotiator, the settings' file by sum
 flipper-esc-whole-game-vga secs=150   # ESCAPEMENT: loaded, linked, played by keys to its end, attract, the score kept and read back
+
+# POSTCARDS (POSTCARD-SPEC 8.6, 8.7): a VGA's alone, as Bochs has one. Red, and how it was found: PC_LATE's rule without "never two running" - Bochs's
+# refresh is 1% longer than a VGA's, so every blank was late, no colour was ever written and the first change of card never got dark
+postcard-keys secs=45   # every key: a card by its number, N, P, the pause, no music, Esc while it reads, makes and fades, every claim given back

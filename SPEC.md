@@ -156700,11 +156700,12 @@ folder is what `mrl_autoload` looks for: the everything-floppy carries no
 songs, and 27 clusters there would come out of RunCPM's `A/0` like everything
 else.
 
-**And two large games ride it in folders of their own, on no everything-floppy**:
-`REGULUS/` (REGULUS-SPEC 10), and `FLIPPER/`, which is Floppy Flipper beside its
+**And two large games and a Christmas demo ride it in folders of their own, on no everything-floppy**:
+`REGULUS/` (REGULUS-SPEC 10); `FLIPPER/`, which is Floppy Flipper beside its
 three tables (FLIPPER-SPEC 1, 85.5): the window lists the `.FFT` files of the folder
-the game is in. Its table files are built with Pillow and numpy, so `make live`
-wants both.
+the game is in; and `POSTCARD/`, which is Postcards beside its cards and its songs
+(POSTCARD-SPEC 8.3), shown in the folder's order. The tables and the cards are built with Pillow
+and numpy, so `make live` wants both.
 
 **And `SYSTEM/WALLPAPR/` has the six built-in wallpapers (§136.3).** They
 are system-disk DATA rather than a package, so neither `$(ALLAPPSARGS)` nor

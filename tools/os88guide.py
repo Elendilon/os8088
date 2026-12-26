@@ -104,6 +104,7 @@ BLURB = {
     "PaccMan": "Arcade-accurate Pac-Man. Best on a 386.",
     "RealDMG": "A Game Boy in a window. Bring your own cartridges.",
     "Floppy Flipper": "Pinball: a table a disk at 360KB, all three at 720KB. Needs 640KB of memory.",
+    "Postcards": "Seven animated Christmas cards with sixteen songs. Needs a VGA and 640KB of memory.",
     "1942": "Air combat after the arcade game. Needs VGA or CGA.",
     "REDLINE": "A benchmark that scores your PC against a 4.77 MHz IBM PC.",
     "MIDIRack": "A MIDI music player with ten songs.",

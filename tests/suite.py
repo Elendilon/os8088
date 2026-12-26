@@ -28201,6 +28201,27 @@ def _box86_ports(base):
 
 
 # -----------------------------------------------------------------------------
+# POSTCARDS (docs/POSTCARD-SPEC.md 10): its own disk on the XT with a VGA, tests/postcard/.
+SOAK += [
+    Row("postcard-" + name, "soak", py("tests/postcard/pcplay.py", *args), secs, why, needs=("marty", "nasm", "numpy"), wants=("build/card360.img", "build/os8088-360.img"))
+    for name, args, secs, why in (
+        ("spk", ("--cards", "3", "--secs", "4", "--load", "3"), 110,
+         "POSTCARDS' first three cards by the speaker: is every finished frame the document's picture, pixel for pixel, while the next card "
+         "is made on the other page and after, no refresh missed, the page turned in the silence, no disk read under a song, and is the "
+         "desktop back after Esc (POSTCARD-SPEC 8.6)? Red with --break pose or colour"),
+        ("fm", ("--from", "3", "--cards", "4", "--secs", "4", "--load", "3", "--machine", "os8088_xt_vga_sb"), 125,
+         "...and the last four with an AdLib, the fourth asked for by its key, from the dark (POSTCARD-SPEC 8.6, 11)"),
+    )
+]
+SOAK += [
+    Row("postcard-keys", "soak", py("tests/postcard/pckeys.py"), 45,
+        "POSTCARDS' keys: a card by its number while another is made, the pause, N, P, no music, and Esc while the disk is read, while a "
+        "card is made and while it gets dark, every claim given back (POSTCARD-SPEC 11)", needs=("marty", "nasm", "numpy"),
+        wants=("build/card360.img", "build/os8088-360.img")),
+]
+
+
+# -----------------------------------------------------------------------------
 # FLOPPY FLIPPER, Event Horizon (docs/FLIPPER-SPEC.md 68.3): the checks under
 # tests/flipper/, a row a card. THE SECS were taken on MartyPC with three
 # lanes running in parallel (ffe6 and ffe13 alone), not at 1.25x.

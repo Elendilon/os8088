@@ -1,0 +1,110 @@
+; Silent Night
+; WRITTEN BY arrange.py from songs.py, which is where to change it.
+; Franz Xaver Gruber, 1818. C major; a dotted quarter is 47, and no drums. A music box and a harp;
+; a flute, with the strings under it; the clarinet and a second voice below, as it was first sung with a guitar.
+song silent "Silent Night"
+groove 12 11
+unit 16
+rows 12
+measure 12
+spkbass
+voice lead mbox
+voice bass harp
+voice chord strg
+bass  B1 = q1 v12 o3 c:2 g:2 o4 c:2 e:2 c:2 o3 g:2 |
+bass  B2 = q1 v12 o2 g:2 o3 d:2 f:2 g:2 f:2 d:2 |
+lead  L1 = q18 v15 o5 g:3 q1 a:1 q6 g:2 q52 e:6 |
+bass  B3 = q1 v11 o3 c:2 g:2 o4 c:2 e:2 c:2 o3 g:2 |
+lead  L2 = q29 v15 o6 d:4 q6 d:2 q52 o5 b:6 |
+bass  B4 = q1 v11 o2 g:2 o3 d:2 f:2 g:2 f:2 d:2 |
+lead  L3 = q29 v15 o6 c:4 q6 c:2 q52 o5 g:6 |
+lead  L4 = q29 v15 o5 a:4 q6 a:2 q18 o6 c:3 q1 o5 b:1 q6 a:2 |
+bass  B5 = q1 v11 o3 f:2 o4 c:2 f:2 a:2 f:2 c:2 |
+lead  L5 = q29 v15 o6 d:4 q6 d:2 q18 f:3 q1 d:1 q6 o5 b:2 |
+lead  L6 = q52 v15 o6 c:6 e:6 |
+lead  L7 = q6 v15 o6 c:2 o5 g:2 e:2 q18 g:3 q1 f:1 q6 d:2 |
+bass  B6 = q1 v11 o3 c:2 g:2 o4 c:2 o3 g:2 f:2 d:2 |
+lead  L8 = q121 v15 o5 c:12 |
+chord C1 = r:8 q2 v3 o4 [ceg]:4 |
+lead  L9 = @flute q2 v14 o5 g:3 a:1 g:2 e:6 |
+bass  B7 = q22 v13 o2 c:4 g:4 o3 c:4 |
+chord C2 = q2 v10 o3 [g>e>c]:12 |
+lead  L10 = @flute q2 v14 o6 d:4 d:2 o5 b:6 |
+bass  B8 = q22 v13 o2 g:4 o3 d:4 f:4 |
+chord C3 = q2 v10 o3 [b>f>d]:12 |
+lead  L11 = @flute q2 v14 o6 c:4 c:2 o5 g:6 |
+lead  L12 = @flute q2 v14 o5 a:4 a:2 o6 c:3 o5 b:1 a:2 |
+bass  B9 = q22 v13 o2 f:4 o3 c:4 f:4 |
+chord C4 = q2 v10 o3 [a>f>c]:12 |
+lead  L13 = @flute q2 v14 o6 d:4 d:2 f:3 d:1 o5 b:2 |
+lead  L14 = @flute q2 v14 o6 c:6 e:6 |
+lead  L15 = @flute q2 v14 o6 c:2 o5 g:2 e:2 g:3 f:1 d:2 |
+bass  B10 = q22 v13 o2 c:4 q1 g:2 g:2 q22 o3 f:4 |
+chord C5 = v10 o3 [g>e>c]:6 q2 o4 &[dfb]:6 |
+lead  L16 = @flute q2 v14 o5 c:12 |
+chord C6 = q2 v10 o4 [ceg]:12 |
+lead  L17 = @clar37 q2 v14 o4 g:3 @clar a:1 g:2 @clar49 e:6 |
+bass  B11 = q1 v12 o2 c:2 g:2 o3 c:2 e:2 c:2 o2 g:2 |
+chord C7 = q2 v10 o4 e:3 f:1 e:2 c:6 |
+lead  L18 = @clar37 q2 v14 o5 d:4 @clar d:2 @clar49 o4 b:6 |
+chord C8 = q2 v10 o4 b:4 b:2 g:6 |
+lead  L19 = @clar58 q2 v14 o5 c:4 @clar c:2 @clar37 o4 g:6 |
+chord C9 = q2 v10 o4 g:4 g:2 e:6 |
+lead  L20 = @clar49 q2 v14 o4 a:4 @clar a:2 @clar37 o5 c:3 @clar o4 b:1 a:2 |
+bass  B12 = q1 v12 o2 f:2 o3 c:2 f:2 a:2 f:2 c:2 |
+chord C10 = q2 v10 o4 f:4 f:2 a:3 g:1 f:2 |
+lead  L21 = @clar37 q2 v14 o5 d:4 @clar d:2 f:3 d:1 o4 b:2 |
+chord C11 = q2 v10 o4 b:4 b:2 o5 d:3 o4 b:1 g:2 |
+lead  L22 = @clar58 q2 v14 o5 c:6 @clar49 e:6 |
+chord C12 = q2 v10 o4 g:6 o5 c:6 |
+lead  L23 = @clar q2 v14 o5 c:2 o4 g:2 e:2 @clar58 g:3 @clar f:1 d:2 |
+bass  B13 = q1 v12 o2 c:2 g:2 o3 c:2 g:2 f:2 d:2 |
+chord C13 = q2 v10 o4 g:2 e:2 c:2 d:3 d:1 o3 b:2 |
+lead  L24 = @clar58 q2 v14 o4 c:12 |
+chord C14 = q2 v10 o3 g:12 |
+lead  L25 = q6 v13 o6 c:2 o5 g:2 e:2 q18 g:3 q1 f:1 q6 d:2 |
+lead  L26 = q121 v13 o5 c:12 |
+bass  B14 = q28 v11 o2 c:12 |
+order -    B1   -    -
+order -    B2   -    -
+order L1   B3   -    -
+order L1   B3   -    -
+order L2   B4   -    -
+order L3   B3   -    -
+order L4   B5   -    -
+order L1   B3   -    -
+order L4   B5   -    -
+order L1   B3   -    -
+order L5   B4   -    -
+order L6   B3   -    -
+order L7   B6   -    -
+order L8   B3   C1   -
+order L9   B7   C2   -
+order L9   B7   C2   -
+order L10  B8   C3   -
+order L11  B7   C2   -
+order L12  B9   C4   -
+order L9   B7   C2   -
+order L12  B9   C4   -
+order L9   B7   C2   -
+order L13  B8   C3   -
+order L14  B7   C2   -
+order L15  B10  C5   -
+order L16  B7   C6   -
+order L17  B11  C7   -
+order L17  B11  C7   -
+order L18  B2   C8   -
+order L19  B11  C9   -
+order L20  B12  C10  -
+order L17  B11  C7   -
+order L20  B12  C10  -
+order L17  B11  C7   -
+order L21  B2   C11  -
+order L22  B11  C12  -
+order L23  B13  C13  -
+order L24  B11  C14  -
+order L25  B6   -    -
+order L26  B3   -    -
+order -    B14  -    -
+order -    -    -    -
+loop 41

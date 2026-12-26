@@ -1,0 +1,92 @@
+; O Tannenbaum
+; WRITTEN BY arrange.py from songs.py, which is where to change it.
+; German folk tune (Melchior Franck's time; as sung to Anschuetz, 1824). F major, then G; 96.
+; A clarinet by itself over a harp; the music box, with strings; clarinet and strings, a tone up.
+song tannen "O Tannenbaum"
+groove 9 8
+unit 16
+rows 24
+measure 12
+spkbass
+voice lead clar
+voice bass harp
+voice chord strg
+lead  L1 = r:4 @mbox q17 v12 o5 a:4 o6 c:4 r:4 o5 a:4 o6 d:4 |
+bass  B1 = q1 v12 o2 f:2 o3 c:2 f:2 a:2 f:2 c:2 d:2 a:2 o4 d:2 f:2 d:2 o3 a:2 |
+lead  L2 = r:4 @mbox q17 v12 o5 b-:4 o6 d:4 q51 c:8 r:2 @clar q2 v14 o4 c:2 |
+bass  B2 = q1 v12 o2 g:2 o3 d:2 g:2 b-:2 g:2 d:2 c:2 g:2 b-:2 o4 c:2 o3 b-:2 g:2 |
+lead  L3 = q2 v14 o4 f:3 f:1 @clar58 f:4 @clar37 g:4 @clar a:3 a:1 @clar49 a:6 @clar a:2 |
+bass  B3 = q1 v11 o2 f:2 o3 c:2 f:2 a:2 b-:2 g:2 o2 f:2 o3 c:2 f:2 a:2 f:2 c:2 |
+lead  L4 = q2 v14 o4 g:2 a:2 @clar38 b-:4 @clar49 e:4 @clar37 g:4 @clar58 f:4 r:2 @clar o5 c:2 |
+bass  B4 = q1 v11 o2 g:2 o3 d:2 g:2 b-:2 b-:2 g:2 c:2 g:2 f:2 a:2 f:2 c:2 |
+lead  L5 = q2 v14 o5 c:2 o4 a:2 @clar49 o5 d:6 @clar c:2 c:2 o4 b-:2 b-:6 b-:2 |
+bass  B5 = q1 v11 o2 f:2 o3 c:2 b-:2 o4 d:2 o3 b-:2 f:2 c:2 g:2 b-:2 o4 c:2 o3 b-:2 g:2 |
+lead  L6 = q2 v14 o4 b-:2 g:2 @clar58 o5 c:6 @clar o4 b-:2 b-:2 a:2 @clar49 a:4 r:2 @clar c:2 |
+bass  B6 = q1 v11 o3 c:2 g:2 b-:2 o4 c:2 o3 b-:2 g:2 o2 f:2 o3 c:2 f:2 a:2 f:2 c:2 |
+lead  L7 = q2 v14 o4 g:2 a:2 @clar38 b-:4 @clar49 e:4 @clar37 g:4 @clar58 f:4 r:2 @mbox q1 v15 o5 c:2 |
+chord C1 = r:20 q2 v3 o3 [f>ca]:4 |
+lead  L8 = @mbox q9 v15 o5 f:3 q1 f:1 q17 f:4 g:4 q9 a:3 q1 a:1 q34 a:6 q1 a:2 |
+bass  B7 = q10 v12 o2 f:4 o3 c:4 b-:4 o2 f:4 o3 c:4 f:4 |
+chord C2 = v9 o3 [f>ca]:8 &[g>eb-]:4 q2 &[f>ca]:12 |
+lead  L9 = @mbox q1 v15 o5 g:2 a:2 q17 b-:4 e:4 g:4 f:4 r:2 q1 o6 c:2 |
+bass  B8 = q10 v12 o2 g:4 o3 d:4 b-:4 c:4 c:4 f:4 |
+chord C3 = v9 o3 [g>db-]:8 &[g>eb-]:4 [g>eb-]:4 q2 &[f>ca]:8 |
+lead  L10 = @mbox q1 v15 o6 c:2 o5 a:2 q34 o6 d:6 q1 c:2 c:2 o5 b-:2 q34 b-:6 q1 b-:2 |
+bass  B9 = q10 v12 o2 f:4 o3 f:4 b-:4 c:4 g:4 b-:4 |
+chord C4 = v9 o3 [f>ca]:4 &[f>db-]:8 q2 &[g>eb-]:12 |
+lead  L11 = @mbox q1 v15 o5 b-:2 g:2 q34 o6 c:6 q1 o5 b-:2 b-:2 a:2 q17 a:4 r:2 q1 c:2 |
+bass  B10 = q10 v12 o3 c:4 g:4 b-:4 o2 f:4 o3 c:4 f:4 |
+chord C5 = v9 o3 [g>eb-]:12 q2 &[f>cf]:12 |
+lead  L12 = @mbox q1 v15 o5 g:2 a:2 q17 b-:4 e:4 g:4 f:4 r:4 |
+lead  L13 = @mbox q17 v14 o5 a:4 o6 c:4 d:4 e:4 d:4 r:2 @clar q2 v15 o4 d:2 |
+bass  B11 = q10 v12 o2 f:4 o3 c:4 o4 d:4 o3 e:4 b:4 o4 c:4 |
+chord C6 = v9 o3 [f>ca]:8 &[f>da]:4 &[g>db]:8 q2 &[g->ca]:2 v10 [g-a]:2 |
+lead  L14 = q2 v15 o4 g:3 g:1 @clar58 g:4 @clar37 a:4 @clar b:3 b:1 @clar49 b:6 @clar b:2 |
+bass  B12 = @pizz q12 v12 o2 g:4 d:4 o1 a:4 o2 g:4 d:4 d:4 |
+chord C7 = q2 v10 o3 [b>d]:3 [b>d]:1 [b>d]:4 o4 [dg-]:4 [dg]:3 [dg]:1 [dg]:6 [dg]:2 |
+lead  L15 = q2 v15 o4 a:2 b:2 @clar38 o5 c:4 @clar49 o4 g-:4 @clar37 a:4 @clar58 g:4 r:2 @clar o5 d:2 |
+bass  B13 = @pizz q12 v12 o1 a:4 e:4 a:4 o2 d:4 d:4 d:4 |
+chord C8 = q2 v10 o4 [ce]:2 [eg]:2 [ea]:4 o3 [a>d]:4 o4 [dg-]:4 o3 [b>d]:4 r:2 o4 [gb]:2 |
+lead  L16 = q2 v15 o5 d:2 o4 b:2 @clar49 o5 e:6 @clar d:2 d:2 c:2 c:6 c:2 |
+bass  B14 = @pizz q12 v12 o2 g:4 o1 g:4 g:4 o2 d:4 o1 a:4 a:4 |
+chord C9 = q2 v10 o4 [gb]:2 [dg]:2 [g>c]:6 [gb]:2 [g-a]:2 [g-a]:2 [g-a]:6 [g-a]:2 |
+lead  L17 = q2 v15 o5 c:2 o4 a:2 @clar58 o5 d:6 @clar c:2 c:2 o4 b:2 @clar49 b:4 r:2 @clar d:2 |
+bass  B15 = @pizz q12 v12 o2 d:4 o1 a:4 a:4 o2 g:4 d:4 d:4 |
+chord C10 = q2 v10 o4 [g-a]:2 [dg-]:2 [g-a]:6 [g-a]:2 [da]:2 [dg]:2 [dg]:4 r:2 o3 [gb]:2 |
+lead  L18 = q2 v15 o4 a:2 b:2 @clar38 o5 c:4 @clar49 o4 g-:4 @clar37 a:4 @clar58 g:4 r:2 @mbox q1 v14 o5 d:2 |
+chord C11 = q2 v10 o4 [ce]:2 [eg]:2 [ea]:4 o3 [a>d]:4 o4 [dg-]:4 o3 [b>d]:4 r:4 |
+lead  L19 = @mbox q1 v14 o5 g:3 g:1 g:4 a:4 b:3 b:1 b:6 b:2 |
+bass  B16 = q1 v11 o2 g:2 o3 d:2 g:2 b:2 o4 c:2 o3 a:2 o2 g:2 o3 d:2 g:2 b:2 g:2 d:2 |
+chord C12 = r:4 q2 v8 o3 [g>db]:4 v6 [a>dg-]:4 r:4 v8 [g>db]:4 v6 [g>db]:4 |
+lead  L20 = @mbox q1 v14 o5 a:2 b:2 o6 c:4 o5 g-:4 a:4 g:4 r:2 o6 d:2 |
+bass  B17 = q1 v11 o2 a:2 o3 e:2 a:2 o4 c:2 c:2 o3 a:2 d:2 a:2 g:2 b:2 g:2 d:2 |
+chord C13 = r:4 q2 v8 o3 [a>e>c]:4 v6 [a>g->c]:4 r:4 v8 [g>db]:4 v6 [g>db]:4 |
+lead  L21 = @mbox q12 v14 o6 g:12 r:12 |
+bass  B18 = q2 v13 o2 g:12 r:12 |
+chord C14 = q2 v9 o3 [g>db]:12 r:12 |
+order L1   B1   -    -
+order L2   B2   -    -
+order L3   B3   -    -
+order L4   B4   -    -
+order L5   B5   -    -
+order L6   B6   -    -
+order L3   B3   -    -
+order L7   B4   C1   -
+order L8   B7   C2   -
+order L9   B8   C3   -
+order L10  B9   C4   -
+order L11  B10  C5   -
+order L8   B7   C2   -
+order L12  B8   C3   -
+order L13  B11  C6   -
+order L14  B12  C7   -
+order L15  B13  C8   -
+order L16  B14  C9   -
+order L17  B15  C10  -
+order L14  B12  C7   -
+order L18  B13  C11  -
+order L19  B16  C12  -
+order L20  B17  C13  -
+order L21  B18  C14  -
+order -    -    -    -
+loop 24

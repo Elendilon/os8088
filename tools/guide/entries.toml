@@ -1287,6 +1287,67 @@ summary = "Pinball on three scrolling tables: a black hole, the inside of a PC a
 short = "Pinball, three tables"
 needs = "Its own disk, or the FLIPPER folder of the live media; 640KB of memory; a VGA, CGA, EGA or Hercules display"
 
+["POSTCARD.O88"]
+title = "Postcards"
+kind = "program"
+summary = "Seven animated Christmas cards, played full screen with sixteen songs: a song plays by one card, the card fades, and the next card comes with the next song. Double-click it and the show begins by itself."
+short = "Animated Christmas cards"
+needs = "Its own disk, or the POSTCARD folder of the live media; 640KB of memory; a VGA"
+
+["POSTCARD/"]
+title = "Postcards"
+kind = "folder"
+summary = "The Postcards program with its cards and songs, on the live media."
+short = "Christmas cards and songs"
+
+["SONGS.FSM"]
+title = "Postcards' songs"
+kind = "music"
+summary = "The sixteen Christmas songs that Postcards plays. Keep it in the same folder as the program: without it the cards are silent."
+short = "Sixteen Christmas songs"
+
+["HEARTH.CRD"]
+title = "Merry Christmas"
+kind = "data"
+summary = "A Postcards card: Mrs. Claus knits by the fire, and the cat sleeps on the rug. Keep it in the same folder as the program."
+short = "Card: the living room"
+
+["TOWN.CRD"]
+title = "Season's Greetings"
+kind = "data"
+summary = "A Postcards card: a village round its tree, under the mountain and the northern lights. Keep it in the same folder as the program."
+short = "Card: the village"
+
+["TOYSHOP.CRD"]
+title = "Happy Holidays"
+kind = "data"
+summary = "A Postcards card: two children and a dog at the toyshop's window. Keep it in the same folder as the program."
+short = "Card: the toyshop"
+
+["HARBOUR.CRD"]
+title = "Peace on Earth"
+kind = "data"
+summary = "A Postcards card: the lighthouse and the boats in the snowy harbour. Keep it in the same folder as the program."
+short = "Card: the lighthouse"
+
+["OAK.CRD"]
+title = "Warmest Wishes"
+kind = "data"
+summary = "A Postcards card: the badger plays for his guests under the old oak. Keep it in the same folder as the program."
+short = "Card: under the oak"
+
+["TRAIN.CRD"]
+title = "Home for Christmas"
+kind = "data"
+summary = "A Postcards card: the night train crosses the viaduct. Keep it in the same folder as the program."
+short = "Card: the night train"
+
+["FLIGHT.CRD"]
+title = "To All a Good Night"
+kind = "data"
+summary = "A Postcards card: Santa and his team fly home over the clouds. Keep it in the same folder as the program."
+short = "Card: Santa's flight home"
+
 ["FLIPPER/"]
 title = "Floppy Flipper"
 kind = "folder"
