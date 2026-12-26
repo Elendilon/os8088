@@ -1,0 +1,21 @@
+; "The Tide Goes Out" - a sting: once, over the tune, which then goes on. For the table (SURF-MUSIC.md)
+song s_over "The Tide Goes Out"
+groove 7
+unit 16
+rows 16
+measure 16
+spkbass
+voice lead twang
+voice bass sbass
+voice chord stab
+voice drum kick
+lead A = o5 q2 v15 a8 e8 c+8 e8 f+4 d4 |
+lead B = o5 q3 v15 e4 g+4 a2 |
+bass A = o2 q2 v13 a4 >c+4 d4 <b4 |
+bass B = o2 q2 v13 e4 e4 a4 r4 |
+chord A = o4 q4 v12 [e a >c+]4 [e a >c+]4 [f+ a >d]4 [f+ a >d]4 |
+chord B = o4 q4 v12 [e g+ b]4 [e g+ b]4 [e a >c+]2 |
+drum A = v13 k8 h8 s8 h8 k8 h8 s8 h8 |
+drum B = v13 k8 h8 l16 s s s s k4 v9 b8 B8 |
+order A A A A
+order B B B B

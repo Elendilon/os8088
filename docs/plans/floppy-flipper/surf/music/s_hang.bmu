@@ -1,0 +1,21 @@
+; "Hang Eight!" - a sting: once, over the tune, which then goes on. For the table (SURF-MUSIC.md)
+song s_hang "Hang Eight!"
+groove 5
+unit 16
+rows 16
+measure 16
+spkbass
+voice lead twang
+voice bass sbass
+voice chord stab
+voice drum kick
+lead A = o4 q1 v15 l16 e e g+ g+ b b >e e g+ g+ b b >e8 e8 |
+lead B = o6 q1 v15 l16 f f f f e e e e d d c c <b b g+ g+ |
+bass A = o2 q1 v14 l8 e e e e e e >e e |
+bass B = o2 q1 v14 l8 f f f f e e e e |
+chord A = o4 q2 v12 r2 r4 [e g+ b]8 [e g+ b]8 |
+chord B = o4 q2 v12 [f a >c]8 r8 [f a >c]8 r8 [e g+ b]8 r8 [e g+ b]8 r8 |
+drum A = v14 l16 t t t t T T T T y y y y s8 s8 |
+drum B = v14 k8 s8 k8 s8 l16 s S s S s s s s |
+order A A A A
+order B B B B

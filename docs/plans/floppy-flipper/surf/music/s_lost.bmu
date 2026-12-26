@@ -1,0 +1,15 @@
+; "Lost" - a sting: once, over the tune, which then goes on. For the table (SURF-MUSIC.md)
+song s_lost "Lost"
+groove 6
+unit 16
+rows 16
+measure 16
+spkbass
+voice lead twang
+voice bass sbass
+voice chord stab
+voice drum kick
+lead A = o5 q2 v14 e8 d+8 d8 c+8 r8 <a8 r4 |
+bass A = o2 q2 v13 a8 g+8 g8 f+8 r8 e8 r4 |
+drum A = v13 k8 r8 k8 r8 r8 v11 b16 B16 r4 |
+order A A - A

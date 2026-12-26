@@ -1,0 +1,16 @@
+; "A Fin" - a sting: once, over the tune, which then goes on. For the table (SURF-MUSIC.md)
+song s_fin "A Fin"
+groove 5
+unit 16
+rows 8
+measure 8
+spkbass
+voice lead twang
+voice bass sbass
+voice chord stab
+voice drum kick
+lead A = o5 q1 v15 l16 a >c+ e a r8 e a |
+bass A = o2 q2 v14 a8 a8 r8 >a8 |
+chord A = o4 q3 v13 [e a >c+]8 [e a >c+]8 r8 [e a >c+]8 |
+drum A = v14 l16 k r s s r8 s8 |
+order A A A A
