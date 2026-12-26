@@ -67,7 +67,7 @@ def fin(key, ways):
 
 FINS = {k: fin(k, w) for k, w in (("left", ("", "a")), ("right", ("", "a")), ("left2", ("",)), ("right2", ("",)), ("left3", ("",)), ("right3", ("",)), ("left4", ("a",)), ("right4", ("a",)))}
 CAST = {  # what stands in one place and changes its picture: kept in RAM as what differs from the first
-    "Ocho looks about": ["face-calm", "face-left", "face-right", "face-up", "face-bob"], "...grins, or is not amused": ["face-calm", "face-grin", "face-sour"],
+    "Ocho looks about": ["face-calm", "face-left", "face-right", "face-up"], "...grins, or is not amused": ["face-calm", "face-grin", "face-sour"],
     "the pelican's pouch": ["pouch0", "pouch1", "pouch2"], "the boy": ["boy-idle-one", "boy-hit-one"], "the clam": ["clam-open", "clam-pearl"], "the moray": ["moray-out", "moray-in"]}
 LOOSE = {  # what may be anywhere: whole pictures, in RAM; the first of each is the size of its cell
     "gulls": ["tern0-0", "tern0-2", "thief-0"], "diver": ["frog-%s%d" % (c, k) for c in "lr" for k in (0, 1)],
@@ -83,6 +83,11 @@ def part(a, b):
     d = sheet(a) != sheet(b)
     ys, xs = np.nonzero(d)
     return int((ys.max() - ys.min() + 1) * (xs.max() - xs.min() + 3))
+
+
+def whole(names):
+    """bytes, each picture whole"""
+    return sum(S[n]["w"] * S[n]["h"] for n in names)
 
 
 def exact(names):
@@ -108,9 +113,10 @@ def main():
     size = lambda n: ((S[n]["w"] + 7) // 4) * (S[n]["h"] + 1)                                                  # noqa: E731    a cell: any of four places across
     big = {k: max(size(n) for n in v) for k, v in LOOSE.items()}
     # a cell to make it in, and what is under it kept: the gulls one cell and three saves, the diver and the shoal one each, the bottle and the crest one between them
-    cells = big["gulls"] * 4 + big["diver"] * 2 + big["shoal"] * 2 + max(big["bottle"], big["crest"]) * 2
+    under = ((S["peek-l"]["w"] + 3) // 4) * S["peek-l"]["h"]                 # what his face under the board lies over, kept in the card
+    cells = under + big["gulls"] * 4 + big["diver"] * 2 + big["shoal"] * 2 + max(big["bottle"], big["crest"]) * 2
     print("  the store %d of the %d there is (lines 712 to 818, and beside the compose buffer)" % (fins, STORE + BESIDE))
-    print("LOOSE THINGS: cells and what is under them %d addresses: %s" % (cells, ", ".join("%s %d" % q for q in big.items())))
+    print("LOOSE THINGS, and under the board: cells and what is under them %d addresses: %s" % (cells, ", ".join("%s %d" % q for q in big.items())))
     left = STORE + BESIDE - fins - cells
     print("  LEFT IN THE CARD: %d" % left)
     if left < 0:
@@ -125,6 +131,10 @@ def main():
         n = exact(names)
         t += n
         print("  %-28s %5d bytes in %d pictures" % (k, n, len(names) - 1))
+    a = sheet("face-calm").reshape(640, 80, 4).any(2)                      # the plate has his head with no face on it
+    for k, n in (("...no face at all", 4 * int(a.sum()) + 2 * int(a.any(1).sum())), ("...and it is under the board", whole(["peek-l"]) + exact(["peek-l", "peek-r"]))):
+        t += n
+        print("  %-28s %5d bytes" % (k, n))
     print("  together %d of 20,000" % t)
     if t > 20000:
         bad.append("the cast is %d bytes over" % (t - 20000))
