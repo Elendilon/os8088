@@ -649,14 +649,18 @@ ffv_pruns:
     mov si, ffv_pral
     jmp short .r
 .soon:                          ; (the loop's top is its foot: a run that is awake and not due
-    cmp ax, cx                  ; is twelve bytes of code, some 75 clocks)
+    cmp ax, cx                  ; is fourteen bytes of code, some 80 clocks)
     jl .min
 .r:
     lodsw
     xchg ax, bx                 ; BX = a run that is awake
     mov ax, [bx + RN_NEXT]
-    sub ax, bp                  ; AX = ticks to its next
-    jg .soon
+    sub ax, bp                  ; AX = ticks to its next: A DIFFERENCE, for the clock wraps, and
+    or ax, ax                   ; it is the difference's sign that says "still to come". JG on
+    jg .soon                    ; the SUB's own flags compares the two TIMES: with now 8000h to
+                                ; 8063h the list's end, 100 behind, read as soon, the walk left
+                                ; the list and took the clock itself for a run - no frame after
+                                ; it, 7 min 48 s from the table's launch (FLIPPER-SPEC 118.16)
     cmp ax, -64                 ; (far behind: from now)
     jg .t
     cmp bx, ffv_prsen
