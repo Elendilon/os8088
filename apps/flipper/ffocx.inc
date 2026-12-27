@@ -355,7 +355,7 @@ ffox_boxes:
     xor bh, bh
     or bl, bl
     jnz .pel
-    test byte [ffo_ps + FFOX_FED], FFOX_FED_PELICAN
+    test byte [ffo_ps + FFOX_FED], 1
     jnz .pel1
 .pel:
     mov al, [ffox_pelicans + bx]
@@ -367,7 +367,10 @@ ffox_boxes:
     xor bh, bh
     or bl, bl
     jnz .boy
-    test byte [ffo_ps + FFOX_FED], FFOX_FED_BOY
+    test byte [ffo_ps + FFOX_FED], 2
+%if FFOX_FED_PELICAN != 1 || FFOX_FED_BOY != 2
+ %error "ffox_boxes: who has been fed is a bit each, he the first"
+%endif
     jnz .boy1
 .boy:
     mov al, bl
