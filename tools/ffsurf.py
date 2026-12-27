@@ -680,8 +680,7 @@ def ball_chunk(card):
         struct.pack_into("<HHH", b, A["FFBV_PAIR"], len(b), NFL * NPOSE ** 2, n)
         b += lists
         b += bytes(len(b) & 1)
-        more, nsh, _P["loose"] = SC.loose_block(art_()["sprites"], art_()["pal"], len(b))
-        struct.pack_into("<HH", b, A["FFBV_AREA"] + 4, len(b), nsh)
+        more, _P["loose"], _ = SC.loose_block(art_()["sprites"], art_()["pal"], len(b))
         b += more
         assert len(b) <= 0xFB00, "the ball's chunk is %d bytes" % len(b)
     return bytes(b)

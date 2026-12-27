@@ -260,9 +260,6 @@ ffv_lgeo:
     add si, ffv_fj
     mov [ffv_lrec], si
     mov bx, [si + FFLP_W]       ; (and FFLP_H)
-%ifdef FFLO_VGA
-    and bl, ~FFLP_PARTS
-%endif
     mov al, [si + FFLP_HY]
     cbw
     mov dx, ax
@@ -287,6 +284,15 @@ ffv_lgeo:
     mov [ffv_ln + LB_Y], dx
     neg ax
     add ax, [ffv_lx]
+%ifdef FFLO_VGA
+    or bl, bl                   ; (IN PARTS: it stands on whole addresses, the nearest)
+    jns .plain
+    and bl, ~FFLP_PARTS
+    inc ax
+    inc ax
+    and al, ~3
+.plain:
+%endif
     mov cx, ax
     and cl, 3
     mov [ffv_lsh], cl
@@ -312,9 +318,30 @@ ffv_lgeo:
 ; and every copy is the latches'
 ; =============================================================================
 ; -----------------------------------------------------------------------------
-; ffv_loose - FFV_LOOSE. Clobbers everything but DS
+; ffv_loose - FFV_LOOSE. IN TWO IMAGES when it is asked so (FLIPPER-SPEC 120.18): with FFLO_HALF
+; the cell is made, the table alone, and no more; the next asking, FFLO_REST, keeps the plate, draws
+; and owes it. Between them any other asking drops the half, and nothing may change
+; what is under it. -> AL = 1: the half that was asked for is done. Clobbers everything but DS
 ; -----------------------------------------------------------------------------
 ffv_loose:
+    test al, FFLO_REST
+    jnz .second
+    mov [ffv_lhalf], al
+    and al, ~FFLO_HALF
+    call .ask
+    mov al, 0
+    ret
+.second:
+    test byte [ffv_lhalf], FFLO_REST
+    mov byte [ffv_lhalf], 0
+    mov al, 0
+    jz .r1
+    call ffv_lmode
+    call ..@ffv_t_lkeep0
+    mov al, 1
+.r1:
+    ret
+.ask:
     call ffv_lask
     jnc .go
 .r0:
@@ -362,6 +389,10 @@ ffv_loose:
 .cell:
 ..@ffv_t_lcell0:
     call ffv_lcell              ; the cell: the table, without ball or thing
+    test byte [ffv_lhalf], FFLO_HALF
+    jz ..@ffv_t_lkeep0
+    or byte [ffv_lhalf], FFLO_REST
+    jmp ffv_ldone
 ..@ffv_t_lkeep0:
     mov si, [ffv_lsl]
     xor byte [si + LS_SV], 1
@@ -754,28 +785,36 @@ ffv_ldraw:
     push word [ffv_bseg]
     mov es, [ffv_dseg]
     mov [ffv_bseg], es
-    mov ax, [ffv_lk]
-    mov [ffv_cpos], ax
     mov si, [ffv_lrec]
+    mov bx, si
     mov si, [si + FFLP_DATA]
-.part:
-    mov es, [ffv_dseg]
+    test byte [bx + FFLP_W], FFLP_PARTS
+    jnz .parts
     mov ax, [es:si]
-    or ax, ax                   ; (ends a picture that is several)
-    jz .drawn
     mov [ffv_frun], ax
     mov ax, [es:si + 2]
     mov [ffv_fdat], ax
-    push si
+    mov ax, [ffv_lk]
+    mov [ffv_cpos], ax
     call ffv_planes
-    pop si
-    add si, byte 4
-    mov bx, [ffv_lrec]
-    test byte [bx + FFLP_W], FFLP_PARTS
-    jnz .part
 .drawn:
     pop word [ffv_bseg]
     ret
+.parts:                         ; ITS PARTS, one over the other, as the cast's writer has them
+    call ffv_ldone              ; (ffcast.inc's tower: an address that is whole is one byte to all
+.part:                          ; four planes. 11k clocks a gull, where the shapes were 18k)
+    mov bp, [es:si]
+    cmp bp, byte -1
+    je .drawn
+    add bp, [ffv_lk]
+    push es
+    push si
+    mov si, [es:si + 2]
+    call cst_run
+    pop si
+    pop es
+    add si, byte 4
+    jmp short .part
 
 ; ffv_lowes - sprite BX is the box at SI, its picture at AX: owed to the glass,
 ; the last of those that are. (An entry of it that is there still, paid, comes
@@ -1336,6 +1375,7 @@ ffv_lfst:   dw 0FFFFh           ; the first sprite of theirs
 ffv_lpic:   dw 0                ; what ffv_loose was asked for
 ffv_lx:     dw 0
 ffv_lline:    dw 0
+ffv_lhalf:  db 0                ; the asking, and FFLO_REST: half of it is done
 ffv_llast:  dw 0                ; ...and the one of the slot that had the shared cell last
 ffv_lsp:    dw 0
 ffv_ltb:    dw 0

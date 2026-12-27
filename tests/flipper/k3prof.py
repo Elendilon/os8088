@@ -10,6 +10,7 @@ while len(keys)<n0:
     keys.append([P.keys() for _ in range(4)][-1])
     for _ in range(4): S.step(keys[-1])
     if S.state==4: break
+ffo2.MACHINE["vga"]="os8088_xt_vga_sb_oti037c"
 ffo2.build()
 with ffo2.boot(card) as ui:
     g=ffo2.Game(ui,card); g.start(); m=g.m
@@ -51,3 +52,11 @@ r=sorted(b["step"][0]-a["flip"][0] for a,b in zip(im,im[1:]) if "flip" in a and 
 for w in (0,1):
     r=sorted(q["mid"][0]-q["step"][0] for q in im if "mid" in q and ("lo0" in q)==bool(w)); print("step-mid","with a loose" if w else "without",len(r),sum(r)/max(1,len(r)),r[len(r)*95//100] if r else 0)
 print("cst pieces",sum(len(q.get("Vcst0",[])) for q in im), "care",sum(len(q.get("Vcare0",[])) for q in im))
+last=None
+for k,q in enumerate(im):
+    if "flip" not in q: continue
+    f=q["flip"][0]
+    if last and f-last>140000:
+        t0=last; ev=sorted((c,n) for n,cs in q.items() for c in cs)
+        print(k,"%dk:"%((f-last)//1000)," ".join("%s@%d"%(n,(c-t0)//1000) for c,n in ev if n not in("props1",)))
+    last=f

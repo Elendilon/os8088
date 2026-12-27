@@ -6,6 +6,13 @@
 ; work, is long, or has spent its time. tests/flipper/ffo7.py holds the glass to it.
 ; =============================================================================
 CAST_N      equ 8               ; face, pelican, boy, clam, moray, wreck, gondola, what a gull let go
+%macro CAST_SOFT 0              ; but for a ball that lies on the pelican no piece is written under what lies
+    mov al, 0FEh                ; on it: with care it is 60k clocks, for the beam is waited for
+    cmp byte [ffs_state], FFST_WAIT
+    jne %%s
+    inc ax
+%%s:
+%endmacro
 %include "ffcastq.inc"
 FFOVP_THIEF equ 12              ; the module's pictures (tools/ffsurfcast.py FIRST): a gull's
 FFOVP_EDGE  equ 15              ; are four a bird; what of the thief is not over the edge;
@@ -18,7 +25,10 @@ FFOVP_PEEK  equ 52
 FFOV_PEEK   equ FFOG_N          ; ...and his head under the board, the last slot
 FFOV_N      equ FFOG_N + 1
 FFOV_FAR    equ 15              ; lines a thing may move and its cell hold both places
-FFOV_LEAST  equ 16500           ; PIT counts a thing's making and what comes after it want
+FFOV_QUIET  equ 12              ; images from a stroke that have nothing of these in them
+FFOV_WHOLE  equ 22000           ; PIT counts to the sync that a thing's making wants, with what comes
+FFOV_CELL   equ 13500           ; after it in the image: all of it; the first half; the other
+FFOV_REST   equ 16500
 
 ; ffov_init - every box and thing as the plate has them. Clobbers AX, CX, DI, ES
 ffov_init:
@@ -108,6 +118,97 @@ ffov_boxes:
  %error "ffov_boxes: the boxes are not as it goes through them"
 %endif
 
+; ffov_quiet - every image: a Shift that has gone down over a ball in play keeps the next third of
+; a second clear, as a strike does (ffo_event). Clobbers AX
+ffov_quiet:
+    cmp byte [ffe_quiet], 0
+    je .k
+    dec byte [ffe_quiet]
+.k:
+    mov ah, [ffs_keys]
+    mov al, ah
+    xchg al, [ffov_keys]
+    not al
+    and al, ah
+    test al, FFI_LEFT | FFI_RIGHT
+    jz .r
+    cmp byte [ffs_state], FFST_PLAY
+    jne .r
+    mov byte [ffe_quiet], FFOV_QUIET
+.r:
+    ret
+
+; ffov_fins - every image, first: A FLIPPER THAT CHANGES POSE writes its own addresses, and what lies
+; over them would have holes, and keep a plate that is no more: it goes, in the same image (what is
+; taken away is paid before the flippers), and is back when the images are clear again. The two
+; at the arms' height meet none. Clobbers all but DS
+ffov_fins:
+    push ds
+    pop es
+    mov si, ffe_pose
+    mov di, ffov_poses
+    mov cx, 8
+    repe cmpsw
+    je .r
+    mov si, ffe_pose
+    mov di, ffov_poses
+    xor cx, cx
+.f:
+    cmpsw
+    je .n
+    push si
+    push di
+    push cx
+    mov ax, [si - 2]
+    mov [di - 2], ax
+    mov bl, [ffov_half]         ; (what is half made is dropped)
+    cmp bl, 0FFh
+    je .h
+    xor bh, bh
+    mov byte [ffov_pic + bx], 0FEh
+    mov byte [ffov_half], 0FFh
+.h:
+    mov si, cx
+    shl si, 1
+    shl si, 1
+    mov bx, FFOG_PUFF
+.s:
+    cmp byte [ffov_pic + bx], 0FFh
+    je .sn
+    mov di, bx
+    shl di, 1
+    mov ax, [ffov_x + di]
+    sub ax, [ffov_place + si]
+    cmp ax, 60 + 2 * 28         ; (his wing's end to the fin's box, and more)
+    jae .sn
+    mov ax, [ffov_y + di]
+    sub ax, [ffov_place + si + 2]
+    cmp ax, 74 + 2 * 24
+    jae .sn
+    push bx
+    push si
+    mov byte [ffov_pic + bx], 0FFh
+    mov ax, bx
+    mov ah, FFV_LOOSE
+    mov dx, 0FFh
+    FFE_VCALL FFV_POSE
+    pop si
+    pop bx
+    push ds
+    pop es
+.sn:
+    dec bx
+    jns .s
+    pop cx
+    pop di
+    pop si
+.n:
+    inc cx
+    cmp cx, byte 8
+    jb .f
+.r:
+    ret
+
 ; ffov_wait - every image, first: while the writer has pieces to come it is told that one begins,
 ; till none has. Clobbers all but DS
 ffov_wait:
@@ -127,11 +228,11 @@ ffov_wait:
     ret
 
 ; -----------------------------------------------------------------------------
-; ffov_loose - an image of the loose things': THE ONE THAT WAS PICKED in the image before is
-; made again, if there is the time; ffov_pick, at the end of the cast's image, which has the
-; time to look: his head under the board and what goes with the ball first, the others in
-; turn, and none of whose lines the view is far from. [ffov_next] = its slot, 0FFh none.
-; Clobbers all but DS
+; ffov_loose - an image of the loose things', two in three: THE ONE THAT WAS PICKED is made
+; again, as the image has the time: whole, or its cell in this one and the rest in the next.
+; ffov_pick, behind that and at the end of the cast's image: his head under the board and what
+; goes with the ball first, the others in turn, and none of whose lines the view is far from.
+; [ffov_next] = its slot, 0FFh none. Clobbers all but DS
 ; -----------------------------------------------------------------------------
 ffov_loose:
 ..@ffo_t_ov2:
@@ -139,9 +240,15 @@ ffov_loose:
     jne ffov_pick.r
     cmp byte [cast_hit], 0      ; (the writer has had one made again)
     jne ffov_pick.r
-    mov al, [ffe_hot]
+    mov al, [ffe_quiet]
     or al, [ffe_long]
     jnz ffov_pick.r
+    cmp byte [ffg_st], FFG_LIVE ; (a page of the displays' is being drawn: it takes what
+    jne ffov_pick.r             ; there is)
+    mov bl, [ffov_next]
+    cmp bl, 0FFh
+    je ffov_pick.go
+    xor bh, bh
     call ffe_wnow
     jc ffov_pick.r
     mov dx, [ffe_k + FFK_REFP]
@@ -149,19 +256,41 @@ ffov_loose:
     jnz .one
     shl dx, 1
 .one:
-    sub dx, FFOV_LEAST
+    sub dx, ax                  ; DX = the counts there are
     jbe ffov_pick.r
-    cmp ax, dx
-    jae ffov_pick.r
-    mov bl, [ffov_next]
-    cmp bl, 0FFh
-    je ffov_pick.r
-    xor bh, bh
+    cmp bl, [ffov_half]
+    jne .new
+    cmp dx, FFOV_REST
+    jb ffov_pick.r
+    mov byte [ffov_half], 0FFh
+    push bx
+    mov ax, FFV_LOOSE << 8 | FFLO_REST
+..@ffo_t_ro0:
+    FFE_VCALL FFV_POSE
+..@ffo_t_ro1:
+    pop bx
+    or al, al
+    jnz ffov_pick.go
+    mov byte [ffov_pic + bx], 0FEh ; (it was dropped: what is there is not what was asked)
+    jmp short ffov_pick.go
+.new:
+    cmp dx, FFOV_CELL
+    jb ffov_pick.r
     mov byte [ffov_go], 1
-    jmp short ffov_try
+    cmp dx, FFOV_WHOLE
+    jae .try
+    mov byte [ffov_go], FFLO_HALF
+.try:
+    call ffov_try
+    cmp byte [ffov_half], 0FFh
+    jne ffov_pick.r
+    jmp short ffov_pick.go
 ffov_pick:
     cmp word [ffe_k + FFK_KIND], FFK_VGA
     jne .r
+    cmp byte [ffov_half], 0FFh  ; (one is half made: it is the next)
+    jne .r
+.go:
     mov byte [ffov_go], 0
     mov bx, FFOV_PEEK
     call ffov_try
@@ -299,8 +428,15 @@ ffov_try:
     mov si, dx
     mov dl, al
     xor dh, dh
-    mov al, bl
     mov ah, FFV_LOOSE
+    cmp al, 0FFh
+    mov al, bl
+    je .now                     ; (one that goes is one asking)
+    test byte [ffov_go], FFLO_HALF
+    jz .now
+    mov [ffov_half], bl
+    or al, FFLO_HALF
+.now:
 ..@ffo_t_lo0:
     FFE_VCALL FFV_POSE
 ..@ffo_t_lo1:
@@ -332,12 +468,18 @@ ffov_view:                      ; the views a slot's things may be in, or come i
     dw 0, 235, 0, 235, 0, 235, 110, 440, 160, 440, 50, 350, 0, 440, 80, 400
 ffov_wide:                      ; pixels it may move and its cell hold both places
     dw 23, 23, 23, 8, 12, 30, 12, 0
+ffov_place:                     ; each flipper's box, from its left and top, less a thing's half
+    dw 84 - 28, 292 - 24, 176 - 28, 292 - 24, 2000, 0, 2000, 0
+    dw 60 - 28, 82 - 24, 224 - 28, 62 - 24, 2000, 0, 2000, 0
+ffov_poses: times 8 dw 0
 ffov_x:     times FFOV_N dw 0   ; where each is, and what it shows
 ffov_y:     times FFOV_N dw 0
 ffov_turn:  dw 0
 ffov_busy:  db 0                ; the writer has pieces to come,
 ffov_next:  db 0FFh             ; the slot that is to be made again
 ffov_go:    db 0
+ffov_keys:  db 0
+ffov_half:  db 0FFh             ; the slot whose cell is made and not yet shown
     align 2, db 0
 ffov_want:  times CAST_N db 0   ; the boxes' poses, as the writer numbers them
 ffov_pic:   times FFOV_N db 0FFh

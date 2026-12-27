@@ -97,7 +97,16 @@ ffo_event:
     inc si
     loop .s
     ret
-.hit:
+.hit:                           ; (and the images after it are kept clear: a flipper's strike, a
+    mov al, FFOV_QUIET          ; third of a second; another thing's, a tenth)
+    cmp ah, FFEV_FLIP
+    je .q
+    mov al, 4
+    cmp al, [ffe_quiet]
+    jbe .q1
+.q:
+    mov [ffe_quiet], al
+.q1:
     cmp word [ffo_hitt], 0      ; (struck again at once, it goes on as it was)
     jne .r
     inc byte [ffo_pl + FFPL_HIT]
@@ -150,25 +159,34 @@ ffo_props:
     add [ffo_steps], ax
     cmp byte [ffe_field], 0     ; (the frame's second image, at every refresh)
     jne .same
+    call ffov_quiet
+    call ffov_fins
     call ffov_wait
-    xor byte [ffo_turn], 1      ; TWO IMAGES BY TURNS: in the one who looks how is
-    jz .goes                    ; asked, and the colours; in the other a loose thing is made
-    mov al, [ffe_long]          ; again. None of the cast in a long image or with a flipper at
-    or al, [ffe_hot]            ; work: it waits for its next
-    jnz .walk
+    dec byte [ffo_turn]         ; THREE IMAGES BY TURNS: in one who looks how is asked, and the
+    jns .goes                   ; colours; in the others a loose thing is made
+    mov byte [ffo_turn], 2
+    mov al, [ffe_long]          ; again. None of the cast in a long image nor in the third of a
+    or al, [ffe_quiet]          ; second from a stroke or a strike: it waits; and the colours
+    jz .clear                   ; wait there too, but for one look in three (their steps are
+    inc byte [ffo_age]          ; kept: they catch up)
+    cmp byte [ffo_age], 3
+    jb .same
+    jmp short .walk
+.clear:
     call ffo_cast
 %ifdef FF_TEST
     call ffo_tgoes
 %endif
     call ffov_boxes
     call ffov_pick
-    jmp short .walk
+    jmp .walk
 .goes:
     call ffov_loose
 .same:
     mov ah, FFPL_SAME
     jmp .tell
 .walk:
+    mov byte [ffo_age], 0
     call ffo_clock
     call ffo_look
     cmp word [ffe_k + FFK_KIND], FFK_VGA
@@ -551,7 +569,8 @@ ffo_stirt:  dw 0                ; blows
 ffo_spoutt: dw 0
 ffo_v1:
 ffo_was:    dw 0                ; the model's clock as it was last seen
-ffo_turn:   db 0                ; whose image it is: the cast's, a loose thing's
+ffo_age:    db 0                ; looks at the colours that have waited
+ffo_turn:   db 0                ; whose image it is: at 0 the cast's is next
 ffo_wseen:  db 0
 ffo_mooded: db 0FFh
     align 2, db 0

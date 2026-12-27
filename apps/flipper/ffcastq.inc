@@ -45,7 +45,12 @@ cast_image:
     xchg ax, dx
     jmp short .m
 .in:
+%ifdef CAST_SOFT
+    CAST_SOFT                   ; (AL = 0FFh, or 0FEh: nothing with care)
+    mov ah, FFV_CAST
+%else
     mov ax, FFV_CAST << 8 | 0FFh
+%endif
     FFE_VCALL FFV_POSE
     mov [cast_hit], al
     mov [cast_cnt], cx
