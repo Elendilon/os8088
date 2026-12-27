@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Floppy Flipper AS IT IS PLAYED: what a player feels, worst first (FLIPPER-SPEC 123).
 
-    python3 tests/flipper/ffplay.py [TABLE ...] [--card vga|cga|herc] [--every] [--seeds 1,2] [--secs N] [--jobs 2]
+    python3 tests/flipper/ffplay.py [TABLE ...] [vga|cga|herc ...] [--every] [--seeds 1,2] [--secs N] [--jobs 2]
     TABLE     eh k640 esc ways (all four)
-    --card    one or more, with commas; vga,cga,herc
+    --card    the cards again, with commas; all three
     --machine another machine with that card in it, by MartyPC's name (a VGA that charges its wait states)
     --every   the ball at every refresh (the game's own choice at 4.77 MHz is half)
     --waits C the VGA whose wait states are charged: oti037c (6 clocks a byte, the slow end), pvga1a (2, measured on a real one) ...
@@ -716,8 +716,8 @@ def proof(job):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("tables", nargs="*", metavar="TABLE", help="eh k640 esc ways")
-    ap.add_argument("--card", default="vga,cga,herc")
+    ap.add_argument("tables", nargs="*", metavar="TABLE", help="eh k640 esc ways, and vga cga herc")
+    ap.add_argument("--card")
     ap.add_argument("--machine")
     ap.add_argument("--every", action="store_true")
     ap.add_argument("--speaker", action="store_true")
@@ -735,6 +735,8 @@ def main():
     ap.add_argument("--local", action="store_true", help="--where by every label")
     ap.add_argument("--read", action="store_true", help="the records there are, and no machine")
     a = ap.parse_args()
+    a.card = a.card or ",".join(t for t in a.tables if t in CARDS) or ",".join(CARDS)
+    a.tables = [t for t in a.tables if t not in CARDS]
     if any(t not in TABLES for t in a.tables):
         ap.error("the tables are " + " ".join(TABLES))
     seeds = [int(s) for s in a.seeds.split(",")]

@@ -348,7 +348,9 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                     fp = struct.unpack("<4H", m.read(g.eat("ffs_fp"), 8))[:len(fl)]
                     asked = struct.unpack("<%dH" % len(fl), m.read(g.eat("ffe_pose"), 2 * len(fl)))
                     poses.append(asked[i])
-                    told += list(asked) != [(p * 5 + z // 2) // z for p, z in zip(fp, swing)]
+                    # (of the one the ball is on, from the key on: another in the view may be told an image or more later, and is
+                    # out of this ball's way - 123.6)
+                    told += asked[i] != (fp[i] * 5 + swing[i] // 2) // swing[i]
                     if gl:
                         raw = m.fbuf()
                         obs, now = gl.seen()

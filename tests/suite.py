@@ -28769,6 +28769,12 @@ SOAK += (
     + _ff("k640-swing", ("ffswing.py", "--taps", "1,2,0"), _FF_K640_SHIPPED,
           "The same on 640K's four flippers",
           (("vga", 85),))
+    + _ff("as-played", ("ffplay.py", "eh", "--proof", "--secs", "20"), _FF_SHIPPED,
+          "The instrument of FLIPPER-SPEC 123: a game played by a bot through "
+          "the keyboard, every image logged, and the same game from the same "
+          "frozen machine with nothing logged - the same clock and the same "
+          "640KB of memory, or what it measures is not what a player has",
+          (("vga", 45),))
     + _ff("owed-keys", ("ffowed.py", "eh"), _FF_SHIPPED,
           "A Shift let go with eight steps owed: no step may hear it go down "
           "again (FLIPPER-SPEC 118.18). Red on the engine before, which took "
