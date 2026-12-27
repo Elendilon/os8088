@@ -1703,9 +1703,9 @@ fn cards(machine: &mut Machine) -> Value {
         let info = with_card(machine, idx, |c| {
             let ext = c.display_extents();
             let dm = c.display_mode();
-            (format!("{:?}", dm), ext.field_w, ext.field_h, c.frame_count())
+            (format!("{:?}", dm), ext.field_w, ext.field_h, c.frame_count(), c.held_ticks())
         });
-        let (mode, fw, fh, frames) = match info {
+        let (mode, fw, fh, frames, held) = match info {
             Ok(v) => v,
             Err(e) => return err(&e),
         };
@@ -1717,6 +1717,10 @@ fn cards(machine: &mut Machine) -> Value {
             "field_w": fw,
             "field_h": fh,
             "frames": frames,
+            // system ticks (three a 4.77 MHz clock) a byte read / written is
+            // held for: patches/20-vga-wait-states.patch, 0 unless asked
+            "read_wait_ticks": held.0,
+            "write_wait_ticks": held.1,
         }));
     }
     json!({"ok": true, "count": out.len(), "cards": out})
