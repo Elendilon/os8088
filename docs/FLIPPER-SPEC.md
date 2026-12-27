@@ -10648,21 +10648,28 @@ second image; and the walk behind the colours is 12k to 20k every second image. 
 
 ### 123.6 A flip's images, mended (`ffeng.asm`, `fffin.inc`, `ffdisp.inc`, `ffturn.inc`, `ffocs.inc`)
 
+**The turns, the image's kind, the dear step that waits and the walk's six images are the VGA's alone** (`FFK_KIND`). On a CGA and a Hercules turns took nothing off a flip's images, and finding out an image's kind cost 3k clocks of each and put off steps that would have been in time: ESCAPEMENT on a CGA
+went from 1.9 to 5.9 of 100 seconds under 0.95. There every flipper is told in its image, only a strike puts a step off, and a step that is taken whatever the clock says asks no clock (700 clocks).
+
 - **Of the flippers in the view, those the ball is not at take turns** (`ffe_poses`). The ball's own are drawn in their image, and to the end of a stroke with one image between at the most; of the others one an image, none in an image with a
-  near one, and none for five images while steps are owed. It goes straight to where it is by then. Out of the view all are told at once. *It is seen*: on a short tap in a busy moment the far pair may not move.
+  nearer one if there is time; and whatever the time, none waits more than two images behind the first. It goes straight to where it is by then, and one that rose and came back before its turn is shown raised once all the same (`[ffe_pk]`): a flipper
+  that stands through a tap reads as a key that was lost. Out of the view all are told at once.
 - **One let go is shown at home at once** (a table with eight): no ball is on a flipper that falls away from it, and each picture between was drawn again with the ball over it.
-- **Eight flippers' picture is the nearest to a quarter of one further on the way.** Two steps then show any of them moved, and the key's image need not have three.
+- **Eight flippers' picture is the nearest to a quarter of one further on the way** (the VGA's: a ring card's image has its steps). Two steps then show any of them moved, and the key's image need not have three.
 - **What an image needs behind its steps** (`[ffe_need]`) is kept by what is redrawn in it, `[ffe_nc]`: nothing, a far flipper, the ball's own. It was kept by whether a flipper struck, so that a ball struck on a flipper that stands was held for a
   dear image and had two steps with a third of it left. The kind is known with the first step taken: the picture of where it will be is another than the one shown.
-- **A dear step waits wherever the image is on time without it**, a strike or no. One that is late either way has them all. On a table with eight an image that draws the ball's flipper again may have one step.
-- **Eleven steps may be owed, for eight, and none is lost**: what would be is taken, late or not.
+- **A dear step waits wherever the image is on time without it**, a strike or no, while no more than six are owed (`FFE_OWSOFT`): a second that owes eleven more at its end than at its start is a second of slow motion. One that is late either way has them all. On a table with eight an image that draws the ball's flipper again may have one step.
 - **The walk put off by long images** waits six of them while steps are owed, for three. It came in the fourth image of a flip.
+- **Eleven steps may be owed, for eight, and none is lost**: what would be is taken, late or not.
 - **A stroke is counted** (`fin_move`): how many steps a flipper goes at one rate is worked out once and kept, and a step is an addition.
 - **The displays know a slow card** (`[ffe_dslow]`, `ffe_wcalib`): their units were timed on a VGA that holds the bus for nothing, and with a ball held they are given all an image has. On a card with wait states one such image in five was a refresh over.
 - **The queue of owed keys**: 118.18.
 - The two pairs' runs are one an image and not three where the image is long; `ffos_sound`'s looks wait an image there.
 
-The test engine's batch is 34 steps for 40: it was at a part's 65,024 bytes.
+The test engine's batch is 32 steps for 40: it was at a part's 65,024 bytes.
+
+**Refused: a flipper's change as straight code** (2026-12-27). Event Horizon's left flipper, one change of 192 addresses, no waits: the list (89) 4,414 clocks, the same copies as code of their own 4,422. The list is straight code already, a run of
+MOVSB a row. Out of RAM it is dearer: a pixel is a plane, so an address of a drawn flipper is up to four writes where a latch copy is a read and a write.
 
 ### 123.7 Memory for speed
 

@@ -196,7 +196,7 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
                 for i in range(n):
                     per.append(frame())
                     owes.append(m.read(g.eat("ffe_owe"), 1)[0] if "ffe_owe" in g.e else 0)
-                    if moved is None and pose() != p0:
+                    if moved is None and pose()[fi] != p0[fi]:    # (its own: another of its Shift's may be out of the view)
                         moved = sum(per)
                     if up is None and hold and g.word(g.eat("ffs_fp") + 2 * fi) >= fl[fi].get("swing", 1 << 15):
                         up = sum(per)
@@ -256,7 +256,8 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
              pacem=sum(r[3] for r in rows) / len(rows), answer=max(r[4] or 99 for r in rows), slow=0)
     # (a key pressed as a frame ends is in the map for the next one; 86Box's keyboard takes a while to send it, and that is one more)
     # ...AN IMAGE LATE: past the key's own image, a refresh over or not (3.5; before 118.10 it was any answer over 2.5)
-    q["slow"] = sum((r[4] or 99) > (5.5 if os.environ.get("OS88_EMU") == "86box" else 3.5) for r in rows)
+    # (not the cradled ones': their rise is the model's slow stroke, whose first image is not half a picture up)
+    q["slow"] = sum((r[4] or 99) > (5.5 if os.environ.get("OS88_EMU") == "86box" else 3.5) for r in rows if r[0] != "cradled")
     print("==== %s, %s%s: %d flips of %d with a late frame; %d of %d frames late, %.2f refreshes a frame, %.0f at most; the clock %.2f "
           "in the mean, %.2f at worst; the flipper answers in %.1f refreshes at most" % (
               card, table, ", Turbo" if turbo else ", all cards" if cards else "", q["flips"], q["n"], q["late"], q["of"], q["mean"], q["worst"], q["pacem"], q["pace"], q["answer"]))
