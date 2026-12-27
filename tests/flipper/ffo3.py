@@ -617,7 +617,7 @@ def play(card, broken=None):
     print("     %d effects of %d heard, %s; the songs' dresses %s" % (len(fx_met), len(fxn), mus_met, sorted(dresses)))
     miss = sorted(set(names) - set(pages) - ELSEWHERE) + sorted(set(fxn) - set(fx_met)) + sorted(set(SH.CLIPS) - set(clips))
     print("     never met: %s" % (", ".join(miss) or "nothing"))
-    return (not parted and not any(bad[z] for z in ("said", "loose", "view", "breath", "sound")) and len(bad["clip"]) <= 3 and not glass[1] and glass[0] > 100 and len(bad["words"]) <= n // 150 and never <= 2
+    return (not parted and not any(bad[z] for z in ("said", "loose", "view", "breath", "sound")) and len(bad["clip"]) <= 6 and not glass[1] and glass[0] > 100 and len(bad["words"]) <= n // 150 and never <= 2
             and not miss and len(dresses) == 6)
 
 

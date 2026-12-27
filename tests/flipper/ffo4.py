@@ -241,6 +241,13 @@ def attract(card, broken=None):
 class Help(ffs4.Help):
     FILE, NAME, SHOW, DESIGN, PICTURE = "EIGHTWAY.FFT", "ways", SH, "ohelp", Picture
 
+    def heap(self):
+        """...but for the window's part, which help may give up for its own claim (ff_dropshell: the cast's is not lent before that)."""
+        g = self.g
+        if g.word(g.at("ff_wds")):
+            self.shell = g.word(g.at("ff_wds"))
+        return [c for c in super().heap() if struct.unpack_from("<H", c)[0] != getattr(self, "shell", 0)]
+
 
 def pages(card):
     with ffo2.boot(card) as ui:
@@ -272,6 +279,7 @@ def pages(card):
             h.tag, wrong = name, len(h.bad)
             h.to("..@ff_t_frame")
             s = dict(eng=m.read(g.ebase, g.e["ffe_end"]), mod=m.read(g.vbase, g.v["ffv_end"]), heap=h.heap(), st=g.state())
+            h.pic.note(s["st"])
             if card == "vga":
                 s["vram"] = h.vram()
             else:

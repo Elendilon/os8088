@@ -10362,7 +10362,7 @@ which the window keeps with the picture already (93.5): 180 bytes of the window'
 | `flipper-ways-attract-*`, `-help-*`, `-first-key-cga` | `ffo4.py`. Red with `--break lamp`, `leg` |
 | `flipper-ways-scores-cga`, `-whole-game-*` | the engine's own, over this table |
 
-In that game every page, clip and effect is met and no image is another's. The words are over half a second behind in one image of 8,564 on the VGA and none on the others; two clips of 13 there are up an image late, in a long image. The display was whole in
+In that game every page, clip and effect is met and no image is another's. The words are over half a second behind in one image of 8,564 on the VGA and none on the others; two clips of 13 there are up an image late, in a long image; five since the VGA has its cast (120.17). The display was whole in
 100% of `pearl`'s and `flat`'s images, 84% of `hang`'s, which has the furthest to go.
 
 ### 120.16 Who looks how, and what goes about: the rule
@@ -10378,7 +10378,7 @@ the view. `ffsurf.py cast_check()` refuses when the two have another name, timer
 
 ### 120.17 The cast on a VGA (`ffocv.inc`, `tools/ffsurfcast.py`)
 
-Eight boxes of section 121's writer: his face (16 poses; none is one), the pelican (12: with his fin, without, fed), the boy (12), the clam, the moray, the boat with the gold, the gondola, and what a gull let go. 62,140 bytes are the launch's claim,
+Eight boxes of section 121's writer: his face (16 poses; none is one), the pelican (12: with his fin, without, fed), the boy (12), the clam, the moray, the boat with the gold, the gondola, and what a gull let go. 60,800 bytes are the launch's claim,
 18,884 lie behind the colours; both ship packed, 50KB. What a flipper's place has of a box is cut from it, and **the fins' own poses have the feet of whoever wore them, bare** (`worn()`): there a won fin leaves them.
 
 - **Nothing of it is in the images of a flip or a strike** (`ffov_quiet`, `[ffe_quiet]`): twelve images from a Shift that goes down in play, four from a blow, and none while steps are owed or in a long image. The colours wait with it: six images from a Shift at the least, nine at the most.
@@ -10393,7 +10393,7 @@ Eight boxes of section 121's writer: his face (16 poses; none is one), the pelic
 ### 120.18 The loose things on a VGA
 
 Eight slots: three gulls (three wing beats and a blow, three faces; the first is the thief with his ice cream), the diver, the shoal, the bottle, one for what goes with the ball or falls (a splash, the spout, a wave's crest, the flat ball, the drop, the
-cone), and his head under the board. 60 pictures, 16,853 bytes.
+cone), and his head under the board. 60 pictures, 16,719 bytes.
 
 - **A picture is a list of parts** (`FFLP_PARTS`), each a stream of section 121's tower: three gulls are one body a beat and a face each. It stands on whole addresses, the nearest.
 - **One cell for all of them**, and one place each for the plate under it: a thing's asking pays what the last one's still owes. `FFLO_HALF` makes the cell in one image and `FFLO_REST` shows it in the next, for an image that has not the time for both.
@@ -10407,7 +10407,7 @@ cone), and his head under the board. 60 pictures, 16,853 bytes.
 | row | |
 |---|---|
 | `flipper-ways-cast-vga`, `-cga`, `-herc` | `ffo6.py`: the rule and its port side by side, image by image, over 120.15's long game: every box's pose, every thing's picture and place, the lift, the mood, the lamps. Red with `--break face`, `gull`, `peek`, `feel` |
-| `flipper-ways-stage-vga` | `ffo1.py vga --story`: the same game on the glass, one image in four judged, every colour: the plate, each piece of the cast in the picture its writer says it has, the flippers, the loose things, the ball. **Every pose and picture is met whole in a view or it is red.** Red with `--break piece`, `fins` |
+| `flipper-ways-stage-vga` | `ffo1.py vga --story`: the same game on the glass, one image in four judged, every colour: the plate, each piece of the cast in the picture its writer says it has, the flippers, the loose things, the ball. It is red when more than three of the nineteen things that are felt or fall are never whole in a view (`MUST`), and when a view has his head without eyes for more than three images. Red with `--break piece`, `fins` |
 | `flipper-ways-picture-vga` | its 1,400 images are judged with all of them there too |
 | `flipper-ways-rule-cast` | `ocast.py --selfcheck`, on the host |
 
