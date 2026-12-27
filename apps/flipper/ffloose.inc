@@ -932,9 +932,6 @@ ffv_lcell:
     call ffv_fresh
     mov byte [ffv_flo], 0
 .up:
-    mov ax, [ffv_lb + LB_Y]
-    call ffv_src                ; ES:SI = the line (a box lies in one claim:
-    add si, [ffv_lb + LB_A]     ; tools/ffk640.py keep_whole)
     mov di, [ffv_ltb]
     mov di, [di + FFLS_C]
     mov ax, [ffv_ln + LB_Y]
@@ -944,17 +941,47 @@ ffv_lcell:
     sub ax, [ffv_lb + LB_A]
     add ax, di
     mov [ffv_lk], ax
+    mov ax, [ffv_lb + LB_Y]
+    mov cx, [ffv_lb + LB_H]
+.half:                          ; (A HERCULES'S PICTURE IS IN TWO CLAIMS, and the lanes of
+    push ax                     ; EIGHT WAYS' things go across the parting)
+    push cx
+    call ffv_lhalf
+    push di
+    call ffv_src                ; ES:SI = the line
+    pop di
+    add si, [ffv_lb + LB_A]
     mov bx, [ffv_lb + LB_W]
-    mov bp, [ffv_lb + LB_H]
     mov ax, FV_IMGB
     sub ax, bx
     xor dx, dx
     push ds
     push es
-    mov es, [ffv_pseg]
+    mov es, [ffv_lseg]
     pop ds
+    push bp
     call ffv_lrect
+    pop bp
     pop ds
+    pop cx
+    pop ax
+    add ax, bp
+    sub cx, bp
+    jnz .half
+    ret
+
+; ffv_lhalf - of CX lines from line AX, BP = those that are in the one claim. Clobbers CX
+ffv_lhalf:
+    mov bp, cx
+%if FV_KIND = FFK_HERC
+    cmp ax, [ffv_split]
+    jae .r
+    add cx, ax
+    sub cx, [ffv_split]
+    jbe .r
+    sub bp, cx
+.r:
+%endif
     ret
 
 ; -----------------------------------------------------------------------------
@@ -1005,7 +1032,7 @@ ffv_lput:
     mov ax, bx
     mov dx, [ffv_lsk]
     sub dx, [di + LB_W]
-    mov bx, [ffv_pseg]
+    mov bx, [ffv_lseg]
     jmp ffv_wlines
 .r:
     ret
@@ -1036,19 +1063,31 @@ ffv_lglass.plate:
     lea di, [si + LS_OB]
     call ffv_lput.clip
     jbe ffv_lput.r
-    push cx
-    push bx
     mov ax, bx
+.half:
+    push ax
+    push cx
     push di
+    call ffv_lhalf
+    push bp
+    push ax
     call ffv_src
-    pop di
-    add si, [di + LB_A]
     pop ax
-    pop cx
+    pop cx                      ; (those of this claim)
+    push cx
+    add si, [di + LB_A]
     mov dx, FV_IMGB
     sub dx, [di + LB_W]
     mov bx, es
-    jmp ffv_wlines
+    call ffv_wlines
+    pop bp
+    pop di
+    pop cx
+    pop ax
+    add ax, bp
+    sub cx, bp
+    jnz .half
+    ret
 
 ; -----------------------------------------------------------------------------
 ; ffv_lrow - row AX has been written to the ring from the picture: what is
@@ -1187,7 +1226,7 @@ ffv_lover:
     push ds
     pop es
     push ds
-    mov ds, [ffv_pseg]
+    mov ds, [ffv_lseg]
     call ffv_lrect
     pop ds
 .m:
@@ -1257,13 +1296,13 @@ ffv_ldraw:
     mul byte [di + FFLP_H]
     mov bx, ax
     add bx, si
-    mov ax, [ffv_pseg]
+    mov ax, [ffv_lseg]
 .go:                            ; AX:SI = the mask, BX = the picture
     sub bx, si
     dec bx
     dec bx                      ; (the picture's word behind SI)
     mov di, [ffv_lk]
-    mov es, [ffv_pseg]
+    mov es, [ffv_lseg]
     mov cx, [ffv_ln + LB_W]
     mov dx, [ffv_lb + LB_W]
     sub dx, cx
