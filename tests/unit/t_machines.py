@@ -36,7 +36,9 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(ROOT, "tools", "martypc"))
 import os88marty                                             # noqa: E402
+import waits                                                 # noqa: E402
 
 TOML = os.path.join(ROOT, "tools", "martypc", "configs", "os8088_machines.toml")
 
@@ -64,6 +66,8 @@ def machines():
         if not name:
             continue
         out[name.group(1)] = block
+    # ...and the <machine>_<card> twins build.sh writes beside the VGA ones
+    out.update(waits.twins(src))
     return out
 
 

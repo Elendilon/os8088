@@ -411,6 +411,7 @@ def launch(image, apps=None, machine="os8088_5150_cga", card=None,
     if label is None:
         label = os.path.basename(getattr(sys.modules.get("__main__"),
                                          "__file__", "") or "row")
+    machine = os88marty.waited(machine)  # $OS88_VGA_WAITS: the key holds it
     k, parts = key(image, apps, machine, card, saver)
     path = os.path.join(root(), k + ".json")
     t0 = time.time()
