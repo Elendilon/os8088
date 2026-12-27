@@ -10613,7 +10613,58 @@ One game moves a line's flips by 5 to 10 points. Two or three games a side for a
 | seconds under 0.95 | 3 of 100 | a lurch a half minute |
 | the key to the present that shows its flipper moved, worst | 90 ms | a touch and its answer are one thing up to about there |
 
-### 123.4 Memory for speed
+### 123.4 The four tables as they were (2026-12-27, 301341e0)
+
+4.77 MHz, half refresh, which is what the game picks there, a Sound Blaster, one game a line of 240 s at most; the VGA at 6 clocks a byte.
+
+| | flips with a late frame | late of 100, in a flip / between | late a minute | longest, ms | running | worst second | seconds under 0.95 | key, ms, mid / worst | bars missed |
+|---|---|---|---|---|---|---|---|---|---|
+| EIGHT WAYS, VGA (three games) | 98% | 26.0 / 1.0 | 82 | 57 | 11 | 0.77 | 4.3% | 48 / 67 | 4 |
+| ...at 2 clocks a byte (two games) | 97% | 22.3 / 0.6 | 72 | 57 | 5 | 0.85 | 3.1% | 47 / 75 | 4 |
+| EIGHT WAYS, Hercules | 39% | 8.4 / 0.3 | 24 | 79 | 4 | 0.88 | 1.1% | 63 / 85 | 4 |
+| EIGHT WAYS, CGA | 31% | 5.3 / 0.2 | 17 | 67 | 4 | 0.87 | 0.5% | 51 / 69 | 4 |
+| ESCAPEMENT, CGA | 51% | 9.0 / 1.4 | 42 | 50 | 7 | 0.85 | 2.1% | 51 / 75 | 3 |
+| 640K, VGA | 30% | 4.1 / 0.5 | 21 | 43 | 4 | 0.87 | 2.6% | 44 / 58 | 3 |
+| ESCAPEMENT, VGA | 28 to 38% | 4.4 to 5.2 / 0.3 | 17 to 22 | 43 | 4 | 0.92 | 0.4% | 41 / 63 | 2 |
+| 640K, CGA | 29% | 4.8 / 0.9 | 28 | 51 | 4 | 0.92 | 0 | 52 / 74 | 2 |
+| 640K, Hercules | 24% | 3.4 / 0.3 | 12 | 59 | 3 | 0.91 | 0 | 60 / 71 | 2 |
+| ESCAPEMENT, Hercules | 18% | 2.7 / 0.5 | 12 | 59 | 3 | 0.92 | 0 | 63 / 75 | 1 |
+| Event Horizon, VGA, Hercules, CGA | 9, 20, 19% | 0.9, 2.8, 2.3 | 5, 10, 11 | 43, 59, 50 | 2 to 3 | 0.92 to 0.95 | 0 | 40 to 60 / 53 to 75 | 0 or 1 |
+
+### 123.5 What a flip's images carry (EIGHT WAYS, a VGA at 2 clocks a byte, before; thousand clocks, by the image behind the Shift)
+
+| image | late | steps | owed | keys | the steps | poses, props | compose | the glass | the sound | in all, of 136 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 46% | 3.6 | 1.4 | 5.7 | 54.6 | 16.9 | 27.7 | 5.7 | 10.8 | 131 |
+| 2 | 76% | 3.8 | 2.5 | 3.8 | 48.9 | 16.1 | 27.2 | 21.8 | 16.6 | 147 |
+| 3 | 46% | 3.8 | 4.0 | 2.9 | 47.7 | 13.5 | 21.2 | 18.2 | 15.3 | 131 |
+| 4 | 26% | 4.3 | 4.6 | 3.0 | 46.9 | 15.4 | 18.2 | 9.7 | 15.2 | 120 |
+| a usual one | | 4.1 | 0 | 1.5 | 37 | 10 | 14 | 4 | 9 | 89 |
+
+An image over 133 is late. There is no one cause. A Shift redraws two flippers of a view, or four, at 10k clocks each on the glass and as much under the ball; a step in a flip is 12k to 16k; the stroke's sound falls in the
+second image; and the walk behind the colours is 12k to 20k every second image. ESCAPEMENT and 640K have the same with two flippers and a step a third less.
+
+**Three late images in four had no strike in them**, and 99.2's rule put a step off for a strike only: "any other is cheap".
+
+### 123.6 A flip's images, mended (`ffeng.asm`, `fffin.inc`, `ffdisp.inc`, `ffturn.inc`, `ffocs.inc`)
+
+- **Of the flippers in the view, those the ball is not at take turns** (`ffe_poses`). The ball's own are drawn in their image, and to the end of a stroke with one image between at the most; of the others one an image, none in an image with a
+  near one, and none for five images while steps are owed. It goes straight to where it is by then. Out of the view all are told at once. *It is seen*: on a short tap in a busy moment the far pair may not move.
+- **One let go is shown at home at once** (a table with eight): no ball is on a flipper that falls away from it, and each picture between was drawn again with the ball over it.
+- **Eight flippers' picture is the nearest to a quarter of one further on the way.** Two steps then show any of them moved, and the key's image need not have three.
+- **What an image needs behind its steps** (`[ffe_need]`) is kept by what is redrawn in it, `[ffe_nc]`: nothing, a far flipper, the ball's own. It was kept by whether a flipper struck, so that a ball struck on a flipper that stands was held for a
+  dear image and had two steps with a third of it left. The kind is known with the first step taken: the picture of where it will be is another than the one shown.
+- **A dear step waits wherever the image is on time without it**, a strike or no. One that is late either way has them all. On a table with eight an image that draws the ball's flipper again may have one step.
+- **Eleven steps may be owed, for eight, and none is lost**: what would be is taken, late or not.
+- **The walk put off by long images** waits six of them while steps are owed, for three. It came in the fourth image of a flip.
+- **A stroke is counted** (`fin_move`): how many steps a flipper goes at one rate is worked out once and kept, and a step is an addition.
+- **The displays know a slow card** (`[ffe_dslow]`, `ffe_wcalib`): their units were timed on a VGA that holds the bus for nothing, and with a ball held they are given all an image has. On a card with wait states one such image in five was a refresh over.
+- **The queue of owed keys**: 118.18.
+- The two pairs' runs are one an image and not three where the image is long; `ffos_sound`'s looks wait an image there.
+
+The test engine's batch is 34 steps for 40: it was at a part's 65,024 bytes.
+
+### 123.7 Memory for speed
 
 The owner: 454KB free before the game is what every table must run in. "If there is more available, and there is a benefit to using it ..., and the code to do the shifting itself is small and the choosing the method is cheap in runtime, then
 we can use the extra ram for that purpose - if it is there to use." `ff_ballmore` (122.3) is the model of it: claimed last, chosen at the launch, no launch refused for it, not in `NEEDKB`.
