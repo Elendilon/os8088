@@ -30,29 +30,31 @@ As first painted the eight fins alone were 2.2 times all the VGA has over. **`su
 | | is | room |
 |---|---|---|
 | the fins in the card, addresses | 8,648 | 13,168, with the next line |
-| loose things and his face under the board: cells and what is under them | 3,773 | |
-| **left in the card** | **747** | |
-| the loose things' pictures, RAM | 14,887 bytes | 17,000 |
-| the cast that stands in one place, RAM | 19,782 bytes | 20,000 |
+| loose things and his face under the board: cells and what is under them | 3,973 | |
+| **left in the card** | **547** | |
+| the loose things' pictures, RAM | 20,163 bytes | a claim, 60,000 |
+| the cast that stands in one place, RAM | 52,826 bytes | a claim, 60,000 |
 
 What was done for it, and is on the page:
 
 - **The fins**: blades 0.8 as wide, all of it 0.7 of the size it had, three places a way and not five, and **the hand stays still**: only what it holds swings. The physics is what it was.
 - **The top pair and the bottom pair take turns in one place** in the card: no view shows both. They are changed over as the view crosses the middle.
-- **Ocho has six faces**, not eighteen: about him four ways, a grin, not amused. They are in RAM: from one look to another 200 to 370 addresses change, 14k to 25k clocks by the sum of a blit's 68 an address, inside what an image has over.
+- **Ocho has fifteen faces**: about him eight ways, and seven that say how he takes it. They are in RAM: from one look to another 200 to 370 addresses change, 14k to 25k clocks by the sum of a blit's 68 an address, inside what an image has over.
 - **His head goes under water small, and by steps** (the owner's idea). 119 x 112 at a stroke was a third of a frame's memory and lay across the diver. Now his face goes from the head above, which is the plate as it is painted,
   and one of 36 x 34 is let down between the fins, where no other picture ever comes: 9, 18, 27 and 34 lines, a step every other image, some 6k to 21k clocks each. It comes down over itself, so only going up has
   anything to put back: 306 addresses kept in the card. Two pictures, which differ by where he looks. In all 3.7KB.
   **Coming up, his own face is back before the view is there** (the owner): he starts when the ball will be at the surface within half a second or the view turns up, and is up at once if his head above is about to be seen. In 126 s of
   scripted play and 19 looks, no picture of a view going up had him without eyes. In the engine that face is written while its lines are out of the view.
-- **The pelican** is one bird with three sizes of pouch; the boy has two poses, the clam and the moray two each.
+- **The pelican** is one bird with three sizes of pouch, a flinch that goes to his pouch, and the throw. **The boy** nods, is struck, cheers. **The clam** shuts. **The moray** is struck, wide-eyed, and then is two eyes in his hole.
 - **The diver** is 54 x 22. Struck, his front half is another (arms out, eyes wide), and the foot his fin is gone from is a small box: both are laid over him.
-- **The gulls** are one bird, three faces, and a mask with an ice cream.
-- **Still cut**: the pelican thrown back and throwing; the boy's nod and his cheer; the clam shut; the moray struck; a face that frets, one that blushes, one that grits; a gull's third wing beat; the shoal's second picture.
+- **The gulls** are one bird of three wing beats, three faces, a mask with an ice cream, and one struck: a wing up and a wing down, a beak like a door, feathers. They had none before.
+- **Still cut**: his great head under water, and the fins' two places more a way.
 
-**What the 20,000 and the 17,000 are.** The 17,000 is what a sum leaves of one claim's 64KB after the ball, its lists and the cover. **The 20,000 is ours**, a figure to plan by: a 640KB machine had 80.5KB free in play with Event
-Horizon on a VGA (92.9), and the help pages want 64 of it when H is pressed, which leaves about 15. The window's part, 27.5KB, stays in memory for the way back and can be given up; with that it is about 40. This table's own
-use is not known until a launch of it is measured (wave 2), and the figure is set again then.
+**What the room is.** At first 17,000 and 20,000, a guess from what a 640KB machine had free with the help pages up. The owner (2026-12-27): *"the charm, and the 'this feels like I did a thing', comes from the states"*, and
+assume 454KB free before the game. So a claim each for the cast and the loose things, which are under 64KB apiece. **This rests on an audit of what the game holds twice, in RAM and in the card, that is under way**; the help pages' 64KB
+at the press of H is the first thing it has to answer.
+
+**A change is drawn as fast as RAM goes**: 68 clocks an address by a sum, so in images of 25,000 clocks a look about him is 1, a feeling 2, the boy 2, the clam 3, and the pelican thrown back 5, a seventh of a second. `fit.py` says it for each.
 
 **It wants from the engine**: tables of poses by flipper (one count serves all now), five bands a pose and not three, and one new thing: **a box whose poses are in RAM**, written in a frame's slack. None exists on the VGA.
 
