@@ -39,7 +39,7 @@ files are packed), 119 (eight flippers, and flippers of a table's own kind) and 
 | `make flipperdisk` | `event360.img`, `640k-360.img`, `escap360.img` | the game and one table, 360KB: Event Horizon, 640K, ESCAPEMENT |
 | | `flip-720.img` | the game and all three, 720KB |
 | `make flippertall` | `flip-144.img`, `flip-120.img` | the game and all three, 1.44MB and 1.2MB; on demand, in no release |
-| `make flippersurf` | `eight360.img` | the game and EIGHT WAYS, 360KB; in no release until it is finished |
+| `make flippersurf` | `eightvga360.img`, `eightcga360.img`, `eight-720.img` | the game and EIGHT WAYS: 360KB for a VGA, 360KB for a CGA, a Hercules or an EGA, 720KB for all (125); in no release until it is finished |
 
 `flipperdisk`'s four are in the release's zip, in `PROGRAMS/FLIPPER/`, and required
 there (`.claude/skills/release-os8088/mkzip.py`); Setup's catalog offers them; and the
@@ -10157,7 +10157,7 @@ Its design is `plans/FLOPPY-FLIPPER-SURF.md` (section 14), its waves `plans/FLOP
 | | |
 |---|---|
 | `EIGHTWAY.FFT` | the table file, by `tools/ffsurf.py` on `tools/ffesc.py`'s terms (71, 112), the VGA's cast and loose things by `tools/ffsurfcast.py` |
-| `eight360.img` | the game and it on a 360KB floppy, `make flippersurf`: 324 of 354 clusters. In no release yet |
+| `eightvga360.img`, `eightcga360.img`, `eight-720.img` | the game and it, `make flippersurf`: two 360KB floppies by the card, and one of 720KB (125). In no release yet |
 | `ffoc.asm` | the program (ffoc: Ocho, whose table it is); a table's own labels are `ffo_` here |
 | `ffoca.inc`, `ffocd.inc` | its half of `ffabi.inc`: constants, props, states, holds, paths, events 41 to 93; and the model's state |
 | `ffoc.inc` | the step: the sea, the crossings, the move, the waves, what holds a ball and what carries it, the keys over a loose one, the reset |
@@ -10684,7 +10684,9 @@ then the first claims are in the way. EIGHT WAYS' five of 62KB on a Hercules wit
 
 `ffocc.inc` is the rule on every card (120.16): who looks how, and what goes about where. `ffocx.inc` has these cards' pictures show it.
 
-- His two eyes and his mouth are told together, in one image.
+- His two eyes and his mouth are told together, in one image. **His face stays** as it is while his small head hangs under the board, as on a VGA: nobody sees him without his eyes. To turn that back is
+  the two compares with `FFOX_FACE_NONE` in `ffox_face`; the poses without a face are still in the store.
+- **The small head begins only while the rule has it on its way down** (`[ffo_back]` 0) **and stays five askings**, half a second (`ffox_head`): a turn put off for want of time may come when he is already going back, and that was a second head for a blink.
 - The gondola is shut, and **open in HANG EIGHT alone**; with the ball in it the ball is at its window.
 - A ball out of breath is a picture of its own in the ball's place as it sinks, and the ball is not drawn.
 - A fin that is won leaves whoever wore it, and lamps, breath, waves, the push, the airship's bulbs and what sleeps in the wreck are boxes that go by the state, a quarter of them each time the rule is asked.
@@ -10702,8 +10704,8 @@ then the first claims are in the way. EIGHT WAYS' five of 62KB on a Hercules wit
 | a wing's tip | a cell made again in the image its thing had moved in was the new place alone | while it is owed, all of the cell (`ffv_lwas`) |
 | a rectangle out of one bird where another crossed | a cell had the table under it and nothing else, and the list of the owed was in the order told | a cell has those of the slots before it in it; every old place is put back first, then the cells by their slots |
 
-`flipper-ways-cast-cga` and `-herc` (`ffo1.py --cast`): every pose of every box and thing staged, forty images each, and every refresh judged pixel by pixel; in the cell of a thing that waits for its turn the ground may be as old as the thing has stood there (124.6). Red with a pose's rows a line on (`--break own`) and when no old place is put back (`--break left`). **His eyes**: in
-every image in which the view goes up to him they are there, or it fails; red when he never turns back (`--break eyes`). Everybody who reacts must have been seen to.
+`flipper-ways-stage-cga` and `-herc` (`ffo1c.py --cast`; `ffo1c.py` is `ffo1.py` for these two cards): every pose of every box and thing staged, forty images each, and every refresh judged pixel by pixel; in the cell of a thing that waits for its turn the ground may be as old as the thing has stood there (124.6). Red with a pose's rows a line on (`--break own`) and when no old place is put back (`--break left`). **His eyes**: in
+every image he is in the view of they are there, or it fails; red when his face goes with the rule's "none" (`--break eyes`). Everybody who reacts must have been seen to.
 
 ### 124.6 What it may cost, and when
 
@@ -10751,3 +10753,29 @@ on them are laid a row at a time (`ffv_lrow`), and the ball over boxes the pictu
 **The loose sprites are as many as a table has** (`[ffv_lnum]`), not as many as there may be: 640K has 53 props behind its ten. With `FFLO_MAX` 8 and the most taken for the number, six of those were laid as loose things; 171 of
 1,200 images of its game on a CGA were wrong. `flipper-k640-played-cga` found it.
 
+## 125. A table on two disks, by the card (2026-12-27)
+
+EIGHT WAYS with every card's pictures is 362 clusters of a 360KB disk's 354. So it is two disks: `eightvga360.img` has the VGA's pictures, `eightcga360.img` the CGA's (an EGA's too) and the Hercules's. The
+720KB disk, `eight-720.img`, has them all. `make flippersurf` builds the three.
+
+**The file has one name, `EIGHTWAY.FFT`, on all of them**, so its scores and settings are the same table's. `tools/fftable.py --cards vga` (or `cga,herc`) leaves the other cards' chunks out, and puts **0 in
+`FFT_NEED` for a card it has nothing for**. What every card reads, help, and the window's three pictures are in both, so the window is itself on any machine.
+
+**Which disk is which, off the machine**: the volume's label (`8WAYS VGA`, `8WAYS CGA`; `os88disk.py --label`) and a line in `README.TXT`.
+
+**The other card's disk in the drive** (`ffkeep.inc` `ff_ours`, `ff_right`):
+
+1. The window lists the table and shows its picture. Nothing is made ready for a launch.
+2. Play says in the status line which disk to put in, *"Put in this table's VGA disk."* or *"Put in its CGA, Hercules, EGA disk."* (`FFERR_CARD`, `FFERR_CARDS`). No memory is asked for and no mode set.
+3. **The next press of Play looks whether the disk is another one** (the table's file is not there, or has another size), and then does what "Reload tables" does (85.5) and plays. With the same disk still in, or none, it says it again.
+   A disk with other tables has them listed, and waits for a press of its own.
+
+It takes 1 to 1.5 seconds to be told, on the first press and on every other.
+
+`flipper-ways-disks-<card>` (`ffdisk.py`): the refusal, that no pixel but that line has changed, that nothing more is held, the same with the disk still in, then the right one, a game, and a game after it. Red with a head that
+says the pictures are there (`--break words`) and when Play does not look again (`--break again`).
+
+| | a VGA's | a CGA's, Hercules's, EGA's | all |
+|---|---|---|---|
+| `EIGHTWAY.FFT` | 195,584 | 147,456 | 281,600 |
+| clusters, with the game and the line to read | 279 of 354 | 232 of 354 | 362 of 713 |
