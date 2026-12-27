@@ -15,6 +15,7 @@ FFT_NTSZ    equ 0               ; (their faces are square to their lines: no nor
 %define FIN_AWAY 3              ; the pose of one that is not there: the plate
 FIN_POSES   equ 5
 TURN_PL     equ FIN_AWAY
+%define TURN_SEG FFL_MAP1       ; (the turning pairs' runs: behind the regions grid)
 %define FFT_Z0 ffo_z0
 %define FFT_Z1 ffo_z1
 %define FFT_HOOKS ffo_init, ffo_setup, ffo_reset, ffp_step, ffo_cell, ffo_none, ffo_none, \
@@ -31,6 +32,7 @@ ffo_init:
     mov byte [ffo_mooded], 0FFh
     call turn_init
     call ffox_init
+    call ffov_init
 ffo_newgame:                    ; a new game: the props', the displays'
     call ffo_vnew
     call ffoc_new
@@ -56,6 +58,7 @@ ffo_ev:                         ; AN EVENT: what the displays say, what the musi
 %include "ffocp.inc"            ; its half of the frame
 %include "ffocc.inc"            ; ...who looks how, and what goes about where
 %include "ffocx.inc"            ; ...the cast on the small cards
+%include "ffocv.inc"            ; ...and what of that a VGA shows
 %include "ffturn.inc"           ; ...two pairs in one place of the store
 %include "ffocw.inc"            ; ...what its displays show
 %include "ffocs.inc"            ; ...what is heard

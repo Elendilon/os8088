@@ -160,7 +160,14 @@ ffe_display:
     sub dx, bx
     jbe .none
     sub dx, ax
-    ja .left
+    jbe .none
+    mov ax, [ffe_dslow]         ; (a VGA that holds the bus: what the time is worth in
+    or ax, ax                   ; the display's units)
+    jz .left
+    mul dx
+    mov dh, dl
+    mov dl, ah
+    jmp short .left
 .none:
     xor dx, dx
 .left:
