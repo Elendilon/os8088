@@ -151,6 +151,13 @@ ffo_props:
     add [ffo_steps], ax
     cmp byte [ffe_field], 0     ; (the frame's second image, at every refresh)
     jne .same
+    cmp byte [ffe_long], 0      ; (a long image: the cast waits one)
+    jne .nocast
+    call ffo_cast
+%ifdef FF_TEST
+    call ffo_tgoes
+%endif
+.nocast:
     inc byte [ffo_age]
     cmp byte [ffo_age], FFO_EVERY
     jae .walk
