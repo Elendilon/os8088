@@ -18,7 +18,8 @@ begin with 84 and 85 (one engine, each table's code in its file), then 8 (the fr
 55, 86 and 107 (the displays), 57 (the window), 64 (attract), 66 (help), 67 (the
 half-step scroll), 89 to 93 (the speed round), 95 (scores and options), 99 to 101
 (the flip, the keys and the ball's rate), 110 to 116 (ESCAPEMENT), 117 (how the
-files are packed) and 119 (eight flippers, and flippers of a table's own kind).
+files are packed), 119 (eight flippers, and flippers of a table's own kind) and 120
+(EIGHT WAYS, the fourth table, which plays and is not finished).
 
 ## 1. Identity and files
 
@@ -28,6 +29,7 @@ files are packed) and 119 (eight flippers, and flippers of a table's own kind).
 | `EVENTHZN.FFT` | Event Horizon's table file (section 6), its code included (section 85), beside the package. Built by `tools/fftable.py` |
 | `640K.FFT` | 640K's, by `tools/ffk640.py` (section 71) |
 | `ESCAPE.FFT` | ESCAPEMENT's, by `tools/ffesc.py` (section 112) |
+| `EIGHTWAY.FFT` | EIGHT WAYS', by `tools/ffsurf.py` (section 120); not finished, and in no release |
 | `FLIPPER.CFG` | the settings and every table's three best scores, in `SYSTEM\APPDATA` on the game's own disk (sections 57.4, 95.4) |
 
 **The disks** (every name fits 8.3, so the build's name is the release's):
@@ -37,6 +39,7 @@ files are packed) and 119 (eight flippers, and flippers of a table's own kind).
 | `make flipperdisk` | `event360.img`, `640k-360.img`, `escap360.img` | the game and one table, 360KB: Event Horizon, 640K, ESCAPEMENT |
 | | `flip-720.img` | the game and all three, 720KB |
 | `make flippertall` | `flip-144.img`, `flip-120.img` | the game and all three, 1.44MB and 1.2MB; on demand, in no release |
+| `make flippersurf` | `eight360.img` | the game and EIGHT WAYS, 360KB; in no release until it is finished |
 
 `flipperdisk`'s four are in the release's zip, in `PROGRAMS/FLIPPER/`, and required
 there (`.claude/skills/release-os8088/mkzip.py`); Setup's catalog offers them; and the
@@ -46,7 +49,7 @@ live USB and CD and the Setup USB and CD have the game and the three tables in
 
 Source is `apps/flipper/`; labels are `ff_` (spine), `ffe_` and `ffp_` (engine),
 `ffv_` (video modules), `ffl_` (what a launch alone needs, in the spine since 93.3)
-and `ffw_` (the window); a table's own are `ffx_`, `ffk_`, `ffz_`. The checks are
+and `ffw_` (the window); a table's own are `ffx_`, `ffk_`, `ffz_`, `ffo_`. The checks are
 `tests/flipper/`, soak rows `flipper-*` (68.3, 97).
 
 ## 2. Machines and modes
@@ -5037,7 +5040,7 @@ grow by a table's code and an engine for each table, and is gone.)
 Event Horizon's are `ffeh.asm`, `ffeha.inc`, `ffehp.inc`, `ffrules.inc`,
 `ffehf.inc` and `ffehd.inc`, on the same terms. 640K has besides `ffk640w.inc` (its
 displays, 87), `ffk640s.inc` (88) and `ffk640t.inc` (its attract, 64.7). ESCAPEMENT's, the
-third table's, are `ffesc.asm` and `ffesc*.inc` (110 to 116).
+third table's, are `ffesc.asm` and `ffesc*.inc` (110 to 116), EIGHT WAYS' `ffoc.asm` and `ffoc*.inc` (120).
 
 ## 71. A table's description and its file
 
@@ -9881,7 +9884,7 @@ sides of a unit's line. With the rule out: the frame changed in 15 images of 120
 EIGHT WAYS (`plans/floppy-flipper/surf/`, `plans/FLOPPY-FLIPPER-SURF-ENGINE.md`) has eight flippers in four bands of
 lines, a pair each. Two of them rest part way along their swing and go either way; six strike on one side only,
 and are not there until they are won. Its model is `surf/model/osim.py` (`fins_move`, `flipper_hit`). What is here makes
-the engine ready for it. The table is not ported; 119.6's test table stands in for it.
+the engine ready for it. (The table itself is 120; 119.6's test table is what this was held to first.)
 
 **A table with four flippers pays 16 bytes of engine, 80 of the VGA's module, 16 of each ring card's, and no
 clock** (119.8). No byte of it is in a table that does not ask.
@@ -10077,3 +10080,147 @@ A free-flight step, clocks (`ffe2.py`, `ffk2.py`, `ffs2.py` `--cost`), before an
 | ESCAPEMENT | 3,543 / 3,537 | 3,600 / 3,606 | 3,695 / 3,696 |
 
 Every step: within 14 clocks on all nine.
+
+## 120. EIGHT WAYS (2026-12-27)
+
+The fourth table: an octopus on a surfboard, the sky over the water and the reef under it, and a ball that falls in the one and rises in the other.
+Its design is `plans/FLOPPY-FLIPPER-SURF.md` (section 14), its waves `plans/FLOPPY-FLIPPER-SURF-ENGINE.md`; this is waves 1c and 2:
+**the game loads it, shows its picture and plays it, every value of every step what its model says, on the three cards.** What stands in for the rest is 120.9.
+
+### 120.1 Its files
+
+| | |
+|---|---|
+| `EIGHTWAY.FFT` | the table file, by `tools/ffsurf.py` on `tools/ffesc.py`'s terms (71, 112): 159,744 bytes |
+| `eight360.img` | the game and it on a 360KB floppy, `make flippersurf`: 238 of 354 clusters. In no release yet |
+| `ffoc.asm` | the program (ffoc: Ocho, whose table it is); a table's own labels are `ffo_` here |
+| `ffoca.inc`, `ffocd.inc` | its half of `ffabi.inc`: constants, props, states, holds, paths, events 41 to 93; and the model's state |
+| `ffoc.inc` | the step: the sea, the crossings, the move, the waves, what holds a ball and what carries it, the keys over a loose one, the reset |
+| `ffocm.inc` | what goes about: the gulls and the thief, the diver, the shoal, the bottle |
+| `ffocr.inc` | the rules, and the clocks at a step's end |
+| `ffocp.inc` | its half of the frame: where the ball is drawn, the colours |
+| `fffin.inc`, `ffturn.inc`, `ffstep.inc` | shared source: its eight flippers (119), the pairs that take turns, and the step's move (`FS_GO`, which was the first half of `FS_MOVE`: the other tables' code is the same bytes) |
+
+`tools/ffsurf.py` types no number of the model's. It refuses the table when an event, state, hold, path, region id, wave's flag or bump's bit is another number in
+`osim.py`, when the model has a constant the code does not name or the code one the model lacks, when a prop's first picture on a small card is not the plate, and when the colours do not say every entry of an end's bank.
+
+### 120.2 The step
+
+`surf/model/osim.py` is the specification ([MODEL.md](plans/floppy-flipper/surf/model/MODEL.md) in words), a routine a method and a variable a field, as 113. Beside that:
+
+- **A low byte under each speed.** `[ffs_fx]`, `[ffs_fy]`: a force is a signed word of 65,536ths, `add [f], al / mov al, ah / cbw / adc v, ax`. Nothing else writes the byte.
+- **The three drags, and the bob's, are other sums of shifts at each rate.** The model gives a list a drag (`D_AIR`, `D_TOP`, `D_SEA`, `BOB`), and `ffo_setup` writes each as code at the launch, through DS as `ffp_setup`
+  writes its constants (110.1): `sar` or `shl`, one after another, and an `add` a term. The most is 23 bytes. So the drag is the model's list and no rate is in the source.
+- **What hit the map** comes from the engine's own move, whose word for a thing is `FFEV_BUMPER` or `FFEV_STANDUP`: it is taken off the step's list and the thing says its own (`ffo_hitq`), as `OSim.emit` keeps those two.
+- **What a step skips**, and why the answer is the model's: the pinch, the region and the second clamp as 12.5; the flippers between two bands (`fffin.inc`'s two compares, made by the caller); **where the move left the ball**, which only a pinched ball
+  goes back to, is kept when something is about to move it (`FIN_PUTS`, and the round things) and not in every step; **the gulls** are asked by whole lines first (`[ffo_gline]`), which change only when one moves.
+- **A game's chance** (`seed`) begins with the timer's count as the game does. The test build has it from the host.
+
+**The 8088 was asked for nothing it could not do as written.** No line of the model was changed.
+
+### 120.3 The state
+
+112 values and the step's count, in `ffocd.inc`, `ffstate.inc` and `fffin.inc`. The sides (`fside`), the band, `fdown` and `fon` are `[fin_side]`, `[fin_band]`, `[fin_down]`, `[fin_on]`. A test build's step
+logs 250 bytes of it.
+
+### 120.4 What goes about
+
+Places are words of 64ths. In every fourth step one gull moves, and the diver or the shoal; a clip that holds the ball stops the thief, the shoal and the bottle and not the round (`[ffo_still]` is as the
+step began; the thief asks the state as it is then, as the model does). A gull's move is two products, a sine and a cosine out of the engine's table.
+
+### 120.5 The rules
+
+`ffp_rules` is `orules`: it reads a step's events in order, and what it raises joins the end; it is entered only in a step that has one. `ffp_clocks` is the end of a step no clip holds; `ffp_tenth` the end of a tenth.
+A game is of the Options' number of balls (`[ffe_balls]`), three in the model.
+
+### 120.6 The picture
+
+- **The VGA's plate** is `surf/out/eightways.json`'s, with his two flippers at rest and **the cast as a game begins with it** painted on (`CAST`): whatever comes to write their other pictures keeps what differs from these. The glass of the displays is dark.
+- **The eight flippers** are in six bands a pose (119.7): 8,552 of the store's 8,560 addresses and **702 in the strips beside the compose buffer**, for the six are not there until they are won and have the plate for that. No loose thing is there
+  yet. **Theirs is the 635 that `fit.py` leaves: 67 short.** So the wave that draws them has 119.7's choice to make: seven bands and a bigger `FFJ_BYTESV`, or the six put there by the cast's writer.
+- **The turning pairs' runs lie behind the colours** in `FFL_BALL1`'s segment: 36,396 bytes and 18,688, 55,084 of 65,520.
+- **The small cards'** plates and flippers are `surf/cards/`'s, whole boxes. A flipper that may be away has four pictures and his two have five; the store has those there are, and `FFQ_SWING4` never asks for a fifth of the six. On a Hercules all eight are behind the regions grid.
+- **The CGA's mood** is six pairs of 3D8h and 3D9h by the state: day, a wave, a SUNDAY SET, HANG EIGHT's two beats, dark.
+- **The ball** is the beach ball (`surf/ball/SBALL.md`).
+
+### 120.7 The colours (VGA)
+
+The split palette of 111, whose block has places for ESCAPEMENT's groups; this table's go into the same ones, and those it has none for hold no colours. The ends are the same lines, 200 and 424.
+
+| | groups |
+|---|---|
+| by the module's clock | kelp, anemones, the reef's glow; the lighthouse, the wind, the sun's rays, the propeller, the pennant |
+| by the state, a frame each | his skin (35 colours, two groups), the current, the near sea, the light under it, what sleeps in the pit |
+| lamps | the fins won, the breath left, the airship's bulbs, the gulls' |
+| looks | noon; gold, in HANG EIGHT; the deep, while a ball sinks out of breath |
+
+- **A wave is 36 pictures** of the sea, the current and the light, a tenth of a second each from the horizon, small and big. They are frames behind each group's own round in every look: a group by the state is a byte's number, up to 102 of them. The
+  sea has them all; the other two from 0.15 s before the wave is here; the wave that set out first goes before the other.
+- **The current's round goes the way the current runs**, so it is the table's to turn and not the module's.
+- The table's rounds go by its own steps in 65,536ths of a picture (`FFQ_SHOW`), by the light's own time.
+- The state is looked at every second image, as ESCAPEMENT's is.
+- `FFV_PAL` wants ES the engine's segment, and `turn_image` leaves another in it.
+
+### 120.8 The checks
+
+| row | |
+|---|---|
+| `flipper-ways-trace-vga`, `-cga`, `-herc` | `ffo2.py`: 60,000 steps at 140 a second, 40,000 at 120 and at 100, `otrace.py`'s own games: 113 values and every event, no tolerance. Before it boots the three scripts are played by the model, and **the row is refused unless they meet all 58 events between them**, and every state, hold, path and way to lose a ball |
+| `flipper-ways-picture-vga`, `-cga`, `-herc` | `ffo1.py`: 1,400 images, both refreshes of each. On the VGA every colour, by the end its line is in. All 34 poses, the three looks, a wave's 72 pictures and the view sent the length of the table at 8, 14 and 24 lines an image are met, or it is red |
+
+**Broken on purpose**: a low byte of the speed changed once (`--break fy`), a mismatch at that step; a band of the clean copies from one address on (`--break shape`), a wave taken to be 1.2 s on (`--break wave`), the coming pair's runs not
+written (`--break turn`): each red, and `--break shape` on a CGA and a Hercules too, whose poses are then a byte out. A word that heals itself shows nothing: `--break air` in a full breath does not.
+
+Allowed, and counted: a colour stands in its old picture until its window has room, 9 images at the most in these; and where a view gives way to its colours (111.2, a view cut by the staging) a fin in the lines it shows
+instead stands, whole, as it was left: 16 refreshes. On a Hercules, whose boxes are written after the sync, a stroke that moves every flipper
+in the view at once has the last box (often the ball's) still as the image before had it for one refresh: 5 of 2,237. That is a tear on the glass and the
+row counts it, only in an image that ran long or whose poses changed, and is red past one in a hundred.
+The staged runs put the ball elsewhere, so their late images are no measure of play.
+
+### 120.9 What stands in, and for which wave
+
+| | now | whose it is |
+|---|---|---|
+| the cast's other pictures: his face, his head under the board, the pelican, the boy, the clam, the moray, the fins they stand on, the gold | the first of each, on the plate. **A fin that is won is still at the feet of the one it was won from** | 3a: `CAST` in `tools/ffsurf.py` has the names of what is on the plate |
+| loose things: the gulls, the thief, the diver, the shoal, the bottle, the crest; the splash, the spout, the drop, the splat | not drawn; **the ball meets them all the same** | 3a: `ffs_gx`, `ffs_gy`, `ffs_th`, `ffs_thn`; `ffs_dvx`, `ffs_dvy`, `ffs_dive_t`; `ffs_shk`, `ffs_shx`, `ffs_shy`; `ffs_botx`; `ffs_dropx`, `ffs_dropy`; `ffs_splat_t` |
+| the skin's changes with a feeling (`eightways.json`'s `blush`, `white`, `hunt`), the splash's in the current | none: the round alone | 3a: `ffo_runs`, groups `FFOS_SKIN` and `FFOS_SKIN2` |
+| the small cards' lamps, eyes, waves and sun (47 boxes, of which 8 are here) | the plate's | 3a: `ffo_props` `.card` |
+| the camera's lift with a wave; a display framed for a clip | the engine's own rule; a carried ball is followed | 3a, 3b: `ffo_view`; `FFTH_CLIPPL` |
+| the displays: words, clips, the score | dark. `FFTH_WORDS` is 0 and there is no clip in the file; **a hold lasts as long as its clip will** | 3b: `[ffs_clip]`, `[ffs_clipon]`, `[ffs_hold]`; `FFTH_PAGEQ`, `FFTH_ASK` |
+| the sound | *Eight Feet* over all of it in its dress for the air, and the keys' clacks | 3b: `sound()` in `tools/ffsurf.py`; `FFTH_MUSWANT`, `[ffe_fit]` |
+| attract, help | none: a launch opens in a game, and R begins another | 3b |
+| Options has the tilt's line, and the engine reads the nudge keys | they do nothing here: the model has neither | 3b |
+| an EGA | `ff6845.inc`'s colours are 1 to 3 alone, so its sea is black | the engine's (1b2) |
+
+### 120.10 Measured
+
+MartyPC; the VGA's are floors (no wait states). Clocks a step, mean / 95th / worst, `ffo2.py --cost`, 9,000 steps of the script that works both Shifts:
+
+| | VGA | CGA | Hercules |
+|---|---|---|---|
+| over the sea, nothing near | 5,235 / 8,083 / 11,153 | 5,011 / 8,172 / 11,598 | 5,305 / 8,592 / 14,623 |
+| under it, nothing near | 5,543 / 8,070 / 11,866 | 5,878 / 9,004 / 18,155 | 5,940 / 8,886 / 18,309 |
+| at the surface | 8,068 / 11,282 / 19,107 | 7,825 / 11,353 / 18,760 | 8,118 / 11,262 / 17,471 |
+| over the sea, in a fin's band | 5,900 / 8,667 / 16,448 | 6,087 / 9,432 / 13,415 | 6,589 / 10,022 / 16,141 |
+| under it, in a fin's band | 7,214 / 10,446 / 20,210 | 7,465 / 11,122 / 20,883 | 7,432 / 10,584 / 16,398 |
+| a gull near | 8,071 / 12,480 / 13,200 | 8,208 / 12,795 / 14,938 | 7,598 / 10,264 / 10,264 |
+| a wall met | 9,589 / 15,462 / 18,535 | 9,988 / 17,570 / 20,882 | 9,801 / 14,537 / 21,026 |
+| a fin strikes | 15,714 / 19,451 / 19,451 | 16,895 / 22,403 / 22,464 | 17,078 / 21,784 / 23,964 |
+| a gull, the diver or a round thing hit | 15,426 / 19,542 / 19,542 | 16,004 / 19,722 / 19,722 | 15,859 / 20,745 / 20,745 |
+| a thing of the map hit | 17,007 / 23,755 / 23,755 | 17,225 / 28,050 / 28,050 | 15,881 / 20,066 / 20,066 |
+| carried, held or waiting | 1,933 / 4,179 / 9,419 | 1,927 / 4,222 / 9,412 | 1,940 / 4,037 / 12,188 |
+| a step that ends an image (one in four) | 7,764 / 10,923 / 19,542 | 7,534 / 11,696 / 27,230 | 7,501 / 11,582 / 23,964 |
+| every step | 6,024 / 9,825 / 23,755 | 5,531 / 10,138 / 28,050 | 5,647 / 9,986 / 23,964 |
+
+ESCAPEMENT's free flight is 3.5k (119.8): the sea's low bytes, three gulls, the clocks at a step's end and what moves every fourth step are the rest. Most of the script's steps lie in a band, for the four bands are 251 of the table's lines.
+
+| | VGA | CGA | Hercules |
+|---|---|---|---|
+| the table's room in the engine, 35,328 bytes: code 10,492, no zeros; the head | 11,028 | 8,674 | 8,662 |
+| ...left | 13,808 | 16,162 | 16,174 |
+| a launch at its most, KB, the window's part among it / with the spine | 345.5 / 368 | 333.5 / 356 | 394 / 416.5 |
+| ...in play, with the spine | 304.5 | 356 | 416.5 |
+| `NEEDKB` | 264 | 252 | 312 |
+| Enter to the first frame, s, of it in reads and unpacking | 21.0: 7.5, 7.6 | 11.9: 3.7, 3.7 | 13.9: 4.1, 4.4 |
+
+(ESCAPEMENT by the same count: 390, 411.5 and 482.5KB at their most.) The memory is the cast's to come: the report's figures for that stand.

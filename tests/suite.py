@@ -28295,14 +28295,14 @@ SOAK += (
           "every step: the sea, the waves, the gulls and their thief, what holds "
           "and carries a ball, the rules. The three cards' scripts must meet all "
           "58 events between them or it is refused. Red with --break fy",
-          (("vga", 90), ("cga", 70), ("herc", 70)))
+          (("vga", 140), ("cga", 75), ("herc", 75)))
     + _ff("ways-picture", ("ffo1.py",), _FF_WAYS,
           "EIGHT WAYS on the glass (FLIPPER-SPEC 120.8): 1,400 images against "
           "the plate, eight flippers in every pose and the ball; on the VGA "
           "every colour of both refreshes, over the split palette, in three "
           "lights and with a wave's 72 pictures, the view sent the length of the "
           "table at 8, 14 and 24 lines an image. Red with --break shape, wave, turn",
-          (("vga", 300), ("cga", 120), ("herc", 120)))
+          (("vga", 350), ("cga", 140), ("herc", 120)))
     + _ff("esc-picture", ("ffs1.py",), _FF_ESC,
           "ESCAPEMENT, 640 lines tall (FLIPPER-SPEC 110): both refreshes of "
           "every image against its picture, every colour of the VGA judged",
