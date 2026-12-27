@@ -674,8 +674,8 @@ ffe_poses:
     shr cx, 1
     repe cmpsw
     jne .walk
-    cmp byte [ffe_farn], cl     ; (one waited in the last image: it may be home by now, and is owed)
-    jne .walk
+    cmp [ffe_mvd], cl           ; (once more after the last that moved: one that is home again may be owed, and a
+    jne .walk                   ; stroke that is over is to be known as over)
     cmp byte [ffe_plain], 0
     jne .none
     mov [ffe_nc], cx            ; (0: none redrawn)
@@ -725,6 +725,7 @@ ffe_poses:
     mov bp, 0FFFFh              ; BP = the far one that has waited longest (none yet)
     mov [ffe_nc], bx
     mov byte [ffe_farn], bl
+    mov [ffe_mvd], bl
     mov ax, [ffe_cam]
     mov di, [ffe_l + FFL_DESC]
     add ax, [di + FFP_VIEW]
@@ -751,6 +752,7 @@ ffe_poses:
 .in_:
     jmp .n
 .moved:
+    mov byte [ffe_mvd], 1
     mov cx, [ffe_vend]
     cmp cx, [ffe_fy0 + bx]
     jbe .out
@@ -4612,6 +4614,7 @@ ffe_fy0:    times FFE_NFLOWN dw 0 ; its box's first line, and the one past its l
 ffe_fy1:    times FFE_NFLOWN dw 0
 ffe_farn:   db 0                ; far ones that waited in this image
 ffe_nrun:   db 0
+ffe_mvd:    db 0                ; 1: the last walk had one that had moved
 ffe_plain:  db 0                ; 1: the plain rule (ffe_homes)
 ffe_vend:   dw 0                ; the view's end, for ffe_poses
             align 2, db 0
