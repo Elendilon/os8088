@@ -3,7 +3,9 @@
 ; written with too (FLIPPER-SPEC 84). A value here is part of the interface: change
 ; one that a table has built in and FF_IFACE moves (fftab.inc).
 ; =============================================================================
-FFE_NFLMAX  equ 4               ; the flippers a table may have
+FFE_NFLMAX  equ 4               ; the flippers the engine's own stroke and strike run
+FFE_NFLOWN  equ 8               ; ...and a table may have that has its own (fffin.inc,
+                                ; FLIPPER-SPEC 119): over FFE_NFLMAX, they are all its own
 FFE_NS      equ FFJ_MAXSPR2     ; ...and its sprites
 FFE_DLINEC  equ 3200            ; PIT counts a line of the displays may take: the score
 FFE_DWORDC  equ 4000            ; ...a line of words

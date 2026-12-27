@@ -42,5 +42,6 @@
     FFX ffe_sfx, ffe_clipt0, ffe_clipn
     FFX ffe_camst, ffe_heard
     FFX ffp_flipper_hiti
+    FFX ffe_dtime
 ; --- the test build's (FF_TEST), numbered behind all of the others
     FFXT ffe_tlist, ffe_bmy

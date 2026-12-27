@@ -99,7 +99,8 @@ FFCOV_HROOM equ (FFCOV_ROOM - FFV_STSIZE) / 16 * 16 ; ...and what of it is help'
 FFV_MAXCYC  equ 8
 FFV_RH      equ 13              ; the frames this module was built for
 FFV_BH      equ 16
-FFV_R80N    equ 72              ; lines [ffv_r80] has: tools/ffk640.py checks
+FFV_R80N    equ 75              ; lines [ffv_r80] has, all that go before the displays'
+                                ; tables: tools/ffk640.py checks
 FFV_UCOPY   equ 32              ; rows of a wide latch copy in straight code (a
                                 ; power of 2)
 
@@ -292,7 +293,8 @@ ffv_v_show:
     mov [ffv_line], ax
     mov word [ffv_cur], 0FFFFh
     call ffv_start
-    xor bx, bx                  ; every sprite in its pose 0: a flipper's
+    xor bx, bx
+    mov [ffv_oln], bx           ; every sprite in its pose 0: a flipper's
 .fl:                            ; whole box on the plate (which has none), a
     mov byte [ffv_pose + bx], 0 ; lamp's colours owed to the palette
     mov si, bx
@@ -317,6 +319,14 @@ ffv_v_show:
 .fbox:
     cmp bx, [ffv_nfl]           ; (a prop's pose 0 IS the plate)
     jae .fn
+    cmp bl, [ffv_nst]           ; (nor is one owed that takes turns in the store, which
+    jb .fown                    ; may not have it: FLIPPER-SPEC 119.5)
+    mov al, [ffv_npl]
+    mov [ffv_pose + bx], al
+    mov [ffv_shown + bx], al
+    jmp short .fn
+.fown:
+    inc word [ffv_oln]
     mov ah, [ffv_fj + FFJ_FLIP + di + FFJF_H]
     mov word [ffv_pp + si], 0
     mov [ffv_pp + si + 1], ah   ; (lines 0 to H, and owed)
@@ -330,8 +340,6 @@ ffv_v_show:
     inc bx
     cmp bx, [ffv_nspr]
     jb .fl
-    mov ax, [ffv_nfl]
-    mov [ffv_oln], ax
     call ffv_lmode
     call ffv_posew
     mov dx, 3CEh
@@ -2165,7 +2173,27 @@ ffv_v_pose:
 .loose:
     cmp ah, FFV_SKIN
     je .skin
+    ja .put
     call ffv_loose              ; (FFV_LOOSE: ffloose.inc)
+    jmp short .out
+.put:                           ; INTO THE STORE (FFV_PUT): CX words a plane from ES:SI to
+    mov bx, cx                  ; DI, plane after plane. Write mode 0, as it is found
+    mov bp, di
+    push es
+    mov es, [ffv_vseg]
+    pop ds                      ; (DS is the caller's segment: ours at .out)
+    mov dx, 3C4h
+    mov ax, 0102h
+.pl:
+    out dx, ax
+    mov di, bp
+    mov cx, bx
+    rep movsw
+    shl ah, 1
+    cmp ah, 10h
+    jb .pl
+    mov ah, 0Fh
+    out dx, ax
     jmp short .out
 .skin:                          ; ANOTHER BALL: its frames' segment, and what is
     mov bx, [ffv_b2seg]         ; there is made again whether or not it moves
@@ -2553,16 +2581,13 @@ ffv_bpatch:
     add ax, [ffv_pd]
     mov [ffv_pd2], ax
     push cx
-    xor cl, cl                  ; the clean copy: a band as wide as the box
-    mov ch, [si + FFJF_W]
-    mov dh, [si + FFJF_H]
-    xor dl, dl
-    mov di, [si + FFJF_AT]
-    call .cut
-    pop cx
+    call ffv_bcln               ; the clean copy's bands...
+    call .bands
+    pop cx                      ; ...then the pose's
     mov si, [ffv_bsi]
     mov al, cl
     call ffv_bent
+.bands:
     mov al, [bx + FFBD_N]
     lea bx, [bx + FFBD_B]
 .b:

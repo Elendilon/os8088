@@ -25,6 +25,6 @@ fft_base:
 %if FFQ_SIZE > FFQ_CAP || FFO_SIZE > FFO_CAP
  %error "the engine has no room for this table's constants or props (ffabi.inc)"
 %endif
-%if FFT_NFL > FFE_NFLMAX
- %error "the engine takes FFE_NFLMAX flippers"
+%if FFT_NFL > FFE_NFLOWN
+ %error "the engine takes FFE_NFLOWN flippers"
 %endif
