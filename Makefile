@@ -23746,7 +23746,7 @@ flipperpage:
 flipperpage-check:
 	python3 docs/plans/floppy-flipper/web/mkpage.py --check
 FF_MODS := ffeng ffvga ffcga ffherc ffshell
-FF_TABLES := ffeh ffk640 ffesc
+FF_TABLES := ffeh ffk640 ffesc ffoc
 FF_BINS := $(addprefix $(BUILD)/,$(addsuffix .bin,$(FF_MODS)))
 FF_TBINS := $(addprefix $(BUILD)/,$(addsuffix .bin,$(FF_TABLES)))
 FF_INC := $(wildcard apps/flipper/*.inc)
@@ -23802,6 +23802,16 @@ $(BUILD)/event360.img: $(BUILD)/flipper.o88 $(BUILD)/EVENTHZN.FFT tools/os88disk
 # All three tables and the game on one 720KB floppy (117.6)
 $(BUILD)/flip-720.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
 	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/flipper.o88
+# EIGHT WAYS (FLIPPER-SPEC 120), and its floppy as the other three have theirs. NOT RELEASED YET: what of it stands in is in 120.9, so
+# neither is in FF_TABLEFILES or FF_DISKS
+#> [Applications] flippersurf :: eight360.img, Floppy Flipper with EIGHT WAYS, its fourth table: it loads and plays; its cast, words and sounds are to come, so in no release (Pillow and numpy)
+.PHONY: flippersurf
+flippersurf: $(BUILD)/eight360.img
+FF_SURFSRC := tools/ffsurf.py tools/fffins.py tools/ffesc.py tools/ffk640.py apps/flipper/ffocp.inc $(wildcard docs/plans/floppy-flipper/surf/model/o*.py docs/plans/floppy-flipper/surf/model/eightways.table.* docs/plans/floppy-flipper/surf/cards/out/*-plate.png docs/plans/floppy-flipper/surf/cards/out/ew-props.json docs/plans/floppy-flipper/surf/cards/out/props/fin_*.png docs/plans/floppy-flipper/esc/ball/out/*.json) docs/plans/floppy-flipper/surf/out/eightways.json docs/plans/floppy-flipper/surf/music/songs.json docs/plans/floppy-flipper/surf/music/bank.bmb
+$(BUILD)/EIGHTWAY.FFT: $(FF_FFT) $(FF_SURFSRC) $(BUILD)/ffoc.bin
+	python3 tools/ffsurf.py --build $(BUILD) -o $@ --report
+$(BUILD)/eight360.img: $(BUILD)/flipper.o88 $(BUILD)/EIGHTWAY.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/EIGHTWAY.FFT $(BUILD)/flipper.o88
 # THE EIGHT-FLIPPER TEST TABLE (FLIPPER-SPEC 119.6; tests/flipper/ff8.py): on no disk that ships, and built by its rows alone
 FF_8SRC := tests/flipper/ff8table.py tests/flipper/ff8sim.py tools/fffins.py $(wildcard docs/plans/floppy-flipper/surf/model/o*.py docs/plans/floppy-flipper/surf/model/eightways.table.*) docs/plans/floppy-flipper/surf/out/eightways.json
 $(BUILD)/ff8fins.bin: tests/flipper/ff8fins.asm tests/flipper/ff8fins.inc $(FF_INC) $(BUILD)/ffexpt.inc
@@ -23816,7 +23826,7 @@ $(BUILD)/escape-t720.img: $(BUILD)/flipper.o88 $(BUILD)/ESCAPE.FFT tools/os88dis
 # the TEST engine's disks, in its private tree (FFTEST=1), for the suite's
 # rows to declare in wants=: the inner make is what knows whether it is
 # current, so this rule always asks it
-$(BUILD)/fftest/event360.img $(BUILD)/fftest/640k-360.img $(BUILD)/fftest/escape-t720.img $(BUILD)/fftest/eight-t720.img: FFTEST-ASK
+$(BUILD)/fftest/event360.img $(BUILD)/fftest/640k-360.img $(BUILD)/fftest/escape-t720.img $(BUILD)/fftest/eight-t720.img $(BUILD)/fftest/eight360.img: FFTEST-ASK
 	$(MAKE) BUILD=$(BUILD)/fftest FFTEST=1 $@
 .PHONY: FFTEST-ASK
 FFTEST-ASK:
