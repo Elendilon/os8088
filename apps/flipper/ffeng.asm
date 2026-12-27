@@ -722,7 +722,7 @@ ffe_poses:
     jmp ..@ffe_r_props
 
 .turns:
-    mov bp, 0FFFFh              ; BP = the far one that has waited longest (none yet)
+    mov bp, 0FFFFh              ; BP = the far one whose turn it is, the nearest (none yet)
     mov [ffe_nc], bx
     mov byte [ffe_farn], bl
     mov [ffe_mvd], bl
@@ -743,11 +743,17 @@ ffe_poses:
     mov word [ffe_pk + bx], 0FFFFh
     jmp .n
 .enter:
-    mov word [ffe_nr + bx], 0
     mov [ffe_lfp + bx], ax
     call .pose
     jc .in_
     mov [ffe_wpo + bx], ax
+    mov cx, bx                  ; (not before its table has the pictures ready: [ffe_hold], a bit each)
+    shr cx, 1
+    mov al, 1
+    shl al, cl
+    test [ffe_hold], al
+    jnz .in_
+    mov word [ffe_nr + bx], 0
     jmp .now
 .in_:
     jmp .n
@@ -838,12 +844,17 @@ ffe_poses:
 .aged:
     inc ax
     mov [ffe_nr + bx + 1], al
+    sub cx, [ffe_bcy]           ; THE NEAREST TO THE BALL FIRST, whichever Shift's: where one can only be
+    jns .dist                   ; late it is the farthest
+    mov cx, [ffe_bcy]
+    sub cx, dx
+.dist:
     or bp, bp
     js .mine
-    mov al, [ffe_nr + bx + 1]
-    cmp al, [ds:bp + ffe_nr + 1]
-    jbe .n
+    cmp cx, [ffe_fd]
+    jge .n
 .mine:
+    mov [ffe_fd], cx
     mov bp, bx
 .n:
     inc bx
@@ -4496,6 +4507,7 @@ ffe_dtk:    dw 0                ; ...and what it took from there, this image
 ffe_st:     dw 0                ; ...and the one before the step at hand
 ffe_slim:   dw 0                ; when an image has to be ready
 ffe_quiet:  db 0                ; images a table keeps clear of what can wait, its own count
+ffe_hold:   db 0                ; a table's: flippers that are not to be told as they come into the view yet
 ffe_ahq:    db 0                ; 1, a table's: it writes its cast itself, and ffe_ahead only what is sure
 ffe_hot:    db 0                ; images since a flipper was struck: FFE_HOTN down
 ffe_owe:    db 0                ; steps the next image has besides its own
@@ -4653,6 +4665,7 @@ ffe_farn:   db 0                ; far ones that waited in this image
 ffe_nrun:   db 0
 ffe_mvd:    db 0                ; 1: the last walk had one that had moved
 ffe_plain:  db 0                ; 1: the plain rule (ffe_homes)
+ffe_fd:     dw 0                ; lines from the ball to the one whose turn it is
 ffe_vend:   dw 0                ; the view's end, for ffe_poses
             align 2, db 0
 ; what the host reads back (tests/flipper/ffe1.py)

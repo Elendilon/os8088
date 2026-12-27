@@ -16,7 +16,7 @@ F8_PLACES   equ 24              ; where a ball is put, in turn...
 F8P_SIZE    equ 14              ; ...x, y (dwords), vx, vy, and the flippers that are there
     FFO FIN, 8 * 40
     FFO FINB, 4 * 10
-    FFO TURN, 12
+    FFO TURN, FFTN_SIZE
     FFO WET, 4                  ; the line the pull turns at
     FFO PAD, FFO_N & 1
 FFO_SIZE    equ FFO_N           ; (and behind it, read where it is: the places)

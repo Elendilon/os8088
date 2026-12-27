@@ -287,7 +287,7 @@ def run(card, images, broken=None, story=None):
             print("==== %s\n  load: %.1f s from Enter to the first frame: %.1f in reads, %.1f unpacking, %d reads" % ((card,) + g.start()))
         m = g.m
         if broken == "turn":                       # (turn_image counts its runs and writes none: `call far` out of it)
-            a = g.eat("turn_image")
+            a = g.eat("turn_put")
             m.write(a + m.read(a, 160).index(b"\xFF\x1E"), b"\x90" * 4)
         if broken == "shape":                      # (each clean copy's bands from an address on; a small card's poses from a byte on)
             for i in range(ffsurf.NFL):
