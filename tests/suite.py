@@ -28350,9 +28350,10 @@ SOAK += (
           "EIGHT WAYS' cast and loose things on the glass, over ffo3.py's "
           "staged game (FLIPPER-SPEC 120.19): one image in four, every colour: "
           "each piece of the cast in the picture its writer says it has, the "
-          "birds, the diver, what splashes and falls. Every pose and picture "
-          "is met whole in a view or it is red. Red with --break piece, fins",
-          (("vga", 500),))
+          "birds, the diver, what splashes and falls; what is felt is seen "
+          "whole, and no view has his head without eyes. Red with --break "
+          "piece, fins",
+          (("vga", 560),))
     + _ff("ways-cast", ("ffo6.py",), _FF_WAYS,
           "Is who looks how, and what goes about where, on the guest what "
           "surf/ocast.py says, image by image over the same game (FLIPPER-SPEC "

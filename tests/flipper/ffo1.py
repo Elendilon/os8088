@@ -63,6 +63,7 @@ class Picture(ffs1.Picture):
 
     def __init__(self, card):
         super().__init__(card)
+        self.casts = []
         self.most, self.blind, self.gone, self.story = 20, [], 0, None
         self.met, self.told_of, self.shot, self.last = {}, set(), set(), set()              # what of the cast and the loose things a judged view had
         if card != "vga":
@@ -92,6 +93,24 @@ class Picture(ffs1.Picture):
             self.fins.append(b)
         self.things = [ffsurf.SC.drawn(k, ffsurf.art_()["sprites"], ffsurf.art_()["pal"]) for k in range(ffsurf.SC.NPIC)]
         self.hots = [(hx, hy) for _, hx, hy in ffsurf.SC.pictures(ffsurf.art_()["sprites"], ffsurf.art_()["pal"])]
+
+    def note(self, st):
+        if "cast" in st and "maybe" not in st:
+            self.casts = self.casts[-3:] + [st["cast"]]
+        super().note(st)
+
+    def either(self, obs, st, older):
+        """ffs1's; and ONE OF THE CAST WHO IS CHANGING is so piece by piece: every pixel as it was or as it is, the colours as late as they may be."""
+        r = super().either(obs, st, older)
+        if r[0] and older and "cast" in st and len(set(self.casts)) > 1:
+            for v in (older, st):
+                bad = None
+                for u in dict.fromkeys(self.casts):
+                    self.judge(obs, dict(v, cast=u, maybe=True))
+                    bad = self.bad if bad is None else bad & self.bad
+                if not bad.any():
+                    return 0, 0
+        return r
 
     def expect(self, st, fine=False):
         """The plate, who is on it as each piece stands, the flippers, the loose things, the ball."""

@@ -50,6 +50,7 @@ ffv_linit:
     mov byte [ffv_lon], 0
 %ifndef FFLO_VGA
     mov word [ffv_ll2], 0FFFFh
+    mov word [ffv_lnum], 0
 %endif
     mov bx, [ffv_fj + FFJ_FLS]
     or bx, bx
@@ -62,6 +63,12 @@ ffv_linit:
     mov ax, [bx + FFLO_FIRST]
     mov [ffv_lfst], ax
     mov [ffv_llast], ax
+%ifndef FFLO_VGA
+    mov al, [bx + FFLO_NSLOT]
+    xor ah, ah
+    shl ax, 1
+    mov [ffv_lnum], ax
+%endif
     push es
     push ds
     pop es
@@ -1434,6 +1441,7 @@ ffv_lon:    db 0                ; slots with a thing on the table
 ffv_lsh:    db 0
 %ifndef FFLO_VGA
 ffv_lsk:    dw 0
+ffv_lnum:   dw 0                ; the loose things' sprites, two a slot
 ffv_ll2:    dw 0FFFFh           ; ffv_llist's
             times 3 * FFLO_MAX dw 0
 ffv_fx0:    dw 0                ; ffv_fresh: when [ffv_flo], only what is behind
