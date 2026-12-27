@@ -6,7 +6,7 @@
 
 docs/plans/floppy-flipper/surf/ocast.py is the rule, over surf/model/osim.py. The same keys and stages go through both, and the rule is told the guest's own view, which decides
 when his head comes up. An image the guest calls long asks nothing of the cast, and the rule is then not asked either. At every image, exactly: each box's pose; each loose thing's
-picture and place; the lines the waves lift the view by; the mood and what is left of it; the lamps. What of it is on the GLASS is ffo7.py's. FF_NOBUILD=1: build/fftest is there already.
+picture and place; the lines the waves lift the view by; the mood and what is left of it; the lamps. What of it is on the GLASS is ffo1.py --story's. FF_NOBUILD=1: build/fftest is there already.
 """
 import argparse
 import struct

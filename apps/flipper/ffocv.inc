@@ -3,7 +3,7 @@
 ; 120.17, 120.18): what ffocc.inc says, asked of the module. The boxes are the cast's writer's
 ; (ffcastq.inc; tools/ffsurfcast.py parts() has them in this order), written in what an image
 ; has left; ONE loose thing is made again in an image, and none in one that has a flipper at
-; work, is long, or has spent its time. tests/flipper/ffo7.py holds the glass to it.
+; work, is long, or has spent its time. tests/flipper/ffo1.py --story holds the glass to it.
 ; =============================================================================
 CAST_N      equ 8               ; face, pelican, boy, clam, moray, wreck, gondola, what a gull let go
 %macro CAST_SOFT 0              ; NO PIECE IS WRITTEN UNDER WHAT LIES ON IT: with care it is 60k clocks,
@@ -22,15 +22,18 @@ FFOVP_PEEK  equ 52
 FFOV_PEEK   equ FFOG_N          ; ...and his head under the board, the last slot
 FFOV_N      equ FFOG_N + 1
 FFOV_QUIET  equ 12              ; images from a stroke that have nothing of these in them
-FFOV_LOOK   equ 16500           ; ...who looks how is asked, and what the colours do, with these
-FFOV_DISP   equ 9000            ; ...and what a clip, or a page being drawn, may take of an image
-FFOV_AFTER  equ 12800           ; PIT counts of an image kept for what comes after the writer in it
-FFOV_WHOLE  equ 19500           ; PIT counts to the sync that a thing's making wants, with what comes
-FFOV_CELL   equ 14500           ; after it in the image: all of it; the first half; the other
+; PIT counts to the sync that a piece of work wants, with what comes after it in the image (10,000 to
+; 12,000: the ball composed, the sound, a display's few dots, the frame's end):
+FFOV_AFTER  equ 12800           ; ...the writer, for one ask
+FFOV_LOOK   equ 16500           ; ...who looks how, and what the colours do
+FFOV_WHOLE  equ 19500           ; ...a thing's making: all of it; the first half; the other
+FFOV_CELL   equ 14500
 FFOV_REST   equ 17500
+FFOV_DISP   equ 9000            ; ...and as many more while a clip shows or a page is being drawn
 
 ; ffov_init - every box and thing as the plate has them. Clobbers AX, CX, DI, ES
 ffov_init:
+    mov byte [ffe_ahq], 1
     call cast_init
     mov di, ffov_pic
     mov cx, FFOV_N

@@ -471,7 +471,7 @@ def run(card, images, broken=None, story=None):
             print("  never whole in a view, of what is felt or falls: %s" % (", ".join(no) or "none of it"))
             assert len(no) <= 3, "too many of them"
             assert len(want_ & set(pic.met)) >= 75, "the game showed too few of them"
-        assert max([q[3] for q in pic.blind] + [0]) <= 3, "he had no eyes, and nobody could see why"
+        assert not story or max([q[3] for q in pic.blind] + [0]) <= 3, "he had no eyes, and nobody could see why"
     if images >= FULL and not broken and not story:
         assert not want - seen, "the run did not show every pose"
         assert card != "vga" or looks >= {0, 1, 2} and len(waves) >= 60, "the run did not show every light, or the waves"

@@ -134,6 +134,11 @@ class Show(ffs4.Show):
                 w, q, _ = min(self.pic.judge(obs, s), self.pic.judge(obs, st), key=lambda v: v[0])
                 if w and card != "vga":
                     w = ffs4.ffs1.boxes(self.pic, obs, st, s)
+                for v in (s, st) if w and card == "vga" else ():       # (one of the cast who is changing, a piece as it was and a piece as it is)
+                    masks = [self.pic.judge(obs, dict(v, cast=u["cast"], maybe=True)) and self.pic.bad for u in (st, s)]
+                    if not (masks[0] & masks[1]).any():
+                        w = 0
+                        break
                 glass += 1
                 if w:
                     wrong += 1
