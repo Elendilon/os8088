@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Floppy Flipper: A SHIFT LET GO STAYS UP, however many steps are owed (FLIPPER-SPEC 118.18).
 
-    python3 tests/flipper/ffowed.py [eh|k640|esc ...] [--card vga|cga|herc]
+    python3 tests/flipper/ffowed.py vga|cga|herc [eh|k640|esc ...]
 
 A step an image had no time for is taken in a later one, with the keys it was owed with. The engine that ships, a Shift
 held, eight steps owed as a strike that lasts leaves them, and the Shift let go: every step's keys are read as the
@@ -81,8 +81,8 @@ def run(table, card):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
+    ap.add_argument("card", choices=("vga", "cga", "herc"))
     ap.add_argument("tables", nargs="*", default=["eh"])
-    ap.add_argument("--card", default="vga", choices=("vga", "cga", "herc"))
     a = ap.parse_args()
     good = [run(t, a.card) for t in a.tables]
     print("ok" if all(good) else "FAILED")

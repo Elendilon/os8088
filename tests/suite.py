@@ -28774,7 +28774,7 @@ SOAK += (
           "again (FLIPPER-SPEC 118.18). Red on the engine before, which took "
           "three owed steps and then its own with more still owed: 111 0000, "
           "111 0000, 11 0000, and the flippers fluttered after a tap",
-          (("vga", 30),))
+          (("vga", 30), ("cga", 20), ("herc", 20)))
     + _ff("shift-tap", ("fftap.py", "--table", "eh"), _FF_SHIPPED,
           "A Shift tapped for 5 to 25 ms at 40 places of a frame, the ball on "
           "its flipper, both Shifts and both sets of keys: every one a flip, "
