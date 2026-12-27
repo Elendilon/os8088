@@ -2407,6 +2407,12 @@ fn advance(machine: &mut Machine, exec: &mut ExecutionControl, req: &Value,
     // runs that differ only in what they LOG end their advances at different
     // places, and an input sent there lands differently.
     let exact = req.get("exact").and_then(Value::as_bool).unwrap_or(false);
+    // `sample`: every so many cycles, WHERE THE CPU IS - [cycles, linear address]
+    // in `samples` - for a profile of a stretch with one round trip.
+    let sample = req.get("sample").and_then(Value::as_u64).unwrap_or(0);
+    let batch = if sample > 0 { (batch as u64).min(sample) as u32 } else { batch };
+    let mut samples: Vec<Value> = Vec::new();
+    let mut next = machine.cpu_cycles() + sample;
     let c0 = machine.cpu_cycles();
     let f0 = card_frames(machine, idx).unwrap_or(0);
     let started = Instant::now();
@@ -2437,6 +2443,12 @@ fn advance(machine: &mut Machine, exec: &mut ExecutionControl, req: &Value,
         };
         machine.run(n, exec);
         log_pass(machine, exec);
+        if sample > 0 && machine.cpu_cycles() >= next && samples.len() < 100_000 {
+            let cs = machine.cpu().get_register16(Register16::CS) as u32;
+            let ip = machine.cpu_mut().get_ip() as u32;
+            samples.push(json!([machine.cpu_cycles(), ((cs << 4) + ip) & 0xFFFFF]));
+            next = machine.cpu_cycles() + sample;
+        }
         // DRAIN THE CAPTURES HERE TOO, as run_loop does after a free-running
         // batch. Without it a capture lost every sample of an `advance`: the
         // Sound Blaster's bounded channel dropped them and an OPL's came back
@@ -2474,6 +2486,9 @@ fn advance(machine: &mut Machine, exec: &mut ExecutionControl, req: &Value,
     v["advanced_cycles"] = json!(machine.cpu_cycles() - c0);
     v["advanced_frames"] = json!(card_frames(machine, idx).unwrap_or(f0).saturating_sub(f0));
     v["card"] = json!(idx);
+    if sample > 0 {
+        v["samples"] = json!(samples);
+    }
     v
 }
 

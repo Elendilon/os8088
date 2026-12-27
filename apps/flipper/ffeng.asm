@@ -649,9 +649,19 @@ ffe_palt:
 ; FFV_POSE when that is not the pose shown. Asked for EVERY image, before
 ; the rows and the ball's box: a flipper that has moved is drawn in the image
 ; its steps were taken for, never a frame late, because the ball is where a
-; flipper at that place put it. Clobbers everything but DS (ES = DS on the way out
-; of its own part)
+; flipper at that place put it.
+; THAT IS SO OF ONE THE BALL IS AT. A Shift works every flipper of its side, and a view has
+; two of them or four: a change of pose is 10k clocks on the glass and 18k on a card that holds
+; the bus, all of it in the image the strike's steps are in, and a flip of EIGHT WAYS was
+; late in every image of the swing (FLIPPER-SPEC 123.5). So of those in the view that the
+; ball is not at (FFE_FARL lines from its box), ONE an image is told, and only in an image with
+; no nearer one: it goes straight to where it is by then, an image or two behind. The
+; next image's turn is the next one's ([ffe_far]). One that waits keeps the place it was
+; told at in [ffe_pfp], so the walk comes back to it. Out of the view all are told: the
+; module draws none of that. Clobbers everything but DS (ES = DS on the way out of its
+; own part)
 ; -----------------------------------------------------------------------------
+FFE_FARL    equ 24
 ffe_poses:
     push ds                     ; NO FLIPPER HAS MOVED (most images): one compare of
     pop es                      ; their places, and the walk (FLIPPER-SPEC 118.6)
@@ -662,25 +672,83 @@ ffe_poses:
     repe cmpsw
     je ..@ffe_r_props
     xor bx, bx
+    mov bp, 0FFFFh              ; BP = the far one whose turn it is (none)
 .f:
     mov ax, [ffs_fp + bx]
     cmp ax, [ffe_pfp + bx]
     je .n
-    mov [ffe_pfp + bx], ax
-    mul word [ffe_np1]
-    mov cx, [ffq + FFQ_SWING0 + bx]
-    jcxz .n
-    mov dx, cx
-    shr dx, 1
-    add ax, dx
-    xor dx, dx
-    div cx
+    call .pose
+    jc .n
+    cmp ax, [ffe_pose + bx]     ; (the same picture: nobody waits for it)
+    je .now
+    push ax
+    mov di, bx
+    shr di, 1
+    call ffe_inview             ; CX, DX = its box's lines
+    mov bx, di
+    pop ax
+    jnc .now2
+    shl bx, 1
+    sub cx, FFE_FARL
+    add dx, FFE_FARL
+    cmp [ffe_bcy], cx           ; (signed: a box at the table's top)
+    jl .wait
+    cmp [ffe_bcy], dx
+    jle .near
+.wait:
+    or bp, bp                   ; THE FIRST THAT WAITS, or the first past the last one told
+    js .mine
+    cmp bp, [ffe_far]
+    ja .n
+    cmp bx, [ffe_far]
+    jbe .n
+.mine:
+    mov bp, bx
+    jmp short .n
+.near:
+    mov dh, 1                   ; (an image with a nearer one: the far ones wait)
+    mov [ffe_nearp], dh
+    jmp short .now
+.now2:
+    shl bx, 1
+.now:
+    mov cx, [ffs_fp + bx]
+    mov [ffe_pfp + bx], cx
+    push bp
     call ffe_setpose
+    pop bp
 .n:
     inc bx
     inc bx
     cmp bx, [ffe_nfl2]
     jb .f
+    xor al, al
+    xchg al, [ffe_nearp]
+    or al, al
+    jnz ..@ffe_r_props
+    mov bx, bp
+    or bx, bx
+    js ..@ffe_r_props
+    mov [ffe_far], bx
+    mov ax, [ffs_fp + bx]
+    mov [ffe_pfp + bx], ax
+    call .pose
+    jc ..@ffe_r_props
+    call ffe_setpose
+    jmp short ..@ffe_r_props
+.pose:                          ; AX = flipper BX / 2's place -> its pose; CF = 1: it has none
+    mov cx, [ffq + FFQ_SWING0 + bx]
+    stc
+    jcxz .pr
+    mul word [ffe_np1]
+    mov dx, cx
+    shr dx, 1
+    add ax, dx
+    xor dx, dx
+    div cx
+    clc
+.pr:
+    ret
     ; THE PROPS (FLIPPER-SPEC 16, 19): the table's walk
 ..@ffe_r_props:
     jmp [ffth + FFTH_PROPS]
@@ -4058,6 +4126,9 @@ ffe_drv:    dw 0                ; FFJ_DRV, here
 ffe_pdrops: dw 0                ; the drop bank as the props last showed it
     align 2, db 0
 ffe_np1:    dw 0                ; poses a flipper, less one
+ffe_far:    dw 0                ; the last far flipper that was told its pose, 2 x its number,
+ffe_nearp:  db 0                ; and 1: one the ball is at was, in this image (ffe_poses)
+            align 2, db 0
 ; what the host reads back (tests/flipper/ffe1.py)
 ffe_frames: dw 0                ; frames presented
 ffe_miss:   dw 0                ; ...that took a third refresh

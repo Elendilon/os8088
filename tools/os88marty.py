@@ -1184,7 +1184,7 @@ class Marty:
 
     # --- reproducibility: guest-time positioning (docs/plans/completed/SNAPSHOT-PLAN.md) -----
 
-    def advance(self, frames=None, cycles=None, card=None, exact=False):
+    def advance(self, frames=None, cycles=None, card=None, exact=False, sample=0):
         """Run a bounded amount of GUEST time and stop.
 
         USE THIS INSTEAD OF time.sleep FOR ANYTHING THAT MUST REPEAT. The
@@ -1203,6 +1203,8 @@ class Marty:
         what they log then stop at the same places (tests/flipper/ffplay.py).
         """
         kw = {"cmd": "advance", "card": card}
+        if sample:                      # (["samples"]: [cycles, linear address] every so many)
+            kw["sample"] = sample
         if exact:
             kw["exact"] = True
         if frames is not None:

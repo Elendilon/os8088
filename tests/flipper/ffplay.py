@@ -6,11 +6,13 @@
     --card    one or more, with commas; vga,cga,herc
     --machine another machine with that card in it, by MartyPC's name (a VGA that charges its wait states)
     --every   the ball at every refresh (the game's own choice at 4.77 MHz is half)
+    --waits C the VGA whose wait states are charged: oti037c (6 clocks a byte, the slow end), pvga1a (2, measured on a real one) ...
     --no-waits a VGA that holds the bus for nothing, as every VGA figure of MartyPC's was before (a floor)
     --speaker the machine without a Sound Blaster: the music is the PC speaker's
     --secs    stop a game that is not over by then (guest seconds)
     --more    the ten worst moments, for one table on one card (always there when one run is asked for)
     --break N the engine made N clocks longer an image a flipper strikes in (--break-all: every image), to see this say so
+    --where   where the CPU was, every 997 clocks: a usual frame's routines beside those of one late in a flip
     --proof   the same game with nothing logged: is the guest's memory the same?
     --bars    exit 1 when a table is under a bar
 
@@ -60,8 +62,8 @@ TABLES = {"eh": ("event360.img", "ffeh", "sim/eh.table.json", "Event Horizon"),
 CARDS = ("vga", "cga", "herc")
 RATE = {"vga": 140, "cga": 120, "herc": 100}
 # The machines have a Sound Blaster unless --speaker: music on an AdLib costs a frame more than the speaker's, and a game is
-# played with it. The VGA is an OTI-037C that holds the bus 6 clocks for every byte of its memory (the owner's card; the figure is
-# 86Box's), and --no-waits is upstream's, which holds it for none. (esc's floppy is a 720KB one)
+# played with it. The VGA is an OTI-037C that holds the bus 6 clocks for every byte of its memory (86Box's figure for that
+# chip, measured on no card: the slow end; a PVGA1A is 2, measured on a real 5150: --waits pvga1a), and --no-waits is upstream's, which holds it for none. (esc's floppy is a 720KB one)
 MACHINES = {(True, False): {"vga": "os8088_xt_vga_sb_oti037c", "cga": "os8088_5150_sb_gla", "herc": "os8088_5150_herc_sb_gla"},
             (True, True): {"vga": "os8088_xt_vga_sb_720b_oti037c", "cga": "os8088_5150_cga_sb_720b_gla", "herc": "os8088_5150_herc_sb_720_gla"},
             (False, False): {"vga": "os8088_xt_vga_oti037c", "cga": "os8088_5150_cga_gla", "herc": "os8088_5150_herc_gla"},
@@ -75,9 +77,9 @@ BARS = [("flips", "late in a flip", "%d of 100 flips have a late frame", 20, "on
         ("second", "worst second", "%.2f", 0.90, "a tenth slow is seen by whoever knows the game"),
         ("key", "key, worst", "%d ms", 90, "a touch and its answer are one thing up to about here")]
 
-SEG = {"keys": "keys", "step": "steps", "cam": "camera", "pose": "poses, props", "rows": "rows", "disp": "display", "comp": "compose",
-       "mid": "(wait)", "mrise": "palette, wheel", "dlate": "display, late", "dlate1": "rows ahead", "wait": "(wait)", "flip": "write, colours",
-       "ballw": "write, colours", "end": "frame's end", "out": "sound", "frame": "keys"}
+SEG = {"keys": "keys", "step": "steps", "cam": "camera", "pose": "poses", "r_props": "props", "rows": "rows", "disp": "display", "comp": "compose",
+       "mid": "(wait)", "mrise": "palette, wheel", "dlate": "display, late", "dlate1": "rows ahead", "wait": "(wait)", "flip": "colours",
+       "ballw": "ball, poses", "end": "frame's end", "out": "sound", "frame": "keys"}
 
 
 def flippers(table):
@@ -234,8 +236,9 @@ class Rig:
         self.marks = {g.at("..@ff_t_frame"): "frame"}
         for k in ("keys", "step", "cam", "pose", "rows", "disp", "comp", "mid", "mrise", "dlate", "dlate1", "wait", "flip", "ballw", "end", "out", "phys0"):
             self.marks[g.eat("..@ffe_t_" + k)] = k
+        self.marks[g.eat("..@ffe_r_props")] = "r_props"
         self.hits, self.down, self.presses = [], set(), []
-        self.lit0 = None
+        self.sample, self.samples = 0, []
 
     def spoil(self, clocks, always):
         """BROKEN ON PURPOSE: the image's `call ffe_poses` goes by way of a loop that does nothing."""
@@ -325,7 +328,9 @@ def game(rig, seed, secs, log=True):
         if s["state"] == A["FFST_OVER"]:
             end = "over"
             break
-        c = m.advance(cycles=TICK, exact=True)["cycles"]
+        st = m.advance(cycles=TICK, exact=True, sample=rig.sample)
+        c = st["cycles"]
+        rig.samples += st.get("samples", ())
         rig.hold(bot.keys((c - last) / HZ, rig.look()))
         last, n = c, n + 1
         if n % 60 == 0:
@@ -337,12 +342,13 @@ def game(rig, seed, secs, log=True):
 
 def play(job):
     """One game on one machine. -> the record analyse() reads, kept in build/flipper/ffplay/"""
-    table, card, machine, every, seed, secs, spoil, spoil_all = job
+    table, card, machine, every, seed, secs, spoil, spoil_all, where = job
     rig = Rig(table, card, machine, every, spoil, spoil_all)
+    rig.sample = SAMPLE if where else 0
     try:
         r = game(rig, seed, secs)
         r.update(table=table, card=card, machine=machine, every=every, seed=seed, spoil=spoil, ref=rig.ref, nfl=len(rig.fl), sides=[f["key"] for f in rig.fl],
-                 presses=rig.presses, images=images(rig))
+                 presses=rig.presses, images=images(rig), samples=named(rig))
     finally:
         rig.close()
     OUT.mkdir(parents=True, exist_ok=True)
@@ -350,6 +356,53 @@ def play(job):
     with gzip.open(f, "wt") as z:
         json.dump(r, z)
     return r
+
+
+SAMPLE = 997
+
+
+def named(rig):
+    """The samples of where the CPU was: [clock, routine]"""
+    import bisect
+    g, spans = rig.g, []
+    for base, t, who in ((g.ebase, g.e, ""), (g.vbase, g.v, "module "), (g.base, g.s, "spine ")):
+        at = sorted((v, k) for k, v in t.items() if not k.startswith("..@") and k[:1].islower())
+        spans.append((base, [v for v, _ in at], [who + k for _, k in at]))
+    spans.sort()
+    out = []
+    for c, a in rig.samples:
+        i = max((n for n, q in enumerate(spans) if q[0] <= a < q[0] + 0x10000), default=None)
+        if i is None or a - spans[i][0] > spans[i][1][-1] + 4000:
+            out.append([c, "kernel, driver, ROM"])
+            continue
+        base, at, names = spans[i]
+        out.append([c, names[max(0, bisect.bisect_right(at, a - base) - 1)]])
+    return out
+
+
+def profile(r, most=34, local=False):
+    """Where the clocks go, a routine a line: a usual frame of play, and one that is late in a flip."""
+    a = analyse(r)["fr"]
+    i, tot = 0, [{}, {}]
+    n = [0, 0]
+    sm = r["samples"]
+    for f in a:
+        k = 1 if f["late"] and f["flip"] and not f["ffs_state"] else 0 if not f["late"] and not f["flip"] and not f["ffs_state"] else None
+        lo = f["c"] - f["per"] * r["ref"]
+        while i < len(sm) and sm[i][0] < lo:
+            i += 1
+        j = i
+        while j < len(sm) and sm[j][0] < f["c"]:
+            if k is not None:
+                q = sm[j][1] if local else sm[j][1].split(".")[0]
+                tot[k][q] = tot[k].get(q, 0) + SAMPLE
+            j += 1
+        if k is not None:
+            n[k] += 1
+    print("\n  WHERE THE CLOCKS GO, thousands a frame: %d usual ones, %d late in a flip, and the difference" % tuple(n))
+    v = sorted(((tot[1].get(q, 0) / max(1, n[1]) - tot[0].get(q, 0) / max(1, n[0]), q) for q in set(tot[0]) | set(tot[1])), key=lambda z: -tot[1].get(z[1], 0))
+    for d, q in v[:most]:
+        print("    %-34s %6.1f %6.1f  %+6.1f" % (q, tot[0].get(q, 0) / max(1, n[0]) / 1000, tot[1].get(q, 0) / max(1, n[1]) / 1000, d / 1000))
 
 
 def covered(rig):
@@ -426,7 +479,7 @@ def analyse(r):
         b["took"] = (b["ffs_t"] - a["ffs_t"]) & 0xFFFF
         b["scroll"] = b["ffe_cam"] - a["ffe_cam"]
     fr = fr[1:]
-    out = dict(frames=len(fr), secs=(fr[-1]["c"] - fr[0]["c"]) / HZ, one=sum(not f.get("halves") for f in fr) if r["every"] else 0)
+    out = dict(fr=fr, frames=len(fr), secs=(fr[-1]["c"] - fr[0]["c"]) / HZ, one=sum(not f.get("halves") for f in fr) if r["every"] else 0)
     # THE MOMENTS THAT MATTER: a third of a second from a Shift going down with a ball in play, or from a strike's first image
     look, begun = HZ // 3, []
     downs = [c for c, k in r["presses"] if k.startswith("Shift")]
@@ -663,6 +716,7 @@ def main():
     ap.add_argument("--every", action="store_true")
     ap.add_argument("--speaker", action="store_true")
     ap.add_argument("--no-waits", action="store_true")
+    ap.add_argument("--waits", default="oti037c", choices=("pvga1a", "oti037c", "et4000", "ibmvga"))
     ap.add_argument("--seeds", default="1")
     ap.add_argument("--secs", type=int, default=240)
     ap.add_argument("--jobs", type=int, default=2)
@@ -671,6 +725,8 @@ def main():
     ap.add_argument("--break", dest="spoil", type=int, default=0, metavar="CLOCKS")
     ap.add_argument("--break-all", action="store_true")
     ap.add_argument("--proof", action="store_true")
+    ap.add_argument("--where", action="store_true")
+    ap.add_argument("--local", action="store_true", help="--where by every label")
     ap.add_argument("--read", action="store_true", help="the records there are, and no machine")
     a = ap.parse_args()
     if any(t not in TABLES for t in a.tables):
@@ -680,8 +736,8 @@ def main():
     for c in a.card.split(","):
         for t in a.tables or TABLES:
             m = a.machine or MACHINES[not a.speaker, t == "esc"][c]
-            m = m.replace("_oti037c", "") if a.no_waits else m
-            jobs += [(t, c, m, a.every, s, a.secs, a.spoil, a.break_all) for s in seeds]
+            m = m.replace("_oti037c", "" if a.no_waits else "_" + a.waits)
+            jobs += [(t, c, m, a.every, s, a.secs, a.spoil, a.break_all, a.where) for s in seeds]
     if a.proof:
         return 0 if all([proof(j) for j in jobs]) else 1
     if a.read:
@@ -700,6 +756,8 @@ def main():
         for v in got.values():
             for r, q in v:
                 more(r, q)
+                if r.get("samples"):
+                    profile(r, 60 if a.local else 34, a.local)
     return 1 if a.bars and any(verdict(q) for _, _, q in rows) else 0
 
 
