@@ -5,7 +5,8 @@
     python3 docs/plans/floppy-flipper/surf/oshow.py --quick       # one of them
 
 It is the web page's (play/play.src.html: displays, events, follow, dress; and play/otable.js's `say`), in whole steps of the model (model/osim.py) and at any of its rates, on
-../esc/eshow.py's terms: a Show is told every step after it is done (`step`), then every image (`image`, then `heard`). The words are clips/owords.json's, the clips clips/'s, the sounds
+../esc/eshow.py's terms: a Show is told every step after it is done (`step`), then every image (`image`, then `heard`). The engine's port is apps/flipper/ffocw.inc and ffocs.inc, held to this by
+tests/flipper/ffo3.py. The words are clips/owords.json's, the clips clips/'s, the sounds
 music/sfx.map's.
 
 TWO DISPLAYS, ONE CANVAS. The page's two say different things: the blimp's what to do next, the television's its own face. The engine has one canvas for both (FLIPPER-SPEC 55), and that is

@@ -2,7 +2,7 @@
 """Floppy Flipper: THE BONUS COUNTED OUT, THE THREE BEST SCORES AND THEIR LETTERS
 (FLIPPER-SPEC 95), on the engine that ships.
 
-    python3 tests/flipper/ffhs.py [vga|cga|herc ...] [--k640|--esc]
+    python3 tests/flipper/ffhs.py [vga|cga|herc ...] [--k640|--esc|--ways]
 
 A game is launched from a disk whose FLIPPER.CFG is the 680 bytes it was before (one
 best score, no name), and played by keys alone but for the ball's number, its bonus and
@@ -20,7 +20,7 @@ the score, which are written into the model:
   the window    the best score and whose it is; the file is 1,020 bytes with the three in
                 it, and another boot from that disk has them in the engine again
 
---k640: 640K instead, whose bonus is its own; --esc: ESCAPEMENT, which has none. --options: the balls a game, the nudges a
+--k640: 640K instead, whose bonus is its own; --esc: ESCAPEMENT, --ways: EIGHT WAYS, which have none. --options: the balls a game, the nudges a
 tilt takes, both sets of keys and the help pages' words for them (95.5). --window: the
 window after each of four games, from the disk that ships. Exit status 1 when anything is wrong.
 """
@@ -69,7 +69,7 @@ def boot(card, stem, img):
 
 class Run:
     def __init__(self, ui, card, stem):
-        ffe1.Game.TABLE = {"640K": "ffk640", "ESCAPE": "ffesc"}.get(stem, ffe1.Game.TABLE)
+        ffe1.Game.TABLE = {"640K": "ffk640", "ESCAPE": "ffesc", "EIGHTWAY": "ffoc"}.get(stem, ffe1.Game.TABLE)
         self.stem, self.card, self.bad = stem, card, 0
         self.g = ffe1.Game(ui, card)
         self.m = ui.m
@@ -158,14 +158,16 @@ class Run:
     def lose(self, **words):
         """The ball in play is lost, with those words set: stopped as its end has been told."""
         # (640K counts its own bonus, so its hold says it, and a saved ball's has none)
-        esc = self.stem == "ESCAPE"
-        if esc:                                      # (nothing of time to turn back, and the cup has given its one)
+        esc, saves = self.stem in ("ESCAPE", "EIGHTWAY"), {"ffs_save_t": 0}
+        if self.stem == "ESCAPE":                    # (nothing of time to turn back, and the cup has given its one)
             words = dict(words, ffs_back=0, ffs_saved=1)
+        if self.stem == "EIGHTWAY":                  # (no friend is fed, and there is no ball over)
+            saves = dict(ffs_safe_t=0, ffs_fed=0, ffs_extra=0)
         gone = lambda: self.b("ffn_on") or self.w("ffs_state") == A["FFST_OVER"] or \
             not esc and self.w("ffs_state") == A["FFST_DRAINED"] and self.w("ffs_bonus_hold")      # noqa: E731
         for _ in range(40):                          # (plunged, or let go of the bus, and never flipped)
             self.put(**words)
-            self.put(ffs_save_t=0)
+            self.put(**saves)
             if gone():
                 return True
             key = "Space" if self.stem == "EVENTHZN" else "ShiftLeft"
@@ -175,7 +177,7 @@ class Run:
                 if i == 12:
                     self.m.key(key, down=False, up=True)
                 self.frame()
-                self.put(ffs_save_t=0)
+                self.put(**saves)
                 if gone():
                     self.m.key(key, down=False, up=True)
                     return True
@@ -464,9 +466,10 @@ if __name__ == "__main__":
     ap.add_argument("cards", nargs="*")
     ap.add_argument("--k640", action="store_true")
     ap.add_argument("--esc", action="store_true")
+    ap.add_argument("--ways", action="store_true")
     ap.add_argument("--options", action="store_true", help="the balls, the tilt and the flippers' keys instead")
     ap.add_argument("--window", action="store_true", help="what the window says of the scores, game after game")
     a = ap.parse_args()
     ffe1.build()
-    ok = [(options if a.options else window if a.window else run)(c, "640K" if a.k640 else "ESCAPE" if a.esc else "EVENTHZN") for c in (a.cards or ["vga", "cga", "herc"])]
+    ok = [(options if a.options else window if a.window else run)(c, "640K" if a.k640 else "ESCAPE" if a.esc else "EIGHTWAY" if a.ways else "EVENTHZN") for c in (a.cards or ["vga", "cga", "herc"])]
     sys.exit(0 if all(ok) else 1)
