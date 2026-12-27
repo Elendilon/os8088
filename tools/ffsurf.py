@@ -254,7 +254,12 @@ def art_():
             q = next(e for e in d["events"] if e["id"] == "wave-" + size)["runs"]
             assert set(q) == {"sea", "current", "under"} and all(v["ms"] == 100 and len(v["frames"]) == here("FFON_WAVE") for v in q.values())
             waves[size] = {n: [b64(f) for f in v["frames"]] for n, v in q.items()}
-        _P["art"] = dict(idx=i, bare=bare, pal=pal, runs=runs, looks=looks, waves=waves, low=b64(d["low_art"])[:48], sprites=d["sprites"])
+        ev = lambda e, n: [b64(f) for f in next(q for q in d["events"] if q["id"] == e)["runs"][n]["frames"]]      # noqa: E731
+        N = here("FFON_FEEL")
+        feels = [f for e in MOODS for f in ev(e, "skin")[:14:14 // N]]       # (a tenth each: the stripes go by at the page's pace, every second picture)
+        splash = {n: [ev("splash", n)[k] for k in ks] for n, ks in (("current", (0, 2, 5)), ("under", (0, 1, 2)))}
+        assert here("FFON_SPLASH") == 3 and len(feels) == 3 * N
+        _P["art"] = dict(idx=i, bare=bare, pal=pal, runs=runs, looks=looks, waves=waves, feels=feels, splash=splash, low=b64(d["low_art"])[:48], sprites=d["sprites"])
     return _P["art"]
 
 
@@ -511,6 +516,7 @@ LAMPRUNS = ["finlamps", "air", "bulbs", "gulllamp"]                             
 CYCLERUNS = ["kelp", "anemone", "glow", "beam", "wind", "rays", "prop", "pennant"]      # by the module's clock: FFO_WAKE has a bit for each
 STATERUNS = ["skin", "skin2", "current", "sea", "under", "eye"]                 # ffocp.inc FFOS_*
 LOOKS = ["noon", "gold", "deep", "noon", "noon"]                                # ffocp.inc FFOK_*, and two that nobody asks for
+MOODS = ["blush", "white", "hunt"]                                             # ffocc.inc FFOFE_*, from 1
 SPARE = [(254, 2, 1), (255, 1, 2)]                                              # entries of an end no run has: black, so that a bank says all of its own
 six = E.six
 
@@ -537,6 +543,15 @@ def frames(name, look):
     fr = s[0] if s else art_()["runs"][base]["frames"]
     a, r = art_()["runs"][base]["start"], runs_by_name()[name]
     return [f[3 * (r["start"] - a):][:3 * r["n"]] for f in fr]
+
+
+def behind(name):
+    """What stands behind the last look's round in a group's pictures: the small wave's, the big one's, the splash; his moods."""
+    a, r = art_(), runs_by_name()
+    if name in ("skin", "skin2"):
+        o = r[name]["start"] - r["skin"]["start"]
+        return [f[3 * o:][:3 * r[name]["n"]] for f in a["feels"]]
+    return a["waves"]["small"].get(name, []) + a["waves"]["big"].get(name, []) + a["splash"].get(name, [])
 
 
 def look_art(look):
@@ -587,12 +602,10 @@ def pal_block():
                      put(ball), put(b"".join(fl)), len(fl), E.ticks(fms))
     for i, g in enumerate(groups):
         struct.pack_into("<BBBB", head, A["FFZB_GRP"] + i * A["FFZU_SIZE"], *g)
-    # a group by the state: its round in each look, then the small wave's pictures, then the big one's (ffocp.inc ffo_runs)
+    # a group by the state: its round in each look, then what behind() says (ffocp.inc ffo_runs)
     byframe = {}
     for n in STATERUNS:
-        fr = [f for look in LOOKS[:3] for f in frames(n, look)]
-        if n in art_()["waves"]["small"]:
-            fr += art_()["waves"]["small"][n] + art_()["waves"]["big"][n]
+        fr = [f for look in LOOKS[:3] for f in frames(n, look)] + behind(n)
         assert len(fr) < 256
         byframe[n] = put(b"".join(fr)), 3 * r[n]["n"] * len(frames(n, "noon"))
     black = put(bytes(6))
