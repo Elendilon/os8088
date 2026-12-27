@@ -1312,7 +1312,7 @@ this tree), `glabios_pc`/`glabios_xt` are bundled with MartyPC.
 | `os8088_5150_herc_gla_144` | ...with **1.44 MB drives**, for `make combo144`. An anachronism on purpose — no stock XT reads 500 kbps media — so what it proves is that **our** boot sector and FAT12 code handle 18 spt on an 8088. Take no PERFORMANCE.md number off it |
 | `os8088_5150_both` / `_both_gla` | **two cards**: a CGA *and* a Hercules, docs/FIELD-MACHINES.md's machine as it actually is (SPEC.md §39.11; `tests/dualcheck.py` runs `_both_gla` by default) |
 | `os8088_5150_both_gla_mono` | `_both_gla` with `video_dip = "mda"` (patch 03): the switches set to mono, so os8088 boots on the Hercules — the calibration machine's arrangement, and the only machine that reaches SPEC.md §39.11.1's `vid_cga_alias` |
-| `os8088_xt_vga` | an IBM 5160 XT with GLaBIOS and a VGA — SPEC.md §39's mode 12h. An XT because an 8-bit ISA VGA in a 5160 is a machine people built; a correctness instrument, never a timing one (the field has no VGA) |
+| `os8088_xt_vga` | an IBM 5160 XT with GLaBIOS and a VGA — SPEC.md §39's mode 12h. An XT because an 8-bit ISA VGA in a 5160 is a machine people built; it charges NO wait states, so a time off it is a floor; its twins `os8088_xt_vga_pvga1a`, `_oti037c`, `_et4000` and `_ibmvga` charge them, and so does every other VGA machine's (*The VGA's wait states*, below) |
 | `os8088_xt_vga_sb` | ...with the AdLib + Sound Blaster pair, which exists **to be run with `--turbo`** (below) |
 | `os8088_xt_vga_mda` / `os8088_xt_vga_herc` | a VGA beside an MDA / a Hercules — the other period two-card pair (docs/plans/completed/DUAL-DISPLAY-VGA.md). The apertures are disjoint (A0000+B8000 against B0000) so no patch is needed and block order decides nothing. The VGA is declared first, so it is MartyPC's card 0 |
 | `os8088_5150_sb` / `_sb_gla` | an AdLib **and** a Sound Blaster (DSP 2.01, 0x220, IRQ 7). `_sb_gla` is the one a container can run; not a disk instrument |
@@ -1370,6 +1370,57 @@ reports the primary — with the CGA first on `_both_gla_mono` the boot gate
 watches an unprogrammed card and times out on a machine that booted
 (`fbuf` returns 3 bytes). The DIP decides which card the **guest** picks; the
 order decides which one the **tooling** looks at.
+
+### The VGA's wait states
+
+Upstream's VGA and EGA answer every byte in the four clocks of a bare bus
+cycle. A real card holds the bus until its memory is free, and
+`patches/20-vga-wait-states.patch` charges that where a machine asks for it:
+
+    [[machine.video]]
+    type = "VGA"
+    waits = "pvga1a"        # a named card, and/or...
+    read_wait = 2           # ...clocks of a 4.77 MHz CPU a byte, which win
+    write_wait = 2
+
+**Every machine in the list asks for nothing and is what it was, to the
+clock.** Beside each one with a VGA stands a twin per card, `<machine>_<card>`
+(`os8088_xt_vga_720b_oti037c`), which `tools/martypc/waits.py` writes into the
+run tree as `build.sh` stages it; `waits.py --list` names them. To put a
+script on a twin without editing it:
+
+    OS88_VGA_WAITS=pvga1a python3 tests/<row>.py
+
+A machine with no VGA takes no notice of it; an unknown card, or a run tree
+from before the twins, is an error. A row that asserts a figure of its own can
+go red under it, which is the variable's doing.
+
+| card | read / write | rests on |
+|---|---|---|
+| `pvga1a` | 2 / 2 | **measured**: a real PVGA1A in a real 5150, mode 12h, nine rows within 0.2% (PERFORMANCE.md Set 62's addendum) |
+| `oti037c` | 6 / 6 | 86Box's figure for the family; no card measured |
+| `et4000` | 5 / 3 | 86Box's |
+| `ibmvga` | 8 / 8 | 86Box's |
+
+**86Box gives the PVGA1A 6 / 6, three times what the real one does**, so read
+its three others as the far end of a range whose near end is `pvga1a`, and
+take a figure at both ends when the card is not a PVGA1A.
+
+What is held: a byte the processor reads (a fetch of code from the card's
+memory included) or writes in the window the mode has mapped. A word is two
+bytes and is held twice. What is not: the card's ROM, its ports (the real rows
+show no wait of theirs), an address the card does not decode, and the debug
+server's own reads. The hold is a constant: no difference between active
+display and blanking, or between modes, is modelled. It is a time rather than
+a count, so a `--turbo` CPU waits more of its own clocks. `cards` reports it
+as `read_wait_ticks`/`write_wait_ticks`, three to a clock. **The EGA takes the
+two numbers and has no named card**: nothing here has measured one and no
+machine here has one (IBM's ROM for it is not in the tree). The row's program
+was run on one by hand, over an empty ROM, and was held as asked. A CGA's and an MDA's
+waits are upstream's own and are by the phase of the access.
+
+`tests/vgawaits.py` (soak, a second) holds both halves: the plain machine's
+clocks as they were before the patch, and each twin's as configured.
 
 ### `--turbo`: the fastest machine here is 7.16 MHz, and it is a CONTROL
 

@@ -12051,6 +12051,18 @@ SOAK = [
         "BIOS buffer drained, and one more paced key still lands. Red on a "
         "MartyPC built without patch 14 (leg B stops in sch_stkdie).",
         needs=("marty",)),
+    Row("vgawaits", "soak", py("tests/vgawaits.py"), 2.0,
+        "MARTYPC'S VGA CHARGES THE WAIT STATES ITS MACHINE ASKS FOR, AND NONE "
+        "UNASKED (tools/martypc/patches/20-vga-wait-states.patch). Every VGA "
+        "figure taken on it was a floor, because upstream's card answers a "
+        "byte in the four clocks of a bare bus cycle. Seven spans of string "
+        "instructions, before the BIOS runs: on os8088_xt_vga each is to the "
+        "clock what it was before the patch, so no figure moved; on a "
+        "<machine>_<card> twin each is dearer by the card's clocks times the "
+        "bytes on the bus, and RAM and an unmapped window are not. Red on a "
+        "MartyPC built without patch 20, with a twin's `waits` line taken "
+        "out, or with a wait on the plain card",
+        needs=("marty", "nasm")),
     Row("kbdpreempt", "soak", py("tests/kbdpreempt.py"), 35.0,
         "A TICK INSIDE THE ROM'S int 09h MUST NOT SPLIT A KEY FROM ITS "
         "MODIFIER (SPEC.md 9.8.3). pxdecode failed twice with a Ctrl+R that "
@@ -28787,6 +28799,12 @@ SOAK += (
     + _ff("k640-swing", ("ffswing.py", "--taps", "1,2,0"), _FF_K640_SHIPPED,
           "The same on 640K's four flippers",
           (("vga", 85),))
+    + _ff("owed-keys", ("ffowed.py", "eh"), _FF_SHIPPED,
+          "A Shift let go with eight steps owed: no step may hear it go down "
+          "again (FLIPPER-SPEC 118.18). Red on the engine before, which took "
+          "three owed steps and then its own with more still owed: 111 0000, "
+          "111 0000, 11 0000, and the flippers fluttered after a tap",
+          (("vga", 30), ("cga", 20), ("herc", 20)))
     + _ff("shift-tap", ("fftap.py", "--table", "eh"), _FF_SHIPPED,
           "A Shift tapped for 5 to 25 ms at 40 places of a frame, the ball on "
           "its flipper, both Shifts and both sets of keys: every one a flip, "
