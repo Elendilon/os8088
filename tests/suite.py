@@ -28371,7 +28371,7 @@ SOAK += (
           "the gondola's door, the lamps and the waves, and every loose thing, "
           "staged forty images each: each refresh pixel by pixel. And his eyes "
           "are there in every image in which the view goes up to him. Red with "
-          "--break own, eyes",
+          "--break own, eyes, left",
           (("cga", 330), ("herc", 340)))
     + [Row("flipper-ways-rule", "soak", py("docs/plans/floppy-flipper/surf/oshow.py"), 4,
            "Seven games of EIGHT WAYS' model through the rule for its show, at "
