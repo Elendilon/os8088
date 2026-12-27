@@ -10218,9 +10218,9 @@ ESCAPEMENT's free flight is 3.5k (119.8): the sea's low bytes, three gulls, the 
 |---|---|---|---|
 | the table's room in the engine, 35,328 bytes: code 10,492, no zeros; the head | 11,028 | 8,674 | 8,662 |
 | ...left | 13,808 | 16,162 | 16,174 |
-| a launch at its most, KB, the window's part among it / with the spine | 345.5 / 368 | 333.5 / 356 | 394 / 416.5 |
-| ...in play, with the spine | 304.5 | 356 | 416.5 |
-| `NEEDKB` | 264 | 252 | 312 |
+| a launch at its most, KB, the window's part among it / with the spine | 349 / 371.5 | 337 / 359.5 | 397.5 / 420 |
+| ...in play, with the spine (a VGA's staging buffer has gone back) | 308 | 359.5 | 420 |
+| `NEEDKB` | 267 | 255 | 316 |
 | Enter to the first frame, s, of it in reads and unpacking | 21.0: 7.5, 7.6 | 11.9: 3.7, 3.7 | 13.9: 4.1, 4.4 |
 
 (ESCAPEMENT by the same count: 390, 411.5 and 482.5KB at their most.) The memory is the cast's to come: the report's figures for that stand.
