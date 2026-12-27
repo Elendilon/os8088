@@ -1492,7 +1492,7 @@ PEYE = {"idle": ("..ooooooo..", ".ooooooooo.", ".KKKKKKKKKK", ".KWWWWKKKWK", ".K
 
 
 
-def pelican(A, pose="idle", breath=None):
+def pelican(A, pose="idle", breath=None, flinch=False):
     """He has a post, a private income of fish, and a poor opinion of you. Origin: his feet on the post. breath 0..1, winding up: how much he has in his pouch."""
     P0 = {"idle": dict(lean=0, neck=[(7, -30), (15, -40), (13, -49), (9, -56), (13, -64)], hd=(16, -65), up=[(23, -70), (34, -65), (49, -50), (60, -36), (61, -31), (56, -32), (45, -42), (31, -56), (22, -60)],
                        bag=[(22, -60), (32, -56), (46, -43), (57, -33), (48, -30), (37, -34), (27, -44), (20, -53)]),
@@ -1505,6 +1505,8 @@ def pelican(A, pose="idle", breath=None):
     if breath is not None:                                                   # an empty pouch hangs; a full one is a balloon that rests on his chest
         lo, hi = [(56, -36), (47, -31), (36, -32), (25, -39), (15, -48), (7, -56)], [(72, -29), (68, -6), (46, 7), (20, 3), (4, -16), (0, -44)]
         P0 = dict(P0, bag=[(6, -61), (18, -58), (40, -48), (60, -42)] + [(a + (c - a) * breath, b + (d - b) * breath) for (a, b), (c, d) in zip(lo, hi)])
+    if flinch:                                                               # his head goes back into his shoulders, and what was in it goes into his pouch
+        P0 = dict(P0, lean=-19, neck=[(-5, -32), (0, -40), (-5, -46), (-11, -50), (-9, -57)], hd=(-6, -58), up=[(a - 6, b + 7) for a, b in P0["up"]], bag=[(a - 6, b + 7) for a, b in P0["bag"]])
     x, l = POST
     A.at(x, l)
     for q, d in ((-5, 0.44), (6, 0.62)):                                                                       # webbed feet, over the edge of his post
@@ -1539,10 +1541,10 @@ def pelican(A, pose="idle", breath=None):
     A.put(cap([((u[0][0] + u[8][0]) / 2 + 3, (u[0][1] + u[8][1]) / 2), ((u[2][0] + u[6][0]) / 2, (u[2][1] + u[6][1]) / 2), ((u[3][0] + u[5][0]) / 2, (u[3][1] + u[5][1]) / 2)], 0.45), "bill", 0.0, clip="ub")
     A.put(ell(u[4][0] - 1.4, u[4][1] - 0.5, 3.6, 3.4), "vest", 0.55, clip="ub")                                      # the hook at its end
     h = P0["hd"]
-    stamp(A, round(x + h[0] - 3), round(l + (h[1] - 6.4) / 1.2), PEYE["throw" if breath is not None and breath > 0.9 else pose], INKS)
+    stamp(A, round(x + h[0] - 3), round(l + (h[1] - 6.4) / 1.2), PEYE["throw" if flinch or breath is not None and breath > 0.9 else pose], INKS)
     if breath is not None and breath > 0.7:                                  # red in the face
         A.put(ell(h[0] + 1, h[1] + 4.6, 3.4, 2.0), "vest", 0.85, 0)
-    if pose == "hit":                                                        # feathers
+    if pose == "hit" or flinch:                                              # feathers
         for q in range(9):
             a = -2.9 + 2.7 * q / 8
             rr = 30 + 16 * float(S.hash2(q, 4))
@@ -1701,20 +1703,21 @@ def gull(A, n, k):
 
 
 # ...and as the table has them: half the size, so that there is sky between them. Drawn at (100, 100); the game puts them where they are
+OUCH = ("KKKK.KKKK", "KWWK.KWWK", "KWKK.KWKK", "KKKK.KKKK")                  # eyes like that
 GULLS = (("KKK...KKK", ".WKK.KKW.", ".WWK.KWW."), ("KKK...KKK", "KWKK.KKWK", "KKK...KKK"), ("ggg...ggg", "KKK...KKK", ".WK...KW."))
 MASK = ("KKKKKKKKK", "KWWKKKWWK", "KKKKKKKKK")
 
 
-def tern(A, n, k=1, sit=False, thief=False):
-    """Gull n, flap k, or sitting with its wings folded; or the one with the mask, who has somebody's ice cream."""
+def tern(A, n, k=1, sit=False, thief=False, hit=False):
+    """Gull n, flap k, or sitting with its wings folded; or the one with the mask, who has somebody's ice cream. hit: one wing up and one down, a beak like a door, and feathers."""
     A.at(100, 100)
     if sit:
         for s in (-1, 1):
             A.put(blob((3 * s, -4), (7.4 * s, -1), (8.6 * s, 5), (6.6 * s, 11), (3 * s, 11)), "plume", 0.45 if s > 0 else 0.6, 1.1, lit=0.2, fall=3)
             A.put(cap([(2.2 * s, 10), (2.6 * s, 13.4)], 0.7), "bill", 0.4, 0.6)
     else:
-        t_ = (-6.0, 0.0, 4.6)[k]
         for s in (-1, 1):
+            t_ = (-6.0, 0.0, 4.6)[k] if not hit else (-10.0 if s < 0 else 7.0)
             w = blob((2 * s, -3), (8 * s, -5 + t_ * 0.6), (13 * s, -4 + t_), (17.6 * s, t_ * 1.4), (19.6 * s, 2.6 + t_ * 1.5), (16.4 * s, 3.4 + t_ * 1.3), (12 * s, 3.4 + t_ * 0.9), (6 * s, 4 + t_ * 0.25), (2 * s, 4))
             A.put(w, "plume", 1.0 if s < 0 else 0.84, 1.1, lit=0.14, fall=3, name="w")
             sag = lambda X: t_ * np.interp(np.abs(X), [2, 8, 14, 22], [0.0, 0.45, 0.95, 1.55])                     # noqa: E731
@@ -1732,7 +1735,14 @@ def tern(A, n, k=1, sit=False, thief=False):
             sl, X, Y = A.world(ell(lx, ly, 3).box, 0)
             A.ix[sl][np.hypot(X - lx, Y - ly) < 2.1] = GLAMP + n
     A.put(joined(ell(0, 1.4, 4.7, 5.6), ell(0, -5.6, 6.0, 5.8)), "plume", lambda X, Y: 1.0 - 0.22 * (X > 2.4), 1.2, lit=0.12, fall=4)
-    stamp(A, 96, round(100 - 8.6 / 1.2), MASK if thief else GULLS[n], INKS)
+    stamp(A, 96, round(100 - (9.8 if hit else 8.6) / 1.2), OUCH if hit else MASK if thief else GULLS[n], INKS)
+    if hit:
+        A.put(blob((-3.4, -3.0), (0, -4.4), (3.4, -3.0), (2.6, 2.6), (0, 4.4), (-2.6, 2.6)), "bill", 0.8, 0.9)
+        A.put(ell(0, 0.2, 1.9, 2.5), "vest", 0.1, 0)
+        for x, y, a in ((-15, -11, 0.4), (13, -14, 2.2), (18, 3, 1.2), (-11, 14, 2.8), (8, 16, 0.9)):                      # it moults a little
+            A.put(taper((x, y), (x + 4.4 * cos(a), y + 4.4 * sin(a)), 1.7, 0.6), "plume", 0.95, 0.7, line="wall")
+        A.at(0, 0)
+        return
     A.put(blob((-2.0, -3.4), (0, -4.2), (2.0, -3.4), (1.1, -0.8), (0, 0.8), (-1.1, -0.8)), "bill", lambda X, Y: 0.78 - 0.5 * (X > 0.3), 0.8)
     A.at(0, 0)
 
@@ -2912,6 +2922,7 @@ def build(out):
         one("pel-" + q, lambda A: pelican(A, q), -10, 90, 130, 220)
     for k in range(6):
         one("pel-puff%d" % k, lambda A: pelican(A, "wind", k / 5), -10, 90, 130, 220)
+    one("pel-flinch", lambda A: pelican(A, "wind", 0.62, True), -10, 90, 130, 220)
     for k in range(3):
         one("pouch%d" % k, lambda A: pelican(A, "wind", k / 2), -10, 90, 130, 220)
     one("pelfin", lambda A: finart(A, "blue", 31, 198.5, 9, 0.80, False, L=43), 0, 170, 110, 230)                      # what he is standing on, and will not say
@@ -2926,6 +2937,7 @@ def build(out):
     for n in range(3):
         for k in range(3):
             one("tern%d-%d" % (n, k), lambda A: tern(A, n, k), 60, 70, 140, 130)
+        one("tern%d-hit" % n, lambda A: tern(A, n, 1, hit=True), 60, 70, 140, 130)
         one("tern%d-sit" % n, lambda A: tern(A, n, 1, True), 60, 70, 140, 130)
     for k in range(3):
         one("thief-%d" % k, lambda A: tern(A, None, k, False, True), 60, 70, 140, 130)

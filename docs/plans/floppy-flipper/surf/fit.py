@@ -12,6 +12,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = json.load(open(os.path.join(HERE, "out", "eightways.json")))
 S = D["sprites"]
+CLAIM = 60000                                                              # a claim is under 64KB: one for the cast, one for the loose things
 STORE, BESIDE = 107 * 80, 64 * 72                                         # 110: lines 712 to 818; and what lies beside the compose buffer
 
 
@@ -67,11 +68,13 @@ def fin(key, ways):
 
 FINS = {k: fin(k, w) for k, w in (("left", ("", "a")), ("right", ("", "a")), ("left2", ("",)), ("right2", ("",)), ("left3", ("",)), ("right3", ("",)), ("left4", ("a",)), ("right4", ("a",)))}
 CAST = {  # what stands in one place and changes its picture: kept in RAM as what differs from the first
-    "Ocho looks about": ["face-calm", "face-left", "face-right", "face-up"], "...grins, or is not amused": ["face-calm", "face-grin", "face-sour"],
-    "the pelican's pouch": ["pouch0", "pouch1", "pouch2"], "the boy": ["boy-idle-one", "boy-hit-one"], "the clam": ["clam-open", "clam-pearl"], "the moray": ["moray-out", "moray-in"]}
+    "Ocho looks about": ["face-calm", "face-left", "face-right", "face-up", "face-upleft", "face-upright", "face-downleft", "face-downright"],
+    "...and feels": ["face-calm", "face-grin", "face-sour", "face-sourer", "face-blush", "face-fright", "face-grit", "face-dunk"],
+    "the pelican": ["pouch0", "pouch1", "pouch2", "pel-flinch", "pel-throw"], "the boy": ["boy-idle-one", "boy-nod-one", "boy-hit-one", "boy-cheer-one"],
+    "the clam": ["clam-open", "clam-pearl", "clam-shut"], "the moray": ["moray-out", "moray-in", "moray-hit", "moray-bare"]}
 LOOSE = {  # what may be anywhere: whole pictures, in RAM; the first of each is the size of its cell
-    "gulls": ["tern0-0", "tern0-2", "thief-0"], "diver": ["frog-%s%d" % (c, k) for c in "lr" for k in (0, 1)] + ["frog-hit-l", "frog-hit-r"],
-    "shoal": ["schooll0", "schoolr0"], "bottle": ["bottle0", "bottle2"], "crest": ["curl1", "curl-l"]}
+    "gulls": ["tern0-0", "tern0-1", "tern0-2", "tern0-hit", "thief-0"], "diver": ["frog-%s%d" % (c, k) for c in "lr" for k in (0, 1)] + ["frog-hit-l", "frog-hit-r"],
+    "shoal": ["schooll0", "schoolr0", "schooll1", "schoolr1"], "bottle": ["bottle0", "bottle2"], "crest": ["curl1", "curl-l"]}
 
 
 FACES = [("tern0-0", "tern1-0"), ("tern0-0", "tern2-0"), ("tern0-0", "thief-0")] + [("frog-%s%d" % (c, k), "frog-%s%d-one" % (c, k)) for c in "lr" for k in (0, 1)] + [("frog-%s0" % c, "frog-hit-" + c) for c in "lr"]
@@ -123,22 +126,24 @@ def main():
     if left < 0:
         bad.append("the card is %d addresses short" % -left)
     lb = sum(S[n]["w"] * S[n]["h"] + 2 * S[n]["h"] for v in LOOSE.values() for n in v if n not in PARTLY) + sum(part(*q) for q in FACES)
-    print("  their pictures, in RAM: %d bytes of the 17,000 the ball's segment has" % lb)
-    if lb > 17000:
-        bad.append("the loose pictures are %d bytes over" % (lb - 17000))
+    print("  their pictures, in RAM: %d bytes of a claim's %d" % (lb, CLAIM))
+    if lb > CLAIM:
+        bad.append("the loose pictures are %d bytes over" % (lb - CLAIM))
     print("THE CAST, in RAM, as what differs:")
     t = 0
     for k, names in CAST.items():
         n = exact(names)
         t += n
-        print("  %-28s %5d bytes in %d pictures" % (k, n, len(names) - 1))
+        A = [sheet(q).reshape(640, 80, 4) for q in names]                    # the dearest change of one picture for another, in images of 25,000 clocks at 68 an address
+        w = max(int((a != b).any(2).sum()) for a in A for b in A)
+        print("  %-28s %5d bytes in %d pictures; the dearest change %4d addresses, %d image(s)" % (k, n, len(names) - 1, w, -(-w * 68 // 25000)))
     a = sheet("face-calm").reshape(640, 80, 4).any(2)                      # the plate has his head with no face on it
     for k, n in (("...no face at all", 4 * int(a.sum()) + 2 * int(a.any(1).sum())), ("...and it is under the board", whole(["peek-l"]) + exact(["peek-l", "peek-r"]))):
         t += n
         print("  %-28s %5d bytes" % (k, n))
-    print("  together %d of 20,000" % t)
-    if t > 20000:
-        bad.append("the cast is %d bytes over" % (t - 20000))
+    print("  together %d of a claim's %d" % (t, CLAIM))
+    if t > CLAIM:
+        bad.append("the cast is %d bytes over" % (t - CLAIM))
     print("IT FITS" if not bad else "DOES NOT FIT: " + "; ".join(bad))
     return 1 if bad else 0
 
