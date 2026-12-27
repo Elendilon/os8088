@@ -28236,6 +28236,7 @@ _FF_BOTH = _FF_SHIPPED + ("build/640k-360.img",)
 _FF_ESC = ("build/escape-t720.img", "build/os8088-360.img", "build/os8088-720.img")
 _FF_ESC_TEST = ("build/fftest/escape-t720.img", "build/os8088-360.img", "build/os8088-720.img")
 _FF_EIGHT = ("build/fftest/eight-t720.img", "build/os8088-360.img", "build/os8088-720.img")
+_FF_CAST = ("build/fftest/eightc-t720.img", "build/os8088-360.img", "build/os8088-720.img")
 
 
 def _ff(name, args, wants, why, secs, needs=()):
@@ -28288,6 +28289,35 @@ SOAK += (
           "every colour of 1,480 images. Red with --break shape (what the "
           "clean copy is) and --break turn (the coming pair's bytes not written)",
           (("vga", 60),))
+    + [Row("flipper-cast-tool", "soak", py("tools/ffcast.py", "--selfcheck"), 3.0,
+           "tools/ffcast.py's blocks played back on the host: every pose of "
+           "EIGHT WAYS' five characters to every other, and some begun and "
+           "left (FLIPPER-SPEC 121.2). Red with --break", needs=("numpy",))]
+    + _ff("cast", ("ff8cast.py",), _FF_CAST,
+          "What stands in one place and changes its picture, its poses in RAM "
+          "(FLIPPER-SPEC 121.3): five characters and four flippers won and "
+          "lost, poses asked for at random with the game played over them and "
+          "a ball held on one that changes; every colour of 1,540 images, each "
+          "piece whole. Red with --break beam, under and want",
+          (("vga", 100),))
+    + _ff("cast-every", ("ff8cast.py", "--every"), _FF_CAST,
+          "...with the ball at every refresh",
+          (("vga", 85),))
+    + _ff("cast-cost", ("ff8cast.py", "--cost"), _FF_CAST,
+          "What a piece takes to write against what the tool said of it, 700 "
+          "of them: one that takes longer meets the beam (FLIPPER-SPEC 121.2)",
+          (("vga", 60),))
+    + _ff("cast-help", ("ff8cast.py", "--help-pages"), _FF_CAST,
+          "The help pages over a cast half changed: their own 64KB, and the "
+          "glass right after (FLIPPER-SPEC 121.5)",
+          (("vga", 45),))
+    + _ff("cast-help-short", ("ff8cast.py", "--help-pages", "--short"), _FF_CAST,
+          "...and with the heap full, the cast's own claim lent and read again",
+          (("vga", 45),))
+    + _ff("cast-help-lost", ("ff8cast.py", "--help-pages", "--short", "--break", "read"), _FF_CAST,
+          "...and that read failing: nothing is written out of what is there, "
+          "and a second help gives it back",
+          (("vga", 55),))
     + _ff("esc-picture", ("ffs1.py",), _FF_ESC,
           "ESCAPEMENT, 640 lines tall (FLIPPER-SPEC 110): both refreshes of "
           "every image against its picture, every colour of the VGA judged",
@@ -28456,11 +28486,20 @@ SOAK += (
           (("vga", 63), ("cga", 72), ("herc", 80)))
     + _ff("ball", ("ffball.py",), _FF_SHIPPED,
           "What the ring cards' modules make of the ball as they start "
-          "(FLIPPER-SPEC 120): a CGA every frame at four shifts; a Hercules, "
+          "(FLIPPER-SPEC 122): a CGA every frame at four shifts; a Hercules, "
           "which keeps a roll frame once, its blur frames' strips and, by its "
           "own routine, 152 frames at each shift - all the file's as the host "
           "shifts them. Red with --break shift",
           (("cga", 20), ("herc", 22)))
+    + _ff("mem", ("ffmem.py",), _FF_BOTH + _FF_ESC,
+          "What fits, plays: 454KB free at the desktop, the rest held, and each "
+          "table started; what its file says a launch wants against what one "
+          "takes at its most (FLIPPER-SPEC 122.4). A Hercules started none",
+          (("vga", 85), ("cga", 55), ("herc", 40)))
+    + _ff("mem-refuse", ("ffmem.py", "--refuse", "380"), _FF_BOTH + _FF_ESC,
+          "...and with 380 the window says no before the disk is asked for "
+          "anything",
+          (("herc", 35),))
     + _ff("roll", ("ffroll.py",), _FF_TEST,
           "The ball's animation against its travel, image by image: its speed "
           "whichever way it goes, the blur frame's switch and direction, the "

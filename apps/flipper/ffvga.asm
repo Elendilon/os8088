@@ -2066,9 +2066,12 @@ ffv_v_dshow:
 ; unless DX says so, or the ball on the glass lies over it - then the other. -> AL bit 1: rows were written, bit 2: rows of the display
 ; shown (bit 0 never: nothing is owed to the glass, it is there); AH = the
 ; rows that still wait, both displays
-; FFV_HALF - the ring cards' (FLIPPER-SPEC 67): never called here
-ffv_v_half:
-    retf
+; FFV_HALF - the ring cards' (FLIPPER-SPEC 67)
+ffv_v_half:                     ; (but with a cast, for a piece of it: ffcast.inc)
+    FF_VERB_IN
+    cld
+    call ffv_cst_go
+    FF_VERB_OUT
 
 ffv_v_dlate:
     FF_VERB_IN
@@ -2176,8 +2179,13 @@ ffv_v_pose:
     ja .put
     call ffv_loose              ; (FFV_LOOSE: ffloose.inc)
     jmp short .out
+.cast:
+    call ffv_cst                ; (FFV_CAST: ffcast.inc)
+    jmp short .out
 .put:                           ; INTO THE STORE (FFV_PUT): CX words a plane from ES:SI to
-    mov bx, cx                  ; DI, plane after plane. Write mode 0, as it is found
+    cmp ah, FFV_CAST            ; DI, plane after plane. Write mode 0, as it is found
+    je .cast
+    mov bx, cx
     mov bp, di
     push es
     mov es, [ffv_vseg]
@@ -2318,6 +2326,13 @@ ffv_posereq:
     shl si, 1
     cmp byte [ffv_po + bx], 0
     je .new
+    cmp bx, [ffv_nfl]           ; (A FLIPPER ASKED BACK to the pose the glass has whole:
+    jae .r5                     ; it owes nothing. Left owed, a ball beside it was given its
+    cmp dl, [ffv_shown + bx]    ; bytes out of the store, which with two pairs in turns had
+    jne .r5                     ; not them: FLIPPER-SPEC 121.6)
+    mov byte [ffv_po + bx], 0
+    ret
+.r5:
     mov cx, [ffv_pp + si]
     cmp cl, al
     jae .r3
@@ -2664,6 +2679,7 @@ ffv_bpatch:
 %include "ffband.inc"
 %define FFLO_VGA
 %include "ffloose.inc"
+%include "ffcast.inc"
 
 ; -----------------------------------------------------------------------------
 ; ffv_ppatch - BX = a box (B_*), DI = a buffer in VRAM that holds its pixels

@@ -120,8 +120,19 @@ ffv_v_help:
     je .shut
     cmp ah, FFHV_TICK
     je .tick
+%ifdef HP_VGA
+    cmp ah, FFHV_CAST
+    je .cast
+%endif
     call fhp_mend               ; FFHV_MEND
     jmp short .ok
+%ifdef HP_VGA
+.cast:
+    cmp word [ffv_cvb], 0       ; (a cover's map lies over what reads it)
+    jne .ok
+    call ffv_cst_here
+    jmp short .ok
+%endif
 .tick:
     call fhp_tick
 %ifdef HP_VGA

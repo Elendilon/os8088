@@ -1,5 +1,5 @@
 ; =============================================================================
-; os8088 - apps/flipper/ffball1.inc - THE HERCULES'S BALL, KEPT ONCE (FLIPPER-SPEC 120):
+; os8088 - apps/flipper/ffball1.inc - THE HERCULES'S BALL, KEPT ONCE (FLIPPER-SPEC 122):
 ; a roll frame as the file has it, shifted as it is laid; a blur frame at its four shifts,
 ; as strips that hold no more than is laid. Included by ff6845.inc, whose ffv_v_ballc
 ; calls ffv_blit; ffball4.inc is the CGA's way, every frame whole at four shifts.
@@ -11,14 +11,11 @@ FV_BLURO    equ FV_ROLL + FFB_NROLL * 4 * FV_RH ; ...and each blur frame's mask 
 
 ; ffv_blit goes on from here
 ..@ffv_t_blit0:
-    cmp byte [ffv_under], 0     ; (some of the table may stand over it)
-    je .bare
-    jmp ffv_covblit
-.bare:
-    cmp dx, [ffv_sh]            ; WHOLE, as nearly every one is: a roll frame is turned to
-    jne .hand                   ; its shift as it is laid, a row at a time (FV_RR); a blur
-                                ; frame is strips at this shift (ffv_bmake), nothing of it
-    cmp word [ffv_nfr], FFB_BLUR0 ; to be made
+    cmp byte [ffv_under], 0     ; WHOLE AND UNCOVERED, as nearly every one is: a roll frame
+    jne .hand                   ; is turned to its shift as it is laid, a row at a time
+    cmp dx, [ffv_sh]            ; (FV_RR); a blur frame is strips at this shift (ffv_bmake),
+    jne .hand                   ; nothing of it to be made
+    cmp word [ffv_nfr], FFB_BLUR0
     jae .blur
     push ds
     pop es
@@ -34,6 +31,18 @@ FV_BLURO    equ FV_ROLL + FFB_NROLL * 4 * FV_RH ; ...and each blur frame's mask 
     add ax, ffv_ol
     mov [ffv_rp], ax
     mov al, [ffv_nfr]
+    xor ch, ch
+    mov si, cx
+    shl si, 1
+    mov si, [si + ffv_rdy]      ; (AT THIS SHIFT READY: ffv_rmore. Its runs are other code)
+    cmp si, 0FFFFh
+    je .turn
+    mov ah, FV_RSZ
+    mul ah
+    add si, ax
+    mov ds, [ffv_ball1]
+    jmp short .run
+.turn:
     mov ah, 4 * FV_RH
     mul ah
     add ax, FV_ROLL
@@ -88,7 +97,10 @@ FV_BLURO    equ FV_ROLL + FFB_NROLL * 4 * FV_RH ; ...and each blur frame's mask 
     mov cx, dx
     push ds
     pop es
-    FV_PLAINROWS
+    cmp byte [ffv_under], 0
+    jne .cov
+    jmp .plain
+    FV_LAY                      ; (.cov, .plain)
 .none:
 .none1:
 ..@ffv_t_blit1:
@@ -100,6 +112,7 @@ FV_BLURO    equ FV_ROLL + FFB_NROLL * 4 * FV_RH ; ...and each blur frame's mask 
 ffv_blinit:
     mov word [ffv_shk], 0FFFFh  ; (no frame is in hand)
     call ffv_rmake
+    call ffv_rmore
     call ffv_bmake
     xor al, al                  ; the roll frames' outline, at its four shifts
 .ol:
@@ -128,305 +141,6 @@ ffv_lball:
     mov bx, ffv_shp
     mov ax, ds
     ret
-
-; ffv_covblit - ffv_blit's DX rows from DI on (BP bytes of 6 a row skipped at the top), THE BALL
-; UNDER WHAT STANDS ABOVE THE FLOOR (FLIPPER-SPEC 60, 120): the table is kept where the
-; cover has a bit as it is where the mask has. First what each row has of the cover, [ffv_cvm]:
-; three words, a box's step from row to row, zone by zone (60.7) and top one first - none
-; where the zone holds nothing. Then a roll frame turned to its shift and laid through that
-; and its mask together; a blur frame's strips a word at a time. On ffv_blit's stack
-ffv_covblit:
-    push dx
-    push di
-    push bp
-    mov [ffv_cvn], dx           ; [ffv_cvl] = the next row's line, [ffv_cvn] = rows to come
-    push ds
-    pop es
-    mov di, ffv_cvm
-    mov bx, ffv_cz - Z_SIZE     ; (the first that ends below the row: there is always
-    mov ax, [ffv_cvl]           ; one, if only Z_NONE, above which there is nothing)
-.zs:
-    add bx, byte Z_SIZE
-    cmp ax, [bx + Z_Y1]
-    jae .zs
-.zone:
-    mov ax, [bx + Z_Y0]
-    sub ax, [ffv_cvl]           ; rows above the zone
-    jle .in
-    cmp ax, [ffv_cvn]
-    jbe .a
-    mov ax, [ffv_cvn]
-.a:
-    call .none
-    jz .have
-.in:
-    mov ax, [bx + Z_Y1]
-    sub ax, [ffv_cvl]           ; the zone's lines from the next row
-    jle .next
-    cmp ax, [ffv_cvn]
-    jbe .c
-    mov ax, [ffv_cvn]
-.c:
-    mov dx, ax                  ; DX = rows of it in this zone
-    mov ax, [ffv_n + SP_B]      ; where the ball's first byte is in a line
-    cmp ax, [bx + Z_MID]
-    jb .left
-    cmp ax, [bx + Z_SPLIT]
-    jb .bare
-    sub ax, [bx + Z_XR]
-    jmp short .at
-.left:
-    sub ax, [bx + Z_XL]
-.at:
-    mov cx, ax                  ; (a box beside all that the zone holds: another
-    add cx, byte FFCV_PAD       ; zone's lines are what it has of cover)
-    cmp cx, [bx + Z_STRIDE]
-    jae .bare
-    push dx
-    push ax
-    mov ax, [ffv_cvl]
-    sub ax, [bx + Z_Y0]
-    jz .top                     ; (come in from the zone above)
-    mul word [bx + Z_STRIDE]
-.top:
-    pop cx
-    add ax, cx
-    add ax, [bx + Z_BASE]
-    mov si, ax                  ; SI = the cover under the row's 6 bytes
-    pop cx
-    add [ffv_cvl], cx
-    sub [ffv_cvn], cx
-    mov dx, [bx + Z_STRIDE]
-    sub dx, byte FV_SPB
-..@ffv_t_cov2:
-.row:
-    movsw
-    movsw
-    movsw
-    add si, dx
-    add di, FV_BW - FV_SPB
-    loop .row
-    jmp short .next
-.bare:
-    mov ax, dx
-    call .none
-.next:
-    add bx, byte Z_SIZE
-    cmp word [ffv_cvn], 0
-    jne .zone
-.have:
-    pop bp
-    pop di
-    pop dx
-    cmp word [ffv_nfr], FFB_BLUR0
-    jb .roll
-    jmp .blur
-.none:                          ; AX rows with none of it. -> ZF = 1: they were the last
-    add [ffv_cvl], ax
-    sub [ffv_cvn], ax
-    mov cx, ax
-    xor ax, ax
-.n1:
-    stosw
-    stosw
-    stosw
-    add di, FV_BW - FV_SPB
-    loop .n1
-    cmp [ffv_cvn], ax
-    ret
-
-.roll:                          ; the mask into it, and each row turned and laid through both
-    mov [ffv_rn], dx
-    push di
-    mov al, [ffv_nsh]
-    mov ah, FV_RSZ
-    mul ah
-    add ax, ffv_rmk
-    add ax, bp
-    xchg ax, si
-    mov di, ffv_cvm
-    mov cx, dx
-.mk:
-%rep 3
-    lodsw
-    or [di], ax
-    inc di
-    inc di
-%endrep
-    add di, FV_BW - FV_SPB
-    loop .mk
-    pop di
-    mov al, [ffv_nfr]
-    mov ah, 4 * FV_RH
-    mul ah
-    add ax, FV_ROLL
-    mov si, ax
-    mov ax, bp                  ; (rows skipped: 6 bytes each there, 4 here)
-    mov cl, FV_SPB
-    div cl
-    shl ax, 1
-    shl ax, 1
-    add si, ax
-    mov bp, ffv_cvm
-    sub bp, di
-    mov dl, [ffv_rn]
-    mov bl, [ffv_nsh]
-    xor bh, bh
-    shl bx, 1
-    mov ax, [bx + ffv_rrc]
-    mov bl, dl
-    mov ds, [ffv_ball0]
-    jmp ax                      ; STKBALANCE-OK: into the rows below, which end at ffv_blit's
-
-%macro FV_RC 0                  ; AX = a word of the ball: where the mask or the cover has a
-    mov cx, ax                  ; bit the glass's, else its own
-    xor cx, [es:di]
-    and cx, [es:bp + di]
-    xor ax, cx
-    stosw
-%endmacro
-%assign fv_i 0
-%rep 4
-    align 2, db 90h
-ffv_rc %+ fv_i:
-    lodsw
-    xchg ax, dx
-    lodsw
-    xor bh, bh
- %if fv_i = 3
-  %rep 2
-    shl ax, 1
-    rcl dx, 1
-    rcl bh, 1
-  %endrep
-    xchg ax, dx
-    xchg al, bh
-    FV_RC
-    mov al, bh
-    mov ah, dh
-    FV_RC
-    mov al, dl
- %else
-  %rep 2 * fv_i
-    shr dx, 1
-    rcr ax, 1
-    rcr bh, 1
-  %endrep
-    xchg ax, dx
-    xchg al, ah
-    FV_RC
-    xchg ax, dx
-    xchg al, ah
-    FV_RC
-    mov al, bh
- %endif
- %if fv_i
-    xor ah, ah
-    FV_RC
-    add di, FV_BW - 6
- %else
-    add di, FV_BW - 4
- %endif
-    dec bl
-    jnz ffv_rc %+ fv_i
-    jmp ffv_blit.none
- %assign fv_i fv_i + 1
-%endrep
-    align 2, db 0
-ffv_rrc:    dw ffv_rc0, ffv_rc1, ffv_rc2, ffv_rc3
-
-ffv_covblit.blur:               ; its strips: the rows the view has not got passed over
-    mov [ffv_rn], dx
-    mov bx, [ffv_nfr]
-    sub bx, FFB_BLUR0
-    shl bx, 1
-    shl bx, 1
-    add bl, [ffv_nsh]
-    shl bx, 1
-    mov si, [bx + ffv_bix]
-    mov ax, bp                  ; (rows skipped, 6 bytes each)
-    mov bl, FV_SPB
-    div bl
-    mov bl, al                  ; BL = rows still to skip, BH = rows left of this run
-    mov bp, ffv_cvm
-    sub bp, di
-    mov ds, [ffv_ball0]
-.run:
-    lodsw
-    mov dl, al                  ; DL = 2 x the shape
-    mov [es:ffv_shp1], al
-    mov bh, ah
-    or bh, bh
-    jz .end
-.brow:
-    or bl, bl
-    jnz .skip
-    mov ch, dl
-    shl ch, 1
-    mov cl, 3
-.w:
-    shl ch, 1
-    jc .k
-    push cx
-    mov dx, [es:bp + di]        ; DX = the cover
-    jns .m                      ; (the shape's next bit: an edge, or all ball)
-    lodsw
-    mov cx, [es:di]
-    and cx, dx
-    not dx
-    and ax, dx
-    or ax, cx
-    jmp short .put
-.m:
-    lodsw
-    or ax, dx
-    and ax, [es:di]
-    not dx
-    and dx, [si]
-    inc si
-    inc si
-    or ax, dx
-.put:
-    stosw
-    pop cx
-    shl ch, 1
-.wn:
-    dec cl
-    jnz .w
-    add di, FV_BW - FV_SPB
-    dec word [es:ffv_rn]
-    jz .end
-.bn:
-    mov dl, [es:ffv_shp1]
-    dec bh
-    jnz .brow
-    jmp short .run
-.k:
-    shl ch, 1
-    inc di
-    inc di
-    jmp short .wn
-.skip:                          ; (a row above the view: its words passed over)
-    dec bl
-    mov ch, dl
-    shl ch, 1
-    mov cl, 3
-.sk:
-    shl ch, 1
-    jc .sk2
-    inc si
-    inc si
-    or ch, ch
-    js .sk2
-    inc si
-    inc si
-.sk2:
-    shl ch, 1
-    dec cl
-    jnz .sk
-    jmp short .bn
-.end:
-    jmp ffv_blit.none
 
 ; A ROLL FRAME'S ROWS, WHOLE: two words of it at DS:SI (byte order turned once, FFV_INIT:
 ; the row's first byte is a register's high one), pixels coming in as nothing, so what is
@@ -513,6 +227,37 @@ ffv_rr%1%2%3:
  %assign fv_i fv_i + 1
 %endrep
 %assign fv_k 0
+; ...and a row of a frame that is ready at its shift, 6 bytes as the glass has them
+%macro FV_RS 2
+    align 2, db 90h
+ffv_rs%1%2:
+%%row:
+    lodsw
+    FV_RM
+ %ifidn %1, o
+    movsw
+ %else
+    lodsw
+    FV_RM
+ %endif
+ %if %2
+    lodsw
+    mov cl, [es:bp + di]
+    and cl, [es:di]
+    or al, cl
+    stosb
+ %else
+    inc si
+    inc si
+ %endif
+    add di, FV_BW - 4 - %2
+    dec bl
+    jnz %%row
+    jmp ffv_blit.run
+%endmacro
+    FV_RS m, 0
+    FV_RS o, 0
+    FV_RS o, 1
 
 %macro FV_OLCODE 0
     shl bl, 1
@@ -583,7 +328,7 @@ ffv_rrm:    dw ffv_rr0m0, ffv_rr1m0, ffv_rr2m0, ffv_rr3m0
 ffv_rro:    dw ffv_rr0o0, ffv_rr1o0, ffv_rr2o0, ffv_rr3o0
 ffv_rro3:   dw 0, ffv_rr1o1, ffv_rr2o1, ffv_rr3o1
 
-; A BLUR FRAME'S STRIPS (FLIPPER-SPEC 120), one stream for each of its four shifts: runs of
+; A BLUR FRAME'S STRIPS (FLIPPER-SPEC 122), one stream for each of its four shifts: runs of
 ; rows of one shape - byte 2 x the shape (0 m, 1 o, 2 k: a word, two bits), byte rows - and
 ; behind each its rows' words, m the mask and then the pixels, o the pixels, k nothing; no
 ; rows end it. Whole they were 30KB on a Hercules, so they are 20, and are laid in fewer
@@ -773,7 +518,7 @@ FV_BSTR     equ FFB6_STRIPS
 %endif
 
 ; -----------------------------------------------------------------------------
-; A ROLL FRAME IS KEPT ONCE (FLIPPER-SPEC 120), as the file has it, rows of 4 bytes, and
+; A ROLL FRAME IS KEPT ONCE (FLIPPER-SPEC 122), as the file has it, rows of 4 bytes, and
 ; the one an image wants is shifted 0 to 3 WORLD pixels - two bits each on both cards -
 ; into rows of 6 as it is laid. At four shifts all of them were 33KB more on a CGA and 54
 ; on a Hercules.
@@ -909,6 +654,21 @@ ffv_shift1:
     xor bh, bh
     shl bx, 1
     add al, FFB_BLUR0
+    mov si, [bx + ffv_rdy]
+    cmp si, 0FFFFh
+    je .turn
+    mov ah, FV_RSZ
+    mul ah
+    add si, ax
+    mov di, ffv_shp
+    mov cx, FV_RSZ / 2
+    push ds
+    mov ds, [ffv_ball1]
+    rep movsw
+    pop ds
+    clc
+    ret
+.turn:
     mov ah, 4 * FV_RH
     mul ah
     add ax, FV_ROLL
@@ -1022,15 +782,61 @@ ffv_rmake:
     loop .m
     ret
 
+; ffv_rmore - WHAT MEMORY THERE IS TO SPARE HAS SHIFTS READY (FLIPPER-SPEC 122.3): the spine
+; claims FFL_BALL1 last of all, room for one, two or all three (its first word), and every
+; roll frame is put there at each, the dearest to make first. Once, before the outlines are
+; made: their code is another's. Clobbers everything but DS
+%if FV_RSZ != FFB6_READY / FFB_NROLL
+ %error "ffv_rmore: the spine claims FFB6_READY a shift"
+%endif
+ffv_rmore:
+    mov ax, [ffv_ball1]
+    or ax, ax
+    jz .r
+    mov es, ax
+    mov dx, [es:0]
+    mov si, ffv_rord
+    mov di, 16
+.s:
+    lodsb
+    xor ah, ah
+    shl ax, 1
+    xchg ax, bx                 ; BX = 2 x the shift
+    mov [bx + ffv_rdy], di
+    mov word [bx + ffv_rrm], ffv_rsm0
+    mov word [bx + ffv_rro], ffv_rso0
+    mov word [bx + ffv_rro3], ffv_rso1
+    push dx
+    push si
+    mov bp, [bx + ffv_sht4]
+    mov si, FV_ROLL
+    mov dx, FFB_NROLL
+    push ds
+    mov ds, [ffv_ball0]
+.f:
+    push dx
+    mov cx, FV_RH
+    call bp
+    pop dx
+    dec dx
+    jnz .f
+    pop ds
+    pop si
+    pop dx
+    dec dx
+    jnz .s
+.r:
+    ret
+ffv_rord:   db 2, 1, 3
 
 %macro FFBALL_VARS 0
+ffv_ball1:  dw 0                ; the shifts that are ready (0: none)...
+ffv_rdy:    times 4 dw 0FFFFh   ; ...and where each one's frames are
 ffv_shm:    times FV_BSZ db 0   ; THE FRAME IN HAND (ffv_shift): a blur frame's mask...
 ffv_shp:    times FV_BSZ db 0   ; ...and the pixels, together
 ffv_rmk:    times 4 * FV_RSZ db 0 ; the roll frames' mask at its four shifts...
 ffv_rmw:    times 4 * 2 * FV_RSZ db 0 ; ...and with a box's step from row to row
 ffv_rp:     dw 0                ; ffv_blit: the next of a roll frame's runs
-ffv_shp1:   db 0, 0             ; ffv_covblit: a run's shape
-ffv_cvm:    times FV_BW * FV_BH db 0 ; ...and each row's cover, with a box's step
 ffv_ol:     times FV_OLN * FV_OLSZ db 0 ; the roll frames' outlines
 ffv_bix:    times 4 * FFB_NBLUR dw 0 ; the blur frames' strips: where each is, by frame and shift
 ffv_shk:    dw 0                ; the frame in hand: its number x 4 + its shift

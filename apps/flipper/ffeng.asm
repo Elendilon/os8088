@@ -1678,13 +1678,14 @@ ffe_dlate:
 
 ; -----------------------------------------------------------------------------
 ; ffe_ahead - ROWS AHEAD (FLIPPER-SPEC 90): what the frame still has goes to the
-; ring's rows beside the view, a call at a time, the Shifts sampled between them
+; ring's rows beside the view, or on a VGA to what stands in one place and changes its
+; picture (FLIPPER-SPEC 121), a call at a time, the Shifts sampled between them
 ; and in what is left after. Clobbers everything but DS
 ; -----------------------------------------------------------------------------
 FFE_AHMARG  equ 2400            ; counts kept before the sync: a timer tick in it too
 ffe_ahead:
-    test byte [ffe_k + FFK_FLAGS], FFKF_PRE
-    jnz .r
+    test byte [ffe_k + FFK_FLAGS], FFKF_AHD
+    jz .r
 .l:
     mov ax, FFE_AHMARG
     xchg ax, [ffe_dlmarg]
@@ -1693,6 +1694,20 @@ ffe_ahead:
     pop word [ffe_dlmarg]
     or ax, ax
     jz .e
+    test byte [ffe_k + FFK_FLAGS], FFKF_PRE
+    jz .ring
+    push ax                     ; (the VGA's: DX = where the beam is, by the counts since the
+    call ffe_wnow               ; refresh on the glass began)
+    xchg ax, dx
+.b:
+    mov ax, dx
+    sub ax, [ffe_k + FFK_REFP]
+    jb .b1
+    xchg ax, dx
+    jmp short .b
+.b1:
+    pop ax
+.ring:
     mov cx, 4
     FFE_VCALL FFV_HALF
     jc .e

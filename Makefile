@@ -23810,13 +23810,21 @@ $(BUILD)/EIGHT.FFT: $(FF_FFT) $(FF_ESCSRC) $(FF_8SRC) $(BUILD)/ff8fins.bin
 	python3 tests/flipper/ff8table.py --build $(BUILD) -o $@ --report
 $(BUILD)/eight-t720.img: $(BUILD)/flipper.o88 $(BUILD)/EIGHT.FFT tools/os88disk.py
 	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(BUILD)/EIGHT.FFT $(BUILD)/flipper.o88
+# ...and the same with a CAST, poses kept in RAM (FLIPPER-SPEC 121.7; tests/flipper/ff8cast.py)
+FF_8CSRC := tests/flipper/ff8castt.py tools/ffcast.py
+$(BUILD)/ff8cast.bin: tests/flipper/ff8cast.asm tests/flipper/ff8fins.asm tests/flipper/ff8fins.inc $(FF_INC) $(BUILD)/ffexpt.inc
+	python3 tools/fftlink.py --code $< -I $(BUILD) -I tests/flipper $(if $(FFTEST),-D FF_TEST) -o $@ --map $(BUILD)/ff8cast.map
+$(BUILD)/EIGHTC.FFT: $(FF_FFT) $(FF_ESCSRC) $(FF_8SRC) $(FF_8CSRC) $(BUILD)/ff8cast.bin
+	python3 tests/flipper/ff8castt.py --build $(BUILD) -o $@ --report
+$(BUILD)/eightc-t720.img: $(BUILD)/flipper.o88 $(BUILD)/EIGHTC.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(BUILD)/EIGHTC.FFT $(BUILD)/flipper.o88
 # ...and for a 720KB drive, which the rows that began before 117 boot (tests/flipper/ffs1.py)
 $(BUILD)/escape-t720.img: $(BUILD)/flipper.o88 $(BUILD)/ESCAPE.FFT tools/os88disk.py
 	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(BUILD)/ESCAPE.FFT $(BUILD)/flipper.o88
 # the TEST engine's disks, in its private tree (FFTEST=1), for the suite's
 # rows to declare in wants=: the inner make is what knows whether it is
 # current, so this rule always asks it
-$(BUILD)/fftest/event360.img $(BUILD)/fftest/640k-360.img $(BUILD)/fftest/escape-t720.img $(BUILD)/fftest/eight-t720.img: FFTEST-ASK
+$(BUILD)/fftest/event360.img $(BUILD)/fftest/640k-360.img $(BUILD)/fftest/escape-t720.img $(BUILD)/fftest/eight-t720.img $(BUILD)/fftest/eightc-t720.img: FFTEST-ASK
 	$(MAKE) BUILD=$(BUILD)/fftest FFTEST=1 $@
 .PHONY: FFTEST-ASK
 FFTEST-ASK:

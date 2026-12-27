@@ -214,7 +214,10 @@ FFV_HALF    equ 16              ; THE SCROLL IN HALF-STEPS (FLIPPER-SPEC 67; the
                                 ; the line FFV_ROWS will be told -> AX = the
                                 ; count its rows must wait for (0: none)
                                 ; 4: ROWS AHEAD (90), AX = the PIT counts there
-                                ; are: one thing done, or CF = 1
+                                ; are: one thing done, or CF = 1 (a card whose
+                                ; block says FFKF_AHD). The VGA's: a piece of a
+                                ; table's cast (121), DX = the counts since the
+                                ; refresh on the glass began
 FFV_HELP    equ 17              ; THE HELP PAGES (FLIPPER-SPEC 66), AH = FFHV_*,
                                 ; from the spine's own loop with no FFE_FRAME
                                 ; between OPEN and SHUT. The chunk is in the
@@ -229,10 +232,13 @@ FFHV_SHUT   equ 2               ; the game's screen again, and the room's map
 FFHV_MEND   equ 3               ; the room's map alone
 FFHV_TICK   equ 4               ; the next retrace waited for, and the
                                 ; palette's cycles in it
+FFHV_CAST   equ 5               ; (no page of help: the spine's word to the VGA's) DX =
+                                ; the claim that has the table's cast (FFC_CAST), from
+                                ; now on; 0: it has gone (FLIPPER-SPEC 121)
 FFV_NVERB   equ 18
 FFH_GLYB    equ 95 * 8
 FFH_TAIL    equ 1024            ; the room's end: the glyphs, the module's notes
-FFH_ROOMV   equ 8192            ; the least the VGA's room is, with that
+FFH_ROOMV   equ 6656            ; the least the VGA's room is, with that
 FFH_VGAB    equ 64384           ; 200 lines of 320, and the ball's box
 FFV_DALL    equ 576             ; a budget that writes the whole display
                                 ; (ffdmd.inc's FD_ALL: ffvdisp.inc checks)
@@ -294,6 +300,7 @@ FFK_SIZE    equ 18
 FFKF_PAL    equ 1               ; has palette steps (FFV_PAL is worth calling)
 FFKF_CLI    equ 2               ; interrupts off from the rise through the
                                 ; palette, every image (the VGA)
+FFKF_AHD    equ 8               ; the time before the sync is worth FFV_HALF, CX = 4
 FFKF_PRE    equ 4               ; FFV_FLIP goes BEFORE the wait: the card
                                 ; takes its start address at the retrace's
                                 ; start or earlier (the VGA: FLIPPER-SPEC 7)
@@ -314,7 +321,9 @@ FFL_VSEG    equ 16              ; the card's framebuffer segment (FSI_SEG)
 FFL_IMG0    equ 18              ; the table image in RAM (the 6845 cards)...
 FFL_IMG1    equ 20              ; ...and its second half (the Hercules)
 FFL_BALL0   equ 22              ; the ball's frames
-FFL_BALL1   equ 24              ; the VGA's: a table's second ball (0: it has one)
+FFL_BALL1   equ 24              ; the VGA's: a table's second ball (0: it has one). The
+                                ; Hercules's: roll frames ready at their shifts, as many as
+                                ; its first word says (FLIPPER-SPEC 122.3; 0: none)
 FFL_SPLIT   equ 26              ; the first line held in FFL_IMG1
 FFL_SET     equ 28              ; the settings: FFS_*, and in the high byte FFYO_*
 FFL_MAP0    equ 30              ; the collision map, level 0 (48,000 bytes)
@@ -565,6 +574,9 @@ FFAP_OWN    equ 80h             ; in the count of pages: THEY ARE THE TABLE'S, a
 FFAP_WHEN   equ 0               ; byte: 1 = only once a game has been played
 FFAP_TEXT   equ 1               ; two lines of FFW_COLS, as an objective's
 FFAP_SIZE   equ 1 + 2 * FFW_COLS
+FFC_CAST    equ 30              ; WHAT STANDS IN ONE PLACE and changes its picture, the
+                                ; VGA's: FFCB_*, below. Read last, and it stays where it
+                                ; was read (FLIPPER-SPEC 121)
 FFC_CODE    equ 29              ; THE TABLE'S OWN CODE, every card's: an image and
                                 ; its fixups (tools/fftlink.py, fftab.inc), read
                                 ; into a claim, linked, and the claim given back
@@ -772,7 +784,7 @@ FFBV_PAIR   equ FFBV_AREA + 4 * FFBV_NAREA ; words: where THE FLIPPERS' CHANGES 
 FFBV_BODY   equ FFBV_PAIR + 6
 FFBV_SHW    equ 5               ; a shape's rectangle: addresses a row, at most...
 FFBV_SHH    equ 16              ; ...and rows
-; the 6845 cards', as it is in the file (FLIPPER-SPEC 6.7, 120): the head above, the roll
+; the 6845 cards', as it is in the file (FLIPPER-SPEC 6.7, 122): the head above, the roll
 ; frames' one mask and the frames, FFB_RW bytes a row, then each blur frame's mask and
 ; pixels, FFB_BW. What FFV_INIT makes of it in play is over it: on a CGA every frame at four
 ; shifts, rows of 6 (ffball4.inc); on a Hercules the blur frames as STRIPS (ffball1.inc), which
@@ -780,6 +792,7 @@ FFBV_SHH    equ 16              ; ...and rows
 ; the claim's bytes over the chunk's
 FFB6_ROWB   equ 6
 FFB6_STRIPS equ 20416
+FFB6_READY  equ FFB_NROLL * 6 * 21 ; ...and a Hercules's roll frames at one shift
 FFB6_MORES  equ FFB6_STRIPS - FFB_NBLUR * 10 * 26
 FFB6_MOREC  equ (FFB_NROLL + 1) * 13 * (24 - 4) + FFB_NBLUR * 16 * (48 - 10)
 
@@ -1034,6 +1047,14 @@ FFV_PUT     equ 83h             ; FFV_POSE with AH this, the VGA's: CX words a p
                                 ; plane 0's first, into VRAM at DI - what nobody sees: a
                                 ; part of the pose store whose flippers are out of the
                                 ; view (FLIPPER-SPEC 119.5). Any time but in a window
+FFV_CAST    equ 84h             ; FFV_POSE with AH this, the VGA's: WHAT STANDS IN ONE PLACE,
+                                ; its poses in RAM (FLIPPER-SPEC 121). AL = a box, DL = the
+                                ; pose it is to show -> AL = its pieces that do not yet.
+                                ; AL = 0FFh, once an image, before FFV_LOOSE is asked in it:
+                                ; DX = the counts since the refresh on the glass began ->
+                                ; AL = the bit of a slot that was made again: it, and what
+                                ; shares its cell, has had its move of this image; CX = where
+                                ; in the module's segment the boxes' bytes of that AL are
 FFV_CSET    equ 81h             ; FFV_POSE with AH this, the CGA's: AL = the look,
                                 ; whose two registers go at the next sync
 FFLO_FIRST  equ 0               ; word: the first sprite of theirs, two a slot
@@ -1157,6 +1178,54 @@ FFO_%1 equ FFO_N
     FFO PAD0, FFO_N & 1
 FFO_SHARED  equ FFO_N
 FFO_CAP     equ 640             ; the room the engine has for a table's
+
+; --- FFC_CAST --------------------------------------------------------------------
+; Made by tools/ffcast.py, read by ffcast.inc: a block. One is the chunk; there may be another,
+; behind what else is in the segment of the VGA's palette (FFL_BALL1 for a table with ends, else
+; the ball's), of the boxes and pieces that follow the first's. Its places are in its segment
+FFCB_MAGIC  equ 0               ; 'CB'
+FFCB_NB     equ 2               ; byte: boxes...
+FFCB_NP     equ 3               ; ...byte: pieces
+FFCB_BOXES  equ 4               ; word: FFCX_SIZE bytes a box
+FFCB_PIECES equ 6               ; word: FFCP_SIZE bytes a piece
+FFCB_NEXT   equ 8               ; word: the other block's place (0: none)
+FFCB_SIZE   equ 10
+FFCB_MAXP   equ 176             ; pieces, both blocks'
+FFCB_MAXB   equ 32              ; boxes
+FFCX_Y0     equ 0               ; a box: words, its first line and the one past its last...
+FFCX_Y1     equ 2
+FFCX_X0     equ 4               ; ...bytes, its first address in a line and past its last...
+FFCX_X1     equ 5
+FFCX_P      equ 6               ; ...byte, its first piece in the block...
+FFCX_N      equ 7               ; ...byte, how many...
+FFCX_IDS    equ 8               ; ...word: for each pose a byte a piece, its picture. Pose 0
+                                ; is pictures 0, and is what the plate has...
+FFCX_SPR    equ 10              ; ...byte: a sprite of the pose store that stands in it (a
+                                ; flipper that is won or lost), 0FFh none...
+FFCX_POSES  equ 11              ; ...byte, poses
+FFCX_SIZE   equ 12
+FFCP_Y0     equ 0               ; a piece: its lines and addresses, as a box's...
+FFCP_Y1     equ 2
+FFCP_X0     equ 4
+FFCP_X1     equ 5
+FFCP_ORG    equ 6               ; ...word: 80 x its first line...
+FFCP_COST   equ 8               ; ...word: its dearest picture, PIT counts...
+FFCP_PICS   equ 10              ; ...word: where its pictures' places are, a word each...
+FFCP_LINES  equ 12              ; ...byte: that cost in lines of the view the beam goes...
+FFCP_BOX    equ 13              ; ...byte: whose it is, of both blocks' boxes
+FFCP_SIZE   equ 14
+; a picture's stream: two bytes an item, how far the address goes on and where in the tower
+; that writes (ffcast.inc cst_tower): the low byte of an entry
+FFCE_EVEN   equ 24              ; less n / 2: a run of n bytes, even; they follow
+FFCE_ODD    equ 57              ; less n / 2 (n odd)
+FFCE_PASS   equ 67              ; not how far on but the planes, a bit each: from the piece's
+                                ; place again
+FFCE_ONES   equ 16
+FFCE_ONE    equ 216             ; less 8 n: n pixels by themselves, 16 at most: for each how
+                                ; far from the last, and it. The address stands on the last
+FFCE_END    equ 225
+FFCE_SIZE   equ 226
+FFCE_RUN    equ 48              ; the longest run
 
 ; --- FFC_TRIG ------------------------------------------------------------------
 FFG_SIN     equ 0               ; 1024 words, 1.14 (COS is SIN a quarter on)

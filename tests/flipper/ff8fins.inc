@@ -20,4 +20,6 @@ F8P_SIZE    equ 14              ; ...x, y (dwords), vx, vy, and the flippers tha
     FFO WET, 4                  ; the line the pull turns at
     FFO PAD, FFO_N & 1
 FFO_SIZE    equ FFO_N           ; (and behind it, read where it is: the places)
+F8_BOXES    equ 9               ; (F8_CAST) five of the cast, and four flippers
+F8_SLOTS    equ 5
 FFEV_LAST   equ 40
