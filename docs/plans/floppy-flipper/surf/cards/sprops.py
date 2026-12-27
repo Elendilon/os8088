@@ -519,6 +519,7 @@ def records():
     add("sun", lambda P, q: C.sun(P, int(q[1])), ["r0", "r1"], "always", "2 a second", "SLOW", layer=False)
     for d in ("top", "foot"):
         add("bulbs_" + d, lambda P, q, d=d: C.bulbs(P, int(q[1]), d), ["b0", "b1"], "HANG EIGHT, a SUNDAY SET", "6 a second then", "SLOW", layer=False)
+    add("car", lambda P, q: C.gondola(P, q), ["shut", "open", "in"], "HANG EIGHT; the ball is in it", "a mode", "SLOW", layer=False)
     add("crab", lambda P, q: C.crab(P, int(q[1])), ["c0", "c1"], "the ball is at his edge", "now and then", layer=False)
     add("eye", lambda P, q: C.eye(P, int(q[1])), ["e0", "e1", "e2"], "EV KNOCK; the spout", "when it is knocked", layer=False)
 
@@ -705,6 +706,14 @@ def drop(P, q="drop"):
     P.put(ell(0, 1, 2.6, 2.8) | poly([(-2, 0), (2, 0), (0, -5)]), 3, 1, 1.2)
 
 
+def flat(P, q="flat"):
+    """The ball with the air gone out of it, in its place as it sinks: a dent, a crease, and the stripes run together."""
+    P.at(LX, LL)
+    P.put(blob((-7.4, 1.2), (-5.6, -3.0), (-1.4, -1.4), (2.6, -4.0), (6.8, -1.4), (7.6, 2.4), (3.0, 4.6), (-4.0, 4.6)), 3, 1, 1.5, name="fb")
+    P.put(poly([(-3.4, -3), (0.6, -3), (3.4, 5), (-1.6, 5)]), 2, 0.5, clip="fb")
+    P.put(strand([(-5.4, 1.4), (-1.0, 0.0), (5.6, 1.6)], 0.8, 0.8), 0, 0, clip="fb")
+
+
 def loose():
     """[(id, fn, pictures, what moves it, how often)]"""
     return [("gull", gull, ["g0", "g1", "g2", "hit"], "the three of them; EV GULL", "one of the three an image, in turn"),
@@ -713,4 +722,4 @@ def loose():
             ("shoal", shoal, ["l0", "l1", "r0", "r1"], "the shoal, when there is no diver in the lane", "the same"),
             ("bottle", bottle, ["b0", "b1"], "a message", "as it drifts"), ("crest", crest, ["r", "l"], "under a ridden ball", "a ride"),
             ("spray", spray, ["s0", "s1"], "SPLASH, SURFACE, DUNK", "0.2 s as the ball goes through"), ("jet", jet, ["j0", "j1"], "the spout", "half a second"),
-            ("cone", cone, ["cone"], "stop thief: dropped", "once"), ("drop", drop, ["drop"], "let go", "once")]
+            ("cone", cone, ["cone"], "stop thief: dropped", "once"), ("drop", drop, ["drop"], "let go", "once"), ("flat", flat, ["flat"], "out of breath", "all the way down")]

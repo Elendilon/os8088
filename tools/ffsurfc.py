@@ -1,5 +1,5 @@
 """EIGHT WAYS ON THE SMALL CARDS (docs/FLIPPER-SPEC.md 123): what tools/ffsurf.py puts in the table's file for a CGA and a Hercules
-beside the two plates - the eight flippers, the 39 boxes of his cast and lamps, the ten loose things, their places in memory.
+beside the two plates - the eight flippers, the 40 boxes of his cast and lamps, the eleven loose things, their places in memory.
 
 It is all surf/cards/out/ew-props.json's and its strips' (surf/cards/CARDS.md); the numbers are apps/flipper/ffabi.inc's (FFXB_*, FFXL_*,
 FFXK_*), and this refuses when the two do not say the same things in the same order.
@@ -31,8 +31,8 @@ CLASS = {"eye_l": "AMB", "eye_r": "AMB", "mouth": "AMB", "sun": "AMB", "legs": "
 BITS = {"cga": 2, "herc": 1}
 # a slot's cell, bytes a line and lines: two places of its thing that can be told as one change. More than it holds: the plate is put
 # back and the thing drawn anew, which is right as well and is two boxes to write
-CELL = {"cga": ((9, 34),) * 3 + ((9, 28), (9, 32), (7, 16), (9, 28)), "herc": ((9, 52),) * 3 + ((9, 42), (9, 50), (7, 24), (9, 42))}
-SLOT = (("gull", "thief"),) * 3 + (("diver",), ("shoal",), ("bottle",), ("crest", "spray", "jet", "cone", "drop"))
+CELL = {"cga": ((9, 34),) * 3 + ((9, 28), (9, 32), (7, 16), (9, 28)), "herc": ((9, 50),) * 3 + ((9, 42), (9, 50), (7, 24), (9, 42))}
+SLOT = (("gull", "thief"),) * 3 + (("diver",), ("shoal",), ("bottle",), ("crest", "spray", "jet", "cone", "drop", "flat"))
 _P = {}
 
 
