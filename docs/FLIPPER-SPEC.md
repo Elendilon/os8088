@@ -10298,7 +10298,10 @@ ESCAPEMENT's free flight is 3.5k (119.8): the sea's low bytes, three gulls, the 
 | Enter to the first frame, s, of it in reads and unpacking | 21.0: 7.5, 7.6 | 11.9: 3.7, 3.7 | 13.9: 4.1, 4.4 |
 | ...with the show | 23.7: 9.3, 8.5 | 14.3: 5.1, 4.7 | 17.1: 5.9, 5.2 |
 
-(ESCAPEMENT by the same count: 390, 411.5 and 482.5KB at their most.) The memory is the cast's to come: the report's figures for that stand. The show is 27.5KB of it: 22.7 of clips and pages,
+With the VGA's cast (120.17), measured by `ffmem.py` with 454KB free at the desktop: a launch claims 287KB at its most of the 332 it may, so 45KB are over, and 46KB in play; `NEEDKB` 331. Code 21,154 bytes, of it the rule 2.2KB and
+the VGA's side 1.6KB; 2.1KB of the table's room are left on a VGA, 5.2 on the small cards. Enter to the first frame 31.3 s: 13.8 in reads, 11.3 unpacking. The file is 62 clusters more.
+
+(ESCAPEMENT by the same count: 390, 411.5 and 482.5KB at their most.) The show is 27.5KB of it: 22.7 of clips and pages,
 in the regions grid's claim, and 5.1 of songs and effects behind the map.
 
 ### 120.11 The displays
@@ -10368,8 +10371,8 @@ In that game every page, clip and effect is met and no image is another's. The w
 the view. `ffsurf.py cast_check()` refuses when the two have another name, timer or line of the lift. `ocast.py --selfcheck` plays games until all 117 poses, pictures and moods have been met.
 
 - **A pose stands two tenths of a second at the least**, but for those that come at once (`URGENT`: a blow, a throw). He blinks and looks about by the same clock.
-- **His eyes are under the board only when no view can have them above it.** A ball that has been deep has his head swing down in four pictures, from the left or the right, on the ball's side; it goes up again when the view is still so far below that
-  the last of it is gone before his face is on the glass, and the face is whole again before the view comes to it.
+- **His eyes are back before the view is.** A ball that has been deep has his head swing down in four pictures, from the left or the right, on the ball's side; the face above goes for as long. **It is back from the moment he turns round**, wherever the view is: when the ball will be at the surface in half a second, or the view goes up. On a VGA
+  that is a third of a second's drawing and goes before all else, in a flip's images too (`[ffov_eyes]`). For as long there may be two heads; a view of one without eyes, and nobody under the board, has the row red past three images together.
 - **What strikes is felt**: the pelican flinches with a puff, the boy's hat goes over his eyes, the clam shuts, the moray stares and then goes in, a gull and the diver have a picture of being hit, and each who gave his fins away stands without them.
 - It has no clock but the model's steps; images that were not asked make its timers longer and nothing else, 16 steps at the most a time.
 
@@ -10378,9 +10381,12 @@ the view. `ffsurf.py cast_check()` refuses when the two have another name, timer
 Eight boxes of section 121's writer: his face (16 poses; none is one), the pelican (12: with his fin, without, fed), the boy (12), the clam, the moray, the boat with the gold, the gondola, and what a gull let go. 62,140 bytes are the launch's claim,
 18,884 lie behind the colours; both ship packed, 50KB. What a flipper's place has of a box is cut from it, and **the fins' own poses have the feet of whoever wore them, bare** (`worn()`): there a won fin leaves them.
 
-- **Nothing of it is in the images of a flip or a strike** (`ffov_quiet`, `[ffe_quiet]`): twelve images from a stroke in play, four from any other blow, and none while steps are owed or in a long image. The colours wait with it, nine images at the most.
+- **Nothing of it is in the images of a flip or a strike** (`ffov_quiet`, `[ffe_quiet]`): twelve images from a Shift that goes down in play, four from a blow, and none while steps are owed or in a long image. The colours wait with it: six images from a Shift at the least, nine at the most.
 - **By turns**: in one image of three who looks how is asked, and the colours are told; in the other two a loose thing is made again. Each looks first at what is left of the image (`ffov_time`), less what a clip or a page being drawn may take.
-- **Who has begun to change is made whole first** (`ffov_write`, `[ffov_on]`): 5 to 31 pieces, a tenth of a second to a third.
+- **Who has begun to change is made whole first** (`ffov_write`): 5 to 31 pieces, a tenth of a second to a third, and a box is gone on with till it is whole. When all that is left lies under something it is asked again after four images (`[ffov_shy]`), for the
+  birds want those. A blow is felt for eight tenths, since the first two or three go by before anything of it is drawn; in a long image nothing is, so one that keeps striking the pelican is seen to have struck him late.
+- **The beam**: a piece is written when the beam is past its last line and not back at its first before it is done, or not yet there by 18 lines (`CST_GRDA`: a timer's tick and the music's in it). Before 2026-12-27 a piece at the view's top could be begun as the beam left it
+  and be met by the next refresh. Two or three refreshes in a thousand still have a line of one as neither picture.
 - **What lies under the ball or a bird waits for it to be gone.** The writer can write it with care, but waits for the beam first, and at half refresh that was 60k clocks and a late image each time (`CAST_SOFT`). So the ball is in the pelican's pouch
   while he draws breath, and is not drawn.
 

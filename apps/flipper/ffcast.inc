@@ -89,13 +89,13 @@ ffv_cst_here:
     ret
 
 ; ffv_cst - FFV_CAST: AL = a box, DL = its pose, asked for -> AL = its pieces that are not
-; so yet. AL = 0FFh, or 0FEh, nothing to be written with care in it: an image begins, DX = the counts since its refresh did (below) -> AL =
+; so yet. AL = 0FFh, or 0FEh, nothing to be written with care in it (0FDh: and the first box first): an image begins, DX = the counts since its refresh did (below) -> AL =
 ; the loose thing that was made again, its bit, and CX = where in our segment the boxes'
 ; bytes are, how many of each one's pieces are not so yet. Clobbers everything but DS
 ffv_cst:
     cmp byte [cst_on], 0
     je .no
-    cmp al, 0FEh
+    cmp al, 0FDh
     jb .ask
     mov [cst_soft], al
     call cst_image
@@ -160,7 +160,7 @@ cst_box:
 
 ; ffv_cst_go - FFV_HALF: AX = the PIT counts there are, DX = the counts since the refresh
 ; on the glass began: CST_MANY PIECES at most, first those of a box in the view, then those of
-; one that is not. CF = 1: none. CF = 0 with nothing written: the beam is on one - the engine
+; one that is not. CF = 1: none. CF = 0, AL = 0: nothing written, the beam is on one - the engine
 ; asks again. Clobbers everything but DS
 ffv_cst_go:
     cmp byte [cst_any], 0
@@ -174,6 +174,7 @@ ffv_cst_go:
     mov [cst_left], ax
     mov word [cst_with], CST_MANY << 8 | 1
     call cst_scan
+    mov al, [cst_done]
     jnc .r
     cmp byte [cst_spin], 1      ; (CF = 1: none that the beam keeps)
 .r:
@@ -555,7 +556,11 @@ cst_image:
     movsw
     mov al, [ffv_old]
     mov [cst_oball], al
+    mov byte [cst_pass], 1      ; (from the box that was being written on, till it is whole: by turns,
+    cmp byte [cst_soft], 0FEh   ; or his eyes, the first, had all the time there is and the others
+    je .on                      ; never came to stand)
     call cst_scan.top
+.on:
     cmp byte [cst_hit], 0
     jne .again
     cmp byte [cst_any], 0
@@ -579,8 +584,8 @@ cst_image:
     mov [cst_kept], bh          ; (...since the first that a ball or a thing kept)
     inc byte [cst_age]
 .k:
-    cmp byte [cst_soft], 0FEh   ; (a ball is in play: what lies under something waits for it to
-    je .r0                      ; have gone)
+    cmp byte [cst_soft], 0FFh   ; (a ball is in play: what lies under something waits for it to
+    jne .r0                     ; have gone)
     cmp byte [cst_age], CST_WAIT
     ja .go
     cmp byte [cst_idle], CST_LATE
@@ -864,7 +869,7 @@ cst_tower:
     times 255 db 0              ; (what it moves by at most)
 cst_go:     dw 0                ; where it stands (0: not moved yet)
 cst_on:     db 0                ; the cast is there
-cst_soft:   db 0                ; 0FEh: nothing is written with care in this image
+cst_soft:   db 0                ; 0FEh, 0FDh: nothing is written with care in this image (and from the first box)
 cst_any:    db 0                ; a piece may not be as it is to be
 cst_b0:     db 0                ; the first block's boxes...
 cst_nb:     db 0                ; ...both blocks'...

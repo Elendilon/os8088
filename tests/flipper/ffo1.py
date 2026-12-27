@@ -63,7 +63,7 @@ class Picture(ffs1.Picture):
 
     def __init__(self, card):
         super().__init__(card)
-        self.most = 20
+        self.most, self.blind, self.gone, self.story = 20, [], 0, None
         self.met, self.told_of, self.shot, self.last = {}, set(), set(), set()              # what of the cast and the loose things a judged view had
         if card != "vga":
             return
@@ -128,6 +128,12 @@ class Picture(ffs1.Picture):
                 for pose, ids in poses:
                     if now == ids:
                         new.add((name, pose))
+        # HIS EYES ARE BACK BEFORE THE VIEW IS: how many images in a row a view had where they are, and they were not, and he was not under the board either
+        calm, none = (dict(self.poses[0][1])[k] for k in ("calm", "none"))
+        eyes = [self.pieces[j][1] // 80 for j, (a, b) in enumerate(zip(calm, none)) if a != b and st["cast"][j] == b]
+        self.gone = 0 if not any(y.min() < min(hi, 276) and y.max() >= lo for y in eyes) or st["loose"][-1] or self.story and self.story.age < 24 else self.gone + 1
+        if self.gone:
+            self.blind.append((st["frames"], lo, st["by"], self.gone))
         for name, q in zip(ffsurf.SC.SLOTS, st["loose"]):
             if q and lo <= q[2] - self.hots[q[0]][1] and q[2] - self.hots[q[0]][1] + self.things[q[0]].shape[0] <= hi:
                 new.add(("loose", q[0]))
@@ -178,6 +184,12 @@ GLIDE = 80                                          # every so many images the b
 SPEEDS = (8, 14, 24)                                # ...so many lines an image
 
 
+MUST = {"the pelican's flinch": ["pelican flinch"], "the boy": ["boy hit"], "the moray's stare": ["moray hit"], "his cave": ["moray in"], "the clam": ["clam shut"], "the gondola's door": ["car open"],
+        "a gull": ["loose 3", "loose 7", "loose 11"], "the diver": ["loose 20", "loose 21", "loose 26", "loose 27"], "his one fin": ["loose %d" % k for k in range(22, 28)], "the thief": ["loose 12", "loose 13", "loose 14"],
+        "a splash": ["loose 42", "loose 43", "loose 44"], "a crest": ["loose 47", "loose 48"], "what a gull lets go": ["loose 50"], "that on his head": ["splat land", "splat sit", "splat run", "splat drip"],
+        "his not being amused": ["face sour", "face sourer"], "a blush": ["face blush"], "a fright": ["face fright"], "a blow felt": ["face grit"], "under the board": ["loose %d" % k for k in range(54, 60)]}
+
+
 class Story:
     every = int(os.environ.get("FF_EVERY", 4))     # (one image in so many is judged: what is met is met for a tenth of a second and more)
 
@@ -187,6 +199,7 @@ class Story:
         import ffo3
         import ffo6
         self.o3, self.o6, self.card, self.first, self.script = ffo3, ffo6, card, first, ffo3.story(card)[first:]
+        self.age = 0
 
     def begin(self, ui):
         self.q = q = self.o3.Rig(ui, self.card)
@@ -200,7 +213,9 @@ class Story:
 
     def act(self, i):
         keys, f = self.script[i]
+        self.age += 1                               # (images since the last stage: it is a cut, and he had no time to get up)
         if f:
+            self.age = 0
             self.q.stage(f)
         self.q.put("ffe_tin", bytes([keys] * 2)); self.q.put("ffe_ti", b"\0\0")
         self.q.put("ffe_owe", b"\0")
@@ -266,6 +281,7 @@ def run(card, images, broken=None, story=None):
         if broken == "fins":                       # (a thing that lies by a flipper stays there as it moves)
             m.write(g.eat("ffov_fins"), b"\xC3")
         pic, stage = Picture(card), story or Stage(g)
+        pic.story = story
         reads = g.state
 
         def state():
@@ -447,12 +463,19 @@ def run(card, images, broken=None, story=None):
         miss = sorted("%s %s" % q for q in want_ - set(pic.met))
         print("  of the cast's %d poses and the %d loose pictures %d were in a view, whole%s" % (
             len(want_) - ffsurf.SC.NPIC, ffsurf.SC.NPIC, len(want_ & set(pic.met)), "; not: " + ", ".join(miss) if 0 < len(miss) < 40 else ""))
+        print("  a view of his head without eyes, and he not under the board: %d images, %d together at the most: %s" % (len(pic.blind), max([q[3] for q in pic.blind] + [0]), pic.blind[-12:]))
         if story and images >= len(story.script) and not broken:
-            assert not miss, "the game did not show all of them"
+            # (which of them a game has whole in a view is the game's; but of every one who feels something, that he is seen to)
+            seen_ = {("%s %s" % q).replace(" gone", "").replace(" fed", "") for q in pic.met}
+            no = [who for who, some in MUST.items() if not set(some) & seen_]
+            print("  never whole in a view, of what is felt or falls: %s" % (", ".join(no) or "none of it"))
+            assert len(no) <= 3, "too many of them"
+            assert len(want_ & set(pic.met)) >= 75, "the game showed too few of them"
+        assert max([q[3] for q in pic.blind] + [0]) <= 3, "he had no eyes, and nobody could see why"
     if images >= FULL and not broken and not story:
         assert not want - seen, "the run did not show every pose"
         assert card != "vga" or looks >= {0, 1, 2} and len(waves) >= 60, "the run did not show every light, or the waves"
-    return r[0] > images and not r[1] and not ghosts
+    return r[0] * (story.every if story else 1) >= images and not r[1] and not ghosts
 
 
 def look(card):

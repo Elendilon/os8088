@@ -198,17 +198,38 @@ ffo_props:
     call ffov_wait
     mov al, [ffe_long]          ; NONE OF THIS IN A LONG IMAGE, NOR WHILE STEPS ARE OWED, NOR IN THE
     or al, [ffe_owe]            ; THIRD OF A SECOND FROM A STROKE OR A STRIKE: it waits; and the
-    or al, [ffe_quiet]          ; colours too, but for one
-    jz .clear                   ; look in nine images (their steps are kept: they catch up)
+    mov ah, al                  ; colours too, but for one look in nine images (their steps are kept:
+    or al, [ffe_quiet]          ; they catch up)
+    jz .clear
+    or ah, ah
+    jnz .wait
+    cmp byte [ffov_eyes], 0     ; BUT FOR HIS EYES: a fin that sends the ball up from the deep sends the
+    je .up                      ; view after it, to a head whose face is under the board
+    call ffov_write
+    jmp short .wait
+.up:
+    cmp byte [ffo_ps + FFOX_FACE], FFOX_FACE_NONE
+    jne .wait
+    cmp byte [ffs_vy + 1], 0
+    jl .cast
+.wait:
     inc byte [ffo_age]
     cmp byte [ffo_age], 9
     jb .same
     jmp short .walk
 .clear:
-    cmp byte [ffov_on], 0       ; ONE WHO HAS BEGUN TO CHANGE is gone on with first, as long as
-    je .turn                    ; pieces of it can go down
+    cmp byte [ffov_busy], 0     ; ONE WHO HAS BEGUN TO CHANGE is gone on with first, as long as
+    je .turn                    ; pieces of it can go down. When all that is left lies under
+    dec byte [ffov_shy]         ; something it is asked again after four images: the birds have those
+    jns .turn
+    mov byte [ffov_shy], 0
     call ffov_write
-    jc .turn
+    jnc .went
+    cmp byte [ffov_eyes], 0
+    jne .turn
+    mov byte [ffov_shy], 4
+    jmp short .turn
+.went:
     inc byte [ffo_age]
     cmp byte [ffo_age], 6
     jb .same

@@ -8,7 +8,8 @@
 CAST_N      equ 8               ; face, pelican, boy, clam, moray, wreck, gondola, what a gull let go
 %macro CAST_SOFT 0              ; NO PIECE IS WRITTEN UNDER WHAT LIES ON IT: with care it is 60k clocks,
     mov al, 0FEh                ; for the beam is waited for. The birds move on; and the ball is in
-%endmacro                       ; the pelican's pouch while he fills it (ffo_where)
+    sub al, [ffov_eyes]         ; the pelican's pouch while he fills it (ffo_where). (0FDh: his face
+%endmacro                       ; before all others)
 %include "ffcastq.inc"
 FFOVP_THIEF equ 12              ; the module's pictures (tools/ffsurfcast.py FIRST): a gull's
 FFOVP_EDGE  equ 15              ; are four a bird; what of the thief is not over the edge;
@@ -21,12 +22,12 @@ FFOVP_PEEK  equ 52
 FFOV_PEEK   equ FFOG_N          ; ...and his head under the board, the last slot
 FFOV_N      equ FFOG_N + 1
 FFOV_QUIET  equ 12              ; images from a stroke that have nothing of these in them
-FFOV_LOOK   equ 15500           ; ...who looks how is asked, and what the colours do, with these
+FFOV_LOOK   equ 16500           ; ...who looks how is asked, and what the colours do, with these
 FFOV_DISP   equ 9000            ; ...and what a clip, or a page being drawn, may take of an image
-FFOV_AFTER  equ 12500           ; PIT counts of an image kept for what comes after the writer in it
-FFOV_WHOLE  equ 18800           ; PIT counts to the sync that a thing's making wants, with what comes
-FFOV_CELL   equ 13500           ; after it in the image: all of it; the first half; the other
-FFOV_REST   equ 16500
+FFOV_AFTER  equ 12800           ; PIT counts of an image kept for what comes after the writer in it
+FFOV_WHOLE  equ 19500           ; PIT counts to the sync that a thing's making wants, with what comes
+FFOV_CELL   equ 14500           ; after it in the image: all of it; the first half; the other
+FFOV_REST   equ 17500
 
 ; ffov_init - every box and thing as the plate has them. Clobbers AX, CX, DI, ES
 ffov_init:
@@ -89,6 +90,18 @@ ffov_boxes:
     movsb
     mov si, ffov_want
     mov di, cast_p
+    lodsb                       ; HIS EYES COME BACK before all else, and in a flip's images too
+    cmp al, FFOX_FACE_NONE
+    mov al, 0
+    je .e
+    cmp byte [di], FFOX_FACE_NONE
+    jne .e1
+    mov byte [ffov_shy], 0
+    inc ax
+.e:
+    mov [ffov_eyes], al
+.e1:
+    dec si
     mov cx, CAST_N / 2
     repe cmpsw
     je .r
@@ -97,7 +110,6 @@ ffov_boxes:
     inc byte [ffov_busy]
     call cast_image
 .told:
-    mov byte [ffov_left], 0FFh
     xor bx, bx
 .p:
     mov al, [ffov_want + bx]
@@ -134,6 +146,9 @@ ffov_quiet:
     cmp byte [ffs_state], FFST_PLAY
     jne .r
     mov byte [ffe_quiet], FFOV_QUIET
+    cmp byte [ffo_age], 3       ; (nor do the colours go in its first six)
+    jbe .r
+    mov byte [ffo_age], 3
 .r:
     ret
 
@@ -194,19 +209,9 @@ ffov_fins:
     cmp ax, [ffov_place + si + 6]
     jae .sn
 .meet:
-    cmp byte [ffe_quiet], 1     ; (and nothing else is made in this image: the cell is wanted for that,
-    adc byte [ffe_quiet], 0     ; and what goes would go before its image)
-    push bx
     push si
-    mov byte [ffov_pic + bx], 0FFh
-    mov ax, bx
-    mov ah, FFV_LOOSE
-    mov dx, 0FFh
-    FFE_VCALL FFV_POSE
+    call .gone
     pop si
-    pop bx
-    push ds
-    pop es
 .sn:
     dec bx
     jns .s
@@ -219,16 +224,39 @@ ffov_fins:
     jb .f
 .r:
     ret
+.gone:                          ; slot BX's is taken away, and nothing else is made in this image: the
+    cmp byte [ffe_quiet], 1     ; cell is wanted for that, and what goes would go before its image
+    adc byte [ffe_quiet], 0
+    push bx
+    mov byte [ffov_half], 0FFh
+    mov byte [ffov_pic + bx], 0FFh
+    mov ax, bx
+    mov ah, FFV_LOOSE
+    mov dx, 0FFh
+    FFE_VCALL FFV_POSE
+    pop bx
+    push ds
+    pop es
+    ret
 
 ; ffov_wait - every image, first: while the writer has pieces to come it is told that one begins,
 ; till none has. Clobbers all but DS
 ffov_wait:
-    mov byte [ffov_on], 0
     cmp byte [ffov_busy], 0
     je ffov_boxes.r
+    mov al, [ffe_quiet]         ; (none is written in these, but his eyes)
+    or al, [ffe_long]
+    jz .on
+    cmp byte [ffov_eyes], 0
+    je ffov_boxes.r
+.on:
     call cast_image
     mov es, [ffe_l + FFL_VDS]
     mov bx, [cast_cnt]
+    cmp byte [es:bx], 0         ; (his face is whole)
+    jne .f
+    mov byte [ffov_eyes], 0
+.f:
     xor ax, ax
     mov cx, CAST_N
 .c:
@@ -237,10 +265,6 @@ ffov_wait:
     loop .c
     push ds
     pop es
-    mov ah, al
-    xchg ah, [ffov_left]
-    cmp al, ah                  ; (fewer than in the last image: it is getting on. When all that is
-    adc byte [ffov_on], 0       ; left lies under something it is not, and the birds move)
     or al, al
     jnz ffov_boxes.r
     mov [ffov_busy], al
@@ -269,7 +293,8 @@ ffov_write:
     jc .e
     pop cx
     pop si
-    inc si
+    xor ah, ah
+    add si, ax                  ; (0: the beam is on one)
     loop .l
     jmp short .d
 .e:
@@ -530,8 +555,8 @@ ffov_x:     times FFOV_N dw 0   ; where each is, and what it shows
 ffov_y:     times FFOV_N dw 0
 ffov_turn:  dw 0
 ffov_busy:  db 0                ; the writer has pieces to come,
-ffov_left:  db 0                ; ...so many when this image began,
-ffov_on:    db 0                ; ...fewer than in the last
+ffov_eyes:  db 0                ; 1: his face above is to have its eyes back, and has not all of them
+ffov_shy:   db 0                ; ...and is not asked for them for so many images more
 ffov_go:    db 0                ; FFLO_HALF: by halves
 ffov_keys:  db 0
 ffov_next:  dw 0, 0, 0          ; what the one half made is to show, and where
