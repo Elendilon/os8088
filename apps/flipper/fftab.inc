@@ -28,13 +28,13 @@ FFTH_NEXP    equ 2               ; exports the table was built against: more tha
                                 ; this engine has is a newer engine's table
 FFTH_LEN     equ 4               ; bytes of the image that are in the file...
 FFTH_BSS     equ 6               ; ...and of zeros behind it
-FFTH_NFL     equ 8               ; flippers (FFE_NFLMAX at most)
+FFTH_NFL     equ 8               ; flippers: FFE_NFLMAX at most, or FFE_NFLOWN, of its own
 FFTH_FFQ     equ 10              ; FFQ_SIZE, FFO_SIZE: what it has of the two
 FFTH_FFO     equ 12
 FFTH_REGO    equ 14              ; where the regions grid is in FFL_MAP1's segment
 FFTH_EVLAST  equ 16              ; its last event's number
 FFTH_NTAB    equ 18              ; the flippers' faces' normals: 8 bytes a place, in
-FFTH_NTSZ    equ 20              ; the table's room, and their bytes
+FFTH_NTSZ    equ 20              ; the table's room, and their bytes (0: a table with none)
 FFTH_Z0      equ 22              ; its model's state, zeroed by a new game: where,
 FFTH_ZN      equ 24              ; and its bytes
 ; the hooks: near procs. DS the engine's, nothing kept but DS and SP unless said

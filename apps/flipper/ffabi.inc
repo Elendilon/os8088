@@ -804,6 +804,11 @@ FFQ_%1 equ FFQ_N
     FFQ KICK_MIN, BUMP_V, SLING_MIN, SLING_V, REST_V, CREEP_V
     FFQ PUSH_SH, PUSH_MAX, SWING0, SWING1, SWING2, SWING3
     FFQ W_UP, ACC_UP, W_DN, ACC_DN, W_SOFT, ACC_UP2, K_W, FBOX
+; (A TABLE WITH FLIPPERS OF ITS OWN, FLIPPER-SPEC 119, has eight SWINGs in a row: the four
+; words behind SWING3 are the engine's stroke's, which it does not call. Nothing but the
+; frame reads them there, for a pose: place x (FFJ_NPOSE - 1) / SWING, rounded. So one with
+; fewer places than FFJ_NPOSE has its swing written that much longer)
+FFQ_SWING4  equ FFQ_W_UP
     FFQ CAP0, CAP_U1, CAP_K1, CAP_K2, WCAP_K, WCAP_MIN
     FFQ NUDGE, NUDGE_COOL, TILT_ADD, TILT_MAX
     ; the model's cheaper-strike switches (sim/CHANGES.md, seventh pass).
@@ -828,6 +833,41 @@ FFF_TSIN    equ 20
 FFF_TCOS    equ 22
 FFF_KEY     equ 24              ; its key's bit (K_LEFT 1, K_RIGHT 2)
 FFF_SIZE    equ 26
+; a flipper of a table's OWN kind (fffin.inc, FLIPPER-SPEC 119), FFT_NFL of them in the
+; table's FFO_FIN; the engine reads none of it
+FFIN_PX     equ 0               ; dword: the pivot, 16.8
+FFIN_PY     equ 4
+FFIN_LEN    equ 8               ; words from here, to FFIN_TAPER as FFF_*
+FFIN_REST   equ 10              ; its angle at place 0
+FFIN_DIR    equ 12
+FFIN_RB     equ 14
+FFIN_RT     equ 16
+FFIN_TAPER  equ 18
+FFIN_KEY    equ 20
+FFIN_SWING  equ 22              ; its places are 0 to this...
+FFIN_HOME   equ 24              ; ...and with no key it is on its way to this one
+FFIN_FRONT  equ 26              ; 0: it strikes on both sides; 1 or -1: on that one alone
+FFIN_X0     equ 28              ; its box from the pivot (FBOX_FIT's): x lo, hi, y lo, hi
+FFIN_X1     equ 30
+FFIN_Y0     equ 32
+FFIN_Y1     equ 34
+FFIN_C0     equ 36              ; ...and its columns on the table, whole units: lo, hi
+FFIN_C1     equ 38
+FFIN_SIZE   equ 40
+; ...and their BANDS of lines, top first and apart, FFT_NFIB of them in FFO_FINB
+FFIB_LO     equ 0               ; dwords, 16.8: the first line of either's box, the last
+FFIB_HI     equ 4
+FFIB_A      equ 8               ; bytes: the two, 2 x their numbers
+FFIB_B      equ 9
+FFIB_SIZE   equ 10
+; two pairs that take turns in the VGA's pose store (ffturn.inc, FLIPPER-SPEC 119.5): a
+; table's FFO_TURN. Two words a pair, the top one's and then the bottom one's
+FFTN_SRC    equ 0               ; where its runs are in FFL_BALL1's segment...
+FFTN_RUNS   equ 2               ; ...and how many
+FFTN_END    equ 4
+FFTN_DST    equ 8               ; ...then where in VRAM both go
+FFTN_MID    equ 10              ; ...and the view's top line half way between them
+FFTN_SIZE   equ 12
 ; a patch (the plunger gate, a drop target): cells, and its bytes' offset
 FFH_CX0     equ 0
 FFH_CY0     equ 2
@@ -884,8 +924,16 @@ FFJ_BYTES   equ 3072            ; ...and the most the chunk may be (a video
 FFJ_BYTESV  equ 1928            ; ...and the most of it the VGA's module does: up to
                                 ; FFBK_PLAY's bytes, or all (Event Horizon's 1,927;
                                 ; tools/fftable.py refuses more)
-FFBK_N      equ 0               ; word: how many sprites are not on the plate, the
+FFBK_N      equ 0               ; byte: how many sprites are not on the plate, the
                                 ; first ones, flippers all (FFJ_MAXFL at most)
+FFBK_NB     equ 1               ; byte, the VGA's (FLIPPER-SPEC 119.4): its low half 0 - a
+                                ; pose has FFBD_MAX bands, the clean copy is the box whole
+                                ; - or the bands a pose has room for, and a record like a
+                                ; pose's, BEFORE pose 0's, is the clean copy's own. Its
+                                ; high half: how many of the flippers, the last ones, TAKE
+                                ; TURNS in one place of the store (FFV_PUT), which may
+                                ; not have them at FFV_SHOW: they are shown as the plate
+                                ; has them, which is FFBK_PAIR less 1 of their poses
 FFBK_PAIR   equ 2               ; word: 0, or - the VGA alone - THEIR POSES ARE
                                 ; KEPT IN BANDS (ffband.inc): FFJF_AT of one is
                                 ; its box CLEAN, the plate with no flipper, and
@@ -977,6 +1025,10 @@ FFV_SKIN    equ 82h             ; FFV_POSE with AH this, the VGA's: AL = which b
                                 ; is drawn from this image on, 0 or 1 (FLIPPER-
                                 ; SPEC 83; FFL_BALL1 is the second's frames, the
                                 ; same poles). Before FFV_BALLC
+FFV_PUT     equ 83h             ; FFV_POSE with AH this, the VGA's: CX words a plane at ES:SI,
+                                ; plane 0's first, into VRAM at DI - what nobody sees: a
+                                ; part of the pose store whose flippers are out of the
+                                ; view (FLIPPER-SPEC 119.5). Any time but in a window
 FFV_CSET    equ 81h             ; FFV_POSE with AH this, the CGA's: AL = the look,
                                 ; whose two registers go at the next sync
 FFLO_FIRST  equ 0               ; word: the first sprite of theirs, two a slot
@@ -1019,7 +1071,7 @@ FFBC_MAXW   equ 14
 FFBC_MAXH   equ 16
 FFBD_N      equ 0               ; a pose's bands: byte, how many (1 up)
 FFBD_B      equ 2               ; ...FFBD_MAX of FFBB_SIZE, top first
-FFBD_MAX    equ 3
+FFBD_MAX    equ 3               ; (or FFBK_NB's)
 FFBB_X      equ 0               ; a band: byte, byte: its first byte and line
 FFBB_Y      equ 1               ; in the flipper's box...
 FFBB_W      equ 2               ; ...its bytes a line, its lines
@@ -1027,7 +1079,7 @@ FFBB_H      equ 3
 FFBB_AT     equ 4               ; ...word: its bytes, from FFJ_STORE
 FFBB_SIZE   equ 6
 FFBD_SIZE   equ FFBD_B + FFBD_MAX * FFBB_SIZE
-FFJ_MAXFL   equ 4               ; sprites that are not on the plate, at most
+FFJ_MAXFL   equ 8               ; sprites that are not on the plate, at most
 FFJD_KIND   equ 0               ; FFJK_*
 FFJD_A      equ 1               ; EVENT: the event's code. DROP: the target
 FFJD_B      equ 2               ; EVENT: its argument

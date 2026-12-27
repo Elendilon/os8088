@@ -6,6 +6,11 @@
 ; its rows' own columns (docs/plans/floppy-flipper/k640/KPROPS.md). Included by
 ; ffvga.asm; a table that has none says so (FFJ_FLS) and costs a compare.
 ;
+; A TABLE MAY SAY (FFBK_NB, FLIPPER-SPEC 119.4) that its poses have room for more bands,
+; and that the clean copy is kept in bands too: a record like a pose's, before pose 0's.
+; Then "clean" is whatever the table made it - a flipper at rest, whose own pose is then a
+; band of no lines - and a byte of the box in none of its bands is the same in every pose.
+;
 ; A CHANGE OF POSE WRITES NO BYTE TWICE: where the old pose was and the new one
 ; is not, the clean copy; elsewhere the new pose's bands. From one pose to
 ; another tools/ffk640.py has LISTED the rectangles that differ, each from one
@@ -17,23 +22,47 @@
 ; Uses the includer's ffv_fj (the card's FFC_FLIP). Clobbers everything but DS
 ; =============================================================================
 ; ffv_binit - the sprites the plate has not got [ffv_nfl], those of them kept in
-; bands [ffv_nbd]. CF = 1: more than this module can. Clobbers AX, BX
+; bands [ffv_nbd], and what FFBK_NB says of them. CF = 1: more than this module can.
+; Clobbers AX, BX, CX, DX
 %ifmacro FFV_ONCE 0
     FFV_ONCE
 %endif
 ffv_binit:
     mov word [ffv_nfl], FFJ_NFLIP
     mov word [ffv_nbd], 0
+    mov byte [ffv_nst], 0FFh
     mov bx, [ffv_fj + FFJ_FLS]
     or bx, bx
     jz .r
-    mov ax, [ffv_fj + bx + FFBK_N]
+    mov ax, [ffv_fj + bx + FFBK_N] ; AL = how many, AH = FFBK_NB
+    mov dl, ah
+    xor ah, ah
     mov [ffv_nfl], ax
-    cmp word [ffv_fj + bx + FFBK_PAIR], 0
-    je .m
+    mov cx, [ffv_fj + bx + FFBK_PAIR]
+    jcxz .m
+    dec cx                      ; (FFBK_NB's: the pose of those that take turns that is
+    mov [ffv_npl], cl           ; the plate)
     mov [ffv_nbd], ax
 .m:
-    cmp ax, FFJ_MAXFL + 1
+    mov cl, 4
+    mov dh, dl                  ; DH = those that take turns, the last ones
+    shr dh, cl
+    mov ah, al
+    sub ah, dh
+    mov [ffv_nst], ah
+    and dl, 0Fh                 ; a pose's record: FFBD_MAX bands, or so many...
+    mov [ffv_bown], dl
+    jz .three
+    mov al, FFBB_SIZE
+    mul dl
+    add al, FFBD_B
+    mov [..@ffv_bsz], al        ; (written where it is read, before it runs)
+    mov al, [ffv_nfl]
+    jmp short .n
+.three:
+    mov byte [..@ffv_bsz], FFBD_SIZE
+.n:
+    cmp al, FFJ_MAXFL + 1
     cmc
 .r:
     ret
@@ -41,10 +70,29 @@ ffv_binit:
     FFV_STAY
 %endif
 
+; ffv_bcln - the flipper at SI -> BX = its clean copy's bands: its own, or one, the whole
+; box. Clobbers AX
+ffv_bcln:
+    xor al, al
+    cmp byte [ffv_bown], al
+    jne ffv_bent.rec
+    mov bx, ffv_bwh
+    mov ax, [si + FFJF_W]
+    mov ah, [si + FFJF_H]
+    mov [bx + FFBD_B + FFBB_W], ax
+    mov ax, [si + FFJF_AT]
+    mov [bx + FFBD_B + FFBB_AT], ax
+    ret
+
 ; ffv_bent - pose AL of the flipper at SI -> BX = its bands (FFBD_*).
 ; Clobbers AX
 ffv_bent:
+    cmp byte [ffv_bown], 1      ; (the clean copy's record is before pose 0's, if it has
+    cmc                         ; one)
+    adc al, 0
+.rec:
     mov ah, FFBD_SIZE
+..@ffv_bsz equ $ - 1
     mul ah
     add ax, [si + FFJF_ROWS]
     add ax, [ffv_fj + FFJ_NPOSE] ; (after the poses' own lines, a pair each)
@@ -53,17 +101,10 @@ ffv_bent:
     mov bx, ax
     ret
 
-; ffv_bat - what of box line AL is the flipper's in bands BX (0: every byte of
-; the box): CL, CH = its first byte and the one past the last (CL = CH: none),
-; AH = the line this stops being so at. SI = the record. Clobbers DX, DI
+; ffv_bat - what of box line AL is in bands BX: CL, CH = its first byte and the one
+; past the last (CL = CH: none), AH = the line this stops being so at, DI = the
+; band. SI = the record. Clobbers DX
 ffv_bat:
-    or bx, bx
-    jnz .b
-    xor cl, cl
-    mov ch, [si + FFJF_W]
-    mov ah, [si + FFJF_H]
-    ret
-.b:
     mov dl, [bx + FFBD_N]
     lea di, [bx + FFBD_B]
 .n:
@@ -87,26 +128,19 @@ ffv_bat:
     ret
 
 ; -----------------------------------------------------------------------------
-; ffv_bands - the flipper at SI, from pose CL (0FFh: the glass or the picture
-; holds no one pose of it) to pose CH: the rectangles, lines [ffv_blo] to under
-; [ffv_bhi] of its box, each by [ffv_bput]:
+; ffv_bands - the flipper at SI, of which the glass holds no one pose, to pose CH:
+; the rectangles, lines [ffv_blo] to under [ffv_bhi] of its box, each by [ffv_bput]:
+; the clean copy's where the pose is not, and the pose's
 ;   [ffv_bx], [ffv_by]   its first byte and line IN THE BOX
 ;   [ffv_bw], [ffv_bh]   its bytes and lines
 ;   [ffv_bs], [ffv_bst]  where it is in the store, and the store's bytes a line
 ; -----------------------------------------------------------------------------
 ffv_bands:
     mov [ffv_bsi], si
-    push cx
     mov al, ch
     call ffv_bent
     mov [ffv_bnew], bx
-    pop cx
-    xor bx, bx
-    cmp cl, 0FFh
-    je .old
-    mov al, cl
-    call ffv_bent
-.old:
+    call ffv_bcln
     mov [ffv_bold], bx
     mov al, [ffv_blo]
 .r:                             ; AL = the line
@@ -120,7 +154,8 @@ ffv_bands:
     mov al, ah
     jmp short .r
 .was:
-    push cx                     ; the old pose's bytes there...
+    mov [ffv_bob], di
+    push cx                     ; the clean copy's bytes there...
     push ax
     mov bx, [ffv_bnew]
     call ffv_bat
@@ -209,17 +244,20 @@ ffv_bands:
     dec cl
     jnz .b
     ret
-.clean:                         ; bytes CL to under CH of the clean copy
-    mov si, [ffv_bsi]
+.clean:                         ; bytes CL to under CH of the clean copy, all in the band
+    mov di, [ffv_bob]           ; at [ffv_bob]
     mov [ffv_bx], cl
     sub ch, cl
     mov [ffv_bw], ch
-    mov al, [si + FFJF_W]
-    mov [ffv_bst], al
-    mul byte [ffv_by]
+    mov al, [ffv_by]
+    sub al, [di + FFBB_Y]
+    mov ch, [di + FFBB_W]
+    mov [ffv_bst], ch
+    mul ch
+    sub cl, [di + FFBB_X]
     xor ch, ch
     add ax, cx
-    add ax, [si + FFJF_AT]
+    add ax, [di + FFBB_AT]
     add ax, [ffv_fj + FFJ_STORE]
     mov [ffv_bs], ax
     jmp [ffv_bput]
@@ -229,6 +267,9 @@ ffv_bands:
 ffv_bput:   dw 0                ; the card's: a rectangle, store to where it goes
 ffv_bsi:    dw 0
 ffv_bold:   dw 0
+ffv_bob:    dw 0                ; (the clean copy's band a line is in)
+ffv_bwh:    db 1, 0, 0, 0, 0, 0 ; (one band, the whole box: ffv_bcln)
+            dw 0
 ffv_bnew:   dw 0
 ffv_bs:     dw 0
 ffv_bst:    dw 0                ; (bytes, but kept as words: the high one is 0)
@@ -241,5 +282,8 @@ ffv_bhi:    db 0
 ffv_bnx:    db 0, 0
 ffv_nfl:    dw FFJ_NFLIP        ; the sprites the plate does not have...
 ffv_nbd:    dw 0                ; ...and those of them kept in bands
+ffv_bown:   db 0                ; FFBK_NB's: 0, or the bands a pose's record has...
+ffv_nst:    db 0                ; ...and the flippers that take no turns in the store; the
+ffv_npl:    db 0                ; pose of the rest that is the plate
 ffv_bcp:    dw 0                ; the flippers' changes, in the ball's chunk (0: none)
 %endmacro

@@ -3997,7 +3997,7 @@ ffe_rot:    dw 0                ; page's turn (PIT counts; ticks of 65,536);
 ffe_rot4:   dw 0                ; where the page's begins; the turn's length
 ffe_rot6:   dw 0                ; (ticks)
 ffe_num:    times 14 db 0       ; a number in figures (ffe_fmt)
-ffe_pfp:    times FFE_NFLMAX dw 0  ; where each flipper was when its pose was
+ffe_pfp:    times FFE_NFLOWN dw 0  ; where each flipper was when its pose was
 ffe_pose:   times FFE_NS dw 0 ; worked out; the pose each sprite is shown in
 ffe_pt:     times FFE_NS db 0 ; frames a prop is still shown struck
 ffe_page:   times FFE_NS db 0 ; images a sprite's change has been due, + 1
