@@ -1065,7 +1065,9 @@ FFV_SKIN    equ 82h             ; FFV_POSE with AH this, the VGA's: AL = which b
 FFV_PUT     equ 83h             ; FFV_POSE with AH this, the VGA's: CX words a plane at ES:SI,
                                 ; plane 0's first, into VRAM at DI - what nobody sees: a
                                 ; part of the pose store whose flippers are out of the
-                                ; view (FLIPPER-SPEC 119.5). Any time but in a window
+                                ; view (FLIPPER-SPEC 119.5). Any time but in a window.
+                                ; CX = 0: nothing is written, and AL = not 0 if flipper AL
+                                ; owes the glass lines. Keeps all but AX, BX
 FFV_CAST    equ 84h             ; FFV_POSE with AH this, the VGA's: WHAT STANDS IN ONE PLACE,
                                 ; its poses in RAM (FLIPPER-SPEC 121). AL = a box, DL = the
                                 ; pose it is to show -> AL = its pieces that do not yet.
