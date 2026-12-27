@@ -51,6 +51,12 @@ ffox_init:
 ffox_props:
     push ds
     pop es
+    cmp word [ffox_lp + 2 * FFOG_PUFF], FFXK_FLAT
+    jne .round
+    cmp byte [ffs_state], FFST_CARRY
+    jne .round
+    mov byte [ffe_hide], 1      ; THE BALL GONE FLAT is there in its place, in every image
+.round:
     cmp byte [ffe_field], 0     ; (the frame's second image, at every refresh)
     je .first
     ret
@@ -134,9 +140,6 @@ ffox_props:
     call ffo_cast
     mov byte [ffox_slot], FFOG_PUFF - 1
     call ffox_loose.next
-    cmp word [ffox_lp + 2 * FFOG_PUFF], FFXK_FLAT
-    jne .boxes
-    mov byte [ffe_hide], 1      ; (the ball gone flat is there in its place)
     jmp short .boxes
 .loose:
     dec byte [ffox_odd]
@@ -214,7 +217,11 @@ ffox_time:
     cmp byte [ffg_st], FFG_LIVE
     je .sub
 .disp:
-    add ax, FFOX_DISP
+    cmp byte [ffs_state], FFST_PLAY ; (with the ball in somebody's keeping nobody can flip: a clip
+    jne .held                   ; is seconds long, and the birds stood still through it)
+    add ax, FFOX_DISP - FFOX_DISP / 4
+.held:
+    add ax, FFOX_DISP / 4
 .sub:
     sub dx, ax
     jae .left

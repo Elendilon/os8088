@@ -1189,6 +1189,8 @@ ffv_lglass:
     mov si, ax
     popf
     jnc .plate
+    cmp byte [si + LS_ON], 0    ; (told and put away in one image: the plate has been put back)
+    je .gone
     mov ax, [si + LS_AT]        ; the cell's own first byte: its box's corner
     mov di, si                  ; from the thing's
     push ax
@@ -1208,6 +1210,8 @@ ffv_lglass:
     and [ffv_lrel], ch
     mov ax, [di + LS_AT]        ; (its own box out of the cell: ffv_lrelay)
     jmp short ffv_lput
+.gone:
+    ret
 .cell:
     add di, LS_CB
     ; (falls into ffv_lput)
