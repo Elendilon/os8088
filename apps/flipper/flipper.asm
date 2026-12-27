@@ -817,7 +817,7 @@ ff_load:
     xor bx, bx                  ; (nothing kept, and short: the claims will say so)
     xor ax, ax
 .fits:
-    ; WHERE IT IS TIGHT, IN ONE PIECE (FLIPPER-SPEC 123.3): the heap packs what may move, and
+    ; WHERE IT IS TIGHT, IN ONE PIECE (FLIPPER-SPEC 124.3): the heap packs what may move, and
     ; sheds its caches, only for a claim it has no room for as it stands, and by then the
     ; first claims are in the way: EIGHT WAYS' five of 62KB on a Hercules, of 321 free, left
     ; holes of 16 and 61. So all there is, is asked for at once: had or not, it is packed

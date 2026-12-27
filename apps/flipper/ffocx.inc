@@ -1,9 +1,9 @@
 ; =============================================================================
 ; os8088 - apps/flipper/ffocx.inc - EIGHT WAYS' CAST ON A CGA AND A HERCULES (FLIPPER-SPEC
-; 123.4): ffocc.inc says who looks how and what goes about where, and this has the small
+; 124.4): ffocc.inc says who looks how and what goes about where, and this has the small
 ; cards' pictures show it. Its boxes and pictures are tools/ffsurfc.py's (FFXB_*, FFXK_*).
 ;
-; SPEED COMES FIRST. What is felt is the flip with the ball on it, so (FLIPPER-SPEC 123.6)
+; SPEED COMES FIRST. What is felt is the flip with the ball on it, so (FLIPPER-SPEC 124.6)
 ;   - FROM A FLIPPER'S MOVE OR A STRIKE TO A THIRD OF A SECOND BEHIND IT NOTHING of this is done,
 ;     not the rule either: a reaction begins when that is past. (A thing on a flipper that moves
 ;     is away till then: ffloose.inc ffv_lagain.) Nor in an image that ran long, or whose view runs
@@ -18,7 +18,10 @@
 FFOX_QUIET  equ 9               ; images: a third of a second, or a little less
 FFOX_MOST   equ 20              ; images running that had not the time, before one thing goes all the same
 FFOX_FAR    equ 9               ; card lines the view goes an image, and it runs
-FFOX_NEAR   equ 56              ; a loose thing is told this many lines from the view
+FFOX_BESIDE equ 6               ; a loose thing is told this many lines from the view...
+FFOX_HELD   equ 120             ; ...and one that is there beside it is left till it is so far away:
+                                ; the engine keeps rows ahead beside the view, and what is told
+                                ; there throws them away (124.6)
 ; what an image must have left for each, PIT counts of four clocks: itself, and what is behind it
 ; (the ball composed, the rows ahead)
 FFOX_RULE   equ 10500           ; the rule and the boxes, a CGA; a Hercules has a third more
@@ -232,6 +235,16 @@ ffox_face:
     mov bl, [ffo_ps + FFOX_FACE]
     cmp bl, [ffox_ps + FFOX_FACE]
     je .same
+    cmp bl, FFOX_FACE_NONE      ; (where the ball is, out of the view, is not told him: ffox_due.
+    je .set                     ; That his face goes, or is back, is told wherever it is)
+    cmp byte [ffox_ps + FFOX_FACE], FFOX_FACE_NONE
+    je .set
+    push bx
+    mov di, FFXB_EYE_L
+    call ffe_inview
+    pop bx
+    jnc .same
+.set:
     mov [ffox_ps + FFOX_FACE], bl
     xor bh, bh
     mov si, bx
@@ -267,7 +280,15 @@ ffox_due:
     je .r
     push si
     xor ah, ah
+    cmp byte [ffox_amb], 0      ; WHAT TURNS BY ITSELF, AND THE LAMPS, out of the view are not told:
+    je .tell                    ; the rows held beside it would be thrown away for them. Their next
+    push ax                     ; turn is a third of a second off
+    call ffe_inview
+    pop ax
+    jnc .s
+.tell:
     call ffe_due
+.s:
     pop si
 .r:
     ret
@@ -277,6 +298,7 @@ ffox_due:
 ; goes by the clock and the state. Clobbers all but DS
 ; -----------------------------------------------------------------------------
 ffox_boxes:
+    mov byte [ffox_amb], 0
     mov si, ffo_ps
     mov di, ffox_ps
     mov cx, FFOX_N
@@ -344,6 +366,7 @@ ffox_boxes:
     inc byte [ffox_turn]
     and bx, byte 3
     shl bx, 1
+    mov byte [ffox_amb], 1
     jmp [ffox_turns + bx]       ; STKBALANCE-OK: one of the four below
 
 ; AL's low CX bits, a lamp each from sprite DI on: pose BL when it is lit, BL ^ 1 when not
@@ -547,11 +570,18 @@ ffox_loose:
     add cx, byte 2              ; (a whole byte: four pixels)
     and cl, 0FCh
     mov ax, cx                  ; (NOT CLIPPED ON THESE CARDS: one that is partly off the
-    sub ax, 16                  ; table's side is not there yet - a picture is 32 across)
+    sub ax, 12                  ; table's side is not there yet - a picture is 24 across, what
+    cmp ax, 320 - 24            ; goes with the ball 32)
+    ja .gone
+    cmp byte [ffox_slot], FFOG_PUFF
+    jne .in
+    sub ax, 4
     cmp ax, 320 - 32
     ja .gone
+.in:
+    mov ax, FFOX_BESIDE
     call .near
-    jnc .gone
+    jnc .off
     cmp dx, [ffox_lp + di]
     jne .tell
     cmp cx, [ffox_lx + di]
@@ -570,8 +600,21 @@ ffox_loose:
     stc
     ret
 .away:
-    xor cx, cx
-    xor si, si
+    cmp word [ffox_lp + di], 0FEh
+    jae .gone
+    mov si, [ffox_ll + di]      ; (what is no more, beside the view: as below)
+.off:                           ; IT IS OUT OF THE VIEW. Where the glass has it is in it: gone. Beside
+    push si                     ; it: that can wait
+    mov si, [ffox_ll + di]
+    mov ax, FFOX_BESIDE
+    call .near
+    jc .off1
+    mov ax, FFOX_HELD
+    call .near
+    cmc
+.off1:
+    pop si
+    jnc .not
 .gone:
     mov dx, 0FFh
     cmp dx, [ffox_lp + di]
@@ -579,14 +622,14 @@ ffox_loose:
 .not:
     clc
     ret
-.near:                          ; CF = 1: line SI is within FFOX_NEAR of the view
+.near:                          ; CF = 1: line SI is within AX lines of the view. Clobbers AX
     push bx
     mov bx, [ffe_l + FFL_DESC]
-    mov ax, si
-    sub ax, [ffe_cam]
-    add ax, FFOX_NEAR
     mov bx, [bx + FFP_VIEW]
-    add bx, 2 * FFOX_NEAR
+    add bx, ax
+    add bx, ax
+    add ax, si
+    sub ax, [ffe_cam]
     cmp ax, bx
     pop bx
     ret
@@ -628,6 +671,7 @@ ffox_pics:
     db FFXK_SPRAY, FFXK_SPRAY + 1, FFXK_SPRAY + 1, FFXK_JET, FFXK_JET + 1, FFXK_CREST, FFXK_CREST + 1, FFXK_FLAT, FFXK_DROP, FFXK_CONE
 ffox_wait:  db 0
 ffox_odd:   db 0
+ffox_amb:   db 0                ; ffox_due: what is asked now can wait till it is seen
 ffox_quiet: db 0
 ffox_struck: db 0
 ffox_keys:  db 0                ; the Shifts, as they were an image ago

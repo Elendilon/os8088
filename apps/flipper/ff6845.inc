@@ -1192,7 +1192,7 @@ ffv_v_pal:
 
 %if FV_KIND = FFK_CGA
 ; ffv_cregs - AL and AH to a CGA's 3D8h and 3D9h: a look's four colours. AN EGA has no such
-; ports, and there they are its palette's registers 0 to 3 (FLIPPER-SPEC 97.6, 123.1), worked
+; ports, and there they are its palette's registers 0 to 3 (FLIPPER-SPEC 97.6, 124.1), worked
 ; out as the CGA does: colour 0 is AH's low four bits; the others are its green, red and brown,
 ; its cyan, magenta and white (AH's 20h), or, AL's 4 set, cyan, red and white; AH's 10h makes
 ; them bright, and so does the same bit here. Its mode set puts its own back. Keeps AX;
@@ -1597,15 +1597,15 @@ ffv_v_pose:
     call ffv_stales             ; ...and the picture is behind
     cmp byte [ffv_lon], 0       ; (a loose thing may stand on it: one that is on
     je .out                     ; its lines, which ffv_lany says for 0.2k clocks
-    test byte [ffv_kept], FFBS_HIDE
-    jz .lines                   ; A FLIPPER, where they go by turns: known since the last of
-    cmp bx, 8                   ; them moved (ffv_lfins)
+    cmp byte [ffv_lclr], 0      ; (A FLIPPER THAT WAS CLEARED for its stroke: ffloose.inc)
+    je .lines
+    cmp bx, 8
     jae .lines
     mov cl, bl
     mov al, 1
     shl al, cl
-    test [ffv_lfin], al
-    jz .out
+    test [ffv_lclr], al
+    jnz .out
 .lines:
     mov si, bx                  ; where ffv_lmeets' look at every slot was 2k to
     shl si, 1                   ; 3.6k a flipper, an image)
@@ -1773,7 +1773,7 @@ ffv_v_commit:
 ..@ffv_t_commit0:
     mov bx, ax
     ; A LOOSE THING LIES ON IT: the box over the thing, and the thing's cell with the ground
-    ; as it was, till it moved (FLIPPER-SPEC 123.5). It is owed then, and goes after the
+    ; as it was, till it moved (FLIPPER-SPEC 124.5). It is owed then, and goes after the
     ; sync with the thing over it
     cmp byte [ffv_lon], 0
     je .alone

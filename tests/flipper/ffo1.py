@@ -2,7 +2,7 @@
 """EIGHT WAYS on the glass (FLIPPER-SPEC 120.8): every finished frame of a run against the table's picture, the eight
 flippers in their poses and the ball, ALL COLOURS JUDGED on the VGA - each entry the colour its own end of the
 table has there, each run whole in the picture the state says, or - what the module turns by its clock - in any of its own.
-ON A CGA AND A HERCULES THE CAST IS JUDGED WITH IT (FLIPPER-SPEC 123.4): his face, the pelican, the boy, the clam, the moray, the door, the
+ON A CGA AND A HERCULES THE CAST IS JUDGED WITH IT (FLIPPER-SPEC 124.4): his face, the pelican, the boy, the clam, the moray, the door, the
 lamps, the waves, each box in the pose the module says the glass has, and the seven loose things where they are; every one of them staged, and a
 run that has not shown every pose is refused. And HE IS NEVER SEEN WITHOUT HIS EYES while the view goes up to him, or stands.
 
@@ -281,7 +281,7 @@ def run(card, images, broken=None, cast=False):
             if card != "vga":
                 note(st)
                 r = judge(obs, st)
-                if r[0] and cast:                  # A LOOSE THING is asked for in one image and paid for after the next sync, as a box is: whole in
+                if r[0]:                  # A LOOSE THING is asked for in one image and paid for after the next sync, as a box is: whole in
                     best = pic.where               # one place or the other, each of them by itself
                     near = [q["loose"] for q in had if 0 <= st["frames"] - q["frames"] <= 2] + [q["loose"] for q in had if q["frames"] == st["frames"] + 1]
                     v = dict(st, loose=list(st["loose"]))
@@ -313,11 +313,11 @@ def run(card, images, broken=None, cast=False):
             """A RING CARD writes an image's boxes after its sync, and when a stroke moves every flipper in the view (or the image ran long, [ffe_long]) the beam
             is at the last of them first: one refresh with a box as the image before had it. -> the pixels of view v that are in none of what the
             last images had there, each flipper and the ball (ffs1.boxes, for more than one box and more than two poses)."""
-            off, near = None, had[-4:] if not cast else [z for z in had[-40:] if -2 <= z["frames"] - v["frames"] <= 1]
+            off, near = None, had[-4:] if card == "vga" else [z for z in had[-40:] if -2 <= z["frames"] - v["frames"] <= 1]
             ball = ("bx", "by", "bfr", "hide")
             for p in {tuple(z["pose"]) for z in near}:                 # (no two flippers' boxes meet: a pixel is one's)
                 for q in {tuple(z[k] for k in ball) for z in near}:
-                    for t in {z.get("loose") for z in near} | {(None,) * 7} if cast else {None}:       # (and a bird its place, or none: a box that
+                    for t in {z.get("loose") for z in near} | {(None,) * 7} if card != "vga" else {None}:       # (and a bird its place, or none: a box that
                                                                                                        # changed under it goes first, and it is over that next)
                         o, e = pic.undisplay(obs.copy(), pic.expect(dict(v, pose=p, loose=t, **dict(zip(ball, q)))), v["cam"])
                         y, x = (pic.yoff if card == "herc" else None) or (0, 0)
@@ -348,7 +348,7 @@ def run(card, images, broken=None, cast=False):
         print("  %d finished frames judged, %d wrong (%d pixels the other end's); views held %d; late %d of %d" % (r + (images,)))
         if beam:
             print("  (%d refreshes with a stroke's boxes going by the beam: every pixel as one of the last images had it)" % len(beam))
-            assert len(beam) * 100 <= r[0] * (4 if cast else 1), "too many of those"       # (the cast's run: a stroke in every twenty images, three birds)
+            assert len(beam) * 100 <= r[0] * (1 if card == "vga" else 4), "too many of those"       # (the cast's run: a stroke in every twenty images, three birds)
         if behind:
             print("  (%d refreshes where the view gave way to its colours and a fin in it stood, whole, as it was left)" % len(behind))
         if card == "vga":
@@ -374,7 +374,7 @@ def run(card, images, broken=None, cast=False):
         assert not want - seen, "the run did not show every pose"
         assert card != "vga" or looks >= {0, 1, 2} and len(waves) >= 60, "the run did not show every light, or the waves"
     # (the cast's: what is left behind stands for images on end, and is some tens of wrong refreshes. One alone, or two in 2,700, is a box and a bird the beam came between)
-    return r[0] > images and r[1] <= (2 if cast else 0) and not ghosts
+    return r[0] > images and r[1] <= (0 if card == "vga" else 2) and not ghosts
 
 
 def look(card):

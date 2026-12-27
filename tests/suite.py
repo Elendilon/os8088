@@ -28365,6 +28365,14 @@ SOAK += (
           "lights and with a wave's 72 pictures, the view sent the length of the "
           "table at 8, 14 and 24 lines an image. Red with --break shape, wave, turn",
           (("vga", 350), ("cga", 140), ("herc", 120)))
+    + _ff("ways-cast", ("ffo1.py", "--cast"), _FF_WAYS,
+          "EIGHT WAYS' cast on the small cards' glass (FLIPPER-SPEC 124.5): "
+          "every pose of his face, the pelican, the boy, the clam, the moray, "
+          "the gondola's door, the lamps and the waves, and every loose thing, "
+          "staged forty images each: each refresh pixel by pixel. And his eyes "
+          "are there in every image in which the view goes up to him. Red with "
+          "--break own, eyes",
+          (("cga", 330), ("herc", 340)))
     + [Row("flipper-ways-rule", "soak", py("docs/plans/floppy-flipper/surf/oshow.py"), 4,
            "Seven games of EIGHT WAYS' model through the rule for its show, at "
            "the three rates: every event, clip, effect, sting, page and song in "
@@ -28386,12 +28394,12 @@ SOAK += (
     + [Row("flipper-ega-colours", "soak", ["env", "FF_NOBUILD=1"] + py("tests/flipper/ffega.py", "ways", "k640", "esc", "eh"), 110.0,
            "An EGA's four colours are the CGA's, for every pair of registers a "
            "table has: EIGHT WAYS' blue sea and its moods, 640K's looks "
-           "(FLIPPER-SPEC 97.6, 123.1). On 86Box. Red with --break ground",
+           "(FLIPPER-SPEC 97.6, 124.1). On 86Box. Red with --break ground",
            needs=("86box", "nasm", "numpy", "pil"),
            wants=("build/eight360.img", "build/640k-360.img", "build/escap360.img", "build/event360.img", "build/os8088-360.img")),
        Row("flipper-ways-first-image-cga", "soak", ["env", "FF_NOBUILD=1"] + py("tests/flipper/ffega.py", "ways", "--first"), 20.0,
            "A CGA's first image is in the table's own colours: its sea was black "
-           "in it (FLIPPER-SPEC 123.1)",
+           "in it (FLIPPER-SPEC 124.1)",
            needs=("marty", "nasm", "numpy", "pil"), wants=_FF_WAYS_SHIPPED)]
     + _ff("ways-music", ("ffo5.py",), ("build/os8088-360.img",),
           "Does ffsnd.inc play EIGHT WAYS' songs as osfx.py's model does: both "

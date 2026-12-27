@@ -2140,7 +2140,7 @@ def pose_boxes6():
 
 def behind_picture(card):
     """What a small card's table keeps behind its picture (the Hercules's first half of it), in the same claim: (bytes, their boxes), or None
-    (FLIPPER-SPEC 123.2). BEHIND says from where, once build() has parted the picture."""
+    (FLIPPER-SPEC 124.2). BEHIND says from where, once build() has parted the picture."""
     return None
 
 

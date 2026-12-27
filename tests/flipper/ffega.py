@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Floppy Flipper: AN EGA'S FOUR COLOURS ARE THE CGA'S (FLIPPER-SPEC 97.6, 123.1). On 86Box, an 8088 with an IBM EGA: MartyPC has none.
+"""Floppy Flipper: AN EGA'S FOUR COLOURS ARE THE CGA'S (FLIPPER-SPEC 97.6, 124.1). On 86Box, an 8088 with an IBM EGA: MartyPC has none.
 
     python3 tests/flipper/ffega.py [ways|k640|esc|eh ...] [--break ground]
     python3 tests/flipper/ffega.py ways --first       # a CGA, on MartyPC: the first image is in the table's own pair
