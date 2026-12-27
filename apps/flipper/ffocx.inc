@@ -18,14 +18,17 @@
 FFOX_QUIET  equ 9               ; images: a third of a second, or a little less
 FFOX_MOST   equ 20              ; images running that had not the time, before one thing goes all the same
 FFOX_FAR    equ 9               ; card lines the view goes an image, and it runs
-FFOX_BESIDE equ 6               ; a loose thing is told this many lines from the view...
+FFOX_BESIDE equ 24              ; what is told so near the view is seen in it, or may be...
+FFOX_TALL   equ 22              ; half of a thing's height, card lines, and to spare
+FFOX_REACH  equ 100             ; card lines from a flipper's box in which the ball is near it
 FFOX_HELD   equ 120             ; ...and one that is there beside it is left till it is so far away:
                                 ; the engine keeps rows ahead beside the view, and what is told
                                 ; there throws them away (124.6)
 ; what an image must have left for each, PIT counts of four clocks: itself, and what is behind it
 ; (the ball composed, the rows ahead)
-FFOX_RULE   equ 10500           ; the rule and the boxes, a CGA; a Hercules has a third more
-FFOX_MOVE   equ 13500           ; a loose thing's move
+FFOX_RULE   equ 12000           ; the rule and the boxes, a CGA; a Hercules has a third more
+FFOX_DISP   equ 9000            ; (what a display that is being drawn takes, behind this)
+FFOX_MOVE   equ 15500           ; a loose thing's move
 
 ; ffox_init - a launch: nothing loose is there. Clobbers AX, CX, DI, ES
 ffox_init:
@@ -58,11 +61,18 @@ ffox_props:
     xor al, ah
     and al, FFI_LEFT | FFI_RIGHT
     jz .none
-    mov cx, 55h                 ; (what is on one of that side's goes first: before the
-    test al, FFI_LEFT           ; flipper has moved it is the plate back and no more)
-    jnz .left
-    shl cx, 1
+    mov cl, 55h                 ; (what is on one of that side's goes first: before the
+    test al, FFI_LEFT           ; flipper has moved it is the plate back and no more. CH = those
+    jnz .left                   ; that have one, which ffox_loose knows)
+    shl cl, 1
 .left:
+    xor ch, ch
+    mov bx, FFOG_N - 1
+.on:
+    or ch, [ffox_on + bx]
+    dec bx
+    jns .on
+    and ch, cl
     push ax
     mov ax, FFV_LOOSE << 8 | 0FDh
     FFE_VCALL FFV_POSE
@@ -87,6 +97,7 @@ ffox_props:
     jns .d
     neg dx
 .d:
+    mov [ffox_dv], dl
     cmp dx, FFOX_FAR
     jb .near
     inc ax
@@ -194,6 +205,17 @@ ffox_time:
     jnz .one                    ; (at every refresh the frame's second image has time of its own)
     shl dx, 1
 .one:
+    mov ch, [ffox_dv]           ; (the rows of a view that moves: 512 a line. DV is under FFOX_FAR)
+    xor cl, cl
+    shl ch, 1
+    add ax, cx
+    cmp word [ffe_clipq], 0FFFFh ; (a clip to begin, or a page that is being drawn)
+    jne .disp
+    cmp byte [ffg_st], FFG_LIVE
+    je .sub
+.disp:
+    add ax, FFOX_DISP
+.sub:
     sub dx, ax
     jae .left
     xor dx, dx
@@ -283,9 +305,16 @@ ffox_due:
     cmp byte [ffox_amb], 0      ; WHAT TURNS BY ITSELF, AND THE LAMPS, out of the view are not told:
     je .tell                    ; the rows held beside it would be thrown away for them. Their next
     push ax                     ; turn is a third of a second off
-    call ffe_inview
+    call ffe_inview             ; (CX, DX: its first line and the one past its last)
     pop ax
     jnc .s
+    cmp cx, [ffe_cam]           ; (and all of it: one across the view's edge does the same)
+    jb .s
+    mov bx, [ffe_l + FFL_DESC]
+    mov bx, [bx + FFP_VIEW]
+    add bx, [ffe_cam]
+    cmp dx, bx
+    ja .s
 .tell:
     call ffe_due
 .s:
@@ -579,16 +608,26 @@ ffox_loose:
     cmp ax, 320 - 32
     ja .gone
 .in:
-    mov ax, FFOX_BESIDE
-    call .near
+    mov ax, -FFOX_TALL          ; (ALL OF IT: one across the view's edge threw away every row the
+    call .near                  ; engine held beyond it, with each of its moves)
     jnc .off
-    cmp dx, [ffox_lp + di]
+    call .fins
+    jc .gone                    ; (BEHIND A FLIPPER THE BALL IS NEAR: a stroke of it then finds
+    cmp dx, [ffox_lp + di]      ; nothing to put away)
     jne .tell
     cmp cx, [ffox_lx + di]
     jne .tell
     cmp si, [ffox_ll + di]
     je .not
 .tell:
+    mov bl, [ffox_slot]
+    xor bh, bh
+    mov al, [ffox_met]
+    cmp dx, 0FFh
+    jne .met
+    xor al, al
+.met:
+    mov [ffox_on + bx], al
     mov [ffox_lp + di], dx
     mov [ffox_lx + di], cx
     mov [ffox_ll + di], si
@@ -621,6 +660,60 @@ ffox_loose:
     jne .tell
 .not:
     clc
+    ret
+.fins:                          ; [ffox_met] = the flippers that a thing at CX, line SI is over, a
+    push cx                     ; bit each; CF = 1: the ball is near one of them. Clobbers AX, BX
+    push dx
+    push bp
+    shr cx, 1
+    shr cx, 1
+    mov bx, [ffe_l + FFL_FLIP]
+    add bx, FFJ_FLIP
+    mov ah, [fin_on]
+    mov dx, 1                   ; DL = its bit, DH = those it is over
+    xor bp, bp
+.fs:
+    test ah, dl
+    jz .fn
+    mov al, cl                  ; (24 pixels across, six bytes)
+    add al, 3
+    cmp al, [bx + FFJF_X]
+    jbe .fn
+    sub al, 6
+    sub al, [bx + FFJF_X]
+    jc .fx
+    cmp al, [bx + FFJF_W]
+    jae .fn
+.fx:
+    push ax
+    mov ax, si
+    sub ax, [bx + FFJF_Y]
+    add ax, FFOX_TALL
+    push dx
+    mov dx, [bx + FFJF_H]
+    add dx, 2 * FFOX_TALL
+    cmp ax, dx
+    pop dx
+    jae .fy
+    or dh, dl
+    mov ax, [ffe_bcy]
+    sub ax, [bx + FFJF_Y]
+    add ax, FFOX_REACH
+    cmp ax, 2 * FFOX_REACH + 48
+    jae .fy
+    inc bp
+.fy:
+    pop ax
+.fn:
+    add bx, FFJF_SIZE
+    shl dl, 1
+    jnz .fs
+    mov [ffox_met], dh
+    cmp bp, 1
+    cmc
+    pop bp
+    pop dx
+    pop cx
     ret
 .near:                          ; CF = 1: line SI is within AX lines of the view. Clobbers AX
     push bx
@@ -671,6 +764,9 @@ ffox_pics:
     db FFXK_SPRAY, FFXK_SPRAY + 1, FFXK_SPRAY + 1, FFXK_JET, FFXK_JET + 1, FFXK_CREST, FFXK_CREST + 1, FFXK_FLAT, FFXK_DROP, FFXK_CONE
 ffox_wait:  db 0
 ffox_odd:   db 0
+ffox_dv:    db 0                ; card lines the view goes in this image
+ffox_met:   db 0                ; .fins'
+ffox_on:    times FFOG_N db 0   ; the flippers each thing is over, as it was told
 ffox_amb:   db 0                ; ffox_due: what is asked now can wait till it is seen
 ffox_quiet: db 0
 ffox_struck: db 0

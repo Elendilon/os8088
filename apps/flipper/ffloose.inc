@@ -47,6 +47,7 @@ FFLO_MAXW   equ 4               ; the small cards: words a line of a picture has
 ffv_linit:
     mov word [ffv_lot], 0
     mov word [ffv_lfst], 0FFFFh
+    mov word [ffv_lnum], 0
     mov byte [ffv_lon], 0
 %ifndef FFLO_VGA
     mov word [ffv_ll2], 0FFFFh
@@ -61,6 +62,10 @@ ffv_linit:
     mov [ffv_lot], bx
     mov ax, [bx + FFLO_FIRST]
     mov [ffv_lfst], ax
+    mov al, [bx + FFLO_NSLOT]
+    xor ah, ah
+    shl ax, 1
+    mov [ffv_lnum], ax
     push es
     push ds
     pop es
@@ -819,14 +824,14 @@ ffv_loose:
     xor al, al                  ; which were put away for a flipper (FFBS_HIDE)
     xchg al, [ffv_lhid]
     ret
-.stroke:                        ; the flippers CL has a bit for are to move: what is on one of
-    push cx                     ; them is put away, and they are known to be clear till a thing
-    xor bx, bx                  ; is told again ([ffv_lclr]): a flip asks a bit a flipper
+.stroke:                        ; the flippers CL has a bit for are to move, and on those CH has one
+    push cx                     ; for there is something: it is put away, and all of them are clear
+    xor bx, bx                  ; till a thing is told again ([ffv_lclr]): a flip asks a bit a flipper
 .sf:
-    shr cl, 1
+    or ch, ch
+    jz .s1
+    shr ch, 1
     jnc .s0
-    cmp byte [ffv_lon], 0
-    je .s1
     push bx
     push cx
     call ffv_lmeets
@@ -834,8 +839,7 @@ ffv_loose:
     pop bx
 .s0:
     inc bx
-    cmp bl, 8
-    jb .sf
+    jmp short .sf
 .s1:
     pop cx
     mov [ffv_lclr], cl
@@ -973,6 +977,10 @@ ffv_loose:
     call ffv_llist
     mov bx, [ffv_lsp]
     inc bx
+    call ffv_lbit
+    not ch
+    and [ffv_lrel], ch
+    and [ffv_lwid], ch
     jmp ffv_gowes
 .off:                           ; the first sprite: the old box, from the picture
     push ds
@@ -998,7 +1006,13 @@ ffv_lwas:
     mov si, [ffv_lsl]
     mov bx, [ffv_lsp]
     cmp byte [ffv_gowe + bx + 1], 0
-    je .r
+    jne .c
+    push cx
+    call ffv_lbit
+    test [ffv_lwid], ch
+    pop cx
+    jz .r
+.c:
     add si, LS_CB
 .r:
     ret
@@ -1187,6 +1201,14 @@ ffv_lglass:
     sub dx, ax
     mov ax, dx
     mov dx, [di + LS_CB + LB_W]
+    call ffv_lbit
+    test [ffv_lrel], ch
+    jz .cell
+    not ch
+    and [ffv_lrel], ch
+    mov ax, [di + LS_AT]        ; (its own box out of the cell: ffv_lrelay)
+    jmp short ffv_lput
+.cell:
     add di, LS_CB
     ; (falls into ffv_lput)
 
@@ -1290,7 +1312,7 @@ ffv_lglass.plate:
     push bx
     inc bx
     mov byte [ffv_lhad], 1
-    call ffv_gowes
+    call ffv_lrelay
 .om:
     pop cx
     pop si
@@ -1508,13 +1530,39 @@ ffv_lagain:
     shl bx, 1
     add bx, [ffv_lfst]
     inc bx
-    jmp ffv_gowes
+    jmp short ffv_lrelay
 .away:
     mov dx, 0FFh
 .a:
     mov cx, [si + LS_X]
     mov si, [si + LS_LN]
     jmp ffv_loose
+
+; ffv_lrelay - a thing's cell (sprite BX, the second of its two) is owed again as it is: ITS OWN
+; BOX OUT OF IT ([ffv_lrel]), for beside that the cell has the place before with the ground of
+; then. When the whole cell is owed yet it goes down with that ground round it, and that is
+; kept in mind ([ffv_lwid]): its next move is made from all of it. Preserves all but SI
+ffv_lrelay:
+    push cx
+    call ffv_lbit
+    cmp byte [ffv_gowe + bx], 0
+    jne .w
+    or [ffv_lrel], ch
+    jmp short .g
+.w:
+    or [ffv_lwid], ch
+.g:
+    pop cx
+    jmp ffv_gowes
+
+; ffv_lbit - CH = the bit of the slot whose sprite is BX. Clobbers CL
+ffv_lbit:
+    mov cx, bx
+    sub cx, [ffv_lfst]
+    shr cx, 1
+    mov ch, 1
+    shl ch, cl
+    ret
 
 ; ffv_lbox - [ffv_lb] = sprite BX's box. Clobbers AX, DX, SI, DI, ES
 ffv_lbox:
@@ -1616,7 +1664,8 @@ ffv_ldraw:
 %macro FFLO_VARS 0
     align 2, db 0
 ffv_lot:    dw 0                ; FFLO_*, here (0: the table has none)
-ffv_lfst:   dw 0FFFFh           ; the first sprite of theirs
+ffv_lfst:   dw 0FFFFh           ; the first sprite of theirs, and how many: OTHERS MAY STAND
+ffv_lnum:   dw 0                ; BEHIND THEM
 ffv_lpic:   dw 0                ; what ffv_loose was asked for
 ffv_lx:     dw 0
 ffv_lline:    dw 0
@@ -1641,6 +1690,8 @@ ffv_lhad:   db 0                ; ...if it was
 ffv_lnest:  db 0                ; ...and it is one asked for on another's account
 ffv_lhide:  db 0                ; ...or put away, for a flipper
 ffv_lhid:   db 0                ; those that were, a bit a slot
+ffv_lrel:   db 0                ; those owed again as they are: ffv_lrelay...
+ffv_lwid:   db 0                ; ...and those whose cell went down with old ground round them
 ffv_lclr:   db 0                ; the flippers no thing is on, a bit each
 ffv_ll2:    dw 0FFFFh           ; ffv_llist's
             times 3 * FFLO_MAX dw 0
