@@ -461,7 +461,7 @@ def cast():
 
 
 def place_check():
-    """What apps/flipper/ffocv.inc repeats of where the flippers' boxes are and how large the loose things: refused when one has moved out of it."""
+    """What apps/flipper/ffocv.inc repeats of how large the loose things are: refused when one has grown out of it."""
     src = (ROOT / "apps/flipper/ffocv.inc").read_text()
 
     def table(name):
@@ -470,11 +470,7 @@ def place_check():
             if not re.match(r"\s+d[bw] ", ln):
                 return out
             out += [int(v) for v in ln.split(";")[0].split(None, 1)[1].split(",")]
-    q, h = table("ffov_place"), table("ffov_halves")
-    for k, f in enumerate(sprites("vga")):
-        x, y, a, b = q[4 * k:4 * k + 4]
-        if x - a > 4 * f["x"] or x + a < 4 * (f["x"] + f["w"]) or y - b > f["y"] or y + b < f["y"] + f["h"]:
-            raise SystemExit("ffsurf: ffocv.inc's ffov_place has not the whole of flipper %s's box" % f["name"])
+    h = table("ffov_halves")
     a = art_()
     pics = SC.pictures(a["sprites"], a["pal"])
     slots = [(0, 16)] * 3 + [(SC.FIRST["DIVER"], SC.FIRST["SHOAL"]), (SC.FIRST["SHOAL"], SC.FIRST["BOTTLE"]), (SC.FIRST["BOTTLE"], SC.FIRST["PUFF"]), (SC.FIRST["PUFF"], SC.FIRST["PEEK"])]

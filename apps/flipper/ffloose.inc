@@ -388,6 +388,12 @@ ffv_loose:
     add ax, [ffv_ln + LB_W]
     cmp ax, 80
     ja .gone
+    mov ax, [ffv_ln + LB_Y]     ; (nor over its top or its foot: the spray under a ball in the last lines
+    or ax, ax                   ; of the deep was written ten lines past the table, into the compose
+    js .gone                    ; buffer and the cells)
+    add ax, [ffv_ln + LB_H]
+    cmp ax, [..@ffv_atl]
+    ja .gone
     mov di, [ffv_ltb]
     mov ax, [di + FFLS_S0]
     cmp ax, [di + FFLS_S1]
