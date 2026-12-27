@@ -9886,6 +9886,19 @@ ball is never drawn a unit from its place and rolls. It fails when the model's b
 sides of a unit's line. With the rule out: the frame changed in 15 images of 120 on ESCAPEMENT, in 7 of
 120 on 640K under Turbo at half refresh.
 
+### 118.18 Owed steps are taken in their order (2026-12-27)
+
+An image takes three owed steps at most, and then took its own, with more still owed behind it. The keys of those that waited were
+right (118.10) and their place was not. A Shift let go with eight steps owed ran `111 0000 | 111 0000 | 11 0000`: the model heard the
+key go down twice more, and the flippers went up again in each of the next images. It wants more than three steps owed, which a
+strike that lasts leaves, or two late frames running.
+
+`[ffe_okeys]` is one queue of up to sixteen steps now (two words, two bits a step). With any owed, an image's own steps go behind
+them all (`ffe_kpush`) and every step it takes comes from the front, with the keys that are down now besides. A late frame's two steps have the keys of
+that frame; they had none. With nothing owed no step looks at it. 96 bytes of engine.
+
+`ffowed.py` (`flipper-owed-keys-vga`): `1111111 | 1000000 | 0..`. The engine before is red, twice a Shift.
+
 ## 119. Eight flippers, and flippers of a table's own kind (2026-12-27)
 
 EIGHT WAYS (`plans/floppy-flipper/surf/`, `plans/FLOPPY-FLIPPER-SURF-ENGINE.md`) has eight flippers in four bands of
