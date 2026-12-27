@@ -1318,6 +1318,11 @@ ffv_dues:
     jae .o1
     mov [ffv_ptop], ax
 .o1:
+    cmp bx, [ffv_nfl]           ; A FLIPPER THAT WAITS IS IN NO BOX OF THE BALL'S: it stands as it was till the
+    jb .nx                      ; view comes, and a box that lies on it keeps, and gives back, what stands. Patched
+                                ; to the pose it waits for, that was read of the store, which at the view's cut from
+                                ; one end to the other had the OTHER pair's by then: a scrap of it stayed on the
+                                ; glass (FLIPPER-SPEC 120.20)
     cmp bx, [ffv_lfst]          ; (A LOOSE THING'S TWO GO TOGETHER, in view or
     jb .near                    ; not: they may be on the same lines, and the
     mov byte [ffv_pq + bx], 1   ; one that waited went down over the other)
