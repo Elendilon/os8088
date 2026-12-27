@@ -308,6 +308,17 @@ def run(card, images, broken=None, cast=False):
         pic.judge = judged
         either, behind, beam = pic.either, [], []
 
+        def grounds(q, v, cell):
+            """The boxes under a thing as image q had them; and each by itself so, the others as they are now: two that were told in one image go into
+            the picture one after the other, and the cell is made between (the pelican of one image, and his fin of the next)."""
+            out = [tuple(q["pose"])]
+            for k, f in enumerate(T.sprites(card)):
+                if k < len(q["pose"]) and q["pose"][k] != v["pose"][k] and "lamp" not in f:
+                    x, y, box = f["x"] * (8 if card == "herc" else 4), f["y"] - v["cam"], f["data"][0]
+                    if cell[max(0, y):max(0, y + len(box)), x:x + len(box[0])].any():
+                        out.append(tuple(v["pose"][:k]) + (q["pose"][k],) + tuple(v["pose"][k + 1:]))
+            return out
+
         def aged(obs, v):
             o, e = pic.undisplay(obs.copy(), pic.expect(v), v["cam"])
             y, x = (pic.yoff if card == "herc" else None) or (0, 0)
@@ -328,10 +339,10 @@ def run(card, images, broken=None, cast=False):
                 for q in had[::-1]:
                     if q["frames"] < since - 3 or not (off & cell).any():
                         break
-                    for t in (tuple(v["loose"]), q["loose"], (None,) * 7):       # (that ground with what lies there now, with what did then, and bare: where it was in the way)
-                        if (tuple(q["pose"]), t) not in tried:
-                            tried.add((tuple(q["pose"]), t))
-                            off &= ~cell | (o != pic.undisplay(obs.copy(), pic.expect(dict(v, pose=q["pose"], loose=t)), v["cam"])[1])
+                    for p, t in [(p, t) for t in (tuple(v["loose"]), q["loose"], (None,) * 7) for p in grounds(q, v, cell)]:       # (that ground with what lies there now, with what did then, and bare: where it was in the way)
+                        if (p, t) not in tried and (off & cell).any():
+                            tried.add((p, t))
+                            off &= ~cell | (o != pic.undisplay(obs.copy(), pic.expect(dict(v, pose=p, loose=t)), v["cam"])[1])
             return int(off.sum())
 
         def straddles(obs, v):
