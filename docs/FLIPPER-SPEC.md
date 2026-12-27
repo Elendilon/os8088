@@ -10655,7 +10655,20 @@ As played (`ffplay.py`, four games each, half refresh, with the flip's own mend 
 **What is left falls where the view flies**: such an image of a flip is late in 23 of a hundred on a Hercules (14 with no cast) and 32 on a CGA (13), one whose view stands in 1 and 3. Nothing is told in it; rows that come in with a bird
 on them are laid a row at a time (`ffv_lrow`), and the ball over boxes the picture is behind for (`ffv_sover`). With no loose thing at all a Hercules had 33%, 4.5 and 0.3 where that build had 41%, 6.5 and 0.8.
 
-### 124.7 Whose sprites are whose
+### 124.7 Bytes
+
+| | before | now |
+|---|---|---|
+| the table's code, of 35,328 bytes less a card's head | 17,050 | 20,820, 2.5KB of it the shared rule |
+| ...left on a VGA, a CGA, a Hercules | 7,004, 9,358, 9,370 | 3.2KB, 4.0KB, 3.9KB |
+| the module of a CGA, a Hercules | 43,168, 51,872 | 44,384, 53,056 |
+| the package, packed | 83,201 | 84,945 |
+| `EIGHTWAY.FFT` | 182,272 | 220,160 |
+| clusters of its 360KB disk, of 354 | 263 | 301 |
+| `NEEDKB`, a CGA and a Hercules | 283, 310 | 316, 361 |
+| free in play with 454KB free at the launch | | 62.5KB on a CGA, 17KB on a Hercules |
+
+### 124.8 Whose sprites are whose
 
 **The loose sprites are as many as a table has** (`[ffv_lnum]`), not as many as there may be: 640K has 53 props behind its ten. With `FFLO_MAX` 8 and the most taken for the number, six of those were laid as loose things; 171 of
 1,200 images of its game on a CGA were wrong. `flipper-k640-played-cga` found it.
