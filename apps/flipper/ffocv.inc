@@ -25,12 +25,12 @@ FFOV_STAYS  equ 18              ; images his head stays under the board, once it
 FFOV_QUIET  equ 12              ; images from a stroke that have nothing of these in them
 ; PIT counts to the sync that a piece of work wants, with what comes after it in the image (10,000 to
 ; 12,000: the ball composed, the sound, a display's few dots, the frame's end):
-FFOV_AFTER  equ 12800           ; ...the writer, for one ask
-FFOV_LOOK   equ 16500           ; ...who looks how
-FFOV_COLS   equ 18500           ; ...what the colours do: 5k to 6k of them
-FFOV_WHOLE  equ 21000           ; ...a thing's making: all of it; the first half; the other
-FFOV_CELL   equ 14500
-FFOV_REST   equ 17500
+FFOV_AFTER  equ 12200           ; ...the writer, for one ask
+FFOV_LOOK   equ 15000           ; ...who looks how
+FFOV_COLS   equ 17000           ; ...what the colours do: 5k to 6k of them
+FFOV_WHOLE  equ 20500           ; ...a thing's making: all of it; the first half; the other
+FFOV_CELL   equ 13000
+FFOV_REST   equ 16000
 FFOV_DISP   equ 9000            ; ...and as many more while a clip shows or a page is being drawn
 
 ; ffov_init - every box and thing as the plate has them. Clobbers AX, CX, DI, ES
