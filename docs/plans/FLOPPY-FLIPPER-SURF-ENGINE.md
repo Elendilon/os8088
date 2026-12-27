@@ -89,7 +89,8 @@ played again; **a rule changed after the engine has it costs most**; the size on
 - [ ] **1c. A table file** with a step that stands in: `tools/ffsurf.py`, the plate, the split palette. Done when the picture check is green over the gap.
 - [x] **1d. The small cards** (2026-12-27): `surf/cards/`, [CARDS.md](floppy-flipper/surf/cards/CARDS.md). Both plates, 47 boxes and 10 loose things, 198 pictures, made for the cards from the layout's numbers. CGA: cyan, red and white on
   BLUE, the background register, so the sea costs no pixels, and moods by six register pairs. Hercules: a quarter-tone sky, a black sea. Stills only: nothing has run. `sfit.py` holds the budgets.
-- [ ] **1e. A ball**, the owner's choice; **1f. the pages of words and the effects**: the clips and songs are made.
+- [x] **1e. The ball** (2026-12-27): the beach ball, `surf/ball/`, [SBALL.md](floppy-flipper/surf/ball/SBALL.md), on all three cards. **1f. The words and the effects**: 75 pages, [OWORDS.md](floppy-flipper/surf/clips/OWORDS.md); 76 effects for both
+  devices, [SFX.md](floppy-flipper/surf/music/SFX.md); and `surf/oshow.py`, the rule for what is said, played and heard, which met every event, clip, effect, song and page. The sound is 11,168 of the 12,800 bytes behind the map. Nobody has heard it.
 - [ ] **2. The step and the rules** in the engine, every value of every step the model's, on three cards. The memory a launch takes is measured.
 - [ ] **3a. What moves**: poses in RAM, loose things, lamps, the camera's lift. **3b.** the displays, sound, attract, help. **3c.** the web page's table.
 - [ ] **4. Together, and timed** with everything on, and a flip with the ball on it.
