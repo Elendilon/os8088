@@ -174,6 +174,30 @@ def laid(fins, turns):
     return at, end
 
 
+def turn_list(top, low, base, dst):
+    """The four as ffturn.inc reads them (FFTN_*): where each pair's runs are and how many, where in VRAM they go, the view's lines
+    with neither in it, and the runs a picture of each is read from: the clean copy's and each pose's own, first and one past."""
+    import struct
+    A, n = F.A, [len(runs(q)[0]) // (RUN * PER) for q in (top, low)]
+    assert max(n) <= A["FFTN_MOST"]
+    last, first = max(q["y"] + q["h"] for q in top), min(q["y"] for q in low)
+    assert first - last > 200 + 32, "a view has both pairs, or nearly"
+    b = struct.pack("<7H", base, n[0], base + len(runs(top)[0]), n[1], dst, last, first - 200)
+    for pair in (top, low):
+        at = 0
+        for f in pair:
+            own = {}
+            for (k, _), size_, rows in parts(f):
+                if (k, _) not in f.get("side", {}):
+                    if size_:
+                        own.setdefault(k, [at // RUN, 0])[1] = -(-(at + size_) // RUN)
+                    at += size_
+            assert len(f["data"]) <= A["FFTN_NP"]
+            b += bytes(v for k in range(A["FFTN_NP"] + 1) for v in own.get(k, (0, 0)))
+    assert len(b) == A["FFTN_SIZE"]
+    return b
+
+
 def flat(rows):
     b = b"".join(rows)
     return b + bytes(-len(b) % (RUN * PER))
