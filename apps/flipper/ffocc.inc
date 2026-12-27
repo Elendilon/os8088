@@ -73,6 +73,8 @@ FFOT_T_%1 equ FFOT_N
 FFOT_FEEL   equ FFOT_T_FEEL
 FFOC_STANDS equ 2               ; tenths a pose stands at the least
 FFOC_PEEKS  equ 5               ; the steps of his head under the board
+FFOC_HELD   equ 80              ; steps he stays once he is to be seen there
+FFOC_SINKS  equ 480             ; units down that the ball will be in half a second, or he does not begin
 FFOC_SEA    equ 367 * 64        ; line 306, 64ths
 FFOC_CONEG  equ 21              ; an ice cream falls: 64ths every four steps
 
@@ -454,8 +456,22 @@ ffoc_under:
     mov byte [ffo_back], 0
 .same:
     mov al, [ffo_peek]
-    cmp byte [ffo_back], 0
-    je .going
+    mov dl, [ffo_back]          ; DL = he goes back: not before he has been seen there for FFOC_HELD
+    mov ah, 0                   ; steps (his face above does not wait for it)
+    cmp al, 2
+    jb .h
+    mov ah, [ffoc_held]
+    add ah, [ffoc_dt]
+    jnc .h1
+    mov ah, 0FFh
+.h1:
+    cmp ah, FFOC_HELD
+    jae .h
+    mov dl, 0
+.h:
+    mov [ffoc_held], ah
+    or dl, dl
+    jz .going
     or al, al                   ; AT ONCE, when his head above is about to be seen
     jz .still
     cmp word [ffoc_cam], 340
@@ -474,8 +490,17 @@ ffoc_under:
     je .still
     or al, al
     jnz .on
-    cmp byte [ffo_deep], 17
-    jb .still
+    cmp byte [ffo_deep], 17     ; he begins when it has been deep for a moment, and will be deeper in
+    jb .still                   ; half a second: one that lies by the board or bobs under it brought a
+    mov ax, [ffs_vy]            ; second head for a blink
+    mov dx, 70
+    imul dx
+    mov al, ah
+    mov ah, dl
+    add ax, si
+    cmp ax, FFOC_SINKS
+    mov al, 0
+    jl .still
     mov byte [ffoc_way], 1
 .on:
     mov ah, [ffoc_pt]
@@ -1022,5 +1047,6 @@ ffo_back:   db 0                ; ...on his way up
 ffo_deep:   db 0                ; steps the ball has been deep
 ffoc_way:   db 0
 ffoc_pt:    db 0
+ffoc_held:  db 0                ; steps he has been there to be seen
     align 2, db 0
 ffoc_z1:

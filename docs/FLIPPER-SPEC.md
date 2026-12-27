@@ -10390,6 +10390,10 @@ other half.
   it shows, is owed WHOLE by the module, though its pose is the old one: the lot of them do when the fins are lost with the view at the other end. It was drawn from the three runs that image had written and the other pair's rest: the picture that
   was kept of it is that, to the pixel. **Who owes is the module's to say**: `FFV_PUT` with no words answers it, and every run goes in when a flipper of the pair has lines owed in the view. The engine's own list of poses is gone. The
   stage's row makes the state at every cut of its view (`ffo1.py --story`; red with `--break owes`).
+- **A second head for a blink.** His head under the board came when the ball had been deep for an eighth of a second, and went as soon as it was on its way up: a ball that bobbed under the board brought it for two images, and on the VGA, where an image that
+  has no time puts a loose thing off, as late as the ball lay on the board again. He begins now only when the ball will be at line 398 or deeper in half a second (`FFOC_SINKS`: 98 looks that end in sight in an hour of play for 127), and what was seen stays over half a second
+  (`FFOC_HELD`, 80 steps; none under 0.57 s, 21 were). On the VGA he is drawn first only while he is on his way down, and once there stands 18 images (`FFOV_STAYS`) whatever the rule says, but for a fin that moves. His face above does not wait for him: when the ball is
+  back within that half second there are two of him, 5 seconds in an hour. `ocast.py --selfcheck` refuses a shorter one.
 
 ## 121. What stands in one place and changes its picture (VGA, 2026-12-27)
 

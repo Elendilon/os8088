@@ -70,7 +70,7 @@ class Cast:
         self.n = {n: 0 for n in COUNTS}
         self.ten = self.tick = 0
         self.last, self.cam = self.S.t, 0
-        self.peek, self.back, self.deep, self.side, self.pt = 0, True, 0, "l", 0
+        self.peek, self.back, self.deep, self.side, self.pt, self.held = 0, True, 0, "l", 0, 0
         self.shown = {b: ps[0] for b, ps in POSES.items()}
         self.stood = {b: 255 for b in POSES}
         self.feel = 0
@@ -154,10 +154,12 @@ class Cast:
             self.back = True
         elif S.vy > 0 and not up:
             self.back = False
+        self.held = min(255, self.held + gone) if self.peek > 1 else 0
+        back = self.back and (self.peek < 2 or self.held >= HELD)
         go = self.peek if self.peek in (0, PEEKS) else -1       # (a swing that is begun is gone through with)
-        if self.back and self.peek and cam < ABOVE and not down:
+        if back and self.peek and cam < ABOVE and not down:
             self.peek = 0
-        elif go == 0 and (self.back or self.deep < 17) or go == PEEKS and not self.back:
+        elif go == 0 and (back or self.deep < 17 or (S.y >> 8) + (S.vy * 70 >> 8) < SINKS) or go == PEEKS and not back:
             self.pt = 0
         else:
             if go >= 0:
@@ -291,6 +293,8 @@ def lamps(S, sec, two):
 
 SEA = 367 * 64                                         # line 306
 DEEP, NEAR = 422, 390                                  # units: line 352; and 325
+HELD = 80                                              # steps he stays, once he is to be seen there: over half a second. Less was a blink of a second head
+SINKS = 480                                            # units: he does not begin unless the ball will be so far down in half a second (line 398)
 ABOVE = 340                                            # the last view, going up, in which there is still time to take him away
 CONE_V, CONE_G = 77, 21                                # an ice cream, 64ths every four steps: up at 30 lines a second, and falls
 
@@ -306,7 +310,7 @@ def run(job):
     A = ochecks.Auto(S, seed, .3 if slow else .15, not slow)
     C, V, W = Cast(o, S), oshow.View(), oshow.Show(o, S, rate)
     met, bad, begun, since, prev, images = set(), [], 1, {}, None, 0
-    short, moved = {}, {}
+    short, moved, peeks, was = {}, {}, 0, 0
     for n in range(steps):
         if S.state == o.ST_OVER:
             S.reset(n)
@@ -314,7 +318,7 @@ def run(job):
             A = ochecks.Auto(S, seed + n, .4 if slow else .15 if begun % 3 else .4, begun & 1 == 1)
             C.reset()
             W.reset()
-            prev = None
+            prev, peeks = None, 0
         k = A.keys()
         if n % 1777 < 9:
             k |= (o.K_PLUNGE, 3, o.K_LEFT)[(n // 1777) % 3]
@@ -346,6 +350,10 @@ def run(job):
         met.add(("lift", (i["lift"] > 0) - (i["lift"] < 0)))
         if i["FACE"] == "none" and prev and cam < prev["cam"]:
             bad.append("the view goes up to a head with no face (line %d)" % cam)     # (HIS EYES ARE BACK BEFORE THE VIEW IS)
+        peeks = peeks + 1 if i["PEEK"] != "none" else 0
+        if prev and prev["PEEK"] != "none" and not peeks and was * 4 < rate // 2 and cam < 350:
+            bad.append("his head under the board was there %.2f s: a blink" % (was * 4 / rate))
+        was = peeks
         i["cam"] = cam
         prev = i
     return met, bad, short, moved, dict(rate=rate, images=images, games=begun)
