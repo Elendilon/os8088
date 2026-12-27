@@ -5,8 +5,10 @@ table has there, each run whole in the picture the state says, or - what the mod
 
     python3 tests/flipper/ffo1.py [vga|cga|herc ...] [--images N]
     python3 tests/flipper/ffo1.py vga --look          # pictures of a game as it is played, and no judging
-    ... --break shape | wave | turn                   # one thing wrong on purpose, to see it fail: a band of the clean copies moved; a
-                                                      # wave taken to be 1.2 s on; the coming pair's runs not written
+    python3 tests/flipper/ffo1.py vga --story [FROM] [--images N]        # the cast and the loose things, over ffo3.py's staged game (FLIPPER-SPEC 120.19)
+    ... --break shape | wave | turn | piece | fins    # one thing wrong on purpose, to see it fail: a band of the clean copies moved; a
+                                                      # wave taken to be 1.2 s on; the coming pair's runs not written; with
+                                                      # --story: a piece of the cast said to be written and not; a bird left where a fin moves
 
 It is played by a script's keys, and what a script would seldom meet is staged: all eight flippers there, the ball sent the length
 of the table and back at three speeds, a wave of each size, HANG EIGHT's light and the deep's. FF_NOBUILD=1: build/fftest/eight360.img is there.
@@ -62,7 +64,7 @@ class Picture(ffs1.Picture):
     def __init__(self, card):
         super().__init__(card)
         self.most = 20
-        self.met, self.told_of = {}, set()              # what of the cast and the loose things a judged view had
+        self.met, self.told_of, self.shot, self.last = {}, set(), set(), set()              # what of the cast and the loose things a judged view had
         if card != "vga":
             return
         np, C = self.np, ffsurf.SC.C
@@ -117,7 +119,7 @@ class Picture(ffs1.Picture):
 
     def whole(self, st):
         """What of them is in the view as a picture has it, every piece of it: told as met."""
-        lo, hi = st["cam"], st["cam"] + 200
+        lo, hi, new = st["cam"], st["cam"] + 200, set()
         for name, poses, at in self.poses:
             n = len(poses[0][1])
             ads = [self.pieces[at + j][1] for j in range(n)]
@@ -125,10 +127,13 @@ class Picture(ffs1.Picture):
                 now = tuple(st["cast"][at:at + n])
                 for pose, ids in poses:
                     if now == ids:
-                        self.met[name, pose] = self.met.get((name, pose), 0) + 1
+                        new.add((name, pose))
         for name, q in zip(ffsurf.SC.SLOTS, st["loose"]):
             if q and lo <= q[2] - self.hots[q[0]][1] and q[2] - self.hots[q[0]][1] + self.things[q[0]].shape[0] <= hi:
-                self.met["loose", q[0]] = self.met.get(("loose", q[0]), 0) + 1
+                new.add(("loose", q[0]))
+        for k in new:
+            self.met[k] = self.met.get(k, 0) + 1
+        return new
 
     def colours(self, show):
         """What the 256 entries are at each end, told `show`; and the runs that turn by the clock, any frame of which will do."""
@@ -254,6 +259,11 @@ def run(card, images, broken=None, story=None):
                 for k in range(ffsurf.MOST):
                     at = g.vat("ffv_fj") + g.word(rec + A["FFJF_ROWS"]) + 2 * T.NPOSE + A["FFBD_B"] + k * A["FFBB_SIZE"] + A["FFBB_AT"]
                     m.write(at, struct.pack("<H", g.word(at) + 1))
+        if broken == "piece":                      # (a piece of the cast is said to be written, and is not)
+            a = g.vat("cst_write")
+            m.write(a, b"\xE8" + struct.pack("<h", g.v["cst_pic"] - g.v["cst_write"] - 3) + b"\xC3")
+        if broken == "fins":                       # (a thing that lies by a flipper stays there as it moves)
+            m.write(g.eat("ffov_fins"), b"\xC3")
         pic, stage = Picture(card), story or Stage(g)
         reads = g.state
 
@@ -288,7 +298,12 @@ def run(card, images, broken=None, story=None):
             told(st)
             if card == "vga" and "maybe" not in st and st["frames"] not in pic.told_of:
                 pic.told_of.add(st["frames"])
-                pic.whole(st)
+                new = pic.whole(st)
+                if os.environ.get("FF_SHOTS") and st["frames"] % 4 == 0:   # (a picture of each as it is first met)
+                    for k in [k for k in new & pic.last if k not in pic.shot]:
+                        pic.shot.add(k)
+                        g.shot("o1-met-%s-%s.png" % tuple(str(v).replace(" ", "_") for v in k))
+                pic.last = new
         pic.note = note
         judge, late = pic.judge, {}
 
@@ -418,7 +433,9 @@ def run(card, images, broken=None, story=None):
         want_ = {(n, q) for n, p in names.items() for q in p} | {("loose", k) for k in range(ffsurf.SC.NPIC)}
         miss = sorted("%s %s" % q for q in want_ - set(pic.met))
         print("  of the cast's %d poses and the %d loose pictures %d were in a view, whole%s" % (
-            len(want_) - ffsurf.SC.NPIC, ffsurf.SC.NPIC, len(want_ & set(pic.met)), "; not: " + ", ".join(miss) if len(miss) < 40 else ""))
+            len(want_) - ffsurf.SC.NPIC, ffsurf.SC.NPIC, len(want_ & set(pic.met)), "; not: " + ", ".join(miss) if 0 < len(miss) < 40 else ""))
+        if story and images >= len(story.script) and not broken:
+            assert not miss, "the game did not show all of them"
     if images >= FULL and not broken and not story:
         assert not want - seen, "the run did not show every pose"
         assert card != "vga" or looks >= {0, 1, 2} and len(waves) >= 60, "the run did not show every light, or the waves"
@@ -453,15 +470,16 @@ def look(card):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("cards", nargs="*", default=["vga"])
-    ap.add_argument("--images", type=int, default=FULL)
+    ap.add_argument("--images", type=int, default=0)
     ap.add_argument("--story", type=int, nargs="?", const=0, help="ffo3.py's staged game from this image on, for the cast and the loose things")
     ap.add_argument("--look", action="store_true")
-    ap.add_argument("--break", dest="broken", choices=("shape", "wave", "turn"))
+    ap.add_argument("--break", dest="broken", choices=("shape", "wave", "turn", "piece", "fins"))
     a = ap.parse_args()
     ffo2.build()
     ok = True
     for c in a.cards:
-        ok &= look(c) if a.look else run(c, a.images, a.broken, None if a.story is None else Story(c, a.story))
+        t = None if a.story is None else Story(c, a.story)
+        ok &= look(c) if a.look else run(c, a.images or (len(t.script) if t else FULL), a.broken, t)
     print("ok" if ok else "FAILED")
     return 0 if ok else 1
 

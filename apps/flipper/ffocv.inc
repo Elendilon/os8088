@@ -22,6 +22,7 @@ FFOV_PEEK   equ FFOG_N          ; ...and his head under the board, the last slot
 FFOV_N      equ FFOG_N + 1
 FFOV_QUIET  equ 12              ; images from a stroke that have nothing of these in them
 FFOV_LOOK   equ 15500           ; ...who looks how is asked, and what the colours do, with these
+FFOV_DISP   equ 9000            ; ...and what a clip, or a page being drawn, may take of an image
 FFOV_AFTER  equ 12500           ; PIT counts of an image kept for what comes after the writer in it
 FFOV_WHOLE  equ 18800           ; PIT counts to the sync that a thing's making wants, with what comes
 FFOV_CELL   equ 13500           ; after it in the image: all of it; the first half; the other
@@ -287,6 +288,13 @@ ffov_time:
     jnz .one
     shl dx, 1
 .one:
+    cmp word [ffe_clipq], 0FFFFh ; (a clip or a page that is being drawn is still to have its part
+    jne .less                   ; of the image)
+    cmp byte [ffg_st], FFG_LIVE
+    je .all
+.less:
+    sub dx, FFOV_DISP
+.all:
     sub dx, ax
     jae .r
     xor dx, dx
@@ -303,8 +311,6 @@ ffov_loose:
 ..@ffo_t_ov2:
     cmp word [ffe_k + FFK_KIND], FFK_VGA
     jne .r
-    cmp byte [ffg_st], FFG_LIVE ; (a page of the displays' is being drawn: it takes what
-    jne .r                      ; there is)
     call ffov_time
     mov bl, [ffov_half]
     cmp bl, 0FFh
