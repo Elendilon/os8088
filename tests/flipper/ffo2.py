@@ -232,9 +232,9 @@ def kind(prev, S, ev):
     y6 = G["y"] >> 2
     if G["wet"] == 0 and any(abs(y6 - F["gy%d" % i]) < 17 * 64 and abs((G["x"] >> 2) - F["gx%d" % i]) < 17 * 64 for i in range(3)):
         return "a gull near"
-    if G["band"]:
-        return "in a fin's band"
-    return ("over the sea", "at the surface", "under it")[G["wet"]] + ", nothing near"
+    if G["wet"] == 1:
+        return "at the surface"                    # (his own two fins lie in it: nearly all of it is in their band)
+    return ("over the sea", "", "under it")[G["wet"]] + (", in a fin's band" if G["band"] else ", nothing near")
 
 
 def cost(card, steps):
@@ -263,11 +263,11 @@ def cost(card, steps):
                         wall = True
                     elif k == 1 and t0 is not None and j:
                         c = kind(want[j - 1][0], *want[j])
-                        if wall and c.endswith("near") or wall and c.startswith("in a"):
+                        if wall and ("nothing" in c or "band" in c or "surface" in c):
                             c = "a wall met"
                         got.setdefault(c, []).append(h["cycles"] - t0)
                         got.setdefault("every step", []).append(h["cycles"] - t0)
-                        if not want[j][0][OSIM.FIELDS.index("t") if "t" in OSIM.FIELDS else 0] is None and (j + 1) & 3 == 0:
+                        if (j + 1) & 3 == 0:
                             got.setdefault("...of them the image's (one in four)", []).append(h["cycles"] - t0)
     print("==== %s, %d steps: clocks a step, mean / 95th / worst" % (card, len(got["every step"])))
     for c, v in sorted(got.items(), key=lambda q: -len(q[1])):

@@ -125,7 +125,7 @@ class Stage:
 
 
 def run(card, images, broken=None):
-    seen, looks, waves = set(), set(), set()
+    seen, looks, waves, had = set(), set(), set(), []
     with ffo2.boot(card) as ui:
         g = Game(ui, card)
         print("==== %s\n  load: %.1f s from Enter to the first frame: %.1f in reads, %.1f unpacking, %d reads" % ((card,) + g.start()))
@@ -133,9 +133,12 @@ def run(card, images, broken=None):
         if broken == "turn":                       # (turn_image counts its runs and writes none: `call far` out of it)
             a = g.eat("turn_image")
             m.write(a + m.read(a, 160).index(b"\xFF\x1E"), b"\x90" * 4)
-        if broken == "shape":                      # (each clean copy's bands from an address on)
+        if broken == "shape":                      # (each clean copy's bands from an address on; a small card's poses from a byte on)
             for i in range(ffsurf.NFL):
                 rec = g.vat("ffv_fj") + A["FFJ_FLIP"] + i * A["FFJF_SIZE"]
+                if card != "vga":
+                    m.write(rec + A["FFJF_AT"], struct.pack("<H", g.word(rec + A["FFJF_AT"]) + 1))
+                    continue
                 for k in range(ffsurf.MOST):
                     at = g.vat("ffv_fj") + g.word(rec + A["FFJF_ROWS"]) + 2 * T.NPOSE + A["FFBD_B"] + k * A["FFBB_SIZE"] + A["FFBB_AT"]
                     m.write(at, struct.pack("<H", g.word(at) + 1))
@@ -143,6 +146,8 @@ def run(card, images, broken=None):
         told = pic.note
 
         def note(st):
+            if (st["frames"], st["pose"]) not in [(q["frames"], q["pose"]) for q in had[-12:]]:
+                had.append(st)                     # (what the last images were, each once: judging tells of them again)
             v = st.get("show")
             if v:
                 looks.add(v[0])
@@ -176,10 +181,28 @@ def run(card, images, broken=None):
                 late[st["frames"]] = min(n, late.get(st["frames"], 99))
             return r
         pic.judge = judged
-        either, behind = pic.either, []
+        either, behind, beam = pic.either, [], []
+
+        def straddles(obs, v):
+            """A RING CARD writes an image's boxes after its sync, and when a stroke moves every flipper in the view (or the image ran long, [ffe_long]) the beam
+            is at the last of them first: one refresh with a box as the image before had it. -> the pixels of view v that are in none of what the
+            last images had there, each flipper and the ball (ffs1.boxes, for more than one box and more than two poses)."""
+            off = None
+            for p in had[-4:]:                     # (no two flippers' boxes meet: a pixel is one's)
+                for q in had[-4:]:
+                    o, e = pic.undisplay(obs.copy(), pic.expect(dict(v, pose=p["pose"], **{k: q[k] for k in ("bx", "by", "bfr", "hide")})), v["cam"])
+                    y, x = (pic.yoff if card == "herc" else None) or (0, 0)
+                    w = o[y:y + e.shape[0], x:x + e.shape[1]] != e
+                    off = w if off is None else off & w
+            return int(off.sum())
 
         def whole(obs, st, older):
             r = either(obs, st, older)
+            if card != "vga":
+                for v in had[-3:] if r[0] and (any(q["long"] for q in had[-4:]) or len({tuple(q["pose"]) for q in had[-4:]}) > 1) else ():
+                    if not straddles(obs, v):
+                        beam.append(r[0])
+                        return 0, 0
             if r[0] and card == "vga":
                 for v in (older, st):              # A VIEW THAT GAVE WAY (111.2: the colours were not in yet) shows lines the engine did not ask for: a fin
                     if v and v["ask"] != v["cam"]:  # in them stands as the glass last had it, whole, and is told with the view it was asked in, an image later
@@ -194,6 +217,9 @@ def run(card, images, broken=None):
         pic.either = whole
         r = ffs1.follow(g, pic, images, stage.act)
         print("  %d finished frames judged, %d wrong (%d pixels the other end's); views held %d; late %d of %d" % (r + (images,)))
+        if beam:
+            print("  (%d refreshes with a stroke's boxes going by the beam: every pixel as one of the last images had it)" % len(beam))
+            assert len(beam) * 100 <= r[0], "too many of those"
         if behind:
             print("  (%d refreshes where the view gave way to its colours and a fin in it stood, whole, as it was left)" % len(behind))
         if card == "vga":
