@@ -136,23 +136,12 @@ ffo_vnew:
     mov [ffo_was], ax
     ret
 
-; ffo_chance - what the NEXT game's chance begins with: a count of images, which the
-; player's own time from the launch, or the last game's end, makes. Clobbers AX
-ffo_chance:
-    mov ax, [ffo_seed]
-    add ax, 40503
-    mov [ffo_seed], ax
-    ret
-
 ; -----------------------------------------------------------------------------
 ; ffo_props - FFTH_PROPS: an image. The flippers that are not there, the two pairs that take
 ; turns, and the colours. Clobbers all but DS
 ; -----------------------------------------------------------------------------
 ffo_props:
 ..@ffo_t_props0:
-%ifndef FF_TEST
-    call ffo_chance
-%endif
     call fin_show
     call turn_image
     mov ax, [ffs_t]             ; the steps since the last image's

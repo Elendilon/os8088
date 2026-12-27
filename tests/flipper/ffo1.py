@@ -74,7 +74,7 @@ class Picture(ffs1.Picture):
             on, off = six(rec[n]["on"]), six(rec[n]["off"])
             put(n, np.array([on[i] if lamps[k] >> i & 1 else off[i] for i in range(rec[n]["n"])], np.uint8))
         turn = [(rec[n]["start"], rec[n]["n"], rec[n]["zone"], [six(f) for f in ffsurf.frames(n, look)]) for n in ffsurf.CYCLERUNS]
-        turn.append((64, 16, None, [np.frombuffer(T.ball_palette(), np.uint8).reshape(16, 3)] + [six(f) for f in ffsurf.E.flare()[0]]))
+        turn.append((64, 16, None, [np.frombuffer(T.ball_palette(), np.uint8).reshape(16, 3)] + [six(f) for f in ffsurf.flare()[0]]))
         self.sets[show] = ends, turn
         return self.sets[show]
 

@@ -23807,7 +23807,7 @@ $(BUILD)/flip-720.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
 #> [Applications] flippersurf :: eight360.img, Floppy Flipper with EIGHT WAYS, its fourth table: it loads and plays; its cast, words and sounds are to come, so in no release (Pillow and numpy)
 .PHONY: flippersurf
 flippersurf: $(BUILD)/eight360.img
-FF_SURFSRC := tools/ffsurf.py tools/fffins.py tools/ffesc.py tools/ffk640.py apps/flipper/ffocp.inc $(wildcard docs/plans/floppy-flipper/surf/model/o*.py docs/plans/floppy-flipper/surf/model/eightways.table.* docs/plans/floppy-flipper/surf/cards/out/*-plate.png docs/plans/floppy-flipper/surf/cards/out/ew-props.json docs/plans/floppy-flipper/surf/cards/out/props/fin_*.png docs/plans/floppy-flipper/esc/ball/out/*.json) docs/plans/floppy-flipper/surf/out/eightways.json docs/plans/floppy-flipper/surf/music/songs.json docs/plans/floppy-flipper/surf/music/bank.bmb
+FF_SURFSRC := tools/ffsurf.py tools/fffins.py tools/ffesc.py tools/ffk640.py apps/flipper/ffocp.inc $(wildcard docs/plans/floppy-flipper/surf/model/o*.py docs/plans/floppy-flipper/surf/model/eightways.table.* docs/plans/floppy-flipper/surf/cards/out/*-plate.png docs/plans/floppy-flipper/surf/cards/out/ew-props.json docs/plans/floppy-flipper/surf/cards/out/props/fin_*.png docs/plans/floppy-flipper/surf/ball/out/*.json) docs/plans/floppy-flipper/surf/out/eightways.json docs/plans/floppy-flipper/surf/music/songs.json docs/plans/floppy-flipper/surf/music/bank.bmb
 $(BUILD)/EIGHTWAY.FFT: $(FF_FFT) $(FF_SURFSRC) $(BUILD)/ffoc.bin
 	python3 tools/ffsurf.py --build $(BUILD) -o $@ --report
 $(BUILD)/eight360.img: $(BUILD)/flipper.o88 $(BUILD)/EIGHTWAY.FFT tools/os88disk.py

@@ -97,7 +97,7 @@ ffo_tl1:                        ; (to here the step's snapshot, for the host)
 ffs_reverts: dw 0
 ffo_z1:
 ; ours, not the model's
-ffo_seed:   dw 1                ; what the next game's chance begins with
+ffo_seed:   dw 1                ; what a game's chance begins with (ffo_reset)
 ffo_x0:     dd 0, 0             ; where the step's move left the ball
 ffo_at:     dd 0, 0             ; a place that moves, 16.8
 ffo_vn:     dw 0                ; ffp_disc_hit's: the speed along the normal,

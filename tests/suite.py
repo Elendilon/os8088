@@ -28254,6 +28254,7 @@ _FF_K640_SHIPPED = ("build/640k-360.img", "build/os8088-360.img")
 _FF_BOTH = _FF_SHIPPED + ("build/640k-360.img",)
 _FF_ESC = ("build/escape-t720.img", "build/os8088-360.img", "build/os8088-720.img")
 _FF_ESC_TEST = ("build/fftest/escape-t720.img", "build/os8088-360.img", "build/os8088-720.img")
+_FF_WAYS = ("build/fftest/eight360.img", "build/os8088-360.img")
 _FF_EIGHT = ("build/fftest/eight-t720.img", "build/os8088-360.img", "build/os8088-720.img")
 
 
@@ -28307,6 +28308,20 @@ SOAK += (
           "every colour of 1,480 images. Red with --break shape (what the "
           "clean copy is) and --break turn (the coming pair's bytes not written)",
           (("vga", 60),))
+    + _ff("ways-trace", ("ffo2.py",), _FF_WAYS,
+          "Is EIGHT WAYS' step its model's (FLIPPER-SPEC 120)? 60,000 steps on "
+          "the VGA, 40,000 at each other rate, 113 values and the events after "
+          "every step: the sea, the waves, the gulls and their thief, what holds "
+          "and carries a ball, the rules. The three cards' scripts must meet all "
+          "58 events between them or it is refused. Red with --break fy",
+          (("vga", 90), ("cga", 70), ("herc", 70)))
+    + _ff("ways-picture", ("ffo1.py",), _FF_WAYS,
+          "EIGHT WAYS on the glass (FLIPPER-SPEC 120.8): 1,400 images against "
+          "the plate, eight flippers in every pose and the ball; on the VGA "
+          "every colour of both refreshes, over the split palette, in three "
+          "lights and with a wave's 72 pictures, the view sent the length of the "
+          "table at 8, 14 and 24 lines an image. Red with --break shape, wave, turn",
+          (("vga", 300), ("cga", 120), ("herc", 120)))
     + _ff("esc-picture", ("ffs1.py",), _FF_ESC,
           "ESCAPEMENT, 640 lines tall (FLIPPER-SPEC 110): both refreshes of "
           "every image against its picture, every colour of the VGA judged",

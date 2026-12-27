@@ -11,10 +11,10 @@ Where each thing comes from (under docs/plans/floppy-flipper/):
                     looks, the waves' pictures and the eight flippers' poses
   the small cards'  surf/cards/out/: the two plates, the flippers' strips, a CGA's moods
   the model         surf/model/: osim.py build_constants(rate, table), eightways.table.*
+  the ball          surf/ball/out/ (BALL below; surf/ball/SBALL.md)
   the tune          surf/music/songs.json
-WHAT STANDS IN for a later wave's: the ball is ESCAPEMENT's (esc/ball); one tune and a flipper's
-clack are all the sound; no clip, no word, no attract, no help; and the cast is
-as a game begins with it, on the plate (docs/plans/FLOPPY-FLIPPER-SURF-ENGINE.md 1e, 1f, 3a, 3b).
+WHAT STANDS IN for a later wave's: one tune and the keys' own clacks are all the sound; no clip, no word,
+no attract, no help; and the cast is as a game begins with it, on the plate (docs/plans/FLOPPY-FLIPPER-SURF-ENGINE.md 1f, 3a, 3b).
 """
 import base64
 import json
@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import fftable as F                                # noqa: E402
-import ffesc as E                                  # noqa: E402  (its ball, and the pictures' packing)
+import ffesc as E                                  # noqa: E402  (what a block of colours is made with)
 import fffins as N                                 # noqa: E402  (a table's own flippers on the VGA)
 import ffk640 as K                                 # noqa: E402  (a small card's box)
 
@@ -35,6 +35,7 @@ A = F.abi("ffoca.inc")
 SRC = (ROOT / "apps/flipper/ffocp.inc").read_text()
 LINES, HROWS, NFL, TURNS, MOST, NPOSE, AWAY = 640, 1000, 8, 4, 6, 5, 3
 DISPLAYS = [(104, 12), (96, 432)]
+BALL = "ew-ball-beach.json"
 RATES = F.RATES
 FINS = [("left", ("a2", "a1", "0", "1", "2")), ("right", ("a2", "a1", "0", "1", "2")), ("left2", ("0", "1", "2")), ("right2", ("0", "1", "2")),
         ("left3", ("0", "1", "2")), ("right3", ("0", "1", "2")), ("left4", ("0", "a1", "a2")), ("right4", ("0", "a1", "a2"))]
@@ -495,7 +496,7 @@ def pal_block():
     both = [e for s, n, q, _ in groups if not q for e in range(s, s + n)]
     assert len(both) == len(set(both)) and max(both) < 192
     head = bytearray(base)
-    fl, fms = E.flare()
+    fl, fms = flare()
     ball = bytes(v << 2 for v in ball_palette())
     struct.pack_into("<HHHHHBB", head, 0, room, put(b"".join(q["on"] for q in lamps if q)), put(b"".join(q["off"] for q in lamps if q)),
                      put(ball), put(b"".join(fl)), len(fl), E.ticks(fms))
@@ -544,9 +545,43 @@ def first_palette():
 
 
 # --------------------------------------------------------------------------
-# the ball: ESCAPEMENT's, until this table has its own
+# the ball: a beach ball (surf/ball/SBALL.md)
 # --------------------------------------------------------------------------
-ball_pixels, ball_palette = E.ball_pixels, E.ball_palette
+def ball_():
+    if "ball" not in _P:
+        d = json.loads((SURF / "ball/out" / BALL).read_text())
+        d["blob"] = lambda b: F.os88lz.lz4_decompress(b64(b["z"]), b["n"], tail=False)
+        _P["ball"] = d
+    return _P["ball"]
+
+
+def ball_pixels(card):
+    """ffk640.ball_pixels, of this ball."""
+    keep, K.ball_ = K.ball_, ball_
+    try:
+        return K.ball_pixels(card)
+    finally:
+        K.ball_ = keep
+
+
+def ball_palette():
+    return bytes(v >> 2 for c in ball_()["pals"]["vga"] for v in c)
+
+
+def flare():
+    """The ball's colours when it is struck: (their frames, ms)."""
+    f = ball_()["glow"]["states"]["vga"]["flare"]
+    return [b64(v) for v in f["frames"]], f["ms"]
+
+
+class _Poles:
+    """(what fftable.pole_map asks of the ball: its frames' poles)"""
+    @property
+    def poles(self):
+        import numpy as np
+        return np.array(ball_()["poles"])
+
+
 _BALL_CHUNK = F.ball_chunk
 
 
@@ -561,7 +596,7 @@ def ball_chunk(card):
 
 
 # --------------------------------------------------------------------------
-# the sound: the tune, and a flipper's clack; the window's pictures
+# the sound: the tune, and the keys' clacks; the window's pictures
 # --------------------------------------------------------------------------
 TUNE = "eightfeet"
 
@@ -579,10 +614,10 @@ def sound():
         where.append(((base + len(rider)) // 16, (len(p) + 15) // 16))
         rider += p
     n = A["FFEV_LAST"] + 1
-    sfx, clack = bytearray(b"\xff\x00" * (n + A["FFSO_N"])), list(bank.sfx).index("flip")
-    for k in ("FLIPL", "FLIPR"):
+    sfx = bytearray(b"\xff\x00" * (n + A["FFSO_N"]))
+    for k, fx in (("FLIPL", "finl"), ("FLIPR", "finr"), ("FLIPDN", "finup")):      # (sfx.map's three rows of keys: the rest are 1f's)
         at = 2 * (n + A["FFSO_" + k])
-        sfx[at:at + 2] = bytes([clack, bank.sfx["flip"].prio or 1])
+        sfx[at:at + 2] = bytes([list(bank.sfx).index(fx), bank.sfx[fx].prio or 1])
     mus = struct.pack("<HHHHHHHH", *where[0], 1, 0, A["FFU_SONG"] + 4, 0, 0, 0) + struct.pack("<HH", *where[1]) + b"\xff\xff" * n
     return bytes(rider), mus, bytes(sfx), []
 
@@ -615,7 +650,7 @@ def describe():
           sprites=sprites, vga_side_rows=vga_side_rows, flip_store=flip_store, flip_chunk=flip_chunk, cover_bits=lambda card: None, text_chunk=text_chunk, shots=shots,
           clip_blob=lambda card=None: None, sound=sound, attract_chunk=lambda: None, help_words=lambda: None,
           ball_chunk=ball_chunk, ball_pixels=ball_pixels, ball_palette=ball_palette, second_ball=second_ball, flip_store6=flip_store6, pose_boxes=pose_boxes, pose_boxes6=pose_boxes6,
-          _ball=lambda: (None, E._Poles()), POLE0=tuple(E.ball_()["start"]))
+          _ball=lambda: (None, _Poles()), POLE0=tuple(ball_()["start"]))
     return F
 
 
