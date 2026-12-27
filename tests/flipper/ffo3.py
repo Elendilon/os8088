@@ -443,6 +443,7 @@ class Rig:
         """One image: held as the engine has answered, its registers for the sound."""
         m = self.m
         self.put("ffe_tin", bytes([keys] * 2)); self.put("ffe_ti", b"\0\0")
+        self.put("ffe_owe", b"\0")                 # (a replay takes its script's steps and pays none that were owed as it began)
         m.run()
         assert m.wait_stop(60) == "breakpoint", "an image never ended (%s)" % m.status()
         self.look()

@@ -194,6 +194,8 @@ ffov_fins:
     cmp ax, [ffov_place + si + 6]
     jae .sn
 .meet:
+    cmp byte [ffe_quiet], 1     ; (and nothing else is made in this image: the cell is wanted for that,
+    adc byte [ffe_quiet], 0     ; and what goes would go before its image)
     push bx
     push si
     mov byte [ffov_pic + bx], 0FFh

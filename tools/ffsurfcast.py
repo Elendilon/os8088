@@ -221,9 +221,11 @@ def pictures(sprites, pal):
     # his head under the board: as much of it as is down, from its lower end
     a, b = px("peek-l")[0].copy(), px("peek-r")[0].copy()
     ink = near(pal, 16, 12, 34)
-    for q in (a, b):                                                # (his right fin's place begins at 176, down to line 337: there he is behind it)
-        q[:16, 32:] = HOLE
-        q[:16, 31] = np.where(q[:16, 31] == HOLE, HOLE, ink)
+    for i, q in enumerate((a, b)):                                  # (his right fin's place begins at 176: there he is behind it. What stood in it kept the fin as it was, and put it back)
+        wide = (q[:, 32:] != HOLE).any(1) | (np.arange(len(q)) < 16) & (q[:, 31] != HOLE)
+        q = q[:, :32]
+        q[wide, 31] = ink
+        a, b = (q, b) if i == 0 else (a, q)
     for q in (a, b):
         for h in (9, 18, 27, a.shape[0]):
             p, l = q[len(q) - h:], a[len(a) - h:]
