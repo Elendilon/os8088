@@ -476,7 +476,6 @@ def play(card, broken=None):
     whole = lambda cam, i: d["disp"][i][1] + dl + d["art"] - d["view"] <= cam <= d["disp"][i][1] - d["art"]      # noqa: E731
     bad = {q: [] for q in ("said", "clip", "loose", "view", "breath", "sound", "words")}
     lag, pages, clips, fx_met, mus_met, glass, never, hist, framed, was, runs = {}, {}, {}, {}, {}, [0, 0, 0], 0, [], {}, None, None
-    owed, longs = {}, 0
     parted, song_now, dresses, seenmsg, shot, before = 0, "eightfeet", set(), 0, {}, None
     with ffo2.boot(card) as ui:
         q = Rig(ui, card)
@@ -507,9 +506,7 @@ def play(card, broken=None):
             page, rank, left, up, wait = q.w("ffow_m", "BBhHH")
             guest = (None if page == 255 else (names[page], rank, left, up, wait), q.w("ffow_turn")[0], q.w("ffow_side", "BB"), None if q.w("ffow_then", "B")[0] == 255 else names[q.w("ffow_then", "B")[0]])
             rule = (W.msg and (W.msg[0], W.msg[2], W.msg[1], W.msg[4], W.msg[5]), W.turn % (360 * r.rate), (W.side, W.hint % 6), W.then and W.then[0])
-            long_ = m.read(g.eat("ffe_long"), 1)[0]    # (A LONG IMAGE LEAVES ALL THIS TO THE NEXT, which has it by the model's clock: ffos_sound)
-            longs += bool(long_)
-            if guest != rule and not long_:
+            if guest != rule:
                 bad["said"].append((i, rule, guest))
             seenmsg += W.msg is not None
             # --- the words on the layer
@@ -595,14 +592,7 @@ def play(card, broken=None):
             late = regs["di"] & 255
             guest = dict(fx=None if fx == 0xFF else fxn[fx], prio=bh & 7 if fx != 0xFF else 0, after=None if late == 0xFF else fxn[late], sting=None if sting == 0xFF else song[sting],
                          cut=None if cut == 0xFF else "back" if song[cut] == "eightfeet" else song[cut], fit=regs["ax"] >> 8 & 255)
-            h = dict(im["heard"])
-            for z in ("cut", "sting"):
-                h[z] = h[z] or owed.pop(z, None)
-                if long_ and h[z] and not guest[z]:
-                    owed[z] = h[z]
-                    h[z] = None
-            if long_:
-                h["fit"] = guest["fit"]
+            h = im["heard"]
             if guest != h and i:                       # (the first image says which song it is)
                 bad["sound"].append((i, {z: (h[z], guest[z]) for z in h if h[z] != guest[z]}))
             for z in ("fx", "after"):
@@ -611,8 +601,8 @@ def play(card, broken=None):
             for z in ("sting", "cut"):
                 if guest[z]:
                     mus_met[z + " " + guest[z]] = mus_met.get(z + " " + guest[z], 0) + 1
-            if im["heard"]["cut"]:
-                song_now = "eightfeet" if im["heard"]["cut"] == "back" else im["heard"]["cut"]
+            if h["cut"]:
+                song_now = "eightfeet" if h["cut"] == "back" else h["cut"]
             dresses.add((song_now, guest["fit"]))
             if broken and max(map(len, bad.values())) > 40:      # (it has been seen)
                 break
@@ -621,7 +611,6 @@ def play(card, broken=None):
     n = len(script)
     print("==== %s: %d images of one game, the rule's and the guest's (%d apart); %d frames, %d late" % (card, n, parted, s1["frames"] - s0["frames"], s1["miss"] - s0["miss"]))
     say = lambda t, z: print("     %s: %d images not the rule's%s" % (t, len(bad[z]), " (image, the rule's, the guest's): %s" % bad[z][:4] if bad[z] else ""))      # noqa: E731
-    print("     %d long images, whose words and songs are the next one's" % longs)
     say("what is said, its time, the turns and the side", "said")
     print("     the words: %d of the %d pages met; behind by so many images: %s; over half a second in %d: %s" % (
         len(pages), len(names) - len(ELSEWHERE), {z: v for z, v in sorted(lag.items(), key=lambda v: (v[0] is None, v[0] or 0))}, len(bad["words"]), bad["words"][:8]))
