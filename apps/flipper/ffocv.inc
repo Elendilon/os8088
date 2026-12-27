@@ -201,37 +201,37 @@ ffov_fins:
     mov ax, [si - 2]
     mov [di - 2], ax
     mov byte [ffov_half], 0FFh  ; (what is half made is dropped)
-    mov si, cx
+    mov si, cx                  ; SI = its record, 12 bytes: its box
+    shl si, 1
+    add si, cx
     shl si, 1
     shl si, 1
-    shl si, 1
+    add si, [ffe_l + FFL_FLIP]
+    add si, byte FFJ_FLIP
+%if FFJF_SIZE != 12 || FFJ_FLIP > 127
+ %error "ffov_fins: a flipper's record is not where it reckons"
+%endif
     mov bx, FFOG_PUFF
 .s:
     cmp byte [ffov_pic + bx], 0FFh
     je .sn
     mov di, bx
     shl di, 1
-    mov dx, [ffov_halves + di]
-    mov ax, [ffov_x + di]
-    sub ax, [ffov_place + si]
-    jns .x
-    neg ax
-.x:
-    sub al, dl                  ; (AX = 319 at the most: one that is far has AH, or stays so)
-    sbb ah, 0
-    jc .y
-    cmp ax, [ffov_place + si + 4]
+    mov ax, [si + FFJF_X]       ; (addresses: four pixels)
+    mov cx, [si + FFJF_W]
+    shl ax, 1
+    shl ax, 1
+    shl cx, 1
+    shl cx, 1
+    mov dl, [ffov_halves + di]
+    sub ax, [ffov_x + di]
+    call .in
     jae .sn
-.y:
-    mov ax, [ffov_y + di]
-    sub ax, [ffov_place + si + 2]
-    jns .y1
-    neg ax
-.y1:
-    sub al, dh
-    sbb ah, 0
-    jc .meet
-    cmp ax, [ffov_place + si + 6]
+    mov ax, [si + FFJF_Y]
+    mov cx, [si + FFJF_H]
+    mov dl, [ffov_halves + 1 + di]
+    sub ax, [ffov_y + di]
+    call .in
     jae .sn
 .meet:
     push si
@@ -248,6 +248,14 @@ ffov_fins:
     cmp cx, byte 8
     jb .f
 .r:
+    ret
+.in:                            ; CF = 1: a thing DL to either side of its place meets the box that begins AX
+    neg ax                      ; from it and is CX long. Clobbers AX, CX, DX
+    xor dh, dh
+    add ax, dx
+    add cx, dx
+    add cx, dx
+    cmp ax, cx
     ret
 .gone:                          ; slot BX's is taken away, and nothing else is made in this image: the
     cmp byte [ffe_quiet], 1     ; cell is wanted for that, and what goes would go before its image
@@ -598,9 +606,6 @@ ffov_try:
     align 2, db 0
 ffov_view:                      ; the views a slot's things may be in, or come into: from, to
     dw 0, 235, 0, 235, 0, 235, 110, 440, 160, 440, 50, 350, 0, 440, 80, 400
-ffov_place:                     ; each flipper's box: its middle, and half of it
-    dw 114, 329, 30, 37, 206, 329, 30, 37, 80, 207, 32, 24, 240, 207, 32, 24
-    dw 86, 105, 26, 23, 250, 85, 26, 23, 38, 492, 34, 24, 294, 493, 26, 16
 ffov_halves:                    ; ...and as much of a slot's things, from their places, or more
     db 18, 15, 18, 15, 18, 15, 29, 10, 27, 19, 18, 7, 27, 32
 ffov_poses: times 8 dw 0
