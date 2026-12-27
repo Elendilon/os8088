@@ -28367,6 +28367,12 @@ SOAK += (
           "whole, and no view has his head without eyes. Red with --break "
           "piece, fins",
           (("vga", 560),))
+    + _ff("ways-race", ("ffo1.py", "--race"), _FF_WAYS,
+          "The view leaves an end of EIGHT WAYS' table as the blank begins "
+          "(FLIPPER-SPEC 120.20): a hundred times, the engine held a little "
+          "longer each time before the flip that puts the other end's colours "
+          "together; no frame has them under the old view. Red with --break race",
+          (("vga", 90),))
     + _ff("ways-cast", ("ffo6.py",), _FF_WAYS,
           "Is who looks how, and what goes about where, on the guest what "
           "surf/ocast.py says, image by image over the same game (FLIPPER-SPEC "
