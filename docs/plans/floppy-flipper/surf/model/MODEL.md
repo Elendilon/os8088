@@ -229,7 +229,17 @@ The page has lines and discs. Here **what is behind them is solid**: outside the
 
 **Hard checks**, 72 hours played and mashed at three rates: STUCK, INSIDE, OUT, JUMPED 0.
 
-**The players**, the page's own scripts, 160 games each. The page, then the model at 140 / 120 / 100:
+**The players**, the page's own scripts, 160 games each. The page, then the model at 140 / 120 / 100. **With the bottle that crosses** (`ochecks.txt`):
+
+| | aims, misses 15% | aims, misses 30% | aims at nothing, misses 30% |
+|---|---|---|---|
+| a ball, median s | 68; 73 / 69 / 75 | 49; 55 / 51 / 54 | 46; 57 / 55 / 54 |
+| ...mean | 99; 105 / 106 / 120 | 81; 85 / 88 / 93 | 77; 85 / 95 / 95 |
+| HANG EIGHT a game | 2.52; 2.48 / 2.81 / 2.74 | 1.86; 1.86 / 2.08 / 2.17 | 0.28; 0.24 / 0.29 / 0.22 |
+| SUNDAY SETS a game | 4.42; 4.66 / 4.89 / 5.21 | 3.29; 3.30 / 3.34 / 3.64 | 3.09; 3.18 / 3.49 / 3.73 |
+| saved by a friend, a game | 4.78; 5.28 / 5.48 / 5.31 | 4.36; 4.79 / 4.62 / 5.01 | 2.88; 2.96 / 3.59 / 3.52 |
+
+Before it (the bottle gone in half a second), and the figures that hardly moved:
 
 | | aims, misses 15% | aims, misses 30% | aims at nothing, misses 30% |
 |---|---|---|---|
