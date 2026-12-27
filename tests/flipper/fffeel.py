@@ -205,6 +205,10 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
                 # (the images from the press to the last that owed a step, and the most that were owed)
                 paid.append((max([i + 1 for i, v in enumerate(owes) if v] or [0]), max(owes)))
             steps = (w("ffs_t") - t0) & 0xFFFF
+            if moved is None and not parts:
+                print("       (its picture did not change: the view at %d, the ball %d, its place %d, picture %d, state %d, on %02X, nr %s pk %s pfp %s)" % (
+                    w("ffe_cam"), w("ffe_bcy"), w("ffs_fp") if fi == 0 else g.word(g.eat("ffs_fp") + 2 * fi), pose()[fi], w("ffs_state"), m.read(g.eat("fin_on"), 1)[0] if "fin_on" in g.e else 0,
+                    m.read(g.eat("ffe_nr"), 16).hex(), m.read(g.eat("ffe_pk"), 16).hex(), m.read(g.eat("ffe_pfp"), 16).hex()))
             n1[0] += (ones() - o0) & 0xFFFF
             if hold:
                 m.key(key, down=False, up=True)
