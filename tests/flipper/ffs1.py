@@ -191,6 +191,7 @@ class Picture(ffe1.Picture):
         for bx, by in self.d["disp"]:
             bad[max(by - top, 0):max(by + 48 - top, 0), bx * 4:bx * 4 + 128] = False
         ys, xs = np.nonzero(bad)
+        self.bad = bad
         self.where = "" if not len(xs) else "x %d-%d, lines %d-%d of the view, entries %s" % (
             xs.min(), xs.max(), ys.min(), ys.max(), sorted(set(exp[bad].tolist()))[:12])
         zoned = (exp >= 192) | ((exp >= 48) & (exp < 64))
@@ -233,8 +234,8 @@ def boxes(pic, obs, older, st):
     return best
 
 
-def follow(g, pic, n, act=None, shots=None):
-    """n images, both their refreshes judged. act(i): called before image i. -> (judged, wrong, the other
+def follow(g, pic, n, act=None, shots=None, every=1):
+    """n images, both their refreshes judged (every: the last refresh of one image in so many, and of the rest what was told). act(i): called before image i. -> (judged, wrong, the other
     end's, images whose view the palette held, late)."""
     m = g.m
     end, mid = g.eat("..@ffe_t_end"), g.eat("..@ffe_t_mrise")
@@ -244,12 +245,17 @@ def follow(g, pic, n, act=None, shots=None):
     assert m.wait_stop(60) == "breakpoint"
     st, older, seen, bad, others, held, i, behind = g.state(), None, 0, 0, 0, 0, 0, []
     miss0 = st["miss"]
-    m.bp_exec(end, mid)
+    m.bp_exec(end, *([mid] if every == 1 else []))
     while i < n:
         if act:
             act(i)
         m.run()
         assert m.wait_stop(60) == "breakpoint"
+        if i % every:
+            older, st = st, g.state()
+            pic.note(st)
+            i += 1
+            continue
         s = m.status()
         obs = pic.observed(m)
         at_end = m.lin(s["cs"], s["ip"]) == end
@@ -277,7 +283,7 @@ def follow(g, pic, n, act=None, shots=None):
         elif w:
             bad += 1
             others += q
-        if w and bad + len(behind) <= 6:
+        if w and bad + len(behind) <= pic.__dict__.get("most", 6):
             M.write_png_rgb(str(ffe1.OUT / ("s1-%s-wrong%d.png" % (g.card, bad + len(behind)))), *m.fbuf())
             print("     wrong frame (%s): %d pixels, %d the other end's; %s; image %d, view %d, ball %d,%d frame %d, poses %s"
                   % ("end" if at_end else "mid", w, q, where, st["frames"], st["cam"], st["bx"], st["by"], st["bfr"], st["pose"][:4]))

@@ -20,7 +20,6 @@ FFOVP_PUFF  equ 42
 FFOVP_PEEK  equ 52
 FFOV_PEEK   equ FFOG_N          ; ...and his head under the board, the last slot
 FFOV_N      equ FFOG_N + 1
-FFOV_FAR    equ 15              ; lines a thing may move and its cell hold both places
 FFOV_QUIET  equ 12              ; images from a stroke that have nothing of these in them
 FFOV_LOOK   equ 15500           ; ...who looks how is asked, and what the colours do, with these
 FFOV_AFTER  equ 12500           ; PIT counts of an image kept for what comes after the writer in it
@@ -139,8 +138,8 @@ ffov_quiet:
 
 ; ffov_fins - every image, first: A FLIPPER THAT CHANGES POSE writes its own addresses, and what lies
 ; over them would have holes, and keep a plate that is no more: it goes, in the same image (what is
-; taken away is paid before the flippers), and is back when the images are clear again. The two
-; at the arms' height meet none. Clobbers all but DS
+; taken away is paid before the flippers), and is back when the images are clear again. Clobbers all
+; but DS
 ffov_fins:
     push ds
     pop es
@@ -160,14 +159,9 @@ ffov_fins:
     push cx
     mov ax, [si - 2]
     mov [di - 2], ax
-    mov bl, [ffov_half]         ; (what is half made is dropped)
-    cmp bl, 0FFh
-    je .h
-    xor bh, bh
-    mov byte [ffov_pic + bx], 0FEh
-    mov byte [ffov_half], 0FFh
-.h:
+    mov byte [ffov_half], 0FFh  ; (what is half made is dropped)
     mov si, cx
+    shl si, 1
     shl si, 1
     shl si, 1
     mov bx, FFOG_PUFF
@@ -176,14 +170,29 @@ ffov_fins:
     je .sn
     mov di, bx
     shl di, 1
+    mov dx, [ffov_halves + di]
     mov ax, [ffov_x + di]
     sub ax, [ffov_place + si]
-    cmp ax, 60 + 2 * 28         ; (his wing's end to the fin's box, and more)
+    jns .x
+    neg ax
+.x:
+    sub al, dl                  ; (AX = 319 at the most: one that is far has AH, or stays so)
+    sbb ah, 0
+    jc .y
+    cmp ax, [ffov_place + si + 4]
     jae .sn
+.y:
     mov ax, [ffov_y + di]
     sub ax, [ffov_place + si + 2]
-    cmp ax, 74 + 2 * 24
+    jns .y1
+    neg ax
+.y1:
+    sub al, dh
+    sbb ah, 0
+    jc .meet
+    cmp ax, [ffov_place + si + 6]
     jae .sn
+.meet:
     push bx
     push si
     mov byte [ffov_pic + bx], 0FFh
@@ -310,9 +319,17 @@ ffov_loose:
 ..@ffo_t_ro1:
     pop bx
     or al, al
-    jnz .r
+    jz .r                       ; (it was dropped: what is there is as it was)
     xor bh, bh
-    mov byte [ffov_pic + bx], 0FEh ; (it was dropped: what is there is not what was asked)
+    mov si, bx
+    shl si, 1
+    mov al, [ffov_next]
+    mov cx, [ffov_next + 2]
+    mov dx, [ffov_next + 4]
+.is:                            ; slot BX, SI = 2 BX, shows picture AL at CX, DX
+    mov [ffov_pic + bx], al
+    mov [ffov_x + si], cx
+    mov [ffov_y + si], dx
 .r:
     ret
 .new:
@@ -423,34 +440,22 @@ ffov_try:
     shl si, 1
     mov ah, [ffov_pic + bx]     ; what it shows
     cmp al, ah
-    je .same
-    cmp ah, 0FFh                ; (it was away: wherever)
-    je .ask
-    cmp al, 0FFh
-    je .ask
-    call .far
-    jbe .ask
-    mov al, 0FFh                ; TOO FAR FOR ITS CELL TO HOLD BOTH: away, and there in its next
-    jmp short .ask
-.same:
+    jne .ask
     cmp al, 0FFh
     je .r1
-    call .far
-    or di, di
-    jnz .same1
-    cmp bp, byte 1              ; (a pixel to one side is not worth it)
+    cmp dx, [ffov_y + si]
+    jne .ask
+    mov di, cx
+    sub di, [ffov_x + si]
+    inc di
+    cmp di, byte 2              ; (a pixel to one side is not worth it)
     jbe .r1
-.same1:
-    cmp di, byte FFOV_FAR
-    ja .gone
-    cmp bp, [ffov_wide + si]
-    jbe .ask
-.gone:
-    mov al, 0FFh
 .ask:
-    mov [ffov_pic + bx], al
-    mov [ffov_x + si], cx
-    mov [ffov_y + si], dx
+    push bx
+    push si
+    push ax
+    push cx
+    push dx
     mov si, dx
     mov dl, al
     xor dh, dh
@@ -458,44 +463,60 @@ ffov_try:
     cmp al, 0FFh
     mov al, bl
     je .now                     ; (one that goes is one asking)
-    cmp byte [ffov_go], 0
-    je .now
-    mov [ffov_half], bl
-    or al, FFLO_HALF
+    or al, [ffov_go]
 .now:
 ..@ffo_t_lo0:
     FFE_VCALL FFV_POSE
 ..@ffo_t_lo1:
+    cmp al, 2
+    pop dx
+    pop cx
+    pop ax
+    pop si
+    pop bx
+    je .held
+    jb .shown
+    mov al, 0FFh                ; (too far for its cell: away, and there in its next)
+.shown:
+    cmp al, 0FFh
+    je .is
+    cmp byte [ffov_go], 0
+    je .is
+    mov [ffov_half], bl
+    mov [ffov_next], al
+    mov [ffov_next + 2], cx
+    mov [ffov_next + 4], dx
     stc
     ret
+.is:
+    call ffov_loose.is
+    stc
+    ret
+.held:                          ; TWO MEET: this one stays where it is, till the other is by; its
+    cmp cx, [ffov_x + si]       ; wings do not
+    jne .stay
+    cmp dx, [ffov_y + si]
+    je .r1
+.stay:
+    cmp al, [ffov_pic + bx]
+    je .r1
+    cmp byte [ffov_pic + bx], 0FFh
+    je .r1
+    mov cx, [ffov_x + si]
+    mov dx, [ffov_y + si]
+    jmp short .ask
 .r1:
     clc
-    ret
-.far:                           ; BP, DI = how far across and down it is from where it was; CF or
-    mov bp, cx                  ; ZF: its cell holds both
-    sub bp, [ffov_x + si]
-    jns .f1
-    neg bp
-.f1:
-    mov di, dx
-    sub di, [ffov_y + si]
-    jns .f2
-    neg di
-.f2:
-    cmp di, byte FFOV_FAR
-    ja .f3
-    cmp bp, [ffov_wide + si]
-.f3:
     ret
 
     align 2, db 0
 ffov_view:                      ; the views a slot's things may be in, or come into: from, to
     dw 0, 235, 0, 235, 0, 235, 110, 440, 160, 440, 50, 350, 0, 440, 80, 400
-ffov_wide:                      ; pixels it may move and its cell hold both places
-    dw 28, 28, 28, 16, 16, 32, 12, 0
-ffov_place:                     ; each flipper's box, from its left and top, less a thing's half
-    dw 84 - 28, 292 - 24, 176 - 28, 292 - 24, 2000, 0, 2000, 0
-    dw 60 - 28, 82 - 24, 224 - 28, 62 - 24, 2000, 0, 2000, 0
+ffov_place:                     ; each flipper's box: its middle, and half of it
+    dw 114, 329, 30, 37, 206, 329, 30, 37, 80, 207, 32, 24, 240, 207, 32, 24
+    dw 86, 105, 26, 23, 250, 85, 26, 23, 38, 492, 34, 24, 294, 493, 26, 16
+ffov_halves:                    ; ...and as much of a slot's things, from their places, or more
+    db 18, 15, 18, 15, 18, 15, 29, 10, 27, 19, 18, 7, 27, 32
 ffov_poses: times 8 dw 0
 ffov_x:     times FFOV_N dw 0   ; where each is, and what it shows
 ffov_y:     times FFOV_N dw 0
@@ -505,6 +526,7 @@ ffov_left:  db 0                ; ...so many when this image began,
 ffov_on:    db 0                ; ...fewer than in the last
 ffov_go:    db 0                ; FFLO_HALF: by halves
 ffov_keys:  db 0
+ffov_next:  dw 0, 0, 0          ; what the one half made is to show, and where
 ffov_half:  db 0FFh             ; the slot whose cell is made and not yet shown
     align 2, db 0
 ffov_want:  times CAST_N db 0   ; the boxes' poses, as the writer numbers them
