@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""The twins of the VGA and EGA machines that CHARGE WAIT STATES.
+"""The twins of the VGA machines that CHARGE WAIT STATES.
 
     python3 tools/martypc/waits.py < os8088_machines.toml   # them, as TOML
     python3 tools/martypc/waits.py --list                   # their names
 
 MartyPC's VGA and EGA hold the bus for nothing unless a machine asks
 (patches/20-vga-wait-states.patch), and every machine of os8088_machines.toml
-stays that way, to the clock. Beside each one with a VGA or an EGA stands a
-twin per card below, by ONE RULE:
+stays that way, to the clock. Beside each one with a VGA stands a twin per
+card below, by ONE RULE:
 
     <machine>_<card>        os8088_xt_vga_720b  ->  os8088_xt_vga_720b_oti037c
 
-A twin differs from its machine in `waits = "<card>"` on the VGA or the EGA and
-in nothing else. They are written by build.sh into the run tree rather than kept
+A twin differs from its machine in `waits = "<card>"` on the VGA and in
+nothing else. They are written by build.sh into the run tree rather than kept
 in the file, so that a machine added there has its twins and no twin can drift.
 The figures of a card are in the patch (devices/vga_waits.rs), their sources in
-docs/MARTYPC-DEBUG.md.
+docs/MARTYPC-DEBUG.md. No machine
+here has an EGA; one takes `read_wait`/`write_wait`, and there is no name for one.
 """
 import re
 import sys
@@ -23,7 +24,6 @@ import sys
 # card type -> the cards of `waits` (VgaWaitProfile) a machine of it has twins of
 TWINS = {
     "VGA": ("pvga1a", "oti037c", "et4000", "ibmvga"),
-    "EGA": ("ibmega",),
 }
 
 
@@ -37,7 +37,7 @@ def blocks(text):
 
 
 def twins(text):
-    """{twin's name: its TOML} for every VGA and EGA machine in `text`."""
+    """{twin's name: its TOML} for every VGA machine in `text`."""
     out = {}
     for b in blocks(text):
         name = re.search(r'(?m)^name\s*=\s*"([^"]+)"', b)

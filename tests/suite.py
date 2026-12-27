@@ -12051,6 +12051,18 @@ SOAK = [
         "BIOS buffer drained, and one more paced key still lands. Red on a "
         "MartyPC built without patch 14 (leg B stops in sch_stkdie).",
         needs=("marty",)),
+    Row("vgawaits", "soak", py("tests/vgawaits.py"), 2.0,
+        "MARTYPC'S VGA CHARGES THE WAIT STATES ITS MACHINE ASKS FOR, AND NONE "
+        "UNASKED (tools/martypc/patches/20-vga-wait-states.patch). Every VGA "
+        "figure taken on it was a floor, because upstream's card answers a "
+        "byte in the four clocks of a bare bus cycle. Seven spans of string "
+        "instructions, before the BIOS runs: on os8088_xt_vga each is to the "
+        "clock what it was before the patch, so no figure moved; on a "
+        "<machine>_<card> twin each is dearer by the card's clocks times the "
+        "bytes on the bus, and RAM and an unmapped window are not. Red on a "
+        "MartyPC built without patch 20, with a twin's `waits` line taken "
+        "out, or with a wait on the plain card",
+        needs=("marty", "nasm")),
     Row("kbdpreempt", "soak", py("tests/kbdpreempt.py"), 35.0,
         "A TICK INSIDE THE ROM'S int 09h MUST NOT SPLIT A KEY FROM ITS "
         "MODIFIER (SPEC.md 9.8.3). pxdecode failed twice with a Ctrl+R that "

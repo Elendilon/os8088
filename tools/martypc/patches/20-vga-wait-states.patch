@@ -50,24 +50,50 @@ index 1b4b433e..6339e268 100644
      fn render_mode(&self) -> RenderMode;
  
 diff --git a/crates/marty_core/src/devices/ega/mmio.rs b/crates/marty_core/src/devices/ega/mmio.rs
-index ed4388f4..b3c5634b 100644
+index ed4388f4..16a06a66 100644
 --- a/crates/marty_core/src/devices/ega/mmio.rs
 +++ b/crates/marty_core/src/devices/ega/mmio.rs
-@@ -35,7 +35,7 @@ use crate::bus::{MemRangeDescriptor, MemoryMappedDevice};
+@@ -33,9 +33,30 @@
+ use super::*;
+ use crate::bus::{MemRangeDescriptor, MemoryMappedDevice};
  
++impl EGACard {
++    /// os8088: `ticks` (vga_waits.rs) where the card answers the address: its
++    /// memory is enabled and the window the mode has set holds it. A byte no
++    /// card takes is held by none.
++    #[inline]
++    fn held(&self, address: usize, ticks: u32) -> u32 {
++        if ticks != 0
++            && self.misc_output_register.enable_ram()
++            && self
++                .gc
++                .map_address(address, self.misc_output_register.oddeven_page_select())
++                .is_some()
++        {
++            ticks
++        }
++        else {
++            0
++        }
++    }
++}
++
  impl MemoryMappedDevice for EGACard {
-     fn get_read_wait(&mut self, _address: usize, _cycles: u32) -> u32 {
+-    fn get_read_wait(&mut self, _address: usize, _cycles: u32) -> u32 {
 -        0
-+        self.waits.read
++    fn get_read_wait(&mut self, address: usize, _cycles: u32) -> u32 {
++        self.held(address, self.waits.read)
      }
  
      fn mmio_read_u8(&mut self, address: usize, _cycles: u32, _cpumem: Option<&[u8]>) -> (u8, u32) {
-@@ -84,7 +84,7 @@ impl MemoryMappedDevice for EGACard {
+@@ -83,8 +104,8 @@ impl MemoryMappedDevice for EGACard {
+         (self.mmio_peek_u8(address, cpumem) as u16) << 8 | self.mmio_peek_u8(address + 1, cpumem) as u16
      }
  
-     fn get_write_wait(&mut self, _address: usize, _cycles: u32) -> u32 {
+-    fn get_write_wait(&mut self, _address: usize, _cycles: u32) -> u32 {
 -        0
-+        self.waits.write
++    fn get_write_wait(&mut self, address: usize, _cycles: u32) -> u32 {
++        self.held(address, self.waits.write)
      }
  
      #[rustfmt::skip]
@@ -146,24 +172,50 @@ index ab65ec04..ea68b00a 100644
  #[cfg(feature = "vga")]
  pub mod vga;
 diff --git a/crates/marty_core/src/devices/vga/mmio.rs b/crates/marty_core/src/devices/vga/mmio.rs
-index c6794914..3f6090b5 100644
+index c6794914..1da70b0b 100644
 --- a/crates/marty_core/src/devices/vga/mmio.rs
 +++ b/crates/marty_core/src/devices/vga/mmio.rs
-@@ -32,7 +32,7 @@ use crate::bus::{MemRangeDescriptor, MemoryMappedDevice};
+@@ -30,9 +30,30 @@
+ use super::*;
+ use crate::bus::{MemRangeDescriptor, MemoryMappedDevice};
  
++impl VGACard {
++    /// os8088: `ticks` (vga_waits.rs) where the card answers the address: its
++    /// memory is enabled and the window the mode has set holds it. A byte no
++    /// card takes is held by none.
++    #[inline]
++    fn held(&self, address: usize, ticks: u32) -> u32 {
++        if ticks != 0
++            && self.misc_output_register.enable_ram()
++            && self
++                .gc
++                .map_address(address, self.misc_output_register.oddeven_page_select())
++                .is_some()
++        {
++            ticks
++        }
++        else {
++            0
++        }
++    }
++}
++
  impl MemoryMappedDevice for VGACard {
-     fn get_read_wait(&mut self, _address: usize, _cycles: u32) -> u32 {
+-    fn get_read_wait(&mut self, _address: usize, _cycles: u32) -> u32 {
 -        0
-+        self.waits.read
++    fn get_read_wait(&mut self, address: usize, _cycles: u32) -> u32 {
++        self.held(address, self.waits.read)
      }
  
      fn mmio_read_u8(&mut self, address: usize, _cycles: u32, _cpumem: Option<&[u8]>) -> (u8, u32) {
-@@ -81,7 +81,7 @@ impl MemoryMappedDevice for VGACard {
+@@ -80,8 +101,8 @@ impl MemoryMappedDevice for VGACard {
+         (self.mmio_peek_u8(address, cpumem) as u16) << 8 | self.mmio_peek_u8(address + 1, cpumem) as u16
      }
  
-     fn get_write_wait(&mut self, _address: usize, _cycles: u32) -> u32 {
+-    fn get_write_wait(&mut self, _address: usize, _cycles: u32) -> u32 {
 -        0
-+        self.waits.write
++    fn get_write_wait(&mut self, address: usize, _cycles: u32) -> u32 {
++        self.held(address, self.waits.write)
      }
  
      #[rustfmt::skip]
@@ -232,10 +284,10 @@ index 5b0a8692..e72fb464 100644
      }
 diff --git a/crates/marty_core/src/devices/vga_waits.rs b/crates/marty_core/src/devices/vga_waits.rs
 new file mode 100644
-index 00000000..b4a664d9
+index 00000000..37174179
 --- /dev/null
 +++ b/crates/marty_core/src/devices/vga_waits.rs
-@@ -0,0 +1,67 @@
+@@ -0,0 +1,66 @@
 +//! os8088: the wait states a VGA or an EGA puts on the processor's bus.
 +//!
 +//! Upstream's two cards answer every byte in the four clocks of a bare bus
@@ -264,25 +316,24 @@ index 00000000..b4a664d9
 +#[derive(Copy, Clone, Debug, PartialEq, Eq, Deserialize)]
 +#[serde(rename_all = "lowercase")]
 +pub enum VgaWaitProfile {
-+    /// The card upstream has: no wait at all.
-+    None,
++    /// Paradise PVGA1A on an 8-bit ISA card: MEASURED, fitted to the rows of
++    /// GFXBENCH off a real 5150 in mode 12h (docs/MARTYPC-DEBUG.md).
 +    Pvga1a,
++    /// The other three are 86Box's figures for a family of cards, measured on
++    /// none here - and its figure for the PVGA1A is three times the real one.
 +    Oti037c,
 +    Et4000,
 +    IbmVga,
-+    IbmEga,
 +}
 +
 +impl VgaWaitProfile {
-+    /// CPU clocks at 4.77 MHz held for a byte (read, written).
++    /// CPU clocks at 4.77 MHz a byte is held for (read, written).
 +    fn clocks(self) -> (u32, u32) {
 +        match self {
-+            VgaWaitProfile::None => (0, 0),
-+            VgaWaitProfile::Pvga1a => (6, 6),
++            VgaWaitProfile::Pvga1a => (2, 2),
 +            VgaWaitProfile::Oti037c => (6, 6),
 +            VgaWaitProfile::Et4000 => (5, 3),
 +            VgaWaitProfile::IbmVga => (8, 8),
-+            VgaWaitProfile::IbmEga => (8, 8),
 +        }
 +    }
 +}
@@ -296,7 +347,7 @@ index 00000000..b4a664d9
 +
 +impl VgaWaits {
 +    pub fn new(profile: Option<VgaWaitProfile>, read: Option<u32>, write: Option<u32>) -> Self {
-+        let (r, w) = profile.unwrap_or(VgaWaitProfile::None).clocks();
++        let (r, w) = profile.map_or((0, 0), VgaWaitProfile::clocks);
 +        VgaWaits {
 +            read:  read.unwrap_or(r) * TICKS_A_CLOCK,
 +            write: write.unwrap_or(w) * TICKS_A_CLOCK,
