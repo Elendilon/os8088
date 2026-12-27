@@ -1,8 +1,8 @@
 # EIGHT WAYS in the engine
 
-**Status: begun 2026-12-26.** The table is designed and plays in a page: [FLOPPY-FLIPPER-SURF.md](FLOPPY-FLIPPER-SURF.md), section 14. This is the plan for making it a table of
+**Status: begun 2026-12-26; it loads and plays in the engine since 2026-12-27, with its words, clips, sounds, attract and help; its cast not yet drawn.** The table is designed and plays in a page: [FLOPPY-FLIPPER-SURF.md](FLOPPY-FLIPPER-SURF.md), section 14. This is the plan for making it a table of
 Floppy Flipper: the fit first, then the waves. The engine is [FLIPPER-SPEC](../FLIPPER-SPEC.md). Three readings of the engine are behind it (physics and code; picture, memory and time; how
-ESCAPEMENT was made). **Nothing of this table has run in the engine or been timed.** A figure below is read from the spec, worked out by a tool, or said to be a sum.
+ESCAPEMENT was made). A figure below is read from the spec, worked out by a tool, or said to be a sum, unless it says it was measured.
 
 ## 1. What this table asks that no other has
 
@@ -85,13 +85,24 @@ played again; **a rule changed after the engine has it costs most**; the size on
 - [x] **1b. The engine, its flippers** (2026-12-27; [FLIPPER-SPEC 119](../FLIPPER-SPEC.md)): eight, one with its rest part way, one let by from behind, one that is not there, two pairs that take turns in the store. Every step of a test table with EIGHT WAYS' own
   map and flippers is `osim.py`'s on three cards, and its picture is right on the VGA; the other three tables' trace and picture rows pass and pay 16 bytes of engine and no clock. `FF_IFACE` did not move. **What it found**: `fit.py`'s 8,648 addresses are not
   what the eight take. With the plate under the six that are not won they are 9,022 at seven bands a pose, of 9,195, and want `FFJ_BYTESV` raised; or six bands and the six put there and taken away by the cast's writer (3a): 8,248 (119.7).
-- [ ] **1b2. The engine, its memory**: the report's A and B, and C, by which the three tables there are would start on a Hercules at 454KB as well.
-- [ ] **1c. A table file** with a step that stands in: `tools/ffsurf.py`, the plate, the split palette. Done when the picture check is green over the gap.
+- [ ] **1b2. The engine, its memory** (2026-12-27; [FLIPPER-SPEC 121, 122](../FLIPPER-SPEC.md)): **A, B and C are done.** C: a Hercules keeps the ball once, 62KB less, and all four tables were started on one with 454KB free; a CGA keeps
+  its four shifts, for it has not the clocks. A and B: a VGA's launch claim stays and holds the cast's poses, lent to help when the heap has nothing else. **Open**: an EGA's background colour and moods, a table's own palette pair on a CGA, the small cards'
+  poses by their own rows.
+- [x] **1c. A table file** (2026-12-27; [FLIPPER-SPEC 120](../FLIPPER-SPEC.md)): `EIGHTWAY.FFT`, `tools/ffsurf.py`, with the table's own step and not one that stands in. The plate, the eight flippers, the ball and the split palette with a wave's pictures: 1,400
+  images on the VGA, every colour over the gap, none wrong; and both small cards. 238 of 354 clusters of its 360KB disk. **What it found**: six bands a pose want 702 addresses beside the compose buffer, and the loose things leave 635 (120.6).
 - [x] **1d. The small cards** (2026-12-27): `surf/cards/`, [CARDS.md](floppy-flipper/surf/cards/CARDS.md). Both plates, 47 boxes and 10 loose things, 198 pictures, made for the cards from the layout's numbers. CGA: cyan, red and white on
   BLUE, the background register, so the sea costs no pixels, and moods by six register pairs. Hercules: a quarter-tone sky, a black sea. Stills only: nothing has run. `sfit.py` holds the budgets.
-- [ ] **1e. A ball**, the owner's choice; **1f. the pages of words and the effects**: the clips and songs are made.
-- [ ] **2. The step and the rules** in the engine, every value of every step the model's, on three cards. The memory a launch takes is measured.
-- [ ] **3a. What moves**: poses in RAM, loose things, lamps, the camera's lift. **3b.** the displays, sound, attract, help. **3c.** the web page's table.
+- [x] **1e. The ball** (2026-12-27): the beach ball, `surf/ball/`, [SBALL.md](floppy-flipper/surf/ball/SBALL.md), on all three cards. **1f. The words and the effects**: 75 pages, [OWORDS.md](floppy-flipper/surf/clips/OWORDS.md); 76 effects for both
+  devices, [SFX.md](floppy-flipper/surf/music/SFX.md); and `surf/oshow.py`, the rule for what is said, played and heard, which met every event, clip, effect, song and page. The sound is 11,168 of the 12,800 bytes behind the map. Nobody has heard it.
+- [x] **2. The step and the rules** (2026-12-27; FLIPPER-SPEC 120.2 to 120.5, 120.10): 140,000 steps on three cards, 113 values and every event the model's; the scripts meet all 58 events. 10.5KB of code, no zeros, 13.8KB of the table's room left on a VGA. A step is 5k to 6k clocks in the mean and a
+  strike 16k. A launch takes 371.5, 359.5 and 420KB. What stands in, by the wave that owns it, is 120.9's table.
+- [ ] **3a. What moves**: poses in RAM, loose things, lamps, the camera's lift. *The writer for the poses is in the engine* (FLIPPER-SPEC 121: `tools/ffcast.py`, `ffcastq.inc`), proven on a test table with his five characters; EIGHT WAYS does
+  not use it yet. Its art has three poses that write where a fin does (121.4). Loose things that cross, and a box that changes under one that stays, are not done.
+- [x] **3b. The displays, sound, attract, help** (2026-12-27; FLIPPER-SPEC 120.11 to 120.15): 75 pages and ten clips on one canvas, the view framing each clip's display whole; three songs in two dresses, six stings, 76 effects; an attract in which he
+  dreams that he finds his fins; eight pages of help; the tilt greyed in the options for a table that has none. 6.6KB of code, 7.0KB of the table's room left on a VGA; a launch takes 27.5KB more, 399, 387 and 447.5KB; the disk is at 260 of 354
+  clusters. Late frames of 1,536 at half refresh: 8, 2 and 9. **What it found**: on a CGA and a Hercules four arms held fins nobody had won, and the picture's check agreed, for it took the poses from the glass; H hung the game on a VGA;
+  the end of a game on a CGA was too dark to read.
+- [ ] **3c.** the web page's table.
 - [ ] **4. Together, and timed** with everything on, and a flip with the ball on it.
 - [ ] **5. The owner plays it** in the engine, and it is mended.
 - [ ] **6. Registered**: the rows, the disk, the manual, the release's papers.

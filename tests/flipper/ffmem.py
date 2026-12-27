@@ -25,7 +25,7 @@ import ffe1                # noqa: E402
 
 A = ffe1.T.A
 CODE = {"eh": "ffeh", "k640": "ffk640", "esc": "ffesc", "ways": "ffoc"}
-IMG = {"eh": "event360.img", "k640": "640k-360.img", "esc": "escape-t720.img", "ways": "ways-t720.img"}
+IMG = {"eh": "event360.img", "k640": "640k-360.img", "esc": "escape-t720.img", "ways": "eight360.img"}
 MACHINE = {"vga": "os8088_xt_vga_720b", "cga": "os8088_5150_cga_720b_gla", "herc": "os8088_5150_herc_720_gla"}
 
 
@@ -141,7 +141,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("card", choices=sorted(MACHINE))
     ap.add_argument("--free", type=int, default=454)
-    ap.add_argument("--tables", default="eh,k640,esc")
+    ap.add_argument("--tables", default="eh,k640,esc,ways")
     ap.add_argument("--refuse", type=int)
     a = ap.parse_args()
     os.chdir(ROOT)

@@ -1,7 +1,7 @@
 ; =============================================================================
 ; os8088 - apps/flipper/ffstep.inc - what the ball's step has IN LINE that is the same for
 ; every table with four flippers in three bands of lines - a pair at the foot, one,
-; and one above it (640K, ESCAPEMENT). Source,
+; and one above it (640K, ESCAPEMENT) - and, but for the bands, for EIGHT WAYS. Source,
 ; as macros, for a table's own code: a call for each would cost every step what the step
 ; was made cheap by (FLIPPER-SPEC 91). The table names its own words and procs first:
 ;   FS_SOFT     proc: what a touch, however gentle, sets off ([ffs_hitdrop])
@@ -26,9 +26,11 @@
     mov [ffs_vy], di
 %endmacro
 
-; FS_MOVE - the step's move and its flippers. In: .mv with AX = the speed's measure and
-; SI, DI the velocity; .mvq the same when it moves whole. Out at its end
-%macro FS_MOVE 0
+; FS_GO - the step's move, FP_MFAST's way first. In: .mv with AX = the speed's measure and
+; SI, DI the velocity; .mvq the same when it moves whole. Out: .free, BP = the ball's
+; line, or .fl, at its end: both the includer's. (EIGHT WAYS has this half of FS_MOVE alone:
+; its flippers are fffin.inc's.)
+%macro FS_GO 0
     ; --- 3. the move (FP_MFAST's way first), and what it touched goes ---------
 .mv:
 ..@ffp_t_mv:
@@ -81,6 +83,11 @@
     call ffp_move
 .h2:
     call FS_SOFT
+%endmacro
+
+; FS_MOVE - the move and its flippers: FS_GO's in, out at its end
+%macro FS_MOVE 0
+    FS_GO
     ; --- 4. the flippers of the band the ball is in ------------------------------
 .fl:
 ..@ffp_t_flip0:

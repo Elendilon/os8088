@@ -623,7 +623,7 @@ ff_table:
     ; --- the table's head: one read, into the engine's own segment ----------
     mov byte [ff_err], FFERR_TABLE
     mov ah, [ff_need + 3]       ; the head and, straight behind it, the table's
-    or ah, ah                   ; code: ONE READ, as long as the window has seen
+    and ah, ~FFT_NOTILT & 0FFh ; code: ONE READ, as long as the window has seen
     jz .hdef                    ; this file say (FFT_NEED)
     cmp ah, FFE_TABSZ / 1024
     jbe .hlen
