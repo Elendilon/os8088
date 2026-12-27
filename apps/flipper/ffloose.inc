@@ -372,12 +372,15 @@ ffv_loose:
 .gone:
     mov si, [ffv_lsl]
     cmp byte [si + LS_ON], 0
-    je .r0
+    je .q                       ; (from .new, which has set the latches' mode: not out with it. What was
+                                ; written next as it found it - a piece of the cast, a run of the
+                                ; flippers' store - was the latches' four pixels all over)
     call ffv_lown               ; (what it still owed is paid)
     call .off                   ; AWAY: the plate back
     mov si, [ffv_lsl]
     mov byte [si + LS_ON], 0
     dec byte [ffv_lon]
+.q:
     jmp ffv_ldone
 .new:
     call ffv_lready

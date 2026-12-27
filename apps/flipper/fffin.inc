@@ -24,7 +24,7 @@
 ; THE TABLE HAS, before it includes this: FFT_NFL, 2 to 8, even; FFT_NFIB, the bands;
 ; in its FFO list FIN, FFT_NFL * FFIN_SIZE and FINB, FFT_NFIB * FFIB_SIZE (ffabi.inc); in its
 ; FFQ list STROKE, two words a flipper. And, to have fin_show, FIN_AWAY (a %define) and
-; FIN_POSES, FFJ_NPOSE's number. It may have FIN_PUTS (a %define), a proc called as the ball is about to be
+; FIN_POSES, FFJ_NPOSE's number; FIN_OWN (a %define), how many are always there. It may have FIN_PUTS (a %define), a proc called as the ball is about to be
 ; put off one, which keeps every register: a pinched ball goes back to where it was then.
 ; THE TABLE CALLS: fin_reset for a new game; fin_move in every step, before the ball is
 ; moved; fin_ball after it; fin_forget where the model forgets the sides; fin_show in every image.
@@ -89,29 +89,32 @@ fin_move:
     jne .move
     ret
 .move:
-    xor bx, bx                  ; BX = 2 i
-.f:
-    mov ax, [fin_go + bx]
+%assign fin_n_ 0
+%rep FFT_NFL                    ; (each by itself: 40 clocks one that stands, 120 one that moves)
+.fl%[fin_n_]:
+    mov ax, [fin_go + 2 * fin_n_]
     or ax, ax
-    jz .n
+    jz .fn%[fin_n_]
     dec ah
-    js .slow
-    mov [fin_go + bx], ax
-    mov ax, [fin_st + bx]
-    mov [fin_fd + bx], ax
-    add [ffs_fp + bx], ax
-.n:
-    inc bx
-    inc bx
-    cmp bl, 2 * FFT_NFL
-    jb .f
+    jns .fm%[fin_n_]
+    mov bx, 2 * fin_n_
+    call .slow
+    jmp short .fn%[fin_n_]
+.fm%[fin_n_]:
+    mov [fin_go + 2 * fin_n_ + 1], ah
+    mov ax, [fin_st + 2 * fin_n_]
+    mov [fin_fd + 2 * fin_n_], ax
+    add [ffs_fp + 2 * fin_n_], ax
+.fn%[fin_n_]:
+ %assign fin_n_ fin_n_ + 1
+%endrep
     ret
 .there:
     xor ax, ax                  ; (it does not move in this step, nor till its key does)
     mov [fin_fd + bx], ax
     mov [fin_go + bx], ax
     dec byte [fin_n]
-    jmp short .n
+    ret
 .slow:                          ; THE RULE: SI = its record, DI = where it is, DX = where
     mov si, [fin_rec + bx]      ; it is going
     mov di, [ffs_fp + bx]
@@ -137,9 +140,7 @@ fin_move:
     mov [fin_fd + bx], cx
     mov di, ax
     cmp di, dx
-    je .n                       ; (there: the next step says so)
-    call .count
-    jmp .n
+    je .cr                      ; (there: the next step says so)
 .count:                         ; HOW MANY SUCH STEPS from DI on, where it is, to DX, where it goes and
     call .rate                  ; is not: [fin_st], [fin_go]'s high byte. Clobbers all but BX, SI, DS
     mov [fin_st + bx], ax
@@ -806,6 +807,9 @@ fin_hit:
     ret
 
 %ifdef FIN_AWAY
+%ifndef FIN_OWN
+ %define FIN_OWN 0
+%endif
 ; -----------------------------------------------------------------------------
 ; fin_show - ONE THAT IS NOT THERE IS IN POSE FIN_AWAY, which the store has as the plate
 ; alone, and one that has come is in its place's: in every image, behind the engine's own
@@ -821,8 +825,11 @@ fin_show:
     je .r
 .go:
     mov [fin_onp], al
-    xor bx, bx
-    mov cl, al
+    mov bx, 2 * FIN_OWN         ; (the first FIN_OWN are always there, and FIN_AWAY is a picture of their
+    mov cl, al                  ; own: taken for the plate, one of theirs that was asked for up was put
+%rep FIN_OWN                    ; back to where the flipper was by then, and a tap showed nothing)
+    shr cl, 1
+%endrep
 .f:
     mov ax, FIN_AWAY
     shr cl, 1
