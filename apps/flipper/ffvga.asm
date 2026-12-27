@@ -2185,6 +2185,7 @@ ffv_v_pose:
 .put:                           ; INTO THE STORE (FFV_PUT): CX words a plane from ES:SI to
     cmp ah, FFV_CAST            ; DI, plane after plane. Write mode 0, as it is found
     je .cast
+    jcxz .owes
     mov bx, cx
     mov bp, di
     push es
@@ -2202,6 +2203,11 @@ ffv_v_pose:
     jb .pl
     mov ah, 0Fh
     out dx, ax
+    jmp short .out
+.owes:                          ; (no words: AL = flipper AL owes lines, not 0)
+    xor ah, ah
+    mov bx, ax
+    mov al, [ffv_po + bx]
     jmp short .out
 .skin:                          ; ANOTHER BALL: its frames' segment, and what is
     mov bx, [ffv_b2seg]         ; there is made again whether or not it moves

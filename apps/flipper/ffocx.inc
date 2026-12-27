@@ -17,6 +17,7 @@
 ; =============================================================================
 FFOX_QUIET  equ 9               ; images: a third of a second, or a little less
 FFOX_MOST   equ 20              ; images running that had not the time, before one thing goes all the same
+FFOX_STAYS  equ 5               ; askings his small head stays under the board, once it is there
 FFOX_LAMPS  equ 2               ; askings of the rule to a look at the lamps and the mood
 FFOX_FAR    equ 9               ; card lines the view goes an image, and it runs
 FFOX_BESIDE equ 24              ; what is told so near the view is seen in it, or may be...
@@ -388,12 +389,41 @@ ffox_boxes:
     call ffox_due
     jmp short .b
 .same:
+    call ffox_head
     mov bl, [ffox_turn]
     inc byte [ffox_turn]
     and bx, byte 3
     shl bx, 1
     mov byte [ffox_amb], 1
     jmp [ffox_turns + bx]       ; STKBALANCE-OK: one of the four below
+
+; ffox_head - his small head under the board: IT COMES ONLY WHILE THE RULE HAS IT ON ITS WAY DOWN
+; (a turn that had no time may have been put off till he goes back), and once there it stays FFOX_STAYS
+; askings, half a second. Clobbers all but SI, DS
+ffox_head:
+    cmp byte [ffox_held], FFOX_STAYS
+    adc byte [ffox_held], 0
+    mov bl, [ffo_ps + FFOX_PEEK]
+    xor bh, bh
+    mov al, [ffox_peeks + bx]
+    mov di, FFXB_PEEK
+    cmp byte [ffe_ptru + di], 0
+    jne .there
+    or al, al
+    jz .r
+    cmp byte [ffo_back], 0
+    jne .r
+    mov byte [ffox_held], 0
+    jmp short .due
+.there:
+    or al, al
+    jnz .due
+    cmp byte [ffox_held], FFOX_STAYS
+    jb .r
+.due:
+    jmp ffox_due
+.r:
+    ret
 
 ; AL's low CX bits, a lamp each from sprite DI on: pose BL when it is lit, BL ^ 1 when not
 ffox_lamps:
@@ -747,8 +777,6 @@ ffox_map:
     dw ffox_same
     db FFXB_SPLAT, FFOX_SPLAT
     dw ffox_splats
-    db FFXB_PEEK, FFOX_PEEK
-    dw ffox_peeks
     db 0
 ; the slots' pictures (FFOG_*) as FFXK_*: where each slot's begin, and they
 ffox_kinds: db 0, 0, 0, 7, 19, 23, 25
@@ -760,6 +788,7 @@ ffox_pics:
     db FFXK_BOTTLE, FFXK_BOTTLE + 1
     db FFXK_SPRAY, FFXK_SPRAY + 1, FFXK_SPRAY + 1, FFXK_JET, FFXK_JET + 1, FFXK_CREST, FFXK_CREST + 1, FFXK_FLAT, FFXK_DROP, FFXK_CONE
 ffox_wait:  db 0
+ffox_held:  db 0                ; askings since his small head came, to FFOX_STAYS
 ffox_odd:   db 0
 ffox_dv:    db 0                ; card lines the view goes in this image
 ffox_met:   db 0                ; .fins'
