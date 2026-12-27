@@ -1967,8 +1967,15 @@ ffe_period:
     jbe .base
 .miss:
     inc word [ffe_miss]
-    mov al, [ffq + FFQ_STEPS]   ; a refresh late is half a frame's steps owed
-    shr al, 1
+    mov al, [ffe_owe]
+    mov [ffe_ql], al
+    mov cl, [ffq + FFQ_STEPS]   ; a refresh late is half a frame's steps owed, with the
+    shr cl, 1                   ; flippers' keys this frame had
+    push cx
+    call ffe_kpush
+    pop cx
+    mov word [ffe_okeys + 2], 0 ; (a step past the eighth is lost)
+    mov al, cl
     add al, [ffe_owe]
     cmp al, FFE_OWMAX
     jbe .owe
@@ -2908,13 +2915,19 @@ ffe_play:
     ; had that one's keys alone - a Shift tapped with the ball on the flipper was down for 2
     ; or 3 steps of its image's 4, and the ball left at half the speed. [ffe_okeys] has two bits a
     ; step owed, the oldest lowest; an owed step has them AND the keys of the image that takes
-    ; it (a key that goes down is answered at once, as it was)
+    ; it (a key that goes down is answered at once, as it was).
+    ; THE STEPS ARE TAKEN IN THE ORDER THEY WERE OWED IN (FLIPPER-SPEC 118.18): with any owed, the image's
+    ; own go behind them all and it takes from the front. It took three that were owed and then
+    ; its own, with more still owed: once a Shift had come up the keys ran 1 1 1 0 0 0 0, 1 1 1
+    ; 0 0 0 0 - the flippers of a Shift let go went up again in each of the next images, and the
+    ; model heard the key go down each time
     xor ax, ax
     test byte [ffe_set], FFS_STILL
     jz .go
     mov [ffe_owe], al
     mov [ffe_onq], al
     mov [ffe_okeys], ax
+    mov [ffe_okeys + 2], ax
     jmp .place
 .go:
     mov al, [ffe_owe]           ; (FFE_OWIMG of them an image: more is seen as a jump)
@@ -2928,9 +2941,19 @@ ffe_play:
     xor al, al
 .nfix:
 %endif
+    or al, al
+    jz .noq
+    push ax
+    push cx
+    mov al, [ffe_owe]
+    mov [ffe_ql], al
+    call ffe_kpush              ; (CL = its own steps, behind those owed)
+    pop cx
+    pop ax
+.noq:
     add cl, al
     sub [ffe_owe], al
-    mov [ffe_ex], al
+    mov [ffe_ex], al            ; (not 0: the steps' keys are the queue's)
     mov ax, [ffe_k + FFK_REFP]
     test byte [ffe_set], FFS_RATE2
     jnz .sl
@@ -3017,46 +3040,35 @@ ffe_play:
     inc byte [ffe_put]
 .d0:
 %endif
-    mov al, [ffe_ex]            ; CL steps wait. AL = those of them that were owed already
-    sub al, [ffe_sn]            ; (their keys are in [ffe_okeys] still), CH = its own: owed
-    jae .d1                     ; with this image's keys, behind every one that is owed
-    xor al, al
-.d1:
-    mov ch, cl
-    sub ch, al
-    add al, [ffe_owe]           ; AL = the steps [ffe_okeys] holds
-    add cl, [ffe_owe]
-    cmp cl, FFE_OWMAX
+    mov al, [ffe_ex]            ; CL STEPS WAIT. With some owed before them their keys are in
+    mov ch, cl                  ; the queue, the image's own too...
+    add ch, [ffe_owe]
+    cmp ch, FFE_OWMAX
     jbe .owe
-    mov cl, FFE_OWMAX
+    mov ch, FFE_OWMAX           ; (a step past the eighth is lost)
+    mov word [ffe_okeys + 2], 0
 .owe:
-    mov [ffe_owe], cl
-    mov bl, [ffe_in]
-    and bx, FFI_LEFT | FFI_RIGHT
-    jz .place                   ; (no flipper's key is down: nothing to keep)
-    or ch, ch
-    jz .place
-    mov cl, al
-    shl cl, 1
-    shl bx, cl                  ; (a step past the eighth falls off the word: it is lost)
-.dq:
-    or [ffe_okeys], bx
-    shl bx, 1
-    shl bx, 1
-    dec ch
-    jnz .dq
+    mov [ffe_owe], ch
+    or al, al
+    jnz .toplace
+    mov [ffe_ql], al            ; ...else they are its own alone
+    call ffe_kpush
+    mov word [ffe_okeys + 2], 0
+.toplace:
     jmp .place
 .fits:
     pop cx
 .take:
     mov al, [ffe_in]
-    mov ah, [ffe_sn]
     inc byte [ffe_sn]
-    cmp ah, [ffe_ex]            ; (the owed ones are an image's first)
-    jae .own
+    cmp byte [ffe_ex], 0
+    je .own
     mov bx, [ffe_okeys]
-    shr word [ffe_okeys], 1
-    shr word [ffe_okeys], 1
+    shr word [ffe_okeys + 2], 1
+    rcr word [ffe_okeys], 1
+    shr word [ffe_okeys + 2], 1
+    rcr word [ffe_okeys], 1
+    dec byte [ffe_ql]
     and bl, FFI_LEFT | FFI_RIGHT
     or al, bl
 .own:
@@ -3268,9 +3280,53 @@ ffe_one1:
 %endif
     sub ax, FFE_SMARG
     mov [ffe_slim], ax
+    cmp byte [ffe_ex], 0        ; (those steps' keys, behind the queue's)
+    je .q
+    push bx
+    push cx
+    push dx
+    mov cl, [ffe_onq]
+    call ffe_kpush
+    pop dx
+    pop cx
+    pop bx
+.q:
     xor ax, ax
     xchg al, [ffe_onq]
     add cx, ax
+    ret
+
+; ffe_kpush - CL steps more in the queue of those owed, with this image's flippers' keys, from place
+; [ffe_ql] on (sixteen there are). Clobbers AX, BX, CX, DX
+ffe_kpush:
+    mov bl, [ffe_ql]
+    add [ffe_ql], cl
+    mov al, [ffe_in]
+    and al, FFI_LEFT | FFI_RIGHT
+    jz .r
+    shl cl, 1                   ; AX = CL steps' bits
+    mov dx, 0FFFFh
+    shl dx, cl
+    not dx
+    mov ah, 55h
+    mul ah                      ; (1, 2 or 3 x 55h: the same two bits four times)
+    mov ah, al
+    and ax, dx
+    mov cl, bl
+    shl cl, 1
+    cmp cl, 16
+    jae .hi
+    mov bx, 1
+    shl bx, cl
+    mul bx
+    or [ffe_okeys], ax
+    or [ffe_okeys + 2], dx
+.r:
+    ret
+.hi:
+    sub cl, 16
+    shl ax, cl
+    or [ffe_okeys + 2], ax
     ret
 
 %ifdef FF_TEST
@@ -4009,7 +4065,8 @@ ffe_slim:   dw 0                ; when an image has to be ready
 ffe_hot:    db 0                ; images since a flipper was struck: FFE_HOTN down
 ffe_owe:    db 0                ; steps the next image has besides its own
 ffe_ex:     db 0                ; those it has been given of them
-ffe_okeys:     dw 0                ; the flippers' keys each owed step was owed with: two bits a step
+ffe_okeys:     dw 0, 0             ; the flippers' keys each owed step was owed with: two bits a step
+ffe_ql:     db 0                ; ...and how many there are of them while an image takes its steps
 ffe_sn:     db 0                ; steps this one has had
 ffe_smin:   db 0                ; ...and those it has whatever they take
 ffe_onq:    db 0                ; every refresh's first image: the frame's other steps
