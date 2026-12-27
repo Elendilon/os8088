@@ -28235,6 +28235,7 @@ _FF_K640_SHIPPED = ("build/640k-360.img", "build/os8088-360.img")
 _FF_BOTH = _FF_SHIPPED + ("build/640k-360.img",)
 _FF_ESC = ("build/escape-t720.img", "build/os8088-360.img", "build/os8088-720.img")
 _FF_ESC_TEST = ("build/fftest/escape-t720.img", "build/os8088-360.img", "build/os8088-720.img")
+_FF_EIGHT = ("build/fftest/eight-t720.img", "build/os8088-360.img", "build/os8088-720.img")
 
 
 def _ff(name, args, wants, why, secs, needs=()):
@@ -28273,6 +28274,20 @@ SOAK += (
           "and the events after every step: the rail, time turned back, the "
           "wheels, the pendulum, the mice, midnight",
           (("vga", 91), ("cga", 33), ("herc", 30)))
+    + _ff("eight-trace", ("ff8.py",), _FF_EIGHT,
+          "EIGHT flippers of a table's own kind (FLIPPER-SPEC 119): a test "
+          "table's 60,000 steps with fffin.inc's strokes and strikes against "
+          "EIGHT WAYS' own model - a rest part way along the swing, a stroke "
+          "either way, a ball let by from behind, one that is not there. Red "
+          "with --break trace, a front turned round",
+          (("vga", 58), ("cga", 40), ("herc", 40)))
+    + _ff("eight-picture", ("ff8.py", "--picture"), _FF_EIGHT,
+          "The same table's eight on the VGA (FLIPPER-SPEC 119.4, 119.5): "
+          "poses in six bands, a clean copy in bands, two pairs that take "
+          "turns in one place of the store as the view crosses the table; "
+          "every colour of 1,480 images. Red with --break shape (what the "
+          "clean copy is) and --break turn (the coming pair's bytes not written)",
+          (("vga", 60),))
     + _ff("esc-picture", ("ffs1.py",), _FF_ESC,
           "ESCAPEMENT, 640 lines tall (FLIPPER-SPEC 110): both refreshes of "
           "every image against its picture, every colour of the VGA judged",
