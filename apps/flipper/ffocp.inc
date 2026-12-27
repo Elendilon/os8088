@@ -254,8 +254,8 @@ ffo_props:
     call ffov_time
     cmp dx, FFOV_LOOK
     jae .cast
-    inc byte [ffo_turn]         ; (not in this one, and at the most the third)
-    jmp short .same
+    inc byte [ffo_turn]         ; (not in this one: it may do for a loose thing)
+    jmp short .goes
 .cast:
     mov byte [ffo_turn], 2
 ..@ffo_t_cst0:

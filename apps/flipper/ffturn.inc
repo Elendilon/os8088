@@ -78,7 +78,11 @@ turn_image:
 .same:
     cmp word [turn_left], 0
     je .r
-    mov cx, TURN_N              ; CX = the runs this image may have
+    mov cx, TURN_N              ; CX = the runs this image may have: one, if its steps took long
+    cmp byte [ffe_long], 0      ; (the view goes off after a ball just struck: FLIPPER-SPEC 123.6)
+    je .runs
+    mov cl, 1
+.runs:
     mov si, [ffe_l + FFL_FLIP]
     add si, FFJ_FLIP + (FFT_NFL - 4) * FFJF_SIZE
     mov di, TURN_F              ; SI, DI = its first flipper's record, 2 x its number

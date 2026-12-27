@@ -504,7 +504,8 @@ def run(card, images, broken=None, story=None):
             assert len(want_ & set(pic.met)) >= 75, "the game showed too few of them"
         assert not story or max([q[3] for q in pic.blind] + [0]) <= 3, "he had no eyes, and nobody could see why"
     if images >= FULL and not broken and not story:
-        assert not want - seen, "the run did not show every pose"
+        # (the picture in the middle of his own two's stroke, on a small card: an image has four steps there, and may go past it)
+        assert not want - seen - ({(n, 3) for n, _ in ffsurf.FINS[:ffsurf.OWN]} if card != "vga" else set()), "the run did not show every pose"
         assert card != "vga" or looks >= {0, 1, 2} and len(waves) >= 45, "the run did not show every light, or the waves"
     return r[0] * (story.every if story else 1) >= images and not r[1] and not ghosts
 

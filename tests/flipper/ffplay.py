@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Floppy Flipper AS IT IS PLAYED: what a player feels, worst first (FLIPPER-SPEC 123).
 
-    python3 tests/flipper/ffplay.py [TABLE ...] [--card vga|cga|herc] [--every] [--seeds 1,2] [--secs N] [--jobs 2]
+    python3 tests/flipper/ffplay.py [TABLE ...] [vga|cga|herc ...] [--every] [--seeds 1,2] [--secs N] [--jobs 2]
     TABLE     eh k640 esc ways (all four)
-    --card    one or more, with commas; vga,cga,herc
+    --card    the cards again, with commas; all three
     --machine another machine with that card in it, by MartyPC's name (a VGA that charges its wait states)
     --every   the ball at every refresh (the game's own choice at 4.77 MHz is half)
     --waits C the VGA whose wait states are charged: oti037c (6 clocks a byte, the slow end), pvga1a (2, measured on a real one) ...
@@ -15,6 +15,7 @@
     --where   where the CPU was, every 997 clocks: a usual frame's routines beside those of one late in a flip
     --proof   the same game with nothing logged: is the guest's memory the same?
     --bars    exit 1 when a table is under a bar
+    --raised  exit 1 when a flipper in the view does not rise for a Shift, or more than two images behind the first
 
 The engine that SHIPS, launched from its window, with the settings it launches with: a game from the
 first ball to the last. The keys go through the emulated keyboard at moments the engine does not
@@ -228,7 +229,7 @@ class Rig:
                 ("ffs_ball", "H", 1), ("ffs_score", "I", 1), ("ffs_level", "H", 1), ("ffs_nev", "H", 1), ("ffe_frames", "H", 1), ("ffe_miss", "H", 1), ("ffe_cam", "H", 1),
                 ("ffe_bcx", "H", 1), ("ffe_bcy", "H", 1), ("ffe_bfr", "H", 1), ("ffe_bfl", "B", 1), ("ffe_set", "B", 1), ("ffe_field", "B", 1),
                 ("ffe_long", "B", 1), ("ffe_owe", "B", 1), ("ffe_nk", "H", 1), ("ffe_hot", "B", 1), ("ffe_clip", "B", 1), ("ffe_hide", "B", 1),
-                ("ffe_attr", "B", 1), ("ffe_pose", "B", 2 * 72), ("ffe_lit", "B", 44)]
+                ("ffe_attr", "B", 1), ("ffs_fp", "H", nfl), ("ffe_pose", "B", 2 * 72), ("ffe_lit", "B", 44)]
         self.at_flip = [w for w in want if w[0] in g.e]
         self.peek = [[g.eat(n), struct.calcsize("<%d%s" % (k, t))] for n, t, k in self.at_flip] + [[g.eat("ffq") + A["FFQ_STEPS"], 2]]
         self.at_flip.append(("steps", "H", 1))
@@ -239,29 +240,29 @@ class Rig:
         self.marks[g.eat("..@ffe_r_props")] = "r_props"
         self.hits, self.down, self.presses = [], set(), []
         self.sample, self.samples = 0, []
+        # (each flipper's lines on the card, and the view's)
+        d = g.word(g.eat("ffe_l") + A["FFL_FLIP"])
+        rec = lambda i, o: g.word(g.ebase + d + A["FFJ_FLIP"] + i * A["FFJF_SIZE"] + A[o])          # noqa: E731
+        self.boxes = [[rec(i, "FFJF_Y"), rec(i, "FFJF_Y") + rec(i, "FFJF_H")] for i in range(nfl)]
+        self.view = g.word(g.ebase + g.word(g.eat("ffe_l") + A["FFL_DESC"]) + A["FFP_VIEW"])
 
     def spoil(self, clocks, always):
         """BROKEN ON PURPOSE: the image's `call ffe_poses` goes by way of a loop that does nothing."""
         g, m = self.g, self.m
         a = g.eat("..@ffe_t_pose")
         assert m.read(a, 1) == b"\xe8", "the poses' call is not where it was"
-        seg = m.read(g.ebase + g.e["ffe_tab"], 35328)
-        best, at, i = 0, 0, 0
-        while i < len(seg):
-            j = i
-            while j < len(seg) and seg[j] == 0:
-                j += 1
-            if j - i > best:
-                best, at = j - i, i
-            i = j + 1
-        assert best > 600, "no room for the delay"
-        off = g.e["ffe_tab"] + at + best // 2
+        import ffe1
+        used = max(ffe1.syms(ffe1.Game.TABLE).values()) + 512      # (the table's code and zeros end by there; its head is at the far end: the link block's
+        ends = struct.unpack("<%dH" % (self.A["FFL_SIZE"] // 2), m.read(g.eat("ffe_l"), self.A["FFL_SIZE"]))      # words say where)
+        head = min(v for v in ends if used < v < g.e["ffe_end"])
+        assert head - used > 64, "no room for the delay"
+        off = head - 48
         loop = max(1, clocks // 17)
         code = b"" if always else b"\x83\x3e" + struct.pack("<H", g.e["ffe_nk"]) + b"\x02\x75\x05"      # cmp word [ffe_nk],2 / jne past the loop
         code += b"\xb9" + struct.pack("<H", loop) + b"\xe2\xfe"                                          # mov cx,n / loop $
-        code += b"\xe9" + struct.pack("<h", g.e["ffe_poses"] - (off + len(code) + 3))
+        code += b"\xe9" + struct.pack("<H", g.e["ffe_poses"] - (off + len(code) + 3) & 0xFFFF)
         m.write(g.ebase + off, code)
-        m.write(a, b"\xe8" + struct.pack("<h", off - (g.e["..@ffe_t_pose"] + 3)))
+        m.write(a, b"\xe8" + struct.pack("<H", off - (g.e["..@ffe_t_pose"] + 3) & 0xFFFF))
 
     def arm(self, on=True):
         self.logging = on
@@ -350,7 +351,7 @@ def play(job):
     try:
         r = game(rig, seed, secs)
         r.update(table=table, card=card, machine=machine, every=every, seed=seed, spoil=spoil, ref=rig.ref, nfl=len(rig.fl), sides=[f["key"] for f in rig.fl],
-                 presses=rig.presses, images=images(rig), samples=named(rig))
+                 presses=rig.presses, images=images(rig), samples=named(rig), boxes=rig.boxes, view=rig.view)
     finally:
         rig.close()
     OUT.mkdir(parents=True, exist_ok=True)
@@ -409,6 +410,55 @@ def profile(r, most=34, local=False):
     v = sorted(((tot[1].get(q, 0) / max(1, n[1]) - tot[0].get(q, 0) / max(1, n[0]), q) for q in set(tot[0]) | set(tot[1])), key=lambda z: -tot[1].get(z[1], 0))
     for d, q in v[:most]:
         print("    %-34s %6.1f %6.1f  %+6.1f" % (q, tot[0].get(q, 0) / max(1, n[0]) / 1000, tot[1].get(q, 0) / max(1, n[1]) / 1000, d / 1000))
+
+
+def kind(routine, part):
+    """The kind of work a sample is, for budget()."""
+    n = routine.split(".")[0].split(" ")[-1]
+    if part in LEFT:
+        return "waiting for the retrace" if part == "(wait)" else "done in time left"
+    if part in ("sound", "keys", "rows", "colours", "display", "camera", "frame's end"):
+        return {"sound": "music and effects", "rows": "rows, as the view moves", "display": "displays", "frame's end": "words and songs, a frame's end"}.get(part, part)
+    if n == "ROM":
+        return "interrupts"
+    if part == "steps":
+        return ("steps: the flippers' strokes and test" if n.startswith(("fin_", "ffp_flip")) else "steps: how many, by the clock" if n.startswith("ffe_")
+                else "steps: the ball and the rules")
+    if part == "props":
+        return "the table's walk: props, pairs that take turns, colours"
+    if part == "poses" or n in ("ffv_dues", "ffv_posereq", "ffv_pone", "ffv_posew", "ffv_pearly", "ffv_prec", "ffv_v_pose"):
+        return "finding out what is owed"
+    if n.startswith(("ffv_cb", "ffv_ce", "ffv_rb")) or n in ("ffv_pcopy", "ffv_bcopy", "ffv_lcopy", "ffv_clist"):
+        return "copying"
+    return "a picture cut to the ball's box" if n in ("ffv_bpatch", "ffv_ppatch", "ffv_bcln", "ffv_bent") else "the ball and the box under it"
+
+
+LEFT = ("(wait)", "display, late", "rows ahead", "palette, wheel")
+
+
+def budget(rs):
+    """Where the time of a flip's LATE image goes, largest first."""
+    import bisect
+    tot, by, n = {}, {}, 0
+    for r in rs:
+        sm = r["samples"]
+        t = [q[0] for q in sm]
+        for f in analyse(r)["fr"]:
+            if f["late"] and f["flip"] and not f["ffs_state"]:
+                n += 1
+                for _, a, p in sm[bisect.bisect_left(t, f["c"] - f["per"] * r["ref"]):bisect.bisect_left(t, f["c"])]:
+                    k = kind(a, p)
+                    tot[k] = tot.get(k, 0) + SAMPLE
+                    q = by.setdefault(k, {})
+                    a = a.split(".")[0].split(" ")[-1]
+                    q[a] = q.get(a, 0) + SAMPLE
+    if not n:
+        return
+    left = ("waiting for the retrace", "done in time left")
+    work = sum(v for k, v in tot.items() if k not in left) / n / 1000
+    print("\n  A FLIP'S LATE IMAGE, %d of them, thousand clocks: %.1f of work, and an image has %.0f" % (n, work, 2 * rs[0]["ref"] / 1000))
+    for k, v in sorted(tot.items(), key=lambda q: (q[0] in left, -q[1])):
+        print("    %5.1f  %-56s %s" % (v / n / 1000, k, ", ".join("%s %.1f" % (a, w / n / 1000) for a, w in sorted(by[k].items(), key=lambda q: -q[1])[:5])))
 
 
 def covered(rig):
@@ -546,7 +596,9 @@ def analyse(r):
         side = [n for n, q in enumerate(r["sides"]) if (q == "L") == (k == "ShiftLeft")]
         while i + 1 < len(im) and im[i + 1]["c"] <= c:
             i += 1
-        if im[i]["c"] > c or im[i]["ffs_state"] != 0 or any(im[i]["pose"][n] != rest[n] for n in side):
+        if "boxes" in r:                               # (one out of the view is not drawn: nobody sees it answer)
+            side = [n for n in side if r["boxes"][n][0] < im[i]["ffe_cam"] + r["view"] and r["boxes"][n][1] > im[i]["ffe_cam"]]
+        if im[i]["c"] > c or im[i]["ffs_state"] != 0 or not side or any(im[i]["pose"][n] != rest[n] for n in side):
             continue
         for b in im[i + 1:i + 9]:
             if any(b["pose"][n] != im[i]["pose"][n] for n in side):
@@ -554,6 +606,36 @@ def analyse(r):
                 break
         else:
             dead += 1
+    # EVERY FLIPPER IN THE VIEW THAT A SHIFT WORKS IS SEEN RAISED, however short the tap: images from the first that shows any of
+    # that Shift's moved to the one that shows it (a view of its box from the press to there; one at rest when the key went down)
+    behind, never, asked, i = [], [], 0, 0
+    rest = [2, 2] + [0] * 6 if r["table"] == "ways" else rest
+    for c, k in r["presses"] if "boxes" in r else ():
+        if not k.startswith("Shift"):
+            continue
+        while i + 1 < len(im) and im[i + 1]["c"] <= c:
+            i += 1
+        if i + 9 >= len(im):                          # (the record ends in it)
+            break
+        side = [n for n, q in enumerate(r["sides"]) if (q == "L") == (k == "ShiftLeft")]
+        inn = lambda b, n: r["boxes"][n][0] < b["ffe_cam"] + r["view"] and r["boxes"][n][1] > b["ffe_cam"]        # noqa: E731
+        at, first, seen = im[i], None, {}
+        there = [n for n in side if at["ffs_state"] == 0 and at["pose"][n] == rest[n] and all(inn(b, n) for b in im[i:i + 9])
+                 and any(b["pose"][n] != rest[n] for b in im)]
+        if r["table"] == "ways":                  # (one that is not won has the plate for its picture: 3)
+            there = [n for n in there if n < 2 or at["pose"][n] != 3]
+        if "ffs_fp" in at:                        # (one the model moved)
+            there = [n for n in there if any(b["ffs_fp"][n] != at["ffs_fp"][n] for b in im[i + 1:i + 9])]
+        for m_, b in enumerate(im[i + 1:i + 13]):
+            for n in there:
+                if n not in seen and b["pose"][n] != rest[n]:
+                    seen[n] = m_
+        if any(b["ffe_attr"] or b["ffs_state"] for b in im[i:i + 9]) or not seen:
+            continue
+        asked += len(there)
+        behind += [v - min(seen.values()) for v in seen.values()]
+        never += [((c - r["c0"]) / HZ, n) for n in there if n not in seen]
+    out["raise"] = asked, len(never), max(behind or [0]), never[:6]
     # THE SHIFTS THE MODEL HEARD GO DOWN, against those that did
     said = "".join(i.get("heard", "") for i in im)
     out["heard"] = sum(int(b) & bit and not int(a_) & bit for bit in (1, 2) for a_, b in zip(said, said[1:])) if said else None
@@ -676,6 +758,8 @@ def more(r, a):
     print("  %d keys timed; %d more were the model's own slow stroke with the ball by the pivot, %.0f ms at most; the music is the %s's; the model's clock over the game %.3f; %d Shifts went down, the model heard %s" % (
         a["keys"], a["lame"][0], a["lame"][1], {1: "speaker", 2: "AdLib"}.get(r["arm"], "nobody"), a["speed"],
         sum(k.startswith("Shift") for _, k in r["presses"]), a["heard"]))
+    print("  of %d flippers in the view that a Shift worked %d were never seen raised%s; the last of a Shift's rose %d images behind the first" % (
+        a["raise"][0], a["raise"][1], " (%s)" % ", ".join("%.1f s: %d" % q for q in a["raise"][3]) if a["raise"][1] else "", a["raise"][2]))
     print("  THE WORST MOMENTS (refreshes of each late frame; the time over a usual frame's, thousand clocks)")
     for w in a["worst"]:
         print("  %6.1f s  %-12s %s %-62s %s" % (w["at"], "+".join(map(str, w["pers"][:5])) + (".." if len(w["pers"]) > 5 else ""), "FLIP" if w["flip"] else "    ", ", ".join(w["on"])[:62],
@@ -721,8 +805,8 @@ def proof(job):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("tables", nargs="*", metavar="TABLE", help="eh k640 esc ways")
-    ap.add_argument("--card", default="vga,cga,herc")
+    ap.add_argument("tables", nargs="*", metavar="TABLE", help="eh k640 esc ways, and vga cga herc")
+    ap.add_argument("--card")
     ap.add_argument("--machine")
     ap.add_argument("--every", action="store_true")
     ap.add_argument("--speaker", action="store_true")
@@ -733,6 +817,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--more", action="store_true")
     ap.add_argument("--bars", action="store_true")
+    ap.add_argument("--raised", action="store_true")
     ap.add_argument("--break", dest="spoil", type=int, default=0, metavar="CLOCKS")
     ap.add_argument("--break-all", action="store_true")
     ap.add_argument("--proof", action="store_true")
@@ -740,6 +825,8 @@ def main():
     ap.add_argument("--local", action="store_true", help="--where by every label")
     ap.add_argument("--read", action="store_true", help="the records there are, and no machine")
     a = ap.parse_args()
+    a.card = a.card or ",".join(t for t in a.tables if t in CARDS) or ",".join(CARDS)
+    a.tables = [t for t in a.tables if t not in CARDS]
     if any(t not in TABLES for t in a.tables):
         ap.error("the tables are " + " ".join(TABLES))
     seeds = [int(s) for s in a.seeds.split(",")]
@@ -753,7 +840,7 @@ def main():
         return 0 if all([proof(j) for j in jobs]) else 1
     if a.read:
         rs = [json.load(gzip.open(OUT / ("%s-%s-%s-%d%s.json.gz" % (j[0], j[2], "every" if j[3] else "half", j[4], "-broken" if j[6] else "")), "rt")) for j in jobs]
-    elif a.jobs > 1 and len(jobs) > 1:
+    elif len(jobs) > 1:                           # (a process a game: a table's tools stand in for another's)
         with mp.get_context("spawn").Pool(min(a.jobs, len(jobs)), maxtasksperchild=1) as p:
             rs = list(p.imap(play, jobs, chunksize=1))
     else:
@@ -769,6 +856,13 @@ def main():
                 more(r, q)
                 if r.get("samples"):
                     profile(r, 60 if a.local else 34, a.local)
+    if a.where:
+        for v in got.values():
+            budget([r for r, _ in v])
+    if a.raised:
+        bad = [q["raise"] for v in got.values() for _, q in v if q["raise"][1] or q["raise"][2] > 2 or not q["raise"][0]]
+        print("  %s" % ("every flipper of every Shift was seen raised, and none more than two images behind" if not bad else "A FLIPPER IS NOT SEEN TO RISE, OR LATE: %s" % bad))
+        return 1 if bad else 0
     return 1 if a.bars and any(verdict(q) for _, _, q in rows) else 0
 
 
