@@ -881,11 +881,11 @@ def shoal(A, face, k):
         fish(A, x, y, 0.92, face, "silver", 0.45 + 0.5 * ((j + 2 * k) % 4 == 0) + 0.12 * (j % 2), 7 * sin(j + k * 2))
 
 
-def school(A, face, k):
+def school(A, face, k, sc=1.0):
     """The table's own: nine of them, small enough to draw, in the lane beside the set. At (60, 40)."""
     A.at(60, 40)
     for j, (x, y) in enumerate(((-15, -2), (-7, -11), (-6, 6), (1, -3), (4, 12), (8, -13), (11, 4), (16, -5))):
-        fish(A, x * -face + 1.4 * sin(k * 3 + j * 2), y + 1.8 * cos(k * 3 + j * 1.3), 0.95, face, "silver", 0.5 + 0.45 * ((j + 2 * k) % 3 == 0), 6 * sin(j + k * 3))
+        fish(A, sc * (x * -face + 1.4 * sin(k * 3 + j * 2)), sc * (y + 1.8 * cos(k * 3 + j * 1.3)), 0.95 * (0.5 + 0.5 * sc), face, "silver", 0.5 + 0.45 * ((j + 2 * k) % 3 == 0), 6 * sin(j + k * 3))
 
 
 def bubble(A, r):
@@ -1498,15 +1498,17 @@ def pelican(A, pose="idle", breath=None, flinch=False):
                        bag=[(22, -60), (32, -56), (46, -43), (57, -33), (48, -30), (37, -34), (27, -44), (20, -53)]),
           "wind": dict(lean=-13, neck=[(-1, -32), (6, -42), (1, -50), (-5, -56), (-3, -64)], hd=(0, -66), up=[(7, -71), (20, -66), (42, -56), (62, -46), (64, -41), (58, -41), (40, -47), (18, -57), (6, -61)],
                        bag=[(6, -61), (18, -58), (40, -48), (60, -42), (57, -30), (50, -19), (39, -15), (27, -19), (17, -33), (7, -49)]),
-          "throw": dict(lean=12, neck=[(12, -29), (22, -37), (23, -46), (22, -53), (26, -60)], hd=(29, -61), up=[(33, -69), (42, -78), (52, -93), (62, -104), (66, -103), (64, -97), (57, -84), (48, -70), (38, -61)],
-                        bag=[(35, -58), (46, -62), (62, -72), (74, -80), (76, -76), (68, -64), (55, -53), (42, -48), (33, -51)]),
+          "throw": dict(lean=12, neck=[(12, -29), (22, -37), (23, -46), (22, -53), (26, -60)], hd=(29, -61), up=[(33, -69), (45, -73), (60, -79), (76, -82), (80, -80), (77, -76), (63, -70), (50, -63), (38, -59)],      # (all of it under line 128: over that is the top fin's place)
+                        bag=[(35, -56), (48, -54), (64, -54), (78, -54), (80, -50), (70, -43), (56, -39), (42, -43), (33, -50)]),
           "hit": dict(lean=-6, neck=[(3, -29), (8, -38), (3, -45), (0, -51), (4, -57)], hd=(7, -59), up=[(12, -67), (24, -72), (42, -80), (55, -84), (57, -80), (50, -74), (36, -66), (22, -59), (13, -57)],
                       bag=[(12, -55), (24, -54), (40, -53), (55, -48), (56, -43), (44, -40), (30, -40), (18, -44), (11, -49)])}[pose]
     if breath is not None:                                                   # an empty pouch hangs; a full one is a balloon that rests on his chest
-        lo, hi = [(56, -36), (47, -31), (36, -32), (25, -39), (15, -48), (7, -56)], [(72, -29), (68, -6), (46, 7), (20, 3), (4, -16), (0, -44)]
+        lo, hi = [(56, -36), (47, -31), (36, -32), (25, -39), (15, -48), (7, -56)], [(69, -35), (66, -23), (47, -14), (27, -4), (7, -10), (0, -42)]
         P0 = dict(P0, bag=[(6, -61), (18, -58), (40, -48), (60, -42)] + [(a + (c - a) * breath, b + (d - b) * breath) for (a, b), (c, d) in zip(lo, hi)])
     if flinch:                                                               # his head goes back into his shoulders, and what was in it goes into his pouch
         P0 = dict(P0, lean=-19, neck=[(-5, -32), (0, -40), (-5, -46), (-11, -50), (-9, -57)], hd=(-6, -58), up=[(a - 6, b + 7) for a, b in P0["up"]], bag=[(a - 6, b + 7) for a, b in P0["bag"]])
+    if breath is not None or flinch:                                         # (what hangs lowest hangs by his chest: at line 184 and from there to the right his own fin has its place)
+        P0 = dict(P0, bag=P0["bag"][:4] + [(a, min(b, -21 if a >= 50 else -14 if a >= 34 else -4)) for a, b in P0["bag"][4:]])
     x, l = POST
     A.at(x, l)
     for q, d in ((-5, 0.44), (6, 0.62)):                                                                       # webbed feet, over the edge of his post
@@ -1620,11 +1622,11 @@ def boy(A, pose="idle", fins=2):
     A.put(blob((-7 + lean, -19), (3 + lean, -20), (8.6, -12), (8.6, -4), (-5.6, -4), (-8.4, -12)), "bill", 0.72, 1.2, lit=0.30, fall=5, name="tee")
     A.put(box(-14, -15.4, 14, -12.8) | box(-14, -9.6, 14, -7), "vest", lambda X, Y: 0.64 - 0.02 * X, clip="tee")
     if pose == "cheer":
-        for g, q in ((-1, (-19, -47)), (1, (14, -49))):
+        for g, q in ((-1, (-19, -47)), (1, (14, -45))):
             A.put(strand([(4 * g, -17), (11 * g, -25), q], 2.9, 2.2), "flesh", 0.72 if g < 0 else 0.58, 1.1, lit=0.25)
             A.put(taper((4 * g, -17.6), (9.6 * g, -23), 4.0, 3.9), "bill", 0.70, 1.1, lit=0.3)
             A.put(ell(q[0], q[1] - 1, 2.9, 3.0), "flesh", 0.8, 1.0, lit=0.2)
-        A.at(HIP[0] + 14, HIP[1] - 46, 1.0, 24)                                 # his hat, in the air
+        A.at(HIP[0] + 14, HIP[1] - 41, 1.0, 24)                                 # his hat, in the air
         hatwear(A, 8)
     else:                                                                   # the rod: line, float, hook
         tip = {"nod": (-41, -10), "hit": (-38, -40)}.get(pose, (-42, -22))
@@ -1708,9 +1710,11 @@ GULLS = (("KKK...KKK", ".WKK.KKW.", ".WWK.KWW."), ("KKK...KKK", "KWKK.KKWK", "KK
 MASK = ("KKKKKKKKK", "KWWKKKWWK", "KKKKKKKKK")
 
 
-def tern(A, n, k=1, sit=False, thief=False, hit=False):
-    """Gull n, flap k, or sitting with its wings folded; or the one with the mask, who has somebody's ice cream. hit: one wing up and one down, a beak like a door, and feathers."""
+def tern(A, n, k=1, sit=False, thief=False, hit=False, span=1.0):
+    """Gull n, flap k, or sitting with its wings folded; or the one with the mask, who has somebody's ice cream. hit: one wing up and one down, a beak like a door, and feathers.
+    span: how far its wings go, of what they did; and with less than 1 its tail, and what it has, are nearer. The face is as it is."""
     A.at(100, 100)
+    f, up = (lambda x: 2 + (x - 2) * span), 0 if span == 1 else 1.6
     if sit:
         for s in (-1, 1):
             A.put(blob((3 * s, -4), (7.4 * s, -1), (8.6 * s, 5), (6.6 * s, 11), (3 * s, 11)), "plume", 0.45 if s > 0 else 0.6, 1.1, lit=0.2, fall=3)
@@ -1718,18 +1722,19 @@ def tern(A, n, k=1, sit=False, thief=False, hit=False):
     else:
         for s in (-1, 1):
             t_ = (-6.0, 0.0, 4.6)[k] if not hit else (-10.0 if s < 0 else 7.0)
-            w = blob((2 * s, -3), (8 * s, -5 + t_ * 0.6), (13 * s, -4 + t_), (17.6 * s, t_ * 1.4), (19.6 * s, 2.6 + t_ * 1.5), (16.4 * s, 3.4 + t_ * 1.3), (12 * s, 3.4 + t_ * 0.9), (6 * s, 4 + t_ * 0.25), (2 * s, 4))
+            t_ *= 1 if span == 1 else 0.8
+            w = blob((2 * s, -3), (f(8) * s, -5 + t_ * 0.6), (f(13) * s, -4 + t_), (f(17.6) * s, t_ * 1.4), (f(19.6) * s, 2.6 + t_ * 1.5), (f(16.4) * s, 3.4 + t_ * 1.3), (f(12) * s, 3.4 + t_ * 0.9), (f(6) * s, 4 + t_ * 0.25), (2 * s, 4))
             A.put(w, "plume", 1.0 if s < 0 else 0.84, 1.1, lit=0.14, fall=3, name="w")
-            sag = lambda X: t_ * np.interp(np.abs(X), [2, 8, 14, 22], [0.0, 0.45, 0.95, 1.55])                     # noqa: E731
+            sag = lambda X: t_ * np.interp(np.abs(X), [2, f(8), f(14), f(22)], [0.0, 0.45, 0.95, 1.55])            # noqa: E731
             A.put(w, "plume", 0.44, clip="w", mask=lambda X, Y: Y > sag(X) + 0.8)
-            A.put(w, "plume", 0.0, clip="w", mask=lambda X, Y: np.abs(X) > 15.4)
-        A.put(blob((-3.4, 5), (0, 4), (3.4, 5), (2.4, 10), (-2.4, 10)), "plume", 0.55, 0.9)
+            A.put(w, "plume", 0.0, clip="w", mask=lambda X, Y: np.abs(X) > f(15.4))
+        A.put(blob((-3.4, 5), (0, 4), (3.4, 5), (2.4, 10 - up), (-2.4, 10 - up)), "plume", 0.55, 0.9)
     if thief:
-        A.put(poly([(-3.4, 11), (3.4, 11), (0, 21)]), "hair", 0.45, 1.0, lit=0.3, fall=2, name="cone")
-        A.put(ell(0, 9.4, 4.6), "vest", 0.9, 1.0, lit=0.5, fall=3)
-        A.put(ell(-1.4, 7.6, 1.2), "wall", 1.0)
+        A.put(poly([(-3.4, 11 - up), (3.4, 11 - up), (0, 21 - 2 * up)]), "hair", 0.45, 1.0, lit=0.3, fall=2, name="cone")
+        A.put(ell(0, 9.4 - up, 4.6), "vest", 0.9, 1.0, lit=0.5, fall=3)
+        A.put(ell(-1.4, 7.6 - up, 1.2), "wall", 1.0)
     else:
-        lx, ly = 0.0, 9.0 if sit else 11.2
+        lx, ly = 0.0, 9.0 if sit else 11.2 - up
         if n is not None:
             A.put(ell(lx, ly, 3.1), "brassy", 0.45, 0.9)
             sl, X, Y = A.world(ell(lx, ly, 3).box, 0)
@@ -1739,7 +1744,7 @@ def tern(A, n, k=1, sit=False, thief=False, hit=False):
     if hit:
         A.put(blob((-3.4, -3.0), (0, -4.4), (3.4, -3.0), (2.6, 2.6), (0, 4.4), (-2.6, 2.6)), "bill", 0.8, 0.9)
         A.put(ell(0, 0.2, 1.9, 2.5), "vest", 0.1, 0)
-        for x, y, a in ((-15, -11, 0.4), (13, -14, 2.2), (18, 3, 1.2), (-11, 14, 2.8), (8, 16, 0.9)):                      # it moults a little
+        for x, y, a in ((-15, -11, 0.4), (13, -14, 2.2), (18, 3, 1.2), (-11, 14, 2.8), (8, 16, 0.9)) if span == 1 else ((9, -12, 2.2), (-11, 8, 2.8), (6, 12, 0.9)):       # it moults a little
             A.put(taper((x, y), (x + 4.4 * cos(a), y + 4.4 * sin(a)), 1.7, 0.6), "plume", 0.95, 0.7, line="wall")
         A.at(0, 0)
         return
@@ -2014,9 +2019,9 @@ def swell(A, big):
     A.at(0, 0)
 
 
-def splash(A, k):
+def splash(A, k, sc=1.0):
     """A ball going through the surface: up, out, and down again."""
-    A.at(160, W)
+    A.at(160, W, sc)
     h = lambda j, m: float(S.hash2(j, 3, m))                                                                       # noqa: E731
     r, up = (13, 17, 21)[k], (14, 27, 19)[k]
     if k < 2:
@@ -2962,6 +2967,14 @@ def build(out):
     for f, c in ((-1, "l"), (1, "r")):                                       # ...and struck, either way about, no bigger than he is: his arms go out
         for nf, w in ((2, ""), (1, "-one")):
             one("frog-hit-%s%s" % (c, w), lambda A: diver(A, 0, f, nf, True, sc=0.56), 90, 330, 230, 430)
+            one("swim-hit-%s%s" % (c, w), lambda A: diver(A, 0, f, nf, True, sc=0.445), 90, 330, 230, 430)
+            for k in (0, 1):                                                 # WHAT THE XT HAS THE TIME FOR (FLIPPER-SPEC 120.18): some 180 addresses, and not 300
+                one("swim-%s%d%s" % (c, k, w), lambda A: diver(A, k, f, nf, sc=0.445), 90, 330, 230, 430)
+    for k in range(3):
+        for n in range(3):
+            one("bird%d-%d" % (n, k), lambda A: tern(A, n, k, span=0.72), 60, 70, 140, 130)
+            one("bird%d-hit" % n, lambda A: tern(A, n, 1, hit=True, span=0.72), 60, 70, 140, 130)
+        one("bandit-%d" % k, lambda A: tern(A, None, k, False, True, span=0.72), 60, 70, 140, 130)
     for k in range(3):
         one("curl%d" % k, lambda A: curl(A, k), 120, W - 30, 200, W + 14)
     q = t.sprites["curl1"]
@@ -2976,6 +2989,7 @@ def build(out):
         t.sprites["swell-%s-l" % q] = dict(x=320 - sp["x"] - sp["px"].shape[1], y=sp["y"], px=sp["px"][:, ::-1].copy())
     for k in range(3):
         one("splash%d" % k, lambda A: splash(A, k), 90, W - 60, 230, W + 20)
+        one("spray%d" % k, lambda A: splash(A, k, (0.74, 0.70, 0.60)[k]), 90, W - 60, 230, W + 20)       # ...and as the table has it: 48 across at the most, and 27 lines
     one("pop", popped, 100, W - 50, 220, W + 50)
     one("flat", flatball, 100, W - 50, 220, W + 50)
     one("ink", inkpuff, 80, W - 60, 240, W + 60)
@@ -3003,6 +3017,9 @@ def build(out):
             A = Art(0, 0, 120, 70)
             school(A, f, k)
             A.sprite(t, "school%s%d" % (c, k))
+            A = Art(0, 0, 120, 70)
+            school(A, f, k, 0.8)
+            A.sprite(t, "fry%s%d" % (c, k))
         A = Art(0, 0, 60, 24)
         ring(A, k)
         A.sprite(t, "ring%d" % k)

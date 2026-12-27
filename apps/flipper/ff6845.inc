@@ -483,7 +483,7 @@ ffv_sbox:
 .loose:
     mov ax, bx
     sub ax, [ffv_lfst]
-    cmp ax, 2 * FFLO_MAX
+    cmp ax, [ffv_lnum]
     jae .rec
     shr ax, 1
     mov si, ffv_ls + LS_OB
@@ -1837,7 +1837,7 @@ ffv_tabs:
     je .nl
     shl di, 1
     add di, ffv_sy0
-    mov cx, 2 * FFLO_MAX
+    mov cx, [ffv_lnum]          ; (those there are and not FFLO_MAX: 640K has props behind its ten)
     mov ax, 0FFFFh
     rep stosw
 .nl:
@@ -2850,7 +2850,7 @@ ffv_posew:
 .loose:
     mov ax, bx
     sub ax, [ffv_lfst]
-    cmp ax, 2 * FFLO_MAX
+    cmp ax, [ffv_lnum]
     jae .fbox
     call ffv_lglass
     jmp short .f
