@@ -42,12 +42,93 @@ class Game(ffo2.Game):
             st["left"], st["cur"] = self.m.read(self.vat("ffv_zleft"), 1)[0], self.m.read(self.vat("ffv_zcur"), 1)[0]
             b = self.m.read(self.eat("ffo_pl"), A["FFPL_ZSIZE"])
             st["show"] = b[0], bytes(b[A["FFPL_FR"]:A["FFPL_ON"]]), bytes(b[A["FFPL_ON"]:A["FFPL_WHITE"] + 2])
+            if not hasattr(self, "ncast"):
+                self.ncast = self.v["cst_want"] - self.v["cst_shown"]
+            st["cast"] = tuple(self.m.read(self.vat("cst_shown"), self.ncast))
+            b = self.m.read(self.vat("ffv_ls"), A["FFLO_MAX"] * 16)            # ffloose.inc LS_*: a loose thing's picture, its place and line
+            st["loose"] = tuple(struct.unpack_from("<Hhh", b, 16 * i + 10) if b[16 * i + 8] else None for i in range(len(ffsurf.SC.SLOTS)))
+            if os.environ.get("FF_LOG"):           # (what the last images were, said with the first that is wrong)
+                lf = self.word(self.vat("ffv_lfst"))
+                R = lambda n, k: self.m.read(self.eat(n) if n in self.e else self.vat(n), k).hex()     # noqa: E731
+                self.log = getattr(self, "log", [])[-40:] + ["%d %s po %s pic %s half %s lh %s quiet %s long %s on %s y %s" % (
+                    st["frames"], st["loose"][:7], self.m.read(self.vat("ffv_po") + lf, 16).hex(), R("ffov_pic", 8), R("ffov_half", 1), R("ffv_lhalf", 1), R("ffe_quiet", 1), R("ffe_long", 1), R("ffv_lon", 1), R("ffov_y", 12))]
         return st
 
 
 class Picture(ffs1.Picture):
     CGA16 = ffs1.Picture.CGA16
     MOODS = [c["colours"] for c in ffsurf.cards()[0]["cga_sets"]]
+
+    def __init__(self, card):
+        super().__init__(card)
+        self.most = 20
+        self.met, self.told_of = {}, set()              # what of the cast and the loose things a judged view had
+        if card != "vga":
+            return
+        np, C = self.np, ffsurf.SC.C
+        blocks = ffsurf.cast()
+        read = C.Reader(blocks, (0, len(ffsurf.pal_block())))
+        self.plate, self.pieces = self.art.copy(), []
+        for i, (k, ids) in enumerate(read.box):         # a piece: its box, its addresses, its pictures; and which of them each pose of the box has
+            for j in range(len(ids[0])):
+                pics, ads = [], None
+                for q in range(max(v[j] for v in ids) + 1):
+                    g = np.zeros((640 * 80, 4), np.uint8)
+                    ads = sorted(read.write(k + j, q, g))
+                    pics.append(g[ads])
+                self.pieces.append((i, np.array(ads), pics))
+        self.poses, n, self.cast = [], 0, (None, None)
+        for b, (k, ids) in zip(ffsurf._P["boxes"], read.box):
+            self.poses.append((b.name, [(name, tuple(v)) for name, v in zip(b.names, ids)], n))
+            n += len(ids[0])
+        self.fins = []                                  # what of a flipper's box is a flipper's: where any of its poses writes
+        for f in T.sprites(card):
+            b = np.zeros((f["h"], 4 * f["w"]), bool)
+            for q in [f["clean"]] + f["bands"]:
+                for y0, y1, x0, x1 in q:
+                    b[y0:y1, 4 * x0:4 * x1] = True
+            self.fins.append(b)
+        self.things = [ffsurf.SC.drawn(k, ffsurf.art_()["sprites"], ffsurf.art_()["pal"]) for k in range(ffsurf.SC.NPIC)]
+        self.hots = [(hx, hy) for _, hx, hy in ffsurf.SC.pictures(ffsurf.art_()["sprites"], ffsurf.art_()["pal"])]
+
+    def expect(self, st, fine=False):
+        """The plate, who is on it as each piece stands, the flippers, the loose things, the ball."""
+        if self.card != "vga" or "cast" not in st:
+            return super().expect(st, fine)
+        if self.cast[0] != st["cast"]:
+            self.cast = st["cast"], self.plate.copy()
+            v = self.cast[1].reshape(-1, 4)
+            for (_, ads, pics), q in zip(self.pieces, st["cast"]):
+                v[ads] = pics[q]
+        a = self.cast[1].copy()
+        for (x, y, boxes), b, p in zip(self.flips, self.fins, st["pose"]):
+            a[y:y + b.shape[0], x:x + b.shape[1]][b] = boxes[p][b]
+        for q in st["loose"]:
+            if q:
+                p, x, y = q
+                x, y, px = x - self.hots[p][0] + 2 & ~3, y - self.hots[p][1], self.things[p]
+                win = a[y:y + px.shape[0], x:x + px.shape[1]]
+                win[px != ffsurf.SC.HOLE] = px[px != ffsurf.SC.HOLE]
+        keep, self.art = self.art, a
+        try:
+            return super().expect(dict(st, pose=()), fine)
+        finally:
+            self.art = keep
+
+    def whole(self, st):
+        """What of them is in the view as a picture has it, every piece of it: told as met."""
+        lo, hi = st["cam"], st["cam"] + 200
+        for name, poses, at in self.poses:
+            n = len(poses[0][1])
+            ads = [self.pieces[at + j][1] for j in range(n)]
+            if n and min(q.min() for q in ads) // 80 < hi and max(q.max() for q in ads) // 80 >= lo:
+                now = tuple(st["cast"][at:at + n])
+                for pose, ids in poses:
+                    if now == ids:
+                        self.met[name, pose] = self.met.get((name, pose), 0) + 1
+        for name, q in zip(ffsurf.SC.SLOTS, st["loose"]):
+            if q and lo <= q[2] - self.hots[q[0]][1] and q[2] - self.hots[q[0]][1] + self.things[q[0]].shape[0] <= hi:
+                self.met["loose", q[0]] = self.met.get(("loose", q[0]), 0) + 1
 
     def colours(self, show):
         """What the 256 entries are at each end, told `show`; and the runs that turn by the clock, any frame of which will do."""
@@ -92,6 +173,33 @@ GLIDE = 80                                          # every so many images the b
 SPEEDS = (8, 14, 24)                                # ...so many lines an image
 
 
+class Story:
+    every = int(os.environ.get("FF_EVERY", 4))     # (one image in so many is judged: what is met is met for a tenth of a second and more)
+
+    # ...or tests/flipper/ffo3.py's staged game (--story), its keys and its stages, an image at a time: what the cast and the loose things are seen in
+
+    def __init__(self, card, first=0):
+        import ffo3
+        import ffo6
+        self.o3, self.o6, self.card, self.first, self.script = ffo3, ffo6, card, first, ffo3.story(card)[first:]
+
+    def begin(self, ui):
+        self.q = q = self.o3.Rig(ui, self.card)
+        C = type("C", (), dict(S=self.o3.Rule(self.card).S))
+        self.o6.begin(q, C)
+        q.put("ffe_tin", bytes([self.script[0][0]] * 2)); q.put("ffe_tgo", b"\3")
+        q.m.bp_exec(q.heard); q.m.run()
+        assert q.m.wait_stop(60) == "breakpoint"
+        self.o6.begin(q, C)
+        return q.g
+
+    def act(self, i):
+        keys, f = self.script[i]
+        if f:
+            self.q.stage(f)
+        self.q.put("ffe_tin", bytes([keys] * 2)); self.q.put("ffe_ti", b"\0\0")
+
+
 class Stage:
     """What the run has staged for it, by the image."""
 
@@ -125,11 +233,14 @@ class Stage:
             m.write(g.eat("ffs_x"), struct.pack("<ii", 150 * 256, 400 * 307))
 
 
-def run(card, images, broken=None):
+def run(card, images, broken=None, story=None):
     seen, looks, waves, had, ghosts, steady = set(), set(), set(), [], {}, []
     with ffo2.boot(card) as ui:
-        g = Game(ui, card)
-        print("==== %s\n  load: %.1f s from Enter to the first frame: %.1f in reads, %.1f unpacking, %d reads" % ((card,) + g.start()))
+        if story:
+            g = story.begin(ui)
+        else:
+            g = Game(ui, card)
+            print("==== %s\n  load: %.1f s from Enter to the first frame: %.1f in reads, %.1f unpacking, %d reads" % ((card,) + g.start()))
         m = g.m
         if broken == "turn":                       # (turn_image counts its runs and writes none: `call far` out of it)
             a = g.eat("turn_image")
@@ -143,7 +254,7 @@ def run(card, images, broken=None):
                 for k in range(ffsurf.MOST):
                     at = g.vat("ffv_fj") + g.word(rec + A["FFJF_ROWS"]) + 2 * T.NPOSE + A["FFBD_B"] + k * A["FFBB_SIZE"] + A["FFBB_AT"]
                     m.write(at, struct.pack("<H", g.word(at) + 1))
-        pic, stage = Picture(card), Stage(g)
+        pic, stage = Picture(card), story or Stage(g)
         reads = g.state
 
         def state():
@@ -161,7 +272,7 @@ def run(card, images, broken=None):
         told = pic.note
 
         def note(st):
-            if (st["frames"], st["pose"]) not in [(q["frames"], q["pose"]) for q in had[-12:]]:
+            if "maybe" not in st and (st["frames"], st["pose"], st.get("cast")) not in [(q["frames"], q["pose"], q.get("cast")) for q in had[-12:]]:
                 had.append(st)                     # (what the last images were, each once: judging tells of them again)
             v = st.get("show")
             if v:
@@ -175,6 +286,9 @@ def run(card, images, broken=None):
                 if f["y"] < st["cam"] + pic.d["view"] and f["y"] + f["h"] > st["cam"]:
                     seen.add((f["name"], p))
             told(st)
+            if card == "vga" and "maybe" not in st and st["frames"] not in pic.told_of:
+                pic.told_of.add(st["frames"])
+                pic.whole(st)
         pic.note = note
         judge, late = pic.judge, {}
 
@@ -196,7 +310,7 @@ def run(card, images, broken=None):
                 late[st["frames"]] = min(n, late.get(st["frames"], 99))
             return r
         pic.judge = judged
-        either, behind, beam = pic.either, [], []
+        either, behind, beam, said = pic.either, [], [], []
 
         def straddles(obs, v):
             """A RING CARD writes an image's boxes after its sync, and when a stroke moves every flipper in the view (or the image ran long, [ffe_long]) the beam
@@ -211,14 +325,44 @@ def run(card, images, broken=None):
                     off = w if off is None else off & w
             return int(off.sum())
 
+        def pieced(obs, v):
+            """The wrong pixels of view v, each piece of the cast taken as whichever of the last images' pictures of it has the fewest."""
+            told_, pic.slow, v = pic.told, LAGS[-1], dict(v, maybe=True)      # (the colours as late as they may be: the pieces are what is asked)
+            pic.told = {k: n for k, n in told_.items() if v["frames"] - n < LATEST + 8}
+            now = dict(pic.told)
+
+            def off(v):
+                pic.told = dict(now)
+                return judge(obs, v)[0], pic.bad.reshape(-1, 4)
+            (best, bad), top = off(v), v["cam"]
+            for p in [p for p in range(len(pic.pieces)) if len({h["cast"][p] for h in had[-4:]}) > 1]:
+                a = pic.pieces[p][1]
+                a = a[(a >= top * 80) & (a < (top + 200) * 80)] - top * 80
+                if best and len(a) and bad[a].any():
+                    for q in {h["cast"][p] for h in had[-4:]} - {v["cast"][p]}:
+                        w = dict(v, cast=v["cast"][:p] + (q,) + v["cast"][p + 1:])
+                        n, z = off(w)
+                        if n < best:
+                            best, bad, v = n, z, w
+            pic.told = told_
+            return best
+
         def whole(obs, st, older):
             r = either(obs, st, older)
+            if story and st["frames"] <= LATEST:   # (the colours told before the first image are nobody's to know)
+                return 0, 0
             if card != "vga":
                 for v in had[-3:] if r[0] and (any(q["long"] for q in had[-4:]) or len({tuple(q["pose"]) for q in had[-4:]}) > 1) else ():
                     if not straddles(obs, v):
                         beam.append(r[0])
                         return 0, 0
-            if r[0] and card == "vga":
+            if r[0] and card == "vga":             # WHO CHANGES does so piece by piece, in the spare time: each is whole as one of the last images
+                for v in (older, st):              # had it, or as it is by now
+                    if v and len({h["cast"] for h in had[-4:]}) > 1:
+                        n = pieced(obs, v)
+                        if not n:
+                            return 0, 0
+                        r = min(r, (n, 0))
                 for v in (older, st):              # A VIEW THAT GAVE WAY (111.2: the colours were not in yet) shows lines the engine did not ask for: a fin
                     if v and v["ask"] != v["cam"]:  # in them stands as the glass last had it, whole, and is told with the view it was asked in, an image later
                         v, best = dict(v, pose=list(v["pose"])), r[0]
@@ -228,12 +372,33 @@ def run(card, images, broken=None):
                         if not best:
                             behind.append(r[0])
                             return 0, 0
+            if r[0] and card == "vga" and any(len({h["cast"][k] for h in had[-4:]}) > 1 for k in range(len(pic.pieces))):
+                keep, pic.slow = pic.told, LAGS[-1]
+                all_ = {k: n for k, n in keep.items() if st["frames"] - n < LATEST + 8}
+                for v in (older, st) if older else ():
+                    n = None                       # A PIECE AS THE BEAM WENT BY IT: one refresh, and every pixel as one of the last images had it
+                    for h in had[-5:]:
+                        pic.told = dict(all_)
+                        judge(obs, dict(v, cast=h["cast"], maybe=True))
+                        n = pic.bad if n is None else n & pic.bad
+                    pic.told = keep
+                    if not n.any():
+                        beam.append(r[0])
+                        return 0, 0
+            if r[0] and card == "vga" and older and len(said) < 12:
+                judge(obs, st)
+                hit = [(self_[0], k, st["cast"][k], [h["cast"][k] for h in had[-4:]]) for k, (i, a, _) in enumerate(pic.pieces) for self_ in [pic.poses[i]]
+                       if pic.bad.reshape(-1, 4)[(a_ := a[(a >= st["cam"] * 80) & (a < (st["cam"] + 200) * 80)] - st["cam"] * 80)].any()]
+                if len(said) == 0 and hasattr(g, "log"):
+                    print("\n".join(g.log))
+                said.append(1)
+                print("     (what is wrong lies in: %s; the loose things %s)" % (hit, st["loose"]))
             return r
         pic.either = whole
-        r = ffs1.follow(g, pic, images, stage.act)
+        r = ffs1.follow(g, pic, images, stage.act, every=story.every if story else 1)
         print("  %d finished frames judged, %d wrong (%d pixels the other end's); views held %d; late %d of %d" % (r + (images,)))
         if beam:
-            print("  (%d refreshes with a stroke's boxes going by the beam: every pixel as one of the last images had it)" % len(beam))
+            print("  (%d refreshes with a stroke's boxes, or a piece of the cast, going by the beam: every pixel as one of the last images had it)" % len(beam))
             assert len(beam) * 100 <= r[0], "too many of those"
         if behind:
             print("  (%d refreshes where the view gave way to its colours and a fin in it stood, whole, as it was left)" % len(behind))
@@ -248,7 +413,13 @@ def run(card, images, broken=None):
         m.pause()
         g.shot("o1-%s.png" % card)
         m.run(); m.key("Escape"); m.advance(frames=60)
-    if images >= FULL and not broken:
+    if card == "vga":
+        names = {n: [q for q, _ in p] for n, p, _ in pic.poses}
+        want_ = {(n, q) for n, p in names.items() for q in p} | {("loose", k) for k in range(ffsurf.SC.NPIC)}
+        miss = sorted("%s %s" % q for q in want_ - set(pic.met))
+        print("  of the cast's %d poses and the %d loose pictures %d were in a view, whole%s" % (
+            len(want_) - ffsurf.SC.NPIC, ffsurf.SC.NPIC, len(want_ & set(pic.met)), "; not: " + ", ".join(miss) if len(miss) < 40 else ""))
+    if images >= FULL and not broken and not story:
         assert not want - seen, "the run did not show every pose"
         assert card != "vga" or looks >= {0, 1, 2} and len(waves) >= 60, "the run did not show every light, or the waves"
     return r[0] > images and not r[1] and not ghosts
@@ -283,13 +454,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("cards", nargs="*", default=["vga"])
     ap.add_argument("--images", type=int, default=FULL)
+    ap.add_argument("--story", type=int, nargs="?", const=0, help="ffo3.py's staged game from this image on, for the cast and the loose things")
     ap.add_argument("--look", action="store_true")
     ap.add_argument("--break", dest="broken", choices=("shape", "wave", "turn"))
     a = ap.parse_args()
     ffo2.build()
     ok = True
     for c in a.cards:
-        ok &= look(c) if a.look else run(c, a.images, a.broken)
+        ok &= look(c) if a.look else run(c, a.images, a.broken, None if a.story is None else Story(c, a.story))
     print("ok" if ok else "FAILED")
     return 0 if ok else 1
 

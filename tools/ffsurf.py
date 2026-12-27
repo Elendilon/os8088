@@ -17,6 +17,7 @@ WHAT STANDS IN for a later wave's: the cast is as a game begins with it, on the 
 """
 import base64
 import json
+import re
 import struct
 import sys
 import zlib
@@ -50,7 +51,6 @@ _P, b64 = {}, base64.b64decode
 
 def here(name):
     """A number of apps/flipper/ffocp.inc's own."""
-    import re
     m = re.search(r"^%s\s+equ\s+(\w+)" % name, SRC, re.M)
     return int(m.group(1).rstrip("h"), 16 if m.group(1)[-1] == "h" else 10)
 
@@ -100,7 +100,6 @@ def model_check():
                                 ("FFOL_", "", "URCHIN CRAB FLAT"), ("FFOW_", "W_", "BIG RIGHT HIT"), ("FFOT_", "TH_", "NONE GOES FLIES HOME")):
         bad += [theirs + n for n in names.split() if A[ours + n] != getattr(m, theirs + n)]
     src = (ROOT / "apps/flipper/ffoca.inc").read_text()
-    import re
     for n in "GONDOLA GULL THIEF PELICAN BOY BOOM EYE BOAT MORAY DIVER".split():
         if 1 << int(re.search(r"^FFOB_%s_\s+equ 1 << (\d+)" % n, src, re.M).group(1)) != getattr(m, "B_" + n):
             bad.append("B_" + n)
@@ -124,7 +123,6 @@ def model_check():
 
 def cast_check():
     """apps/flipper/ffocc.inc's names against surf/ocast.py's, one by one and in their order: the boxes, their poses, the loose things' pictures, the timers; and the camera's table."""
-    import re
     oc, src = SHOW.module("ocast", "ocast.py"), (ROOT / "apps/flipper/ffocc.inc").read_text()
     up = lambda v: [q.upper().replace("-", "_") for q in v]        # noqa: E731
     lines = lambda m: [[w.strip() for w in q.split(",")] for q in re.findall(r"^    %s ([A-Z].*)$" % m, src, re.M)]      # noqa: E731
@@ -469,6 +467,31 @@ def cast():
     return _P["cast"]
 
 
+def place_check():
+    """What apps/flipper/ffocv.inc repeats of where the flippers' boxes are and how large the loose things: refused when one has moved out of it."""
+    src = (ROOT / "apps/flipper/ffocv.inc").read_text()
+
+    def table(name):
+        out = []
+        for ln in src[src.index("\n" + name + ":") + 1:].split("\n")[1:]:
+            if not re.match(r"\s+d[bw] ", ln):
+                return out
+            out += [int(v) for v in ln.split(";")[0].split(None, 1)[1].split(",")]
+    q, h = table("ffov_place"), table("ffov_halves")
+    for k, f in enumerate(sprites("vga")):
+        x, y, a, b = q[4 * k:4 * k + 4]
+        if x - a > 4 * f["x"] or x + a < 4 * (f["x"] + f["w"]) or y - b > f["y"] or y + b < f["y"] + f["h"]:
+            raise SystemExit("ffsurf: ffocv.inc's ffov_place has not the whole of flipper %s's box" % f["name"])
+    a = art_()
+    pics = SC.pictures(a["sprites"], a["pal"])
+    slots = [(0, 16)] * 3 + [(SC.FIRST["DIVER"], SC.FIRST["SHOAL"]), (SC.FIRST["SHOAL"], SC.FIRST["BOTTLE"]), (SC.FIRST["BOTTLE"], SC.FIRST["PUFF"]), (SC.FIRST["PUFF"], SC.FIRST["PEEK"])]
+    for i, (lo, hi) in enumerate(slots):
+        for k in range(lo, hi):
+            (ph, pw), (_, hx, hy) = SC.drawn(k, a["sprites"], a["pal"]).shape, pics[k]
+            if max(hx, pw - hx) + 2 > h[2 * i] or max(hy, ph - hy) > h[2 * i + 1]:
+                raise SystemExit("ffsurf: picture %d is larger than ffocv.inc's ffov_halves has it for slot %d" % (k, i))
+
+
 def flip_chunk(card, store):
     """FFC_FLIP (FLIPPER-SPEC 13, 80, 119.4); on the VGA two sprites a loose thing behind the flippers', which have no poses (81)."""
     fl = sprites(card)
@@ -494,6 +517,7 @@ def flip_chunk(card, store):
         struct.pack_into("<H", bk, A["FFBK_PAL"], len(b) + len(bk))
         bk += b"".join(bytes([c["mode_3D8"], c["colour_3D9"]]) for c in cards()[0]["cga_sets"])
     if card == "vga":
+        place_check()
         ball_chunk(card)
         los = len(b) + len(bk)
         struct.pack_into("<H", bk, A["FFBK_LOOSE"], los)

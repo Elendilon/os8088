@@ -140,14 +140,7 @@ ffv_lnew:
 ; = 1: they do not meet, or the cell does not hold it, and it is the new alone.
 ; Clobbers everything but DS
 ffv_lunion:
-    push ds
-    pop es
-    mov si, ffv_ln
-    mov di, ffv_lb
-    movsw
-    movsw
-    movsw
-    movsw
+    call ffv_lalone
     mov si, [ffv_lsl]
     mov di, ffv_lb
     mov bx, [ffv_ltb]
@@ -162,12 +155,7 @@ ffv_lunion:
     call .axis
     jnc .r
 .ur:
-    mov si, ffv_ln
-    mov di, ffv_lb
-    movsw
-    movsw
-    movsw
-    movsw
+    call ffv_lalone
     stc
 .r:
     ret
@@ -178,10 +166,15 @@ ffv_lunion:
     add dx, [si + LB_W]
     mov bp, [di]
     add bp, [di + LB_W]         ; BP = the new one's end
+%ifdef FFLO_VGA
+    cmp byte [ffv_lone], 0      ; (one that has one place for the plate: with what is between them)
+    jne .a0
+%endif
     cmp ax, bp
     jae .no
     cmp [di], dx
     jae .no
+.a0:
     cmp ax, [di]
     jbe .a1
     mov ax, [di]
@@ -199,6 +192,18 @@ ffv_lunion:
     ret
 .no:
     stc
+    ret
+
+; ffv_lalone - [ffv_lb] = the new box alone. ES = DS; clobbers SI, DI
+ffv_lalone:
+    push ds
+    pop es
+    mov si, ffv_ln
+    mov di, ffv_lb
+    movsw
+    movsw
+    movsw
+    movsw
     ret
 
 ; ffv_linter - where the box at SI meets the cell's, [ffv_lb]: AX, DX = its
@@ -321,15 +326,19 @@ ffv_lgeo:
 ; ffv_loose - FFV_LOOSE. IN TWO IMAGES when it is asked so (FLIPPER-SPEC 120.18): with FFLO_HALF
 ; the cell is made, the table alone, and no more; the next asking, FFLO_REST, keeps the plate, draws
 ; and owes it. Between them any other asking drops the half, and nothing may change
-; what is under it. -> AL = 1: the half that was asked for is done. Clobbers everything but DS
+; what is under it. -> AL = 1: the half that was asked for is done; 2: NOTHING WAS DONE, for of the
+; slots that share a cell another one's thing lies where this is to be: each keeps the plate under
+; its own, and what the later of two kept is no plate; 3: it is away, for its cell does not hold where
+; it was and where it is to be. Clobbers everything but DS
 ; -----------------------------------------------------------------------------
 ffv_loose:
     test al, FFLO_REST
     jnz .second
     mov [ffv_lhalf], al
     and al, ~FFLO_HALF
+    mov byte [ffv_lheld], 0
     call .ask
-    mov al, 0
+    mov al, [ffv_lheld]
     ret
 .second:
     test byte [ffv_lhalf], FFLO_REST
@@ -368,23 +377,45 @@ ffv_loose:
     add ax, [ffv_ln + LB_W]
     cmp ax, 80
     ja .gone
+    mov di, [ffv_ltb]
+    mov ax, [di + FFLS_S0]
+    cmp ax, [di + FFLS_S1]
+    mov byte [ffv_lone], 0
+    jne .free
+    inc byte [ffv_lone]
+    call ffv_lalone
+    mov si, ffv_ls
+.m:
+    cmp si, [ffv_lsl]
+    je .mn
+    cmp byte [si + LS_ON], 0
+    je .mn
+    call ffv_linter
+    jc .mn
+    mov byte [ffv_lheld], 2
+    mov byte [ffv_lhalf], 0
+    jmp ffv_ldone
+.mn:
+    add si, LS_SIZE
+    cmp si, ffv_ls + FFLO_MAX * LS_SIZE
+    jb .m
+.free:
     call ffv_lunion
     mov si, [ffv_lsl]
     jc .was                     ; (apart: the new box alone - nothing there yet?)
     cmp byte [si + LS_ON], 0
     jne .cell
-    push ds
-    pop es
-    mov si, ffv_ln
-    mov di, ffv_lb
-    movsw
-    movsw
-    movsw
-    movsw
+    call ffv_lalone
     jmp short .cell
 .was:                           ; BOTH places in one cell, when they meet...
     cmp byte [si + LS_ON], 0
     je .cell
+    cmp byte [ffv_lone], 0      ; (A SLOT WITH ONE PLACE FOR THE PLATE: that is still to be paid
+    je .was1                    ; from. It goes, and is there at its next asking)
+    mov byte [ffv_lheld], 3
+    mov byte [ffv_lhalf], 0
+    jmp .gone
+.was1:
     call .off                   ; ...or the plate back over the old one
 .cell:
 ..@ffv_t_lcell0:
@@ -914,6 +945,12 @@ ffv_loose:
 .was:                           ; BOTH places in one cell, when they meet...
     cmp byte [si + LS_ON], 0
     je .cell
+    cmp byte [ffv_lone], 0      ; (A SLOT WITH ONE PLACE FOR THE PLATE: that is still to be paid
+    je .was1                    ; from. It goes, and is there at its next asking)
+    mov byte [ffv_lheld], 3
+    mov byte [ffv_lhalf], 0
+    jmp short .gone
+.was1:
     call .off                   ; ...or the plate back over the old one
 .cell:
 ..@ffv_t_lcell0:
@@ -1376,6 +1413,8 @@ ffv_lpic:   dw 0                ; what ffv_loose was asked for
 ffv_lx:     dw 0
 ffv_lline:    dw 0
 ffv_lhalf:  db 0                ; the asking, and FFLO_REST: half of it is done
+ffv_lheld:  db 0                ; ...and what it says
+ffv_lone:   db 0                ; the slot asked for has one place for the plate, not two
 ffv_llast:  dw 0                ; ...and the one of the slot that had the shared cell last
 ffv_lsp:    dw 0
 ffv_ltb:    dw 0

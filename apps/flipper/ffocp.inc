@@ -196,8 +196,9 @@ ffo_props:
     call ffov_quiet
     call ffov_fins
     call ffov_wait
-    mov al, [ffe_long]          ; NONE OF THIS IN A LONG IMAGE NOR IN THE THIRD OF A SECOND FROM A
-    or al, [ffe_quiet]          ; STROKE OR A STRIKE: it waits; and the colours too, but for one
+    mov al, [ffe_long]          ; NONE OF THIS IN A LONG IMAGE, NOR WHILE STEPS ARE OWED, NOR IN THE
+    or al, [ffe_owe]            ; THIRD OF A SECOND FROM A STROKE OR A STRIKE: it waits; and the
+    or al, [ffe_quiet]          ; colours too, but for one
     jz .clear                   ; look in nine images (their steps are kept: they catch up)
     inc byte [ffo_age]
     cmp byte [ffo_age], 9
