@@ -93,7 +93,7 @@ played again; **a rule changed after the engine has it costs most**; the size on
 - [x] **1e. The ball** (2026-12-27): the beach ball, `surf/ball/`, [SBALL.md](floppy-flipper/surf/ball/SBALL.md), on all three cards. **1f. The words and the effects**: 75 pages, [OWORDS.md](floppy-flipper/surf/clips/OWORDS.md); 76 effects for both
   devices, [SFX.md](floppy-flipper/surf/music/SFX.md); and `surf/oshow.py`, the rule for what is said, played and heard, which met every event, clip, effect, song and page. The sound is 11,168 of the 12,800 bytes behind the map. Nobody has heard it.
 - [x] **2. The step and the rules** (2026-12-27; FLIPPER-SPEC 120.2 to 120.5, 120.10): 140,000 steps on three cards, 113 values and every event the model's; the scripts meet all 58 events. 10.5KB of code, no zeros, 13.8KB of the table's room left on a VGA. A step is 5k to 6k clocks in the mean and a
-  strike 16k. A launch takes 368, 356 and 416.5KB. What stands in, by the wave that owns it, is 120.9's table.
+  strike 16k. A launch takes 371.5, 359.5 and 420KB. What stands in, by the wave that owns it, is 120.9's table.
 - [ ] **3a. What moves**: poses in RAM, loose things, lamps, the camera's lift. **3b.** the displays, sound, attract, help. **3c.** the web page's table.
 - [ ] **4. Together, and timed** with everything on, and a flip with the ball on it.
 - [ ] **5. The owner plays it** in the engine, and it is mended.
