@@ -192,27 +192,48 @@ turn_image:
     jge .away
     add ax, [si + FFJF_H]
     jle .away
-    test byte [ffe_nr + di], 8
-    jz .in
-    mov bx, [ffe_wpo + di]      ; IT COMES IN, and is held: some of what its picture is read from
-    call .need
-    jc .o                       ; (more to come)
-    mov al, [turn_bit]
-    not al
-    and [ffe_hold], al
-    ret
-.in:                            ; IT OWES LINES IN THE VIEW: all of what its picture is read from
-    mov ax, di
+    mov ax, di                  ; DOES IT OWE LINES IN THE VIEW? Then all of what its picture is read from
     shr ax, 1
     mov ah, FFV_PUT
     xor cx, cx
     push bp
     FFE_VCALL FFV_POSE          ; -> AL
     pop bp
+    mov bx, [ffe_pose + di]
+    test byte [ffe_nr + di], 8
+    jz .stays
+    mov bx, [ffe_wpo + di]      ; IT COMES IN, and is held: some of what its picture is to be read from.
+    or al, al                   ; But one that went out with lines owed has them written now, so it is
+    jz .comes                   ; told now, and one picture is all it takes
+    push bx
+    xchg ax, bx
+    mov bx, di
+    push si
+    push di
+    push bp
+    call ffe_setpose
+    pop bp
+    pop di
+    pop si
+    pop bx
+    mov al, 1
+.comes:
+    push ax
+    or al, al
+    jz .c1
+    mov word [turn_may], FFTN_MOST
+.c1:
+    call .need
+    pop ax
+    jc .o                       ; (more to come)
+    mov al, [turn_bit]
+    not al
+    and [ffe_hold], al
+    ret
+.stays:
     or al, al
     jz .o
     mov word [turn_may], FFTN_MOST
-    mov bx, [ffe_pose + di]
 .need:                          ; pose BX's: the clean copy's and its own. CF = 1: [turn_may] was not enough
     push bp
     push bx
