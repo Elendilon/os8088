@@ -248,7 +248,7 @@ def attract(card, broken=None):
 
 
 class Help(ffs4.Help):
-    NAME, SHOW, DESIGN, PICTURE = "ways", SH, "ohelp", Picture
+    NAME, SHOW, DESIGN, PICTURE = "ways", SH, "ohelp", staticmethod(Picture)
     FILE = property(lambda self: ffe1.WAYS[self.card] + "/EIGHTWAY.FFT")
 
     def heap(self):
