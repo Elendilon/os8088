@@ -1184,7 +1184,7 @@ class Marty:
 
     # --- reproducibility: guest-time positioning (docs/plans/completed/SNAPSHOT-PLAN.md) -----
 
-    def advance(self, frames=None, cycles=None, card=None):
+    def advance(self, frames=None, cycles=None, card=None, exact=False):
         """Run a bounded amount of GUEST time and stop.
 
         USE THIS INSTEAD OF time.sleep FOR ANYTHING THAT MUST REPEAT. The
@@ -1197,8 +1197,14 @@ class Marty:
         two-card machine - 50Hz Hercules against 60Hz CGA - so `card` picks
         which one is counting. Absent, it is the primary, which is what it
         always was.
+
+        `exact`, with `cycles`: it ends at the first instruction past them, not
+        up to a quarter of a millisecond later. Two runs that differ only in
+        what they log then stop at the same places (tests/flipper/ffplay.py).
         """
         kw = {"cmd": "advance", "card": card}
+        if exact:
+            kw["exact"] = True
         if frames is not None:
             kw["frames"] = frames
         if cycles is not None:
