@@ -59,7 +59,9 @@ pelican thrown back 5, a seventh of a second. `fit.py` says it for each.
 
 **It wants from the engine**: tables of poses by flipper (one count serves all now), five bands a pose and not three, and one new thing: **a box whose poses are in RAM**, written in a frame's slack. None exists on the VGA.
 
-**The small cards have no art and no design yet**, and theirs is the harder fit: boxes are kept whole there. A CGA can have up to 64KB in RAM for this; a Hercules 33KB as the engine is, and about 100 if its ball is shifted as it is drawn and not kept at four shifts (the report's C).
+**The small cards** (`surf/cards/sfit.py`). The full set of states fits a CGA (61,530 of 65,535 bytes) and a Hercules with the report's change C (98,708 of 102,400) **if a pose is kept by its own rows**: the first whole and of each other
+only the rows it changes. The engine keeps boxes whole; so, the set is 15 or 16 pictures short, nobody who reacts when struck among them. Without C a Hercules has 33KB: his eyes would never move, and it is not this table. They want from the engine
+besides: a background colour and the moods' on an EGA (`ffv_epal` writes colours 1 to 3 only: the sea would be black); the table's pair and not 30h as the CGA starts; three boxes told in one image, two eyes and a mouth.
 
 ## 3. Time
 
@@ -82,7 +84,8 @@ played again; **a rule changed after the engine has it costs most**; the size on
   is carried. The page's bottle, which never crossed the table, was found by it and is mended in both.
 - [ ] **1b. The engine**: eight flippers, a flipper with its rest part way, one let by from behind; the report's A and B, and C, by which the three tables there are would start on a Hercules at 454KB as well. Done when the other three tables' trace and picture rows pass.
 - [ ] **1c. A table file** with a step that stands in: `tools/ffsurf.py`, the plate, the split palette. Done when the picture check is green over the gap.
-- [ ] **1d. The small cards**: the picture made again for each from the layout's numbers, never made less from the colour one.
+- [x] **1d. The small cards** (2026-12-27): `surf/cards/`, [CARDS.md](floppy-flipper/surf/cards/CARDS.md). Both plates, 47 boxes and 10 loose things, 198 pictures, made for the cards from the layout's numbers. CGA: cyan, red and white on
+  BLUE, the background register, so the sea costs no pixels, and moods by six register pairs. Hercules: a quarter-tone sky, a black sea. Stills only: nothing has run. `sfit.py` holds the budgets.
 - [ ] **1e. A ball**, the owner's choice; **1f. the pages of words and the effects**: the clips and songs are made.
 - [ ] **2. The step and the rules** in the engine, every value of every step the model's, on three cards. The memory a launch takes is measured.
 - [ ] **3a. What moves**: poses in RAM, loose things, lamps, the camera's lift. **3b.** the displays, sound, attract, help. **3c.** the web page's table.
