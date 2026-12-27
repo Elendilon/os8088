@@ -10084,21 +10084,23 @@ Every step: within 14 clocks on all nine.
 ## 120. EIGHT WAYS (2026-12-27)
 
 The fourth table: an octopus on a surfboard, the sky over the water and the reef under it, and a ball that falls in the one and rises in the other.
-Its design is `plans/FLOPPY-FLIPPER-SURF.md` (section 14), its waves `plans/FLOPPY-FLIPPER-SURF-ENGINE.md`; this is waves 1c and 2:
-**the game loads it, shows its picture and plays it, every value of every step what its model says, on the three cards.** What stands in for the rest is 120.9.
+Its design is `plans/FLOPPY-FLIPPER-SURF.md` (section 14), its waves `plans/FLOPPY-FLIPPER-SURF-ENGINE.md`; this is waves 1c, 2 and 3b:
+**the game loads it, shows its picture and plays it, every value of every step what its model says; and says, plays and explains what its rule has it**, on the three cards. What stands in for the rest is 120.9.
 
 ### 120.1 Its files
 
 | | |
 |---|---|
-| `EIGHTWAY.FFT` | the table file, by `tools/ffsurf.py` on `tools/ffesc.py`'s terms (71, 112): 159,744 bytes |
-| `eight360.img` | the game and it on a 360KB floppy, `make flippersurf`: 238 of 354 clusters. In no release yet |
+| `EIGHTWAY.FFT` | the table file, by `tools/ffsurf.py` on `tools/ffesc.py`'s terms (71, 112): 182,272 bytes |
+| `eight360.img` | the game and it on a 360KB floppy, `make flippersurf`: 260 of 354 clusters. In no release yet |
 | `ffoc.asm` | the program (ffoc: Ocho, whose table it is); a table's own labels are `ffo_` here |
 | `ffoca.inc`, `ffocd.inc` | its half of `ffabi.inc`: constants, props, states, holds, paths, events 41 to 93; and the model's state |
 | `ffoc.inc` | the step: the sea, the crossings, the move, the waves, what holds a ball and what carries it, the keys over a loose one, the reset |
 | `ffocm.inc` | what goes about: the gulls and the thief, the diver, the shoal, the bottle |
 | `ffocr.inc` | the rules, and the clocks at a step's end |
 | `ffocp.inc` | its half of the frame: where the ball is drawn, the colours |
+| `ffocb.inc` | its show by number: the pages, the values, the songs, the effects no event makes, attract's lamps. `tools/ffsurfshow.py` reads it and refuses when a source has another |
+| `ffocw.inc`, `ffocs.inc`, `ffocq.inc` | what its displays show and the view that frames a clip (120.11); what is heard (120.12); attract (120.13) |
 | `fffin.inc`, `ffturn.inc`, `ffstep.inc` | shared source: its eight flippers (119), the pairs that take turns, and the step's move (`FS_GO`, which was the first half of `FS_MOVE`: the other tables' code is the same bytes) |
 
 `tools/ffsurf.py` types no number of the model's. It refuses the table when an event, state, hold, path, region id, wave's flag or bump's bit is another number in
@@ -10135,12 +10137,15 @@ A game is of the Options' number of balls (`[ffe_balls]`), three in the model.
 
 ### 120.6 The picture
 
-- **The VGA's plate** is `surf/out/eightways.json`'s, with his two flippers at rest and **the cast as a game begins with it** painted on (`CAST`): whatever comes to write their other pictures keeps what differs from these. The glass of the displays is dark.
+- **The VGA's plate** is `surf/out/eightways.json`'s, with his two flippers at rest and **the cast as a game begins with it** painted on (`CAST`): whatever comes to write their other pictures keeps what differs from these.
 - **The eight flippers** are in six bands a pose (119.7): 8,552 of the store's 8,560 addresses and **702 in the strips beside the compose buffer**, for the six are not there until they are won and have the plate for that. No loose thing is there
   yet. **Theirs is the 635 that `fit.py` leaves: 67 short.** So the wave that draws them has 119.7's choice to make: seven bands and a bigger `FFJ_BYTESV`, or the six put there by the cast's writer.
 - **The turning pairs' runs lie behind the colours** in `FFL_BALL1`'s segment: 36,396 bytes and 18,688, 55,084 of 65,520.
 - **The small cards'** plates and flippers are `surf/cards/`'s, whole boxes. A flipper that may be away has four pictures and his two have five; the store has those there are, and `FFQ_SWING4` never asks for a fifth of the six. On a Hercules all eight are behind the regions grid.
-- **The CGA's mood** is six pairs of 3D8h and 3D9h by the state: day, a wave, a SUNDAY SET, HANG EIGHT's two beats, dark.
+- **The CGA's mood** is six pairs of 3D8h and 3D9h by the state: day, a wave, a SUNDAY SET, HANG EIGHT's two beats, dark. The game over is dark only while its clip plays: the score,
+  the best and the letters asked for were hardly to be read in it.
+- **Who is in the plate's pose as the picture is laid is the module's to say**: a ring card's lays every box's first. `turn_init` said so of all four of the turning pairs on every card, so on a CGA and a Hercules
+  the top arms and the bottom ones held fins nobody had won until 2026-12-27; and `ffo1.py`, which takes each pose from the glass, agreed. It now asks who should be there.
 - **The ball** is the beach ball (`surf/ball/SBALL.md`).
 
 ### 120.7 The colours (VGA)
@@ -10171,6 +10176,8 @@ The split palette of 111, whose block has places for ESCAPEMENT's groups; this t
 **Broken on purpose**: a low byte of the speed changed once (`--break fy`), a mismatch at that step; a band of the clean copies from one address on (`--break shape`), a wave taken to be 1.2 s on (`--break wave`), the coming pair's runs not
 written (`--break turn`): each red, and `--break shape` on a CGA and a Hercules too, whose poses are then a byte out. A word that heals itself shows nothing: `--break air` in a full breath does not.
 
+(And of the show: 120.15.)
+
 Allowed, and counted: a colour stands in its old picture until its window has room, 9 images at the most in these; and where a view gives way to its colours (111.2, a view cut by the staging) a fin in the lines it shows
 instead stands, whole, as it was left: 16 refreshes. On a Hercules, whose boxes are written after the sync, a stroke that moves every flipper
 in the view at once has the last box (often the ball's) still as the image before had it for one refresh: 5 of 2,237. That is a tear on the glass and the
@@ -10182,14 +10189,11 @@ The staged runs put the ball elsewhere, so their late images are no measure of p
 | | now | whose it is |
 |---|---|---|
 | the cast's other pictures: his face, his head under the board, the pelican, the boy, the clam, the moray, the fins they stand on, the gold | the first of each, on the plate. **A fin that is won is still at the feet of the one it was won from** | 3a: `CAST` in `tools/ffsurf.py` has the names of what is on the plate |
-| loose things: the gulls, the thief, the diver, the shoal, the bottle, the crest; the splash, the spout, the drop, the splat | not drawn; **the ball meets them all the same** | 3a: `ffs_gx`, `ffs_gy`, `ffs_th`, `ffs_thn`; `ffs_dvx`, `ffs_dvy`, `ffs_dive_t`; `ffs_shk`, `ffs_shx`, `ffs_shy`; `ffs_botx`; `ffs_dropx`, `ffs_dropy`; `ffs_splat_t` |
+| loose things: the gulls, the thief, the diver, the shoal, the bottle, the crest; the splash, the spout, the drop, the splat | not drawn; **the ball meets them all the same, and the displays and the help speak of them** | 3a: `ffs_gx`, `ffs_gy`, `ffs_th`, `ffs_thn`; `ffs_dvx`, `ffs_dvy`, `ffs_dive_t`; `ffs_shk`, `ffs_shx`, `ffs_shy`; `ffs_botx`; `ffs_dropx`, `ffs_dropy`; `ffs_splat_t` |
 | the skin's changes with a feeling (`eightways.json`'s `blush`, `white`, `hunt`), the splash's in the current | none: the round alone | 3a: `ffo_runs`, groups `FFOS_SKIN` and `FFOS_SKIN2` |
-| the small cards' lamps, eyes, waves and sun (47 boxes, of which 8 are here) | the plate's | 3a: `ffo_props` `.card` |
-| the camera's lift with a wave; a display framed for a clip | the engine's own rule; a carried ball is followed | 3a, 3b: `ffo_view`; `FFTH_CLIPPL` |
-| the displays: words, clips, the score | dark. `FFTH_WORDS` is 0 and there is no clip in the file; **a hold lasts as long as its clip will** | 3b: `[ffs_clip]`, `[ffs_clipon]`, `[ffs_hold]`; `FFTH_PAGEQ`, `FFTH_ASK` |
-| the sound | *Eight Feet* over all of it in its dress for the air, and the keys' clacks | 3b: `sound()` in `tools/ffsurf.py`; `FFTH_MUSWANT`, `[ffe_fit]` |
-| attract, help | none: a launch opens in a game, and R begins another | 3b |
-| Options has the tilt's line, and the engine reads the nudge keys | they do nothing here: the model has neither | 3b |
+| the small cards' lamps, eyes, waves and sun (47 boxes, of which 8 are here); so attract's lamps there | the plate's | 3a: `ffo_props` `.card`; `ffo_lamps` and `ffoq_lamps` answer in `[ffo_lm]` on every card |
+| the camera's lift with a wave | the engine's own rule | 3a: `ffow_view` |
+| help on a VGA in the first second and a half | his two fins hang down in the picture of the keys: the store's first pose, which is written as the view first comes to them | the module's (`FFV_SHOW`) |
 | an EGA | `ff6845.inc`'s colours are 1 to 3 alone, so its sea is black | the engine's (1b2) |
 
 ### 120.10 Measured
@@ -10217,10 +10221,78 @@ ESCAPEMENT's free flight is 3.5k (119.8): the sea's low bytes, three gulls, the 
 | | VGA | CGA | Hercules |
 |---|---|---|---|
 | the table's room in the engine, 35,328 bytes: code 10,492, no zeros; the head | 11,028 | 8,674 | 8,662 |
-| ...left | 13,808 | 16,162 | 16,174 |
-| a launch at its most, KB, the window's part among it / with the spine | 349 / 371.5 | 337 / 359.5 | 397.5 / 420 |
-| ...in play, with the spine (a VGA's staging buffer has gone back) | 308 | 359.5 | 420 |
-| `NEEDKB` | 267 | 255 | 316 |
+| ...with the show: code 17,050; the head | 11,274 | 8,920 | 8,908 |
+| ...left, of 13,808, 16,162 and 16,174 | 7,004 | 9,358 | 9,370 |
+| a launch at its most, KB, the window's part among it / with the spine, before the show | 349 / 371.5 | 337 / 359.5 | 397.5 / 420 |
+| ...with it | 376.5 / 399 | 364.5 / 387 | 425 / 447.5 |
+| ...in play, with the spine (a VGA's staging buffer has gone back) | 335.5 | 387 | 447.5 |
+| `NEEDKB` | 295 | 283 | 344 |
+| late frames of 1,536 replayed (`ffo2.py --late`), at half refresh, before the show and with it | 6, 8 | 0, 2 | 2, 9 |
+| ...at every refresh | 51, 96 | 14, 22 | 16, 71 |
 | Enter to the first frame, s, of it in reads and unpacking | 21.0: 7.5, 7.6 | 11.9: 3.7, 3.7 | 13.9: 4.1, 4.4 |
+| ...with the show | 23.7: 9.3, 8.5 | 14.3: 5.1, 4.7 | 17.1: 5.9, 5.2 |
 
-(ESCAPEMENT by the same count: 390, 411.5 and 482.5KB at their most.) The memory is the cast's to come: the report's figures for that stand.
+(ESCAPEMENT by the same count: 390, 411.5 and 482.5KB at their most.) The memory is the cast's to come: the report's figures for that stand. The show is 27.5KB of it: 22.7 of clips and pages,
+in the regions grid's claim, and 5.1 of songs and effects behind the map.
+
+### 120.11 The displays
+
+What is said, played and heard, and when, is `surf/oshow.py`'s, a port in whole steps of the played page's; `ffocw.inc` is that file. `clips/OWORDS.md` has every page.
+
+- **One canvas for two displays that say different things.** The blimp says what to do next, by turns with how it stands and a hint; the television has its own face, `stand`. No view has any of both (they are 372
+  lines apart), so the canvas is the one's the view is coming to: `[ffow_side]` changes half way between the last view with a frame's worth of the one and the first with as much of the other, six lines either way.
+- **A message** is a page, its time, a rank and a figure. The newest takes the place of the one that is up unless that ranks higher and has not been up a second. Its time runs while some of a display is in the
+  view, or when it has waited three seconds for one; never under a clip.
+- **An image's clocks are run once an image** (`ffow_tell`), by whoever asks first: the display's look, or the sound's at the frame's end where the display had no time for one. So the rule and the guest are one to the
+  step whatever the frames had time for.
+- **75 pages, 2,843 bytes, and ten clips, 19,867**, in one claim with the regions grid.
+- **A clip plays only while the model holds the ball**, or as it sinks out of breath, or when the game is over, and `ffow_clipq` gives its first step by the model's own count of the hold: none begins late and none is
+  cut. Half of the holds begin with no event, so a clip is asked for as the ball's place is (`ffow_start`), before the image's camera.
+- **THE VIEW FRAMES IT** (43): the display the model says it is on (`[ffs_clipon]`), whole with its frame round it, and with it the place the ball will come out of; where no view has both, the display alone, and the view
+  leaves for the ball when there is only the time to be back. ON THE PELICAN the view has the blimp's display whole over him, for its six bars are his breath. The game over, it stands on the display it ended on, where the
+  letters are asked for.
+- `ffshow.inc` has what this and ESCAPEMENT's do alike: a turn with no time (115.5), the end's rotation, the camera sent to a line. ESCAPEMENT's code is the bytes it was.
+
+### 120.12 The sound
+
+`surf/music/`: three songs, each in two dresses that share every beat, the band and under the water; six stings; 76 effects. The bank and the songs are 11,166 bytes behind the map.
+
+- **The song is the state's** (28, as 640K's): one number a change, and the spine cuts away from the table's own and comes back to where it was. `sfx.map`'s `cut=` and `back` are that.
+- **Two order tables a song and no third**: `[ffe_fit]` is 0 or 1, and `tools/ffsurfshow.py` refuses a song with another number of them (115.2 has why it matters).
+- **The dress** is the sea's when the ball has been deep for 0.18 s, loose, held or sinking; when the game is over; and in attract.
+- **Three shapes ESCAPEMENT's map has not**: `after=NAME`, an effect that waits till the channel is idle, is bit 6 of a pair's priority and goes out as the frame's DI (88.1); `NAME@frame` is one of the effects no event makes, asked for
+  at that frame of the clip (`ffos_at`); and an event with no sting that takes away the one before it (`BALL`: the extra ball is played, nothing is lost).
+- **What no event says is asked once an image, behind what its events said**: the pelican's breath, the ball's last three seconds of it, an edge that has nearly got it, a mode's last five seconds. `oshow.py` asked in every
+  step; it was changed to this, and 4 images of 35,000 sound another effect.
+
+### 120.13 Attract, and the scores
+
+The engine's (64), over 640 lines. **He dreams that he finds his fins**: each leg of the pan he has one more, and with all eight the light is HANG EIGHT's; then again from his own two. It is the model's state that is dressed up, as ESCAPEMENT's is
+(115.4), so the flippers are on his arms as a game has them. A wave sets out as each leg begins, small, small, big, and the current turns. The lamps are four groups (`oshow.py groups()`): his fins filled one by one, the airship's bulbs
+round her, the gulls one after another, the breath's bubbles that go and come again. Six pages, three seconds each, and the engine's own of the three best. The table's own song, in the sea's dress. A game waits 12 images at least, the
+state is a new game's as the view leaves, and it leaves for the blimp's display. Scores, letters and the game's end are the engine's (95).
+
+### 120.14 The help pages, and the options
+
+`surf/ohelp.py`: eight pages, on 116's two rules. The keys; the sky and the sea; the fins up here; the fins down there; the dunk and the breath; HANG EIGHT and the SUNDAY SET; waves and friends; lost and saved. The numbers in the words are held to the
+model's source. 3,645 bytes, read when H is pressed.
+
+**A run of colours nobody has wants a time.** Help wakes every run there is of the end it shows (116.1), and one of no ticks is due for ever: H hung the game on a VGA. The block's empty run has 255.
+
+**The tilt.** The model has neither tilt nor nudge, so the options grey theirs for this table and say so, and the keys' second line says the table is not nudged. It is one bit, `FFT_NOTILT`, over the byte of the head that has a launch's first read,
+which the window keeps with the picture already (93.5): 180 bytes of the window's part, 2 of the spine. An older game reads that byte as too much and takes its own.
+
+### 120.15 The checks of the show
+
+| row | |
+|---|---|
+| `flipper-ways-rule` | `oshow.py`: seven games of the model at the three rates: every event, clip, effect, sting, page and song in each dress, on the host |
+| `flipper-ways-pages` | the pages as packed against `owords.py`'s drawing; the songs' dresses |
+| `flipper-ways-show-*` | `ffo3.py`: one game of 250 s, 83 times staged, with the rule in step with it and told the guest's own view: 8,564, 7,341 and 6,117 images. What is said, its time, the turns, the side; the words' dots; the clip and its frame; the display whole in the view but for the way there and back; the glass; every effect, sting, song and dress. Red with `--break page`, `side`, `clip`, `view`, `dress`, `after` |
+| `flipper-ways-music-*` | `ffo5.py`: the sequencer's whole state against `osfx.py`'s model, both arms |
+| `flipper-ways-attract-*`, `-help-*`, `-first-key-cga` | `ffo4.py`. Red with `--break lamp`, `leg` |
+| `flipper-ways-scores-cga`, `-whole-game-*` | the engine's own, over this table |
+
+In that game every page, clip and effect is met and no image is another's. The words are over half a second behind in one image of 8,564 on the VGA and none on the others; two clips of 13 there are up an image late, in a long image. The display was whole in
+100% of `pearl`'s and `flat`'s images, 84% of `hang`'s, which has the furthest to go.
+

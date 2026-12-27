@@ -11,6 +11,7 @@ carried, and the rest of otrace.wanted(): a row that is asked for the whole of i
 
     python3 tests/flipper/ffo2.py [vga|cga|herc ...] [--steps N]
     python3 tests/flipper/ffo2.py cga --cost     # what a step costs, by what is in it
+    python3 tests/flipper/ffo2.py cga --late     # late frames of a replayed game, everything on
     ... --break FIELD                            # a word of the guest's changed once, to see it fail
 
 FF_NOBUILD=1: build/fftest/eight360.img is there already.
@@ -276,17 +277,67 @@ def cost(card, steps):
     return True
 
 
+def late(card, images=1536):
+    """A game replayed an image at a time through the frame itself (tgo 3), nothing stopped inside a batch: its late frames, at half refresh and at every one."""
+    o = otrace()
+    keys = []
+    for seed in range(1, 40):                      # (one that lasts so long)
+        S = sim_(card, seed)
+        P, keys = o.ochecks.Auto(S, seed, .15, True), []
+        while len(keys) < images and S.state != OSIM.ST_OVER:
+            keys.append([P.keys() for _ in range(4)][-1])
+            for _ in range(4):
+                S.step(keys[-1])
+        if len(keys) == images:
+            break
+    out = []
+    with boot(card) as ui:
+        g = Game(ui, card)
+        g.start()
+        m = g.m
+        for name, key, on in (("half refresh", "Digit1", False), ("every refresh", "Digit2", True)):
+            g.setting(key, T.A["FFS_RATE2"], on)
+            begin(g, seed)
+            m.bp_exec()
+            if "ffow_z0" in g.e:                   # (what a new game's hook does: ffo3.py)
+                m.write(g.eat("ffow_z0"), bytes(g.e["ffow_z1"] - g.e["ffow_z0"]))
+                m.write(g.eat("ffow_m"), b"\xff"); m.write(g.eat("ffow_then"), b"\xff")
+            m.write(g.eat("ffe_in"), b"\0")
+            a = None
+            for i in range(0, images, 192):
+                chunk = keys[i:i + 192]
+                m.pause()
+                m.write(g.eat("ffe_tin"), bytes(chunk)); m.write(g.eat("ffe_tn"), struct.pack("<H", len(chunk))); m.write(g.eat("ffe_ti"), b"\0\0"); m.write(g.eat("ffe_tgo"), b"\3")
+                a = a or g.state()
+                m.run()
+                while m.read(g.eat("ffe_tgo"), 1)[0] != 4:
+                    m.advance(frames=4)
+            m.pause()
+            b = g.state()
+            out.append("%s %d of %d" % (name, b["miss"] - a["miss"], b["frames"] - a["frames"]))
+            m.run()
+    print("==== %s: the replay from seed %d, late frames: %s" % (card, seed, "; ".join(out)))
+    return True
+
+
+def sim_(card, seed):
+    S = ffsurf.sim(card)
+    S.reset(seed)
+    return S
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("cards", nargs="*", default=["vga", "cga", "herc"])
     ap.add_argument("--steps", type=int, default=0)
     ap.add_argument("--cost", action="store_true")
+    ap.add_argument("--late", action="store_true")
     ap.add_argument("--break", dest="broken", metavar="FIELD")
     a = ap.parse_args()
     build()
     ok = True
     for c in a.cards:
-        ok &= cost(c, a.steps) if a.cost else trace(c, a.steps, a.broken)
+        ok &= late(c) if a.late else cost(c, a.steps) if a.cost else trace(c, a.steps, a.broken)
     print("ok" if ok else "FAILED")
     return 0 if ok else 1
 

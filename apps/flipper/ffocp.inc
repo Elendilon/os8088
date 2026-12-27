@@ -256,9 +256,12 @@ ffo_look:
 
 ; ffo_mood - AL = a CGA's pair of registers. Clobbers AH, BX
 ffo_mood:
-    mov al, 5
-    cmp byte [ffs_state], FFST_OVER
-    je .r
+    mov al, 5                   ; (the game over: while the sun sets, and then as it was. The
+    cmp byte [ffs_state], FFST_OVER ; score, the best and the letters asked for were
+    jne .on                     ; hardly to be read in the dark)
+    cmp byte [ffe_clip], 0FFh
+    jne .r
+.on:
     call ffo_look
     cmp al, FFOK_DEEP
     mov al, 5

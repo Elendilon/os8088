@@ -597,6 +597,8 @@ def play(card, broken=None):
             if h["cut"]:
                 song_now = "eightfeet" if h["cut"] == "back" else h["cut"]
             dresses.add((song_now, guest["fit"]))
+            if broken and max(map(len, bad.values())) > 40:      # (it has been seen)
+                break
         m.bp_exec()
         s1 = g.state()
     n = len(script)
@@ -640,7 +642,8 @@ def spoil(g, broken):
         b = m.read(a, 500)
         m.write(a + b.index(bytes([0xB0, 9, 0xF6, 0x26])) + 1, b"\x01")
     elif broken == "after":                            # what should wait is played
-        m.write(g.eat("ffos_sfx") + 6, b"\x90\x90\x90\x90\x90")
+        a = g.eat("ffos_sfx")
+        m.write(a + m.read(a, 20).index(b"\xF6\xC6\x40") + 2, b"\0")
 
 
 def main():

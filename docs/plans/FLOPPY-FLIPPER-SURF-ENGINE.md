@@ -1,6 +1,6 @@
 # EIGHT WAYS in the engine
 
-**Status: begun 2026-12-26; it loads and plays in the engine since 2026-12-27, its cast not yet drawn.** The table is designed and plays in a page: [FLOPPY-FLIPPER-SURF.md](FLOPPY-FLIPPER-SURF.md), section 14. This is the plan for making it a table of
+**Status: begun 2026-12-26; it loads and plays in the engine since 2026-12-27, with its words, clips, sounds, attract and help; its cast not yet drawn.** The table is designed and plays in a page: [FLOPPY-FLIPPER-SURF.md](FLOPPY-FLIPPER-SURF.md), section 14. This is the plan for making it a table of
 Floppy Flipper: the fit first, then the waves. The engine is [FLIPPER-SPEC](../FLIPPER-SPEC.md). Three readings of the engine are behind it (physics and code; picture, memory and time; how
 ESCAPEMENT was made). A figure below is read from the spec, worked out by a tool, or said to be a sum, unless it says it was measured.
 
@@ -94,7 +94,12 @@ played again; **a rule changed after the engine has it costs most**; the size on
   devices, [SFX.md](floppy-flipper/surf/music/SFX.md); and `surf/oshow.py`, the rule for what is said, played and heard, which met every event, clip, effect, song and page. The sound is 11,168 of the 12,800 bytes behind the map. Nobody has heard it.
 - [x] **2. The step and the rules** (2026-12-27; FLIPPER-SPEC 120.2 to 120.5, 120.10): 140,000 steps on three cards, 113 values and every event the model's; the scripts meet all 58 events. 10.5KB of code, no zeros, 13.8KB of the table's room left on a VGA. A step is 5k to 6k clocks in the mean and a
   strike 16k. A launch takes 371.5, 359.5 and 420KB. What stands in, by the wave that owns it, is 120.9's table.
-- [ ] **3a. What moves**: poses in RAM, loose things, lamps, the camera's lift. **3b.** the displays, sound, attract, help. **3c.** the web page's table.
+- [ ] **3a. What moves**: poses in RAM, loose things, lamps, the camera's lift.
+- [x] **3b. The displays, sound, attract, help** (2026-12-27; FLIPPER-SPEC 120.11 to 120.15): 75 pages and ten clips on one canvas, the view framing each clip's display whole; three songs in two dresses, six stings, 76 effects; an attract in which he
+  dreams that he finds his fins; eight pages of help; the tilt greyed in the options for a table that has none. 6.6KB of code, 7.0KB of the table's room left on a VGA; a launch takes 27.5KB more, 399, 387 and 447.5KB; the disk is at 260 of 354
+  clusters. Late frames of 1,536 at half refresh: 8, 2 and 9. **What it found**: on a CGA and a Hercules four arms held fins nobody had won, and the picture's check agreed, for it took the poses from the glass; H hung the game on a VGA;
+  the end of a game on a CGA was too dark to read.
+- [ ] **3c.** the web page's table.
 - [ ] **4. Together, and timed** with everything on, and a flip with the ball on it.
 - [ ] **5. The owner plays it** in the engine, and it is mended.
 - [ ] **6. Registered**: the rows, the disk, the manual, the release's papers.
