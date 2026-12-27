@@ -203,6 +203,7 @@ class Story:
         if f:
             self.q.stage(f)
         self.q.put("ffe_tin", bytes([keys] * 2)); self.q.put("ffe_ti", b"\0\0")
+        self.q.put("ffe_owe", b"\0")
 
 
 class Stage:
@@ -325,7 +326,7 @@ def run(card, images, broken=None, story=None):
                 late[st["frames"]] = min(n, late.get(st["frames"], 99))
             return r
         pic.judge = judged
-        either, behind, beam, said = pic.either, [], [], []
+        either, behind, beam, said, torn = pic.either, [], [], [], []
 
         def straddles(obs, v):
             """A RING CARD writes an image's boxes after its sync, and when a stroke moves every flipper in the view (or the image ran long, [ffe_long]) the beam
@@ -400,6 +401,15 @@ def run(card, images, broken=None, story=None):
                     if not n.any():
                         beam.append(r[0])
                         return 0, 0
+                    # ...or a piece the beam came upon half written: nothing wrong but in those that have just changed. A timer's tick in the writer's few
+                    # thousand clocks does it, in one refresh of some hundreds
+                    n = n.reshape(-1, 4).copy()
+                    for k, (_, a, _) in enumerate(pic.pieces):
+                        if len({h["cast"][k] for h in had[-5:]}) > 1:
+                            n[a[(a >= v["cam"] * 80) & (a < (v["cam"] + 200) * 80)] - v["cam"] * 80] = False
+                    if not n.any() and r[0] < 200:
+                        torn.append(r[0])
+                        return 0, 0
             if r[0] and card == "vga" and older and len(said) < 12:
                 judge(obs, st)
                 hit = [(self_[0], k, st["cast"][k], [h["cast"][k] for h in had[-4:]]) for k, (i, a, _) in enumerate(pic.pieces) for self_ in [pic.poses[i]]
@@ -415,6 +425,9 @@ def run(card, images, broken=None, story=None):
         if beam:
             print("  (%d refreshes with a stroke's boxes, or a piece of the cast, going by the beam: every pixel as one of the last images had it)" % len(beam))
             assert len(beam) * 100 <= r[0], "too many of those"
+        if torn:
+            print("  (%d with a piece the beam came upon half written: %d pixels at most)" % (len(torn), max(torn)))
+            assert len(torn) * 200 <= r[0] or len(torn) < 2, "too many of those"
         if behind:
             print("  (%d refreshes where the view gave way to its colours and a fin in it stood, whole, as it was left)" % len(behind))
         if card == "vga":

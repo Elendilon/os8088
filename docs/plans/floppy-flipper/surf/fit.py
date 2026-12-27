@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Does the picture fit a VGA: every sprite of ../out/eightways.json that a pose store would hold, in addresses (4 pixels by a line), against what there is.
 A pose is kept as what differs from its set's first one, in at most five bands of lines, each as wide as it needs (FLIPPER-SPEC 80), and the first as one clean box.
-  python3 fit.py"""
+  python3 fit.py
+This was the budget the picture was cut to. What the table then came to is tools/ffsurf.py's to say, as it is packed, and FLIPPER-SPEC 120.17 and 120.18 have it: the gulls, the diver and the shoal
+are drawn again, smaller, for their clocks; and the loose things share one cell."""
 import base64
 import json
 import os

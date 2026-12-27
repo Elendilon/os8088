@@ -362,7 +362,7 @@ ffv_loose:
     mov si, [ffv_lsl]
     cmp byte [si + LS_ON], 0
     je .r0
-    call ffv_lready             ; (what it still owed is paid)
+    call ffv_lown               ; (what it still owed is paid)
     call .off                   ; AWAY: the plate back
     mov si, [ffv_lsl]
     mov byte [si + LS_ON], 0
@@ -475,15 +475,17 @@ ffv_lat:
 ; SHARE A CELL (their two places for the plate are one: FFLS_S0) pay the slot's that
 ; had it last, for it is about to be written over. Leaves write mode 1
 ffv_lready:
-    call ffv_lmode
+    call ffv_lown
     mov di, [ffv_ltb]
     mov ax, [di + FFLS_S0]
     cmp ax, [di + FFLS_S1]
-    jne .own
+    jne ffv_lown.r
     mov bx, [ffv_lsp]
     xchg bx, [ffv_llast]
-    jmp short .two
-.own:
+    jmp short ffv_lown.two
+; ...its own alone: for one that goes, which wants no cell. Another's is paid with its image
+ffv_lown:
+    call ffv_lmode
     mov bx, [ffv_lsp]
 .two:
     call .p

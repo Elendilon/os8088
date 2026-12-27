@@ -32,6 +32,8 @@
 CST_WAIT    equ 6               ; images a piece waits for a ball or a thing to go off it...
 CST_LATE    equ 16              ; ...for time, and, the ball still there, for the beam to be near
 CST_GRD     equ 2               ; lines kept clear of the beam
+CST_GRDA    equ 18              ; ...that is still to come: a tick and what the music does in it may
+                                ; lie between the clock's reading and a piece's end
 CST_MANY    equ 3               ; pieces a call writes at most
 CST_ASK     equ 800             ; PIT counts a box takes to be asked what is to be done to it...
 CST_ASKP    equ 120             ; ...a piece...
@@ -275,14 +277,16 @@ cst_scan:
     jne .care
     cmp byte [cst_lit], 0
     je .beam
-    mov ax, [es:di + FFCP_Y1]   ; THE BEAM is past its last line,
-    add ax, byte CST_GRD
-    cmp ax, [cst_row]
-    jle .beam
-    mov al, [es:di + FFCP_LINES]
+    mov al, [es:di + FFCP_LINES] ; THE BEAM will not be on its first line till it is done:
     xor ah, ah
-    add ax, [cst_rowl]          ; or will be on its first when it is done
-    add ax, byte CST_GRD
+    add ax, [cst_rowl]
+    add ax, byte CST_GRDA
+    mov dx, [es:di + FFCP_Y1]
+    add dx, byte CST_GRD
+    cmp dx, [cst_row]
+    jg .come
+    sub ax, CST_REFL            ; (it is past its last, and comes back)
+.come:
     cmp ax, [es:di + FFCP_Y0]
     jle .beam
     mov byte [cst_spin], 1
@@ -332,7 +336,11 @@ cst_scan:
     mov al, [es:di + FFCP_LINES]
     xor ah, ah
     add [cst_rowl], ax
-    dec ax
+    mov dx, ax                  ; (what it takes at the most; and at the least a quarter less, for a
+    shr dx, 1                   ; piece the beam is said to have passed)
+    shr dx, 1
+    inc dx
+    sub ax, dx
     add [cst_row], ax
     call cst_write
     pop es
