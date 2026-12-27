@@ -28798,7 +28798,7 @@ SOAK += (
           "frozen machine with nothing logged - the same clock and the same "
           "640KB of memory, or what it measures is not what a player has",
           (("vga", 45),))
-    + _ff("ways-raised", ("ffplay.py", "ways", "--secs", "60", "--raised"), _FF_WAYS_SHIPPED,
+    + _ff("ways-raised", ("ffplay.py", "ways", "--secs", "60", "--raised", "--longest", "4"), _FF_WAYS_SHIPPED,
           "A minute of EIGHT WAYS as it is played: every flipper in the view "
           "that a Shift works is seen raised, however short the tap, and none "
           "more than two images behind the first (FLIPPER-SPEC 123.6). One "

@@ -15,6 +15,7 @@
     --where   where the CPU was, every 997 clocks: a usual frame's routines beside those of one late in a flip
     --proof   the same game with nothing logged: is the guest's memory the same?
     --bars    exit 1 when a table is under a bar
+    --longest N  exit 1 when an image of play stood longer than N refreshes (two is an image's; a whole store written at once was six)
     --raised  exit 1 when a flipper in the view does not rise for a Shift, or more than two images behind the first
 
 The engine that SHIPS, launched from its window, with the settings it launches with: a game from the
@@ -818,6 +819,7 @@ def main():
     ap.add_argument("--more", action="store_true")
     ap.add_argument("--bars", action="store_true")
     ap.add_argument("--raised", action="store_true")
+    ap.add_argument("--longest", type=float, metavar="REFRESHES")
     ap.add_argument("--break", dest="spoil", type=int, default=0, metavar="CLOCKS")
     ap.add_argument("--break-all", action="store_true")
     ap.add_argument("--proof", action="store_true")
@@ -859,6 +861,13 @@ def main():
     if a.where:
         for v in got.values():
             budget([r for r, _ in v])
+    if a.longest:
+        long_ = [(r["table"], round((f["c"] - r["c0"]) / HZ, 1), round(f["per"], 1)) for v in got.values() for r, q in v for f in q["fr"] if f["per"] > a.longest + .5 and not f["ffs_state"]]
+        print("  %s" % ("no image of play stood longer than %g refreshes" % a.longest if not long_ else "AN IMAGE STOOD TOO LONG (table, second, refreshes): %s" % long_[:8]))
+        if long_:
+            return 1
+        if not a.raised:
+            return 0
     if a.raised:
         bad = [q["raise"] for v in got.values() for _, q in v if q["raise"][1] or q["raise"][2] > 2 or not q["raise"][0]]
         print("  %s" % ("every flipper of every Shift was seen raised, and none more than two images behind" if not bad else "A FLIPPER IS NOT SEEN TO RISE, OR LATE: %s" % bad))
