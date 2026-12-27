@@ -537,8 +537,8 @@ and counts CPU clocks between the engine's labels by logged breakpoints, so
 the guest carries no instrument. Taken 2026-12-22 on `os8088_xt_vga`,
 `os8088_5150_cga_gla` and `os8088_5150_herc_gla`, over one loop of the
 scripted path (378 frames) at each ball rate. **VGA figures are floors**:
-MartyPC's VGA charges no ISA wait states. CGA and Hercules are timed
-faithfully.
+MartyPC's plain VGA charges no wait states (its `_pvga1a` and `_oti037c` twins do, since
+2026-12-27: 123). CGA and Hercules are timed faithfully.
 
 Clocks a frame, mean / 95th percentile / worst:
 
@@ -3051,7 +3051,7 @@ shown. The played check's stress (`--played`, 359 images, flippers every
 | the 360KB game disk, of 354 clusters | 317 | 318 |
 
 Not done then: nothing here was run on a real VGA or in 86Box, where the owner
-saw it (86Box's machines are 97.7); MartyPC's VGA charges no wait states, so there a played image's work
+saw it (86Box's machines are 97.7); MartyPC's plain VGA, which this was on, charges no wait states, so there a played image's work
 ends later still and the first rise is further behind it. The CGA and the
 Hercules have no palette; their share of this is the walk. (The display's
 status page took its turn by a count of images that are not long
@@ -3863,7 +3863,7 @@ Memory: 60.7 has it, after the zones.
 Measured with `ffocc.py --price`: the replayed game of `ffe8.py`, 768 images
 at half refresh, the cover switched off in the running module
 (`[ffv_cvmask]` = 0) and then on, the same boot. CPU clocks, MartyPC; the
-VGA's are floors (no ISA wait states there). The marks themselves and the
+VGA's are floors (its plain VGA, without wait states). The marks themselves and the
 flag's test are about 45 of every "look" figure (what a build with the cover
 switched off reads).
 
@@ -6007,7 +6007,7 @@ help opened and shut: every DAC entry but the turning runs' equal.
 
 The compose is spread thin: no routine but the copies and the ball's bytes has
 over 5k of a hot frame, and the cover (3k with a blurred ball under a rail) is by
-the byte. A real VGA's wait states are not in any figure here; no path writes or
+the byte. A real VGA's wait states are not in any figure here (they can be had since: 123); no path writes or
 reads more of its memory than before.
 
 ## 90. The ring's rows ahead, and a cheaper line (CGA, Hercules; 2026-12-23)
@@ -8059,7 +8059,7 @@ cell - is `ffstep.inc`, macros both tables' code takes.
 
 ### 113.1 Measured
 
-MartyPC; the VGA's are floors (no ISA wait states). The model's trace: 60,000 steps on the
+MartyPC; the VGA's are floors (its plain VGA, without wait states). The model's trace: 60,000 steps on the
 VGA, 20,000 on each other card, all 75 values and every event the same. The scripts meet 48,
 44 and 46 of its 52 events: the rest are not proved on the guest.
 
@@ -8728,7 +8728,7 @@ card; any real machine. 86Box's figure for a card is its authors' for a family o
 tables' files are byte for byte the same. Measured with `tests/flipper/ffvb.py`: MartyPC at 4.77 MHz, the replayed
 games, an image that composes (`FFV_BALLC` and the `FFV_BALLW` after it). Clocks are floors. Accesses are counted - a
 latch copy's address is one read of video memory and one write, a byte of the ball's one write - and are what a card
-with wait states multiplies (the OTI-037C 6 clocks a byte, 118.1).
+with wait states multiplies (the OTI-037C 6 clocks a byte by 86Box's authors, measured on no card; a real PVGA1A holds 2: 123).
 
 **Where an image's time was.** A crawling ball at every refresh: 15.7k clocks, of which the latch copies 5.8k, the
 ball's bytes 3.3k and 5.5k neither: some 260 instructions between them, most with a memory operand. 640K looked at
@@ -9886,6 +9886,19 @@ ball is never drawn a unit from its place and rolls. It fails when the model's b
 sides of a unit's line. With the rule out: the frame changed in 15 images of 120 on ESCAPEMENT, in 7 of
 120 on 640K under Turbo at half refresh.
 
+### 118.18 Owed steps are taken in their order (2026-12-27)
+
+An image takes three owed steps at most, and then took its own, with more still owed behind it. The keys of those that waited were
+right (118.10) and their place was not. A Shift let go with eight steps owed ran `111 0000 | 111 0000 | 11 0000`: the model heard the
+key go down twice more, and the flippers went up again in each of the next images. It wants more than three steps owed, which a
+strike that lasts leaves, or two late frames running.
+
+`[ffe_okeys]` is one queue of up to sixteen steps now (two words, two bits a step). With any owed, an image's own steps go behind
+them all (`ffe_kpush`) and every step it takes comes from the front, with the keys that are down now besides. A late frame's two steps have the keys of
+that frame; they had none. With nothing owed no step looks at it. 96 bytes of engine.
+
+`ffowed.py` (`flipper-owed-keys-*`): `1111111 | 1000000 | 0..`. The engine before is red, twice a Shift.
+
 ## 119. Eight flippers, and flippers of a table's own kind (2026-12-27)
 
 EIGHT WAYS (`plans/floppy-flipper/surf/`, `plans/FLOPPY-FLIPPER-SURF-ENGINE.md`) has eight flippers in four bands of
@@ -10205,7 +10218,7 @@ The staged runs put the ball elsewhere, so their late images are no measure of p
 
 ### 120.10 Measured
 
-MartyPC; the VGA's are floors (no wait states). Clocks a step, mean / 95th / worst, `ffo2.py --cost`, 9,000 steps of the script that works both Shifts:
+MartyPC; the VGA's are floors (its plain VGA, without wait states). Clocks a step, mean / 95th / worst, `ffo2.py --cost`, 9,000 steps of the script that works both Shifts:
 
 | | VGA | CGA | Hercules |
 |---|---|---|---|
