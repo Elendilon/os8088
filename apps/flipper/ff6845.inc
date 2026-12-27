@@ -1589,6 +1589,16 @@ ffv_v_pose:
     call ffv_stales             ; ...and the picture is behind
     cmp byte [ffv_lon], 0       ; (a loose thing may stand on it: one that is on
     je .out                     ; its lines, which ffv_lany says for 0.2k clocks
+    test byte [ffv_kept], FFBS_HIDE
+    jz .lines                   ; A FLIPPER, where they go by turns: known since the last of
+    cmp bx, 8                   ; them moved (ffv_lfins)
+    jae .lines
+    mov cl, bl
+    mov al, 1
+    shl al, cl
+    test [ffv_lfin], al
+    jz .out
+.lines:
     mov si, bx                  ; where ffv_lmeets' look at every slot was 2k to
     shl si, 1                   ; 3.6k a flipper, an image)
     mov ax, [si + ffv_sy0]

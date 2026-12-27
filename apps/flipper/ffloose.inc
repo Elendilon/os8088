@@ -814,6 +814,38 @@ ffv_lowes:
 ; ffv_loose - FFV_LOOSE. Clobbers everything but DS
 ; -----------------------------------------------------------------------------
 ffv_loose:
+    cmp al, 0FEh
+    jne .ask
+    xor al, al                  ; which were put away for a flipper (FFBS_HIDE)
+    xchg al, [ffv_lhid]
+    ret
+.stroke:                        ; the flippers CL has a bit for are to move: what is on one of
+    xor bx, bx                  ; them is put away
+.sf:
+    shr cl, 1
+    jnc .sn
+    shr byte [ffv_lfin], 1
+    jnc .s0
+    push bx
+    push cx
+    mov byte [ffv_lhide], 1
+    call ffv_lmeets
+    mov byte [ffv_lhide], 0
+    pop cx
+    pop bx
+    jmp short .s0
+.sn:
+    shr byte [ffv_lfin], 1      ; (the others keep theirs)
+    jnc .s0
+    or byte [ffv_lfin], 80h
+.s0:
+    inc bx
+    cmp bl, 8
+    jb .sf
+    ret
+.ask:
+    cmp al, 0FDh
+    je .stroke
     call ffv_lask
     jnc .go
 .r0:
@@ -842,6 +874,12 @@ ffv_loose:
     cmp byte [ffv_lon], 1
     jb .r0
     push si
+    cmp byte [ffv_lhide], 0     ; (under a stroke: not now)
+    jne .nf
+    call ffv_lfins
+    pop si
+    push si
+.nf:
     inc byte [ffv_lnest]
 .k:
     add si, LS_SIZE
@@ -873,10 +911,7 @@ ffv_loose:
     mov dl, LS_SIZE
     div dl
     xor ah, ah
-    mov dx, [si + LS_PIC]
-    mov cx, [si + LS_X]
-    mov si, [si + LS_LN]
-    call ffv_loose
+    call ffv_lagain
 .k3:
     pop si
     jmp short .k
@@ -1439,10 +1474,12 @@ ffv_lmeets:
     push bx
     push ax
     push si
-    mov dx, [si + LS_PIC]       ; (its slot asks for what it shows)
-    mov cx, [si + LS_X]
-    mov si, [si + LS_LN]
-    call ffv_loose              ; (and those that lie on it, whatever box they are on)
+    cmp bx, [ffv_nfl]
+    jae .prop
+    mov byte [ffv_lhide], 1
+.prop:
+    call ffv_lagain             ; (and those that lie on it, whatever box they are on)
+    mov byte [ffv_lhide], 0
     pop si
     pop ax
     pop bx
@@ -1456,6 +1493,82 @@ ffv_lmeets:
     pop bx
     jnc .s
 ..@ffv_t_lmeets1:
+.r:
+    ret
+
+; ffv_lagain - slot AX, its state SI, made again as it is, for what changed under it. WHERE A
+; TABLE'S THINGS MOVE BY TURNS (FFBS_HIDE) it is only laid again over that, its ground as it
+; was, and made in a turn of its own ([ffv_lhid]) an image or a few behind: to make it here was
+; 60k to 200k clocks, with a big box's picture to be brought up to date or three birds that cross.
+; AND UNDER A STROKE ([ffv_lhide]) IT IS PUT AWAY till then: a Shift moves four flippers in each
+; of some eight images, 110k an image (FLIPPER-SPEC 123.6). Clobbers everything but DS
+ffv_lagain:
+    mov dx, [si + LS_PIC]       ; (its slot asks for what it shows)
+    test byte [ffv_kept], FFBS_HIDE
+    jz .a
+    mov cl, al
+    mov ch, 1
+    shl ch, cl
+    or [ffv_lhid], ch
+    cmp byte [ffv_lhide], 0
+    jne .away
+    mov bx, ax
+    shl bx, 1
+    add bx, [ffv_lfst]
+    inc bx
+    jmp ffv_gowes
+.away:
+    mov dx, 0FFh
+.a:
+    mov cx, [si + LS_X]
+    mov si, [si + LS_LN]
+    jmp ffv_loose
+
+; ffv_lfins - [ffv_lfin]: a bit for each of the first eight flippers that a thing is on, or was
+; when one last moved. Asked for here, in an image that has the time, and not for each of the four
+; that a Shift moves. Clobbers AX, BX, CX, DX, SI, DI
+ffv_lfins:
+    test byte [ffv_kept], FFBS_HIDE
+    jz .r
+    mov byte [ffv_lfin], 0
+    mov bx, [ffv_nfl]
+    cmp bx, 8
+    jbe .f
+    mov bx, 8
+.f:
+    dec bx
+    shl byte [ffv_lfin], 1
+    call ffv_recsi
+    mov ax, [si + FFJF_Y]
+    mov dx, ax
+    add dx, [si + FFJF_H]
+    mov di, ffv_ll2             ; (by the cells' lines, and across by the things')
+.t:
+    cmp word [di], 0FFFFh
+    je .n
+    cmp dx, [di]
+    jbe .t1
+    cmp ax, [di + 2]
+    jae .t1
+    push bx
+    mov bx, [di + 4]
+    mov cx, [bx + LS_CB + LB_A]
+    mov bx, [bx + LS_CB + LB_W]
+    add bx, cx                  ; CX, BX = the cell's first byte and the one past its last
+    cmp bx, [si + FFJF_X]
+    pop bx
+    jbe .t1
+    sub cx, [si + FFJF_W]
+    cmp cx, [si + FFJF_X]
+    jge .t1
+    or byte [ffv_lfin], 1
+    jmp short .n
+.t1:
+    add di, 6
+    jmp short .t
+.n:
+    or bx, bx
+    jnz .f
 .r:
     ret
 
@@ -1582,6 +1695,9 @@ ffv_lsk:    dw 0
 ffv_lold:   dw 0, 0, 0, 0       ; ffv_loose: where the thing was...
 ffv_lhad:   db 0                ; ...if it was
 ffv_lnest:  db 0                ; ...and it is one asked for on another's account
+ffv_lhide:  db 0                ; ...or put away, for a flipper
+ffv_lhid:   db 0                ; those that were, a bit a slot
+ffv_lfin:   db 0                ; ffv_lfins'
 ffv_ll2:    dw 0FFFFh           ; ffv_llist's
             times 3 * FFLO_MAX dw 0
 ffv_fx0:    dw 0                ; ffv_fresh: when [ffv_flo], only what is behind

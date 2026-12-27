@@ -186,7 +186,7 @@ def flip_chunk(S, card, behind):
     b[bk + A["FFBK_N"]] = S.NFL
     b[bk + A["FFBK_IMGN"]] = from_img(card)
     b[bk + A["FFBK_SEG"]] = 1 + A["FFXB_AFTER"] - S.NFL if card == "herc" else 0
-    b[bk + A["FFBK_HOW"]] = A["FFBS_OWN"] | A["FFBS_IMG"]
+    b[bk + A["FFBK_HOW"]] = A["FFBS_OWN"] | A["FFBS_IMG"] | A["FFBS_HIDE"]
     if card == "cga":                              # (its moods: 3D8h and 3D9h each, ffocp.inc ffo_mood's order)
         struct.pack_into("<H", b, bk + A["FFBK_PAL"], len(b))
         b += b"".join(bytes([c["mode_3D8"], c["colour_3D9"]]) for c in S.cards()[0]["cga_sets"])

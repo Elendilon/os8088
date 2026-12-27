@@ -3,20 +3,26 @@
 ; 123.4): ffocc.inc says who looks how and what goes about where, and this has the small
 ; cards' pictures show it. Its boxes and pictures are tools/ffsurfc.py's (FFXB_*, FFXK_*).
 ;
-; SPEED COMES FIRST. What is felt is the flip with the ball on it, so
-;   - IN A BUSY IMAGE NOTHING IS TOLD: from a flipper's move or a strike to a third of a second
-;     behind it (FFOX_QUIET), one that ran long, one whose view runs. When that has gone on for
-;     FFOX_MOST images, one thing goes in the first that is not a stroke's own
-;   - in a calm one, ONE THING: his face (two eyes and a mouth, which must go together), or a
-;     move of one loose thing, each in its turn
-;   - the other boxes wait in the engine's queue for time an image has over (ffe_due), and
-;     that queue stands still through the busy ones, so none of them is hurried into a stroke
+; SPEED COMES FIRST. What is felt is the flip with the ball on it, so (FLIPPER-SPEC 123.6)
+;   - FROM A FLIPPER'S MOVE OR A STRIKE TO A THIRD OF A SECOND BEHIND IT NOTHING of this is done,
+;     not the rule either: a reaction begins when that is past. (A thing on a flipper that moves
+;     is away till then: ffloose.inc ffv_lagain.) Nor in an image that ran long, or whose view runs
+;   - in the others, by turns, and only when the image HAS THE TIME (ffox_time): in one of three the
+;     rule, his face and the boxes; in the others A MOVE OF ONE loose thing
+;   - boxes wait in the engine's queue for what an image has over (ffe_due), and that queue stands
+;     still through the busy ones
+;   - a thing that lies on a box or a thing that changed is laid again as it is, and has its cell made
+;     in its own next turn (ffox_shown)
 ; What is out of the view is told as it comes and costs a flag; a loose thing there is away.
 ; =============================================================================
 FFOX_QUIET  equ 9               ; images: a third of a second, or a little less
-FFOX_MOST   equ 20              ; busy images running, before one thing goes all the same
+FFOX_MOST   equ 20              ; images running that had not the time, before one thing goes all the same
 FFOX_FAR    equ 9               ; card lines the view goes an image, and it runs
 FFOX_NEAR   equ 56              ; a loose thing is told this many lines from the view
+; what an image must have left for each, PIT counts of four clocks: itself, and what is behind it
+; (the ball composed, the rows ahead)
+FFOX_RULE   equ 10500           ; the rule and the boxes, a CGA; a Hercules has a third more
+FFOX_MOVE   equ 13500           ; a loose thing's move
 
 ; ffox_init - a launch: nothing loose is there. Clobbers AX, CX, DI, ES
 ffox_init:
@@ -34,34 +40,39 @@ ffox_init:
     ret
 
 ; -----------------------------------------------------------------------------
-; ffox_image - every image, behind ffo_cast. Clobbers all but DS
+; ffox_props - every image: the rest of ffo_props, on these cards. Clobbers all but DS
 ; -----------------------------------------------------------------------------
-ffox_image:
+ffox_props:
     push ds
     pop es
-    ; HIS FACE COMES BACK IN WHATEVER IMAGE IT IS: the rule gives it back as the view goes up to
-    ; him, before he is in it (ffocc.inc ffoc_under), which is a view that runs - and to wait
-    ; for a calm image was a head with no eyes for a while. Out of the view it costs a flag.
-    ; The head that hung under the board goes with it
-    cmp byte [ffox_ps + FFOX_FACE], FFOX_FACE_NONE
-    jne .has
-    call ffox_face
-    jnc .has
-    mov bl, [ffo_ps + FFOX_PEEK]
-    xor bh, bh
-    mov al, [ffox_peeks + bx]
-    mov di, FFXB_PEEK
-    call ffox_set
-.has:
-    cmp byte [ffs_state], FFST_CARRY ; A BALL THAT IS CARRIED cannot be struck, and what goes
-    je .carry                   ; with it goes in every image
-    mov al, [ffe_posed]
+    cmp byte [ffe_field], 0     ; (the frame's second image, at every refresh)
+    je .first
+    ret
+.first:
+    mov al, [ffs_keys]          ; A SHIFT THAT HAS GONE DOWN, or up: its flippers are to move in
+    mov ah, al                  ; this very image
+    xchg al, [ffox_keys]
+    xor al, ah
+    and al, FFI_LEFT | FFI_RIGHT
+    jz .none
+    mov cx, 55h                 ; (what is on one of that side's goes first: before the
+    test al, FFI_LEFT           ; flipper has moved it is the plate back and no more)
+    jnz .left
+    shl cx, 1
+.left:
+    push ax
+    mov ax, FFV_LOOSE << 8 | 0FDh
+    FFE_VCALL FFV_POSE
+    push ds
+    pop es
+    pop ax
+.none:
+    or al, [ffe_posed]
     or al, [ffox_struck]        ; (ffox_strike: this image's steps had one)
     jz .q
     mov byte [ffox_struck], 0
     mov byte [ffox_quiet], FFOX_QUIET
-    inc byte [ffox_wait]
-    jmp short .hold
+    jmp short .busy
 .q:
     mov al, [ffox_quiet]
     sub al, 1
@@ -79,30 +90,87 @@ ffox_image:
 .near:
     or al, al
     jz .calm
-    inc byte [ffox_wait]
-    cmp byte [ffox_wait], FFOX_MOST
-    jae .calm
+.busy:
+    ; HIS FACE COMES BACK IN WHATEVER IMAGE IT IS: the rule gives it back as the view goes up to
+    ; him, before he is in it (ffocc.inc ffoc_under), which is a view that runs - and to wait
+    ; for a calm image was a head with no eyes for a while. Out of the view it costs a flag.
+    ; The head that hung under the board goes with it
+    cmp byte [ffo_peek], 0
+    je .up
+    call ffo_cast
+.up:
+    cmp byte [ffox_ps + FFOX_FACE], FFOX_FACE_NONE
+    jne .hold
+    call ffox_face
+    jnc .hold
+    mov bl, [ffo_ps + FFOX_PEEK]
+    xor bh, bh
+    mov al, [ffox_peeks + bx]
+    mov di, FFXB_PEEK
+    call ffox_set
 .hold:
     mov byte [ffe_wcn], 0       ; (nor is one that waits committed)
     ret
-.carry:
+.calm:
+    call ffox_time
+    cmp byte [ffs_state], FFST_CARRY ; WHAT GOES WITH A BALL THAT IS CARRIED goes in every image
+    jne .loose                  ; there is time in: nobody can strike it
+    cmp dx, FFOX_MOVE / 2
+    jb .hold
+    call ffo_cast
     mov byte [ffox_slot], FFOG_PUFF - 1
     call ffox_loose.next
     cmp word [ffox_lp + 2 * FFOG_PUFF], FFXK_FLAT
-    jne .car1
+    jne .boxes
     mov byte [ffe_hide], 1      ; (the ball gone flat is there in its place)
-.car1:
-    cmp byte [ffe_long], 0
-    jne .hold
-    jmp short .queue
-.calm:
+    jmp short .boxes
+.loose:
+    dec byte [ffox_odd]
+    js .rule
+    cmp dx, FFOX_MOVE
+    jae .go
+    inc byte [ffox_wait]
+    cmp byte [ffox_wait], FFOX_MOST
+    jb .hold
+    cmp dx, FFOX_MOVE / 2
+    jb .hold
+.go:
     mov byte [ffox_wait], 0
+    call ffox_shown
+    call ffox_loose
+    jmp .queue
+.rule:
+    mov byte [ffox_odd], 0      ; (not in this one, and it is the next's again)
+    cmp dx, FFOX_RULE
+    jb .hold
+    mov byte [ffox_odd], 2
 ..@ffox_t_cast0:
+    call ffo_cast
+%ifdef FF_TEST
+    call ffo_tgoes
+%endif
+    inc byte [ffo_age]
+    cmp byte [ffo_age], FFO_EVERY
+    jb .face
+    mov byte [ffo_age], 0
+    call ffo_clock
+    call ffo_lamps
+    call ffo_mood               ; A CGA's two registers, by the mood (surf/cards/CARDS.md: day, a
+    cmp al, [ffo_mooded]        ; wave, a SUNDAY SET, HANG EIGHT's two beats, dark); a Hercules's
+    je .face                    ; module does nothing with it
+    mov [ffo_mooded], al
+    mov ah, FFV_CSET
+    FFE_VCALL FFV_POSE
+.face:
+    push ds
+    pop es
     call ffox_face
     jc .queue
-    call ffox_loose
-.queue:
+.boxes:
+    push ds
+    pop es
     call ffox_boxes
+.queue:
     call ffe_queue
     mov ax, [ffe_cam]           ; NO BOX GOES IN THE SPARE TIME OF A VIEW THAT MOVES
     cmp ax, [ffe_shown]         ; (FLIPPER-SPEC 114.7)
@@ -110,6 +178,48 @@ ffox_image:
     mov byte [ffe_wcn], 0
 .r:
 ..@ffox_t_cast1:
+    ret
+
+; ffox_time - DX = what this image has left, PIT counts to its sync, as a CGA's would be: a
+; Hercules's work is a third more. Clobbers AX, CX
+ffox_time:
+    call ffe_wnow
+    mov dx, 0
+    jc .r
+    mov dx, [ffe_k + FFK_REFP]
+    test byte [ffe_set], FFS_RATE2
+    jnz .one                    ; (at every refresh the frame's second image has time of its own)
+    shl dx, 1
+.one:
+    sub dx, ax
+    jae .left
+    xor dx, dx
+.left:
+    cmp word [ffe_k + FFK_KIND], FFK_HERC
+    jne .r
+    mov ax, dx
+    shr ax, 1
+    shr ax, 1
+    sub dx, ax
+.r:
+    ret
+
+; ffox_shown - what was put away for a flipper, or lies on one that moved, is asked for again
+ffox_shown:
+    mov ax, FFV_LOOSE << 8 | 0FEh
+    FFE_VCALL FFV_POSE
+    mov di, ffox_lp
+.s:
+    shr al, 1
+    jnc .n
+    mov word [di], 0FEh         ; (it is not what it will be asked to be)
+.n:
+    inc di
+    inc di
+    or al, al
+    jnz .s
+    push ds
+    pop es
     ret
 
 ; ffox_strike - an event that strikes the ball (ffocp.inc ffo_strikes)
@@ -517,8 +627,10 @@ ffox_pics:
     db FFXK_BOTTLE, FFXK_BOTTLE + 1
     db FFXK_SPRAY, FFXK_SPRAY + 1, FFXK_SPRAY + 1, FFXK_JET, FFXK_JET + 1, FFXK_CREST, FFXK_CREST + 1, FFXK_FLAT, FFXK_DROP, FFXK_CONE
 ffox_wait:  db 0
+ffox_odd:   db 0
 ffox_quiet: db 0
 ffox_struck: db 0
+ffox_keys:  db 0                ; the Shifts, as they were an image ago
 ffox_turn:  db 0
 ffox_slot:  db 0
     align 2, db 0

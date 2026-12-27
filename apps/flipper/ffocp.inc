@@ -150,6 +150,10 @@ ffo_props:
     mov ax, [ffq + FFQ_STEPS]
 .dt:
     add [ffo_steps], ax
+    cmp word [ffe_k + FFK_KIND], FFK_VGA
+    je .vga
+    jmp ffox_props              ; (a CGA's and a Hercules's way: ffocx.inc)
+.vga:
     cmp byte [ffe_field], 0     ; (the frame's second image, at every refresh)
     jne .same
     cmp byte [ffe_long], 0      ; (a long image: the cast waits one)
@@ -169,15 +173,11 @@ ffo_props:
     mov byte [ffo_age], 0
     call ffo_clock
     call ffo_look
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
-    jne .card
     mov [ffo_pl + FFPL_LOOK], al
     call ffo_runs
     call ffo_lamps
     xor ah, ah
 .tell:
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
-    jne .small
     cmp byte [ffe_long], 0      ; (a long image steps no run)
     je .b
     or ah, FFPL_BUSY
@@ -192,19 +192,6 @@ ffo_props:
 .r:
 ..@ffo_t_props1:
     ret
-.small:                         ; a CGA's and a Hercules's cast (ffocx.inc)
-    call ffox_image
-    jmp short .r
-.card:                          ; A CGA's two registers, by the mood (surf/cards/CARDS.md:
-    call ffo_lamps
-    call ffo_mood               ; day, a wave, a SUNDAY SET, HANG EIGHT's two beats, dark);
-    cmp al, [ffo_mooded]        ; a Hercules's module does nothing with it
-    je .small
-    mov [ffo_mooded], al
-    mov ah, FFV_CSET
-    FFE_VCALL FFV_POSE
-    jmp short .small
-
 ; ffo_clock - [ffo_steps] have gone since the last look: the timers and the blinks; and
 ; [ffo_dt] = them. Clobbers AX, BX, CX, DX
 ffo_clock:
