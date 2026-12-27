@@ -1198,31 +1198,32 @@ FFO_CAP     equ 640             ; the room the engine has for a table's
 FFXB_PELICAN equ 8
 FFXB_CLAM   equ 9
 FFXB_SURF_L equ 10
-FFXB_AFTER  equ 11              ; (so many behind the regions)
-FFXB_EYE_L  equ 11
-FFXB_EYE_R  equ 12
-FFXB_MOUTH  equ 13
-FFXB_PELFIN equ 14
-FFXB_BOY    equ 15
-FFXB_LEGS   equ 16
-FFXB_MORAY  equ 17
-FFXB_BOATFIN equ 18
-FFXB_FINLAMP0 equ 19            ; six
-FFXB_BREATH0 equ 25             ; eight
-FFXB_GULL0  equ 33              ; three
-FFXB_PUSH   equ 36
-FFXB_PEEK   equ 37
-FFXB_SPLAT  equ 38
-FFXB_SWELL  equ 39
-FFXB_SURF_M equ 40
-FFXB_SURF_R equ 41
-FFXB_SUN    equ 42
-FFXB_BULBS_TOP equ 43
-FFXB_BULBS_FOOT equ 44
-FFXB_CRAB   equ 45
+FFXB_GULL0  equ 11              ; three: the first of them is the last behind the regions
+FFXB_AFTER  equ 12              ; (so many behind the regions)
+FFXB_EYE_L  equ 14
+FFXB_EYE_R  equ 15
+FFXB_MOUTH  equ 16
+FFXB_PELFIN equ 17
+FFXB_BOY    equ 18
+FFXB_LEGS   equ 19
+FFXB_MORAY  equ 20
+FFXB_BOATFIN equ 21
+FFXB_BREATH0 equ 22             ; eight
+FFXB_PUSH   equ 30
+FFXB_PEEK   equ 31
+FFXB_SPLAT  equ 32
+FFXB_SWELL  equ 33
+FFXB_SURF_M equ 34
+FFXB_SURF_R equ 35
+FFXB_SUN    equ 36
+FFXB_BULBS_TOP equ 37
+FFXB_BULBS_FOOT equ 38
+FFXB_CRAB   equ 39
+FFXB_CAR    equ 40
+FFXB_FINLAMP0 equ 41            ; six: the last of them is the first behind the picture
 FFXB_IMG    equ 46              ; (from here behind the picture)
-FFXB_EYE    equ 46
-FFXB_N      equ 47              ; ...and the loose things', two a slot
+FFXB_EYE    equ 47
+FFXB_N      equ 48              ; ...and the loose things', two a slot
 FFXL_N      equ 7               ; the slots, ffocc.inc's FFOG_*: a gull each, or the thief; the
                                 ; diver; the shoal; the bottle; what comes for a moment
 ; ...their pictures, by the same file's order
@@ -1236,7 +1237,8 @@ FFXK_SPRAY  equ 25
 FFXK_JET    equ 27
 FFXK_CONE   equ 29
 FFXK_DROP   equ 30
-FFXK_N      equ 31
+FFXK_FLAT   equ 31
+FFXK_N      equ 32
 
 ; --- FFC_CAST --------------------------------------------------------------------
 ; Made by tools/ffcast.py, read by ffcast.inc: a block. One is the chunk; there may be another,

@@ -39,6 +39,22 @@ ffox_init:
 ffox_image:
     push ds
     pop es
+    ; HIS FACE COMES BACK IN WHATEVER IMAGE IT IS: the rule gives it back as the view goes up to
+    ; him, before he is in it (ffocc.inc ffoc_under), which is a view that runs - and to wait
+    ; for a calm image was a head with no eyes for a while. Out of the view it costs a flag.
+    ; The head that hung under the board goes with it
+    cmp byte [ffox_ps + FFOX_FACE], FFOX_FACE_NONE
+    jne .has
+    call ffox_face
+    jnc .has
+    mov bl, [ffo_ps + FFOX_PEEK]
+    xor bh, bh
+    mov al, [ffox_peeks + bx]
+    mov di, FFXB_PEEK
+    call ffox_set
+.has:
+    cmp byte [ffs_state], FFST_CARRY ; A BALL THAT IS CARRIED cannot be struck, and what goes
+    je .carry                   ; with it goes in every image
     mov al, [ffe_posed]
     or al, [ffox_struck]        ; (ffox_strike: this image's steps had one)
     jz .q
@@ -69,6 +85,16 @@ ffox_image:
 .hold:
     mov byte [ffe_wcn], 0       ; (nor is one that waits committed)
     ret
+.carry:
+    mov byte [ffox_slot], FFOG_PUFF - 1
+    call ffox_loose.next
+    cmp word [ffox_lp + 2 * FFOG_PUFF], FFXK_FLAT
+    jne .car1
+    mov byte [ffe_hide], 1      ; (the ball gone flat is there in its place)
+.car1:
+    cmp byte [ffe_long], 0
+    jne .hold
+    jmp short .queue
 .calm:
     mov byte [ffox_wait], 0
 ..@ffox_t_cast0:
@@ -369,6 +395,13 @@ ffox_loose:
     mov cx, 3
 .s:
     push cx
+    call .next
+    pop cx
+    jc .r
+    loop .s
+.r:
+    ret
+.next:                          ; the next slot's. CF = 1: it was told
     mov al, [ffox_slot]
     inc al
     cmp al, FFOG_N
@@ -376,13 +409,6 @@ ffox_loose:
     xor al, al
 .n:
     mov [ffox_slot], al
-    call .one
-    pop cx
-    jc .r
-    loop .s
-.r:
-    ret
-.one:                           ; CF = 1: it was told
     call ffo_goes
     mov bl, [ffox_slot]
     xor bh, bh
@@ -474,6 +500,8 @@ ffox_map:
     dw ffox_same
     db FFXB_BOATFIN, FFOX_BOAT
     dw ffox_same
+    db FFXB_CAR, FFOX_CAR
+    dw ffox_same
     db FFXB_SPLAT, FFOX_SPLAT
     dw ffox_splats
     db FFXB_PEEK, FFOX_PEEK
@@ -487,7 +515,7 @@ ffox_pics:
     db FFXK_DIVER + 2, FFXK_DIVER + 3, FFXK_DIVER + 6, FFXK_DIVER + 7, FFXK_DIVER + 8, FFXK_DIVER + 9
     db FFXK_SHOAL, FFXK_SHOAL + 1, FFXK_SHOAL + 2, FFXK_SHOAL + 3
     db FFXK_BOTTLE, FFXK_BOTTLE + 1
-    db FFXK_SPRAY, FFXK_SPRAY + 1, FFXK_SPRAY + 1, FFXK_JET, FFXK_JET + 1, FFXK_CREST, FFXK_CREST + 1, 0FFh, FFXK_DROP, FFXK_CONE
+    db FFXK_SPRAY, FFXK_SPRAY + 1, FFXK_SPRAY + 1, FFXK_JET, FFXK_JET + 1, FFXK_CREST, FFXK_CREST + 1, FFXK_FLAT, FFXK_DROP, FFXK_CONE
 ffox_wait:  db 0
 ffox_quiet: db 0
 ffox_struck: db 0
