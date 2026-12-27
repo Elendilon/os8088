@@ -390,6 +390,8 @@ FFT_SUM     equ 30              ; word: makes the header's and the directory's
 FFT_NEED    equ 32              ; a byte a card (FFK_*): what a launch claims, in
                                 ; 2KB, the engine apart; and a byte, the KB of a
                                 ; launch's first read: the head and FFC_CODE
+FFT_NOTILT  equ 080h            ; ...and over that byte's KB: THE TABLE HAS NO TILT and is
+                                ; not nudged: the options grey theirs (120.14)
 FFT_DIR     equ 36              ; the directory: FFD_SIZE bytes an entry
 
 FFD_ID      equ 0               ; byte FFC_*

@@ -6,6 +6,7 @@
 %define FF_TABINC "ffesca.inc"
 %include "fftbegin.inc"
 %include "ffescb.inc"           ; its show by number
+%include "ffshow.inc"           ; (macros)
 FFT_NFL     equ 4
 FFE_NFL     equ FFT_NFL
 FFT_REGO    equ 0               ; (no second map: the regions grid is alone)

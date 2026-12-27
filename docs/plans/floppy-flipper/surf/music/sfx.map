@@ -1,0 +1,93 @@
+; EIGHT WAYS: which sound an event makes. ../../esc/music/sfx.map's format, with two things more.
+;
+; EVENT, NO   ../model/osim.py's EV; oshow.py's and osfx.py's selfchecks hold this to it. No number: the engine's own to ask for
+; EFFECT      NAME, or a FAMILY NAME<k>+: one an ARGUMENT, the k the argument its first is for. Packed: the first one's number
+;             less k, and bit 7 of the priority
+; PRIO        0 the effect's own (bank.bmb: `prio`, 1 to 7). An image has one effect, the highest's, the later of two equal
+; MUSIC       sting=NAME  fs_sting        cut=NAME  then fs_cut, from the next half bar      back  fs_back: the table's own song
+;             after=NAME  fs_after: this effect when the channel is next idle (640K's PART has it; one waits, the last asked for)
+;             dress 0 the band, 1 under the water. It is not an event's: ../oshow.py, `dress`
+;
+; EVENT          NO  EFFECT      PRIO  MUSIC
+LAUNCH           19  blow         0    -
+SERVE            25  serve        0    -
+FLIP             21  -            0    -             ; the ball struck: the KEY sounds
+SAVED            33  saved        0    -
+GAMEOVER         32  -            0    sting=s_over  ; then the table's own song, in its sea dress: attract's
+PUSH             41  push         0    -
+DUNK             42  dunk         0    -
+SMACK            43  smack        0    -
+SPLASH           44  splash       0    -
+DIVE             45  dive         0    -
+SURFACE          46  surface      0    -
+SWELL            47  swell0+      0    -             ; 0, 1 small, 2 big: the buoy counts them
+BREAKS           48  breaks0+     0    -             ; 1 the big one
+WAVE             49  toss         0    -
+RIDE             50  ride         0    -
+TURN             51  turn         0    -
+GULL             52  gull0+       0    -
+GONDOLA          53  gondola      0    -
+PELICAN          54  pelican      0    -
+BOY              55  boy          0    -
+DIVER            56  diver        0    -
+BOOM             57  boom         0    -
+EYE              58  -            0    -             ; STIR or SPOUT says it
+BOAT             59  boat         0    -
+MORAY            60  moray        0    -
+SHUT             61  shut         0    -
+THROW            62  -            0    after=throw
+LIT              63  -            0    after=lit
+AGAIN            64  -            0    after=again
+SUN              65  -            0    sting=s_sun,cut=sundayset
+SUNEND           66  -            0    sting=s_calm,back  ; not when HANG EIGHT ends it: HANG follows in the same step
+KNOCK            67  knock        0    -
+ABOARD           68  aboard       0    -
+JACKPOT          69  jackpot      0    sting=s_fin
+MORE             70  -            0    after=more
+FIN              71  -            0    sting=s_fin   ; the eighth: HANG's, which follows in the same step
+HANG             72  -            0    sting=s_hang,cut=thirdwave
+HANGEND          73  -            0    sting=s_calm,back
+TOSS             74  toss         0    -
+GOLD             75  out          0    -             ; (its coins are the clip's)
+PEARL            76  out          0    -
+STIR             77  stir         0    -
+SPOUT            78  -            0    sting=s_fin   ; (the blow is the clip's)
+STEAL            79  steal        0    -
+AWAY             80  away         0    -
+CAUGHT           81  caught       0    -
+EXTRA            82  extra        0    -
+SHOAL            83  shoal        0    -
+FED              84  fed0+        0    -
+SCOOP            85  scoop0+      0    -
+BOTTLE           86  bottle       0    -
+LETTER           87  letter       0    -             ; what it brings has its own sound, and most are higher
+DROP             88  drop         0    -
+SPLAT            89  splat        0    -
+CLEAN            90  clean        0    -
+FLAT             91  flat         0    -
+LOST             92  -            0    sting=s_lost  ; not with BALL or GAMEOVER in the same step
+BALL             93  extra        0    -             ; the extra one is played: nothing is lost
+; --- the engine's own, no event of the model's -------------------------------------------------------
+KEY_LEFT          -  finl         0    -             ; one of that key's fins moves
+KEY_RIGHT         -  finr         0    -
+KEY_UP            -  finup        0    -
+BREATH            -  breath0+     0    -             ; ST_WAIT, `charge`: a step of the six begins
+AIR               -  air1+        0    -             ; that many whole seconds of breath are left, 3 to 1, as each begins
+EDGE              -  edge         0    -             ; `nip` is past a quarter of NIP
+LAST              -  last         0    -             ; a mode's clock, each of its last five seconds
+; --- a clip's own, at a frame of it (from 0) ------------------------------------------------------------
+gondola@6         -  bump         0    -             ; it lands on his cap
+gondola@18        -  boat         0    -             ; the lever
+gondola@21        -  whistle      0    -             ; the floor
+gondola@27        -  snap         0    -             ; he has hold of the doors
+spout@8           -  spout        0    -
+gold@2            -  shut         0    -
+gold@6            -  gold         0    -
+pearl@5           -  think        0    -
+pearl@6           -  think        0    -
+pearl@7           -  think        0    -
+pearl@11          -  pearl        0    -
+scoop@6           -  boat         0    -             ; the bill shuts
+hook@6            -  snap         0    -             ; the claws, where it was
+hook@11           -  snap         0    -
+flat@27           -  bubble       0    -
