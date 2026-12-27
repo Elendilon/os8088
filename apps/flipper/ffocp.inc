@@ -26,6 +26,8 @@ FFON_SKIN   equ 14              ; the frames of each round...
 FFON_CURRENT equ 12
 FFON_SEA    equ 10
 FFON_UNDER  equ 11
+FFON_FEEL   equ 7               ; ...of a mood, a tenth each, and of a splash
+FFON_SPLASH equ 3
 FFON_WAVE   equ 36              ; ...and of a wave. A group's frames are its round in each of
 FFON_LOOKS  equ 3               ; FFON_LOOKS looks, then the small wave's, then the big one's
 FFOK_NOON   equ 0               ; the looks
@@ -86,7 +88,32 @@ ffo_ride:
     mov ax, [ffe_bcy]
     mov [ffe_bmy], ax
 %endif
+    ; ...and THE WAVES MOVE THE VIEW, on a VGA, whose picture is all there (a ring card would
+    ; draw the rows): by as much more or less than an image ago; the camera's rule goes on from
+    ; there. Not while a display is what is looked at
+    cmp word [ffe_k + FFK_KIND], FFK_VGA
+    jne .r
+    call ffo_lift
+    mov dx, ax
+    xchg dx, [ffo_lifted]
+    sub ax, dx
+    jz .r
+    cmp word [ffe_clipq], 0FFFFh
+    jne .r
+    cmp byte [ffs_state], FFST_PLAY
+    je .up
+    cmp byte [ffs_state], FFST_CARRY
+    jne .r
+.up:
+    add ax, [ffe_cam]
+    js .r
+    mov bx, [ffe_l + FFL_DESC]
+    cmp ax, [bx + FFP_MAXLINE]
+    ja .r
+    mov [ffe_cam], ax
+.r:
     ret
+ffo_lifted: dw 0                ; the lines it was
 
 ; ffo_event - FFTH_EVENT: event AH in the step it happens. What strikes the ball has it
 ; flare; and what sleeps opens its eye
@@ -410,6 +437,37 @@ ffo_runs:
     call .wave
     xor si, 2
     call .wave
+    ; the light of a splash, under a wave's
+    mov ax, [ffo_tm + 2 * FFOT_T_SPLASH]
+    dec ax
+    js .dry
+    cmp word [ffoc_at + 2], FFOC_SEA
+    jne .dry
+    div byte [ffq + FFQ_TENTH]
+    mov dl, 2 * FFON_WAVE + FFON_SPLASH - 1
+    sub dl, al
+    call .water
+.dry:
+    ; HIS MOOD
+    mov ax, [ffo_tm + 2 * FFOT_FEEL]
+    or ax, ax
+    jz .calm
+    div byte [ffq + FFQ_TENTH]  ; (330 steps at the most)
+    xor ah, ah
+    mov cl, FFON_FEEL
+    div cl
+    mov dh, ah                  ; DH = how far into its round, backwards
+    mov al, [ffo_feel]
+    mul cl
+    xchg ax, dx
+    dec dx
+    sub dl, ah
+    mov bx, FFOS_SKIN
+    mov dh, FFON_SKIN
+    mov al, 8
+    call .show
+    mov [ffo_fr + FFOS_SKIN2], al
+.calm:
     ; WHAT SLEEPS: shut, an eye open, half up, awake
     mov al, 3
     cmp word [ffo_spoutt], 0
@@ -450,6 +508,7 @@ ffo_runs:
     call .show
     cmp cx, [ffq + FFQ_COME]
     jb .wr
+.water:
     mov bx, FFOS_CURRENT
     mov dh, FFON_CURRENT
     mov al, 2

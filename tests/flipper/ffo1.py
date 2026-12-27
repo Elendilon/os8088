@@ -68,9 +68,9 @@ class Picture(ffs1.Picture):
                 if r["zone"] in (None, z):
                     ends[z][r["start"]:r["start"] + r["n"]] = c
         for k, n in enumerate(ffsurf.STATERUNS):
-            own, waves = ffsurf.frames(n, look), a["waves"]
-            past = frames[k] - (len(ffsurf.LOOKS[:3]) - show[0]) * len(own)       # (into the waves' pictures, which stand behind the last look's round)
-            put(n, six(own[frames[k]] if frames[k] < len(own) else (waves["small"][n] + waves["big"][n])[past]))
+            own = ffsurf.frames(n, look)
+            past = frames[k] - (len(ffsurf.LOOKS[:3]) - show[0]) * len(own)       # (into what stands behind the last look's round: waves, the splash, his moods)
+            put(n, six(own[frames[k]] if frames[k] < len(own) else ffsurf.behind(n)[past]))
         for k, n in enumerate(ffsurf.LAMPRUNS):
             on, off = six(rec[n]["on"]), six(rec[n]["off"])
             put(n, np.array([on[i] if lamps[k] >> i & 1 else off[i] for i in range(rec[n]["n"])], np.uint8))
