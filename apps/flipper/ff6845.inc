@@ -176,13 +176,28 @@ ffv_v_init:
     cmp word [ffv_fj + FFJ_NPOSE], FV_MAXPOSE
     ja .bad
     push ax
+    mov byte [ffv_kept], 0
+    mov word [ffv_flimg], 0FFFFh
     mov ax, [ffv_pseg]          ; AX = where the flippers' poses are: the store,
+    mov [ffv_lseg], ax
                                 ; or behind the regions (FLIPPER-SPEC 81)
     mov word [ffv_nfl], FFJ_NFLIP ; (the sprites the plate has not got: this
     mov bx, [ffv_fj + FFJ_FLS]  ; table's flippers, FLIPPER-SPEC 80)
     or bx, bx
     jz .fls
     mov cx, [ffv_fj + bx + FFBK_SEG]
+    mov [ffv_kept], ch          ; (FFBK_HOW)
+    test ch, FFBS_IMG
+    jz .fl1
+    mov dx, [ffv_img0]
+    mov [ffv_lseg], dx
+    mov ax, FFJF_SIZE           ; (...and from the last sprites before the loose ones on)
+    mul byte [ffv_fj + bx + FFBK_IMGN]
+    add ax, ffv_fj + FFJ_FLIP
+    mov [ffv_flimg], ax
+    mov ax, [ffv_pseg]
+.fl1:
+    xor ch, ch
     jcxz .fl0
     mov ax, [ffv_fseg]
     dec cx                      ; (CX = props that are there with them)
@@ -1934,8 +1949,9 @@ ffv_tabs:
     ret
 
 ; ffv_storep - record SI, pose AL, box line DL: AX = that line of the pose in
-; the store (STORE + AT + (pose x H + line) x W), [ffv_sseg] = its segment.
-; Clobbers DX
+; the store (STORE + AT + (pose x H + line) x W), [ffv_sseg] = its segment,
+; [ffv_srun] = how many of its lines are there one after another. (A POSE KEPT BY ITS OWN
+; ROWS, FFBS_OWN: the others are the plate's, which is kept whole, first.) Clobbers DX
 ffv_storep:
     push dx
     mov dx, [ffv_pseg]
@@ -1943,15 +1959,56 @@ ffv_storep:
     jae .s
     mov dx, [ffv_fseg]
 .s:
+    cmp si, [ffv_flimg]
+    jb .s1
+    mov dx, [ffv_lseg]
+.s1:
     mov [ffv_sseg], dx
     pop dx
-    mul byte [si + FFJF_H]
+    mov dh, [si + FFJF_H]
+    test byte [ffv_kept], FFBS_OWN
+    jnz .own
+    mov [ffv_srun], dh
+    sub [ffv_srun], dl
+    mul dh
     xor dh, dh
     add ax, dx
+.at:
     mul word [si + FFJF_W]
     add ax, [si + FFJF_AT]
     add ax, [ffv_fj + FFJ_STORE]
     ret
+.own:
+    xor ah, ah
+    push bx
+    push cx
+    shl ax, 1
+    mov bx, [si + FFJF_ROWS]
+    add bx, ffv_fj
+    push bx
+    add bx, ax
+    mov cx, [bx]                ; CL, CH = the lines it has of its own
+    pop bx
+    cmp dl, cl
+    jb .above
+    cmp dl, ch
+    jae .p1
+    mov dh, ch
+    sub bx, ax
+    mov ax, [bx - 2]
+    jmp short .p2
+.above:
+    mov dh, cl
+.p1:
+    xor ax, ax
+.p2:
+    pop cx
+    pop bx                      ; AX = the first line's place, less DL; DH = past the piece
+    sub dh, dl
+    mov [ffv_srun], dh
+    xor dh, dh
+    add ax, dx
+    jmp short .at
 
 ; -----------------------------------------------------------------------------
 ; ffv_glass - sprite BX: the pose asked for onto the GLASS, straight from the
@@ -2004,18 +2061,34 @@ ffv_glass:
     mov [ffv_rx], ax
     mov ax, [si + FFJF_W]
     mov [ffv_rw], ax
-    push dx                     ; (lines)
-    push bx                     ; (first line)
-    mov al, ch                  ; the pose's line in the store
+    mov [ffv_pr], ch
+    mov [ffv_ps], dx            ; (lines to come: A PIECE AT A TIME, ffv_storep)
+.piece:
+    mov al, [ffv_pr]            ; the pose's line in the store
     mov dx, bx
     sub dx, [si + FFJF_Y]
     call ffv_storep
+    mov cl, [ffv_srun]
+    xor ch, ch
+    sub [ffv_ps], cx
+    jae .all
+    add cx, [ffv_ps]
+    mov word [ffv_ps], 0
+.all:
+    push si
+    push bx
+    push cx
     mov si, ax
-    pop ax
-    pop cx
+    mov ax, bx                  ; (first line)
     xor dx, dx                  ; (the store's lines are W apart)
     mov bx, [ffv_sseg]
     call ffv_wlines
+    pop cx
+    pop bx
+    pop si
+    add bx, cx
+    cmp word [ffv_ps], 0
+    jne .piece
 .r:
     mov bx, [ffv_gi]
     cmp byte [ffv_smt + bx], 0  ; (its box meets no other's)
@@ -2349,7 +2422,15 @@ ffv_bands:
     mov dx, ax
     push ax
     mov al, ch
+    push dx
     call ffv_storep             ; (AX = that band's first line in the store)
+    pop dx
+    mov [ffv_pr], ch            ; (the pose, and the line where its piece ends)
+    add dl, [ffv_srun]
+    mov dh, 0
+    add dx, [si + FFJF_Y]
+    mov [ffv_ps], dx
+    mov [ffv_brec], si
     pop dx
     pop di
     push ax
@@ -2527,9 +2608,27 @@ ffv_bands:
     add bx, [ffv_bstep]
     add ax, FV_XBAND
     cmp ax, [ffv_bz]
-    jb .b
+    jae .end
+    cmp ax, [ffv_ps]
+    jae .piece
+    jmp .b
+.end:
     clc
     ret
+.piece:                         ; (a pose by its own rows: the next piece of it)
+    push ax
+    mov si, [ffv_brec]
+    mov dx, ax
+    sub dx, [si + FFJF_Y]
+    mov al, [ffv_pr]
+    call ffv_storep
+    mov dl, [ffv_srun]
+    xor dh, dh
+    xchg ax, si
+    pop ax
+    add dx, ax
+    mov [ffv_ps], dx
+    jmp .b
 .pic:
     mov di, ax
     mov bx, [ffv_bw]
@@ -2794,17 +2893,13 @@ ffv_fresh:
     push cx
     call ffv_rowsu              ; AL, AH = the box's lines to move
     pop cx
-    mov [ffv_pr], ax
-    mov dl, al
-    mov al, ch
-    call ffv_storep
-    mov [ffv_ps], ax
-    mov ax, [si + FFJF_Y]
+    mov [ffv_pr], ax            ; (AL the next, AH past the last)
+    mov [ffv_ps], cx            ; (its high byte: the pose)
+    push si
+    mov cx, ax
     xor ch, ch
-    mov cl, [ffv_pr]
+    mov ax, [si + FFJF_Y]
     add ax, cx                  ; AX = the first line
-    mov cl, [ffv_pr + 1]
-    sub cl, [ffv_pr]            ; CX = lines
     mov dx, [si + FFJF_W]
     mov di, [si + FFJF_X]
     push dx
@@ -2813,7 +2908,23 @@ ffv_fresh:
     pop di                      ; lies in one claim: tools/fftable.py)
     pop dx
     add di, si                  ; ES:DI = the box's bytes of it
-    mov si, [ffv_ps]
+    pop si
+.piece:                         ; A PIECE AT A TIME (ffv_storep)
+    mov dl, [ffv_pr]
+    mov al, [ffv_ps + 1]
+    call ffv_storep
+    mov cl, [ffv_pr + 1]
+    sub cl, [ffv_pr]            ; CX = lines
+    jbe .done
+    cmp cl, [ffv_srun]
+    jbe .all
+    mov cl, [ffv_srun]
+.all:
+    add [ffv_pr], cl
+    xor ch, ch
+    push si
+    mov dx, [si + FFJF_W]
+    xchg ax, si
     mov bx, FV_IMGB
     sub bx, dx                  ; BX = from a line's end to the next's start
     push ds
@@ -2830,6 +2941,8 @@ ffv_fresh:
     dec ax
     jnz .l
     pop ds
+    pop si
+    jmp short .piece
 .done:
 ..@ffv_t_pose1:
     pop bx
@@ -3964,12 +4077,16 @@ ffv_sover:
 .x1:
     sub di, bx                  ; DI = the bytes they share, BX = the first
     jbe .n
-    mov dx, ax
+    mov [ffv_spz], cl
+.piece:                         ; A PIECE OF THE POSE AT A TIME (ffv_storep): BX, DI kept
+    mov dx, [ffv_pr]
     sub dx, [si + FFJF_Y]       ; (DL = the line in its box)
-    mov al, cl
-    push bx
+    mov al, [ffv_spz]
     call ffv_storep             ; AX = that line of the pose, in the store
-    pop bx
+    push si
+    push di
+    push bx
+    push bp
     add ax, bx
     sub ax, [si + FFJF_X]
     mov dx, [si + FFJF_W]
@@ -3987,10 +4104,16 @@ ffv_sover:
     add ax, [ds:bp + BX_BUF]
     mov bx, FV_BW
     sub bx, di                  ; BX = ...and here
-    push bp
     mov bp, di                  ; BP = bytes
     mov di, ax
-    mov ax, [ffv_ps]            ; AX = lines
+    mov al, [ffv_srun]          ; AX = lines
+    xor ah, ah
+    cmp ax, [ffv_ps]
+    jbe .in
+    mov ax, [ffv_ps]
+.in:
+    add [ffv_pr], ax
+    sub [ffv_ps], ax
     push ds
     pop es
     push ds
@@ -4008,6 +4131,11 @@ ffv_sover:
     jnz .l
     pop ds
     pop bp
+    pop bx
+    pop di
+    pop si
+    cmp word [ffv_ps], 0
+    jne .piece
 .n:
     pop si
     jmp .s
@@ -4417,6 +4545,12 @@ ffv_flend:  dw 0                ; their records; ffv_storep's answer's segment
 ffv_sseg:   dw 0
     FFLO_VARS
 ffv_pseg:   dw 0                ; the pose store's segment (FFL_POSE)
+ffv_lseg:   dw 0                ; ...the loose pictures'
+ffv_flimg:  dw 0                ; the first record whose poses are there with them
+ffv_brec:   dw 0                ; ffv_bands: the record
+ffv_kept:   db 0                ; how poses are kept (FFBS_*)
+ffv_spz:    db 0                ; ffv_sover: the pose
+ffv_srun:   db 0                ; ffv_storep: a piece's lines
 ffv_moodq:  db 0, 0             ; the CGA's mood owed to the sync: its pose + 1
 ffv_look:   db 0                ; ...of the look last told
 ffv_cset:   dw 0                ; the CGA's 3D8h and 3D9h owed to the sync (0: not)

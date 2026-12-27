@@ -2138,6 +2138,15 @@ def pose_boxes6():
     return []
 
 
+def behind_picture(card):
+    """What a small card's table keeps behind its picture (the Hercules's first half of it), in the same claim: (bytes, their boxes), or None
+    (FLIPPER-SPEC 123.2). BEHIND says from where, once build() has parted the picture."""
+    return None
+
+
+BEHIND = {}
+
+
 def cast_chunk():
     """tools/ffcast.py's first block, for a table with a cast; its second is the table's own to put (second_ball, ball_chunk)."""
     return None
@@ -2415,18 +2424,21 @@ def build():
     # claim of its own (a Hercules launch holds all eight). FFP_COV says where
     covers = {c: cover_block(c) for c in CARDS}
     herc_rows = pictures["herc"][0]
+    more4, more6 = (behind_picture(c) or (b"", []) for c in ("cga", "herc"))
+    assert not (more4[0] and covers["cga"][0]) and not (more6[0] and covers["herc"][0]), "a cover, and what is kept in its place"
     boxes = [(f["y"], f["y"] + f["h"]) for f in sprites("herc") if "lamp" not in f]
     boxes += [(herc_line(y), herc_line(y) + 72) for _, y in DISPLAYS]
     boxes += keep_whole()
     clips = clip_blob()
     ok = [y for y in range(4, HROWS, 4)
           if not any(a < y < b for a, b in boxes)
-          and y * 80 + len(covers["herc"][0]) <= 0xFB00
+          and y * 80 + len(covers["herc"][0]) + len(more6[0]) <= 0xFB00
           and (HROWS - y) * 80 + len(clips or b"") + 2 * 1024 + 15 <= 0xFFF0
           and (HROWS - y) * 80 >= len(ball_chunk("herc"))]
     if not ok:
         raise SystemExit("fftable: no line parts the Hercules's picture into two claims, the clips behind the second")
     split = min(ok, key=lambda y: abs(y - HROWS // 2))
+    BEHIND.update(cga=LINES * 80, herc=split * 80)
     vball = with_changes(ball_chunk("vga"))
     vball += bytes(len(vball) & 1)
     covat = {"vga": len(vball), "cga": LINES * 80, "herc": split * 80}
@@ -2494,7 +2506,7 @@ def build():
     # (the CGA's poses are 17KB with every prop: a claim of their own, as a
     # second band that holds no line - a CGA launch had one claim to spare)
     inline.append((A["FFC_FLIP"], K["cga"], 0, 0, 0, flip_chunk("cga", 0)))
-    big.append((A["FFC_ART"], K["cga"], 0, 0, LINES, turned(pic + covers["cga"][0], [(80, LINES, 1)], False)))
+    big.append((A["FFC_ART"], K["cga"], 0, 0, LINES, turned(pic + covers["cga"][0] + more4[0], [(80, LINES, 1)] + more4[1], bool(more4[0]))))
     big.append((A["FFC_ART"], K["cga"], 1, LINES, 0, turned(flip_store("cga"), pose_boxes("cga"))))
     rows = pictures["herc"][0]
     big.append((A["FFC_BALL"], K["herc"], 0, 0, 0, turned(ball_chunk("herc"), ball_boxes("herc", ball_chunk("herc")))))
@@ -2519,7 +2531,7 @@ def build():
     # bigger than it - the line nearest the middle that will do.
     # (...and the first band's chunk with the cover behind it: chosen above,
     # where FFP_COV is written)
-    big.append((A["FFC_ART"], K["herc"], 0, 0, split, turned(pack_rows(rows[:split], 1) + covers["herc"][0], [(80, split, 1)], False)))
+    big.append((A["FFC_ART"], K["herc"], 0, 0, split, turned(pack_rows(rows[:split], 1) + covers["herc"][0] + more6[0], [(80, split, 1)] + more6[1], bool(more6[0]))))
     big.append((A["FFC_ART"], K["herc"], 1, split, HROWS - split, turned(pack_rows(rows[split:], 1), [(80, HROWS - split, 1)], False)))
 
     # HELP: read when H is pressed, by no launch (FLIPPER-SPEC 66)

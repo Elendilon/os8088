@@ -201,7 +201,7 @@ class Picture:
         # the flippers (FLIPPER-SPEC 13): each pose's box, as pixels
         perb = {"vga": 4, "cga": 4, "herc": 8}[card]
         # ...and the props after them (16); a VGA lamp is colour, not pixels
-        self.flips = [None if "lamp" in f else
+        self.flips = [None if "lamp" in f or "loose" in f else
                       (f["x"] * perb, f["y"],
                        [np.array([list(r) for r in box], dtype=np.uint8) for box in f["data"]])
                       for f in T.sprites(card)]

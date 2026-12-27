@@ -814,7 +814,30 @@ ff_load:
     jae .fits
     call ff_kshed
     jnc .fit
+    xor bx, bx                  ; (nothing kept, and short: the claims will say so)
+    xor ax, ax
 .fits:
+    ; WHERE IT IS TIGHT, IN ONE PIECE (FLIPPER-SPEC 123.3): the heap packs what may move, and
+    ; sheds its caches, only for a claim it has no room for as it stands, and by then the
+    ; first claims are in the way: EIGHT WAYS' five of 62KB on a Hercules, of 321 free, left
+    ; holes of 16 and 61. So all there is, is asked for at once: had or not, it is packed
+    sub bx, ax
+    cmp bx, 64                  ; (KB: a claim's worth over)
+    jae .claim
+    call ff_dropshell
+    mov ax, ff_slide
+    call ff_loosen
+    mov bl, MEMP_AVAIL
+    call OSAPI_MEM_P            ; BX = all of it, paragraphs
+    xchg ax, bx
+    mov bl, MEMP_CLAIM
+    call OSAPI_MEM_P
+    jc .packed
+    call OSAPI_MEM_FREE
+.packed:
+    xor ax, ax
+    call ff_loosen
+.claim:
     call ff_claimall
     jc .fail
     mov dx, [ff_link + FFL_MAP0]

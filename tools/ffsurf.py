@@ -28,7 +28,10 @@ import fftable as F                                # noqa: E402
 import ffesc as E                                  # noqa: E402  (what a block of colours is made with)
 import fffins as N                                 # noqa: E402  (a table's own flippers on the VGA)
 import ffk640 as K                                 # noqa: E402  (a small card's box)
+import ffsurfc as CARD                             # noqa: E402  (its cast on a CGA and a Hercules)
 import ffsurfshow as SHOW                          # noqa: E402  (what it says and plays)
+
+SELF = sys.modules[__name__]
 
 SURF = F.PLAN / "surf"
 A = F.abi("ffoca.inc")
@@ -310,13 +313,12 @@ def art(card):
 
 
 def sprites(card):
-    """The eight flippers, and nothing else yet: in bands on the VGA (fffins.py), whole boxes on the others."""
+    """The eight flippers in bands on the VGA (fffins.py); on the others the cast's boxes and the loose things behind them (ffsurfc.py)."""
     key = "sprites", card
     if key in _P:
         return _P[key]
     if card != "vga":
-        plate, fins = card_fins(card)
-        _P[key] = [dict(K.boxed(card, p, plate), drv=("FLIP", i), cls="MUST", name=FINS[i][0]) for i, p in enumerate(fins)]
+        _P[key] = CARD.sprites(SELF, card)
         return _P[key]
     plate, poses = picture()
     f = _P[key] = [dict(N.fin(n, poses[n], plate, MOST), drv=("FLIP", i), cls="MUST") for i, (n, _) in enumerate(FINS)]
@@ -328,23 +330,9 @@ def sprites(card):
     return f
 
 
-def card_store(card):
-    """A small card's poses, those there are of each: (their bytes, {flipper: where its first is}, the boxes for the file). A flipper of
-    four has no fifth (nobody asks for it: FFQ_SWING4), so the spans the module makes for one read the next one's bytes; behind the last there are as many."""
-    out, at, boxes = bytearray(), [], []
-    for f in sprites(card):
-        at.append(len(out))
-        out += b"".join(F.pack_rows(p, 2 if card == "cga" else 1) for p in f["data"])
-        boxes.append((f["w"], f["h"], len(f["data"])))
-    f = sprites(card)[-1]
-    return bytes(out) + bytes(f["w"] * f["h"]), at, boxes + [(0, f["w"] * f["h"], 1)]
-
-
 def flip_store(card):
-    if card == "cga":
-        return card_store(card)[0]
-    if card == "herc":
-        return bytes(16)                           # (its poses are behind the regions grid, all eight: flip_store6)
+    if card != "vga":
+        return CARD.store(SELF, card)[0]["pose"]
     f = sprites("vga")
     b = b"".join(r for q in f[:-TURNS] for r in N.kept(q)) + N.flat([r for q in f[-TURNS // 2:] for r in N.kept(q)])
     b += bytes(-len(b) % 320)
@@ -352,15 +340,20 @@ def flip_store(card):
 
 
 def flip_store6():
-    return card_store("herc")[0]
+    return CARD.store(SELF, "herc")[0]["map"]
+
+
+def behind_picture(card):
+    part, _, _, _, boxes = CARD.store(SELF, card)
+    return part["img"], boxes["img"]
 
 
 def pose_boxes(card):
-    return card_store(card)[2] if card == "cga" else [(0, 16, 1)]
+    return CARD.store(SELF, card)[4]["pose"]
 
 
 def pose_boxes6():
-    return card_store("herc")[2]
+    return CARD.store(SELF, "herc")[4]["map"]
 
 
 def vga_side_rows():
@@ -391,25 +384,19 @@ def second_ball():
 
 def flip_chunk(card, store):
     """FFC_FLIP (FLIPPER-SPEC 13, 80, 119.4)."""
+    if card != "vga":
+        return CARD.flip_chunk(SELF, card, F.BEHIND[card])
     fl = sprites(card)
     b = bytearray(A["FFJ_FLIP"] + NFL * A["FFJF_SIZE"])
     for i, f in enumerate(fl):
-        at = 0 if card == "vga" else card_store(card)[1][i] + (80 * (LINES // 4) if card == "herc" else 0)
-        struct.pack_into("<HHHHHH", b, A["FFJ_FLIP"] + i * A["FFJF_SIZE"], f["x"], f["y"], f["w"], f["h"], at, len(b))
-        b += N.record(f, _P["at"][i]) if card == "vga" else bytes(v for q in (f["rows"] + [f["rows"][-1]] * NPOSE)[:NPOSE] for v in q)
+        struct.pack_into("<HHHHHH", b, A["FFJ_FLIP"] + i * A["FFJF_SIZE"], f["x"], f["y"], f["w"], f["h"], 0, len(b))
+        b += N.record(f, _P["at"][i])
     b += bytes(len(b) & 1)
     struct.pack_into("<HHHHH", b, 0, NPOSE, store, NFL, 0, 1)
     struct.pack_into("<H", b, A["FFJ_FLS"], len(b))
     bk = bytearray(A["FFBK_SIZE"])
-    if card == "vga":
-        struct.pack_into("<BBH", bk, 0, NFL, MOST | TURNS << 4, 1 + AWAY)      # (the plate is the turning four's pose AWAY)
-        struct.pack_into("<H", bk, A["FFBK_PAL"], 0xFFFF)                       # (ffvsplit.inc: the block is in FFL_BALL1's segment)
-    else:
-        struct.pack_into("<HH", bk, 0, NFL, 0)
-        struct.pack_into("<H", bk, A["FFBK_SEG"], card == "herc")
-    if card == "cga":                              # (its moods: 3D8h and 3D9h each, ffocp.inc ffo_mood's order)
-        struct.pack_into("<H", bk, A["FFBK_PAL"], len(b) + len(bk))
-        bk += b"".join(bytes([c["mode_3D8"], c["colour_3D9"]]) for c in cards()[0]["cga_sets"])
+    struct.pack_into("<BBH", bk, 0, NFL, MOST | TURNS << 4, 1 + AWAY)          # (the plate is the turning four's pose AWAY)
+    struct.pack_into("<H", bk, A["FFBK_PAL"], 0xFFFF)                           # (ffvsplit.inc: the block is in FFL_BALL1's segment)
     b += bk
     struct.pack_into("<H", b, A["FFJ_DRV"], len(b))
     b += b"".join(bytes([A["FFJK_FLIP"], i, 0, 0, A["FFJC_MUST"], 0]) for i in range(NFL))
@@ -622,12 +609,12 @@ def shots():
 def describe():
     """This table into fftable: from here fftable.build() is EIGHT WAYS'."""
     K.NPOSE = NPOSE
-    F.use(A=A, TABLE=dict(name=b"EIGHT WAYS", code="ffoc", notilt=True), NEEDKB=dict(vga=295, cga=283, herc=310), LINES=LINES, HROWS=HROWS,
+    F.use(A=A, TABLE=dict(name=b"EIGHT WAYS", code="ffoc", notilt=True), NEEDKB=dict(vga=295, cga=316, herc=366), LINES=LINES, HROWS=HROWS,
           SIDE_Y=LINES, FLIP_STORE=LINES + F.SIDE_H, NPOSE=NPOSE, DISPLAYS=DISPLAYS, CYCLES=[], with_changes=lambda c: c,
           simmods=lambda: (model()[0].ffsim, model()[1]), sim=sim, model_check=model_check, konst_chunk=konst_chunk, props_chunk=props_chunk, coll_chunks=coll_chunks, art=art,
           sprites=sprites, vga_side_rows=vga_side_rows, flip_store=flip_store, flip_chunk=flip_chunk, cover_bits=lambda card: None, text_chunk=text_chunk, shots=shots,
           **SHOW.use(A),
-          ball_chunk=ball_chunk, ball_pixels=ball_pixels, ball_palette=ball_palette, second_ball=second_ball, flip_store6=flip_store6, pose_boxes=pose_boxes, pose_boxes6=pose_boxes6,
+          ball_chunk=ball_chunk, ball_pixels=ball_pixels, ball_palette=ball_palette, second_ball=second_ball, flip_store6=flip_store6, pose_boxes=pose_boxes, pose_boxes6=pose_boxes6, behind_picture=behind_picture,
           _ball=lambda: (None, _Poles()), POLE0=tuple(ball_()["start"]))
     return F
 
@@ -639,5 +626,5 @@ if __name__ == "__main__":
         print("ffsurf: the flippers' store %d of 8,560 addresses, %d beside the compose buffer; the turns' pairs %d and %d" % (
             _P["store"], sum(len(r) for v in _P["side"].values() for r in v) // 4, sum(map(N.size, f[4:6])), sum(map(N.size, f[6:8]))))
         print("ffsurf: the colours %d bytes, the turning pairs %d; a CGA's poses %d, a Hercules's %d" % (
-            len(pal_block()), len(turn()[0]), len(card_store("cga")[0]), len(card_store("herc")[0])))
+            len(pal_block()), len(turn()[0]), *(sum(map(len, CARD.store(SELF, c)[0].values())) for c in ("cga", "herc"))))
     F.main()

@@ -963,9 +963,20 @@ FFBK_LOOSE  equ 4               ; word: 0, or offset of THE LOOSE SPRITES
                                 ; (FLIPPER-SPEC 81; ffloose.inc), FFLO_*
 FFBK_PLAY   equ 6               ; word: what only the engine reads (past what
                                 ; a module copies: FFKY_*, ffk640a.inc)
-FFBK_SEG    equ 8               ; word: 1, on the Hercules: those sprites' poses
+FFBK_SEG    equ 8               ; byte: 1, on the Hercules: those sprites' poses
                                 ; are in FFL_MAP1's segment, behind the regions;
                                 ; n: and those of the n - 1 props after them
+FFBK_HOW    equ 9               ; byte, a small card's: how its poses are kept -
+FFBS_OWN    equ 1               ; EACH POSE BY ITS OWN ROWS (FLIPPER-SPEC 123.2): the box as
+                                ; the plate has it, whole, and then of each pose only the
+                                ; lines FFJF_ROWS says it is on (from its height to 0: none,
+                                ; the plate's own). The word at FFJF_ROWS - 2 x pose - 2 is
+                                ; where in the sprite's lines the first of those is, less
+                                ; its number in the box. A flipper's are whole bands of 8;
+FFBS_IMG    equ 2               ; the loose pictures and their cells are in FFL_IMG0's
+                                ; segment, behind the picture; and the poses of the
+                                ; sprites from number FFBK_IMGN on
+FFBK_IMGN   equ 2               ; (byte, a small card's: the VGA's FFBK_PAIR is no use there)
 FFBK_PAL    equ 10              ; word: the VGA: 0, or THE PALETTE BY STATE's
                                 ; block in the ball's chunk (FLIPPER-SPEC 82;
                                 ; ffvpal.inc). The CGA: 0, or offset here of a
@@ -1180,6 +1191,54 @@ FFO_%1 equ FFO_N
     FFO PAD0, FFO_N & 1
 FFO_SHARED  equ FFO_N
 FFO_CAP     equ 640             ; the room the engine has for a table's
+; EIGHT WAYS' SPRITES ON THE SMALL CARDS (FLIPPER-SPEC 123.2), behind its eight flippers:
+; surf/cards/out/ew-props.json's boxes, by its ids and in this order, which is where their
+; poses lie on a Hercules (tools/ffsurfc.py): the first behind the regions, the last behind
+; the picture, the rest behind the ball
+FFXB_PELICAN equ 8
+FFXB_CLAM   equ 9
+FFXB_SURF_L equ 10
+FFXB_AFTER  equ 11              ; (so many behind the regions)
+FFXB_EYE_L  equ 11
+FFXB_EYE_R  equ 12
+FFXB_MOUTH  equ 13
+FFXB_PELFIN equ 14
+FFXB_BOY    equ 15
+FFXB_LEGS   equ 16
+FFXB_MORAY  equ 17
+FFXB_BOATFIN equ 18
+FFXB_FINLAMP0 equ 19            ; six
+FFXB_BREATH0 equ 25             ; eight
+FFXB_GULL0  equ 33              ; three
+FFXB_PUSH   equ 36
+FFXB_PEEK   equ 37
+FFXB_SPLAT  equ 38
+FFXB_SWELL  equ 39
+FFXB_SURF_M equ 40
+FFXB_SURF_R equ 41
+FFXB_SUN    equ 42
+FFXB_BULBS_TOP equ 43
+FFXB_BULBS_FOOT equ 44
+FFXB_CRAB   equ 45
+FFXB_IMG    equ 46              ; (from here behind the picture)
+FFXB_EYE    equ 46
+FFXB_N      equ 47              ; ...and the loose things', two a slot
+FFXL_GULL   equ 0               ; the slots: a gull each, or the thief; the diver or the
+FFXL_DIVER  equ 3               ; shoal; and one of what comes for a moment
+FFXL_BIT    equ 4
+FFXL_N      equ 5
+; ...their pictures, by the same file's order
+FFXK_GULL   equ 0               ; three of a beat, struck
+FFXK_THIEF  equ 4               ; three
+FFXK_DIVER  equ 7               ; left, left; with one fin the same; right, right, ...; struck,
+FFXK_SHOAL  equ 17              ; left and right. Left, left, right, right
+FFXK_BOTTLE equ 21
+FFXK_CREST  equ 23              ; to the right, to the left
+FFXK_SPRAY  equ 25
+FFXK_JET    equ 27
+FFXK_CONE   equ 29
+FFXK_DROP   equ 30
+FFXK_N      equ 31
 
 ; --- FFC_CAST --------------------------------------------------------------------
 ; Made by tools/ffcast.py, read by ffcast.inc: a block. One is the chunk; there may be another,
