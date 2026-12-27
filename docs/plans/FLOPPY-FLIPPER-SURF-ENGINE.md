@@ -32,8 +32,8 @@ As first painted the eight fins alone were 2.2 times all the VGA has over. **`su
 | the fins in the card, addresses | 8,648 | 13,168, with the next line |
 | loose things and his face under the board: cells and what is under them | 3,973 | |
 | **left in the card** | **547** | |
-| the loose things' pictures, RAM | 20,163 bytes | a claim, 60,000 |
-| the cast that stands in one place, RAM | 52,826 bytes | a claim, 60,000 |
+| the loose things' pictures, RAM | 20,163 bytes | 24,000 |
+| the cast that stands in one place, RAM, there and back | 55,936 bytes | 88,000 |
 
 What was done for it, and is on the page:
 
@@ -50,15 +50,16 @@ What was done for it, and is on the page:
 - **The gulls** are one bird of three wing beats, three faces, a mask with an ice cream, and one struck: a wing up and a wing down, a beak like a door, feathers. They had none before.
 - **Still cut**: his great head under water, and the fins' two places more a way.
 
-**What the room is.** At first 17,000 and 20,000, a guess from what a 640KB machine had free with the help pages up. The owner (2026-12-27): *"the charm, and the 'this feels like I did a thing', comes from the states"*, and
-assume 454KB free before the game. So a claim each for the cast and the loose things, which are under 64KB apiece. **This rests on an audit of what the game holds twice, in RAM and in the card, that is under way**; the help pages' 64KB
-at the press of H is the first thing it has to answer.
+**What the room is.** The owner (2026-12-27): *"the charm, and the 'this feels like I did a thing', comes from the states"*, and assume 454KB free before the game. An audit then measured it:
+[FLIPPER-MEMORY-2026-12-27](../reports/FLIPPER-MEMORY-2026-12-27.md). The stage is not held twice on a VGA. The cast's 88,000 and the loose things' 24,000 want two small changes to the engine, A (the launch's staging buffer becomes the
+cast's claim) and B (the help pages borrow it when memory is short); without them it is 66 and 24KB, and this still fits, the game's window being given up.
 
-**A change is drawn as fast as RAM goes**: 68 clocks an address by a sum, so in images of 25,000 clocks a look about him is 1, a feeling 2, the boy 2, the clam 3, and the pelican thrown back 5, a seventh of a second. `fit.py` says it for each.
+**A change is drawn as fast as RAM goes**: 64 clocks an address were timed for a list and 31 for straight code, on a card without wait states. In images of 25,000 clocks a look about him is 1, a feeling 2, the boy 2, the clam 3, and the
+pelican thrown back 5, a seventh of a second. `fit.py` says it for each.
 
 **It wants from the engine**: tables of poses by flipper (one count serves all now), five bands a pose and not three, and one new thing: **a box whose poses are in RAM**, written in a frame's slack. None exists on the VGA.
 
-**The small cards have no art and no design yet**, and theirs is the harder fit: boxes are kept whole there. A Hercules has about 85KB for poses, and a sum over these cuts comes to about 89.
+**The small cards have no art and no design yet**, and theirs is the harder fit: boxes are kept whole there. A CGA can have up to 64KB in RAM for this; a Hercules 33KB as the engine is, and about 100 if its ball is shifted as it is drawn and not kept at four shifts (the report's C).
 
 ## 3. Time
 
@@ -79,7 +80,7 @@ played again; **a rule changed after the engine has it costs most**; the size on
 - [ ] **1a. The model.** `surf/model/`: `olayout.py` (the one place for positions, and it writes the painter's `layout.json`), `otable.py` (the map, the regions), `osim.py`, THE specification, whole numbers only, on
   `sim/ffsim.py`; `osim.js`, the same; a trace that holds one to the other and refuses unless every event is met; `ochecks.py`, the scripted players beside the page's. Done when nothing sticks, loops or
   gets out at the three rates, and the players' figures are near the page's.
-- [ ] **1b. The engine**: eight flippers, a flipper with its rest part way, one let by from behind. Done when the other three tables' trace and picture rows pass.
+- [ ] **1b. The engine**: eight flippers, a flipper with its rest part way, one let by from behind; the report's A and B, and C, by which the three tables there are would start on a Hercules at 454KB as well. Done when the other three tables' trace and picture rows pass.
 - [ ] **1c. A table file** with a step that stands in: `tools/ffsurf.py`, the plate, the split palette. Done when the picture check is green over the gap.
 - [ ] **1d. The small cards**: the picture made again for each from the layout's numbers, never made less from the colour one.
 - [ ] **1e. A ball**, the owner's choice; **1f. the pages of words and the effects**: the clips and songs are made.
