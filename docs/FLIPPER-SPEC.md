@@ -10428,6 +10428,14 @@ pictures, for the colours are told in one image of three.
 **What the glass found that the rule's own check could not**: two gulls that crossed left a piece of one another, a fall longer than the thing was high left its trail, a fin won under a gull left its tip in the air, and a thing half made was gone till its
 other half.
 
+### 120.20 What a second look at it found
+
+- **A fin's place showed the other pair's store, and kept it** (once in twenty of the stage's runs: 900 pixels at the top left fin's, from a cut of the view until it moved again). The two pairs that take
+  turns (119.5) were read in full when one of them was to show another pose than the engine had last seen of it. But a flipper that owes the glass a pose, with a box of the ball's patched to that pose, and is then asked back to the one
+  it shows, is owed WHOLE by the module, though its pose is the old one: the lot of them do when the fins are lost with the view at the other end. It was drawn from the three runs that image had written and the other pair's rest: the picture that
+  was kept of it is that, to the pixel. **Who owes is the module's to say**: `FFV_PUT` with no words answers it, and every run goes in when a flipper of the pair has lines owed in the view. The engine's own list of poses is gone. The
+  stage's row makes the state at every cut of its view (`ffo1.py --story`; red with `--break owes`).
+
 ## 121. What stands in one place and changes its picture (VGA, 2026-12-27)
 
 EIGHT WAYS has five characters who never move and change their face: his own in fifteen, the pelican in five, the boy, the clam and the
