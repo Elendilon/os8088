@@ -10467,7 +10467,7 @@ fourth image. What EIGHT WAYS' own frame has to give is to be measured on it.
 | `ffvga` | 39,249 | 39,313: the writer lies in the map's room, `FFH_ROOMV` 8,192 -> 6,656 for it (the longest pages are 4,931 and a kilobyte of notes) |
 | `ffeng`, the test engine | 59,488, 64,384 | 59,520, 64,416 |
 | the spine | 18,764 | 18,536, with 122 |
-| `FLIPPER.O88` | 80,556 | 82,972, with 122 |
+| `FLIPPER.O88` | 80,556 | 82,977, with 122 |
 
 A table without a cast: one flag's test an image on a VGA, one compare in an asking for a pose that changes.
 
