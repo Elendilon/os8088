@@ -134,6 +134,7 @@ ffe_v_init:
     shr dx, 1
     sub ax, dx
     mov [ffe_need + 2], ax
+    mov [ffe_need + 4], ax
     mov ax, [bx + FFP_DPOSE]
     mov [ffe_dpose], ax
     mov al, [bx + FFP_DSHIFT]
@@ -384,9 +385,9 @@ ffe_v_frame:
     call ffe_sdrain
 ..@ffe_t_mid:
     call ffe_wnow               ; WHAT AN IMAGE NEEDS AFTER ITS STEPS: this one's, or
-    sub ax, [ffe_sat]           ; the dearest of late, an eighth nearer to this one's
+    sub ax, [ffe_sat]           ; the dearest of late, a fourth nearer to this one's
     sub ax, [ffe_dtk]           ; (less what its display took of the time there was;
-    mov bx, [ffe_nk]            ; images with a flipper struck by themselves; never
+    mov bx, [ffe_nc]            ; by what was redrawn in it, as ffe_poses found; never
     mov dx, [ffe_k + FFK_REFP]  ; over a refresh and a half: that was a wait for
     mov cx, dx                  ; something)
     shr cx, 1
@@ -396,7 +397,11 @@ ffe_v_frame:
     mov dx, [ffe_need + bx]
     sub dx, ax
     jbe .nset
-    mov cl, 3
+    mov cl, 2                   ; (one with the ball's own flipper in it by an eighth: they
+    cmp bl, 4                   ; come two and three together)
+    jne .nd
+    inc cx
+.nd:
     shr dx, cl
     neg dx
     add dx, [ffe_need + bx]
@@ -662,6 +667,7 @@ ffe_palt:
 ; own part)
 ; -----------------------------------------------------------------------------
 FFE_FARL    equ 24
+FFE_FARW    equ 5
 ffe_poses:
     push ds                     ; NO FLIPPER HAS MOVED (most images): one compare of
     pop es                      ; their places, and the walk (FLIPPER-SPEC 118.6)
@@ -670,7 +676,11 @@ ffe_poses:
     mov cx, [ffe_nfl2]
     shr cx, 1
     repe cmpsw
-    je ..@ffe_r_props
+    jne .walk
+    mov [ffe_nc], cx            ; (0: none redrawn)
+    mov byte [ffe_nearl], cl
+    jmp ..@ffe_r_props
+.walk:
     xor bx, bx
     mov bp, 0FFFFh              ; BP = the far one whose turn it is (none)
 .f:
@@ -724,26 +734,52 @@ ffe_poses:
     jb .f
     xor al, al
     xchg al, [ffe_nearp]
+    mov [ffe_nearl], al
+    mov byte [ffe_nc], 4
     or al, al
     jnz ..@ffe_r_props
+    mov byte [ffe_nc], al
     mov bx, bp
     or bx, bx
-    js ..@ffe_r_props
+    js .nofar
+    mov al, [ffe_long]          ; ONE WAITS, and the image has no time for it, or steps are owed:
+    or al, [ffe_owe]            ; it waits on, FFE_FARW images at the most. The next after it half that
+    jz .tell
+    inc byte [ffe_farw]
+    cmp byte [ffe_farw], FFE_FARW
+    jb ..@ffe_r_props
+.tell:
+    mov byte [ffe_farw], FFE_FARW / 2
+    mov byte [ffe_nc], 2
     mov [ffe_far], bx
     mov ax, [ffs_fp + bx]
-    mov [ffe_pfp + bx], ax
+    push ax
     call .pose
+    pop word [ffe_pfp + bx]
     jc ..@ffe_r_props
     call ffe_setpose
+    jmp short ..@ffe_r_props
+.nofar:
+    mov byte [ffe_farw], 0
     jmp short ..@ffe_r_props
 .pose:                          ; AX = flipper BX / 2's place -> its pose; CF = 1: it has none
     mov cx, [ffq + FFQ_SWING0 + bx]
     stc
     jcxz .pr
+    mov di, ax                  ; (DI = the place)
     mul word [ffe_np1]
     mov dx, cx
     shr dx, 1
     add ax, dx
+    cmp word [ffe_nfl2], 8      ; A TABLE WITH FLIPPERS OF ITS OWN KIND (119): the nearest pose to
+    jbe .same                   ; a quarter of one further on the way it goes. So two steps of any of
+    shr dx, 1                   ; EIGHT WAYS' eight show that it moved, and the image of the key need
+    cmp di, [ffe_pfp + bx]      ; not have three (ffe_play's .full1; FLIPPER-SPEC 123.6)
+    jae .on
+    neg dx
+.on:
+    add ax, dx
+.same:
     xor dx, dx
     div cx
     clc
@@ -1425,6 +1461,7 @@ ffe_wheel:
 ; always the view's top left - no prop is there on this table at the serve.
 ; Measured: FLIPPER-SPEC 19. Clobbers everything but DS
 ; -----------------------------------------------------------------------------
+FFE_WT0     equ 944
 ffe_wcalib:
     mov byte [ffe_wcal], 1
     mov cx, 8
@@ -1439,6 +1476,21 @@ ffe_wcalib:
     mov dx, 8
     call .span
     mov [ffe_wT + 4], ax
+    ; HOW MUCH SLOWER THIS CARD'S MEMORY IS than one that holds the bus for nothing, on which
+    ; the first span is FFE_WT0 counts and the displays' units were timed: 256 x the one over
+    ; the other, or 0 where it is as quick. A display is given that much less (ffe_display): with a
+    ; ball held it is given all the image has, and on a card with wait states ran a refresh over
+    ; one time in five (FLIPPER-SPEC 123.6)
+    cmp word [ffe_k + FFK_KIND], FFK_VGA
+    jne .quick
+    mov cx, [ffe_wT]
+    cmp cx, FFE_WT0 + 32
+    jbe .quick
+    mov dx, FFE_WT0 >> 8
+    mov ax, (FFE_WT0 << 8) & 0FFFFh
+    div cx
+    mov [ffe_dslow], ax
+.quick:
     mov ax, [ffe_wT + 2]
     sub ax, [ffe_wT]
     jae .r
@@ -1978,8 +2030,15 @@ ffe_period:
     jbe .base
 .miss:
     inc word [ffe_miss]
-    mov al, [ffq + FFQ_STEPS]   ; a refresh late is half a frame's steps owed
-    shr al, 1
+    mov al, [ffe_owe]
+    mov [ffe_ql], al
+    mov cl, [ffq + FFQ_STEPS]   ; a refresh late is half a frame's steps owed, with the
+    shr cl, 1                   ; flippers' keys this frame had
+    push cx
+    call ffe_kpush
+    pop cx
+    and word [ffe_okeys + 2], (1 << 2 * (FFE_OWMAX - 8)) - 1 ; (a step past those is lost)
+    mov al, cl
     add al, [ffe_owe]
     cmp al, FFE_OWMAX
     jbe .owe
@@ -2248,12 +2307,15 @@ ffe_keys:
     xor dx, dx                  ; and have no work of their own (ffattr.inc)
 .e:
     mov ax, [ffe_kmap + bx]
+    cmp ax, [ffe_kold + bx]     ; (most words of it are as they were)
+    je .en
     mov cx, ax
     xchg cx, [ffe_kold + bx]
     not cx
     and ax, cx
     and ax, [ffa_any + bx]
     or dx, ax
+.en:
     inc bx
     inc bx
     cmp bl, 16
@@ -2838,9 +2900,12 @@ ffe_input:
 ; hidden (held in the hole or a wormhole, drained). Clobbers all but DS, ES
 ; -----------------------------------------------------------------------------
 FFE_SMIN    equ 2               ; steps an image has whatever they take: it moves
-FFE_OWMAX   equ 8               ; ...and those it may owe: the rest is lost, as it was
+FFE_OWMAX   equ 11              ; ...and those it may owe: the rest is lost, as it was. (With five of
+                                ; its own, Turbo's, sixteen: what [ffe_okeys] holds. It was 8, and a
+                                ; flip of EIGHT WAYS' owed more: 123.6)
 FFE_OWIMG   equ 3               ; ...of which the next one pays this many
 FFE_HOTN    equ 8               ; images after a strike that have nothing in them to spare
+FFE_SMARGL  equ 700             ; ...and the least that is on time all the same
 FFE_SMARG   equ 2400            ; PIT counts before the present an image is to be ready
 FFE_ONEM    equ 1200            ; PIT counts before its present every refresh's first image is to be
                                 ; ready, by what its kind needs: or the frame is one image (118.12)
@@ -2919,13 +2984,19 @@ ffe_play:
     ; had that one's keys alone - a Shift tapped with the ball on the flipper was down for 2
     ; or 3 steps of its image's 4, and the ball left at half the speed. [ffe_okeys] has two bits a
     ; step owed, the oldest lowest; an owed step has them AND the keys of the image that takes
-    ; it (a key that goes down is answered at once, as it was)
+    ; it (a key that goes down is answered at once, as it was).
+    ; THE STEPS ARE TAKEN IN THE ORDER THEY WERE OWED IN (FLIPPER-SPEC 118.18): with any owed, the image's
+    ; own go behind them all and it takes from the front. It took three that were owed and then
+    ; its own, with more still owed: once a Shift had come up the keys ran 1 1 1 0 0 0 0, 1 1 1
+    ; 0 0 0 0 - the flippers of a Shift let go went up again in each of the next images, and the
+    ; model heard the key go down each time
     xor ax, ax
     test byte [ffe_set], FFS_STILL
     jz .go
     mov [ffe_owe], al
     mov [ffe_onq], al
     mov [ffe_okeys], ax
+    mov [ffe_okeys + 2], ax
     jmp .place
 .go:
     mov al, [ffe_owe]           ; (FFE_OWIMG of them an image: more is seen as a jump)
@@ -2939,9 +3010,19 @@ ffe_play:
     xor al, al
 .nfix:
 %endif
+    or al, al
+    jz .noq
+    push ax
+    push cx
+    mov al, [ffe_owe]
+    mov [ffe_ql], al
+    call ffe_kpush              ; (CL = its own steps, behind those owed)
+    pop cx
+    pop ax
+.noq:
     add cl, al
     sub [ffe_owe], al
-    mov [ffe_ex], al
+    mov [ffe_ex], al            ; (not 0: the steps' keys are the queue's)
     mov ax, [ffe_k + FFK_REFP]
     test byte [ffe_set], FFS_RATE2
     jnz .sl
@@ -2970,12 +3051,33 @@ ffe_play:
     mov [ffe_slim], ax
     mov byte [ffe_sn], 0
     mov word [ffe_nk], 0
+    mov word [ffe_nc], 0
     cmp byte [ffe_hot], 0
     je .s
     dec byte [ffe_hot]
 .s:
     cmp byte [ffe_sn], 1        ; from the second step on the clock is read, and what
     jb .take                    ; one takes; from the third a step has to fit
+    jne .kind
+    push cx                     ; WHAT KIND OF IMAGE IT IS is known with its first step taken: a flipper
+    push ds                     ; that is not where its picture has it is drawn again in it, and that is
+    pop es                      ; what makes one dear, not a strike (FLIPPER-SPEC 123.6): images with a ball
+    mov si, ffs_fp              ; struck on a flipper that stands were held for one, and two steps
+    mov di, ffe_pfp             ; were all they had with a third of the image left
+    mov cx, [ffe_nfl2]
+    shr cx, 1
+    repe cmpsw
+    pop cx
+    je .kind
+    mov byte [ffe_nc], 2
+    mov al, [ffe_nk]            ; ...and dearer where it is the one the ball is at, with
+    or al, [ffe_nearl]          ; the ball drawn over it: struck in this image, or there was
+    jnz .dear                   ; such a one in the last, or the key has just gone down
+    cmp byte [ffe_smin], FFE_SMIN
+    je .kind
+.dear:
+    mov byte [ffe_nc], 4
+.kind:
     cmp cx, 1                   ; (THE IMAGE'S LAST STEP, AND ONE IT HAS WHATEVER IT TAKES: no
     jne .look                   ; look. At every refresh that is an image's second step, and
     mov al, [ffe_sn]            ; the look was 450 clocks whose answer nothing asked for -
@@ -2984,6 +3086,7 @@ ffe_play:
 .look:
     push cx
     call ffe_wnow               ; AX = now, CX = what a step takes
+    mov dl, 0                   ; (DL = 1: without this step the image is on time)
     mov cx, ax
     xchg ax, [ffe_st]
     pushf
@@ -2992,9 +3095,17 @@ ffe_play:
     xchg ax, cx
     popf
     jc .full
-    mov bx, [ffe_nk]            ; (what is still to come after them: ffe_need)
+    mov bx, [ffe_nc]            ; (what is still to come after them: ffe_need)
     add ax, [ffe_need + bx]
     jc .full
+    sub ax, FFE_SMARG - FFE_SMARGL ; (on time by less: the margin is for a step whose time is
+    jnc .useful                 ; not known, and this one would be put off)
+    xor ax, ax
+.useful:
+    cmp ax, [ffe_slim]
+    ja .full
+    inc dx
+    add ax, FFE_SMARG - FFE_SMARGL
     add ax, cx
     jc .full
     cmp ax, [ffe_slim]
@@ -3010,11 +3121,22 @@ ffe_play:
     jmp short .take
 .full1:
     cmp al, [ffe_smin]
-    jb .take
-    cmp byte [ffe_nk], 0        ; (its own wait only when a flipper is struck: any
-    jne .defer                  ; other is cheap, and an image late is made up for
-    cmp cl, [ffe_ex]            ; where one that is slow is not)
-    ja .take
+    jae .may
+    cmp al, FFE_SMIN            ; (the image of a flipper's key has three steps, for two do not show
+    jb .take                    ; that it moved: they do on a table with eight (ffe_poses .pose),
+    cmp word [ffe_nfl2], 8      ; and there a struck third is what made it late)
+    jbe .take
+    cmp byte [ffe_nk], 0
+    je .take
+.may:
+    cmp byte [ffe_nk], 0        ; (its own wait when a flipper is struck...
+    jne .defer
+    cmp cl, [ffe_ex]
+    jbe .defer
+    or dl, dl                   ; ...AND WHEN THE IMAGE IS THEN ON TIME (FLIPPER-SPEC 123.6). It was not so: "any
+    jz .take                    ; other is cheap". EIGHT WAYS' are 8k to 12k in a flip that has not struck yet, or
+                                ; has: three images of four that were late there had no strike in them. One that is late
+                                ; with or without them has them all, and is made up for: the ring cards', by their rows)
 .defer:
 %ifdef FF_TEST
     cmp byte [ffe_tgo], 3
@@ -3028,46 +3150,35 @@ ffe_play:
     inc byte [ffe_put]
 .d0:
 %endif
-    mov al, [ffe_ex]            ; CL steps wait. AL = those of them that were owed already
-    sub al, [ffe_sn]            ; (their keys are in [ffe_okeys] still), CH = its own: owed
-    jae .d1                     ; with this image's keys, behind every one that is owed
-    xor al, al
-.d1:
-    mov ch, cl
-    sub ch, al
-    add al, [ffe_owe]           ; AL = the steps [ffe_okeys] holds
-    add cl, [ffe_owe]
-    cmp cl, FFE_OWMAX
+    mov al, [ffe_ex]            ; CL STEPS WAIT. With some owed before them their keys are in
+    mov ch, cl                  ; the queue, the image's own too...
+    add ch, [ffe_owe]
+    cmp ch, FFE_OWMAX
     jbe .owe
-    mov cl, FFE_OWMAX
+    mov ch, FFE_OWMAX           ; (a step past those is lost)
+    and word [ffe_okeys + 2], (1 << 2 * (FFE_OWMAX - 8)) - 1
 .owe:
-    mov [ffe_owe], cl
-    mov bl, [ffe_in]
-    and bx, FFI_LEFT | FFI_RIGHT
-    jz .place                   ; (no flipper's key is down: nothing to keep)
-    or ch, ch
-    jz .place
-    mov cl, al
-    shl cl, 1
-    shl bx, cl                  ; (a step past the eighth falls off the word: it is lost)
-.dq:
-    or [ffe_okeys], bx
-    shl bx, 1
-    shl bx, 1
-    dec ch
-    jnz .dq
+    mov [ffe_owe], ch
+    or al, al
+    jnz .toplace
+    mov [ffe_ql], al            ; ...else they are its own alone
+    call ffe_kpush
+    mov word [ffe_okeys + 2], 0
+.toplace:
     jmp .place
 .fits:
     pop cx
 .take:
     mov al, [ffe_in]
-    mov ah, [ffe_sn]
     inc byte [ffe_sn]
-    cmp ah, [ffe_ex]            ; (the owed ones are an image's first)
-    jae .own
+    cmp byte [ffe_ex], 0
+    je .own
     mov bx, [ffe_okeys]
-    shr word [ffe_okeys], 1
-    shr word [ffe_okeys], 1
+    shr word [ffe_okeys + 2], 1
+    rcr word [ffe_okeys], 1
+    shr word [ffe_okeys + 2], 1
+    rcr word [ffe_okeys], 1
+    dec byte [ffe_ql]
     and bl, FFI_LEFT | FFI_RIGHT
     or al, bl
 .own:
@@ -3112,11 +3223,11 @@ ffe_play:
     call ffe_wnow
     mov [ffe_st], ax            ; (the next step's look, if there is to be one: from here)
     jc .one
-    mov bx, [ffe_nk]
+    mov bx, [ffe_nc]
     add ax, [ffe_need + bx]
     jc .one
-    or bx, bx
-    jz .e1
+    cmp byte [ffe_nk], 0
+    je .e1
     mov dx, [ffe_k + FFK_REFP]
     mov cl, FFE_ONEK
     shr dx, cl
@@ -3279,9 +3390,53 @@ ffe_one1:
 %endif
     sub ax, FFE_SMARG
     mov [ffe_slim], ax
+    cmp byte [ffe_ex], 0        ; (those steps' keys, behind the queue's)
+    je .q
+    push bx
+    push cx
+    push dx
+    mov cl, [ffe_onq]
+    call ffe_kpush
+    pop dx
+    pop cx
+    pop bx
+.q:
     xor ax, ax
     xchg al, [ffe_onq]
     add cx, ax
+    ret
+
+; ffe_kpush - CL steps more in the queue of those owed, with this image's flippers' keys, from place
+; [ffe_ql] on (sixteen there are). Clobbers AX, BX, CX, DX
+ffe_kpush:
+    mov bl, [ffe_ql]
+    add [ffe_ql], cl
+    mov al, [ffe_in]
+    and al, FFI_LEFT | FFI_RIGHT
+    jz .r
+    shl cl, 1                   ; AX = CL steps' bits
+    mov dx, 0FFFFh
+    shl dx, cl
+    not dx
+    mov ah, 55h
+    mul ah                      ; (1, 2 or 3 x 55h: the same two bits four times)
+    mov ah, al
+    and ax, dx
+    mov cl, bl
+    shl cl, 1
+    cmp cl, 16
+    jae .hi
+    mov bx, 1
+    shl bx, cl
+    mul bx
+    or [ffe_okeys], ax
+    or [ffe_okeys + 2], dx
+.r:
+    ret
+.hi:
+    sub cl, 16
+    shl ax, cl
+    or [ffe_okeys + 2], ax
     ret
 
 %ifdef FF_TEST
@@ -4010,8 +4165,9 @@ ffe_long:   db 0                ; a long image (ffe_play)
 ffe_bmy:    dw 0                ; the ball's line as the camera had it
 %endif
 ffe_kmid:   db 0                ; the frame waited for its first rise
-ffe_need:   dw 0, 0             ; counts from an image's last step to its present, when
-ffe_nk:     dw 0                ; no flipper is struck and (2) when one is
+ffe_need:   dw 0, 0, 0          ; counts from an image's last step to its present, when
+ffe_nc:     dw 0                ; no flipper is redrawn in it, (2) when one is, (4) when it is the ball's
+ffe_nk:     dw 0                ; 2: a flipper struck in this image
 ffe_sat:    dw 0                ; when the last step ended, since the last present
 ffe_dat:    dw 0                ; ...when the display looked at the clock (ffe_display)
 ffe_dtk:    dw 0                ; ...and what it took from there, this image
@@ -4021,7 +4177,8 @@ ffe_quiet:  db 0                ; images a table keeps clear of what can wait, i
 ffe_hot:    db 0                ; images since a flipper was struck: FFE_HOTN down
 ffe_owe:    db 0                ; steps the next image has besides its own
 ffe_ex:     db 0                ; those it has been given of them
-ffe_okeys:     dw 0                ; the flippers' keys each owed step was owed with: two bits a step
+ffe_okeys:     dw 0, 0             ; the flippers' keys each owed step was owed with: two bits a step
+ffe_ql:     db 0                ; ...and how many there are of them while an image takes its steps
 ffe_sn:     db 0                ; steps this one has had
 ffe_smin:   db 0                ; ...and those it has whatever they take
 ffe_onq:    db 0                ; every refresh's first image: the frame's other steps
@@ -4149,6 +4306,7 @@ ffe_wA:     dw 0                ; ...and what they give: the fixed part, PIT
 ffe_wL:     dw 0                ; counts; a line and a byte, 1/16 counts
 ffe_wB:     dw 0
 ffe_wsum:   dw 0
+ffe_dslow:  dw 0                ; (ffe_wcalib)
 ffe_wcom:   dw 0                ; commits; past the deadline; stops
 ffe_wover:  dw 0
 ffe_wstop:  dw 0
@@ -4161,6 +4319,8 @@ ffe_pdrops: dw 0                ; the drop bank as the props last showed it
 ffe_np1:    dw 0                ; poses a flipper, less one
 ffe_far:    dw 0                ; the last far flipper that was told its pose, 2 x its number,
 ffe_nearp:  db 0                ; and 1: one the ball is at was, in this image (ffe_poses)
+ffe_nearl:  db 0                ; ...in the last
+ffe_farw:   db 0                ; images a far one has waited
             align 2, db 0
 ; what the host reads back (tests/flipper/ffe1.py)
 ffe_frames: dw 0                ; frames presented
