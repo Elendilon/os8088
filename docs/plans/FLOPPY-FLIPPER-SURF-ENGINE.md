@@ -54,6 +54,11 @@ What was done for it, and is on the page:
 [FLIPPER-MEMORY-2026-12-27](../reports/FLIPPER-MEMORY-2026-12-27.md). The stage is not held twice on a VGA. The cast's 88,000 and the loose things' 24,000 want two small changes to the engine, A (the launch's staging buffer becomes the
 cast's claim) and B (the help pages borrow it when memory is short); without them it is 66 and 24KB, and this still fits, the game's window being given up.
 
+**Memory for speed** (the owner, 2026-12-27; FLIPPER-SPEC 123.7). 454KB free before the game is what every table runs in. More of it, where there is more, is used for speed if it helps, if the code for both ways is small and if the choice costs next
+to nothing in play: claimed last, chosen at the launch, no launch refused for it. `ff_ballmore` (122.3) is the model.
+
+**How it is judged** (FLIPPER-SPEC 123): by `tests/flipper/ffplay.py`, a game as it is played, and not by a replay's late frames. The replays said 8, 2 and 9 of 1,536; played, before its cast was in, every flip on a VGA had a late frame.
+
 **A change is drawn as fast as RAM goes**: 64 clocks an address were timed for a list and 31 for straight code, on a card without wait states. In images of 25,000 clocks a look about him is 1, a feeling 2, the boy 2, the clam 3, and the
 pelican thrown back 5, a seventh of a second. `fit.py` says it for each.
 

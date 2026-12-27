@@ -107,7 +107,8 @@ def cradle(m, g, frame, fl, i, key, rest=6):
 PLANS = ROOT / "docs/plans/floppy-flipper"
 TABLES = {"k640": ("640k-360.img", "ffk640", None),
           "eh": ("event360.img", "ffeh", PLANS / "sim/eh.table.json"),
-          "esc": ("escape-t720.img", "ffesc", PLANS / "esc/escapement.table.json")}
+          "esc": ("escape-t720.img", "ffesc", PLANS / "esc/escapement.table.json"),
+          "ways": ("eight360.img", "ffoc", PLANS / "surf/model/eightways.table.json")}
 # (its floppy is a 720KB one: the machines with a drive for it, the Hercules's having two)
 BIG = {"esc": {"vga": "os8088_xt_vga_720b", "cga": "os8088_5150_cga_720b_gla", "herc": "os8088_5150_herc_720_gla"}}
 
@@ -126,6 +127,8 @@ def table_of(name, B):
         ffe1.Game.TABLE = code
         t = json.loads(js.read_text())
         fl, r = t["flippers"], t["ball_r"]
+        if name == "ways":                        # (his own two, at home part way along their swing: the others are to be won)
+            fl = [dict(f, rest=f["rest"] + f["dir"] * f["home"] & 1023) for f in fl[:2]]
         if any("swing" not in f for f in fl):     # (Event Horizon's are the model's constants)
             fl = [dict(f, swing=z) for f, z in zip(fl, T.simmods()[0].build_constants(140)["SWING"])]
     if not (B / img).exists():
@@ -148,7 +151,7 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
         m.bp_exec(end)
         w = lambda n: g.word(g.eat(n))                      # noqa: E731
         ref = g.word(g.eat("ffe_k") + A["FFK_REFP"])
-        nfl = len(fl)
+        nfl = len(fl)                            # (of `ways` his own two)
 
         def frame():
             ffe10.step(g)
@@ -193,7 +196,7 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
                 for i in range(n):
                     per.append(frame())
                     owes.append(m.read(g.eat("ffe_owe"), 1)[0] if "ffe_owe" in g.e else 0)
-                    if moved is None and pose() != p0:
+                    if moved is None and pose()[fi] != p0[fi]:    # (its own: another of its Shift's may be out of the view)
                         moved = sum(per)
                     if up is None and hold and g.word(g.eat("ffs_fp") + 2 * fi) >= fl[fi].get("swing", 1 << 15):
                         up = sum(per)
@@ -237,7 +240,7 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
                 flip(name, which, key, hold, before)
             # THE BALL HELD, LET DOWN AND FLIPPED AGAIN (the owner's "full hold"): the stroke the model slows for a ball by
             # the pivot, its whole rise - twice the frames
-            for i, f in enumerate(fl if "swing" in fl[0] else ()):
+            for i, f in enumerate(fl if "swing" in fl[0] and table != "ways" else ()):
                 key = "ShiftLeft" if f["key"] == "L" else "ShiftRight"
                 dress()
                 if not cradle(m, g, frame, fl, i, key):
@@ -253,7 +256,8 @@ def run(card, table, cards=False, turbo=False, parts=False, every=False, reps=1,
              pacem=sum(r[3] for r in rows) / len(rows), answer=max(r[4] or 99 for r in rows), slow=0)
     # (a key pressed as a frame ends is in the map for the next one; 86Box's keyboard takes a while to send it, and that is one more)
     # ...AN IMAGE LATE: past the key's own image, a refresh over or not (3.5; before 118.10 it was any answer over 2.5)
-    q["slow"] = sum((r[4] or 99) > (5.5 if os.environ.get("OS88_EMU") == "86box" else 3.5) for r in rows)
+    # (not the cradled ones': their rise is the model's slow stroke, whose first image is not half a picture up)
+    q["slow"] = sum((r[4] or 99) > (5.5 if os.environ.get("OS88_EMU") == "86box" else 3.5) for r in rows if r[0] != "cradled")
     print("==== %s, %s%s: %d flips of %d with a late frame; %d of %d frames late, %.2f refreshes a frame, %.0f at most; the clock %.2f "
           "in the mean, %.2f at worst; the flipper answers in %.1f refreshes at most" % (
               card, table, ", Turbo" if turbo else ", all cards" if cards else "", q["flips"], q["n"], q["late"], q["of"], q["mean"], q["worst"], q["pacem"], q["pace"], q["answer"]))
