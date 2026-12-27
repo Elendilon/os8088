@@ -104,6 +104,7 @@ ffo_vn:     dw 0                ; ffp_disc_hit's: the speed along the normal,
 ffo_kick:   dw 0                ; the kick, the radius
 ffo_rad:    dw 0
 ffo_gline:  dw 0, 0, 0          ; the first of each gull's lines, whole units
+ffo_paid:   dw 0                ; what the thief's gull paid, or 25,000s of the gondola's pot
 ffo_was6:   dw 0                ; the ball's line, 64ths, before the first gull it met
 ffo_kept:   db 0                ; [ffo_x0] is this step's
 ffo_met:    db 0                ; ...and [ffo_was6] (behind it: ffp_ball_step)

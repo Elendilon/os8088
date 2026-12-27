@@ -5,6 +5,8 @@
     cpu 8086
 %define FF_TABINC "ffoca.inc"
 %include "fftbegin.inc"
+%include "ffocb.inc"            ; its show by number
+%include "ffshow.inc"           ; (macros)
 FFT_NFL     equ 8               ; its flippers are its own (fffin.inc), four bands of a pair
 FFT_NFIB    equ 4
 FFT_REGO    equ 0               ; (no second map: the regions grid is alone)
@@ -16,26 +18,33 @@ TURN_PL     equ FIN_AWAY
 %define FFT_Z0 ffo_z0
 %define FFT_Z1 ffo_z1
 %define FFT_HOOKS ffo_init, ffo_setup, ffo_reset, ffp_step, ffo_cell, ffo_none, ffo_none, \
-    ffo_vnew, ffo_props, ffo_ride, ffo_where, ffo_event, ffe_ownfx, ffo_none, ffo_held, \
-    0, ffo_none, ffo_none, ffo_none, ffo_none, ffo_none, ffo_none, ffo_none, \
-    ffo_none, ffo_none, ffo_none, ffo_none, ffo_clips, 0, 0
+    ffo_newgame, ffo_props, ffo_ride, ffo_where, ffo_ev, ffos_flip, ffos_sfx, ffo_held, \
+    ffo_zero, ffo_zero, ffo_zero, ffow_pageq, ffow_draw, ffow_clipq, ffo_zero, ffow_clippl, \
+    ffos_sound, ffoq_begin, ffoq_lamp, ffoq_target, ffow_clips, 0, ffow_ask
 %include "ffthead.inc"
 
 ffo_init:
 %ifdef FF_TEST
     mov word [ffe_tlist], ffo_tlist
 %endif
-    mov word [ffe_camh], ffo_view
+    mov word [ffe_camh], ffow_view
     mov byte [ffo_mooded], 0FFh
     call turn_init
-    jmp ffo_vnew
+ffo_newgame:                    ; a new game: the props', the displays'
+    call ffo_vnew
+    jmp ffow_new
+ffo_zero:                       ; (its displays are its own: ffocw.inc)
+    xor ax, ax
+    xor dx, dx
 ffo_none:
     ret
 ffo_cell:                       ; (nothing comes and goes over the map)
     xor al, al
     ret
-ffo_clips:  db 0, 0FFh          ; (its clips are a later wave's)
-    align 2, db 0
+ffo_ev:                         ; AN EVENT: what the displays say, what the music does, what
+    call ffow_event             ; the colours do
+    call ffos_event
+    jmp ffo_event
 
 %include "ffoc.inc"             ; the model: the step, the sea, what holds a ball
 %include "ffocm.inc"            ; ...what goes about
@@ -43,6 +52,9 @@ ffo_clips:  db 0, 0FFh          ; (its clips are a later wave's)
 %include "fffin.inc"            ; ...its flippers
 %include "ffocp.inc"            ; its half of the frame
 %include "ffturn.inc"           ; ...two pairs in one place of the store
+%include "ffocw.inc"            ; ...what its displays show
+%include "ffocs.inc"            ; ...what is heard
+%include "ffocq.inc"            ; ...its attract
 %include "ffocd.inc"            ; its words
 %ifdef FF_TEST
 ffo_tlist:                      ; a step's snapshot: places and bytes

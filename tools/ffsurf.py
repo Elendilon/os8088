@@ -12,9 +12,8 @@ Where each thing comes from (under docs/plans/floppy-flipper/):
   the small cards'  surf/cards/out/: the two plates, the flippers' strips, a CGA's moods
   the model         surf/model/: osim.py build_constants(rate, table), eightways.table.*
   the ball          surf/ball/out/ (BALL below; surf/ball/SBALL.md)
-  the tune          surf/music/songs.json
-WHAT STANDS IN for a later wave's: one tune and the keys' own clacks are all the sound; no clip, no word,
-no attract, no help; and the cast is as a game begins with it, on the plate (docs/plans/FLOPPY-FLIPPER-SURF-ENGINE.md 1f, 3a, 3b).
+  the show          tools/ffsurfshow.py: what it says and plays, attract, the help pages
+WHAT STANDS IN for a later wave's: the cast is as a game begins with it, on the plate (docs/plans/FLOPPY-FLIPPER-SURF-ENGINE.md 3a).
 """
 import base64
 import json
@@ -29,6 +28,7 @@ import fftable as F                                # noqa: E402
 import ffesc as E                                  # noqa: E402  (what a block of colours is made with)
 import fffins as N                                 # noqa: E402  (a table's own flippers on the VGA)
 import ffk640 as K                                 # noqa: E402  (a small card's box)
+import ffsurfshow as SHOW                          # noqa: E402  (what it says and plays)
 
 SURF = F.PLAN / "surf"
 A = F.abi("ffoca.inc")
@@ -596,32 +596,8 @@ def ball_chunk(card):
 
 
 # --------------------------------------------------------------------------
-# the sound: the tune, and the keys' clacks; the window's pictures
+# the words the engine asks for (none: its displays are its own), the window's pictures
 # --------------------------------------------------------------------------
-TUNE = "eightfeet"
-
-
-def sound():
-    """What fftable.sound() returns: surf/music's bank and the table's one tune, both dresses, behind the collision map."""
-    import ffmusic
-    d = json.loads((SURF / "music/songs.json").read_text())
-    bank = ffmusic.parse_bank(str(SURF / "music/bank.bmb"))
-    parts = [b64(d["snd"]), b64(d["songs"][TUNE])]
-    assert parts[0] == bytes(ffmusic.build_snd(bank)), "songs.json's bank is not bank.bmb's: python3 surf/music/omusic.py emit"
-    base, rider, where = 160 * (LINES // 2), bytearray(), []
-    for p in parts:
-        rider += bytes(-len(rider) % 16)
-        where.append(((base + len(rider)) // 16, (len(p) + 15) // 16))
-        rider += p
-    n = A["FFEV_LAST"] + 1
-    sfx = bytearray(b"\xff\x00" * (n + A["FFSO_N"]))
-    for k, fx in (("FLIPL", "finl"), ("FLIPR", "finr"), ("FLIPDN", "finup")):      # (sfx.map's three rows of keys: the rest are 1f's)
-        at = 2 * (n + A["FFSO_" + k])
-        sfx[at:at + 2] = bytes([list(bank.sfx).index(fx), bank.sfx[fx].prio or 1])
-    mus = struct.pack("<HHHHHHHH", *where[0], 1, 0, A["FFU_SONG"] + 4, 0, 0, 0) + struct.pack("<HH", *where[1]) + b"\xff\xff" * n
-    return bytes(rider), mus, bytes(sfx), []
-
-
 def text_chunk():
     return bytes(A["FFW_SIZE"])
 
@@ -648,7 +624,7 @@ def describe():
           SIDE_Y=LINES, FLIP_STORE=LINES + F.SIDE_H, NPOSE=NPOSE, DISPLAYS=DISPLAYS, CYCLES=[], with_changes=lambda c: c,
           simmods=lambda: (model()[0].ffsim, model()[1]), sim=sim, model_check=model_check, konst_chunk=konst_chunk, props_chunk=props_chunk, coll_chunks=coll_chunks, art=art,
           sprites=sprites, vga_side_rows=vga_side_rows, flip_store=flip_store, flip_chunk=flip_chunk, cover_bits=lambda card: None, text_chunk=text_chunk, shots=shots,
-          clip_blob=lambda card=None: None, sound=sound, attract_chunk=lambda: None, help_words=lambda: None,
+          **SHOW.use(A),
           ball_chunk=ball_chunk, ball_pixels=ball_pixels, ball_palette=ball_palette, second_ball=second_ball, flip_store6=flip_store6, pose_boxes=pose_boxes, pose_boxes6=pose_boxes6,
           _ball=lambda: (None, _Poles()), POLE0=tuple(ball_()["start"]))
     return F
