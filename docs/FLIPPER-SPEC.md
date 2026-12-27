@@ -17,8 +17,8 @@ where they meet. A measurement is of its own day and build, and so is a "not run
 begin with 84 and 85 (one engine, each table's code in its file), then 8 (the frame),
 55, 86 and 107 (the displays), 57 (the window), 64 (attract), 66 (help), 67 (the
 half-step scroll), 89 to 93 (the speed round), 95 (scores and options), 99 to 101
-(the flip, the keys and the ball's rate), 110 to 116 (ESCAPEMENT) and 117 (how the
-files are packed).
+(the flip, the keys and the ball's rate), 110 to 116 (ESCAPEMENT), 117 (how the
+files are packed) and 119 (eight flippers, and flippers of a table's own kind).
 
 ## 1. Identity and files
 
@@ -1955,7 +1955,7 @@ and nothing in an image the ball crawls in. It is `ffv_v_ballc`'s `.n2`.
 
 ## 37. The faces' normals, kept (E9)
 
-*(Section 92.3: a place a round of the wait, not one an image.)*
+*(Section 92.3: a place a round of the wait, not one an image. Section 119.1: a table may have none.)*
 
 *(Section 91: the hit reads an entry into registers and keeps its angle's cosine
 and sine as well.)*
@@ -5289,7 +5289,8 @@ The rows of `FFJ_FL` and `FFJ_BLINK` are in 640K's chunk, empty.
 
 ## 80. A flipper kept in bands (VGA)
 
-*(Section 89: the changes are `ffv_clist`'s lists.)*
+*(Section 89: the changes are `ffv_clist`'s lists. Section 119.4: a table may have more bands, its clean
+copy in bands too, and eight flippers.)*
 
 `apps/flipper/ffband.inc`. The VGA's spare memory is 16,368 addresses; four
 flippers in six whole boxes each are 16,400. So a flipper is ONE clean copy of
@@ -5434,7 +5435,7 @@ fail.
 |---|---|
 | the frame, the clock and the waits, the path and the pole, the wheel, the camera, the keys | `ffeng.asm` |
 | the physics' primitives: `move` and its fast way, `bounce`, a flipper struck, moved, its boxes and its faces' normals, the caps, `region`, a patch over the map | `ffphys.inc`, `ffpmac.inc` |
-| the model's state that every table has: place, speed, level, state, four flippers, score, clock, region, tilt, the step's events | `ffstate.inc` |
+| the model's state that every table has: place, speed, level, state, four flippers (eight, of a table's own kind: 119), score, clock, region, tilt, the step's events | `ffstate.inc` |
 | the displays' director, a clip's start, stop and camera, a line of words with its figures; a step's events as sound, words, clip and song | `ffdisp.inc` |
 | attract: the pan, the lamp show's walk, the pages, a game begun | `ffattr.inc` |
 | a pose asked for (`ffe_due`), its class, its sprite's box; which lamp flashes | `ffeng.asm` |
@@ -5442,7 +5443,7 @@ fail.
 The video modules and the shell are ONE of each and take what differs from the
 table's own chunks (bands, loose sprites, colours by state, a second ball).
 
-What stays a table's: its ball step's own order and its forces, its held states,
+What stays a table's: its ball step's own order and its forces, flippers of another kind than the engine's (119), its held states,
 its rules, the walk that says which pose each of its props has, what its words
 say. A bumper's or a sling's kick is one shared `bounce` with a table's own
 constants. A drop bank is a table's own patches (seven boxes in one, a grid of
@@ -5493,8 +5494,8 @@ would each have to stand at a fixed place for ever.
 ### 85.2 The interface (`fftab.inc`)
 
 The program's image begins with its head: `FF_IFACE`; how many names its engine
-had; its bytes and its zeros; flippers; the sizes of its `FFQ` and `FFO`; its
-last event; the normals' room; its state to be zeroed; then its hooks, near
+had; its bytes and its zeros; flippers (over four, all of its own kind: 119); the sizes of its `FFQ` and `FFO`; its
+last event; the normals' room (0: it has none); its state to be zeroed; then its hooks, near
 pointers, which the engine reads from its own copy (`ffth`). `FFT_HOOKS` in the
 program names them all, in order, and the build stops when one is missing.
 
@@ -9919,3 +9920,205 @@ steps - and the place drawn from, the centre, the frame and the pole the same in
 ball is never drawn a unit from its place and rolls. It fails when the model's ball was never on both
 sides of a unit's line. With the rule out: the frame changed in 15 images of 120 on ESCAPEMENT, in 7 of
 120 on 640K under Turbo at half refresh.
+
+## 119. Eight flippers, and flippers of a table's own kind (2026-12-27)
+
+EIGHT WAYS (`plans/floppy-flipper/surf/`, `plans/FLOPPY-FLIPPER-SURF-ENGINE.md`) has eight flippers in four bands of
+lines, a pair each. Two of them rest part way along their swing and go either way; six strike on one side only,
+and are not there until they are won. Its model is `surf/model/osim.py` (`fins_move`, `flipper_hit`). What is here makes
+the engine ready for it. The table is not ported; 119.6's test table stands in for it.
+
+**A table with four flippers pays 16 bytes of engine, 80 of the VGA's module, 16 of each ring card's, and no
+clock** (119.8). No byte of it is in a table that does not ask.
+
+### 119.1 Whose the stroke and the strike are
+
+**The engine runs four flippers of its own kind** (`FFE_NFLMAX`: `ffphys.inc`, the gain, the cap, the grip, a leant
+normal kept by place). **A table may have eight of its own** (`FFE_NFLOWN`). Over four, they are all the table's:
+`FFTH_NFL` says how many, `ffp_setup` passes over the boxes, bands and normals it makes for its own stroke, and no
+normal is filled in the waits. What the engine does for all of them is the picture: `ffe_poses` reads each one's
+place and asks for its pose.
+
+They are not in the engine because nothing of the three tables' strokes is wanted by such a flipper: no gain, no
+cap, no grip, and other rules for which side strikes. Eight of the engine's kind would be some 200 bytes of every launch
+for arrays no table uses.
+
+**No normals.** A flipper whose face is square to its own line has its normal in the sine and cosine the strike has
+fetched. `FFT_NTSZ` 0 is a table with none, and needed nothing: a flipper the pool has no room for was always worked out.
+The three swings of EIGHT WAYS would have been 12.7KB of the table's 35.
+
+### 119.2 Where eight have their places, and why no number moves
+
+Three places every table shares had room for four. None was moved, so `FF_IFACE` stays 2 and `FF_ABI` 19 by 85.2's
+own rule: a table built before runs on this package (tried: ESCAPEMENT's old file under the new one, 161 frames right).
+
+| | four | eight |
+|---|---|---|
+| `[ffs_fp]`, the places | 4 words | 8, on over `[ffs_fw]`, the engine's stroke's rates, which such a table does not call |
+| `FFQ_SWING0`.. | 4 | 8, on over `W_UP`, `ACC_UP`, `W_DN`, `ACC_DN`, which are the same stroke's (`FFQ_SWING4`) |
+| `FFO_FLIP` | 4 records | not used: its own records are in its own part of the list, `FFO_FIN` |
+
+**`FFQ_SWINGi` is then what a pose is worked out by and nothing else**: round(place x (`FFJ_NPOSE` - 1) / SWING). So **a
+flipper with fewer pictures than another** is told its swing longer by that much, and no table of poses by flipper is
+wanted: EIGHT WAYS' six have three pictures where his two have five, and their SWINGs are written twice as long. A place's
+picture is the same to the bit.
+
+`FFO_CAP` stays 640. 640K's 552 bytes are not grown by four records it has not got.
+A new package refuses nothing it took; an old package refuses the new table with "This table wants another version"
+(tried: `FFERR_TVER`), for `ffe_dtime` is a new name at `ffexp.inc`'s end and a table built now counts it.
+
+### 119.3 `fffin.inc`
+
+Source for a table's own code, as `ffstep.inc` is. `FFT_NFL` flippers (2 to 8) in `FFT_NFIB` bands. Its head says what the
+table names first. The record is `FFIN_*`, a band `FFIB_*` (`ffabi.inc`); a table's tool writes both, the boxes with them.
+
+| | |
+|---|---|
+| `fin_reset` | a new game: AL = those that are there, a bit each |
+| `fin_move` | the strokes: AL = the inputs. Every step, before the ball |
+| `fin_ball` | the two of the band the ball is in, after the move |
+| `fin_forget` | no side known |
+| `fin_show` | an image: one that is not there in pose `FIN_AWAY` |
+| `[fin_on]`, `[fin_held]` | which are there; which are held at place 0 and meet no ball. Whoever writes one writes FFh to `[fin_new]` |
+| `[fin_side]`, `[fin_band]`, `[fin_down]`, `[fin_fd]` | the model's `fside`, `band`, `fdown`, `fd` |
+
+- **Its home** (`FFIN_HOME`) is a place; at one end for the ordinary kind. With `FFIN_FRONT` 0 its key sends it up,
+  or down when a loose ball is under its line as the key goes down: the sign of a sum of two products of up to 32 bits,
+  exact, made only then.
+- **Its rates** (`FFQ_STROKE`) are bytes, out above its home and below, back above and below. Where it is going and how fast is
+  worked out as its key changes; a step moves those on their way and passes over the rest.
+- **Its front**: a side, 1 or -1, 0 both. Touched on its back a ball goes by, and the side kept is the back's until
+  the ball has been clear on the front's.
+- **FLIP** is said when it moved in this step and its key is down, whichever way it went (the engine's kind says it
+  for `fd` over 0).
+- **It is not there**: no key moves it, no ball meets it.
+
+A step's band is two compares of whole units while the ball stays between two bands' ends; at an end the fraction decides,
+so that the band is the model's on every step.
+
+**Measured** (`ff8.py --cost`, MartyPC, 3,000 steps of a script that works both Shifts as fast as a hand can):
+
+| clocks a step, mean / 95th / worst | VGA | CGA | Hercules |
+|---|---|---|---|
+| the step's head and `fin_move` | 2.3k / 6.3k / 10.1k | 2.2k / 6.8k / 11.1k | 2.1k / 7.0k / 10.7k |
+| ...with none on its way | 0.6k | 0.6k | 0.6k |
+| `fin_ball`, nothing touched | 1.5k / 3.2k / 6.1k | 1.5k / 3.2k / 6.0k | 1.6k / 3.1k / 6.2k |
+| ...with one touched, both of the band asked | 6.9k / 9.1k / 9.2k | 6.7k / 9.1k / 9.2k | 7.1k / 9.1k / 10.6k |
+
+The dear steps of `fin_move` are those a key changes in, all four of its flippers told where to go: one step of an image.
+
+### 119.4 The poses on the VGA
+
+Section 80's bands, and what EIGHT WAYS' eight did not fit:
+
+| | was | is |
+|---|---|---|
+| flippers a module takes (`FFJ_MAXFL`) | 4 | 8 |
+| bands a pose | 3 | 3, or what the table says, to 15 (`FFBK_NB`'s low half) |
+| the clean copy | the box, whole | the same, or in bands of its own: a record like a pose's before pose 0's |
+| a box's lines (`FFV_R80N`) | 72 | 75. His two, in five poses from 60 degrees down to 48 up, are 74. The three rows were free |
+| poses (`FFV_MAXPOSE`) | 8 | 8: five are the most here |
+
+`FFBK_N` was a word whose high byte was 0; that byte is `FFBK_NB`, and 0 is what the files that exist have. An old
+module reads the two as one number, over what it takes, and refuses. The stride of a pose's record is written into the
+one instruction that multiplies by it.
+
+**The clean copy is the plate** (`tools/fffins.py`). So a flipper that is always there is painted on the plate at
+rest: that pose is a band of no lines, and what is the same in all its poses is in the store nowhere. One that may be
+away has the plate for that pose, at no cost. A band is one run of addresses, so a short one may lie beside the compose
+buffer, in what the loose things' cells leave (`fffins.beside`).
+
+**The ring cards keep whole boxes** and took no change but `FFJ_MAXFL`. `FFJ_NPOSE` is one number there too: a flipper with fewer
+pictures wants spans made for pairs that nobody asks for (`ffv_xfill` reads past its last pose, inside the store), and
+the pool of spans (`FV_XPOOL`) holds the first flippers' only. Their art for this table is not made; when it is, either
+all have as many or the pool is given to those that have most.
+
+**Measured on the glass** (the test table, 1,476 images): a change of pose 10.7k clocks after the sync, two in one image
+19.5k, four 38.3k. A key of EIGHT WAYS works four, of which a view has two, or four when it holds both the arms and
+his own.
+
+### 119.5 Two pairs that take turns in one place
+
+No view of a 640-line table has both the top pair (lines 62 to 127) and the bottom one (468 to 515), so they have one
+place in the store. **It is built** (`ffturn.inc`, for a table's own code; the module has 37 bytes for it):
+
+- **`FFV_PUT`** (`FFV_POSE`, AH = 83h): CX words a plane from ES:SI into VRAM at DI. It is the module's whole part, and
+  is good for whatever nobody sees.
+- Each pair's part of the store lies in RAM in runs of 64 addresses, plane after plane, in `FFL_BALL1`'s segment, behind a
+  split palette's block if there is one. Both are 18,826 bytes. The file's store has the bottom pair.
+- `turn_image`, in every image behind the poses asked for: when the view is past the line half way between (8 lines either
+  way are the one's that is there), the other pair is written over it, three runs an image.
+- **A pair that stands as the glass has it wants nothing of the store.** The store is read when one of the two changes
+  pose in the view, or comes into it in another pose than it left. In that image all that is still to come is written.
+- `FFV_SHOW` paints none of the four: they begin in the pose that is the plate (`FFBK_PAIR` less 1), which is EIGHT WAYS'
+  own beginning, with six not won.
+
+| measured (VGA) | clocks |
+|---|---|
+| an image with nothing to do | 0.3k |
+| three runs | 13.4k to 16.5k |
+| a whole pair at once, 34 or 35 runs | 161k: the image is late by a refresh or two |
+
+**Why not simply before the view is there.** A hard flip moves the view 24 lines an image (`ffs2.py --swap` on
+ESCAPEMENT), so from the middle line to the first line of a pair, 62 to 70 lines, is three images: nine runs of 35. And those
+images have 1k to 10k clocks over (the same). The rule above is what makes it cheap: struck from below, the ball brings the
+view to the top pair with the keys let go and both at rest, and it has five images and more to climb to them. A Shift
+held all the way, or pressed as they come in, costs the one late image.
+
+### 119.6 The test table, and the checks
+
+`tests/flipper/ff8fins.asm`, `ff8fins.inc`, `ff8sim.py`, `ff8table.py`: EIGHT WAYS' own map, plate and flippers, and a step that
+stands in - a ball that falls over the sea and rises under it, put at another of 24 places every 0.75 s, some of the
+last four flippers there and some not; Space holds his two down. **Its flippers are osim.py's own two methods, inherited.** It is
+on no disk that ships (`make build/fftest/eight-t720.img`). The picture is made for the VGA; the physics runs on all three.
+
+- `flipper-eight-trace-vga`, `-cga`, `-herc`: 60,000 steps a card, 27 values and the events after every one, the model's. The script
+  must meet every flipper struck, his two struck down, and each of the six letting a ball by, or the row is red.
+- `flipper-eight-picture-vga`: 1,476 images, every colour of each against the plate, the poses and the ball, with the keys worked and
+  the view sent the whole way 18 times at 8, 14 and 24 lines an image; all 32 poses seen.
+- **Broken on purpose**: a front turned round (`--break trace`), a mismatch at step 210; the clean copies' bytes from one address on
+  (`--break shape`), 119 images of 196 wrong; the coming pair's runs not written (`--break turn`), 127 of 197.
+- Not judged: the image a view is CUT in to a ball put elsewhere (23 of them). The flippers that come in with it are
+  painted behind the beam for one refresh. No table's rules cut a view downward; one that did would see it.
+
+### 119.7 What EIGHT WAYS' own picture still wants
+
+`surf/fit.py` says the fins are 8,648 addresses and that 547 are left. **It counts a clean copy that has the
+flipper at rest in it, and nothing for the plate under six that are not won yet.** By `tools/fffins.py`, on the same pictures, the
+top and the bottom pair in turns, his own two always there:
+
+| bands a pose | the store, six may be away | ...none may | the eight's records in `FFC_FLIP` |
+|---|---|---|---|
+| 5 | 9,565 | 8,569 | 1,622 |
+| 6 | 9,259 | 8,248 | 1,874 |
+| 7 | 9,022 | 7,998 | 2,126 |
+
+There are 8,560 addresses in a run (lines 712 to 818), and beside the compose buffer what 3,973 of 4,608 leave: 635, in
+strips of 64 at the most. So **seven bands fit by 173**, less what the strips waste, and `FFJ_BYTESV` (1,928 bytes, the most the VGA's
+module copies of `FFC_FLIP`) must then go to some 2,400, for the other sprites are 18 bytes each. Or the six are taken away
+and brought back by whatever writes his cast from RAM (the plan's 3a), and six bands fit with 300 over. Either is the
+table's to choose; both work in the module as it is but for that one constant.
+
+The turns' 18.8KB of RAM were in no budget: with the cast's 55.9 it is 74.8 of the 88 there are.
+
+### 119.8 Bytes and clocks, before and after
+
+| | before | after |
+|---|---|---|
+| `ffeng`, unpacked | 59,472 | 59,488: `ffp_setup` 16 more; `[ffe_pfp]`'s 8 took a paragraph's slack |
+| ...the test engine | 64,368 | 64,384 of a part's 65,024 |
+| `ffvga` | 39,169 | 39,249: `ffv_binit` 54, `ffv_v_pose` 37, `ffv_bcln` 27, `FFV_SHOW` 21, and 23 taken out of the bands' two walks |
+| `ffcga`, `ffherc` | 42,880, 51,392 | 42,896, 51,408 |
+| the spine | 18,762 | 18,764 |
+| `FLIPPER.O88` | 80,380 | 80,556; no disk has a cluster less |
+| the three tables' code | 12,033, 18,984, 19,008 | the same; two bytes of each say how many names the engine has |
+
+A free-flight step, clocks (`ffe2.py`, `ffk2.py`, `ffs2.py` `--cost`), before and after; the timer falls elsewhere from run to run:
+
+| | VGA | CGA | Hercules |
+|---|---|---|---|
+| Event Horizon | 3,618 / 3,621 | 3,691 / 3,693 | 3,617 / 3,618 |
+| 640K | 3,269 / 3,265 | 3,505 / 3,508 | 3,814 / 3,794 |
+| ESCAPEMENT | 3,543 / 3,537 | 3,600 / 3,606 | 3,695 / 3,696 |
+
+Every step: within 14 clocks on all nine.

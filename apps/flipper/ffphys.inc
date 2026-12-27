@@ -891,28 +891,7 @@ ffp_flipper_hiti:
     mov [ffp_cc + si], bx
 .turned:                        ; BP = rx, DI = ry, BX = c, CX = s
     push si
-    mov ax, bp                  ; wv = r14(ry c - rx s): across the flipper
-    imul cx
-    push dx
-    mov si, ax
-    mov ax, di
-    imul bx
-    sub ax, si
-    pop si
-    sbb dx, si
-    FP_R14D
-    push dx
-    mov ax, bp                  ; u = r14(rx c + ry s): along it
-    imul bx
-    push dx
-    mov si, ax
-    mov ax, di
-    imul cx
-    add ax, si
-    pop si
-    adc dx, si
-    FP_R14D                     ; DX = u
-    pop di                      ; DI = wv
+    FP_ALONG                    ; DX = u, DI = wv
     pop si
     mov bx, [ffp_ftab + si]
     cmp word [ffs_fd + si], 0   ; (a stroke beginning with the ball in the
@@ -1011,21 +990,7 @@ ffp_flipper_hiti:
     or dx, dx
     jz .np0j                    ; (r14(0) = 0: the ball is not moved)
     mov word [ffp_vdirty], 1    ; (and [ffp_clean] 0, in one)
-    mov cx, dx
-    mov ax, dx
-    imul bp
-    FP_R14D
-    mov ax, dx
-    cwd
-    add [ffs_x], ax
-    adc [ffs_x + 2], dx
-    mov ax, cx
-    imul di
-    FP_R14D
-    mov ax, dx
-    cwd
-    add [ffs_y], ax
-    adc [ffs_y + 2], dx
+    FP_PUTOFF
 .np:
     ; the velocity off the surface's, which is w x arm with wk = dir x fd x K_W:
     ; BX = rvx, CX = rvy (a still flipper's surface is still: .stand). dir x K_W
@@ -1052,16 +1017,8 @@ ffp_flipper_hiti:
     adc dx, 0
     mov cx, [ffs_vy]
     sub cx, dx
-    mov ax, bx                  ; DX = vn (.rel's lines, in line: a stroke's
-    imul bp                     ; strike is the dear step), into the surface
-    push dx                     ; under 0
-    mov si, ax
-    mov ax, cx
-    imul di
-    add ax, si
-    pop si
-    adc dx, si
-    FP_R14D
+    FP_ONTO                     ; DX = vn (.rel's, in line: a stroke's strike is the
+                                ; dear step), into the surface under 0
     or dx, dx
     jge .r0
 .jb:
@@ -1250,16 +1207,7 @@ ffp_flipper_hiti:
     sub [ffs_vy], ax
     jmp .gripped
 .rel:                           ; DX = r14(BX x BP + CX x DI). Clobbers AX, SI
-    mov ax, bx
-    imul bp
-    push dx
-    mov si, ax
-    mov ax, cx
-    imul di
-    add ax, si
-    pop si
-    adc dx, si
-    FP_R14D
+    FP_ONTO
     ret
 .gneg:
     neg ax
@@ -1921,6 +1869,12 @@ ffp_near:
 ffp_setup:
     push ds
     pop es
+    mov bx, [ffe_nfl2]          ; FLIPPERS OF THE TABLE'S OWN (FLIPPER-SPEC 119): none
+    cmp bx, 2 * FFE_NFLMAX      ; of what is made here for the engine's stroke and
+    jbe .ours                   ; strike, and no normals to fill in the waits
+    mov [ffp_nfi], bx
+    jmp .own
+.ours:
     ; EACH FLIPPER'S BOX, [ffp_fbox]: x lo, x hi, y lo, y hi from its pivot.
     ; The model's FBOX either side - or, with its switch FBOX_FIT, the box
     ; that fits the flipper's sweep (Sim.__init__: the tip at every fourth
@@ -2074,6 +2028,7 @@ ffp_setup:
     inc si
     cmp si, [ffe_nfl2]
     jb .fn0
+.own:
     mov ax, 0FFFFh              ; the angles kept (.turn): none yet
     mov di, ffp_cp
     mov cx, FFE_NFLMAX
