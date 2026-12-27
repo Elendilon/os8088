@@ -1503,10 +1503,12 @@ def pelican(A, pose="idle", breath=None, flinch=False):
           "hit": dict(lean=-6, neck=[(3, -29), (8, -38), (3, -45), (0, -51), (4, -57)], hd=(7, -59), up=[(12, -67), (24, -72), (42, -80), (55, -84), (57, -80), (50, -74), (36, -66), (22, -59), (13, -57)],
                       bag=[(12, -55), (24, -54), (40, -53), (55, -48), (56, -43), (44, -40), (30, -40), (18, -44), (11, -49)])}[pose]
     if breath is not None:                                                   # an empty pouch hangs; a full one is a balloon that rests on his chest
-        lo, hi = [(56, -36), (47, -31), (36, -32), (25, -39), (15, -48), (7, -56)], [(74, -30), (71, -9), (47, 2), (20, 0), (3, -16), (0, -44)]
+        lo, hi = [(56, -36), (47, -31), (36, -32), (25, -39), (15, -48), (7, -56)], [(69, -35), (66, -23), (47, -14), (27, -4), (7, -10), (0, -42)]
         P0 = dict(P0, bag=[(6, -61), (18, -58), (40, -48), (60, -42)] + [(a + (c - a) * breath, b + (d - b) * breath) for (a, b), (c, d) in zip(lo, hi)])
     if flinch:                                                               # his head goes back into his shoulders, and what was in it goes into his pouch
         P0 = dict(P0, lean=-19, neck=[(-5, -32), (0, -40), (-5, -46), (-11, -50), (-9, -57)], hd=(-6, -58), up=[(a - 6, b + 7) for a, b in P0["up"]], bag=[(a - 6, b + 7) for a, b in P0["bag"]])
+    if breath is not None or flinch:                                         # (what hangs lowest hangs by his chest: at line 184 and from there to the right his own fin has its place)
+        P0 = dict(P0, bag=P0["bag"][:4] + [(a, min(b, -21 if a >= 50 else -14 if a >= 34 else -4)) for a, b in P0["bag"][4:]])
     x, l = POST
     A.at(x, l)
     for q, d in ((-5, 0.44), (6, 0.62)):                                                                       # webbed feet, over the edge of his post

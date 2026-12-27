@@ -204,20 +204,20 @@ ffoc_event:
 %endmacro
 %define FFOC_A 80h              ; (...the timer so many on, the event's argument)
 .sets:
-    FFOC_SET PELICAN, FFOT_T_FLINCH, 5
-    FFOC_SET PELICAN, FFOT_T_GRIT, 5
-    FFOC_SET BOY, FFOT_T_BOY, 5
-    FFOC_SET BOY, FFOT_T_GRIT, 5
-    FFOC_SET MORAY, FFOT_T_MHIT, 5
+    FFOC_SET PELICAN, FFOT_T_FLINCH, 8
+    FFOC_SET PELICAN, FFOT_T_GRIT, 8
+    FFOC_SET BOY, FFOT_T_BOY, 8
+    FFOC_SET BOY, FFOT_T_GRIT, 8
+    FFOC_SET MORAY, FFOT_T_MHIT, 8
     FFOC_SET MORAY, FFOT_T_MIN, 22
-    FFOC_SET MORAY, FFOT_T_GRIT, 5
-    FFOC_SET BOAT, FFOT_T_GRIT, 5
-    FFOC_SET DIVER, FFOT_T_DIVER, 5
-    FFOC_SET GULL, FFOT_T_GULL0 | FFOC_A, 5
-    FFOC_SET CAUGHT, FFOT_T_GULL0 | FFOC_A, 5
+    FFOC_SET MORAY, FFOT_T_GRIT, 8
+    FFOC_SET BOAT, FFOT_T_GRIT, 8
+    FFOC_SET DIVER, FFOT_T_DIVER, 8
+    FFOC_SET GULL, FFOT_T_GULL0 | FFOC_A, 8
+    FFOC_SET CAUGHT, FFOT_T_GULL0 | FFOC_A, 8
     FFOC_SET CAUGHT, FFOT_T_GRIN, 14
     FFOC_SET SHUT, FFOT_T_SHUT, 13
-    FFOC_SET LAUNCH, FFOT_T_THROW, 4
+    FFOC_SET LAUNCH, FFOT_T_THROW, 7
     FFOC_SET FIN, FFOT_T_BLUSH, 14
     FFOC_SET FIN, FFOT_T_GRIN, 23
     FFOC_SET RIDE, FFOT_T_GRIN, 14
@@ -225,14 +225,14 @@ ffoc_event:
     FFOC_SET SPOUT, FFOT_T_GRIN, 14
     FFOC_SET GOLD, FFOT_T_GRIN, 14
     FFOC_SET PEARL, FFOT_T_GRIN, 14
-    FFOC_SET SCOOP, FFOT_T_THROW | FFOC_A, 5
+    FFOC_SET SCOOP, FFOT_T_THROW | FFOC_A, 7
     FFOC_SET SCOOP, FFOT_T_GRIN, 14
-    FFOC_SET TOSS, FFOT_T_THROW | FFOC_A, 5
+    FFOC_SET TOSS, FFOT_T_THROW | FFOC_A, 7
     FFOC_SET LOST, FFOT_T_FRIGHT, 13
     FFOC_SET FLAT, FFOT_T_FRIGHT, 13
     FFOC_SET SPLAT, FFOT_T_FRIGHT, 0
     FFOC_SET DUNK, FFOT_T_DUNK, 6
-    FFOC_SET PUSH, FFOT_T_GRIT, 5
+    FFOC_SET PUSH, FFOT_T_GRIT, 8
 .sets1:
 
 ; ffoc_splash - water at CX, BX (64ths). Clobbers AX
@@ -517,13 +517,11 @@ ffoc_under:
 ; ffoc_face - AL = his face (ocast.py face()). Clobbers AH, BX, CX, DX, SI
 ; -----------------------------------------------------------------------------
 ffoc_face:
+    mov al, FFOX_FACE_NONE
     cmp byte [ffo_peek], 0
     je .on
-    mov al, FFOX_FACE_NONE
-    cmp byte [ffo_back], 0
+    cmp byte [ffo_back], 0      ; (he turns round: his face above is back from that moment)
     je .r
-    cmp word [ffoc_cam], 288    ; (nobody can see both of them)
-    jb .r
 .on:
     mov cx, [ffs_splat_t]
     jcxz .clean
@@ -709,7 +707,7 @@ ffoc_others:
     mov cx, [ffq + FFQ_SPLAT_T]
     sub cx, bx                  ; CX = how long it has been there, tenths
     inc ax
-    cmp cx, byte 2
+    cmp cx, byte 4
     jb .spl
     inc ax
     cmp cx, byte 30

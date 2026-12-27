@@ -1836,7 +1836,7 @@ ffe_ahead:
     shr bx, 1                   ; reckoned, and nothing of the cast is worth a late image)
     shr bx, 1
     sub ax, bx
-    sub ax, FFE_AHMARG / 2
+    sub ax, 2 * FFE_AHMARG
     jbe .e
 .ring:
     mov cx, 4
