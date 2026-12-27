@@ -50,6 +50,7 @@ ffv_linit:
     mov byte [ffv_lon], 0
 %ifndef FFLO_VGA
     mov word [ffv_ll2], 0FFFFh
+    mov word [ffv_lnum], 0
 %endif
     mov bx, [ffv_fj + FFJ_FLS]
     or bx, bx
@@ -61,6 +62,13 @@ ffv_linit:
     mov [ffv_lot], bx
     mov ax, [bx + FFLO_FIRST]
     mov [ffv_lfst], ax
+    mov [ffv_llast], ax
+%ifndef FFLO_VGA
+    mov al, [bx + FFLO_NSLOT]
+    xor ah, ah
+    shl ax, 1
+    mov [ffv_lnum], ax
+%endif
     push es
     push ds
     pop es
@@ -139,14 +147,7 @@ ffv_lnew:
 ; = 1: they do not meet, or the cell does not hold it, and it is the new alone.
 ; Clobbers everything but DS
 ffv_lunion:
-    push ds
-    pop es
-    mov si, ffv_ln
-    mov di, ffv_lb
-    movsw
-    movsw
-    movsw
-    movsw
+    call ffv_lalone
     mov si, [ffv_lsl]
     mov di, ffv_lb
     mov bx, [ffv_ltb]
@@ -161,12 +162,7 @@ ffv_lunion:
     call .axis
     jnc .r
 .ur:
-    mov si, ffv_ln
-    mov di, ffv_lb
-    movsw
-    movsw
-    movsw
-    movsw
+    call ffv_lalone
     stc
 .r:
     ret
@@ -177,10 +173,15 @@ ffv_lunion:
     add dx, [si + LB_W]
     mov bp, [di]
     add bp, [di + LB_W]         ; BP = the new one's end
+%ifdef FFLO_VGA
+    cmp byte [ffv_lone], 0      ; (one that has one place for the plate: with what is between them)
+    jne .a0
+%endif
     cmp ax, bp
     jae .no
     cmp [di], dx
     jae .no
+.a0:
     cmp ax, [di]
     jbe .a1
     mov ax, [di]
@@ -198,6 +199,18 @@ ffv_lunion:
     ret
 .no:
     stc
+    ret
+
+; ffv_lalone - [ffv_lb] = the new box alone. ES = DS; clobbers SI, DI
+ffv_lalone:
+    push ds
+    pop es
+    mov si, ffv_ln
+    mov di, ffv_lb
+    movsw
+    movsw
+    movsw
+    movsw
     ret
 
 ; ffv_linter - where the box at SI meets the cell's, [ffv_lb]: AX, DX = its
@@ -258,8 +271,7 @@ ffv_lgeo:
     add si, [bx + FFLO_PICS]
     add si, ffv_fj
     mov [ffv_lrec], si
-    mov bl, [si + FFLP_W]
-    mov bh, [si + FFLP_H]
+    mov bx, [si + FFLP_W]       ; (and FFLP_H)
     mov al, [si + FFLP_HY]
     cbw
     mov dx, ax
@@ -284,6 +296,15 @@ ffv_lgeo:
     mov [ffv_ln + LB_Y], dx
     neg ax
     add ax, [ffv_lx]
+%ifdef FFLO_VGA
+    or bl, bl                   ; (IN PARTS: it stands on whole addresses, the nearest)
+    jns .plain
+    and bl, ~FFLP_PARTS
+    inc ax
+    inc ax
+    and al, ~3
+.plain:
+%endif
     mov cx, ax
     and cl, 3
     mov [ffv_lsh], cl
@@ -309,9 +330,34 @@ ffv_lgeo:
 ; and every copy is the latches'
 ; =============================================================================
 ; -----------------------------------------------------------------------------
-; ffv_loose - FFV_LOOSE. Clobbers everything but DS
+; ffv_loose - FFV_LOOSE. IN TWO IMAGES when it is asked so (FLIPPER-SPEC 120.18): with FFLO_HALF
+; the cell is made, the table alone, and no more; the next asking, FFLO_REST, keeps the plate, draws
+; and owes it. Between them any other asking drops the half, and nothing may change
+; what is under it. -> AL = 1: the half that was asked for is done; 2: NOTHING WAS DONE, for of the
+; slots that share a cell another one's thing lies where this is to be: each keeps the plate under
+; its own, and what the later of two kept is no plate; 3: it is away, for its cell does not hold where
+; it was and where it is to be. Clobbers everything but DS
 ; -----------------------------------------------------------------------------
 ffv_loose:
+    test al, FFLO_REST
+    jnz .second
+    mov [ffv_lhalf], al
+    and al, ~FFLO_HALF
+    mov byte [ffv_lheld], 0
+    call .ask
+    mov al, [ffv_lheld]
+    ret
+.second:
+    test byte [ffv_lhalf], FFLO_REST
+    mov byte [ffv_lhalf], 0
+    mov al, 0
+    jz .r1
+    call ffv_lmode
+    call ..@ffv_t_lkeep0
+    mov al, 1
+.r1:
+    ret
+.ask:
     call ffv_lask
     jnc .go
 .r0:
@@ -319,38 +365,81 @@ ffv_loose:
 .go:
     cmp word [ffv_lpic], 0FFh
     jne .new
+.gone:
+    mov si, [ffv_lsl]
     cmp byte [si + LS_ON], 0
-    je .r0
-    call ffv_lready             ; (what it still owed is paid)
+    je .q                       ; (from .new, which has set the latches' mode: not out with it. What was
+                                ; written next as it found it - a piece of the cast, a run of the
+                                ; flippers' store - was the latches' four pixels all over)
+    call ffv_lown               ; (what it still owed is paid)
     call .off                   ; AWAY: the plate back
     mov si, [ffv_lsl]
     mov byte [si + LS_ON], 0
     dec byte [ffv_lon]
+.q:
     jmp ffv_ldone
 .new:
     call ffv_lready
     call ffv_lgeo               ; [ffv_ln] = its box now
+    mov ax, [ffv_ln + LB_A]     ; (one that is not whole on the table is not there)
+    cmp ax, 80
+    jae .gone
+    add ax, [ffv_ln + LB_W]
+    cmp ax, 80
+    ja .gone
+    mov ax, [ffv_ln + LB_Y]     ; (nor over its top or its foot: the spray under a ball in the last lines
+    or ax, ax                   ; of the deep was written ten lines past the table, into the compose
+    js .gone                    ; buffer and the cells)
+    add ax, [ffv_ln + LB_H]
+    cmp ax, [..@ffv_atl]
+    ja .gone
+    mov di, [ffv_ltb]
+    mov ax, [di + FFLS_S0]
+    cmp ax, [di + FFLS_S1]
+    mov byte [ffv_lone], 0
+    jne .free
+    inc byte [ffv_lone]
+    call ffv_lalone
+    mov si, ffv_ls
+.m:
+    cmp si, [ffv_lsl]
+    je .mn
+    cmp byte [si + LS_ON], 0
+    je .mn
+    call ffv_linter
+    jc .mn
+    mov byte [ffv_lheld], 2
+    mov byte [ffv_lhalf], 0
+    jmp ffv_ldone
+.mn:
+    add si, LS_SIZE
+    cmp si, ffv_ls + FFLO_MAX * LS_SIZE
+    jb .m
+.free:
     call ffv_lunion
     mov si, [ffv_lsl]
     jc .was                     ; (apart: the new box alone - nothing there yet?)
     cmp byte [si + LS_ON], 0
     jne .cell
-    push ds
-    pop es
-    mov si, ffv_ln
-    mov di, ffv_lb
-    movsw
-    movsw
-    movsw
-    movsw
+    call ffv_lalone
     jmp short .cell
 .was:                           ; BOTH places in one cell, when they meet...
     cmp byte [si + LS_ON], 0
     je .cell
+    cmp byte [ffv_lone], 0      ; (A SLOT WITH ONE PLACE FOR THE PLATE: that is still to be paid
+    je .was1                    ; from. It goes, and is there at its next asking)
+    mov byte [ffv_lheld], 3
+    mov byte [ffv_lhalf], 0
+    jmp .gone
+.was1:
     call .off                   ; ...or the plate back over the old one
 .cell:
 ..@ffv_t_lcell0:
     call ffv_lcell              ; the cell: the table, without ball or thing
+    test byte [ffv_lhalf], FFLO_HALF
+    jz ..@ffv_t_lkeep0
+    or byte [ffv_lhalf], FFLO_REST
+    jmp ffv_ldone
 ..@ffv_t_lkeep0:
     mov si, [ffv_lsl]
     xor byte [si + LS_SV], 1
@@ -398,13 +487,24 @@ ffv_lat:
     ret
 
 ; ffv_lready - what the slot's sprites still owe is paid: only one the view does
-; not hold can (the rest went after the last sync), so nobody sees it. Leaves
-; write mode 1
+; not hold can (the rest went after the last sync), so nobody sees it. SLOTS THAT
+; SHARE A CELL (their two places for the plate are one: FFLS_S0) pay the slot's that
+; had it last, for it is about to be written over. Leaves write mode 1
 ffv_lready:
+    call ffv_lown
+    mov di, [ffv_ltb]
+    mov ax, [di + FFLS_S0]
+    cmp ax, [di + FFLS_S1]
+    jne ffv_lown.r
+    mov bx, [ffv_lsp]
+    xchg bx, [ffv_llast]
+    jmp short ffv_lown.two
+; ...its own alone: for one that goes, which wants no cell. Another's is paid with its image
+ffv_lown:
     call ffv_lmode
     mov bx, [ffv_lsp]
+.two:
     call .p
-    mov bx, [ffv_lsp]
     inc bx
 .p:
     cmp byte [ffv_po + bx], 0
@@ -735,7 +835,10 @@ ffv_ldraw:
     mov es, [ffv_dseg]
     mov [ffv_bseg], es
     mov si, [ffv_lrec]
+    mov bx, si
     mov si, [si + FFLP_DATA]
+    test byte [bx + FFLP_W], FFLP_PARTS
+    jnz .parts
     mov ax, [es:si]
     mov [ffv_frun], ax
     mov ax, [es:si + 2]
@@ -743,8 +846,24 @@ ffv_ldraw:
     mov ax, [ffv_lk]
     mov [ffv_cpos], ax
     call ffv_planes
+.drawn:
     pop word [ffv_bseg]
     ret
+.parts:                         ; ITS PARTS, one over the other, as the cast's writer has them
+    call ffv_ldone              ; (ffcast.inc's tower: an address that is whole is one byte to all
+.part:                          ; four planes. 11k clocks a gull, where the shapes were 18k)
+    mov bp, [es:si]
+    cmp bp, byte -1
+    je .drawn
+    add bp, [ffv_lk]
+    push es
+    push si
+    mov si, [es:si + 2]
+    call cst_run
+    pop si
+    pop es
+    add si, byte 4
+    jmp short .part
 
 ; ffv_lowes - sprite BX is the box at SI, its picture at AX: owed to the glass,
 ; the last of those that are. (An entry of it that is there still, paid, comes
@@ -817,6 +936,8 @@ ffv_loose:
 .go:
     cmp word [ffv_lpic], 0FFh
     jne .new
+.gone:
+    mov si, [ffv_lsl]
     cmp byte [si + LS_ON], 0
     je .r0
     mov byte [si + LS_ON], 0    ; AWAY: the plate back
@@ -842,6 +963,12 @@ ffv_loose:
 .was:                           ; BOTH places in one cell, when they meet...
     cmp byte [si + LS_ON], 0
     je .cell
+    cmp byte [ffv_lone], 0      ; (A SLOT WITH ONE PLACE FOR THE PLATE: that is still to be paid
+    je .was1                    ; from. It goes, and is there at its next asking)
+    mov byte [ffv_lheld], 3
+    mov byte [ffv_lhalf], 0
+    jmp short .gone
+.was1:
     call .off                   ; ...or the plate back over the old one
 .cell:
 ..@ffv_t_lcell0:
@@ -1303,6 +1430,10 @@ ffv_lfst:   dw 0FFFFh           ; the first sprite of theirs
 ffv_lpic:   dw 0                ; what ffv_loose was asked for
 ffv_lx:     dw 0
 ffv_lline:    dw 0
+ffv_lhalf:  db 0                ; the asking, and FFLO_REST: half of it is done
+ffv_lheld:  db 0                ; ...and what it says
+ffv_lone:   db 0                ; the slot asked for has one place for the plate, not two
+ffv_llast:  dw 0                ; ...and the one of the slot that had the shared cell last
 ffv_lsp:    dw 0
 ffv_ltb:    dw 0
 ffv_lsl:    dw 0
@@ -1319,6 +1450,7 @@ ffv_lon:    db 0                ; slots with a thing on the table
 ffv_lsh:    db 0
 %ifndef FFLO_VGA
 ffv_lsk:    dw 0
+ffv_lnum:   dw 0                ; the loose things' sprites, two a slot
 ffv_ll2:    dw 0FFFFh           ; ffv_llist's
             times 3 * FFLO_MAX dw 0
 ffv_fx0:    dw 0                ; ffv_fresh: when [ffv_flo], only what is behind

@@ -28365,6 +28365,23 @@ SOAK += (
           "lights and with a wave's 72 pictures, the view sent the length of the "
           "table at 8, 14 and 24 lines an image. Red with --break shape, wave, turn",
           (("vga", 350), ("cga", 140), ("herc", 120)))
+    + _ff("ways-stage", ("ffo1.py", "--story"), _FF_WAYS,
+          "EIGHT WAYS' cast and loose things on the glass, over ffo3.py's "
+          "staged game (FLIPPER-SPEC 120.19): one image in four, every colour: "
+          "each piece of the cast in the picture its writer says it has, the "
+          "birds, the diver, what splashes and falls; what is felt is seen "
+          "whole, and no view has his head without eyes. Red with --break "
+          "piece, fins",
+          (("vga", 560),))
+    + _ff("ways-cast", ("ffo6.py",), _FF_WAYS,
+          "Is who looks how, and what goes about where, on the guest what "
+          "surf/ocast.py says, image by image over the same game (FLIPPER-SPEC "
+          "120.16): poses, places, the lift of a wave, his mood, the lamps? "
+          "Red with --break face, gull, peek, feel",
+          (("vga", 400), ("cga", 300), ("herc", 250)))
+    + [Row("flipper-ways-rule-cast", "soak", py("docs/plans/floppy-flipper/surf/ocast.py", "--selfcheck"), 9,
+           "EIGHT WAYS' rule for its cast plays games until all 117 poses, "
+           "pictures and moods have been met (FLIPPER-SPEC 120.16). Host only")]
     + [Row("flipper-ways-rule", "soak", py("docs/plans/floppy-flipper/surf/oshow.py"), 4,
            "Seven games of EIGHT WAYS' model through the rule for its show, at "
            "the three rates: every event, clip, effect, sting, page and song in "
