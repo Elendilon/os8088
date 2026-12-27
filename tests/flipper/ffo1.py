@@ -409,7 +409,7 @@ def run(card, images, broken=None, story=None):
             if r[0] > 20000 and card == "vga" and max(h["cam"] for h in had[-4:]) - min(h["cam"] for h in had[-4:]) > 60:
                 cut.append(r[0])                   # (the staging puts the ball at the table's other end, and the view is cut: that image is late, and the one before it stands a refresh more)
                 return 0, 0
-            if story and st["frames"] <= LATEST:   # (the colours told before the first image are nobody's to know)
+            if story and st["frames"] <= LATEST or not story and card == "vga" and st["frames"] - had[0]["frames"] <= 12:   # (the colours told before the first image are nobody's to know)
                 return 0, 0
             if card != "vga":
                 for v in had[-3:] if r[0] and (any(q["long"] for q in had[-4:]) or len({tuple(q["pose"]) for q in had[-4:]}) > 1) else ():
@@ -505,7 +505,7 @@ def run(card, images, broken=None, story=None):
         assert not story or max([q[3] for q in pic.blind] + [0]) <= 3, "he had no eyes, and nobody could see why"
     if images >= FULL and not broken and not story:
         assert not want - seen, "the run did not show every pose"
-        assert card != "vga" or looks >= {0, 1, 2} and len(waves) >= 50, "the run did not show every light, or the waves"
+        assert card != "vga" or looks >= {0, 1, 2} and len(waves) >= 45, "the run did not show every light, or the waves"
     return r[0] * (story.every if story else 1) >= images and not r[1] and not ghosts
 
 

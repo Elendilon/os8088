@@ -182,6 +182,7 @@ ffo_props:
 ..@ffo_t_props0:
     call fin_show
     call turn_image
+..@ffo_t_turn1:
     mov ax, [ffs_t]             ; the steps since the last image's
     mov dx, ax
     xchg dx, [ffo_was]
@@ -195,7 +196,10 @@ ffo_props:
     jne .same
     call ffov_quiet
     call ffov_fins
+..@ffo_t_fins1:
     call ffov_wait
+..@ffo_t_wait1:
+    inc byte [ffo_age]          ; (images since the colours were told)
     mov al, [ffe_long]          ; NONE OF THIS IN A LONG IMAGE, NOR WHILE STEPS ARE OWED, NOR IN THE
     or al, [ffe_owe]            ; THIRD OF A SECOND FROM A STROKE OR A STRIKE: it waits; and the
     mov ah, al                  ; colours too, but for one look in nine images (their steps are kept:
@@ -213,27 +217,31 @@ ffo_props:
     cmp byte [ffs_vy + 1], 0
     jl .cast
 .wait:
-    inc byte [ffo_age]
-    cmp byte [ffo_age], 9
-    jb .same
-    jmp short .walk
-.clear:
+    mov al, 9
+    call ffo_due
+    jnc .walk
+    jmp short .same
+.clear:                         ; THE COLOURS GO BY THEMSELVES when they have waited; while one is changing, the sixth
+    cmp byte [ffo_wseen], 1     ; image; and the third with a wave or a splash on: a picture of theirs is a
+    mov al, 3                   ; tenth of a second
+    adc al, 0
+    cmp byte [ffov_busy], 0
+    je .cd
+    mov al, 6
+.cd:
+    call ffo_due
+    jnc .walk
     cmp byte [ffov_busy], 0     ; ONE WHO HAS BEGUN TO CHANGE is gone on with first, as long as
     je .turn                    ; pieces of it can go down. When all that is left lies under
     dec byte [ffov_shy]         ; something it is asked again after four images: the birds have those
     jns .turn
     mov byte [ffov_shy], 0
     call ffov_write
-    jnc .went
+    jnc .same
     cmp byte [ffov_eyes], 0
     jne .turn
     mov byte [ffov_shy], 4
     jmp short .turn
-.went:
-    inc byte [ffo_age]
-    cmp byte [ffo_age], 6
-    jb .same
-    jmp short .walk
 .turn:
     dec byte [ffo_turn]         ; else THREE IMAGES BY TURNS: in one who looks how is asked, and the
     jns .goes                   ; colours; in the others a loose thing is made again
@@ -241,23 +249,20 @@ ffo_props:
     cmp dx, FFOV_LOOK
     jae .cast
     inc byte [ffo_turn]         ; (not in this one, and at the most the third)
-    inc byte [ffo_age]
-    cmp byte [ffo_age], 3
-    jb .same
+    jmp short .same
 .cast:
     mov byte [ffo_turn], 2
+..@ffo_t_cst0:
     call ffo_cast
 %ifdef FF_TEST
     call ffo_tgoes
 %endif
     call ffov_boxes
-    call ffov_time
-    cmp dx, FFOV_LOOK - 1000
-    jae .walk
-    inc byte [ffo_age]
-    cmp byte [ffo_age], 3
-    jb .same
-    jmp short .walk
+..@ffo_t_cst1:
+    mov al, 3                   ; (and the colours with it, when it left them the time)
+    call ffo_due
+    jnc .walk
+    jmp short .same
 .goes:
     call ffov_loose
 .same:
@@ -301,6 +306,18 @@ ffo_props:
     mov ah, FFV_CSET
     FFE_VCALL FFV_POSE
     jmp short .r
+
+; ffo_due - CF = 0: the colours go in this image: AL images have gone since they did, and it has the
+; time for them; or it is half a second. Clobbers AX, DX
+ffo_due:
+    cmp [ffo_age], al
+    jb .r
+    call ffov_time
+    cmp dx, FFOV_COLS
+    jae .r
+    cmp byte [ffo_age], 18
+.r:
+    ret
 
 ; ffo_clock - [ffo_steps] have gone since the last look: the timers and the blinks; and
 ; [ffo_dt] = them. Clobbers AX, BX, CX, DX
@@ -429,16 +446,19 @@ ffo_runs:
     sub [si], ax                ; back
     mov al, [si + 2]
     sbb al, dl
-    jns .put
+.bk:                            ; (half a second without a look is more than a round of the
+    jns .put                    ; current's: once was not enough)
     add al, [si + 3]
-    jmp short .put
+    jmp short .bk
 .on:
     add [si], ax
     mov al, [si + 2]
     adc al, dl
+.fw:
     cmp al, [si + 3]
     jb .put
     sub al, [si + 3]
+    jmp short .fw
 .put:
     mov [si + 2], al
     mov bx, [si + 4]

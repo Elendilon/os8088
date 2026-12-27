@@ -26,8 +26,9 @@ FFOV_QUIET  equ 12              ; images from a stroke that have nothing of thes
 ; PIT counts to the sync that a piece of work wants, with what comes after it in the image (10,000 to
 ; 12,000: the ball composed, the sound, a display's few dots, the frame's end):
 FFOV_AFTER  equ 12800           ; ...the writer, for one ask
-FFOV_LOOK   equ 16500           ; ...who looks how, and what the colours do
-FFOV_WHOLE  equ 19500           ; ...a thing's making: all of it; the first half; the other
+FFOV_LOOK   equ 16500           ; ...who looks how
+FFOV_COLS   equ 18500           ; ...what the colours do: 5k to 6k of them
+FFOV_WHOLE  equ 21000           ; ...a thing's making: all of it; the first half; the other
 FFOV_CELL   equ 14500
 FFOV_REST   equ 17500
 FFOV_DISP   equ 9000            ; ...and as many more while a clip shows or a page is being drawn
@@ -154,14 +155,26 @@ ffov_quiet:
     not al
     and al, ah
     test al, FFI_LEFT | FFI_RIGHT
-    jz .r
+    jz .view
     cmp byte [ffs_state], FFST_PLAY
-    jne .r
+    jne .view
     mov byte [ffe_quiet], FFOV_QUIET
     cmp byte [ffo_age], 3       ; (nor do the colours go in its first six)
     jbe .r
     mov byte [ffo_age], 3
 .r:
+    ret
+.view:                          ; (AND THE IMAGE IN WHICH THE VIEW LEAVES AN END, or goes from one to the other:
+    mov ax, [ffe_cam]           ; the module puts the next one's colours together, 14k clocks)
+    cmp ax, FFZ_LOW0 - 200 + 1
+    sbb ah, ah                  ; AH = 0: the low end; AL is not what it was
+    cmp word [ffe_cam], FFZ_TOP1
+    sbb al, al                  ; AX = 0FFFFh the top end, 0FF00h the gap, 0 the low
+    xchg ax, [ffov_end]
+    cmp ax, [ffov_end]
+    je .r
+    cmp byte [ffe_quiet], 1
+    adc byte [ffe_quiet], 0
     ret
 
 ; ffov_fins - every image, first: A FLIPPER THAT CHANGES POSE writes its own addresses, and what lies
@@ -287,6 +300,7 @@ ffov_wait:
 ; long as the image has the time, or till every piece left lies under something. CF = 1: none
 ; was written. Clobbers all but DS
 ffov_write:
+..@ffo_t_wr0:
     mov cx, 9                   ; (asks at the most, three of them that write. A ball at rest has every
     xor si, si                  ; image begin with the beam at one place: with three asks what stood
 .l:                             ; there was never written, and he had two heads till the ball went)
@@ -315,6 +329,7 @@ ffov_write:
     pop cx
     pop si
 .d:
+..@ffo_t_wr1:
     cmp si, 1                   ; (CF = 1: 0)
     ret
 
@@ -598,6 +613,8 @@ ffov_shy:   db 0                ; ...and is not asked for them for so many image
 ffov_go:    db 0                ; FFLO_HALF: by halves
 ffov_keys:  db 0
 ffov_seen:  db 0                ; images since his head came under the board, to FFOV_STAYS
+    align 2, db 0
+ffov_end:   dw 0                ; which end the last image's view was in
 ffov_next:  dw 0, 0, 0          ; what the one half made is to show, and where
 ffov_half:  db 0FFh             ; the slot whose cell is made and not yet shown
     align 2, db 0
