@@ -1532,6 +1532,10 @@ ffp_step:
 ffo_reset:
     mov al, 3                   ; (his own two)
     call fin_reset
+%ifndef FF_TEST
+    call ffe_wnow               ; A GAME'S CHANCE begins with the timer's count, at 838 ns the
+    add [ffo_seed], ax          ; player's own (the test build has it from the host)
+%endif
     mov ax, [ffo_seed]
     mov [ffs_seed], ax
     mov word [ffs_hitdrop], -1
