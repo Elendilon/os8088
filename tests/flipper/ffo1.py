@@ -9,7 +9,7 @@ run that has not shown every pose is refused. And HE IS NEVER SEEN WITHOUT HIS E
     python3 tests/flipper/ffo1.py [vga|cga|herc ...] [--images N]
     python3 tests/flipper/ffo1.py vga --look          # pictures of a game as it is played, and no judging
     python3 tests/flipper/ffo1.py cga --cast          # every one of the cast staged on a small card
-    ... --break own | eyes                            # ...a pose's own rows a line on; he never turns back
+    ... --break own | eyes | left                            # ...a pose's own rows a line on; he never turns back; no old place put back
     ... --break shape | wave | turn                   # one thing wrong on purpose, to see it fail: a band of the clean copies moved; a
                                                       # wave taken to be 1.2 s on; the coming pair's runs not written
 
@@ -227,6 +227,8 @@ def run(card, images, broken=None, cast=False):
             for i in range(ffsurf.NFL, A["FFXB_N"]):
                 at = g.vat("ffv_fj") + g.word(g.vat("ffv_fj") + A["FFJ_FLIP"] + i * A["FFJF_SIZE"] + A["FFJF_ROWS"]) - 4
                 m.write(at, struct.pack("<H", g.word(at) + 1))
+        if broken == "left":                       # (what lay at a thing's old place stays: ffloose.inc's ffv_lglass.plate puts nothing back)
+            m.write(g.vat("ffv_lglass.plate"), b"\xC3")
         if broken == "eyes":                       # (he never turns back: ffocc.inc ffoc_under's [ffo_back] = 1)
             a = g.eat("ffoc_under")
             c = m.read(a, 200)
@@ -442,7 +444,7 @@ def main():
     ap.add_argument("cards", nargs="*", default=["vga"])
     ap.add_argument("--images", type=int, default=FULL)
     ap.add_argument("--look", action="store_true")
-    ap.add_argument("--break", dest="broken", choices=("shape", "wave", "turn", "own", "eyes"))
+    ap.add_argument("--break", dest="broken", choices=("shape", "wave", "turn", "own", "eyes", "left"))
     ap.add_argument("--cast", action="store_true", help="a CGA, a Hercules: every one of the cast staged, 40 images each")
     a = ap.parse_args()
     ffo2.build()
