@@ -882,7 +882,7 @@ FFIB_B      equ 9
 FFIB_SIZE   equ 10
 ; two pairs that take turns in the VGA's pose store (ffturn.inc, FLIPPER-SPEC 119.5): a
 ; table's FFO_TURN. Two words a pair, the top one's and then the bottom one's
-FFTN_SRC    equ 0               ; where its runs are in FFL_BALL1's segment...
+FFTN_SRC    equ 0               ; where its runs are in their segment (ffturn.inc's TURN_SEG)...
 FFTN_RUNS   equ 2               ; ...and how many
 FFTN_END    equ 4
 FFTN_DST    equ 8               ; ...then where in VRAM both go
@@ -941,8 +941,9 @@ FFJ_MAXSPR2 equ 104             ; ...and a CGA or a Hercules, whose lamps are
                                 ; boxes, in a table with 640K's engine
 FFJ_BYTES   equ 3072            ; ...and the most the chunk may be (a video
                                 ; module keeps a copy)...
-FFJ_BYTESV  equ 1928            ; ...and the most of it the VGA's module does: up to
-                                ; FFBK_PLAY's bytes, or all (Event Horizon's 1,927;
+FFJ_BYTESV  equ 2448            ; ...and the most of it the VGA's module does: up to
+                                ; FFBK_PLAY's bytes, or all (Event Horizon's 1,927,
+                                ; EIGHT WAYS' 2,446;
                                 ; tools/fftable.py refuses more)
 FFBK_N      equ 0               ; byte: how many sprites are not on the plate, the
                                 ; first ones, flippers all (FFJ_MAXFL at most)
@@ -1086,24 +1087,33 @@ FFLS_CH     equ 1               ; ...bytes a line, lines...
 FFLS_C      equ 2               ; ...word: its place - on the VGA in VRAM, 80 to
                                 ; a line; else in the pose store's segment
 FFLS_S0     equ 4               ; words, the VGA's: two places, in turn, for the
-FFLS_S1     equ 6               ; plate under the thing
+FFLS_S1     equ 6               ; plate under the thing. ONE PLACE FOR BOTH: the slots share
+                                ; one cell, one of them is asked for in an image, and it
+                                ; holds where a thing was and where it goes (120.18)
 FFLS_SIZE   equ 8
-FFLP_W      equ 0               ; a picture: bytes a line, lines...
+FFLP_W      equ 0               ; a picture: bytes a line (the VGA: and FFLP_PARTS), lines...
 FFLP_H      equ 1
 FFLP_HX     equ 2               ; signed bytes: from its left edge to its place,
 FFLP_HY     equ 3               ; world pixels; from its first line, card lines
 FFLP_DATA   equ 4               ; word: the VGA, in the ball's chunk: two words,
                                 ; its shape and its pixels, as ffv_planes reads
-                                ; a frame of the ball's (89). The others, in
+                                ; a frame of the ball's (89); with FFLP_PARTS a
+                                ; pair of words a part - where in the picture it
+                                ; begins, its stream (ffcast.inc's: a table with a
+                                ; cast) - and 0FFFFh. The others, in
                                 ; the pose store's segment: W x H of mask (a
                                 ; set bit keeps the table), then of picture
 FFLP_SIZE   equ 6
+FFLP_PARTS  equ 080h
 FFV_LOOSE   equ 80h             ; FFV_POSE with AH this: AL = a slot, DX = the
                                 ; picture (0FFh: away; FFLX_BALL + n: frame n
                                 ; of the ball), CX = its place's x, world
                                 ; pixels, SI = its card line. BEFORE FFV_ROWS
                                 ; and FFV_BALLC, as a pose is
 FFLX_BALL   equ 0100h
+FFLO_HALF   equ 080h            ; ...the VGA's: AL with this, the first half of it alone; AL
+FFLO_REST   equ 040h            ; with this, the other of the one half made: AL = 0, there is
+                                ; none (ffloose.inc)
 FFBC_SRC    equ 0               ; word: from FFJ_STORE (once in, from 0)
 FFBC_DST    equ 2               ; word: on the glass (VRAM)
 FFBC_W      equ 4               ; byte: addresses a row, FFBC_MAXW at most, and

@@ -32,6 +32,7 @@ import fftable as T        # noqa: E402
 B = ROOT / "build"
 OUT = B / "flipper"                # pictures and the figures
 MACHINE = {"vga": "os8088_xt_vga", "cga": "os8088_5150_cga_gla", "herc": "os8088_5150_herc_gla"}
+WAYS = {"vga": "eightvga", "cga": "eightcga", "herc": "eightcga"}        # EIGHT WAYS is two disks (FLIPPER-SPEC 125): build/<this>360.img and build/<this>/EIGHTWAY.FFT
 MODULE = {"vga": "ffvga", "cga": "ffcga", "herc": "ffherc"}
 
 

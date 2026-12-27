@@ -17,6 +17,7 @@
 ; =============================================================================
 FFOX_QUIET  equ 9               ; images: a third of a second, or a little less
 FFOX_MOST   equ 20              ; images running that had not the time, before one thing goes all the same
+FFOX_LAMPS  equ 2               ; askings of the rule to a look at the lamps and the mood
 FFOX_FAR    equ 9               ; card lines the view goes an image, and it runs
 FFOX_BESIDE equ 24              ; what is told so near the view is seen in it, or may be...
 FFOX_TALL   equ 22              ; half of a thing's height, card lines, and to spare
@@ -111,23 +112,6 @@ ffox_props:
     or al, al
     jz .calm
 .busy:
-    ; HIS FACE COMES BACK IN WHATEVER IMAGE IT IS: the rule gives it back as the view goes up to
-    ; him, before he is in it (ffocc.inc ffoc_under), which is a view that runs - and to wait
-    ; for a calm image was a head with no eyes for a while. Out of the view it costs a flag.
-    ; The head that hung under the board goes with it
-    cmp byte [ffo_peek], 0
-    je .up
-    call ffox_ask
-.up:
-    cmp byte [ffox_ps + FFOX_FACE], FFOX_FACE_NONE
-    jne .hold
-    call ffox_face
-    jnc .hold
-    mov bl, [ffo_ps + FFOX_PEEK]
-    xor bh, bh
-    mov al, [ffox_peeks + bx]
-    mov di, FFXB_PEEK
-    call ffox_set
 .hold:
     mov byte [ffe_wcn], 0       ; (nor is one that waits committed)
     ret
@@ -164,7 +148,7 @@ ffox_props:
 ..@ffox_t_cast0:
     call ffox_ask
     inc byte [ffo_age]
-    cmp byte [ffo_age], FFO_EVERY
+    cmp byte [ffo_age], FFOX_LAMPS
     jb .face
     mov byte [ffo_age], 0
     call ffo_clock
@@ -268,18 +252,15 @@ ffox_strike:
 ; ffox_face - his two eyes and his mouth, by one word: told together. CF = 1: they were
 ffox_face:
     mov bl, [ffo_ps + FFOX_FACE]
+    cmp bl, FFOX_FACE_NONE      ; HIS FACE STAYS as it is while his small head hangs under the
+    je .same                    ; board, as it does on a VGA: nobody sees him without his eyes
     cmp bl, [ffox_ps + FFOX_FACE]
     je .same
-    cmp bl, FFOX_FACE_NONE      ; (where the ball is, out of the view, is not told him: ffox_due.
-    je .set                     ; That his face goes, or is back, is told wherever it is)
-    cmp byte [ffox_ps + FFOX_FACE], FFOX_FACE_NONE
-    je .set
-    push bx
+    push bx                     ; (where the ball is, out of the view, is not told him: ffox_due)
     mov di, FFXB_EYE_L
     call ffe_inview
     pop bx
     jnc .same
-.set:
     mov [ffox_ps + FFOX_FACE], bl
     xor bh, bh
     mov si, bx

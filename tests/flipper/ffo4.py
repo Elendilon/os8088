@@ -27,6 +27,7 @@ PAGES = "--pages" in sys.argv
 os.environ.setdefault("FF_TESTDIR", str(ROOT / ("build/fftest" if PAGES else "build")))
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests" / "flipper")]
 import ffs4                # noqa: E402  (it describes ESCAPEMENT)
+import ffo1c               # noqa: E402  (...a CGA's and a Hercules's)
 import ffo1                # noqa: E402  (...and this describes ours, over it)
 import ffo2                # noqa: E402
 import ffe1                # noqa: E402
@@ -37,7 +38,15 @@ import ffsurfshow as SH    # noqa: E402
 import ffdmd               # noqa: E402
 import ffpages             # noqa: E402
 
-T, A, N, Game, Picture = ffo1.T, ffsurf.A, SH.N, ffo1.Game, ffo1.Picture
+T, A, N = ffo1.T, ffsurf.A, SH.N
+
+
+def Game(ui, card):
+    return (ffo1 if card == "vga" else ffo1c).Game(ui, card)
+
+
+def Picture(card):
+    return (ffo1 if card == "vga" else ffo1c).Picture(card)
 LEGS = 7
 o = ffo2.OSIM
 np = ffe11.np
@@ -134,6 +143,11 @@ class Show(ffs4.Show):
                 w, q, _ = min(self.pic.judge(obs, s), self.pic.judge(obs, st), key=lambda v: v[0])
                 if w and card != "vga":
                     w = ffs4.ffs1.boxes(self.pic, obs, st, s)
+                for v in (s, st) if w and card == "vga" else ():       # (one of the cast who is changing, a piece as it was and a piece as it is)
+                    masks = [self.pic.judge(obs, dict(v, cast=u["cast"], maybe=True)) and self.pic.bad for u in (st, s)]
+                    if not (masks[0] & masks[1]).any():
+                        w = 0
+                        break
                 glass += 1
                 if w:
                     wrong += 1
@@ -151,7 +165,7 @@ class Show(ffs4.Show):
 
 
 def attract(card, broken=None):
-    with ffo2.boot(card, ffe1.B / "eight360.img") as ui:
+    with ffo2.boot(card, ffe1.B / (ffe1.WAYS[card] + "360.img")) as ui:
         ffe1.Game = Game
         g = ffe10.launch(ui, card)
         m = g.m
@@ -234,7 +248,15 @@ def attract(card, broken=None):
 
 
 class Help(ffs4.Help):
-    FILE, NAME, SHOW, DESIGN, PICTURE = "EIGHTWAY.FFT", "ways", SH, "ohelp", Picture
+    NAME, SHOW, DESIGN, PICTURE = "ways", SH, "ohelp", Picture
+    FILE = property(lambda self: ffe1.WAYS[self.card] + "/EIGHTWAY.FFT")
+
+    def heap(self):
+        """...but for the window's part, which help may give up for its own claim (ff_dropshell: the cast's is not lent before that)."""
+        g = self.g
+        if g.word(g.at("ff_wds")):
+            self.shell = g.word(g.at("ff_wds"))
+        return [c for c in super().heap() if struct.unpack_from("<H", c)[0] != getattr(self, "shell", 0)]
 
 
 def pages(card):
@@ -267,6 +289,7 @@ def pages(card):
             h.tag, wrong = name, len(h.bad)
             h.to("..@ff_t_frame")
             s = dict(eng=m.read(g.ebase, g.e["ffe_end"]), mod=m.read(g.vbase, g.v["ffv_end"]), heap=h.heap(), st=g.state())
+            h.pic.note(s["st"])
             if card == "vga":
                 s["vram"] = h.vram()
             else:
@@ -313,5 +336,5 @@ if __name__ == "__main__":
     ffo2.build()
     if a_.first:
         ffe1.Game = Game
-        sys.exit(0 if all([ffe10.first(c, "eight360.img", lambda q: ffo2.boot(q, ffe1.B / "eight360.img")) for c in a_.cards]) else 1)
+        sys.exit(0 if all([ffe10.first(c, None, lambda q: ffo2.boot(q, ffe1.B / (ffe1.WAYS[q] + "360.img"))) for c in a_.cards]) else 1)
     sys.exit(0 if all([pages(c) if a_.pages else attract(c, a_.broken) for c in a_.cards]) else 1)

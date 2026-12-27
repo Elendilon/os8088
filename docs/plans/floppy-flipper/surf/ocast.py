@@ -36,15 +36,15 @@ SLOTS = ["GULL0", "GULL1", "GULL2", "DIVER", "SHOAL", "BOTTLE", "PUFF"]
 FEELS = ["none", "blush", "white", "hunt"]
 
 TIMERS = "THROW BOY FLINCH SHUT MHIT MIN DIVER GULL0 GULL1 GULL2 GRIT FRIGHT BLUSH GRIN DUNK SPLASH FEEL".split()
-# an event: the timers it sets, in tenths; "+" adds its argument to the timer
-SETS = [("PELICAN", "FLINCH", 5), ("PELICAN", "GRIT", 5), ("BOY", "BOY", 5), ("BOY", "GRIT", 5), ("MORAY", "MHIT", 5), ("MORAY", "MIN", 22), ("MORAY", "GRIT", 5), ("BOAT", "GRIT", 5),
-        ("DIVER", "DIVER", 5), ("GULL", "GULL0+", 5), ("CAUGHT", "GULL0+", 5), ("CAUGHT", "GRIN", 14), ("SHUT", "SHUT", 13), ("LAUNCH", "THROW", 4), ("FIN", "BLUSH", 14), ("FIN", "GRIN", 23),
-        ("RIDE", "GRIN", 14), ("JACKPOT", "GRIN", 14), ("SPOUT", "GRIN", 14), ("GOLD", "GRIN", 14), ("PEARL", "GRIN", 14), ("SCOOP", "THROW+", 5), ("SCOOP", "GRIN", 14), ("TOSS", "THROW+", 5),
-        ("LOST", "FRIGHT", 13), ("FLAT", "FRIGHT", 13), ("SPLAT", "FRIGHT", 0), ("DUNK", "DUNK", 6), ("PUSH", "GRIT", 5)]
+# an event: the timers it sets, in tenths; "+" adds its argument to the timer. (A blow is felt for eight: the first two or three go by before anything of it is drawn, for they are the flip's)
+SETS = [("PELICAN", "FLINCH", 8), ("PELICAN", "GRIT", 8), ("BOY", "BOY", 8), ("BOY", "GRIT", 8), ("MORAY", "MHIT", 8), ("MORAY", "MIN", 22), ("MORAY", "GRIT", 8), ("BOAT", "GRIT", 8),
+        ("DIVER", "DIVER", 8), ("GULL", "GULL0+", 8), ("CAUGHT", "GULL0+", 8), ("CAUGHT", "GRIN", 14), ("SHUT", "SHUT", 13), ("LAUNCH", "THROW", 7), ("FIN", "BLUSH", 14), ("FIN", "GRIN", 23),
+        ("RIDE", "GRIN", 14), ("JACKPOT", "GRIN", 14), ("SPOUT", "GRIN", 14), ("GOLD", "GRIN", 14), ("PEARL", "GRIN", 14), ("SCOOP", "THROW+", 7), ("SCOOP", "GRIN", 14), ("TOSS", "THROW+", 7),
+        ("LOST", "FRIGHT", 13), ("FLAT", "FRIGHT", 13), ("SPLAT", "FRIGHT", 0), ("DUNK", "DUNK", 6), ("PUSH", "GRIT", 8)]
 FELT = dict(FIN=("blush", 31), LOST=("white", 24), FLAT=("white", 24), STEAL=("hunt", 33), STIR=("hunt", 33))
 COUNTS = dict(NOD=90, SEVEN=70, SOUR=30, GLINT=15, CHEER=9)              # tenths a round; and TEN, a byte that only goes on
 STANDS = 2                                                               # tenths a pose stands at the least, whatever comes: what stood an image was a blink
-PEEKS = 5                                                                # steps down, the first of them his face gone
+PEEKS = 5                                                                # steps down; from the second he is to be seen there, and his face above goes
 URGENT = dict(FACE="blush fright dunk none", PELICAN="flinch throw", BOY="hit", CLAM="shut", MORAY="hit")      # ...but for these: they come at once
 # the camera with a wave, lines, every twentieth of a second from 1.15 s before it is here to 1.0 s behind: (small, big)
 _u = [(n + .5) / 20 - .9 for n in range(43)]
@@ -123,8 +123,9 @@ class Cast:
                 self.n[k] = self.n[k] + 1 if self.n[k] + 1 < m else 0
         if self.cone:
             c = self.cone
-            c[2] += CONE_G
-            c[1] += c[2]
+            for _ in range(max(1, gone >> 2)):
+                c[2] += CONE_G
+                c[1] += c[2]
             if c[1] > SEA:
                 self.cone = None
                 self.splash(c[0], SEA)
@@ -142,11 +143,12 @@ class Cast:
         return out
 
     def under(self, cam, gone):
-        """HIS HEAD UNDER THE BOARD. Deep for a moment, and he folds over the edge to look: his face goes, and a small one comes down between the fins, a step every eighth
-        step of the model's; and back when the ball is coming up, or the view is. He is up at once if his head above is about to be seen."""
+        """HIS HEAD UNDER THE BOARD. Deep for a moment, and he folds over the edge to look: a small head comes down between the fins, a step every eighth step of the
+        model's, and the face above goes; and back when the ball is coming up, or the view is. He is up at once if his head above is about to be seen. HIS FACE ABOVE IS BACK FROM THE MOMENT HE
+        TURNS ROUND, wherever the view is: it is a third of a second's drawing, and a view can be there in less. For as long there may be two of him; a head without eyes there may not."""
         S, o = self.S, self.o
         free = S.state == o.ST_PLAY and S.wet == 2
-        self.deep = min(255, self.deep + 1) if free and S.y >> 8 > DEEP else 0
+        self.deep = min(255, self.deep + gone) if free and S.y >> 8 > DEEP else 0
         up, down = cam < self.cam, cam > self.cam
         if not free or up and self.peek or S.vy < 0 and (S.y >> 8) + (S.vy * 70 >> 8) < NEAR:
             self.back = True
@@ -155,7 +157,7 @@ class Cast:
         go = self.peek if self.peek in (0, PEEKS) else -1       # (a swing that is begun is gone through with)
         if self.back and self.peek and cam < ABOVE and not down:
             self.peek = 0
-        elif go == 0 and (self.back or self.deep < 4) or go == PEEKS and not self.back:
+        elif go == 0 and (self.back or self.deep < 17) or go == PEEKS and not self.back:
             self.pt = 0
         else:
             if go >= 0:
@@ -171,8 +173,8 @@ class Cast:
 
     def face(self, cam):
         S, o, t = self.S, self.o, self.t
-        if self.peek and not (self.back and cam >= UNSEEN):
-            return "none"                              # (going back up it is there before he is: nobody can see both)
+        if self.peek > 1 and not self.back:
+            return "none"
         if S.splat_t and not t["GRIT"] and not t["DUNK"]:
             return "sour" if S.splat_t > S.K["SPLAT_T"] - 26 or self.n["SOUR"] < 10 else "sourer"
         if S.dropy:
@@ -215,7 +217,7 @@ class Cast:
         else:
             moray = "bare" if won(o.MORAY) else "out"
         s = S.splat_t and S.K["SPLAT_T"] - S.splat_t
-        splat = "none" if not S.splat_t or self.peek else "land" if s < 2 else "sit" if s < 30 else "run" if s < 80 else "drip"
+        splat = "none" if not S.splat_t or self.peek else "land" if s < 4 else "sit" if s < 30 else "run" if s < 80 else "drip"
         return dict(PELICAN=pel, PELFIN="gone" if won(o.PELICAN) else "there", BOY=boy, BOYFIN="gone" if won(o.BOY) else "there", CLAM="shut" if t["SHUT"] else "pearl" if won(o.CLAM) else "fin",
                     MORAY=moray, BOAT="fin" if not won(o.BOAT) else "glint" if n["GLINT"] < 3 else "gold", CAR="in" if S.state == o.ST_HOLD and S.hold == o.H_GONDOLA else "open" if S.hang_t else "shut",
                     SPLAT=splat, FED=POSES["FED"][S.fed & 3])
@@ -289,9 +291,8 @@ def lamps(S, sec, two):
 
 SEA = 367 * 64                                         # line 306
 DEEP, NEAR = 422, 390                                  # units: line 352; and 325
-UNSEEN = 288                                           # the first view that has none of his face above
-ABOVE = 340                                            # ...and the last one, going up, in which there is still time to put it back
-CONE_V, CONE_G = 77, 21                                # an ice cream, 64ths an image: up at 30 lines a second, and falls
+ABOVE = 340                                            # the last view, going up, in which there is still time to take him away
+CONE_V, CONE_G = 77, 21                                # an ice cream, 64ths every four steps: up at 30 lines a second, and falls
 
 
 # ====================================================================================================================== the check ==
@@ -343,7 +344,7 @@ def run(job):
                     m[0], m[1] = max(m[0], abs(q[1] - p[1])), max(m[1], abs(q[2] - p[2]))
         met.add(("feel", i["feel"][0]))
         met.add(("lift", (i["lift"] > 0) - (i["lift"] < 0)))
-        if i["FACE"] == "none" and cam < 286 and prev and cam < prev["cam"]:
+        if i["FACE"] == "none" and prev and cam < prev["cam"]:
             bad.append("the view goes up to a head with no face (line %d)" % cam)     # (HIS EYES ARE BACK BEFORE THE VIEW IS)
         i["cam"] = cam
         prev = i
