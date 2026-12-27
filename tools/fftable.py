@@ -112,7 +112,7 @@ A = abi("ffeha.inc")
 # tools/ffk640.py. clip_blob() and attract_chunk() may answer None: that table
 # has none, and the file no such chunk.
 TABLE = dict(name=b"EVENT HORIZON", code="ffeh")
-NEEDKB = dict(vga=288, cga=322, herc=408)         # what a launch claims at most, the engine and the shell apart, and 6 (FLIPPER-SPEC 93.6)
+NEEDKB = dict(vga=284, cga=322, herc=342)         # what a launch claims at most, the engine and the shell apart, and 6 (FLIPPER-SPEC 93.6)
 LINES, HROWS = 600, 936                           # the table's height, world lines; and its rows on the Hercules (FLIPPER-SPEC 110)
 BUILD = ROOT / "build"                            # where the table's code is (main: --build)
 
@@ -1106,7 +1106,7 @@ def ball_chunk(card):
 
 
 def strips(card, chunk):
-    """What the Hercules's module makes of a ball's blur frames as it starts (ffball1.inc ffv_bmake; FLIPPER-SPEC 120):
+    """What the Hercules's module makes of a ball's blur frames as it starts (ffball1.inc ffv_bmake; FLIPPER-SPEC 122):
     [frame][shift] = its strips, each (shape, rows, words). Refuses a ball they do not fit, and a roll whose outline has a
     shape the module has no code for."""
     rh, bh = chunk[A["FFB_RH"]], chunk[A["FFB_BH"]]
@@ -2138,6 +2138,11 @@ def pose_boxes6():
     return []
 
 
+def cast_chunk():
+    """tools/ffcast.py's first block, for a table with a cast; its second is the table's own to put (second_ball, ball_chunk)."""
+    return None
+
+
 def second_ball():
     """A VGA's second ball chunk, or nothing (FLIPPER-SPEC 83)."""
     return b""
@@ -2269,7 +2274,7 @@ def stage(card, chunks):
 def group_fits(card, group, size):
     """May these chunks be one read? They come to the buffer's end, whole
     clusters: as much as a cluster less a byte before them, and behind them. One
-    that is unpacked at the buffer's front - what is turned, the VGA's bands, a ring
+    that is unpacked at the buffer's front - what is turned, the VGA's bands and cast, a ring
     card's first map - may cover its own packed bytes, which a stream unpacked
     down allows as long as it ends no later than they do (its tail: tools/ffpack.py),
     and so covers none that come after it."""
@@ -2280,7 +2285,7 @@ def group_fits(card, group, size):
     for c in group:
         at += len(c[6])
         rec = c[7] & A["FFDF_LIST"]
-        front = rec or c[0] == A["FFC_ART"] and card == "vga" or c[0] == A["FFC_COLL"] and c[2] == 0 and card != "vga"
+        front = rec or c[0] in (A["FFC_ART"], A["FFC_CAST"]) and card == "vga" or c[0] == A["FFC_COLL"] and c[2] == 0 and card != "vga"
         if front and rec + len(c[5]) > at:
             return False
     return True
@@ -2358,7 +2363,7 @@ def grouped(big, headlen):
         ball, rest = [c for c in own[card] if is_ball(c)], [c for c in own[card] if not is_ball(c)]
         ring[card] = runs(card, [[[c] for c in ball] + [[c] for c in p] for p in permutations(rest)])
         runs(card, [[common]])                    # (and what every card reads is one)
-    art = [c for c in own["vga"] if c[0] == A["FFC_ART"]]
+    art = [c for c in own["vga"] if c[0] == A["FFC_ART"]] + [c for c in own["vga"] if c[0] == A["FFC_CAST"]]
     desk = [c for c in own["vga"] if c not in art]
     desks = runs("vga", [[common] + [[c] for c in p] for p in permutations(desk)])
     arts = runs("vga", [[[c] for c in art]])
@@ -2476,6 +2481,12 @@ def build():
     if fls and struct.unpack_from("<H", fl, fls + A["FFBK_PAL"])[0] not in (0, 0xFFFF) and cover_bits("vga") is not None:
         raise SystemExit("fftable: a palette by state (FFBK_PAL) and a cover: the VGA's module has one room for the two")
     inline.append((A["FFC_FLIP"], K["vga"], 0, 0, 0, fl))
+    # WHAT STANDS IN ONE PLACE AND CHANGES ITS PICTURE (FLIPPER-SPEC 121): read last, and it stays where a band was read
+    cast = cast_chunk()
+    if cast is not None:
+        if cover_bits("vga") is not None:
+            raise SystemExit("fftable: a cast and a cover: the VGA's module has one room for the two")
+        big.append((A["FFC_CAST"], K["vga"], 0, 0, 0, cast))
     # the CGA's and the Hercules's: in RAM, after the picture, in its (last)
     # claim - a launch holds as many claims as an owner may (FLIPPER-SPEC 5.1)
     big.append((A["FFC_BALL"], K["cga"], 0, 0, 0, turned(ball_chunk("cga"), ball_boxes("cga", ball_chunk("cga")))))
@@ -2489,7 +2500,7 @@ def build():
     big.append((A["FFC_BALL"], K["herc"], 0, 0, 0, turned(ball_chunk("herc"), ball_boxes("herc", ball_chunk("herc")))))
     # THE POSES ARE A BAND OF THEIR OWN that holds no line (#2), read next:
     # the spine puts it in the ball's claim, behind its frames, which are 31KB
-    # of a possible 64KB (FLIPPER-SPEC 31, 120) - so the picture's second claim
+    # of a possible 64KB (FLIPPER-SPEC 31, 122) - so the picture's second claim
     # is the picture's alone and has room again
     store_h = flip_store("herc")
     ball_h = len(ball_chunk("herc")) + A["FFB6_MORES"]
@@ -2618,7 +2629,7 @@ def words(b):
 NAMES = {1: "DESC", 2: "PAL", 3: "ART", 4: "BALL", 5: "POLE", 6: "PATH",
          16: "COLL", 17: "PROPS", 19: "SCENES", 20: "MUSIC", 22: "KONST", 23: "TRIG", 24: "FLIP", 25: "SFX",
          26: "SHOT",                              # SHELL
-         27: "ATTR", 28: "HELP", 29: "CODE"}                              # ATTRACT
+         27: "ATTR", 28: "HELP", 29: "CODE", 30: "CAST"}                  # ATTRACT
 CARDN = {0: "vga", 1: "cga", 2: "herc", 255: "all"}
 
 

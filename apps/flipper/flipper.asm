@@ -860,7 +860,7 @@ ff_inl:
 ;                  the ball
 ;       Hercules   the picture's second band with the clips behind it, the
 ;                  second map; THE POSE STORE RIDES THE BALL'S CLAIM
-;                  (FLIPPER-SPEC 31, 120), a band of its own that holds no line
+;                  (FLIPPER-SPEC 31, 122), a band of its own that holds no line
 ;       the others the clips with the second map behind them, or, that not
 ;                  fitting 64KB, a CGA's poses; what is left over by itself
 ; CF = 1 and [ff_err]
@@ -1351,9 +1351,11 @@ ff_groups:
     clc
     ret
 .isfront:                       ; ff_ent's chunk is unpacked at the buffer's front: what
-    push ax                     ; is turned, the VGA's bands, a ring card's first map
+    push ax                     ; is turned, the VGA's bands and cast, a ring card's first map
     test byte [ff_ent + FFD_FLAGS], FFDF_LIST
     jnz .fr
+    cmp byte [ff_ent + FFD_ID], FFC_CAST
+    je .fr
     mov al, FFC_ART
     cmp byte [ff_card], FFK_VGA
     je .fc
@@ -1540,6 +1542,7 @@ ff_dest:
     FF_DEST FFC_BALL, 0, FFK_ALL, ff_link + FFL_BALL0
     FF_DEST FFC_BALL, 1, FFK_VGA, ff_link + FFL_BALL1
     FF_DEST FFC_ART, 0, FFK_VGA, ff_scr
+    FF_DEST FFC_CAST, 0, FFK_VGA, ff_scr ; (and it stays there: ff_castin)
     FF_DEST FFC_ART, 0, FFK_ALL, ff_link + FFL_IMG0
     FF_DEST FFC_ART, 1, FFK_HERC, ff_hp2
     FF_DEST FFC_ART, 1, FFK_CGA, ff_link + FFL_POSE
@@ -1994,6 +1997,8 @@ ff_ptotal:
     je .e
     cmp byte [ff_ent + FFD_ID], FFC_BALL
     je .e
+    cmp byte [ff_ent + FFD_ID], FFC_CAST
+    je .e
 .cnt:
     mov al, [ff_ent + FFD_PLEN + 1]
     xor ah, ah
@@ -2099,6 +2104,7 @@ ff_main:
     and al, ~FFS_FINE & 0FFh    ; (its R5 is not a 6845's)
 .nega:
     mov [ff_link + FFL_SET], ax
+    call ff_ballmore
     mov byte [ff_err], FFERR_ABI
     mov di, ff_link
     FF_VCALL FFV_INIT
@@ -2109,13 +2115,14 @@ ff_main:
     jne .start
     mov byte [ff_err], FFERR_TABLE
     call ff_vgaart              ; the table, into VRAM, a band at a time
-    pushf
-    mov dx, [ff_scr]            ; (the staging buffer's work is done: its 64KB
-    call ff_dropclaim           ; go back for the game's length - a mem slot is
-    popf                        ; legal in a bracket, SPEC.md 53.7, and a free
-    jnc .start                  ; moves nothing)
+    jnc .art
     jmp .done
-.start:
+.art:
+    call ff_castin              ; (the staging buffer's work is done: its 64KB
+    jnc .start                  ; go back for the game's length, but where the table's
+    mov dx, [ff_scr]            ; cast was read last and lives there - a mem slot is
+    call ff_dropclaim           ; legal in a bracket, SPEC.md 53.7, and a free
+.start:                         ; moves nothing)
     mov byte [ff_err], FFERR_NONE
     mov byte [ff_tabin], 0      ; (a game writes among the table's code)
     mov ah, 0                   ; SHELL: the best scores it is to beat
@@ -2309,6 +2316,10 @@ ff_main:
     cmp al, FFX_NEW             ; a new game: the table's song from its top
     jne .c5
     call ff_sndsong
+    cmp byte [ff_lent], 0       ; (a cast that help never gave back: asked for again)
+    je .c6
+    call ff_castrd
+.c6:
     jmp .frame
 .c5:
     cmp al, FFX_MUS
@@ -2489,8 +2500,18 @@ ff_help:
     jnc .got
     call ff_dropshell           ; (SHELL: its part, if it stayed, is worth less)
     jnc .ask
-    mov al, FFEN_MEM
+    cmp byte [ff_cast], 1       ; THE CAST'S CLAIM IS LENT, and read again as help shuts
+    mov al, FFEN_MEM            ; (FLIPPER-SPEC 121.5): 4.5 s, and only when memory is short
+    je .lend
     jmp .no
+.lend:
+    xor dx, dx
+    call ff_castgo
+    mov byte [ff_lent], 1
+    mov dx, [ff_scr]
+%if FF_SCRATCH < FFH_VGAB
+ %error "ff_help: the cast's claim holds what help keeps of the VGA's memory"
+%endif
 .got:
     mov [ff_hclm], dx
 .rd:
@@ -2596,6 +2617,10 @@ ff_help:
     pop es
     ret
 .free:
+    cmp byte [ff_lent], 0
+    je .own
+    jmp ff_castrd
+.own:
     mov dx, [ff_hclm]
     or dx, dx
     jz .f
@@ -2969,6 +2994,93 @@ ff_vgaart:
 .r:
     ret
 
+; ff_ballmore - A HERCULES'S ROLL FRAMES AT THEIR SHIFTS, as many of the three as there is
+; memory for with FF_SPARE KB left over (FLIPPER-SPEC 122.3): a launch does without them,
+; and lays such a frame 2k to 3k clocks slower. Clobbers all but DS, ES
+FF_SPARE    equ 8
+ff_ballmore:
+    cmp byte [ff_card], FFK_HERC
+    jne .r
+    mov word [ff_link + FFL_BALL1], 0
+    mov bl, MEMP_AVAIL
+    call OSAPI_MEM_P            ; AX = the longest run, BX = all of it, paragraphs
+    sub bx, FF_SPARE * 64
+    jbe .r
+    cmp ax, bx
+    jbe .l
+    mov ax, bx
+.l:
+    xor dx, dx
+    dec ax
+    mov cx, FFB6_READY / 16
+    div cx                      ; AX = how many
+    or ax, ax
+    jz .r
+    cmp ax, 3
+    jbe .n
+    mov ax, 3
+.n:
+    push ax
+    mul cx
+    inc ax
+    mov bl, MEMP_CLAIM
+    call OSAPI_MEM_P
+    pop ax
+    jc .r
+    push es
+    mov es, dx
+    mov [es:0], ax
+    pop es
+    mov [ff_link + FFL_BALL1], dx
+    call ff_addclaim
+.r:
+    ret
+
+; ff_castin - WHAT STANDS IN ONE PLACE AND CHANGES ITS PICTURE (FFC_CAST, the VGA's:
+; FLIPPER-SPEC 121) is at the staging buffer's front: the module is told. CF = 1: the
+; table has none, and ff_ent is not its entry. Clobbers all but DS, ES
+ff_castin:
+    mov byte [ff_cast], 0
+    mov ax, FFC_CAST
+    call ff_ulen
+    cmp ax, 1
+    jb ff_castr
+    mov byte [ff_cast], 1
+    mov dx, [ff_scr]
+ff_castgo:                      ; (DX = where it is; 0: it has gone)
+    mov ah, FFHV_CAST
+    FF_VCALL FFV_HELP
+    clc
+ff_castr:
+    ret
+
+; ff_castrd - it is read again, where it was: help had its claim (ff_help), and gives it
+; back. When the disk is not ours or the read fails there is no cast: what stands in its
+; place stands still, till help or a new game asks again. Clobbers all but DS, ES
+ff_castrd:
+    push es
+    push ds
+    pop es
+    call OSAPI_FILE_HERE        ; (as ff_help's own read: whose disk it is, first)
+    call OSAPI_FILE_GOTO_QM
+    jc .r
+    push ds
+    pop es
+    mov ax, FFC_CAST
+    call ff_ulen
+    mov dx, [ff_scr]
+    mov ax, FF_SCRATCH
+    mov word [ff_next + 2], 0FFFFh
+    call ff_rdchunk
+    jc .r
+    push ds
+    pop es
+    mov byte [ff_lent], 0
+    call ff_castgo
+.r:
+    pop es
+    ret
+
 %include "ffunz.inc"            ; fpk_unpack
 %include "ffload.inc"           ; ffl_*: the directory, the upload, the link
 
@@ -3065,6 +3177,8 @@ FFVAR ff_ent, FFD_SIZE          ; a directory entry
 FFVAR ff_hent, FFD_SIZE         ; HELP (ff_help): its chunk's directory entry
 FFVAR ff_hseg, 2                ; ...a segment over the module's room...
 FFVAR ff_hroom, 2               ; ...the room's bytes
+FFVAR ff_cast, 1                ; this table has a cast (FFC_CAST), and...
+FFVAR ff_lent, 1                ; ...help has its claim, or could not read it again
 FFVAR ff_hclm, 2                ; ...the VGA's claim, while help is open
 FFVAR ff_hk, 2                  ; ...its keys, as ff_hread last saw them
 FFVAR ff_htick, 2               ; the last typed code's tick (ff_fresh)

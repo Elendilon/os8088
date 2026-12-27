@@ -1,6 +1,6 @@
 ; =============================================================================
 ; os8088 - apps/flipper/ffball4.inc - THE CGA'S BALL, EVERY FRAME AT FOUR SHIFTS
-; (FLIPPER-SPEC 6.7, 120): shifted 0 to 3 world pixels, 6 bytes a row, made once out of the
+; (FLIPPER-SPEC 6.7, 122): shifted 0 to 3 world pixels, 6 bytes a row, made once out of the
 ; file's. Kept once and shifted as it is laid - ffball1.inc, the Hercules's - it was 38KB
 ; less and 1.0k to 1.9k clocks a roll frame more, and ESCAPEMENT's flips on a 4.77 MHz CGA had
 ; 16 or 17 late frames of 216 for 10 to 12: a CGA has the memory and has not the clocks.
@@ -96,106 +96,7 @@ FV_BALLE    equ FV_BLURO + FFB_NBLUR * 8 * FV_BSZ
     jmp .none
 .plain0:
     jmp .plain
-.cov:
-    ; A ZONE AT A TIME (FLIPPER-SPEC 60.7), top one first: the rows above it
-    ; plain, its rows covered - or plain, where the ball is in the middle
-    ; the zone keeps nothing of. [ffv_cvl] = the next row's line, [ffv_cvn]
-    ; = rows still to lay
-    mov [es:ffv_cvn], cx
-    mov bp, ffv_cz - Z_SIZE     ; (the first that ends below the row: there is always
-    mov ax, [es:ffv_cvl]        ; one, if only Z_NONE, above which all is plain)
-.zs:
-    add bp, byte Z_SIZE
-    cmp ax, [es:bp + Z_Y1]
-    jae .zs
-    mov [es:ffv_czp], bp
-.zone:                          ; BP = the zone, CX = [ffv_cvn]
-    mov ax, [es:bp + Z_Y0]
-    sub ax, [es:ffv_cvl]        ; rows above the zone
-    jle .zin
-    cmp ax, cx
-    jb .zb
-    mov ax, cx
-.zb:
-    sub [es:ffv_cvn], ax
-    add [es:ffv_cvl], ax
-    mov cx, ax
-    FV_PLAINROWS
-    mov cx, [es:ffv_cvn]
-    or cx, cx
-    jnz .zin
-    jmp .none
-.zin:
-    mov ax, [es:bp + Z_Y1]
-    sub ax, [es:ffv_cvl]        ; the zone's lines from the next row
-    jle .znext
-    cmp ax, cx
-    jb .zc
-    mov ax, cx
-.zc:
-    mov dx, ax                  ; DX = rows to lay in this zone
-    sub [es:ffv_cvn], ax
-    mov ax, [es:ffv_n + SP_B]   ; where the ball's first byte is in a line
-    cmp ax, [es:bp + Z_MID]
-    jb .zl
-    cmp ax, [es:bp + Z_SPLIT]
-    jb .zplain
-    sub ax, [es:bp + Z_XR]
-    jmp short .zo
-.zl:
-    sub ax, [es:bp + Z_XL]
-.zo:
-    mov cx, ax                  ; (a box beside all that the zone holds: another
-    add cx, byte FFCV_PAD       ; zone's lines are what it has of cover)
-    cmp cx, [es:bp + Z_STRIDE]
-    jae .zplain
-    push ax
-    push dx
-    mov ax, [es:ffv_cvl]
-    sub ax, [es:bp + Z_Y0]
-    jz .ztop                    ; (come in from the zone above)
-    mul word [es:bp + Z_STRIDE]
-.ztop:
-    pop dx
-    pop cx
-    add ax, cx
-    add ax, [es:bp + Z_BASE]
-    add [es:ffv_cvl], dx
-    mov cx, [es:bp + Z_STRIDE]
-    mov [es:ffv_cskip], cx
-    mov bp, ax                  ; ES:BP = the cover under the row's 6 bytes
-    mov cx, dx
-..@ffv_t_cov2:
-.crow:
-%assign fv_i 0
-%rep 3
-    lodsw                       ; the mask...
-    mov dx, [es:bp + fv_i]      ; ...with the cover: the table is kept there
-    or ax, dx
-    and ax, [es:di]
-    not dx
-    and dx, [bx + si]           ; the frame, less what is covered
-    or ax, dx
-    stosw
-%assign fv_i fv_i + 2
-%endrep
-    add di, FV_BW - FV_SPB
-    add bp, [es:ffv_cskip]
-    loop .crow
-    jmp short .znext
-.zplain:
-    add [es:ffv_cvl], dx
-    mov cx, dx
-    FV_PLAINROWS
-.znext:
-    mov cx, [es:ffv_cvn]        ; (no row left: done)
-    jcxz .none
-    mov bp, [es:ffv_czp]
-    add bp, byte Z_SIZE
-    mov [es:ffv_czp], bp
-    jmp .zone
-.plain:
-    FV_PLAINROWS
+    FV_LAY                      ; (.cov, .plain)
 .none:
 .none1:
 ..@ffv_t_blit1:

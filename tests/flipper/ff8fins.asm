@@ -7,6 +7,10 @@
 ; stands in: a ball that falls over the sea and rises under it, put at another place
 ; every T_STAY steps, some of the flippers there and some not. Its model is ff8sim.py,
 ; whose flippers are osim.py's own.
+;
+; F8_CAST (ff8cast.asm): THE SAME WITH A CAST (121.7; tests/flipper/ff8cast.py) - EIGHT WAYS' own faces, pelican,
+; boy, clam and moray, asked for by the host a byte a box ([f8_want]), the last four flippers
+; put there and taken away by it, and five loose things the host moves ([f8_loose]).
 ; =============================================================================
     cpu 8086
 %define FF_TABINC "ff8fins.inc"
@@ -15,9 +19,16 @@ FFT_NFL     equ F8_N
 FFT_NFIB    equ F8_NB
 FFT_REGO    equ 0
 FFT_NTSZ    equ 0               ; (no normals)
+%ifdef F8_CAST
+TURN_PL     equ 0               ; (they are on the plate the store is made of, at rest; the cast takes them off it)
+CAST_N      equ F8_BOXES
+%define CAST_REST 0
+CAST_POSES  equ 5
+%else
 %define FIN_AWAY 3              ; the pose of one that is not there: the plate
 FIN_POSES   equ 5
 TURN_PL     equ FIN_AWAY
+%endif
 %define FFT_Z0 f8_z0
 %define FFT_Z1 f8_z1
 %define FFT_HOOKS f8_init, f8_none, f8_reset, f8_step, f8_cell, f8_none, f8_none, \
@@ -29,6 +40,9 @@ TURN_PL     equ FIN_AWAY
 f8_init:
 %ifdef FF_TEST
     mov word [ffe_tlist], f8_tlist
+%endif
+%ifdef F8_CAST
+    call cast_init
 %endif
     jmp turn_init
 f8_none:
@@ -49,9 +63,77 @@ f8_ride:
     mov [ffe_bmy], ax
 %endif
     ret
+%ifdef F8_CAST
+f8_props:
+    call cast_image
+    xor si, si                  ; what the host asked for
+.b:
+    mov ax, si
+    mov dl, [f8_want + si]
+    push si
+    call cast_ask
+    pop si
+    inc si
+    cmp si, F8_BOXES - 4
+    jb .b
+    mov bx, 8                   ; the last four flippers
+    mov ax, F8_BOXES - 4
+    mov cl, [fin_on]
+    shr cl, 1
+    shr cl, 1
+    shr cl, 1
+    shr cl, 1
+.f:
+    xor ah, ah
+    shr cl, 1
+    adc ah, 0
+    push ax
+    push bx
+    push cx
+    call cast_fin
+    pop cx
+    pop bx
+    pop ax
+    inc ax
+    inc bx
+    inc bx
+    cmp bl, 16
+    jb .f
+    cmp word [ffe_k + FFK_KIND], FFK_VGA
+    jne .t
+    xor si, si                  ; the loose things: a picture (0FFFFh: as it is), its x, its line
+.l:
+    mov bx, si
+    shl bx, 1
+    add bx, si
+    shl bx, 1
+    mov dx, [f8_loose + bx]
+    cmp dx, 0FFFFh
+    je .ln
+    mov ax, si
+    mov cl, al
+    mov ah, [cast_hit]
+    shr ah, cl
+    test ah, 1                  ; (it has had its move of this image)
+    jnz .ln
+    mov word [f8_loose + bx], 0FFFFh
+    mov cx, [f8_loose + bx + 2]
+    push si
+    mov si, [f8_loose + bx + 4]
+    mov ah, FFV_LOOSE
+    FFE_VCALL FFV_POSE
+    pop si
+.ln:
+    inc si
+    cmp si, F8_SLOTS
+    jb .l
+.t:
+    jmp turn_image
+%else
 f8_props:
     call fin_show
     jmp turn_image
+%endif
 
 f8_reset:
     mov al, 0Fh
@@ -184,6 +266,12 @@ f8_step:
 
 %include "fffin.inc"
 %include "ffturn.inc"
+%ifdef F8_CAST
+%include "ffcastq.inc"
+f8_want:    times F8_BOXES db 0
+    align 2, db 0
+f8_loose:   times 3 * F8_SLOTS dw 0FFFFh
+%endif
 
 f8_clips:   db 0, 0FFh
     align 2, db 0

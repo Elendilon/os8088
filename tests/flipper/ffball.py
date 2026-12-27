@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Floppy Flipper: WHAT A CGA'S AND A HERCULES'S MODULE MAKES OF THE BALL (FLIPPER-SPEC 120).
+"""Floppy Flipper: WHAT A CGA'S AND A HERCULES'S MODULE MAKES OF THE BALL (FLIPPER-SPEC 122).
 
     python3 tests/flipper/ffball.py [cga|herc ...] [--break shift]
 
@@ -10,7 +10,9 @@ Asked of the guest at a launch's first frame.
     the segment is the file's chunk up to the blur frames, and then tools/fftable.py's strips() of them, all 96, each
         where [ffv_bix] says;
     each of the 152 frames at each shift, by the module's own ffv_shift (called on the stopped guest), is the file's
-        frame shifted on the host: the pixels, and a blur's mask.
+        frame shifted on the host: the pixels, and a blur's mask. The roll frames twice: out of the shifts that are ready, and
+        turned, as where memory is short;
+    the shifts that are ready (FFL_BALL1), all three on a 640KB machine: every frame of each, byte for byte.
 --break shift: one shift made wrong, by a byte of the module written as it starts.
 FF_NOBUILD=1: build/ is there already.
 """
@@ -99,13 +101,30 @@ def run(card, spoil):
         off = [i for i in range(96) if got[ix[i]:][:len(stream(want[i // 4][i % 4]))] != stream(want[i // 4][i % 4])]
         print("  %s: the ball %d bytes, %d of them the blur frames' strips; %d of 96 are not the host's" % (card, len(got), size, len(off)))
         bad += len(off)
+        more = g.word(g.at("ff_link") + A["FFL_BALL1"])
+        n = struct.unpack("<H", m.read(m.lin(more, 0), 2))[0] if more else 0
+        rdy = m.read(g.vat("ffv_rdy"), 8)
+        for s, at in enumerate(struct.unpack("<4H", rdy)):
+            if at != 0xFFFF:
+                n -= 1
+                exp = b"".join(shifted([chunk[roll + 4 * rh * f + 4 * r:][:4] for r in range(rh)], s, 0) for f in range(A["FFB_NROLL"]))
+                off = sum(a != b for a, b in zip(m.read(m.lin(more, at), len(exp)), exp))
+                print("  %s: shift %d ready, %d bytes, %d not the host's" % (card, s, len(exp), off))
+                bad += off > 0
+        if n or rdy == b"\xFF" * 8:
+            print("  %s: %d shifts more were claimed than are ready, or none was" % (card, n))
+            bad += 1
         # each frame by the module's own routine, called in the stopped guest
         vcs, ret = g.word(g.at("ff_vv") + 2), g.v["ffv_shift1"]
         loop = g.vbase + g.v["ffv_buf0"]
         m.write(loop, b"\xFC\xE8" + struct.pack("<h", ret - g.v["ffv_buf0"] - 4) + b"\xEB\xFE")
         vds = g.word(g.at("ff_vds"))
         wrong, q = 0, m.regs()
-        for f in range(A["FFB_NROLL"] + A["FFB_NBLUR"]):
+        ways = [(f, True) for f in range(A["FFB_NROLL"])] + [(f, False) for f in range(A["FFB_NROLL"] + A["FFB_NBLUR"])]
+        for f, ready in ways:
+            if not f:
+                m.write(g.vat("ffv_rdy"), rdy if ready else b"\xFF" * 8)
+                m.write(g.vat("ffv_shk"), b"\xFF\xFF")
             for s in range(4):
                 m.cmd(cmd="park", cs=vcs, ip=g.v["ffv_buf0"])
                 for r, v in dict(ax=f, bx=s, ds=vds, es=vds, ss=q["ss"], sp=q["sp"], flags=2).items():

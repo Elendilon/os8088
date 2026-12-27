@@ -36,7 +36,7 @@
 ;                 reached as [BX + SI] behind the mask's. CHANGED: a row is
 ;                 three words, where Bonanza's was two and a byte, and the
 ;                 frame is kept ONCE and shifted as it is laid (ffv_shift,
-;                 FLIPPER-SPEC 120).
+;                 FLIPPER-SPEC 122).
 ;   ffv_boxw      bz_boxw (:3349, 4,147 clk CGA, 3,842 Hercules): one
 ;                 unrolled block a width, entered through a table, a card
 ;                 row a turn, the ring's end tested once a card row.
@@ -93,7 +93,7 @@ ffv_hdr:
     dw FV_VRPORT
     dw FV_VRBITS
     dw FV_REFP
-    dw 0                        ; no palette steps; interrupts as they are
+    dw FFKF_AHD                 ; no palette steps; interrupts as they are
     dw 1                        ; the bit is the sync itself
     dw FV_B0                    ; scan lines from the sync's start to the
                                 ; view's first (the 6845's R4, R7 and R9)
@@ -147,6 +147,10 @@ ffv_v_init:
     mov [ffv_pseg], ax
     mov ax, [es:di + FFL_MAP1]  ; (where a flipper's poses may be: below)
     mov [ffv_fseg], ax
+%if FV_KIND = FFK_HERC
+    mov ax, [es:di + FFL_BALL1]
+    mov [ffv_ball1], ax
+%endif
     mov ax, [es:di + FFL_BALL0]
     mov [ffv_ball0], ax
     push ax
@@ -4000,7 +4004,7 @@ ffv_fll %+ %1:
 ; -----------------------------------------------------------------------------
 ; ffv_blit - the new sprite into the box at DI's buffer (bz_blit's whole path): for each
 ; of its rows in the box, three words of mask AND and frame OR. Preserves DI. Clobbers AX,
-; BX, CX, DX, SI, BP, ES. Its body is the card's own (FLIPPER-SPEC 120): ffball4.inc, the
+; BX, CX, DX, SI, BP, ES. Its body is the card's own (FLIPPER-SPEC 122): ffball4.inc, the
 ; CGA's, whose frames are in memory at every shift; ffball1.inc, the Hercules's, which keeps
 ; one of each. DX = the rows to lay, DI = where the first goes, BP = 6 x those skipped at
 ; the top, [ffv_cvl] = the first one's line.
@@ -4019,6 +4023,110 @@ ffv_fll %+ %1:
 %endrep
     add di, FV_BW - FV_SPB
     loop %%row
+%endmacro
+%macro FV_LAY 0                 ; ffv_blit's rows as they are in memory, mask at DS:SI and pixels at
+                                ; [BX + SI + 2], CX of them to ES:DI: .cov, some of the table may
+                                ; stand over them; .plain
+.cov:
+    ; A ZONE AT A TIME (FLIPPER-SPEC 60.7), top one first: the rows above it
+    ; plain, its rows covered - or plain, where the ball is in the middle
+    ; the zone keeps nothing of. [ffv_cvl] = the next row's line, [ffv_cvn]
+    ; = rows still to lay
+    mov [es:ffv_cvn], cx
+    mov bp, ffv_cz - Z_SIZE     ; (the first that ends below the row: there is always
+    mov ax, [es:ffv_cvl]        ; one, if only Z_NONE, above which all is plain)
+.zs:
+    add bp, byte Z_SIZE
+    cmp ax, [es:bp + Z_Y1]
+    jae .zs
+    mov [es:ffv_czp], bp
+.zone:                          ; BP = the zone, CX = [ffv_cvn]
+    mov ax, [es:bp + Z_Y0]
+    sub ax, [es:ffv_cvl]        ; rows above the zone
+    jle .zin
+    cmp ax, cx
+    jb .zb
+    mov ax, cx
+.zb:
+    sub [es:ffv_cvn], ax
+    add [es:ffv_cvl], ax
+    mov cx, ax
+    FV_PLAINROWS
+    mov cx, [es:ffv_cvn]
+    or cx, cx
+    jnz .zin
+    jmp .none
+.zin:
+    mov ax, [es:bp + Z_Y1]
+    sub ax, [es:ffv_cvl]        ; the zone's lines from the next row
+    jle .znext
+    cmp ax, cx
+    jb .zc
+    mov ax, cx
+.zc:
+    mov dx, ax                  ; DX = rows to lay in this zone
+    sub [es:ffv_cvn], ax
+    mov ax, [es:ffv_n + SP_B]   ; where the ball's first byte is in a line
+    cmp ax, [es:bp + Z_MID]
+    jb .zl
+    cmp ax, [es:bp + Z_SPLIT]
+    jb .zplain
+    sub ax, [es:bp + Z_XR]
+    jmp short .zo
+.zl:
+    sub ax, [es:bp + Z_XL]
+.zo:
+    mov cx, ax                  ; (a box beside all that the zone holds: another
+    add cx, byte FFCV_PAD       ; zone's lines are what it has of cover)
+    cmp cx, [es:bp + Z_STRIDE]
+    jae .zplain
+    push ax
+    push dx
+    mov ax, [es:ffv_cvl]
+    sub ax, [es:bp + Z_Y0]
+    jz .ztop                    ; (come in from the zone above)
+    mul word [es:bp + Z_STRIDE]
+.ztop:
+    pop dx
+    pop cx
+    add ax, cx
+    add ax, [es:bp + Z_BASE]
+    add [es:ffv_cvl], dx
+    mov cx, [es:bp + Z_STRIDE]
+    mov [es:ffv_cskip], cx
+    mov bp, ax                  ; ES:BP = the cover under the row's 6 bytes
+    mov cx, dx
+..@ffv_t_cov2:
+.crow:
+%assign fv_i 0
+%rep 3
+    lodsw                       ; the mask...
+    mov dx, [es:bp + fv_i]      ; ...with the cover: the table is kept there
+    or ax, dx
+    and ax, [es:di]
+    not dx
+    and dx, [bx + si]           ; the frame, less what is covered
+    or ax, dx
+    stosw
+%assign fv_i fv_i + 2
+%endrep
+    add di, FV_BW - FV_SPB
+    add bp, [es:ffv_cskip]
+    loop .crow
+    jmp short .znext
+.zplain:
+    add [es:ffv_cvl], dx
+    mov cx, dx
+    FV_PLAINROWS
+.znext:
+    mov cx, [es:ffv_cvn]        ; (no row left: done)
+    jcxz .none
+    mov bp, [es:ffv_czp]
+    add bp, byte Z_SIZE
+    mov [es:ffv_czp], bp
+    jmp .zone
+.plain:
+    FV_PLAINROWS
 %endmacro
 ffv_blit:
     push di
