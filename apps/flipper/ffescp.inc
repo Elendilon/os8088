@@ -386,16 +386,7 @@ ffz_view:
     jae .no
 .go:
     mov ax, [ffz_vq]
-.to:                            ; DI so that the camera's rule goes to line AX, whichever
-    mov cx, [bx + FFP_ROWL]     ; side of it the view is
-    dec cx
-    not cx
-    and ax, cx
-    mov di, [bx + FFP_ZT]
-    cmp ax, [ffe_cam]
-    jle .z
-    mov di, [bx + FFP_ZB]
-.z:
-    add di, ax
+.to:
+    FSW_TOLINE
     clc
     ret

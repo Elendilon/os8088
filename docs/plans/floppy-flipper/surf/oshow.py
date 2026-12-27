@@ -34,8 +34,43 @@ SAYS = dict(THROW=("throw", 3, 4), HANGEND=("whatride", 5, 7), TOSS=("upstairs",
 CLEARS = ("LAUNCH", "HANG", "HANGEND", "SUN", "SAVED", "LOST", "FLAT", "GAMEOVER")
 WAITING = ("saved", "lost0", "lost1", "breath", "xball", "whatride")                   # what is still said over a ball that waits
 STINGS = dict(FIN="s_fin", SPOUT="s_fin", JACKPOT="s_fin", HANG="s_hang", SUN="s_sun", HANGEND="s_calm", SUNEND="s_calm", LOST="s_lost", GAMEOVER="s_over", BALL=None)    # the step's last wins
-ATTRACT = ("atitle", "atplay", "open2", "open3", "high", "athelp")                     # 3 s each, by turns
+ATTRACT = ("atitle", "atplay", "open2", "open3", "high", "athelp")                     # 3 s each, by turns; `high` is the name again until there is one
 GRACE = 3                                              # seconds a message waits, at most, for a view that has a display in it
+LINES = (54, 238, 140, 152)                            # the last top line of a view with a frame's worth of the blimp's display in it, the first with as much of the television's; and
+#                                                        half way between, less six and more six: `card_lines` has another card's
+LAMPS = ["fin%d" % i for i in range(6)] + ["air%d" % i for i in range(8)] + ["bulb%d" % i for i in range(8)] + ["gull%d" % i for i in range(3)]      # apps/flipper/ffocb.inc FFOL_*
+
+
+def card_lines(d):
+    """LINES for a card, off tools/fftable.py card_desc's numbers."""
+    a, b = d["disp"][0][1] + (72 if d["view"] > 200 else 48) - d["art"], d["disp"][1][1] + d["art"] - d["view"]
+    return a, b, (a + b) // 2 - 6, (a + b) // 2 + 6
+
+
+def groups():
+    """ATTRACT'S LAMPS, a group's step every so many images (../sim/ATTRACT.md's rule and engine). What the view has of them is half: the airship's and the gulls' are in the sky,
+    his fins' and the breath's round the television. He dreams that he finds his fins (FLIPPER-SPEC 120.13), so theirs fill one by one."""
+    sys.path.insert(0, os.path.join(os.path.dirname(HERE), "sim"))
+    import ffattract as A
+    run = lambda n, k: [LAMPS.index("%s%d" % (n, i)) for i in range(k)]                                           # noqa: E731
+    out = [("HIS FINS", 8, run("fin", 6), A.masks("fill", 6), "found one by one, and then lost again"),
+           ("THE AIRSHIP'S BULBS", 4, run("bulb", 8), A.masks("chase", 4), "one in four, round her"),
+           ("THE GULLS", 8, run("gull", 3), A.masks("chase", 3), "one after another round the sky"),
+           ("BREATH", 8, run("air", 8), A.masks("fill", 8)[::-1], "eight bubbles go, the last first, and come again")]
+    out[1] = out[1][:3] + ([m | m << 4 for m in out[1][3]],) + out[1][4:]
+    gs = [dict(name=n, period=p, phase=0, lamps=ls, steps=st, why=w) for n, p, ls, st, w in out]
+    A.choose_phases(gs)
+    for rank, g in enumerate(sorted(gs, key=lambda g: (sum(A.changes(g["steps"])) / len(g["steps"]) / g["period"], len(g["lamps"])))):
+        g["pay"] = rank + 1                            # (first set the cheapest first)
+    assert sorted(x for g in gs for x in g["lamps"]) == list(range(len(LAMPS))), "a lamp in no group, or in two"
+    return gs
+
+
+def chunk():
+    """FFC_ATTRACT: the show, then the count of its pages, which are the table's own (FFAP_OWN)."""
+    g = groups()
+    import ffattract as A
+    return A.compile_chunk(g) + bytes([0x80 | len(ATTRACT)])
 
 
 def sounds():
@@ -47,8 +82,8 @@ def sounds():
 
 
 class Show:
-    def __init__(self, osim, S, rate, sounds=None, high=0):
-        self.o, self.S, self.rate, self.sounds, self.high = osim, S, rate, sounds, high
+    def __init__(self, osim, S, rate, sounds=None, high=0, lines=LINES):
+        self.o, self.S, self.rate, self.sounds, self.high, self.lines = osim, S, rate, sounds, high, lines
         self.reset()
 
     def reset(self):
@@ -78,12 +113,12 @@ class Show:
         if p >= self.out["prio"]:                      # of an image's the highest, the later of two equal
             self.out.update(fx=name, prio=p)
 
-    def music(self):
+    def music(self, gone):
         """Which song this state wants, and in which dress. A cut and its dress go out together."""
         S, o = self.S, self.o
         song = HANG if S.hang_t else SUN if S.sun_t else TABLE
         deep = S.state == o.ST_PLAY and S.wet == 2 or S.state == o.ST_HOLD and S.y > 320 * 307 or S.state == o.ST_CARRY and S.path == o.P_FLAT
-        self.want = self.want + 1 if deep else 0
+        self.want = self.want + gone if deep else 0
         self.fit = 1 if self.want > 18 * self.rate // 100 else 0
         if S.state == o.ST_OVER:                       # the tide has gone out: the table's own, as it is heard from below. Attract's too
             song, self.fit = TABLE, 1
@@ -105,6 +140,13 @@ class Show:
                 self.fx("KEY_RIGHT")
             if up and not down:
                 self.fx("KEY_UP")
+        for v in S.ev:
+            self.event(o.EV_NAMES[v >> 8], v & 255)
+        self.pot, self.score = S.pot, S.score
+
+    def ears(self):
+        """What no event says is asked ONCE AN IMAGE, behind all that its events said (it was once a step, which the 8088 has no time for)."""
+        S, o, K = self.S, self.o, self.S.K
         puff = 1 + min(5, 6 * S.charge // K["PULL_MAX"]) if S.state == o.ST_WAIT and S.charge else 0
         if puff > self.puff:
             self.fx("BREATH", puff - 1)
@@ -120,20 +162,15 @@ class Show:
         if t != self.secs and 0 < t <= 50 and t % 10 == 0:
             self.fx("LAST")
         self.secs = t
-        held = S.state == o.ST_HOLD
-        for v in S.ev:
-            self.event(o.EV_NAMES[v >> 8], v & 255)
-        if self.then and not held and self.clip_:      # the clip is over: what is said of it
-            self.say(*self.then)
-            self.then = None
         c = self.clip()
         if c and (not self.clip_ or c[:2] != self.clip_[:2]):
             row = "%s@%d" % c[:2]
             if self.sounds and row in self.sounds[0]:
                 self.fx(row)
+        if self.then and S.state != o.ST_HOLD and self.clip_:      # the clip is over: what is said of it
+            self.say(*self.then)
+            self.then = None
         self.clip_ = c
-        self.music()
-        self.pot, self.score = S.pot, S.score
 
     def event(self, n, a):
         S, o = self.S, self.o
@@ -206,16 +243,19 @@ class Show:
         return name, min(max(f, 0), n - 1), S.clipon
 
     def image(self, cam=None):
-        """cam: the view's top line in the world (0 to 440), or None: by where the ball is.
+        """cam: the view's top line (`lines` are of the same lines: the world's, or a card's), or None: by where the ball is.
         -> dict(up, down: a page's name on each; side; page: the one to draw; clip): what stands at the end of this image, the pages behind the clip."""
         S, o = self.S, self.o
         gone, self.t = S.t - self.t, S.t
-        clip = self.clip()
+        self.ears()
+        self.music(gone)
+        clip = self.clip_
         top = S.y // 307 - 100 if cam is None else cam
-        self.side = UP if top < 140 else DOWN if top > 152 else self.side
+        l = self.lines
+        self.side = UP if top < l[2] else DOWN if top > l[3] else self.side
         m = self.msg
         if m and not clip and not (self.then and S.state == o.ST_CARRY):
-            if top <= 54 or top >= 238 or m[5] >= GRACE * self.rate:                           # (its display is whole in the view, six lines round it; or it has waited long enough)
+            if top <= l[0] or top >= l[1] or m[5] >= GRACE * self.rate:                        # (there is some of a display in the view, a frame's worth and more; or it has waited long enough)
                 m[1] -= gone
             else:
                 m[5] += gone

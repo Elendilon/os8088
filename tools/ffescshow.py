@@ -29,11 +29,11 @@ DIR = ROOT / "docs/plans/floppy-flipper/esc"
 _M = {}
 
 
-def numbers():
-    """ffescb.inc's names -> their numbers, and "FFWP_ORDER", the pages' names in order."""
-    if "n" not in _M:
+def numbers(name="ffescb.inc"):
+    """A table's show by number (ours; tools/ffsurfshow.py's): its names -> their numbers, and "FFWP_ORDER", the pages' names in order."""
+    if name not in _M:
         out, order = {}, []
-        for line in (ROOT / "apps/flipper/ffescb.inc").read_text().splitlines():
+        for line in (ROOT / "apps/flipper" / name).read_text().splitlines():
             code = line.split(";", 1)[0]
             m = re.match(r"^(\w+)\s+equ\s+(.+)", code)
             if m:
@@ -46,8 +46,8 @@ def numbers():
             if m:
                 order += m.group(1).lower().replace(" ", "").split(",")
         out.update({"FFWP_" + n.upper(): i for i, n in enumerate(order)}, FFWP_ORDER=order)
-        _M["n"] = out
-    return _M["n"]
+        _M[name] = out
+    return _M[name]
 
 
 N = numbers()

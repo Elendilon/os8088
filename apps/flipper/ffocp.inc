@@ -41,6 +41,7 @@ FFO_EVERY   equ 2               ; images a look at the state
 ; ffo_where - FFTH_WHERE: SI = the place the ball is drawn at, [ffe_hide]: not in the gondola,
 ; the clam, the wreck, the pelican's pouch, nor when the game is over
 ffo_where:
+    call ffow_start             ; (a clip that is to be up: before the camera)
     mov si, ffs_x
     mov al, 0
     cmp byte [ffs_state], FFST_OVER
@@ -57,14 +58,19 @@ ffo_where:
     ret
 ffo_hidden: db 0, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1 ; by FFOH_*
 
-; ffo_held - FFTH_HELD: CL = 1, no ball moves. Keeps AX, BX, DX
+; ffo_held - FFTH_HELD: CL = 1, no ball moves; 2, one sinks out of breath, and its clip plays
+; over it. Keeps AX, BX, DX
 ffo_held:
     xor cx, cx
     cmp byte [ffs_state], FFST_PLAY
     je .r
-    cmp byte [ffs_state], FFST_CARRY
-    je .r
     inc cx
+    cmp byte [ffs_state], FFST_CARRY
+    jne .r
+    dec cx
+    cmp word [ffs_clip], 0
+    je .r
+    mov cl, 2
 .r:
     ret
 
@@ -76,19 +82,9 @@ ffo_ride:
 %endif
     ret
 
-; ffo_view - [ffe_camh]: a ball that is carried is followed as a loose one, by the step it
-; takes; any other is where it is. Keeps BX, SI, DI
-ffo_view:
-    cmp byte [ffs_state], FFST_CARRY
-    clc
-    jne .r
-    mov ax, [ffs_dy]
-    stc
-.r:
-    ret
-
 ; ffo_event - FFTH_EVENT: event AH in the step it happens. What strikes the ball has it
 ; flare; and what sleeps opens its eye
+; Clobbers all but DS, SP
 ffo_event:
     cmp ah, FFEV_SPOUT
     je .spout
@@ -428,6 +424,10 @@ ffo_round:
 ; ffo_lamps - [ffo_lm], a byte a group. Clobbers all but DS
 ; -----------------------------------------------------------------------------
 ffo_lamps:
+    cmp byte [ffe_attr], 0      ; (attract's are the show's)
+    je .game
+    jmp ffoq_lamps
+.game:
     mov al, [ffs_got]           ; THE FINS: those that are won; the next to win blinks, a
     mov bl, al                  ; second long; all of them in HANG EIGHT
     not bl

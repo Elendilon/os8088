@@ -419,7 +419,9 @@ ffo_heldt:  dw .gondola, .on, .on, .spout, .gold, .clam, .scoop, .hook, .hook, .
     mov ax, 25000
     mul word [ffs_pot]
     call ffo_pts2
-    mov word [ffs_pot], 2
+    mov ax, 2
+    xchg ax, [ffs_pot]
+    mov [ffo_paid], ax          ; (for the displays)
     FP_EMIT FFEV_JACKPOT_
     mov ax, 2
     call ffp_rnd

@@ -17,7 +17,6 @@ FFG_WORDS   equ FFWV_JOB
 FFZW_LEAST  equ 5000            ; counts: the dearest thing on a page
 %define FFG_BIGPIC              ; (its pictures are up to 24 rows of 8 bytes)
 %include "ffpages.inc"
-%include "ffshow.inc"
 
 FFZW_PAGE   equ 0               ; a message: its page, its rank,
 FFZW_RANK   equ 1
@@ -487,34 +486,8 @@ ffzw_pageq:
     stc
     ret
 
-ffzw_draw:                      ; FFTH_PAGE
-    ; A TURN WHETHER THERE IS TIME OR NOT is of 8,200 counts: 33k clocks when the image
-    ; has none, and it was late. This table's images are fuller than 640K's and it came
-    ; ten times as often: here it is one thing's worth, and not begun where the sync is
-    ; nearer than that - twice at most (FLIPPER-SPEC 115.5)
-    cmp word [ffe_dleft], FFE_OWNLEAST
-    jne .turn
-    call ffe_wnow
-    jc .turn
-    mov dx, [ffe_k + FFK_REFP]
-    test byte [ffe_set], FFS_RATE2
-    jnz .one
-    shl dx, 1
-.one:
-    sub dx, FFZW_LEAST + 800
-    cmp ax, dx
-    jbe .fits
-    inc byte [ffzw_over]
-    cmp byte [ffzw_over], 3
-    jae .turn
-    mov al, 1                   ; (there is more to do)
-    ret
-.fits:
-    mov word [ffe_dleft], FFZW_LEAST
-.turn:
-    mov byte [ffzw_over], 0
-    mov al, [ffzw_pg]
-    jmp ffg_run
+ffzw_draw:                      ; FFTH_PAGE. (This table's images are fuller than 640K's and
+    FSW_DRAW ffzw_pg, ffzw_over, FFZW_LEAST ; a turn with no time came ten times as often)
 
 ; ffzw_page - AL = the page; [ffzw_up] = 1: the message's
 ffzw_page:
@@ -578,22 +551,8 @@ ffzw_page:
 .ah:
     mov al, ah
     ret
-.over:                          ; the new best if it is one, the score, the best: four seconds
-    mov cx, [ffe_rate]          ; each, round
-    shl cx, 1
-    shl cx, 1
-    mov ax, dx
-    xor dx, dx
-    div cx                      ; AX = which four seconds it is
-    mov cl, 2
-    add cl, [ffzw_beat]
-    div cl
-    mov al, ah                  ; AL = its place in the round
-    add al, 3                   ; (of three: with no new best it begins at the second)
-    sub al, cl
-    mov bx, ffzw_ends
-    xlatb
-    ret
+.over:                          ; the new best if it is one, the score, the best
+    FSW_ENDS dx, ffzw_beat, ffzw_ends
 .wait:                          ; THE BALL WAITS: what is said of one given back; the
     cmp word [ffs_charge], 0    ; opening, by turns, while nothing has happened; else
     jne .hold                   ; what to do. Once the shaft winds, that

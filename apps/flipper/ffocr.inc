@@ -8,26 +8,31 @@
 ; is read in its turn, as the model's is. What ffp_clocks raises is for the show alone.
 ; =============================================================================
 
+; ffo_five - DX:AX five times, while he hangs eight. Keeps the rest
+ffo_five:
+    cmp word [ffs_hang_t], 0
+    je .r
+    push bx
+    push cx
+    mov bx, ax
+    mov cx, dx
+    shl ax, 1
+    rcl dx, 1
+    shl ax, 1
+    rcl dx, 1
+    add ax, bx
+    adc dx, cx
+    pop cx
+    pop bx
+.r:
+    ret
+
 ; ffo_pts - OSim's pts(): AX points; ffo_pts2 - DX:AX. Five times while he hangs eight.
 ; Clobbers AX, DX
 ffo_pts:
     xor dx, dx
 ffo_pts2:
-    cmp word [ffs_hang_t], 0
-    je .one
-    push ax
-    push dx
-    shl ax, 1
-    rcl dx, 1
-    shl ax, 1
-    rcl dx, 1
-    push bx
-    mov bx, sp
-    add ax, [ss:bx + 4]
-    adc dx, [ss:bx + 2]
-    pop bx
-    add sp, 4
-.one:
+    call ffo_five
     add ax, [ffs_score]
     adc dx, [ffs_score + 2]
     cmp dx, FFOC_SCOREMAX >> 16
@@ -462,10 +467,8 @@ ffo_r_shut:
 ffo_r_below:
     mov cx, 1
     jmp ffp_hold_for
-ffo_r_caught:                   ; worth less the longer it had it
-    mov si, ax
-    shl si, 1
-    mov ax, [ffs_thk]
+; ffo_thief_pays - DX:AX = the thief's worth, AX of its moves on: less the longer it has it
+ffo_thief_pays:
     mul word [ffq + FFQ_FLY_PAY]
     add ax, 8000h
     adc dx, 0
@@ -473,6 +476,13 @@ ffo_r_caught:                   ; worth less the longer it had it
     sub ax, dx
     mov dx, 1000
     mul dx
+    ret
+ffo_r_caught:
+    mov si, ax
+    shl si, 1
+    mov ax, [ffs_thk]
+    call ffo_thief_pays
+    mov [ffo_paid], ax          ; (for the displays)
     call ffo_pts2
     mov ax, [ffs_gx + si]
     mov [ffs_hx], ax
