@@ -21,7 +21,7 @@ ESCAPEMENT was made). **Nothing of this table has run in the engine or been time
 **The hit is no dearer with eight**: their bands of lines are apart, so no step asks more than two.
 
 **The tightest numbers.** The TEST engine has 752 bytes left of what a part may be. A table has 35,328 bytes for its code, its zeros and a card's head; the flippers' normals of
-these swings would be 12.7KB of it at 8 bytes a place, and ESCAPEMENT's are 5.2. Left and right mirror each other: one set for both is about 6.4KB, and then it fits, not by much.
+these swings would be 12.7KB of it at 8 bytes a place. **The model does not want them**: a fin's face is square to it, so its normal is the sine and cosine that were fetched already. That is the room the rules need.
 
 ## 2. The picture: cut until it fits
 
@@ -77,9 +77,9 @@ After ESCAPEMENT's order, which took seven hours from its contract to the whole 
 played again; **a rule changed after the engine has it costs most**; the size on disk was found late; the late frames came only with words and sound on.
 
 - [ ] **0. Fit and freeze.** `fit.py` green (done); the owner has played the cut picture (2026-12-26: the thinner fins are fine); a gull's move timed.
-- [ ] **1a. The model.** `surf/model/`: `olayout.py` (the one place for positions, and it writes the painter's `layout.json`), `otable.py` (the map, the regions), `osim.py`, THE specification, whole numbers only, on
-  `sim/ffsim.py`; `osim.js`, the same; a trace that holds one to the other and refuses unless every event is met; `ochecks.py`, the scripted players beside the page's. Done when nothing sticks, loops or
-  gets out at the three rates, and the players' figures are near the page's.
+- [x] **1a. The model** (2026-12-27): `surf/model/`, [MODEL.md](floppy-flipper/surf/model/MODEL.md). `osim.py` is the specification and `osim.js` the same: 15.8 million values of 140,000 steps identical at the three rates,
+  every one of 58 events met. **It wanted no tuning**: the page's own numbers, made whole. Nothing stuck, looping or out in 250 hours; a ball lasts about a tenth longer than on the page. 113 values of state, ten regions, five states, nine ways a ball
+  is carried. The page's bottle, which never crossed the table, was found by it and is mended in both.
 - [ ] **1b. The engine**: eight flippers, a flipper with its rest part way, one let by from behind; the report's A and B, and C, by which the three tables there are would start on a Hercules at 454KB as well. Done when the other three tables' trace and picture rows pass.
 - [ ] **1c. A table file** with a step that stands in: `tools/ffsurf.py`, the plate, the split palette. Done when the picture check is green over the gap.
 - [ ] **1d. The small cards**: the picture made again for each from the layout's numbers, never made less from the colour one.
