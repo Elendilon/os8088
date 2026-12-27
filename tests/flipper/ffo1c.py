@@ -411,7 +411,7 @@ def run(card, images, broken=None, cast=False):
         assert not must - seen and seen & {("loose", A["FFXK_DIVER"] + 8), ("loose", A["FFXK_DIVER"] + 9)}, "somebody did not react: %s" % sorted(must - seen)
         assert len(want - seen) <= 6, "the run did not show the poses"
     elif images >= FULL and not broken:
-        assert not want - seen, "the run did not show every pose"
+        assert len(want - seen) <= 2, "the run did not show the poses"       # (a flipper is told up to two images behind, FLIPPER-SPEC 123: one of its five may be passed over)
         assert card != "vga" or looks >= {0, 1, 2} and len(waves) >= 60, "the run did not show every light, or the waves"
     # (the cast's: what is left behind stands for images on end, and is some tens of wrong refreshes. One alone, or two in 2,700, is a box and a bird the beam came between)
     return r[0] > images and r[1] <= (0 if card == "vga" else 2) and not ghosts

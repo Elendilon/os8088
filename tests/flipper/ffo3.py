@@ -478,6 +478,7 @@ def play(card, broken=None):
     lag, pages, clips, fx_met, mus_met, glass, never, hist, framed, was, runs = {}, {}, {}, {}, {}, [0, 0, 0], 0, [], {}, None, None
     longs = running = most_ = 0
     im = None
+    last_cam, cut_at = None, -9
     parted, song_now, dresses, seenmsg, shot, before = 0, "eightfeet", set(), 0, {}, None
     with ffo2.boot(card) as ui:
         q = Rig(ui, card)
@@ -578,7 +579,10 @@ def play(card, broken=None):
             if S.state == o.ST_WAIT and S.charge > PER * 12 and not whole(cam, 0):
                 bad["breath"].append((i, cam))
             # --- the glass, two looks in five: a display that stands
-            if i % 5 < 2:
+            if last_cam is not None and abs(last_cam - cam) > 60:      # (the staging puts the ball at the table's other end: that image is late, and the one before it stands a
+                cut_at = i                                             # refresh more, so what is looked at is not yet this view)
+            last_cam = cam
+            if i % 5 < 2 and i - cut_at > 3:
                 st = g.state()
                 now = (on if clip == 0xFF else over, clip, cam, m.read(g.vat("fd_nd"), 1)[0], m.read(g.vat("ffv_dcur"), 1)[0], m.read(g.vat("ffv_dnone"), 1)[0])
                 if i % 5 and now == was and not now[3] and not now[5]:
