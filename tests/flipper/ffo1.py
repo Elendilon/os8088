@@ -118,7 +118,6 @@ def poke(g, **words):
 
 
 FULL = 1400
-AGED = 60                                          # images a thing may wait for its turn, a Shift or two among them
 LAGS = (9, 14, 20, 28)                              # images a colour may be owed for, tried in turn
 LATEST = LAGS[-1]
 GLIDE = 80                                          # every so many images the ball is sent the length of the table and back...
@@ -319,17 +318,25 @@ def run(card, images, broken=None, cast=False):
             o, e = pic.undisplay(obs.copy(), pic.expect(v), v["cam"])
             y, x = (pic.yoff if card == "herc" else None) or (0, 0)
             o = o[y:y + e.shape[0], x:x + e.shape[1]]
-            off, cell = o != e, pic.np.zeros(e.shape, bool)
-            for t in {t for q in had[-6:] for t in q.get("loose") or ()} | set(v["loose"]):
-                if t:
-                    px, hx, hy, _ = ffsurf.CARD.loose_pics(ffsurf, card)[t[0]]
-                    a, b = t[2] - hy - v["cam"], (t[1] - hx) * pic.xs
-                    cell[max(0, a - 9):max(0, a + px.shape[0] + 9), max(0, b - 8 * pic.xs):max(0, b + px.shape[1] + 8 * pic.xs)] = True
-            for p, t in {(tuple(q["pose"]), q.get("loose")) for q in had if 0 <= v["frames"] - q["frames"] <= AGED}:
-                if not (off & cell).any():
-                    break
-                e2 = pic.undisplay(obs.copy(), pic.expect(dict(v, pose=p, loose=t)), v["cam"])[1]
-                off &= ~cell | (o != e2)
+            off = o != e
+            for k in range(7):                     # ITS GROUND MAY BE AS OLD AS IT HAS STOOD THERE, and no older
+                cell, since = pic.np.zeros(e.shape, bool), v["frames"]
+                for t in {q["loose"][k] for q in had[-6:] if q.get("loose")} | {v["loose"][k]}:
+                    if t:
+                        px, hx, hy, _ = ffsurf.CARD.loose_pics(ffsurf, card)[t[0]]
+                        a, b = t[2] - hy - v["cam"], (t[1] - hx) * pic.xs
+                        cell[max(0, a - 9):max(0, a + px.shape[0] + 9), max(0, b - 8 * pic.xs):max(0, b + px.shape[1] + 8 * pic.xs)] = True
+                        for q in had[::-1]:
+                            if q["frames"] < v["frames"] - 8 and q["loose"][k] != t:
+                                break
+                            since = min(since, q["frames"])
+                tried = set()
+                for q in had[::-1]:
+                    if q["frames"] < since - 3 or not (off & cell).any():
+                        break
+                    if (tuple(q["pose"]), q["loose"]) not in tried:
+                        tried.add((tuple(q["pose"]), q["loose"]))
+                        off &= ~cell | (o != pic.undisplay(obs.copy(), pic.expect(dict(v, pose=q["pose"], loose=q["loose"])), v["cam"])[1])
             return int(off.sum())
 
         def straddles(obs, v):

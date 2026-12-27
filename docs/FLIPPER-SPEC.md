@@ -10624,7 +10624,7 @@ then the first claims are in the way. EIGHT WAYS' five of 62KB on a Hercules wit
 | a wing's tip | a cell made again in the image its thing had moved in was the new place alone | while it is owed, all of the cell (`ffv_lwas`) |
 | a rectangle out of one bird where another crossed | a cell had the table under it and nothing else, and the list of the owed was in the order told | a cell has those of the slots before it in it; every old place is put back first, then the cells by their slots |
 
-`flipper-ways-cast-cga` and `-herc` (`ffo1.py --cast`): every pose of every box and thing staged, forty images each, and every refresh judged pixel by pixel; in the cell of a thing that waits for its turn the ground may be up to 60 images old (124.6). Red with a pose's rows a line on (`--break own`). **His eyes**: in
+`flipper-ways-cast-cga` and `-herc` (`ffo1.py --cast`): every pose of every box and thing staged, forty images each, and every refresh judged pixel by pixel; in the cell of a thing that waits for its turn the ground may be as old as the thing has stood there (124.6). Red with a pose's rows a line on (`--break own`). **His eyes**: in
 every image in which the view goes up to him they are there, or it fails; red when he never turns back (`--break eyes`). Everybody who reacts must have been seen to.
 
 ### 124.6 What it may cost, and when
