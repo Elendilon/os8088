@@ -674,7 +674,9 @@ ffe_poses:
     shr cx, 1
     repe cmpsw
     jne .walk
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
+    cmp byte [ffe_farn], cl     ; (one waited in the last image: it may be home by now, and is owed)
+    jne .walk
+    cmp byte [ffe_plain], 0
     jne .none
     mov [ffe_nc], cx            ; (0: none redrawn)
     mov [ffe_nrun], cl
@@ -682,9 +684,9 @@ ffe_poses:
     jmp ..@ffe_r_props
 .walk:
     xor bx, bx
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
+    cmp byte [ffe_plain], 0
     je .turns
-    ; A RING CARD'S ARE ALL TOLD IN THEIR IMAGE: turns took nothing off a flip's images there
+    ; THE PLAIN RULE (ffe_homes): all are told in their image
 .r:
     mov ax, [ffs_fp + bx]
     mov si, [ffe_pfp + bx]
@@ -730,6 +732,8 @@ ffe_poses:
 .f:
     mov ax, [ffs_fp + bx]
     cmp ax, [ffe_pfp + bx]
+    jne .moved
+    cmp word [ffe_pk + bx], 0FFFFh ; (up and home again between two images, and nobody has seen it)
     jne .moved
     mov word [ffe_nr + bx], 0   ; (it stands: its stroke is over)
     jmp .n
@@ -861,6 +865,9 @@ ffe_poses:
     ; THE FAR ONES' TURN. One in an image with time for it and no nearer one; and whatever the time, none more
     ; than two images behind the ball's own: of two that wait the first is told an image after
     mov bx, bp
+    mov al, [ffe_nc]            ; (none at the ball in this stroke: this one is all there is of the key's answer)
+    or al, [ffe_nrun]
+    jz .tell
     mov al, [ffe_nc]
     or al, [ffe_long]
     or al, [ffe_owe]
@@ -957,10 +964,6 @@ ffe_poses:
     mov [ffe_hpo + bx], ax
     ret
 .round:
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
-    je .near_
-    xor di, di                  ; (a ring card's image has its steps: the nearest, and no quarter)
-.near_:
     mul word [ffe_np1]
     mov dx, cx
     shr dx, 1
@@ -2633,6 +2636,17 @@ ffe_homes:
     mov di, ffe_hom
     mov cx, FFE_NFLOWN
     rep movsw
+    ; THE PLAIN RULE, a ring card's on a table with four flippers or fewer (FLIPPER-SPEC 123.6): no turns, and
+    ; a strike alone puts steps off. What finds out more costs 3k clocks an image, and took nothing off
+    ; a flip's there; with EIGHT WAYS' eight it does
+    xor ax, ax
+    cmp word [ffe_k + FFK_KIND], FFK_VGA
+    je .rule
+    cmp word [ffe_nfl2], 8
+    ja .rule
+    inc ax
+.rule:
+    mov [ffe_plain], al
     mov cx, [ffe_nfl2]          ; ...and its box's lines, once and for all
     shr cx, 1
     mov si, [ffe_l + FFL_FLIP]
@@ -3244,7 +3258,7 @@ ffe_play:
     cmp byte [ffe_sn], 1        ; from the second step on the clock is read, and what
     jb .take                    ; one takes; from the third a step has to fit
     jne .kind
-    cmp word [ffe_k + FFK_KIND], FFK_VGA ; ([ffe_nc]: by a strike alone there)
+    cmp byte [ffe_plain], 0 ; ([ffe_nc]: by a strike alone there)
     jne .kind
     push cx                     ; WHAT KIND OF IMAGE IT IS is known with its first step taken: a flipper
     push ds                     ; that is not where its picture has it is drawn again in it, and that is
@@ -3308,7 +3322,7 @@ ffe_play:
     cmp al, [ffe_smin]          ; 118.12)
     jb .take
 .look:
-    cmp word [ffe_k + FFK_KIND], FFK_VGA ; (A RING CARD'S STEP WITH NO STRIKE IS TAKEN WHATEVER THE CLOCK SAYS, but one
+    cmp byte [ffe_plain], 0 ; (BY THE PLAIN RULE A STEP WITH NO STRIKE IS TAKEN WHATEVER THE CLOCK SAYS, but one
     je .looks                   ; that was owed: no look then, which is 700 clocks a step)
     cmp byte [ffe_nk], 0
     jne .looks
@@ -3383,7 +3397,7 @@ ffe_play:
     jne .defer
     cmp cl, [ffe_ex]
     jbe .defer
-    cmp word [ffe_k + FFK_KIND], FFK_VGA ; (A RING CARD'S IS CHEAP: put off there too, a fifth of ESCAPEMENT's
+    cmp byte [ffe_plain], 0 ; (the plain rule: put off on a CGA too, a fifth of ESCAPEMENT's
     jne .take                   ; images owed something for a fifteenth, and no fewer were late)
     or dl, dl                   ; ...AND WHEN THE IMAGE IS THEN ON TIME (FLIPPER-SPEC 123.6), while no more than
     jz .take                    ; FFE_OWSOFT are owed for it: a second that owes eleven more than it did is
@@ -3452,9 +3466,9 @@ ffe_play:
     jne .ev
     mov word [ffe_nk], 2        ; A FLIPPER STRUCK: an image of the dear kind, and the
     mov byte [ffe_hot], FFE_HOTN ; next few are to have nothing in them that can wait
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
+    cmp byte [ffe_plain], 0
     je .nknd
-    mov byte [ffe_nc], 2        ; (a ring card's dear kind)
+    mov byte [ffe_nc], 2        ; (the plain rule's dear kind)
 .nknd:
     cmp word [ffs_nev], 2
     jne .ev
@@ -3549,8 +3563,8 @@ ffe_play:
     inc byte [ffe_lrun]
     mov al, FFE_LMAX            ; (twice as many while steps are owed: the fourth image of a flip had the
     cmp byte [ffe_owe], 0       ; walk that three before it had put off, 20k clocks of ESCAPEMENT's, and was
-    je .lm                      ; late one time in four - FLIPPER-SPEC 123.6. A ring card's walk is cheaper)
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
+    je .lm                      ; late one time in four - FLIPPER-SPEC 123.6. Not by the plain rule)
+    cmp byte [ffe_plain], 0
     jne .lm
     add al, al
 .lm:
@@ -4598,6 +4612,7 @@ ffe_fy0:    times FFE_NFLOWN dw 0 ; its box's first line, and the one past its l
 ffe_fy1:    times FFE_NFLOWN dw 0
 ffe_farn:   db 0                ; far ones that waited in this image
 ffe_nrun:   db 0
+ffe_plain:  db 0                ; 1: the plain rule (ffe_homes)
 ffe_vend:   dw 0                ; the view's end, for ffe_poses
             align 2, db 0
 ; what the host reads back (tests/flipper/ffe1.py)
