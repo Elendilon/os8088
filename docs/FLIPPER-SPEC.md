@@ -537,8 +537,8 @@ and counts CPU clocks between the engine's labels by logged breakpoints, so
 the guest carries no instrument. Taken 2026-12-22 on `os8088_xt_vga`,
 `os8088_5150_cga_gla` and `os8088_5150_herc_gla`, over one loop of the
 scripted path (378 frames) at each ball rate. **VGA figures are floors**:
-MartyPC's VGA charges no ISA wait states. CGA and Hercules are timed
-faithfully.
+MartyPC's plain VGA charges no wait states (its `_pvga1a` and `_oti037c` twins do, since
+2026-12-27: 123). CGA and Hercules are timed faithfully.
 
 Clocks a frame, mean / 95th percentile / worst:
 
@@ -3051,7 +3051,7 @@ shown. The played check's stress (`--played`, 359 images, flippers every
 | the 360KB game disk, of 354 clusters | 317 | 318 |
 
 Not done then: nothing here was run on a real VGA or in 86Box, where the owner
-saw it (86Box's machines are 97.7); MartyPC's VGA charges no wait states, so there a played image's work
+saw it (86Box's machines are 97.7); MartyPC's plain VGA, which this was on, charges no wait states, so there a played image's work
 ends later still and the first rise is further behind it. The CGA and the
 Hercules have no palette; their share of this is the walk. (The display's
 status page took its turn by a count of images that are not long
@@ -3863,7 +3863,7 @@ Memory: 60.7 has it, after the zones.
 Measured with `ffocc.py --price`: the replayed game of `ffe8.py`, 768 images
 at half refresh, the cover switched off in the running module
 (`[ffv_cvmask]` = 0) and then on, the same boot. CPU clocks, MartyPC; the
-VGA's are floors (no ISA wait states there). The marks themselves and the
+VGA's are floors (its plain VGA, without wait states). The marks themselves and the
 flag's test are about 45 of every "look" figure (what a build with the cover
 switched off reads).
 
@@ -6007,7 +6007,7 @@ help opened and shut: every DAC entry but the turning runs' equal.
 
 The compose is spread thin: no routine but the copies and the ball's bytes has
 over 5k of a hot frame, and the cover (3k with a blurred ball under a rail) is by
-the byte. A real VGA's wait states are not in any figure here; no path writes or
+the byte. A real VGA's wait states are not in any figure here (they can be had since: 123); no path writes or
 reads more of its memory than before.
 
 ## 90. The ring's rows ahead, and a cheaper line (CGA, Hercules; 2026-12-23)
@@ -8059,7 +8059,7 @@ cell - is `ffstep.inc`, macros both tables' code takes.
 
 ### 113.1 Measured
 
-MartyPC; the VGA's are floors (no ISA wait states). The model's trace: 60,000 steps on the
+MartyPC; the VGA's are floors (its plain VGA, without wait states). The model's trace: 60,000 steps on the
 VGA, 20,000 on each other card, all 75 values and every event the same. The scripts meet 48,
 44 and 46 of its 52 events: the rest are not proved on the guest.
 
@@ -8728,7 +8728,7 @@ card; any real machine. 86Box's figure for a card is its authors' for a family o
 tables' files are byte for byte the same. Measured with `tests/flipper/ffvb.py`: MartyPC at 4.77 MHz, the replayed
 games, an image that composes (`FFV_BALLC` and the `FFV_BALLW` after it). Clocks are floors. Accesses are counted - a
 latch copy's address is one read of video memory and one write, a byte of the ball's one write - and are what a card
-with wait states multiplies (the OTI-037C 6 clocks a byte, 118.1).
+with wait states multiplies (the OTI-037C 6 clocks a byte by 86Box's authors, measured on no card; a real PVGA1A holds 2: 123).
 
 **Where an image's time was.** A crawling ball at every refresh: 15.7k clocks, of which the latch copies 5.8k, the
 ball's bytes 3.3k and 5.5k neither: some 260 instructions between them, most with a memory operand. 640K looked at
@@ -10218,7 +10218,7 @@ The staged runs put the ball elsewhere, so their late images are no measure of p
 
 ### 120.10 Measured
 
-MartyPC; the VGA's are floors (no wait states). Clocks a step, mean / 95th / worst, `ffo2.py --cost`, 9,000 steps of the script that works both Shifts:
+MartyPC; the VGA's are floors (its plain VGA, without wait states). Clocks a step, mean / 95th / worst, `ffo2.py --cost`, 9,000 steps of the script that works both Shifts:
 
 | | VGA | CGA | Hercules |
 |---|---|---|---|
@@ -10522,3 +10522,147 @@ hold, which the ready shifts then take. With 380KB free the window says "needs 4
 - `flipper-ball-cga`, `-herc`: what each module makes of the ball, byte for byte against the host: a CGA's four shifts; a Hercules's strips, its ready shifts, and all 152 frames at each shift by the module's own routine,
   the roll frames both ways. Red with `--break shift`.
 - `flipper-mem-vga`, `-cga`, `-herc`: the launches above, each with what it took at its most against `FFT_NEED`; `flipper-mem-refuse-herc`: the refusal.
+
+## 123. As it is played (2026-12-27)
+
+The owner: "Performance is a big concern, and our tests seem to often miss or downplay the effect it has in real gameplay." They did.
+
+### 123.1 What the figures were short by
+
+- **A replay is a ball in flight.** "Late frames of 1,536" is a mean over a game that is mostly that. EIGHT WAYS' 8, 2 and 9 (120.10) were 0.5, 0.1 and 0.6 of a hundred;
+  as played it had 4.5, 1.0 and 1.6 of a hundred, and in the third of a second from a flip 24, 5 and 8. Every one of its 58 flips on the VGA had a late frame.
+- **A replay's images have the steps they had** (`[ffe_tgo]` 3): nothing is put off and nothing made up for, which is most of what a flip does.
+- **The machine had no sound card.** A Sound Blaster's AdLib is 5k to 10k clocks a frame, and 15k to 17k in a flip's.
+- **MartyPC's VGA held the bus for nothing.** 118.1 has the cards. A PVGA1A on a real 5150 holds a byte 2 clocks; 86Box's figure for the OTI-037C, which is the card of the owner's own 86Box
+  machine, is 6. MartyPC has both (`_pvga1a`, `_oti037c`). At 6 the wheel's calibration is 5,232 clocks where 86Box's OTI has 5,286 (118.1), and 3,776 with none.
+- **`fffeel.py`** puts the ball on a flipper of three tables. Its flips run one course each from a quiet table: no debt from the flip before, no clip, no song's row with it. EIGHT WAYS is not in it.
+
+### 123.2 `tests/flipper/ffplay.py`
+
+The engine that ships, launched from its window, a game from the first ball to the last. The keys go through the keyboard from a bot that reads the ball's place sixty times a second: taps, holds, a flipper raised early and
+the ball cradled, let down and flipped again, both sides, nudges, misses, and the table's own key. Every image is recorded as it is presented: when, the parts of its time, and what was going on.
+
+**It costs the guest nothing, held to the bit.** The breakpoints are the emulator's own, resumed inside it with no stop the guest or the host's clock could see; `peek` keeps bytes of memory at one, and `advance` ends where it
+is asked to (`exact`). `--proof` plays one game twice from one frozen machine, logged and not: the same clock, the same 640KB of memory, 20,752 stops against none.
+
+**It says what is broken.** `--break N` puts a delay into the images a flipper strikes in.
+
+| option | |
+|---|---|
+| `--card`, `--waits pvga1a`, `--no-waits`, `--machine`, `--speaker`, `--every` | the machine and the ball's rate |
+| `--seeds 1,2,3`, `--secs`, `--jobs`, `--read` | games a line; the last run's records again |
+| `--more` | the ten worst moments, where a late frame's time went, late by what was on |
+| `--where`, `--local` | where the CPU was, routine by routine: a usual frame beside one that is late in a flip |
+| `--bars` | exit 1 when a table is under a bar |
+
+One game moves a line's flips by 5 to 10 points. Two or three games a side for a better or a worse, the same seeds.
+
+### 123.3 The bars
+
+| | at most | why |
+|---|---|---|
+| flips and strikes with a late frame in the third of a second behind them | 20 of 100 | more than one in five, and a player calls the flippers sticky |
+| the longest one picture stands | 60 ms | longer is seen as a stop |
+| late frames running | 2 | three are a tenth of a second of slow motion |
+| the worst second, the model's clock over the real | 0.90 at the least | a tenth slow is seen by whoever knows the game |
+| seconds under 0.95 | 3 of 100 | a lurch a half minute |
+| the key to the present that shows its flipper moved, worst | 90 ms | a touch and its answer are one thing up to about there |
+
+### 123.4 The four tables as they were (2026-12-27, 301341e0)
+
+4.77 MHz, half refresh, which is what the game picks there, a Sound Blaster, one game a line of 240 s at most; the VGA at 6 clocks a byte.
+
+| | flips with a late frame | late of 100, in a flip / between | late a minute | longest, ms | running | worst second | seconds under 0.95 | key, ms, mid / worst | bars missed |
+|---|---|---|---|---|---|---|---|---|---|
+| EIGHT WAYS, VGA (three games) | 98% | 26.0 / 1.0 | 82 | 57 | 11 | 0.77 | 4.3% | 48 / 67 | 4 |
+| ...at 2 clocks a byte (two games) | 97% | 22.3 / 0.6 | 72 | 57 | 5 | 0.85 | 3.1% | 47 / 75 | 4 |
+| EIGHT WAYS, Hercules | 39% | 8.4 / 0.3 | 24 | 79 | 4 | 0.88 | 1.1% | 63 / 85 | 4 |
+| EIGHT WAYS, CGA | 31% | 5.3 / 0.2 | 17 | 67 | 4 | 0.87 | 0.5% | 51 / 69 | 4 |
+| ESCAPEMENT, CGA | 51% | 9.0 / 1.4 | 42 | 50 | 7 | 0.85 | 2.1% | 51 / 75 | 3 |
+| 640K, VGA | 30% | 4.1 / 0.5 | 21 | 43 | 4 | 0.87 | 2.6% | 44 / 58 | 3 |
+| ESCAPEMENT, VGA | 28 to 38% | 4.4 to 5.2 / 0.3 | 17 to 22 | 43 | 4 | 0.92 | 0.4% | 41 / 63 | 2 |
+| 640K, CGA | 29% | 4.8 / 0.9 | 28 | 51 | 4 | 0.92 | 0 | 52 / 74 | 2 |
+| 640K, Hercules | 24% | 3.4 / 0.3 | 12 | 59 | 3 | 0.91 | 0 | 60 / 71 | 2 |
+| ESCAPEMENT, Hercules | 18% | 2.7 / 0.5 | 12 | 59 | 3 | 0.92 | 0 | 63 / 75 | 1 |
+| Event Horizon, VGA, Hercules, CGA | 9, 20, 19% | 0.9, 2.8, 2.3 | 5, 10, 11 | 43, 59, 50 | 2 to 3 | 0.92 to 0.95 | 0 | 40 to 60 / 53 to 75 | 0 or 1 |
+
+### 123.5 What a flip's images carry (EIGHT WAYS, a VGA at 2 clocks a byte, before; thousand clocks, by the image behind the Shift)
+
+| image | late | steps | owed | keys | the steps | poses, props | compose | the glass | the sound | in all, of 136 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 46% | 3.6 | 1.4 | 5.7 | 54.6 | 16.9 | 27.7 | 5.7 | 10.8 | 131 |
+| 2 | 76% | 3.8 | 2.5 | 3.8 | 48.9 | 16.1 | 27.2 | 21.8 | 16.6 | 147 |
+| 3 | 46% | 3.8 | 4.0 | 2.9 | 47.7 | 13.5 | 21.2 | 18.2 | 15.3 | 131 |
+| 4 | 26% | 4.3 | 4.6 | 3.0 | 46.9 | 15.4 | 18.2 | 9.7 | 15.2 | 120 |
+| a usual one | | 4.1 | 0 | 1.5 | 37 | 10 | 14 | 4 | 9 | 89 |
+
+An image over 133 is late. There is no one cause. A Shift redraws two flippers of a view, or four, at 10k clocks each on the glass and as much under the ball; a step in a flip is 12k to 16k; the stroke's sound falls in the
+second image; and the walk behind the colours is 12k to 20k every second image. ESCAPEMENT and 640K have the same with two flippers and a step a third less.
+
+**Three late images in four had no strike in them**, and 99.2's rule put a step off for a strike only: "any other is cheap".
+
+### 123.6 A flip's images, mended (`ffeng.asm`, `fffin.inc`, `ffdisp.inc`, `ffturn.inc`, `ffocs.inc`)
+
+**On a CGA and a Hercules a table with four flippers or fewer keeps the plain rule** (`[ffe_plain]`): every flipper is told in its image, only a strike puts a step off, a step that is taken whatever the clock says asks no clock (700 clocks), and
+the walk waits three images. The turns took nothing off ESCAPEMENT's flips there, finding out an image's kind cost 3k clocks of each, and it had 5.9 of 100 seconds under 0.95 for 1.9. EIGHT WAYS' eight are the other way: 50% of flips late on a CGA
+by the plain rule, about 30% by the mends.
+
+- **Of the flippers in the view, those the ball is not at take turns** (`ffe_poses`). The ball's own are drawn in their image, and to the end of a stroke with one image between at the most; of the others one an image, none in an image with a
+  nearer one if there is time; and whatever the time, none waits more than two images behind the first. It goes straight to where it is by then, and one that rose and came back before its turn is shown raised once all the same (`[ffe_pk]`): a flipper
+  that stands through a tap reads as a key that was lost. With none at the ball in the stroke the first of them is told at once: it is all there is of the key's answer. Out of the view none is asked for its picture (500 clocks a flipper) until it comes in.
+- **One let go is shown at home at once** (a table with eight): no ball is on a flipper that falls away from it, and each picture between was drawn again with the ball over it.
+- **Eight flippers' picture is the nearest to a quarter of one further on the way** (the VGA's: a ring card's image has its steps). Two steps then show any of them moved, and the key's image need not have three.
+- **What an image needs behind its steps** (`[ffe_need]`) is kept by what is redrawn in it, `[ffe_nc]`: nothing, a far flipper, the ball's own. It was kept by whether a flipper struck, so that a ball struck on a flipper that stands was held for a
+  dear image and had two steps with a third of it left. The kind is known with the first step taken: the picture of where it will be is another than the one shown.
+- **A dear step waits wherever the image is on time without it**, a strike or no, while no more than six are owed (`FFE_OWSOFT`): a second that owes eleven more at its end than at its start is a second of slow motion. One that is late either way has them all. On a table with eight an image that draws the ball's flipper again may have one step.
+- **The walk put off by long images** waits six of them while steps are owed, for three. It came in the fourth image of a flip.
+- **Eleven steps may be owed, for eight, and none is lost**: what would be is taken, late or not.
+- **A stroke is counted** (`fin_move`): how many steps a flipper goes at one rate is worked out once and kept, and a step is an addition.
+- **The displays know a slow card** (`[ffe_dslow]`, `ffe_wcalib`): their units were timed on a VGA that holds the bus for nothing, and with a ball held they are given all an image has. On a card with wait states one such image in five was a refresh over.
+- **The queue of owed keys**: 118.18.
+- The two pairs' runs are one an image and not three where the image is long; `ffos_sound`'s looks wait an image there.
+
+The test engine's batch is 32 steps for 40: it was at a part's 65,024 bytes.
+
+**Refused: a flipper's change as straight code** (2026-12-27). Event Horizon's left flipper, one change of 192 addresses, no waits: the list (89) 4,414 clocks, the same copies as code of their own 4,422. The list is straight code already, a run of
+MOVSB a row. Out of RAM it is dearer: a pixel is a plane, so an address of a drawn flipper is up to four writes where a latch copy is a read and a write.
+
+### 123.7 Memory for speed
+
+The owner: 454KB free before the game is what every table must run in. "If there is more available, and there is a benefit to using it ..., and the code to do the shifting itself is small and the choosing the method is cheap in runtime, then
+we can use the extra ram for that purpose - if it is there to use." `ff_ballmore` (122.3) is the model of it: claimed last, chosen at the launch, no launch refused for it, not in `NEEDKB`.
+
+### 123.8 The tables with those mends (2026-12-27)
+
+The VGA, a Sound Blaster, half refresh: 301341e0 / with the mends. EIGHT WAYS' before is 3 games at 6 clocks a byte and 2 at 2, with them 4 a line; its colours' walk waits while steps are owed in the second, a trial of the bench's: the cast's branch has
+the rule that ships. The other three are 3 games a side at 6 clocks; at 2 they were not taken before, and are 2 games.
+
+| | flips with a late frame | late of 100 in a flip | late a minute | worst second | seconds under 0.95 | running | longest, ms | key at worst, ms | bars missed |
+|---|---|---|---|---|---|---|---|---|---|
+| EIGHT WAYS, 6 clocks a byte | 98 / 70% | 26.0 / 12.0 | 82 / 44 | 0.77 / 0.73 | 4.3 / 3.3% | 11 / 9 | 57 / 86 | 67 / 79 | all but the key's |
+| EIGHT WAYS, 2 | 97 / 41% | 22.3 / 5.9 | 72 / 19 | 0.85 / 0.88 | 3.1 / 1.2% | 5 / 4 | 57 / 58 | 75 / 100 | flips, running, worst second, key |
+| 640K, 6 | 34 / 32% | 5.3 / 3.6 | 22 / 14 | 0.87 / 0.90 | 1.4 / 0.4% | 5 / 4 | 43 / 43 | 69 / 81 | flips, running |
+| ESCAPEMENT, 6 | 32 / 25% | 4.5 / 2.7 | 18 / 11 | 0.92 / 0.91 | 0.3 / 0.3% | 4 / 3 | 43 / 43 | 63 / 99 | flips, running, key |
+| Event Horizon, 6 | 9 / 6% | 0.9 / 0.4 | 6 / 2 | 0.92 / 0.92 | 0 / 0 | 3 / 3 | 43 / 43 | 54 / 74 | running |
+| 640K, 2 | 13% | 1.4 | 4 | 0.94 | 0 | 3 | 43 | 68 | running |
+| ESCAPEMENT, 2 | 16% | 1.9 | 7 | 0.93 | 0 | 3 | 43 | 96 | running, key |
+| Event Horizon, 2 | 10% | 0.7 | 3 | 0.93 | 0 | 1 | 43 | 93 | key |
+
+**Four games do not settle EIGHT WAYS' line.** Builds that differ by a few hundred clocks an image had 53 to 70% at 6 clocks and 41 to 53% at 2 over the same seeds: 64% of 629 flips and 49% of 622 in all. Its worst second is one second of a game.
+
+The small cards, before / with (EIGHT WAYS 3 games a card and 4; the rest 2 to 4):
+
+| | flips with a late frame | late a minute | worst second | seconds under 0.95 |
+|---|---|---|---|---|
+| EIGHT WAYS, CGA | 33 / 30% | 18 / 17 | 0.87 / 0.82 | 0.9 / 0.8% |
+| EIGHT WAYS, Hercules | 40 / 22% | 19 / 10 | 0.85 / 0.88 | 0.5 / 0.5% |
+| ESCAPEMENT, CGA | 41 / 47% | 36 / 38 | 0.85 / 0.81 | 1.6 / 1.9% |
+| 640K, CGA | 47 / 45% | 29 / 29 | 0.83 / 0.87 | 3.2 / 2.4% |
+| 640K, Hercules | 32 / 34% | 23 / 17 | 0.86 / 0.87 | 1.6 / 1.4% |
+
+ESCAPEMENT and 640K are as they were there, within what a game moves them; 123.4's one game a line had flattered 640K's two.
+
+**Every flipper in the view is seen raised for every press**, two images behind the first at the most, on the three cards: `ffplay.py --raised`, and its row `flipper-ways-raised-vga`. Red on the engine before it: 2 of 30 stood, one was six images behind.
+The price on the VGA, EIGHT WAYS without the rule: 56% and 27 a minute at 6 clocks, 45% and 18 at 2. It also makes the worst keys: with both Shifts down at once the third flipper of the view is the second key's answer.
+
+**The 86 ms** is `ffturn.inc`: a pair of fins that comes into the view in another pose than it went has the rest of its store written in that image, 100k to 200k clocks, once or twice a game. It was so before as well: which games meet it is chance.
