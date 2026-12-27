@@ -135,16 +135,18 @@ fin_move:
     mov cx, ax
     sub cx, di
     mov [fin_fd + bx], cx
-    ; how many such steps from there on: DI = where it is now
     mov di, ax
     cmp di, dx
     je .n                       ; (there: the next step says so)
-    call .rate
+    call .count
+    jmp .n
+.count:                         ; HOW MANY SUCH STEPS from DI on, where it is, to DX, where it goes and
+    call .rate                  ; is not: [fin_st], [fin_go]'s high byte. Clobbers all but BX, SI, DS
     mov [fin_st + bx], ax
     mov bp, ax                  ; BP = the rate, CX = its size
     mov cx, ax
     or cx, cx
-    jz .n
+    jz .cr
     jns .p
     neg cx
 .p:
@@ -177,7 +179,8 @@ fin_move:
     mov al, 127
 .c1:
     mov [fin_go + bx + 1], al
-    jmp .n
+.cr:
+    ret
 .per:                           ; AX = |AX| / CX, whole. Clobbers DX
     or ax, ax
     jns .per1
@@ -250,12 +253,28 @@ fin_move:
     inc bp
 .to:
     mov [fin_to + bx], dx
-    pop dx
     add bp, bx
     add bp, bx
     mov ax, [ds:bp + ffq + FFQ_STROKE]
     mov [fin_rt + bx], ax
-    mov byte [fin_go + bx + 1], 0 ; (its steps are to be counted again)
+    mov byte [fin_go + bx + 1], 0
+    push cx                     ; ITS STEPS COUNTED: a stroke from its home, and the way back from
+    mov cl, 2                   ; an end of it, are the same each time and the last one of each
+    shl bp, cl                  ; is kept ([fin_ca]: from, to, the step, how many); only another is
+    mov ax, [ffs_fp + bx]       ; worked out. It is the image a key goes down in that pays
+    cmp ax, dx
+    je .cd
+    cmp ax, [ds:bp + fin_ca]
+    jne .cn
+    cmp dx, [ds:bp + fin_ca + 2]
+    jne .cn
+    mov ax, [ds:bp + fin_ca + 4]
+    mov [fin_st + bx], ax
+    mov al, [ds:bp + fin_ca + 6]
+    mov [fin_go + bx + 1], al
+.cd:
+    pop cx
+    pop dx
     cmp byte [fin_go + bx], 0
     jne .an
     mov byte [fin_go + bx], 1
@@ -268,6 +287,19 @@ fin_move:
     cmp bl, 2 * FFT_NFL
     jb .a
     jmp .go
+
+.cn:
+    mov [ds:bp + fin_ca], ax
+    mov [ds:bp + fin_ca + 2], dx
+    mov di, ax
+    push bp
+    call .count
+    pop bp
+    mov ax, [fin_st + bx]
+    mov [ds:bp + fin_ca + 4], ax
+    mov al, [fin_go + bx + 1]
+    mov [ds:bp + fin_ca + 6], al
+    jmp .cd
 
 ; .which - its key has gone down and it may go either way: DOWN, its bit in [fin_down],
 ; when a loose ball is under its line. The model's test is the rounded r14(dy cos - dx
@@ -852,6 +884,7 @@ fin_lo:     dw 0FFFFh           ; (behind it: fin_reset writes both FFFFh)
 fin_hi:     dw 0
 fin_cc:     times FFT_NFL dw 0
 fin_cs:     times FFT_NFL dw 0
+fin_ca:     times 8 * FFT_NFL dw 0 ; a stroke's steps counted, a leg each way (fin_move .aim)
 fin_a:      dd 0
 fin_b:      dd 0
 fin_rx:     dw 0
