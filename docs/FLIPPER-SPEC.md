@@ -9942,7 +9942,7 @@ strike that lasts leaves, or two late frames running.
 them all (`ffe_kpush`) and every step it takes comes from the front, with the keys that are down now besides. A late frame's two steps have the keys of
 that frame; they had none. With nothing owed no step looks at it. 96 bytes of engine.
 
-`ffowed.py` (`flipper-owed-keys-vga`): `1111111 | 1000000 | 0..`. The engine before is red, twice a Shift.
+`ffowed.py` (`flipper-owed-keys-*`): `1111111 | 1000000 | 0..`. The engine before is red, twice a Shift.
 
 ## 119. Eight flippers, and flippers of a table's own kind (2026-12-27)
 
