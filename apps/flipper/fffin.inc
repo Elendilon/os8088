@@ -24,7 +24,7 @@
 ; THE TABLE HAS, before it includes this: FFT_NFL, 2 to 8, even; FFT_NFIB, the bands;
 ; in its FFO list FIN, FFT_NFL * FFIN_SIZE and FINB, FFT_NFIB * FFIB_SIZE (ffabi.inc); in its
 ; FFQ list STROKE, two words a flipper. And, to have fin_show, FIN_AWAY (a %define) and
-; FIN_POSES, FFJ_NPOSE's number. It may have FIN_PUTS (a %define), a proc called as the ball is about to be
+; FIN_POSES, FFJ_NPOSE's number; FIN_OWN (a %define), how many are always there. It may have FIN_PUTS (a %define), a proc called as the ball is about to be
 ; put off one, which keeps every register: a pinched ball goes back to where it was then.
 ; THE TABLE CALLS: fin_reset for a new game; fin_move in every step, before the ball is
 ; moved; fin_ball after it; fin_forget where the model forgets the sides; fin_show in every image.
@@ -72,7 +72,11 @@ fin_forget:
 ; way to a place: its home; or, its key down, one end of its swing. WHERE IT IS GOING and at
 ; what rate is worked out once, as its key changes ([fin_to], [fin_rt]) or all of them when
 ; the table has written [fin_new]; one that has got there is passed over, and with all of
-; them there it is three compares. Clobbers all but DS
+; them there it is three compares. HOW MANY STEPS IT MAY TAKE AT THE RATE IT IS AT, before it
+; is at its home's other rate or would be past its end, is worked out with a division and
+; counted down ([fin_go]'s high byte): such a step is an addition, 170 clocks for the 330 of
+; the rule itself, which is asked where the count is out. Eight fins on their way were 8k
+; clocks of a flip's image (FLIPPER-SPEC 123.6). Clobbers all but DS
 ; -----------------------------------------------------------------------------
 fin_move:
     and al, FFI_LEFT | FFI_RIGHT
@@ -85,44 +89,117 @@ fin_move:
     jne .move
     ret
 .move:
-    xor bx, bx                  ; BX = 2 i, SI = its record
-    mov si, ffo + FFO_FIN
-.f:
-    cmp byte [fin_go + bx], 0
-    je .n
-    mov di, [ffs_fp + bx]       ; DI = where it is, DX = where it is going
+%assign fin_n_ 0
+%rep FFT_NFL                    ; (each by itself: 40 clocks one that stands, 120 one that moves)
+.fl%[fin_n_]:
+    mov ax, [fin_go + 2 * fin_n_]
+    or ax, ax
+    jz .fn%[fin_n_]
+    dec ah
+    jns .fm%[fin_n_]
+    mov bx, 2 * fin_n_
+    call .slow
+    jmp short .fn%[fin_n_]
+.fm%[fin_n_]:
+    mov [fin_go + 2 * fin_n_ + 1], ah
+    mov ax, [fin_st + 2 * fin_n_]
+    mov [fin_fd + 2 * fin_n_], ax
+    add [ffs_fp + 2 * fin_n_], ax
+.fn%[fin_n_]:
+ %assign fin_n_ fin_n_ + 1
+%endrep
+    ret
+.there:
+    xor ax, ax                  ; (it does not move in this step, nor till its key does)
+    mov [fin_fd + bx], ax
+    mov [fin_go + bx], ax
+    dec byte [fin_n]
+    ret
+.slow:                          ; THE RULE: SI = its record, DI = where it is, DX = where
+    mov si, [fin_rec + bx]      ; it is going
+    mov di, [ffs_fp + bx]
     mov dx, [fin_to + bx]
-    mov ax, [fin_rt + bx]       ; AL = its rate above its home, AH = below
     cmp di, dx
     je .there
+    call .rate                  ; AX = its rate, signed
+    add ax, di
+    cmp di, dx
+    jg .dn
+    cmp ax, dx
+    jle .at
+    jmp short .end
+.dn:
+    cmp ax, dx
+    jge .at
+.end:
+    mov ax, dx
+.at:
+    mov [ffs_fp + bx], ax
+    mov cx, ax
+    sub cx, di
+    mov [fin_fd + bx], cx
+    mov di, ax
+    cmp di, dx
+    je .cr                      ; (there: the next step says so)
+.count:                         ; HOW MANY SUCH STEPS from DI on, where it is, to DX, where it goes and
+    call .rate                  ; is not: [fin_st], [fin_go]'s high byte. Clobbers all but BX, SI, DS
+    mov [fin_st + bx], ax
+    mov bp, ax                  ; BP = the rate, CX = its size
+    mov cx, ax
+    or cx, cx
+    jz .cr
+    jns .p
+    neg cx
+.p:
+    mov ax, dx                  ; to its end: whole steps
+    sub ax, di
+    call .per
+    mov di, ax
+    mov ax, [si + FFIN_HOME]    ; ...and, its home on the way, the steps that begin before
+    sub ax, [ffs_fp + bx]       ; it: one more than the whole ones of a unit less
+    jz .c
+    mov dx, ax
+    xor dx, bp
+    js .c                       ; (its home is behind it)
+    or ax, ax
+    js .h1
+    dec ax
+    jmp short .h2
+.h1:
+    inc ax
+.h2:
+    call .per
+    inc ax
+    cmp ax, di
+    jae .c
+    mov di, ax
+.c:
+    mov ax, di
+    cmp ax, 127                 ; (the count is a signed byte)
+    jbe .c1
+    mov al, 127
+.c1:
+    mov [fin_go + bx + 1], al
+.cr:
+    ret
+.per:                           ; AX = |AX| / CX, whole. Clobbers DX
+    or ax, ax
+    jns .per1
+    neg ax
+.per1:
+    xor dx, dx
+    div cx
+    ret
+.rate:                          ; AX = the rate at DI on the way to DX (it is not there),
+    mov ax, [fin_rt + bx]       ; its sign the way it goes: AL above its home, AH below
+    cmp di, dx
     jg .fall
     cmp di, [si + FFIN_HOME]
     jge .r1
     mov al, ah
 .r1:
     xor ah, ah
-    add ax, di
-    cmp ax, dx
-    jle .at
-.end:
-    mov ax, dx
-.at:
-    mov [ffs_fp + bx], ax
-    sub ax, di
-    mov [fin_fd + bx], ax
-.n:
-    add si, FFIN_SIZE
-    inc bx
-    inc bx
-    cmp bl, 2 * FFT_NFL
-    jb .f
     ret
-.there:
-    xor ax, ax                  ; (it does not move in this step, nor till its key does)
-    mov [fin_fd + bx], ax
-    mov [fin_go + bx], al
-    dec byte [fin_n]
-    jmp short .n
 .fall:
     cmp di, [si + FFIN_HOME]
     jg .f1
@@ -130,10 +207,7 @@ fin_move:
 .f1:
     xor ah, ah
     neg ax
-    add ax, di
-    cmp ax, dx
-    jge .at
-    jmp short .end
+    ret
 
 .aim:                           ; WHERE EACH WHOSE KEY CHANGED IS GOING: AL the keys, AH
     mov cl, al                  ; those that changed, or [fin_new]'s FFh
@@ -180,11 +254,28 @@ fin_move:
     inc bp
 .to:
     mov [fin_to + bx], dx
-    pop dx
     add bp, bx
     add bp, bx
     mov ax, [ds:bp + ffq + FFQ_STROKE]
     mov [fin_rt + bx], ax
+    mov byte [fin_go + bx + 1], 0
+    push cx                     ; ITS STEPS COUNTED: a stroke from its home, and the way back from
+    mov cl, 2                   ; an end of it, are the same each time and the last one of each
+    shl bp, cl                  ; is kept ([fin_ca]: from, to, the step, how many); only another is
+    mov ax, [ffs_fp + bx]       ; worked out. It is the image a key goes down in that pays
+    cmp ax, dx
+    je .cd
+    cmp ax, [ds:bp + fin_ca]
+    jne .cn
+    cmp dx, [ds:bp + fin_ca + 2]
+    jne .cn
+    mov ax, [ds:bp + fin_ca + 4]
+    mov [fin_st + bx], ax
+    mov al, [ds:bp + fin_ca + 6]
+    mov [fin_go + bx + 1], al
+.cd:
+    pop cx
+    pop dx
     cmp byte [fin_go + bx], 0
     jne .an
     mov byte [fin_go + bx], 1
@@ -197,6 +288,19 @@ fin_move:
     cmp bl, 2 * FFT_NFL
     jb .a
     jmp .go
+
+.cn:
+    mov [ds:bp + fin_ca], ax
+    mov [ds:bp + fin_ca + 2], dx
+    mov di, ax
+    push bp
+    call .count
+    pop bp
+    mov ax, [fin_st + bx]
+    mov [ds:bp + fin_ca + 4], ax
+    mov al, [fin_go + bx + 1]
+    mov [ds:bp + fin_ca + 6], al
+    jmp .cd
 
 ; .which - its key has gone down and it may go either way: DOWN, its bit in [fin_down],
 ; when a loose ball is under its line. The model's test is the rounded r14(dy cos - dx
@@ -703,6 +807,9 @@ fin_hit:
     ret
 
 %ifdef FIN_AWAY
+%ifndef FIN_OWN
+ %define FIN_OWN 0
+%endif
 ; -----------------------------------------------------------------------------
 ; fin_show - ONE THAT IS NOT THERE IS IN POSE FIN_AWAY, which the store has as the plate
 ; alone, and one that has come is in its place's: in every image, behind the engine's own
@@ -718,8 +825,11 @@ fin_show:
     je .r
 .go:
     mov [fin_onp], al
-    xor bx, bx
-    mov cl, al
+    mov bx, 2 * FIN_OWN         ; (the first FIN_OWN are always there, and FIN_AWAY is a picture of their
+    mov cl, al                  ; own: taken for the plate, one of theirs that was asked for up was put
+%rep FIN_OWN                    ; back to where the flipper was by then, and a tap showed nothing)
+    shr cl, 1
+%endrep
 .f:
     mov ax, FIN_AWAY
     shr cl, 1
@@ -770,7 +880,9 @@ fin_down:   db 0                ; ...one that goes either way was sent down
 fin_key:    db 0                ; the last step's keys...
 fin_press:  db 0                ; ...those that went down in it
 fin_n:      db 0                ; how many are on their way
-fin_go:     times FFT_NFL dw 0  ; a byte in each: this one is
+fin_go:     times FFT_NFL dw 0  ; a byte in each: this one is; and in the high one how many
+                                ; steps it may take that are [fin_st] and nothing else
+fin_st:     times FFT_NFL dw 0
 fin_to:     times FFT_NFL dw 0  ; ...to this place...
 fin_rt:     times FFT_NFL dw 0  ; ...at these rates, bytes: above its home, below it
 fin_z1:
@@ -779,6 +891,7 @@ fin_lo:     dw 0FFFFh           ; (behind it: fin_reset writes both FFFFh)
 fin_hi:     dw 0
 fin_cc:     times FFT_NFL dw 0
 fin_cs:     times FFT_NFL dw 0
+fin_ca:     times 8 * FFT_NFL dw 0 ; a stroke's steps counted, a leg each way (fin_move .aim)
 fin_a:      dd 0
 fin_b:      dd 0
 fin_rx:     dw 0
