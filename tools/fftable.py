@@ -1100,7 +1100,45 @@ def ball_chunk(card):
         out += bits_of(f)
     for f in blur:
         out += mask_of(f) + bits_of(f)
+    if card == "herc":
+        strips(card, bytes(out))
     return bytes(out)
+
+
+def strips(card, chunk):
+    """What the Hercules's module makes of a ball's blur frames as it starts (ffball1.inc ffv_bmake; FLIPPER-SPEC 120):
+    [frame][shift] = its strips, each (shape, rows, words). Refuses a ball they do not fit, and a roll whose outline has a
+    shape the module has no code for."""
+    rh, bh = chunk[A["FFB_RH"]], chunk[A["FFB_BH"]]
+    at = A["FFB_HEAD"] + (A["FFB_NROLL"] + 1) * 4 * rh
+    have = "mom mmk ook mok kmk kmm kom omk mkk oom kok omm mmm kkk".split()
+
+    def rows(off, w, n, s, fill):
+        for r in range(n):
+            v = int.from_bytes(chunk[off + r * w:off + (r + 1) * w] + bytes([fill]) * (6 - w), "big") | (0xFF * (fill > 0)) << 48
+            v = v >> 2 * s & (1 << 48) - 1
+            yield [v >> 32, v >> 16 & 0xFFFF, v & 0xFFFF]
+    kind = lambda w: "".join("o" if x == 0 else "k" if x == 0xFFFF else "m" for x in w)            # noqa: E731
+    for s in range(4):
+        odd = {kind(w) for w in rows(A["FFB_HEAD"], 4, rh, s, 255)} - ({"mom", "mmk", "mok", "kmk"} if s else {"mmk", "ook"})
+        assert not odd, "a roll frame's outline has rows of shape %s" % odd
+    out, size, room, raw = [], 0, A["FFB6_STRIPS"], 10 * bh
+    for f in range(A["FFB_NBLUR"]):
+        out.append([])
+        for s in range(4):
+            runs = []
+            for m, p in zip(rows(at + f * raw, 5, bh, s, 255), rows(at + f * raw + 5 * bh, 5, bh, s, 0)):
+                k = kind(m)
+                k = k if k in have else "mmm"
+                if not runs or runs[-1][0] != k:
+                    runs.append([k, 0, []])
+                runs[-1][1] += 1
+                for c, a, b in zip(k, m, p):
+                    runs[-1][2] += {"m": [a, b], "o": [b], "k": []}[c]
+            size += 2 + sum(2 + 2 * len(r[2]) for r in runs)
+            out[-1].append(runs)
+        assert size <= room - (A["FFB_NBLUR"] - 1 - f) * raw, "the %s's blur frames as strips pass the next to be made (%d)" % (card, f)
+    return out, size
 
 
 # --------------------------------------------------------------------------
@@ -2450,21 +2488,20 @@ def build():
     rows = pictures["herc"][0]
     big.append((A["FFC_BALL"], K["herc"], 0, 0, 0, turned(ball_chunk("herc"), ball_boxes("herc", ball_chunk("herc")))))
     # THE POSES ARE A BAND OF THEIR OWN that holds no line (#2), read next:
-    # the spine puts it in the ball's blur frames' claim, behind them, which is
-    # 30KB of a possible 64KB (FLIPPER-SPEC 31) - so the picture's second claim
+    # the spine puts it in the ball's claim, behind its frames, which are 31KB
+    # of a possible 64KB (FLIPPER-SPEC 31, 120) - so the picture's second claim
     # is the picture's alone and has room again
     store_h = flip_store("herc")
-    blur_h = A["FFB_NBLUR"] * 4 * 2 * A["FFB6_ROWB"] * len(ball_pixels("herc")[1][0])
-    if blur_h + len(store_h) + 1024 + 32 > 0xFFF0:
-        raise SystemExit("fftable: the Hercules's poses (%d bytes) do not fit behind its blur frames (%d)"
-                         % (len(store_h), blur_h))
+    ball_h = len(ball_chunk("herc")) + A["FFB6_MORES"]
+    if ball_h + 15 + len(store_h) > 0xFFE0:
+        raise SystemExit("fftable: the Hercules's poses (%d bytes) do not fit behind its ball (%d)"
+                         % (len(store_h), ball_h))
     inline.append((A["FFC_FLIP"], K["herc"], 0, 0, 0, flip_chunk("herc", 0)))
     big.append((A["FFC_ART"], K["herc"], 2, HROWS, 0, turned(store_h, pose_boxes("herc"))))
     # The picture: two bands, a claim each. THE CLIPS ARE READ BEHIND THE SECOND
     # (no claim is left for them): the one chunk every card reads, into a
     # segment over that claim's tail (flipper.asm ff_hclips; FLIPPER-SPEC
-    # 56) - and the raw ball frames are read where that band will be, before
-    # it. WHERE THE BANDS PART is chosen: a whole scroll row, no sprite's box
+    # 56). WHERE THE BANDS PART is chosen: a whole scroll row, no sprite's box
     # and no display across it (the engine takes a box to lie in one claim),
     # the first band under a chunk's size, the second with the clips, their
     # read's cluster and its own inside a segment, and the raw ball chunk no

@@ -1248,23 +1248,7 @@ ffv_ldraw:
     mov ax, [ffv_lpic]
     sub ax, FFLX_BALL
     jb .pic
-    shl ax, 1                   ; a roll frame at this shift, and the shift's
-    shl ax, 1                   ; mask (ffv_blit's)
-    add al, [ffv_lsh]
-    mov bx, FV_RSZ
-    mul bx
-    add ax, FV_ROLL
-    mov dx, ax
-    mov al, [ffv_lsh]
-    mov ah, FV_RSZ
-    mul ah
-%if FV_RSZ > 255
- %error "ffv_ldraw: FV_RSZ is a byte here"
-%endif
-    add ax, FV_MASK
-    mov si, ax
-    mov bx, dx
-    mov ax, [ffv_ball0]
+    call ffv_lball              ; a roll frame at this shift, and the shift's mask
     jmp short .go
 .pic:
     mov di, [ffv_lrec]

@@ -28454,6 +28454,13 @@ SOAK += (
           "picture: flippers, props, plunger poses, the ball under the rails "
           "(FLIPPER-SPEC 44, 58.3, 60)",
           (("vga", 63), ("cga", 72), ("herc", 80)))
+    + _ff("ball", ("ffball.py",), _FF_SHIPPED,
+          "What the ring cards' modules make of the ball as they start "
+          "(FLIPPER-SPEC 120): a CGA every frame at four shifts; a Hercules, "
+          "which keeps a roll frame once, its blur frames' strips and, by its "
+          "own routine, 152 frames at each shift - all the file's as the host "
+          "shifts them. Red with --break shift",
+          (("cga", 20), ("herc", 22)))
     + _ff("roll", ("ffroll.py",), _FF_TEST,
           "The ball's animation against its travel, image by image: its speed "
           "whichever way it goes, the blur frame's switch and direction, the "

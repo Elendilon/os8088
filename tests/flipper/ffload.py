@@ -84,15 +84,7 @@ def memory(g, card, f):
         for p, b in enumerate(m.planes(0, 65536)):
             out["plane %d" % p] = bytes(b)
         return out
-    b0 = word("BALL0")
-    head = m.read(m.lin(b0, 0), A["FFB_HEAD"])
-    roll = A["FFB_HEAD"] + (A["FFB_NROLL"] + 1) * 4 * A["FFB6_ROWB"] * head[A["FFB_RH"]]
-    blur = A["FFB_NBLUR"] * 8 * A["FFB6_ROWB"] * head[A["FFB_BH"]]
-    if word("BALL1") == b0:
-        far("the ball", roll + blur, b0)
-    else:
-        far("the ball", roll, b0)
-        far("the blur", blur, word("BALL1"))
+    far("the ball", size["BALL", 0] + A["FFB6_MORE" + card[0].upper().replace("H", "S")], word("BALL0"))   # (what the module makes of it: FLIPPER-SPEC 120)
     far("the picture", size["ART", 0], word("IMG0"))
     if card == "herc":
         far("the picture's second band", size["ART", 1], word("IMG1"))
