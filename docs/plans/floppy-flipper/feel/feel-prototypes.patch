@@ -322,19 +322,339 @@ index e184d8612..1ad333cb8 100644
      mov ax, [ffp_i2]
      shr ax, 1
      mov ah, FFEV_FLIP
+diff --git a/docs/plans/floppy-flipper/esc/MODEL.md b/docs/plans/floppy-flipper/esc/MODEL.md
+index f53529702..bc96ab116 100644
+--- a/docs/plans/floppy-flipper/esc/MODEL.md
++++ b/docs/plans/floppy-flipper/esc/MODEL.md
+@@ -294,3 +294,57 @@ At 10% a ball's median moves between 60 and 150 s from one 40 games to the next;
+ - **The two bottom flippers and the top one hold three balls in 40 fewer** at 140.
+ - **Touch is generous where the played table was not**: a mouse goes at any touch, however soft.
+ - The players are scripts. They say nothing about fun.
++
++## 9. Prototypes of the flipper's feel (2026-12-27). NOT THE GAME
++
++`../sim/FEEL.md` is what they are; the owner plays them on a page and chooses. With none chosen this model is the one above,
++bit for bit: `etrace.py`'s file and `ESCAPE.FFT` are the same bytes. One word chooses one: `FF_FEEL=C|D|F|G` (and A, B, E).
++
++**As shipped the stroke is the whole one everywhere** (section 4: 64 ms, no cap), and what it throws is a lever by itself.
++A ball let down from a cradle lies 2.3 units behind the pivot on the pair at the foot and at the pivot on the top one and
++the claw (`ffsim.rest_u("esc")`: -2.3, -2.2, 0.5, 0.1). A held stroke then throws 1.8 a step from that rest on the pair
++(2.4 on the other two), 0.24 more for each unit out, and 5.2 to 5.6 from 12 units on. A tap's length is nothing.
++
++**Its figures are its own**: `CAP0` 525 (2.05 a step), `CAP_K1` 61 and `CAP_K2` 61 (0.24 a unit, one line), `CAP_TOP` 1440.
++That line is the shipped stroke's own: under a prototype a HELD stroke throws what today's throws from every place (2.0 for
++1.8 at the rest, 2.5 for 2.3 at the pivot, 4.3 at 8 units for 4.3, 5.2 at 12 for 5.2, 5.3 to 5.5 from 16 on for 5.3 to 5.6).
++The prototype adds only what a shorter press takes away.
++
++**`key_cap` (rule `CAP_KEY`): the cap is taken at the key, before the flipper has moved**, for a loose ball in the flipper's
++band and box. This table's stroke is at its full rate on its first step. Taken where `ffsim` takes it (the first touch after
++that step) the step itself struck the ball at the whole stroke's speed: from 16 units a held stroke threw 2.7 a step for
++every press. A stroke that begins with the ball away is the whole stroke for as long as it lasts, as shipped.
++
++| | can the rule be met there | what it does |
++|---|---|---|
++| the top flipper, the claw | yes: a ball lies on either (catches 35 and 38 of 40, section 7) | as on the pair. A ball in the air at the key (the box's throw, a ball off the rail) has the whole stroke under F and G. `CAP_FL` leaves the claw, or both, as shipped |
++| time turned back | no | nothing touches the ball while it goes back, no cap is taken, and the flippers' state is not kept in the ring: a stroke is never met backwards. As time goes on, a stroke under way is the whole one; the next is as for any loose ball |
++| the freeze | no | the flippers go on moving, as they do today. A capped stroke under way goes on to its top at its own rate. `throw` and `left` give a stopped ball nothing (they ask for `ST_PLAY`): its speed is what it was when the table goes on. A stroke begun while the table stands is whole |
++| the shaft | no | a flipper key winds it and raises its flippers: whole strokes. The pull is the hold's length already (0.9 s to full) |
++| the rail | no | under a riding ball the keys throw the points and raise the flippers: whole strokes. A ball that leaves the rail meets a stroke under way as the whole one |
++
++**F's stroke here is 0.17 s at the rest falling to 0.10 s at 30 units** (`STROKE_N0` 24, `STROKE_NF` 14; the other tables
++have 28 and 9). G is the other tables' long one (28 and 20). Three figures move against one another with the stroke at the base
++(`echecks.py aim`: % of flips over the whole of a roll; `feeltaps.py --frac`; `feelopts.py`):
++
++| the stroke at the rest, at 30 units | places with a medium, of 23 | the pass, a person's taps, of 192 | left: the ramp | right: a lever | claw: the clock |
++|---|---|---|---|---|---|
++| as shipped: 0.064 s | 0 | 8, 0 | 15 | 13 | 14 |
++| 0.14, 0.10 | 13 | 24, 17 | 13 | 16 | 3 |
++| **0.17, 0.10 (F)** | 16 | 36, 17 | 10 | 15 | 0 |
++| 0.20, 0.086 | 17 | 35, 18 | 8 | 12 | 0 |
++| 0.20, 0.064 (the other tables' F) | 10 | | 9 | 15 | 0 |
++| 0.20, 0.14 (G) | 15 | 40, 23 | 7 | 8 | 0 |
++
++The ball slides out along a flipper faster here than on the other tables (`FRIC_N` 1 for 2). With the stroke whole in 64 ms at
++the range's end a ball half way out is off the tip before a tap can end it: one speed there for every press. 0.10 s gives three.
++
++**What it costs.** A held strike from the inner half takes 0.12 to 0.17 s for 0.064 and leaves further out (16 units: 24
++degrees for 15; 24 units: 36 for 20). The claw strikes the clock from a rolling ball in 14% of flips as shipped and in none
++under F; the left flipper makes the ramp in 10% for 15. `echecks.py`'s fumbling player, who flips as the ball arrives and
++holds 171 ms, keeps a ball 155 s for 228 (missing 10%) and 60 s for 99 (25%). All of that is the pair at the foot: with the
++rule on the top flipper and the claw alone it is 201 and 89.
++
++**Landing one** would add to `ffesc*.inc` what `key_cap` does (the ball's place along the flipper at the key, in the
++stroke's routine, not at the strike), beside what `../sim/FEEL.md` lists for the shared engine. `CAP0` not 0 is a new
++`FFC_KONST` for this table: the table file moves, and section 5's three figures are measured again.
+diff --git a/docs/plans/floppy-flipper/esc/echecks.py b/docs/plans/floppy-flipper/esc/echecks.py
+index b6b56c016..e4c7b049b 100644
+--- a/docs/plans/floppy-flipper/esc/echecks.py
++++ b/docs/plans/floppy-flipper/esc/echecks.py
+@@ -419,6 +419,29 @@ def aim_check():
+     return fail
+ 
+ 
++def cradle(i, settle=4.0, rate=140, t=None):
++    """Flipper i held up with a ball put over it (../k640/kchecks.py's): (rests, the sim, where on it). For the
++    prototypes of the feel (../sim/ffsim.py FEEL): no turn back is held, so a ball that is lost is lost."""
++    S = new_sim(rate, t)
++    S.step(0)
++    S.back = 0
++    F = S.FL[i]
++    for _ in range(40):
++        S.step(F["key"])
++    a = (F["rest"] + F["dir"] * F["swing"]) & 1023
++    c, s = ffsim.COS[a] / 16384.0, ffsim.SIN[a] / 16384.0
++    place(S, F["px"] / 256.0 + 20 * c - 16 * s * F["dir"], F["py"] / 256.0 + 20 * s + 16 * c * F["dir"], 0, 0)
++    n = int(settle * rate)
++    for k in range(n):
++        S.step(F["key"])
++        if k == n - rate:
++            x0, y0 = S.x, S.y
++    rx, ry = S.x - F["px"], S.y - F["py"]
++    u, top = (rx * c + ry * s) / 256, (ry * c - rx * s) * F["dir"] / 256
++    ok = S.state == ST_PLAY and abs(S.x - x0) + abs(S.y - y0) < 256 and abs(S.vx) + abs(S.vy) < 60 and 0 < top < 20 and -6 < u < F["len"] / 256
++    return ok, S, (u, top)
++
++
+ def cradles(job):
+     """tcradle.js: a flipper is held up while balls come at it from its usual side."""
+     i, rate = job
+diff --git a/docs/plans/floppy-flipper/esc/esim.js b/docs/plans/floppy-flipper/esc/esim.js
+index 57d12b611..89c0fb12d 100644
+--- a/docs/plans/floppy-flipper/esc/esim.js
++++ b/docs/plans/floppy-flipper/esc/esim.js
+@@ -186,19 +186,25 @@
+   };
+ 
+   // ---------------------------------------------------------- flippers --
++  /* (A prototype of the feel, ../sim/ffsim.py FEEL: 640K's lines for one, and key_cap() where a stroke begins. With none -
++   * CAP0 0 - no stroke has a cap and none of it is reached.) */
+   P.flippers_move = function (keys) {
+     if (!this.fup && !(keys & (K_LEFT | K_RIGHT))) return;
+-    var K = this.K, up = 0, i, F, p0, p, w, wl;
++    var K = this.K, up = 0, i, F, p0, p, w, wl, wm;
+     for (i = 0; i < 4; i++) {
+       F = this.FL[i];
+       p0 = this.fp[i];
+       w = this.fw[i];
+       if ((keys & F.key) && !this.tilted) {
+-        w += K.ACC_UP;
++        if (K.CAP0 && this.fd[i] <= 0 && p0 < F.swing) this.key_cap(i);      // (a prototype's: A STROKE BEGINS, and has not moved)
++        w += w < K.W_SOFT ? K.ACC_UP : K.ACC_UP2;  // (ffsim's soft start, off: the two are one figure)
+         if (w > K.W_UP) w = K.W_UP;
+-        if (this.fcap[i]) {
++        if (this.softlim && (this.softlim[0] & F.key) && w > this.softlim[1]) w = this.softlim[1];
++        if (this.fcap[i] && K.WCAP_K && this.fcap[i] < K.VMAX) {      // (WCAP_K 0: not held; no cap, none)
+           wl = (this.fcap[i] * K.WCAP_K) >> 10;
+-          if (wl < K.WCAP_MIN) wl = K.WCAP_MIN;
++          wm = this.wcap_min(i);
++          if (wl < wm) wl = wm;
++          if (this.fext) { this.left(i); wl = this.ramp(i, wm, wl); }
+           if (w > wl) w = wl;
+         }
+       } else if (p0 === 0) {
+@@ -215,12 +221,39 @@
+       this.fp[i] = p;
+       this.fw[i] = w;
+       this.fd[i] = p - p0;
+-      if (p <= p0) this.fcap[i] = 0;
++      if (p <= p0) {
++        if (this.fcap[i] && this.fext) this.throwBall(i, p0);
++        this.fcap[i] = 0;
++      }
+       if (p || p !== p0) up = 1;
+     }
+     this.fup = up;
+   };
+ 
++  /* ---- a prototype's rules on THIS table (../sim/ffsim.py FEEL; MODEL.md 9). Inert without one: CAP0 is 0, fext undefined ----
++   * key_cap, CAP_KEY: THE RULE IS TAKEN AT THE KEY, BEFORE THE FLIPPER HAS MOVED, FOR A LOOSE BALL IN ITS BAND - OR NOT AT ALL
++   * (esim.py's words). throwBall, left: ffsim's, for a loose ball only. */
++  P.key_cap = function (i) {
++    var K = this.K, F = this.FL[i], rx, ry, a, u, wv, aw, near;
++    if (!K.CAP_KEY) return;                        // (as the other tables: ffsim's flipper_hit takes it)
++    this.fcap[i] = K.VMAX;
++    if (this.state !== ST_PLAY || this.band !== (i < 2 ? 3 : i - 1) || !(((K.CAP_FL === undefined ? 15 : K.CAP_FL) >> i) & 1)) return;
++    rx = this.x - F.px;
++    ry = this.y - F.py;
++    if (rx < F.bx0 || rx > F.bx1 || ry < F.by0 || ry > F.by1) return;
++    a = (F.rest + F.dir * this.fp[i]) & 1023;
++    u = r14(rx * this.COS[a] + ry * this.SIN[a]);
++    if (K.CAP_TOUCH === 2) {                       // (only for a ball on the flipper or within 6 units of it)
++      wv = r14(ry * this.COS[a] - rx * this.SIN[a]);
++      aw = wv >= 0 ? wv : -wv;
++      near = K.NEAR === undefined ? 1536 : K.NEAR;
++      if (!(aw < F.rb + near && u > -F.rb - near && u < F.len + F.rt + near)) return;
++    }
++    this.cap_take(i, u);
++  };
++  P.throwBall = function (i, p0) { if (this.state === ST_PLAY) FF.Sim.prototype.throwBall.call(this, i, p0); };
++  P.left = function (i) { if (this.state === ST_PLAY) FF.Sim.prototype.left.call(this, i); };
++
+   // ------------------------------------------------------ holds, paths --
+   P.loose = function (x, y, vx, vy) {
+     this.x = x;
+@@ -652,6 +685,7 @@
+   // ------------------------------------------------------------ a step --
+   P.step = function (keys) {
+     var K = this.K, st, w, press;
++    if (keys > 63 || this.softst) keys = this.soft_keys(keys);   // (a prototype's soft keys: ../sim/ffsim.py FEEL)
+     this.t += 1;
+     this.ev = [];
+     this.keys = keys;
 diff --git a/docs/plans/floppy-flipper/esc/esim.py b/docs/plans/floppy-flipper/esc/esim.py
-index fbd1da205..5525b5021 100644
+index fbd1da205..73ba7578e 100644
 --- a/docs/plans/floppy-flipper/esc/esim.py
 +++ b/docs/plans/floppy-flipper/esc/esim.py
-@@ -105,7 +105,7 @@ def build_constants(rate=140, table=None):
+@@ -2,7 +2,8 @@
+ """ESCAPEMENT's reference model: ESim, over Event Horizon's (../sim/ffsim.py). INTEGERS ONLY.
+ 
+ What is inherited, untouched: line, dir64, emit, flipper_hit, bounce, move, clamp. flippers_move, disc_hit and
+-soft_touch are 640K's (../k640/ksim.py), line for line. The rest is this table's. ../sim/ffsim.py's formats,
++soft_touch are 640K's (../k640/ksim.py), line for line (and key_cap, throw, left for a PROTOTYPE of the flippers' feel,
++which is not the game: MODEL.md 9; with none chosen they are not reached). The rest is this table's. ../sim/ffsim.py's formats,
+ shifts and rounding hold here; read its docstring first. MODEL.md is this file in words, with the numbers.
+ 
+ NOTHING HERE DIVIDES, TAKES A ROOT OR USES A FLOAT AT RUN TIME. build_constants() does all three, on the host,
+@@ -105,7 +106,7 @@ def build_constants(rate=140, table=None):
      def clip(c):                                         # never shorter than the clip
          return -(-CLIP_FRAMES[c] * rate // 12)
  
 -    K = ffsim.build_constants(rate)
-+    K = ffsim.build_constants(rate, None)                # (None: no prototype of the feel reaches ESCAPEMENT)
++    K = ffsim.build_constants(rate, None)                # (None: a prototype of the feel is put on below, ESCAPEMENT's own)
      for k in DROPPED:
          del K[k]
      pull = int(round(0.9 * rate))
+@@ -150,7 +151,7 @@ def build_constants(rate=140, table=None):
+             w = level(n)
+             K["NIGHTS"].append([w["keys"], 3, w["music"], w["mice"], w["clock"], w["save"] * 10, w["latch"] * 10, w["slip"] * 10,
+                                 w["backs"], w["hold"], w["mid"] * 10, int(round(65536 / (w["swing"] * rate)))])
+-    return K
++    return ffsim.feel(K, "esc", rate)                     # (a prototype's, if one is on: ffsim.FEEL; with none, K as it was)
+ 
+ 
+ class ESim(ffsim.Sim):
+@@ -293,7 +294,8 @@ class ESim(ffsim.Sim):
+ 
+     # ---------------------------------------------------------- flippers --
+     def flippers_move(self, keys):
+-        """640K's: ffsim's stroke for four flippers."""
++        """640K's: ffsim's stroke for four flippers. (A prototype of the feel, ffsim.FEEL: 640K's lines for one, and
++        key_cap() where a stroke begins. With none - CAP0 0 - no stroke has a cap and none of it is reached.)"""
+         if not self.fup and not (keys & (K_LEFT | K_RIGHT)):
+             return
+         K = self.K
+@@ -303,13 +305,21 @@ class ESim(ffsim.Sim):
+             p0 = self.fp[i]
+             w = self.fw[i]
+             if (keys & F["key"]) and not self.tilted:
+-                w += K["ACC_UP"]
++                if K["CAP0"] and self.fd[i] <= 0 and p0 < F["swing"]:
++                    self.key_cap(i)                      # (a prototype's: A STROKE BEGINS, and has not moved)
++                w += K["ACC_UP"] if w < K["W_SOFT"] else K["ACC_UP2"]    # (ffsim's soft start, off: the two are one figure)
+                 if w > K["W_UP"]:
+                     w = K["W_UP"]
+-                if self.fcap[i]:
++                if self.softlim and (self.softlim[0] & F["key"]) and w > self.softlim[1]:
++                    w = self.softlim[1]                  # (a prototype's soft stroke: ffsim.FEEL, SOFT_W)
++                if self.fcap[i] and K["WCAP_K"] and self.fcap[i] < K["VMAX"]:   # (WCAP_K 0: not held; no cap, none)
+                     wl = (self.fcap[i] * K["WCAP_K"]) >> 10
+-                    if wl < K["WCAP_MIN"]:
+-                        wl = K["WCAP_MIN"]
++                    wm = self.wcap_min(i)
++                    if wl < wm:
++                        wl = wm
++                    if self.fext:
++                        self.left(i)
++                        wl = self.ramp(i, wm, wl)
+                     if w > wl:
+                         w = wl
+             elif p0 == 0:
+@@ -332,11 +342,50 @@ class ESim(ffsim.Sim):
+             self.fw[i] = w
+             self.fd[i] = p - p0
+             if p <= p0:
++                if self.fcap[i] and self.fext:
++                    self.throw(i, p0)
+                 self.fcap[i] = 0
+             if p or p != p0:
+                 up = 1
+         self.fup = up
+ 
++    # ---- a prototype's rules on THIS table (ffsim.FEEL; MODEL.md 9). Inert without one: CAP0 is 0 and fext is None ----
++    def key_cap(self, i):
++        """CAP_KEY: THE RULE IS TAKEN AT THE KEY, BEFORE THE FLIPPER HAS MOVED, FOR A LOOSE BALL IN ITS BAND - OR NOT AT ALL.
++        This table's stroke is at its full rate on its first step (W_UP = ACC_UP): were the cap taken where ffsim takes it,
++        at the first touch after that step, the step itself would have struck the ball at the whole stroke's speed. And a
++        stroke that begins with the ball away - riding the rail, in the box, the run, the cup or the shaft, going back, or
++        the table stopped - or with the ball not yet come down to the flipper's band, is the whole stroke for as long as
++        it lasts, as shipped: the ball that comes to it off a rail meets no stroke half way through its rule."""
++        K, F, R = self.K, self.FL[i], getattr(self.K, "rule", {})
++        if not R.get("CAP_KEY"):
++            return                                       # (as the other tables: ffsim's flipper_hit takes it)
++        self.fcap[i] = K["VMAX"]
++        if self.state != ST_PLAY or self.band != (3 if i < 2 else i - 1) or not (R.get("CAP_FL", 15) >> i) & 1:
++            return                                       # (CAP_FL: bit i, the rule is on flipper i. 3: the pair at the foot only)
++        rx = self.x - F["px"]
++        ry = self.y - F["py"]
++        if rx < F["bx0"] or rx > F["bx1"] or ry < F["by0"] or ry > F["by1"]:
++            return
++        a = (F["rest"] + F["dir"] * self.fp[i]) & 1023
++        u = r14(rx * COS[a] + ry * SIN[a])
++        if R.get("CAP_TOUCH") == 2:                      # (only for a ball on the flipper or within 6 units of it)
++            wv = r14(ry * COS[a] - rx * SIN[a])
++            aw = wv if wv >= 0 else -wv
++            near = R.get("NEAR", ffsim.TOUCH_NEAR)
++            if not (aw < F["rb"] + near and -F["rb"] - near < u < F["len"] + F["rt"] + near):
++                return
++        self.cap_take(i, u)
++
++    def throw(self, i, p0):
++        """ffsim's, for a loose ball only: one the table has stopped, taken or carries is given nothing."""
++        if self.state == ST_PLAY:
++            ffsim.Sim.throw(self, i, p0)
++
++    def left(self, i):
++        if self.state == ST_PLAY:
++            ffsim.Sim.left(self, i)
++
+     # ------------------------------------------------------ holds, paths --
+     def loose(self, x, y, vx, vy):
+         """The ball is on the floor and free, at a place, at a speed."""
+@@ -793,6 +842,8 @@ class ESim(ffsim.Sim):
+     # ------------------------------------------------------------ a step --
+     def step(self, keys):
+         K = self.K
++        if keys > 63 or "softst" in self.__dict__:       # (a prototype's soft keys: ffsim.FEEL)
++            keys = self.soft_keys(keys)
+         self.t += 1
+         self.ev = []
+         self.keys = keys
+diff --git a/docs/plans/floppy-flipper/esc/etrace.py b/docs/plans/floppy-flipper/esc/etrace.py
+index 619b0fe6b..cde25e1ac 100644
+--- a/docs/plans/floppy-flipper/esc/etrace.py
++++ b/docs/plans/floppy-flipper/esc/etrace.py
+@@ -90,15 +90,18 @@ def main():
+         S, keys, snaps, events, kinds = record(steps, rate, night, seed, put=put)
+         seen |= kinds
+         assert len(S.snapshot()) == len(esim.FIELDS)
+-        out["traces"].append(dict(rate=rate, night=night, put=put, K=S.K, keys=keys, snaps=snaps, events=events))
++        out["traces"].append(dict(rate=rate, night=night, put=put, K=ffsim.jsk(S.K), keys=keys, snaps=snaps, events=events))
+         print("%d steps at %d a second, games from night %d: %d events of %d kinds" % (steps, rate, night, sum(map(len, events)), sum(k in esim.EV_NAMES for k in kinds)))
+     if 0 not in seen:
+         print("FAILED: the lodged ball was not lodged")
+         return 1
+-    if missing(seen):
++    if missing(seen) and ffsim.FEEL:                      # (a prototype of the feel: the seeds were found for the game)
++        print("with FF_FEEL=%s the traces do not cross: %s" % (ffsim.FEEL, " ".join(missing(seen))))
++    elif missing(seen):
+         print("FAILED: the traces must cross every event: not %s; look for seeds with --find" % " ".join(missing(seen)))
+         return 1
+-    print("between them every one of the %d kinds of event" % len(esim.EV))
++    else:
++        print("between them every one of the %d kinds of event" % len(esim.EV))
+     with open(PATH, "w") as f:
+         json.dump(out, f, separators=(",", ":"))
+     return 0
 diff --git a/docs/plans/floppy-flipper/k640/ksim.js b/docs/plans/floppy-flipper/k640/ksim.js
 index b1ea105e4..606e0ff16 100644
 --- a/docs/plans/floppy-flipper/k640/ksim.js
@@ -511,10 +831,10 @@ index 5948aa1f3..bfa737a08 100644
      with open(os.path.join(HERE, "ktrace.json"), "w") as f:
 diff --git a/docs/plans/floppy-flipper/sim/FEEL.md b/docs/plans/floppy-flipper/sim/FEEL.md
 new file mode 100644
-index 000000000..a711d01cc
+index 000000000..caea16580
 --- /dev/null
 +++ b/docs/plans/floppy-flipper/sim/FEEL.md
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,54 @@
 +# The flipper's feel: prototypes (2026-12-24). NOT THE GAME
 +
 +The owner plays these and chooses; nothing here is in the shipped game. With no prototype chosen the models,
@@ -523,7 +843,13 @@ index 000000000..a711d01cc
 +
 +**One word chooses one**: `FF_FEEL=A|B|C|D|E` in the environment (`ffsim.py` `FEEL`, `FEELS`); the page built by
 +`web/mkpage.py --feel DIR` has a bar that chooses one in the game that is on, and a bench (`web/shell/feel.js`).
-+`FF_FEELX="CAP0=450,TH0=100"` puts numbers on top, for a trial. ESCAPEMENT is not touched (its rule is off).
++`FF_FEELX="CAP0=450,TH0=100"` puts numbers on top, for a trial. ESCAPEMENT has them too, with figures and a rule of its
++own (below, and `../esc/MODEL.md` 9); as shipped its rule is off (`CAP0` 0) and stays so with no prototype chosen.
++
++**A table's figures are its own** (the owner, 2026-12-27). A prototype's dict for a table may name a rule as well as a constant.
++F and G on 640K have `CAP_K1` 41 (0.16 a unit: the owner's, tuned on the page; it came with 61) and `CAP_K2` 174 (what the
++page's slider put beside it: the cap's own end stays at 12.7 units). Event Horizon keeps 34 (0.13). ESCAPEMENT: `CAP0` 525,
++`CAP_K1` 61, `CAP_K2` 61 in every prototype, and F's stroke 24 steps to 14.
 +
 +| | what it is | constants (640K; at 140 steps a second) | rules (not the engine's constants: `K.rule`) |
 +|---|---|---|---|
@@ -533,7 +859,9 @@ index 000000000..a711d01cc
 +| D | on C: the hold's length is the height, the ball thrown by how far the stroke got | `WCAP_MIN` 6, `WCAP_K` 8, `CAP0` 420, `CAP_K1` 61 | `WCAP_SW` 162, `THROW` 1, `TH0` 77 |
 +| E | on C: the hold's length is the height, by a stroke that gathers speed | `WCAP_MIN` 2, `WCAP_K` 24, `CAP0` 420, `CAP_K1` 61 | `WCAP_SW` 162, `RAMP` 4 |
 +
-+Event Horizon's are the same with `CAP_K1` 34 (so that 8 units out stays what it was).
++Event Horizon's are the same with `CAP_K1` 34 (so that 8 units out stays what it was). F and G (not in the table above)
++are D with the rules `FULL_U`, `STROKE_N0`, `STROKE_NF`, `CAP_TOP`, `CAP_TOUCH` 2, `NEAR`, `ZERO`, `ZERO_END`, `REST_LINE`
++(`ffsim.py`'s comment says each).
 +
 +The rules, as the models have them (`ffsim.py`: `wcap_min`, `soft_keys`, `cap_take`, `throw`, `ramp`; the same in
 +`ffsim.js`, and `ksim.py`/`ksim.js` for 640K's own `flippers_move`):
@@ -547,24 +875,30 @@ index 000000000..a711d01cc
 +- `RAMP`: a capped stroke's rate is at most `floor + (sum of (cap x RAMP >> 8) a step) / 16`.
 +- For every prototype: the rate is held only on a stroke that is capped (`cap < VMAX`). As shipped the rate a cap
 +  of `VMAX` gives is `W_UP`, so nothing is changed there.
++- `NEAR`: with `CAP_TOUCH` 2, how near the flipper a ball must be at the key to be "on it" (8.8; 6 units if not named).
++- `CAP_KEY` (ESCAPEMENT's, `esim.py` `key_cap`): the cap is taken at the key, before the flipper has moved, for a loose ball
++  in the flipper's band, or not at all. `CAP_FL`: the flippers the rule is on, a bit each (15 all four, 7 not the claw, 3 the
++  pair at the foot). ESCAPEMENT's `throw` and `left` give nothing to a ball that is not loose.
 +
 +In the guest (`apps/flipper/`, assemble-time, never in the shipped engine): `FF_FEEL_SW=162` (C's floor, in
 +`ffp_flipper_cap`, +16 bytes) and `FF_FEEL_SOFT=4` (B's keys and pulse, `ffe_soft` in `ffeng.asm`, +112 bytes).
 +A and the constants of every prototype need no engine code: they are the table's own `FFC_KONST`.
 +
-+Figures: `feelopts.py` (the range by place, the pass), `feeltaps.py` (height by tap length by place).
-+`feeltrace.py` + `trace_check.js`, `../k640/ktrace.py` + `ktrace.js`: the JavaScript models against the Python
-+ones under a prototype. `web/feelcheck.js`: the page in Chromium.
++Figures: `feelopts.py` (the range by place, the pass), `feeltaps.py` (height by tap length by place; `--frac`, `--time`);
++each takes `k640`, `eh`, `esc`. `feeltrace.py` + `trace_check.js`, `../k640/ktrace.py` + `ktrace.js`, `../esc/etrace.py` +
++`etrace.js`: the JavaScript models against the Python ones under a prototype. `web/feelcheck.js`: the page in Chromium,
++three tables. The page's Tune says which table's figures it moves, and shows the three tables' side by side (`mkpage.py`
++puts every table's prototypes in the page for that: `feeldef`).
 diff --git a/docs/plans/floppy-flipper/sim/feelopts.py b/docs/plans/floppy-flipper/sim/feelopts.py
 new file mode 100644
-index 000000000..049a7afd5
+index 000000000..36b010eb6
 --- /dev/null
 +++ b/docs/plans/floppy-flipper/sim/feelopts.py
-@@ -0,0 +1,219 @@
+@@ -0,0 +1,226 @@
 +#!/usr/bin/env python3
 +"""THE PROTOTYPES OF THE FLIPPER'S FEEL (ffsim.py FEEL; FEEL.md), in figures, from the models alone.
 +
-+    python3 docs/plans/floppy-flipper/sim/feelopts.py [k640] [eh] [--only A,C]
++    python3 docs/plans/floppy-flipper/sim/feelopts.py [k640] [eh] [esc] [--only A,C]
 +
 +(step-k640's capopts.py, made to read the prototypes from the model itself.) For the game as shipped ("-") and each
 +prototype, on 640K's four flippers and Event Horizon's bottom pair:
@@ -587,12 +921,22 @@ index 000000000..049a7afd5
 +import sys
 +
 +HERE = os.path.dirname(os.path.abspath(__file__))
-+sys.path[:0] = [os.path.join(HERE, "..", "k640"), HERE]
++sys.path[:0] = [os.path.join(HERE, "..", "k640"), os.path.join(HERE, "..", "esc"), HERE]
 +ARGS, sys.argv = sys.argv[1:], sys.argv[:1]
 +import ffsim    # noqa: E402
 +import ksim     # noqa: E402
 +import kchecks  # noqa: E402
 +import checks   # noqa: E402
++import esim     # noqa: E402
++import echecks  # noqa: E402
++
++TITLE = dict(k640="640K", eh="EVENT HORIZON", esc="ESCAPEMENT")
++FLS = dict(k640=("left", "right", "upper", "middle"), eh=("left", "right"), esc=("left", "right", "top", "claw"))
++
++
++def cradle_of(table, i):
++    """(rests, the sim, where): a ball at rest in the cradle of flipper i, held up, by the table's own checks"""
++    return kchecks.cradle(i) if table == "k640" else echecks.cradle(i) if table == "esc" else checks.cradle(i, 560)
 +
 +TAPS = (4, 11, 14, 17, 21, 840)
 +DS = range(24, 120, 2)
@@ -618,7 +962,7 @@ index 000000000..049a7afd5
 +
 +
 +def names(S):
-+    return ksim.EV_NAMES if isinstance(S, ksim.KSim) else ffsim.EV_NAMES
++    return ksim.EV_NAMES if isinstance(S, ksim.KSim) else esim.EV_NAMES if isinstance(S, esim.ESim) else ffsim.EV_NAMES
 +
 +
 +def rise(S0, i, key):
@@ -653,10 +997,7 @@ index 000000000..049a7afd5
 +
 +def starts(table, i):
 +    """a cradle on flipper i let go: [(name, the sim there or None, steps since letting go)]"""
-+    if table == "k640":
-+        ok, S0, _ = kchecks.cradle(i)
-+    else:
-+        ok, S0, _ = checks.cradle(i, 560)
++    ok, S0, _ = cradle_of(table, i)
 +    if not ok:
 +        return None, []
 +    S, d = copy.deepcopy(S0), 0
@@ -687,14 +1028,14 @@ index 000000000..049a7afd5
 +    still, catching = 0, False
 +    for t in range(140 * 6):
 +        S.step(ks if D <= t < D + T else (kd if catching else 0))
-+        if S.state != PLAY or (t > D and (S.y < Fd["py"] - 180 * 256 if table == "k640" else S.line(S.y) < 400)):
++        if S.state != PLAY or (t > D and (S.y < Fd["py"] - 180 * 256 if table != "eh" else S.line(S.y) < 400)):
 +            return False
 +        if t <= D + T:
 +            continue
 +        if not catching:
 +            catching = (S.x > mid) if dst == 1 else (S.x < mid)
 +            continue
-+        if table == "k640":
++        if table != "eh":
 +            u, top = uv(S, dst, True)
 +            there = -8 < u < Fd["len"] / 256 + 2 and 0 < top < 24
 +        else:                                       # (checks.py (i)'s own words for Event Horizon)
@@ -731,12 +1072,12 @@ index 000000000..049a7afd5
 +
 +
 +def table(tab, feels, pool):
-+    fl = ("left", "right", "upper", "middle") if tab == "k640" else ("left", "right")
++    fl = FLS[tab]
 +    for f in feels:
 +        ffsim.FEEL = f
 +        over, rule = ffsim.feel_of(f, tab, 140)
 +        print("\n" + "=" * 150)
-+        print("%s  [%s]  %s" % ("640K" if tab == "k640" else "EVENT HORIZON", f or "-", ffsim.FEELS[f]["say"] if f else "the game as shipped"))
++        print("%s  [%s]  %s" % (TITLE[tab], f or "-", ffsim.FEELS[f].get("say_" + tab, ffsim.FEELS[f]["say"]) if f else "the game as shipped"))
 +        if f:
 +            print("   constants %s; rules %s" % (over, rule or "none"))
 +        for i, name in enumerate(fl):
@@ -775,22 +1116,22 @@ index 000000000..049a7afd5
 +    for a in ARGS:
 +        if a.startswith("--only"):
 +            feels = [("" if x == "-" else x) for x in ARGS[ARGS.index(a) + 1].split(",")]
-+    what = [a for a in ARGS if a in ("k640", "eh")] or ["k640", "eh"]
++    what = [a for a in ARGS if a in TITLE] or ["k640", "eh"]
 +    checks.say = lambda *a, **k: None
 +    with mp.Pool(int(os.environ.get("FF_JOBS", "3"))) as pool:
 +        for t in what:
 +            table(t, feels, pool)
 diff --git a/docs/plans/floppy-flipper/sim/feeltaps.py b/docs/plans/floppy-flipper/sim/feeltaps.py
 new file mode 100644
-index 000000000..8ec0ea9db
+index 000000000..20a28b24f
 --- /dev/null
 +++ b/docs/plans/floppy-flipper/sim/feeltaps.py
-@@ -0,0 +1,169 @@
+@@ -0,0 +1,167 @@
 +#!/usr/bin/env python3
 +"""THE HOLD'S LENGTH AND THE HEIGHT (ffsim.py FEEL), from the models alone: for a prototype, on each flipper, with the
 +ball at one place, what a tap of 80, 100, 120, 150 and 200 ms and a hold each do.
 +
-+    python3 docs/plans/floppy-flipper/sim/feeltaps.py [k640] [eh] [--only -,C,D] [--x "WCAP_MIN=6,THROW=1"]
++    python3 docs/plans/floppy-flipper/sim/feeltaps.py [k640] [eh] [esc] [--only -,C,D] [--x "WCAP_MIN=6,THROW=1"] [--time | --frac]
 +
 +From a FULL HOLD the key is let go, and pressed again when the ball is so far from the pivot along the resting
 +flipper (`pocket`: as soon as the flipper is down). A cell: the lines the ball rises on its first flight / the way
@@ -803,12 +1144,10 @@ index 000000000..8ec0ea9db
 +import sys
 +
 +HERE = os.path.dirname(os.path.abspath(__file__))
-+sys.path[:0] = [os.path.join(HERE, "..", "k640"), HERE]
++sys.path[:0] = [os.path.join(HERE, "..", "k640"), os.path.join(HERE, "..", "esc"), HERE]
 +ARGS, sys.argv = sys.argv[1:], sys.argv[:1]
 +import ffsim    # noqa: E402
 +import feelopts as fo  # noqa: E402
-+import kchecks as kchecks_  # noqa: E402
-+import checks as checks_  # noqa: E402
 +
 +TAPS = (11, 14, 17, 21, 28, 0)                      # steps; 0 = held
 +PLACES = ("pocket", "u=0", "u=4", "u=8", "u=12", "u=14", "u=24")
@@ -873,12 +1212,12 @@ index 000000000..8ec0ea9db
 +def time_table(tab, f, x=""):
 +    """a press at 100..700 ms after the key of a cradled flipper is let go: held | tapped 80 ms: speed / lines / degrees out"""
 +    ffsim.FEEL = f
-+    print("\n%s [%s] %s%s" % ("640K" if tab == "k640" else "EVENT HORIZON", f or "-", (ffsim.FEELS[f]["say"] if f else "the game as shipped"), ("  +  " + x) if x else ""))
++    print("\n%s [%s] %s%s" % (fo.TITLE[tab], f or "-", (ffsim.FEELS[f].get("say_" + tab, ffsim.FEELS[f]["say"]) if f else "the game as shipped"), ("  +  " + x) if x else ""))
 +    WHEN = (14, 28, 42, 56, 70, 98)
 +    print("   pressed after:  " + "".join(("%d ms" % round(t * 1000 / 140)).ljust(30) for t in WHEN) + " held | tapped 80 ms: speed / lines / degrees out")
 +    dead = cells = 0
-+    for i, name in enumerate(("left", "right", "upper", "middle") if tab == "k640" else ("left", "right")):
-+        ok, S0, _ = (kchecks_.cradle(i) if tab == "k640" else checks_.cradle(i, 560))
++    for i, name in enumerate(fo.FLS[tab]):
++        ok, S0, _ = fo.cradle_of(tab, i)
 +        if not ok:
 +            continue
 +        S, row, last = copy.deepcopy(S0), "", None
@@ -903,10 +1242,10 @@ index 000000000..8ec0ea9db
 +def table(tab, f, x=""):
 +    ffsim.FEEL = f
 +    over, rule = ffsim.feel_of(f, tab, 140)
-+    print("\n%s [%s] %s%s" % ("640K" if tab == "k640" else "EVENT HORIZON", f or "-", (ffsim.FEELS[f]["say"] if f else "the game as shipped"), ("  +  " + x) if x else ""))
++    print("\n%s [%s] %s%s" % (fo.TITLE[tab], f or "-", (ffsim.FEELS[f].get("say_" + tab, ffsim.FEELS[f]["say"]) if f else "the game as shipped"), ("  +  " + x) if x else ""))
 +    print("   %s   tap:   " % ("speed / lines up / degrees out." if FRAC else "lines up / degrees out / speed.") + "".join(("%d ms" % round(T * 1000 / 140) if T else "held").ljust(19) for T in TAPS))
 +    spread = []
-+    for i, name in enumerate(("left", "right", "upper", "middle") if tab == "k640" else ("left", "right")):
++    for i, name in enumerate(fo.FLS[tab]):
 +        if FRAC:
 +            pos = [(n, S, 0) for n, S in frac_places(tab, i)]
 +        else:
@@ -952,7 +1291,7 @@ index 000000000..8ec0ea9db
 +        if a == "--x":
 +            x = ARGS[ARGS.index(a) + 1]
 +            ffsim.FEELX.update({k: int(v) for k, v in (p.split("=") for p in x.split(","))})
-+    for t in [a for a in ARGS if a in ("k640", "eh")] or ["k640"]:
++    for t in [a for a in ARGS if a in fo.TITLE] or ["k640"]:
 +        for f in feels:
 +            (time_table if TIME else table)(t, f, x)
 diff --git a/docs/plans/floppy-flipper/sim/feeltrace.py b/docs/plans/floppy-flipper/sim/feeltrace.py
@@ -1001,7 +1340,7 @@ index 000000000..b289cb2bb
 +    json.dump(dict(K=ffsim.jsk(S.K), TAB=ffsim.tables(), inputs=inputs, snapshots=snaps, events=events, fields=len(S.snapshot()), also=[]), f, separators=(",", ":"))
 +print("trace.json: FF_FEEL=%s, %d steps, %d events, %d steps with a soft key" % (ffsim.FEEL or "(none)", len(inputs), sum(map(len, events)), sum(1 for k in inputs if k > 63)))
 diff --git a/docs/plans/floppy-flipper/sim/ffsim.js b/docs/plans/floppy-flipper/sim/ffsim.js
-index 61a462562..463bb3117 100644
+index 61a462562..3ce4f3975 100644
 --- a/docs/plans/floppy-flipper/sim/ffsim.js
 +++ b/docs/plans/floppy-flipper/sim/ffsim.js
 @@ -211,16 +211,19 @@
@@ -1039,7 +1378,7 @@ index 61a462562..463bb3117 100644
      }
    };
  
-@@ -250,10 +256,13 @@
+@@ -250,10 +256,14 @@
      var wv = r14(ry * c - rx * s);
      var aw = wv >= 0 ? wv : -wv;
      var ln = F.len, side, uu, cap, cax, cay, cm;
@@ -1048,15 +1387,16 @@ index 61a462562..463bb3117 100644
 -      uu = u > 0 ? u : 0;
 -      if (uu <= K.CAP_U1) this.fcap[i] = K.CAP0 + ((uu * K.CAP_K1) >> 8);
 -      else this.fcap[i] = K.CAP0 + ((K.CAP_U1 * K.CAP_K1) >> 8) + (((uu - K.CAP_U1) * K.CAP_K2) >> 8);
-+      if (K.CAP_TOUCH === 2) {                     // (a prototype's: only for a ball on the flipper or within 6 units of it)
-+        if (aw < F.rb + 1536 && u > -F.rb - 1536 && u < ln + F.rt + 1536) this.cap_take(i, u);
++      if (K.CAP_TOUCH === 2) {                     // (a prototype's: only for a ball on the flipper or within 6 units of it, or NEAR)
++        var near = K.NEAR === undefined ? 1536 : K.NEAR;
++        if (aw < F.rb + near && u > -F.rb - near && u < ln + F.rt + near) this.cap_take(i, u);
 +        else this.fcap[i] = K.VMAX;                // (...a ball in the air has the whole stroke, as shipped)
 +      } else if (K.CAP_TOUCH) capnow = 1;          // (a prototype's: not until the flipper touches it)
 +      else this.cap_take(i, u);
      }
      side = this.fside[i];
      var hit = 0, nx = 0, ny = 0, depth = 0, r, sn, du, ad, dxw, dyw, n;
-@@ -294,6 +303,7 @@
+@@ -294,6 +304,7 @@
        }
      }
      if (!hit) return;
@@ -1064,7 +1404,7 @@ index 61a462562..463bb3117 100644
      var wk = F.dir * this.fd[i] * K.K_W;
      if (K.HUB_K) {                                 // less of it near the hub
        var pw = (u * K.HUB_K) >> 8;
-@@ -335,6 +345,7 @@
+@@ -335,6 +346,7 @@
        }
        if (this.fd[i] > 0) {
          this.emit(EV.FLIP, i);
@@ -1072,7 +1412,7 @@ index 61a462562..463bb3117 100644
        } else if (this.fd[i] === 0 && vn0 > -K.REST_V && this.vx > -K.CREEP_V && this.vx < K.CREEP_V) {
          if (nx > 0) this.vx += 2;
          else if (nx < 0) this.vx -= 2;
-@@ -697,8 +708,82 @@
+@@ -697,8 +709,82 @@
    };
  
    // ------------------------------------------------------------ a step --
@@ -1156,7 +1496,7 @@ index 61a462562..463bb3117 100644
      this.ev = [];
      this.keys = keys;
 diff --git a/docs/plans/floppy-flipper/sim/ffsim.py b/docs/plans/floppy-flipper/sim/ffsim.py
-index bfee7e433..4de84ea6d 100644
+index bfee7e433..6e04ea46f 100644
 --- a/docs/plans/floppy-flipper/sim/ffsim.py
 +++ b/docs/plans/floppy-flipper/sim/ffsim.py
 @@ -79,6 +79,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1167,7 +1507,7 @@ index bfee7e433..4de84ea6d 100644
  ST_PLAY, ST_HOLE, ST_WORM, ST_DRAINED, ST_OVER = 0, 1, 2, 3, 4
  MAT_WALL, MAT_RUBBER, MAT_KICK = 1, 2, 3
  
-@@ -158,7 +159,166 @@ PL_FOUND = {
+@@ -158,7 +159,189 @@ PL_FOUND = {
  }                                                         # (70: the page's trial rate; 105: rate_study's)
  
  
@@ -1185,6 +1525,7 @@ index bfee7e433..4de84ea6d 100644
 +#   CAP_TOUCH  the stroke's cap is taken where the ball is when the rising flipper first TOUCHES it, not on the
 +#            stroke's first step with the ball anywhere in the flipper's box. 2: at the key, and only if the ball
 +#            is on the flipper or within 6 units of it: a ball in the air above it has the whole stroke, as shipped
++#   NEAR     ...that distance, 8.8, if it is not 6 units (TOUCH_NEAR): the bench's, and ESCAPEMENT's own
 +#   THROW    THE HOLD'S LENGTH IS THE HEIGHT: when a capped stroke ends - the key let go, or the top - with the ball on
 +#            the flipper, the ball leaves the way it is going at the cap x (TH0 + (256 - TH0) x how far the stroke
 +#            got) / 256: a tap that ends the stroke part way throws low and out, a hold throws the cap's whole, up
@@ -1204,36 +1545,51 @@ index bfee7e433..4de84ea6d 100644
 +#            the moment the ball begins to roll, not from when it passes the pivot. ZERO_END 1: the range's end
 +#            (FULL_U) stays where it is along the flipper; 0: it moves in with the zero
 +#   REST_LINE  the rule's place is read along the flipper AT REST, whatever the stroke has done
++#   CAP_KEY  (ESCAPEMENT's, ../esc/esim.py key_cap) the rule is taken AT THE KEY, before the flipper has moved, for a
++#            loose ball in the flipper's band, or not at all: a stroke under way when the ball comes is the whole stroke
++#   CAP_FL   (ESCAPEMENT's) the flippers the rule is on, a bit each (15: all four; 3: the pair at the foot only)
++# A table's own figures are its own (the owner, 2026-12-27): a prototype's dict for a table may name a RULE too.
 +# FF_FEELX="CAP0=450,SOFT_W=12" puts more on top of the prototype (as the numbers are: no scaling), for a trial.
 +FEEL = os.environ.get("FF_FEEL", "")
 +FEELX = {k: int(v) for k, v in (x.split("=") for x in os.environ.get("FF_FEELX", "").split(",") if x)}
 +TOUCH_NEAR = 6 * 256                                      # CAP_TOUCH 2: a ball this near the flipper at the key is "on it"
-+RULES = ("WCAP_SW", "SOFT_T", "SOFT_W", "CAP_TOUCH", "THROW", "TH0", "RAMP", "FULL_U", "CAP_TOP", "STROKE_N0", "STROKE_NF", "ZERO", "ZERO_U", "ZERO_END", "REST_LINE")
++RULES = ("WCAP_SW", "SOFT_T", "SOFT_W", "CAP_TOUCH", "THROW", "TH0", "RAMP", "FULL_U", "CAP_TOP", "STROKE_N0", "STROKE_NF", "ZERO", "ZERO_U", "ZERO_END", "REST_LINE", "CAP_KEY", "CAP_FL", "NEAR")
 +_LEVER = dict(WCAP_K=0, CAP0=420)                         # the rate not held; 1.6 units a step from the pivot (0.9)
++# ESCAPEMENT'S OWN (../esc/MODEL.md 9): its shipped stroke has no cap, and what that stroke throws by the ball's place IS
++# a lever already - 2.05 a step where a cradled ball rests, 0.24 more a unit out to 13 units, 5.3 from there - so its
++# first figures are that line: a HELD stroke throws what the shipped one throws from every place, and the rule adds only
++# what a shorter press takes away. CAP_KEY: its balls come off rails and out of cups to flippers that may be moving
++_ESC = dict(CAP0=525, CAP_K1=61, CAP_K2=61, CAP_KEY=1, CAP_FL=15)
 +FEELS = {
 +    "A": dict(say="The lever: the flipper always at its own speed; how hard by how far out the ball is",
-+              eh=dict(_LEVER, CAP_K1=34), k640=dict(_LEVER, CAP_K1=61), rule={}),
++              eh=dict(_LEVER, CAP_K1=34), k640=dict(_LEVER, CAP_K1=61), esc=dict(_ESC, WCAP_K=0), rule={}),
 +    "B": dict(say="The lever, and soft keys X and . : a partial stroke that nudges",
-+              eh=dict(_LEVER, CAP_K1=34), k640=dict(_LEVER, CAP_K1=61), rule=dict(SOFT_T=4)),
++              eh=dict(_LEVER, CAP_K1=34), k640=dict(_LEVER, CAP_K1=61), esc=dict(_ESC, WCAP_K=0), rule=dict(SOFT_T=4)),
 +    "C": dict(say="The slow stroke kept, quicker, and by the flipper's swing",
-+              eh=dict(WCAP_MIN=10, CAP0=420, CAP_K1=34), k640=dict(WCAP_MIN=10, CAP0=420, CAP_K1=61), rule=dict(WCAP_SW=162)),
++              eh=dict(WCAP_MIN=10, CAP0=420, CAP_K1=34), k640=dict(WCAP_MIN=10, CAP0=420, CAP_K1=61), esc=dict(_ESC, WCAP_MIN=10),
++              rule=dict(WCAP_SW=162)),
 +    # THE HOLD'S LENGTH CHOOSES THE HEIGHT, both on [C]: a capped stroke as long as a person's taps (0.19 s at the
 +    # base, on every flipper), so that a tap ends it part way and the ball leaves from where the flipper stopped
 +    "D": dict(say="The hold's length is the height: a 0.19 s stroke, the ball thrown by how far it got",
 +              eh=dict(WCAP_MIN=6, WCAP_K=8, CAP0=420, CAP_K1=34), k640=dict(WCAP_MIN=6, WCAP_K=8, CAP0=420, CAP_K1=61),
-+              rule=dict(WCAP_SW=162, THROW=1, TH0=77)),
++              esc=dict(_ESC, WCAP_MIN=6, WCAP_K=8), rule=dict(WCAP_SW=162, THROW=1, TH0=77)),
 +    # A MEDIUM STRIKE BY THE HOLD'S LENGTH (O8), on [D]: the capped range out to 30 of a flipper's 43 to 50 units, the
 +    # stroke 0.20 s at the base falling evenly to the whole 0.064 s there, for a ball that lies or rolls on the
-+    # flipper when the key goes down (a ball met by a stroke under way has the whole stroke, as shipped)
++    # flipper when the key goes down (a ball met by a stroke under way has the whole stroke, as shipped).
++    # 640K's CAP_K1 41 (0.16 a unit) is THE OWNER'S, tuned on the page 2026-12-27 (it came with 61); CAP_K2 174 is what
++    # the page's slider put beside it (the cap's own end stays at 12.7 units). Event Horizon's 34 (0.13) they left.
 +    "F": dict(say="A medium strike by the hold: the slow, thrown stroke out to 30 units, 0.20 s at the base to 0.06 s there",
-+              eh=dict(WCAP_MIN=6, WCAP_K=8, CAP0=420, CAP_K1=34), k640=dict(WCAP_MIN=6, WCAP_K=8, CAP0=420, CAP_K1=61),
-+              rule=dict(WCAP_SW=162, THROW=1, TH0=77, CAP_TOUCH=2, FULL_U=30 * 256, CAP_TOP=1440, ZERO=256, ZERO_END=1, REST_LINE=1, STROKE_N0=28, STROKE_NF=9)),
++              eh=dict(WCAP_MIN=6, WCAP_K=8, CAP0=420, CAP_K1=34), k640=dict(WCAP_MIN=6, WCAP_K=8, CAP0=420, CAP_K1=41, CAP_K2=174),
++              esc=dict(_ESC, WCAP_MIN=6, WCAP_K=8, STROKE_N0=24, STROKE_NF=14),     # (its own stroke: 0.17 s to 0.10 s. MODEL.md 9)
++              say_esc="A medium strike by the hold: the slow, thrown stroke out to 30 units, 0.17 s at the base to 0.10 s there",
++              rule=dict(WCAP_SW=162, THROW=1, TH0=77, CAP_TOUCH=2, NEAR=TOUCH_NEAR, FULL_U=30 * 256, CAP_TOP=1440, ZERO=256, ZERO_END=1, REST_LINE=1, STROKE_N0=28, STROKE_NF=9)),
 +    "G": dict(say="As F, the stroke LONG all the way: 0.20 s at the base, 0.14 s at 30 units, then the whole one",
-+              eh=dict(WCAP_MIN=6, WCAP_K=8, CAP0=420, CAP_K1=34), k640=dict(WCAP_MIN=6, WCAP_K=8, CAP0=420, CAP_K1=61),
-+              rule=dict(WCAP_SW=162, THROW=1, TH0=77, CAP_TOUCH=2, FULL_U=30 * 256, CAP_TOP=1440, ZERO=256, ZERO_END=1, REST_LINE=1, STROKE_N0=28, STROKE_NF=20)),
++              eh=dict(WCAP_MIN=6, WCAP_K=8, CAP0=420, CAP_K1=34), k640=dict(WCAP_MIN=6, WCAP_K=8, CAP0=420, CAP_K1=41, CAP_K2=174),
++              esc=dict(_ESC, WCAP_MIN=6, WCAP_K=8),
++              rule=dict(WCAP_SW=162, THROW=1, TH0=77, CAP_TOUCH=2, NEAR=TOUCH_NEAR, FULL_U=30 * 256, CAP_TOP=1440, ZERO=256, ZERO_END=1, REST_LINE=1, STROKE_N0=28, STROKE_NF=20)),
 +    "E": dict(say="The hold's length is the height: a stroke that gathers speed",
 +              eh=dict(WCAP_MIN=2, WCAP_K=24, CAP0=420, CAP_K1=34), k640=dict(WCAP_MIN=2, WCAP_K=24, CAP0=420, CAP_K1=61),
-+              rule=dict(WCAP_SW=162, RAMP=4)),
++              esc=dict(_ESC, WCAP_MIN=2, WCAP_K=24), rule=dict(WCAP_SW=162, RAMP=4)),
 +}
 +_SPD, _ACC, _TIM = ("CAP0", "CAP_K1", "CAP_K2", "WCAP_MIN", "W_UP", "W_DN", "W_SOFT", "CAP_TOP"), ("ACC_UP", "ACC_UP2", "ACC_DN"), ("SOFT_T", "STROKE_N0", "STROKE_NF")
 +
@@ -1244,7 +1600,7 @@ index bfee7e433..4de84ea6d 100644
 +
 +
 +def feel_of(name, table, rate):
-+    """(constants, rules) of the prototype `name` for a table ("eh", "k640") at a rate; two empty dicts for none"""
++    """(constants, rules) of the prototype `name` for a table ("eh", "k640", "esc") at a rate; two empty dicts for none"""
 +    v = 140.0 / rate
 +    P = FEELS.get(name)
 +    if not P or table not in P:
@@ -1258,7 +1614,8 @@ index bfee7e433..4de84ea6d 100644
 +        if k in _TIM:
 +            return max(1, int(round(x / v)))
 +        return x
-+    over, rule = {k: scale(k, x) for k, x in P[table].items()}, {k: scale(k, x) for k, x in P["rule"].items()}
++    over, rule = {k: scale(k, x) for k, x in P[table].items() if k not in RULES}, {k: scale(k, x) for k, x in P["rule"].items()}
++    rule.update({k: scale(k, x) for k, x in P[table].items() if k in RULES})      # (a table's own rule, over the prototype's)
 +    over.update({k: v for k, v in FEELX.items() if k not in RULES})
 +    rule.update({k: v for k, v in FEELX.items() if k in RULES})
 +    if rule.get("ZERO") or rule.get("REST_LINE"):
@@ -1270,7 +1627,7 @@ index bfee7e433..4de84ea6d 100644
 +
 +
 +def rest_u(table):
-+    """[where a ball let down from a cradle comes to lie along each resting flipper, 8.8] of "eh" or "k640": by
++    """[where a ball let down from a cradle comes to lie along each resting flipper, 8.8] of "eh", "k640" or "esc": by
 +    the shipped model itself (a flipper with no cradle: 0)"""
 +    global FEEL
 +    if table in _REST:
@@ -1284,6 +1641,11 @@ index bfee7e433..4de84ea6d 100644
 +                sys.path.insert(0, os.path.join(HERE, "..", "k640"))
 +            import kchecks
 +            cr = [kchecks.cradle(i) for i in range(4)]
++        elif table == "esc":
++            if os.path.join(HERE, "..", "esc") not in sys.path:
++                sys.path.insert(0, os.path.join(HERE, "..", "esc"))
++            import echecks
++            cr = [echecks.cradle(i) for i in range(4)]
 +        else:
 +            import checks
 +            cr = [checks.cradle(i, 560) for i in range(3)]
@@ -1324,18 +1686,19 @@ index bfee7e433..4de84ea6d 100644
 +    names = sorted({k for P in FEELS.values() for k in list(P.get(table, {})) + list(P["rule"])} | set(RULES))
 +    base = {k: K.get(k, 0) for k in names}
 +    base["ZERO_U"] = rest_u(table)                        # (every prototype's, for the bench and its readout)
++    base["NEAR"] = TOUCH_NEAR                             # (what CAP_TOUCH 2 reads where a prototype names none)
 +    out = {"": base}
 +    for n in FEELS:
 +        over, rule = feel_of(n, table, rate)
 +        out[n] = dict(base, **over, **rule)
-+    return dict(K, FEEL=out, FEELSAY={n: P["say"] for n, P in FEELS.items()})
++    return dict(K, FEEL=out, FEELSAY={n: P.get("say_" + table, P["say"]) for n, P in FEELS.items()})
 +
 +
 +def build_constants(rate=140, table="eh"):
      """Every tunable, for a step rate. Tuned at 140; a speed (units a step)
      scales by 140/rate, an acceleration by its square, a time by rate/140."""
      v = 140.0 / rate
-@@ -279,7 +439,7 @@ def build_constants(rate=140):
+@@ -279,7 +462,7 @@ def build_constants(rate=140):
          # fall straight between them. FOUND and proved by checks.py (p), as the plunger's launches are
          FIN_T=tim(210), FIN_TOT=tim(560), FREE_VY=spd(128), FREE_VX=spd(40),
      )
@@ -1344,7 +1707,7 @@ index bfee7e433..4de84ea6d 100644
  
  
  class Sim:
-@@ -453,10 +613,16 @@ class Sim:
+@@ -453,10 +636,16 @@ class Sim:
                  w += K["ACC_UP"] if w < K["W_SOFT"] else K["ACC_UP2"]
                  if w > K["W_UP"]:
                      w = K["W_UP"]
@@ -1364,7 +1727,7 @@ index bfee7e433..4de84ea6d 100644
                      if w > wl:
                          w = wl
              else:
-@@ -477,8 +643,113 @@ class Sim:
+@@ -477,8 +666,113 @@ class Sim:
              self.fw[i] = w
              self.fd[i] = p - p0
              if p <= p0:
@@ -1478,7 +1841,7 @@ index bfee7e433..4de84ea6d 100644
      def flipper_hit(self, i):
          K = self.K
          F = self.FL[i]
-@@ -499,14 +770,20 @@ class Sim:
+@@ -499,14 +793,21 @@ class Sim:
          wv = r14(ry * c - rx * s)                  # across it; + is the side the angle grows toward
          aw = wv if wv >= 0 else -wv
          ln = F["len"]
@@ -1491,7 +1854,8 @@ index bfee7e433..4de84ea6d 100644
 -                self.fcap[i] = K["CAP0"] + ((uu * K["CAP_K1"]) >> 8)
 +            ct = getattr(K, "rule", {}).get("CAP_TOUCH")
 +            if ct == 2:                                  # (a prototype's: only for a ball on the flipper or within
-+                if aw < F["rb"] + TOUCH_NEAR and -F["rb"] - TOUCH_NEAR < u < ln + F["rt"] + TOUCH_NEAR:   # 6 units of it
++                near = K.rule.get("NEAR", TOUCH_NEAR)    # 6 units of it, or NEAR)
++                if aw < F["rb"] + near and -F["rb"] - near < u < ln + F["rt"] + near:
 +                    self.cap_take(i, u)
 +                else:
 +                    self.fcap[i] = K["VMAX"]             # ...a ball in the air has the whole stroke, as shipped)
@@ -1503,7 +1867,7 @@ index bfee7e433..4de84ea6d 100644
          side = self.fside[i]
          hit = 0
          nx = ny = depth = 0
-@@ -548,6 +825,8 @@ class Sim:
+@@ -548,6 +849,8 @@ class Sim:
                  hit = 1
          if not hit:
              return
@@ -1512,7 +1876,7 @@ index bfee7e433..4de84ea6d 100644
          wk = F["dir"] * self.fd[i] * K["K_W"]            # the surface's velocity at the ball: w x arm
          vsx = r16(-ry * wk)
          vsy = r16(rx * wk)
-@@ -585,6 +864,8 @@ class Sim:
+@@ -585,6 +888,8 @@ class Sim:
                      self.vy -= shr(self.vy, 3)
              if self.fd[i] > 0:
                  self.emit(EV_FLIP, i)
@@ -1521,7 +1885,7 @@ index bfee7e433..4de84ea6d 100644
              elif self.fd[i] == 0 and vn0 > -K["REST_V"] and self.vx > -K["CREEP_V"] and self.vx < K["CREEP_V"]:
                  if nx > 0:                               # as in move(): no balancing on a round end
                      self.vx += 2
-@@ -965,6 +1246,8 @@ class Sim:
+@@ -965,6 +1270,8 @@ class Sim:
      # ------------------------------------------------------------ a step --
      def step(self, keys):
          K = self.K
@@ -1545,11 +1909,11 @@ index 98eb426a9..30adc01b8 100644
          json.dump(out, f, separators=(",", ":"))
 diff --git a/docs/plans/floppy-flipper/web/feelcheck.js b/docs/plans/floppy-flipper/web/feelcheck.js
 new file mode 100644
-index 000000000..0fe9c3d0a
+index 000000000..5e7bcab81
 --- /dev/null
 +++ b/docs/plans/floppy-flipper/web/feelcheck.js
-@@ -0,0 +1,98 @@
-+/* The prototypes' page (mkpage.py --feel DIR) in Chromium: each prototype on 640K and on Event Horizon, a ball cradled
+@@ -0,0 +1,111 @@
++/* The prototypes' page (mkpage.py --feel DIR) in Chromium: each prototype on 640K, Event Horizon and ESCAPEMENT, a ball cradled
 + * by the bar's button, the key taken, let go, pressed again: the rise in steps and how far the ball goes, and a picture.
 + *     node feelcheck.js DIR [SHOTDIR]
 + * It prints what it measured; the figures to hold it to are feelopts.py's (the same model in Python). */
@@ -1560,7 +1924,9 @@ index 000000000..0fe9c3d0a
 +(async () => {
 +  const browser = await pw.chromium.launch(), errors = [];
 +  let bad = 0;
-+  for (const [table, fl, key, soft] of [["640k", 2, "ShiftLeft", "KeyX"], ["640k", 0, "ShiftLeft", "KeyX"], ["event-horizon", 0, "ShiftLeft", "KeyX"]]) for (const feel of ["", "A", "B", "C", "D", "E", "F", "G"]) {
++  const ONLY = process.argv[4];                    // a table alone, if named
++  for (const [table, fl, key, soft] of [["640k", 2, "ShiftLeft", "KeyX"], ["640k", 0, "ShiftLeft", "KeyX"], ["event-horizon", 0, "ShiftLeft", "KeyX"],
++    ["escapement", 0, "ShiftLeft", "KeyX"], ["escapement", 1, "ShiftRight", "Period"], ["escapement", 2, "ShiftLeft", "KeyX"], ["escapement", 3, "ShiftRight", "Period"]].filter(r => !ONLY || r[0] === ONLY)) for (const feel of ["", "A", "B", "C", "D", "E", "F", "G"]) {
 +    const p = await (await browser.newContext({viewport: {width: 1280, height: 900}, colorScheme: "dark"})).newPage();
 +    await p.route(/^https?:/, r => r.fulfill({status: 200, contentType: "text/css", body: ""}));
 +    p.on("pageerror", e => errors.push(String(e.stack || e)));
@@ -1599,13 +1965,18 @@ index 000000000..0fe9c3d0a
 +        await wait();
 +        out.read = document.getElementById("feelread").textContent.split("\n").slice(0, 4).join(" ");
 +        out.line0 = document.getElementById("feelline").value;
++        out.tune = document.getElementById("feeltune").textContent;      // which table's figures Tune moves; the three side by side
++        out.side = [...document.querySelectorAll("#feelsidet tr")].map(r => [...r.children].map(c => c.textContent));
++        out.all = !!document.getElementById("feelcopyall");
 +        if (feel) {
 +          const s = document.querySelector("#feelknobs input[data-k=CAP0]");
 +          s.value = 600; s.dispatchEvent(new Event("input", {bubbles: true})); s.dispatchEvent(new Event("change", {bubbles: true}));
 +          tick(); await wait();
 +          out.cap0 = S().K.CAP0; out.k2 = S().K.CAP_K2; out.line1 = document.getElementById("feelline").value; out.curve = document.getElementById("feelcurve").textContent;
-+          const t = document.querySelector("#feelknobs button[data-k=CAP_TOUCH][data-v='1']"); t.click(); tick(); await wait();
-+          out.touch = S().K.CAP_TOUCH;
++          out.side600 = [...document.querySelectorAll("#feelsidet tr")].map(r => [...r.children].map(c => c.textContent)).find(r => r[0] === "Toss at the base");
++          const tv = document.querySelector("#feelknobs button[data-k=CAP_TOUCH][data-v='1']") ? 1 : feel === "F" || feel === "G" ? 0 : 2;      // (ESCAPEMENT has no "at the touch")
++          const t = document.querySelector("#feelknobs button[data-k=CAP_TOUCH][data-v='" + tv + "']"); t.click(); tick(); await wait();
++          out.touch = S().K.CAP_TOUCH; out.touchv = tv;
 +          document.getElementById("feelreset").click(); tick(); await wait();
 +          out.reset = [S().K.CAP0, S().K.CAP_K2, S().K.CAP_TOUCH];
 +          flipFeel.take("x feel=C rate=140 CAP0=500 CAP_K1=61 CAP_K2=141 CAP_TOUCH=0 WCAP_K=17 WCAP_MIN=14 WCAP_SW=0 SOFT_T=0 SOFT_W=0"); tick(); await wait();
@@ -1620,9 +1991,15 @@ index 000000000..0fe9c3d0a
 +      }, [feel]);
 +      console.log("   readout: " + q.read.replace(/\s+/g, " "));
 +      console.log("   bench: " + JSON.stringify(q));
-+      const ship = table === "640k" ? [230, 85, 141, 17, 4, 0, 0, 0, 0] : [230, 58, 141, 17, 4, 0, 0, 0, 0];
++      const ship = table === "640k" ? [230, 85, 141, 17, 4, 0, 0, 0, 0] : table === "escapement" ? [0, 58, 141, 17, 4, 0, 0, 0, 0] : [230, 58, 141, 17, 4, 0, 0, 0, 0];
++      const FG = feel === "F" || feel === "G", cap0 = table === "escapement" ? 525 : 420, k2 = table === "escapement" ? 61 : table === "640k" && FG ? 174 : 141;
++      const tn = {"640k": "640K", "event-horizon": "Event Horizon", escapement: "ESCAPEMENT"}[table];
 +      if (!/the top after \d+ ms/.test(q.read) || !/CAP/.test(q.read) || JSON.stringify(q.shipped.slice(0, 9)) !== JSON.stringify(ship)) { console.log("   BAD: the readout, or As shipped is not the game's constants"); bad++; }
-+      if (feel && (q.cap0 !== 600 || q.touch !== 1 || q.reset[0] !== 420 || q.reset[1] !== 141 || q.reset[2] !== (feel === "F" || feel === "G" ? 2 : 0) || q.took[0] !== "C" || q.took[1] !== 500 || q.took[2] !== 14 || q.took[3] !== 0)) { console.log("   BAD: the bench's knobs"); bad++; }
++      if (feel && (q.cap0 !== 600 || q.touch !== q.touchv || q.reset[0] !== cap0 || q.reset[1] !== k2 || q.reset[2] !== (FG ? 2 : 0) || q.took[0] !== "C" || q.took[1] !== 500 || q.took[2] !== 14 || q.took[3] !== 0)) { console.log("   BAD: the bench's knobs"); bad++; }
++      // which table Tune moves; the three tables side by side, the table on marked, a moved figure said with what it came with
++      const head = q.side[0] || [], k1 = q.side.find(r => r[0] === "More for each unit out") || [];
++      if (!q.tune.includes(tn) || head.length !== 4 || !head.some(h => h === tn + " (on now)") || !q.all || (feel && (k1.length !== 4 || !q.side600 || !q.side600.some(c => /^2\.34 a step {2}\(came /.test(c))))) { console.log("   BAD: Tune does not say the table, or the three are not side by side: " + JSON.stringify([q.tune, head, k1, q.side600])); bad++; }
++      if (feel === "F") console.log("   side by side [F]: " + q.side.map(r => r.join(" | ")).join("  //  "));
 +    }
 +    if ("CDEFG".includes(feel) && feel && fl === 0) {      // THE HOLD'S LENGTH: taps of 80, 120 and 200 ms with the ball 4 units out, by the readout
 +      const hs = [];
@@ -1648,7 +2025,7 @@ index 000000000..0fe9c3d0a
 +  process.exit(bad ? 1 : 0);
 +})();
 diff --git a/docs/plans/floppy-flipper/web/mkpage.py b/docs/plans/floppy-flipper/web/mkpage.py
-index a888481a9..bc9517327 100644
+index a888481a9..a3ae09ca3 100644
 --- a/docs/plans/floppy-flipper/web/mkpage.py
 +++ b/docs/plans/floppy-flipper/web/mkpage.py
 @@ -25,6 +25,14 @@ TABLES = ["event-horizon", "640k", "escapement"]              # the picker's ord
@@ -1666,13 +2043,39 @@ index a888481a9..bc9517327 100644
  
  
  def table(i):
-@@ -80,6 +88,9 @@ def main():
+@@ -53,6 +61,23 @@ def font():
+     return json.dumps(dict(big={c: ffdmd.glyph(c) for c in chars}, small={c: [int(r, 2) for r in ffdmd.FONT3.get(c, ffdmd.FONT3[" "]).split("/")] for c in chars}), separators=(",", ":"))
+ 
+ 
++def feeldef():
++    """THE PROTOTYPES' PAGE: every table's prototypes at 140 steps a second, for the bench's three tables side by side (a
++    table's own file brings the same under its K.FEEL, but only the table that is on is loaded)."""
++    plan = os.path.dirname(HERE)
++    sys.path[:0] = [os.path.join(plan, "k640"), os.path.join(plan, "esc"), SIM]
++    import esim
++    import ffsim
++    import ksim
++    del sys.path[:3]
++    kt, et = json.loads(rd(plan, "k640", "k640.table.json")), json.loads(rd(plan, "esc", "escapement.table.json"))
++    out = {}
++    for i, name, tab, K in (("event-horizon", "Event Horizon", "eh", ffsim.build_constants(140)), ("640k", "640K", "k640", ksim.build_constants(140, dict(kt, data=None))),
++                            ("escapement", "ESCAPEMENT", "esc", esim.build_constants(140, et))):
++        out[i] = dict(name=name, K={k: K[k] for k in ("RATE", "VMAX", "CAP_U1", "CAP_K2", "W_UP", "ACC_UP", "ACC_UP2", "W_SOFT")}, FEEL=ffsim.feel_page(K, tab, 140)["FEEL"])
++    return out
++
++
+ def main():
+     want = [a for a in sys.argv[1:] if a != "--check"] or TABLES
+     assert set(want) <= set(TABLES), want
+@@ -80,6 +105,11 @@ def main():
          assert s.count(tag) == 1, tag
          assert tag[0] == "<" or "</script" not in body, tag
          s = s.replace(tag, body)
 +    if FEELDIR:
 +        assert s.count("</body>") == 1
-+        s = s.replace("</body>", "<script>" + rd(HERE, "shell", "feel.js") + "</script>\n</body>")
++        fj = rd(HERE, "shell", "feel.js")
++        assert fj.count("/*FEELDEF*/null") == 1
++        s = s.replace("</body>", "<script>" + fj.replace("/*FEELDEF*/null", json.dumps(feeldef(), separators=(",", ":"))) + "</script>\n</body>")
      print("index.html: %d bytes" % write("index.html", s))
      if CHECK:
          have = set(os.listdir(SITE)) if want == TABLES else set(DONE)
@@ -1697,10 +2100,10 @@ index b9e5ddb42..e84126fbf 100644
          return f.read()
 diff --git a/docs/plans/floppy-flipper/web/shell/feel.js b/docs/plans/floppy-flipper/web/shell/feel.js
 new file mode 100644
-index 000000000..48ca1796d
+index 000000000..49fa321a0
 --- /dev/null
 +++ b/docs/plans/floppy-flipper/web/shell/feel.js
-@@ -0,0 +1,305 @@
+@@ -0,0 +1,383 @@
 +/* THE PROTOTYPES OF THE FLIPPER'S FEEL, on the page: A BENCH (`mkpage.py --feel DIR`; ../../sim/ffsim.py FEEL; sim/FEEL.md).
 + * NOT PART OF THE GAME'S PAGE: the page that is checked in has none of this.
 + *   the bar      chooses a prototype; it is in force at once, in the game that is on. A prototype is constants of the
@@ -1712,9 +2115,13 @@ index 000000000..48ca1796d
 + *   the line     the settings in force, to select or copy; a line pasted back is taken.
 + * With a prototype that has them, X and . are the SOFT keys (bits 64 and 128 of the model's keys). The buttons
 + * "Cradle a ball on" put a ball in a flipper's cradle and hold the flipper up until you press its key yourself.
-+ * A table with no prototypes (ESCAPEMENT: its rule is off) is left alone. */
++ * A TABLE'S FIGURES ARE ITS OWN (the owner, 2026-12-27): Tune says which table's it moves, and under it the three
++ * tables' figures stand side by side (DEF: every table's prototypes, put here by mkpage.py, since only the table that is
++ * on is loaded). ESCAPEMENT has the prototypes too (../../esc/MODEL.md 9), with figures and two knobs of its own. */
 +(function () {
 +  "use strict";
++  const DEF = /*FEELDEF*/null;                     // {id: {name, K, FEEL}} at 140 steps a second, in the picker's order
++  const tname = id => (DEF && DEF[id] ? DEF[id].name : id || "this table");
 +  const ALL = ["", "A", "B", "C", "D", "E", "F", "G"];      // every prototype (`?feel=A` still chooses one that is off the bar)
 +  const NAMES = ["", "C", "D", "F", "G"], LABEL = {F: "F: a medium strike by the hold", G: "G: as F, the stroke long all the way", "": "As shipped", A: "A: the lever", B: "B: the lever + soft keys", C: "C: slow stroke, retuned", D: "D: hold = height (thrown)", E: "E: hold = height (gathers speed)"};
 +  const TRY = {
@@ -1727,16 +2134,27 @@ index 000000000..48ca1796d
 +    G: "(The lever's zero is where a cradled ball rests, as in F.) As F, but the stroke stays LONG all the way out: 0.20 s at the pivot and still 0.14 s at 30 units, then the whole fast one. More steps between a tap and a hold from half way out (4 for F's 3), and every strike from the inner two thirds takes twice as long as today's.",
 +    E: "On C: HOW LONG YOU HOLD IS HOW HIGH, by the flipper's own motion and nothing added: near the pivot the stroke starts slow and gathers speed (0.18 s at the pivot, 0.12 s at 8 units), so a short tap is a nudge OUT and each 20 ms more gives more than the last. Try taps of different lengths from the same place. From 13 units out it is the whole fast stroke, as shipped.",
 +  };
++  const TRY_ESC = {                                // ESCAPEMENT's own words: its shipped stroke has no cap, and is whole everywhere
++    "": "Today's game. On ESCAPEMENT the flipper swings at its own speed whatever the press (0.064 s) and nothing caps what it throws: where the ball is on the flipper is all a press chooses, and how long you hold is nothing.",
++    C: "The other two tables' slow stroke, put on this one: with a loose ball in the flipper's reach when the key goes down the stroke is slow near the base (0.12 s at the pivot, the whole 0.064 s from 9 units out) and the ball gets at most what its place gives. A short press as the ball starts down the flipper is the tap pass.",
++    D: "On C: HOW LONG YOU HOLD IS HOW HIGH. The stroke takes 0.19 s near the base (0.15 s at 8 units, the whole one from 17) and when it ends - you let go, or the top - the ball is thrown by how far the flipper got: a short tap low and OUT, a hold the whole of it, up. Taken for any loose ball in the flipper's reach, in the air too.",
++    F: "ESCAPEMENT'S OWN FIGURES. The rule is taken AT THE KEY for a ball lying or rolling on the flipper (or within 6 units of it), out to 30 units from where a cradled ball rests: the stroke is slow - 0.17 s at the base falling to 0.10 s at 30 units - and the ball is thrown by how far the stroke had got when you let go: a 65 ms tap low and OUT, each 20 ms more higher, a HOLD the whole strike, as strong as today's from every place. A ball in the AIR, one past 30 units, and any stroke already under way when the ball comes to it (off a rail, out of the box or the cup, after time ran back) have the whole fast stroke, as shipped. WHAT IT COSTS HERE: today every stroke is 0.064 s; a held strike from the inner half now leaves later and further OUT, so the left flipper's ramp and the claw's shot at the clock are harder to make. 'The rule is on' can leave the claw, or both upper flippers, as shipped.",
++    G: "As F with the other two tables' LONG stroke: 0.20 s at the base and still 0.14 s at 30 units. More steps between a tap and a hold, and a wider pass; the ramp and the clock harder still than under F.",
++  };
++  const tryOf = id => (id === "escapement" && TRY_ESC[cur] !== undefined ? TRY_ESC[cur] : TRY[cur]);
 +  /* what Tune shows, by prototype: a model constant, or FULL (the distance the stroke is whole from, which sets CAP_K2) */
 +  const KNOBS = {
 +    CAP0: {label: "Toss at the base", min: 60, max: 900, say: (v, K) => (v / 256).toFixed(2) + " units a step from the pivot or behind it"},
 +    CAP_K1: {label: "More for each unit out", min: 0, max: 220, say: (v, K) => (v / 256).toFixed(2) + " a unit, to 8 units out: " + ((K.CAP0 + 4 * v) / 256).toFixed(1) + " at 4, " + ((K.CAP0 + 8 * v) / 256).toFixed(1) + " at 8"},
 +    FULL: {label: "The whole stroke from", min: 85, max: 400, say: (v, K) => (v / 10).toFixed(1) + " units out (CAP_K2 " + K.CAP_K2 + ")"},
-+    CAP_TOUCH: {label: "The rule is taken", pick: [[0, "at the key, with the ball in the flipper's box"], [1, "when the flipper touches it"], [2, "at the key, if the ball is on the flipper or within 6 units of it (else the whole stroke)"]]},
++    CAP_TOUCH: {label: "The rule is taken", pick: [[0, "at the key, with the ball in the flipper's box", "in its box"], [1, "when the flipper touches it", "at the touch"], [2, "at the key, if the ball is on the flipper or near it (else the whole stroke)", "on or near it"]],
++      pickFor: {escapement: [[0, "at the key, for any loose ball in the flipper's reach", "any ball in reach"], [2, "at the key, if the ball is on the flipper or near it (else the whole stroke)", "on or near it"]]}},
++    NEAR: {label: "...near it is within", min: 0, max: 16, scale: 256, say: (v, K) => v + " units of the flipper when the key goes down (the prototype came with 6). Smaller: fewer balls that are still falling take the slow stroke"},
++    CAP_FL: {label: "The rule is on", only: ["escapement"], pick: [[15, "all four flippers", "all four"], [7, "all but the claw", "not the claw"], [3, "the two at the foot only", "the foot pair"]]},
 +    ZERO: {label: "The lever's zero", min: 0, max: 256, say: (v, K) => Math.round(v * 100 / 256) + "% of the way from the pivot back to where a cradled ball RESTS (" + (K.ZERO_U || []).map(z => (z / 256).toFixed(1)).join(", ") + " along, a flipper each): the rule reads how far the ball is from there. 0: from the pivot, and a ball behind it reads 0"},
-+    ZERO_END: {label: "With the zero, the range's end", pick: [[1, "stays where it is along the flipper"], [0, "moves in with it"]]},
-+    REST_LINE: {label: "The ball's place is read", pick: [[1, "along the flipper at REST, whatever the stroke has done"], [0, "along the flipper as it stands"]]},
-+    FULL_U: {label: "The slow, thrown range ends", min: 8, max: 50, scale: 256, say: (v, K) => v + " units along the flipper (a flipper is 43 to 50 long): from there the whole fast stroke"},
++    ZERO_END: {label: "With the zero, the range's end", pick: [[1, "stays where it is along the flipper", "stays"], [0, "moves in with it", "moves in"]]},
++    REST_LINE: {label: "The ball's place is read", pick: [[1, "along the flipper at REST, whatever the stroke has done", "at rest"], [0, "along the flipper as it stands", "as it stands"]]},
++    FULL_U: {label: "The slow, thrown range ends", min: 8, max: 50, scale: 256, say: (v, K) => v + " units along the flipper (a flipper is 43 to 50 long; ESCAPEMENT's 43 to 46): from there the whole fast stroke"},
 +    STROKE_N0: {label: "The stroke at the pivot", min: 9, max: 45, say: (v, K) => Math.round(v * 1000 / K.RATE) + " ms (" + v + " steps). " + rises(K)},
 +    STROKE_NF: {label: "The stroke at the range's end", min: 9, max: 45, say: (v, K) => Math.round(v * 1000 / K.RATE) + " ms (" + v + " steps); the whole fast stroke is 64. " + rises(K)},
 +    CAP_TOP: {label: "A held strike in the range throws", min: 600, max: 1560, say: (v, K) => (v / 256).toFixed(1) + " units a step (a whole strike today leaves at 5.3 to 5.9)"},
@@ -1744,15 +2162,17 @@ index 000000000..48ca1796d
 +    SOFT_W: {label: "The soft flick's strength", min: 0, max: 40, say: (v, K) => v ? "its rate held to " + v + " (the flipper's own is " + K.W_UP + "): it gets to " + reach(K, K.SOFT_T) : "the flipper's own rate (" + K.W_UP + ")"},
 +    WCAP_MIN: {label: "The slow stroke's floor", min: 1, max: 30, say: (v, K) => v + " (its slowest rate, or the rate a stroke that gathers speed begins at). " + rises(K)},
 +    TH0: {label: "The shortest stroke throws", min: 0, max: 256, say: (v, K) => Math.round(v * 100 / 256) + "% of the lever's speed, and the whole stroke all of it: the rest by how far the flipper got"},
-+    THROW: {label: "When a capped stroke ends", pick: [[1, "the ball is thrown by how far it got"], [0, "the ball has what the flipper gave it"]]},
++    THROW: {label: "When a capped stroke ends", pick: [[1, "the ball is thrown by how far it got", "thrown"], [0, "the ball has what the flipper gave it", "not thrown"]]},
 +    RAMP: {label: "The stroke gathers speed", min: 0, max: 16, say: (v, K) => v ? v + ": the rate gains the cap x this / 4096 a step (" + (((K.CAP0 * v) >> 8) / 16).toFixed(2) + " at the pivot). " + rises(K) : "no: one rate from the first step"},
-+    WCAP_SW: {label: "The floor is", pick: [[162, "by the flipper's swing: every flipper's slowest rise the same"], [0, "one rate for every flipper"]]},
++    WCAP_SW: {label: "The floor is", pick: [[162, "by the flipper's swing: every flipper's slowest rise the same", "by the swing"], [0, "one rate for every flipper", "one rate"]]},
 +    WCAP_K: {label: "The slow stroke's rate by the cap", min: 1, max: 60, say: (v, K) => v + " (17 as shipped): the rate is the cap x this / 1024 at most, the floor at least. " + rises(K)},
 +  };
-+  const SLOW = ["CAP0", "CAP_K1", "FULL", "CAP_TOUCH", "WCAP_MIN", "WCAP_SW", "WCAP_K"];
-+  const WIDE = ["ZERO", "ZERO_END", "REST_LINE", "STROKE_N0", "STROKE_NF", "FULL_U", "CAP_TOUCH", "TH0", "CAP_TOP", "THROW", "CAP0", "CAP_K1", "FULL"];
++  const SLOW = ["CAP0", "CAP_K1", "FULL", "CAP_TOUCH", "CAP_FL", "WCAP_MIN", "WCAP_SW", "WCAP_K"];
++  const WIDE = ["CAP0", "CAP_K1", "FULL", "STROKE_N0", "STROKE_NF", "FULL_U", "CAP_TOP", "TH0", "THROW", "CAP_TOUCH", "NEAR", "CAP_FL", "ZERO", "ZERO_END", "REST_LINE"];
 +  const SHOW = {F: WIDE, G: WIDE, A: ["CAP0", "CAP_K1", "FULL", "CAP_TOUCH"], B: ["CAP0", "CAP_K1", "FULL", "CAP_TOUCH", "SOFT_T", "SOFT_W"], C: SLOW, D: [...SLOW, "THROW", "TH0", "RAMP"], E: [...SLOW, "RAMP", "THROW", "TH0"]};
-+  const LINE = ["CAP0", "CAP_K1", "CAP_K2", "CAP_TOUCH", "WCAP_K", "WCAP_MIN", "WCAP_SW", "THROW", "TH0", "RAMP", "FULL_U", "CAP_TOP", "STROKE_N0", "STROKE_NF", "ZERO", "ZERO_END", "REST_LINE", "SOFT_T", "SOFT_W"];      // the settings line's names
++  const LINE = ["CAP0", "CAP_K1", "CAP_K2", "CAP_TOUCH", "WCAP_K", "WCAP_MIN", "WCAP_SW", "THROW", "TH0", "RAMP", "FULL_U", "CAP_TOP", "STROKE_N0", "STROKE_NF", "ZERO", "ZERO_END", "REST_LINE", "SOFT_T", "SOFT_W", "NEAR", "CAP_FL"];      // the settings line's names
++  const picks = (d, id) => (d.pickFor && d.pickFor[id]) || d.pick;
++  const shows = (k, id) => !KNOBS[k].only || KNOBS[k].only.includes(id);
 +  const capAt = (K, u) => { const uu = u * 256; return uu <= K.CAP_U1 ? K.CAP0 + ((uu * K.CAP_K1) >> 8) : K.CAP0 + ((K.CAP_U1 * K.CAP_K1) >> 8) + (((uu - K.CAP_U1) * K.CAP_K2) >> 8); };
 +  function riseOf(K, swing, u) {                   // the model's own stroke, held, with the ball u units out when it begins: steps to the top
 +    let cap = capAt(K, u);
@@ -1762,7 +2182,7 @@ index 000000000..48ca1796d
 +    let w = 0, p = 0, n = 0, acc = 0;
 +    while (p < swing && n < 400) {
 +      w = Math.min(w + (w < K.W_SOFT ? K.ACC_UP : K.ACC_UP2), K.W_UP);
-+      if (n && K.WCAP_K && cap < K.VMAX) {          // (the cap is taken on the stroke's first step: that one is free)
++      if ((n || K.CAP_KEY) && K.WCAP_K && cap < K.VMAX) {      // (the cap is taken on the stroke's first step: that one is free; ESCAPEMENT's, before it)
 +        let wl = Math.max(wm, (cap * K.WCAP_K) >> 10);
 +        if (placed) wl = placed;
 +        else if (K.RAMP) { acc += (cap * K.RAMP) >> 8; wl = Math.min(wl, wm + (acc >> 4)); }
@@ -1788,7 +2208,8 @@ index 000000000..48ca1796d
 +  read.style.cssText = MONO + ";white-space:pre;overflow-x:auto;margin:0 0 6px;min-height:6em;max-height:22em;overflow-y:auto";
 +  for (const n of NAMES) row.append(el("button", {type: "button", textContent: LABEL[n], onclick: e => { choose(n); e.target.blur(); }}));
 +  const BOX = "margin:0;padding:6px 0 0;border-top:1px solid var(--edge)";
-+  const tuneBox = el("details", {open: true, style: BOX}, el("summary", {textContent: "Tune (live, in the game that is on; kept for this table)"}), knobs);
++  const tuneSum = el("summary", {id: "feeltune", textContent: "Tune (live, in the game that is on; kept for this table)"}), side = el("div", {id: "feelside", style: "margin:8px 0 0;padding:6px 0 0;border-top:1px dashed var(--edge);overflow-x:auto"});
++  const tuneBox = el("details", {open: true, style: BOX}, tuneSum, knobs, side);
 +  const readBox = el("details", {open: true, style: BOX}, el("summary", {textContent: "The last flips"}), read);
 +  const copy = el("button", {type: "button", id: "feelcopy", textContent: "Copy", onclick: () => {
 +    const done = ok => { told.textContent = ok ? "copied" : "select the line and copy it"; setTimeout(() => { told.textContent = ""; }, 2500); };
@@ -1823,14 +2244,69 @@ index 000000000..48ca1796d
 +    save();
 +  }
 +  function settings(g) { const K = whole(g); return tid() + " feel=" + (cur || "shipped") + " rate=" + K.RATE + " " + LINE.map(k => k + "=" + (K[k] || 0)).join(" "); }
-+  function take(text) {                            // a settings line pasted back: its prototype, and its numbers for this table
-+    const g = game(), m = /feel=(\w+)/.exec(text);
++  /* a table under the prototype that is on: [what the prototype came with, what is in force]. The table that is on from its
++   * game; another from DEF and what was tuned for it (at 140 steps a second) */
++  function figs(id) {
++    const g = game(), D = DEF && DEF[id];
++    if (id === tid() && has(g)) return [Object.assign({}, g.S.K, base(g)), whole(g)];
++    if (!D) return null;
++    const b = Object.assign({}, D.K, D.FEEL[""], D.FEEL[cur] || {});
++    return [b, Object.assign({}, b, (cur && tune[id + "@140:" + cur]) || {})];
++  }
++  function settingsOf(id) { const g = game(), f = figs(id); return id === tid() && has(g) ? settings(g) : f ? id + " feel=" + (cur || "shipped") + " rate=140 " + LINE.map(k => k + "=" + (f[1][k] || 0)).join(" ") : ""; }
++  function take(text) {                            // settings lines pasted back: a line's prototype and numbers, for the table it names
++    const g = game();
 +    if (!has(g)) return;
-+    if (m) choose(m[1] === "shipped" ? "" : ALL.includes(m[1]) ? m[1] : cur);
-+    if (!cur) return;
-+    const t = tune[slot(g)] = {}, b = Object.assign({}, g.S.K, base(g));
-+    for (const [, k, v] of text.matchAll(/\b([A-Z][A-Z0-9_]+)=(-?\d+)/g)) if (LINE.includes(k) && +v !== (b[k] || 0)) t[k] = +v;
++    for (const ln of text.split(/\n|(?=(?:event-horizon|640k|escapement) feel=)/).map(x => x.trim()).filter(Boolean)) {
++      const m = /feel=(\w+)/.exec(ln), id = (/^(\S+)\s/.exec(ln) || [])[1], n = !m ? null : m[1] === "shipped" ? "" : ALL.includes(m[1]) ? m[1] : null;
++      if (DEF && DEF[id] && id !== tid()) {       // another table's line: kept for it, for when it is on
++        if (!n || (/rate=(\d+)/.exec(ln) || [0, "140"])[1] !== "140") continue;
++        const b = Object.assign({}, DEF[id].K, DEF[id].FEEL[""], DEF[id].FEEL[n]), t = tune[id + "@140:" + n] = {};
++        for (const [, k, v] of ln.matchAll(/\b([A-Z][A-Z0-9_]+)=(-?\d+)/g)) if (LINE.includes(k) && +v !== (b[k] || 0)) t[k] = +v;
++        continue;
++      }
++      if (m) choose(n === null ? cur : n);
++      if (!cur) continue;
++      const t = tune[slot(g)] = {}, b = Object.assign({}, g.S.K, base(g));
++      for (const [, k, v] of ln.matchAll(/\b([A-Z][A-Z0-9_]+)=(-?\d+)/g)) if (LINE.includes(k) && +v !== (b[k] || 0)) t[k] = +v;
++    }
 +    save(); build(g);
++  }
++  /* a figure in a few words, for the side-by-side table: as its slider says it */
++  function shortOf(k, K, id) {
++    const v = k === "FULL" ? full(K) : (K[k] || 0), d = KNOBS[k];
++    if (d.pick) { const p = picks(d, id).find(q => q[0] === v); return p ? p[2] || p[1] : String(v); }
++    switch (k) {
++      case "CAP0": return v ? (v / 256).toFixed(2) + " a step" : "no cap";
++      case "CAP_K1": return K.CAP0 ? (v / 256).toFixed(2) + " a unit" : "-";
++      case "FULL": return K.CAP0 ? (v / 10).toFixed(1) + " units" : "-";
++      case "FULL_U": case "NEAR": return +(v / 256).toFixed(1) + " units";
++      case "STROKE_N0": case "STROKE_NF": return Math.round(v * 1000 / K.RATE) + " ms";
++      case "CAP_TOP": return (v / 256).toFixed(1) + " a step";
++      case "TH0": case "ZERO": return Math.round(v * 100 / 256) + "%";
++      default: return String(v);
++    }
++  }
++  function sides() {                               // THE THREE TABLES' FIGURES SIDE BY SIDE, under the prototype that is on
++    if (!DEF) { side.replaceChildren(); return; }
++    const ids = Object.keys(DEF), rows = (cur ? SHOW[cur] : ["CAP0", "CAP_K1", "FULL", "WCAP_K", "WCAP_MIN"]).filter(k => ids.some(i => shows(k, i)));
++    const cell = (t, head) => el(head ? "th" : "td", {textContent: t, style: "padding:1px 18px 1px 0;text-align:left;vertical-align:top;font-weight:" + (head ? "bold" : "normal")});
++    const T = el("table", {id: "feelsidet", style: "border-collapse:collapse;" + MONO});
++    T.append(el("tr", {}, cell(""), ...ids.map(i => cell(DEF[i].name + (i === tid() ? " (on now)" : ""), true))));
++    for (const k of rows) T.append(el("tr", {}, cell(KNOBS[k].label), ...ids.map(i => {
++      const f = figs(i);
++      if (!f || !shows(k, i)) return cell("-");
++      const was = shortOf(k, f[0], i), is = shortOf(k, f[1], i), c = cell(is + (is !== was ? "  (came " + was + ")" : ""));
++      if (is !== was) c.style.cssText += ";font-weight:bold;color:var(--on)";
++      return c;
++    })));
++    const all = el("button", {type: "button", id: "feelcopyall", textContent: "Copy the three tables' settings", onclick: e => {
++      const text = ids.map(settingsOf).filter(Boolean).join("\n"), done = ok => { tall.textContent = ok ? "copied: three lines, a table each" : "not copied: use each table's own line"; setTimeout(() => { tall.textContent = ""; }, 3000); };
++      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); else done(false);
++      e.target.blur();
++    }}), tall = el("span", {id: "feeltoldall", style: "align-self:center"});
++    side.replaceChildren(el("p", {style: P, textContent: "A table's figures are its own. The three tables under [" + LABEL[cur] + "], side by side" + (cur ? " (coloured: yours, moved from what the prototype came with)" : "") + ":"}), T,
++      el("div", {className: "row", style: "margin:6px 0 0"}, all, tall));
 +  }
 +
 +  /* ---- Tune ---- */
@@ -1838,14 +2314,17 @@ index 000000000..48ca1796d
 +  function build(g) {
 +    built = slot(g) + "#" + ver;
 +    knobs.replaceChildren();
++    tuneSum.textContent = "Tune " + tname(tid()).toUpperCase() + "'s figures (live, in the game that is on; kept for " + tname(tid()) + " alone: the other tables keep theirs)";
++    say.textContent = tryOf(tid());
++    sides();
 +    if (!cur) { knobs.append(el("p", {style: P, textContent: "As shipped is the game: nothing to tune. Choose a prototype."})); return; }
 +    const K = whole(g), B = Object.assign({}, g.S.K, base(g));
-+    for (const k of SHOW[cur]) {
++    for (const k of SHOW[cur].filter(k => shows(k, tid()))) {
 +      const d = KNOBS[k], sc = d.scale || 1, v = k === "FULL" ? (mine(g).FULL || full(K)) : (K[k] || 0) / sc, was = k === "FULL" ? full(B) : (B[k] || 0) / sc;
 +      const r = el("div", {className: "row", style: "margin:0 0 4px;align-items:center"}), out = el("span", {style: "flex:1;min-width:12em"});
 +      r.append(el("span", {textContent: d.label, style: "min-width:14em"}));
 +      if (d.pick) {
-+        for (const [val, text] of d.pick) { const b = el("button", {type: "button", textContent: text, onclick: e => { set(g, k, val); e.target.blur(); build(g); }}); b.dataset.k = k; b.dataset.v = val; b.setAttribute("aria-pressed", v === val); r.append(b); }
++        for (const [val, text] of picks(d, tid())) { const b = el("button", {type: "button", textContent: text, onclick: e => { set(g, k, val); e.target.blur(); build(g); }}); b.dataset.k = k; b.dataset.v = val; b.setAttribute("aria-pressed", v === val); r.append(b); }
 +      } else {
 +        const s = el("input", {type: "range", min: d.min, max: d.max, step: 1, value: v, style: "width:min(100%,280px)"});
 +        s.dataset.k = k;
@@ -1868,11 +2347,12 @@ index 000000000..48ca1796d
 +    const K = whole(g);
 +    knobs.querySelectorAll("input[type=range]").forEach(s => { if (s !== but) { if (s.dataset.k === "FULL" && !mine(g).FULL) s.value = full(K); s.nextSibling.textContent = KNOBS[s.dataset.k].say(+s.value, K); } });
 +    const c = document.getElementById("feelcurve"); if (c) c.textContent = curve(K);
++    sides();
 +  }
 +  function choose(n) {
 +    cur = n; try { localStorage.setItem("ff.feel", n); } catch { /* no storage */ } soft = 0; ver++;
 +    [...row.children].forEach((b, i) => b.setAttribute("aria-pressed", NAMES[i] === cur));
-+    now.textContent = LABEL[cur]; say.textContent = TRY[cur];
++    now.textContent = LABEL[cur]; say.textContent = tryOf(tid());
 +  }
 +  choose(cur);
 +
@@ -1915,7 +2395,7 @@ index 000000000..48ca1796d
 +          const u = ((o.px - F.px) * this.COS[a] + (o.py - F.py) * this.SIN[a]) / 16384 / 256;
 +          const rec = {i: best, name: fname(F, best), u, d: bd / 256, t0: this.t, y0: o.py, top: o.py, vmax: 0, ang: 0, pmax: 0, rise: 0, down: 0, pup: -1, soft: !(keys & bit) && !!(keys & sbit), struck: false, near: bd / 256 < 70,
 +            since: this.fp[best] - this.fd[best] > 0 ? -(this.fp[best] - this.fd[best]) : best in o.downT ? this.t - o.downT[best] : null, rolled: K.ZERO_U ? u - K.ZERO_U[best] / 256 : null,
-+            live: true, feel: cur || "shipped", rate: K.RATE, swing: F.swing, mid: this.COS[F.rest & 1023] > 0 ? 1 : -1, cap: 0, capn: 0, capu: null, wheld: 0, vmaxK: K.VMAX, free: 0};
++            live: true, feel: cur || "shipped", rate: K.RATE, cap0: K.CAP0, off: !!K.CAP_KEY && K.CAP_FL !== undefined && !((K.CAP_FL >> best) & 1), swing: F.swing, mid: this.COS[F.rest & 1023] > 0 ? 1 : -1, cap: 0, capn: 0, capu: null, wheld: 0, vmaxK: K.VMAX, free: 0};
 +          { let w = 0, p = 0; while (p < F.swing && rec.free < 99) { w = Math.min(w + (w < K.W_SOFT ? K.ACC_UP : K.ACC_UP2), K.W_UP); p += w; rec.free++; } }
 +          if (o.on[bit]) o.on[bit].live = false;
 +          o.on[bit] = rec; flips.unshift(rec); flips.length = Math.min(flips.length, 5);
@@ -1946,8 +2426,8 @@ index 000000000..48ca1796d
 +    const ms = n => Math.round(n * 1000 / r.rate) + " ms";
 +    const when = r.since === null ? "" : r.since < 0 ? "; the flipper was still coming down (at " + (-r.since) + " of " + r.swing + ")" : r.since < 700 ? "; " + ms(r.since) + " after the flipper came down" : "";
 +    const where = !r.near ? "the ball was not at it" : "ball " + r.u.toFixed(1) + " ALONG the flipper" + (r.u < 0 ? " (behind the pivot)" : "") + (r.rolled === null ? "" : ", " + r.rolled.toFixed(1) + " rolled from where a cradled ball rests") + ", " + r.d.toFixed(1) + " from the pivot" + when;
-+    const cap = !r.cap ? "NO CAP taken (the ball was not in its box, or not touched): the whole " + ms(r.free) + " stroke"
-+      : r.cap >= r.vmaxK ? "NO CAP (" + (r.capu === null ? "the ball was in the air, not on the flipper" : "the ball " + r.capu.toFixed(1) + " along: past the range") + "): the whole " + ms(r.free) + " stroke"
++    const cap = !r.cap ? (r.cap0 ? "NO CAP taken (the ball was not in its box, or not touched)" : "NO CAP: this table's stroke has none as shipped") + ": the whole " + ms(r.free) + " stroke"
++      : r.cap >= r.vmaxK ? "NO CAP (" + (r.off ? "the rule is not on this flipper: 'The rule is on'" : r.capu === null ? "the ball was not on the flipper when the key went down: in the air, or away" : "the ball " + r.capu.toFixed(1) + " along: past the range") + "): the whole " + ms(r.free) + " stroke"
 +        : "CAP " + (r.cap / 256).toFixed(1) + " a step, taken " + (r.capn <= 1 ? "at the key" : ms(r.capn) + " in (at the touch)") + " with the ball " + (r.capu === null ? "?" : r.capu.toFixed(1) + " along" + (r.capz !== r.capu ? ", " + Math.max(0, r.capz).toFixed(1) + " from the lever's zero" : "")) + "; the flipper held to " + (r.wheld || "?") + " a step: a whole stroke " + (r.wheld ? ms(Math.ceil(r.swing / r.wheld)) : "?");
 +    const key = (r.soft ? "SOFT key " : "key ") + (r.down ? "down " + ms(r.down) + ", up with the stroke at " + r.pup + " of " + r.swing : "still down") + (r.rise ? "; the top after " + ms(r.rise) : r.down ? "; it got to " + r.pmax : "");
 +    const ball = r.struck ? "left at " + r.vmax.toFixed(1) + " a step, " + r.ang + " degrees out, rose " + Math.max(0, Math.round((r.y0 - r.top) / 307.2)) + " lines" + (r.live ? " ..." : "") : "ball not struck";
@@ -1983,6 +2463,7 @@ index 000000000..48ca1796d
 +    S.state = 0; S.vx = S.vy = 0; S.tilted = 0;
 +    S.x = Math.round(F.px + 256 * (20 * c - 16 * s * F.dir)); S.y = Math.round(F.py + 256 * (20 * s + 16 * c * F.dir));
 +    if ("fresh" in S) { S.fresh = 0; S.clip = 0; S.bus_lock = 0; S.band = 0; S.reg = 0; }                 // 640K: a loose ball
++    else if ("ringa" in S) { g.coming = null; S.loose(S.x, S.y, 0, 0); }                                  // ESCAPEMENT: its own word for one
 +    else { S.gate = 0; S.charge = 0; S.bonus_hold = 0; S.hole_serve = 0; S.level = 0; S.cool_hole = 0; S.reg = S.region(S.x, S.y); if (g.ball) g.ball.x = null; }
 +    for (let k = 0; k < S.fside.length; k++) S.fside[k] = 0;
 +    g.touched = true;
@@ -2028,6 +2509,26 @@ index a4db93255..83d05c0e3 100644
          idx=a["idx"], pal=a["pal"], scenes=scenes, events=[e for e in a["events"] if e["id"] in ("hit", "parity", "upgrade")],
          build=json.loads(rd(UP, "out", "k640-build.json")), balls=balls(), clips=clips(ksim.CLIP_NAMES[1:]), pages=pages(),
          fonts=[{c: g.split("/") for c, g in ffdmd.FONT3.items()},
+diff --git a/docs/plans/floppy-flipper/web/tables/escapement/data.py b/docs/plans/floppy-flipper/web/tables/escapement/data.py
+index c6ac48209..40683b2ec 100644
+--- a/docs/plans/floppy-flipper/web/tables/escapement/data.py
++++ b/docs/plans/floppy-flipper/web/tables/escapement/data.py
+@@ -10,7 +10,7 @@ import re
+ import sys
+ import zlib
+ 
+-from pagelib import PLAN, ROOT, SIM, TOOLS, b64, rd, thumb, unlz, z
++from pagelib import PLAN, ROOT, SIM, TOOLS, b64, feel, rd, thumb, unlz, z
+ 
+ UP = os.path.join(PLAN, "esc")
+ TOWER = os.path.join(PLAN, "clockwork", "tower", "out", "escapement.json")
+@@ -196,5 +196,5 @@ def build():
+     with open(os.path.join(UP, "escapement.table.bin"), "rb") as f:
+         raw = f.read()
+     return dict(
+-        table=t, tablebin=z(raw), K=K, TAB=TAB, plate=z(plate(a, t)), cover=z(base64.b64decode(a["over"])), pal=a["pal"], low=a["low_art"], colours=colours(a),
++        table=t, tablebin=z(raw), K=feel(K, "esc", 140), TAB=TAB, plate=z(plate(a, t)), cover=z(base64.b64decode(a["over"])), pal=a["pal"], low=a["low_art"], colours=colours(a),
+         flippers=flippers(a, t), plunger=plunger(a), ball=ball(), clips=clips(esim.CLIP_NAMES[1:], esim.CLIP_FRAMES[1:]), pages=pages(), fonts=fonts(), music=tune, sound=sound, show=show(), help=help_())
 diff --git a/docs/plans/floppy-flipper/web/tables/event-horizon/data.py b/docs/plans/floppy-flipper/web/tables/event-horizon/data.py
 index f44e2241c..c2a052006 100644
 --- a/docs/plans/floppy-flipper/web/tables/event-horizon/data.py
