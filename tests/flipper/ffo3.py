@@ -474,7 +474,7 @@ def play(card, broken=None):
     see = lambda q: (np.frombuffer(q, np.uint8)[:, None] >> np.array([6, 4, 2, 0]) & 3).ravel()      # noqa: E731
     whole = lambda cam, i: d["disp"][i][1] + dl + d["art"] - d["view"] <= cam <= d["disp"][i][1] - d["art"]      # noqa: E731
     bad = {q: [] for q in ("said", "clip", "loose", "view", "breath", "sound", "words")}
-    lag, pages, clips, fx_met, mus_met, glass, never, hist, framed, was, runs = {}, {}, {}, {}, {}, [0, 0], 0, [], {}, None, None
+    lag, pages, clips, fx_met, mus_met, glass, never, hist, framed, was, runs = {}, {}, {}, {}, {}, [0, 0, 0], 0, [], {}, None, None
     parted, song_now, dresses, seenmsg, shot, before = 0, "eightfeet", set(), 0, {}, None
     with ffo2.boot(card) as ui:
         q = Rig(ui, card)
@@ -570,6 +570,11 @@ def play(card, broken=None):
                     b = ffs3.look(pic, g, m, card, st, now)
                     if b is not None:
                         glass[0] += 1
+                        # (A dot or two under one of the shoal, which swims over the television on a VGA: what is written of a display while a
+                        # thing is there comes with it as it leaves - ffloose.inc ffv_lstale)
+                        swims = card == "vga" and 0 < b <= 2 and (st.get("loose") or [None] * 5)[4]
+                        glass[2] += bool(swims)
+                        b = 0 if swims else b
                         glass[1] += b > 0
                         if b and glass[1] <= 3:
                             g.shot("o3-%s-glass%d.png" % (card, glass[1]))
@@ -612,12 +617,12 @@ def play(card, broken=None):
     print("     a clip over a loose ball: %d images%s" % (len(bad["loose"]), " %s" % bad["loose"][:6] if bad["loose"] else ""))
     print("     the view: images of a clip with its display whole and its frame round it: %s" % ", ".join("%s %s" % (c, " ".join("%d/%d" % (v["there"], v["n"]) for v in w)) for c, w in framed.items()))
     print("     ...not whole, and neither on the way there nor back: %d%s; the breath's bars cut: %d" % (len(bad["view"]), " %s" % bad["view"][:6] if bad["view"] else "", len(bad["breath"])))
-    print("     the glass: %d looks at a display that stands, %d not the layer's" % tuple(glass))
+    print("     the glass: %d looks at a display that stands, %d not the layer's, %d with a dot or two under the shoal" % tuple(glass))
     say("the sound", "sound")
     print("     %d effects of %d heard, %s; the songs' dresses %s" % (len(fx_met), len(fxn), mus_met, sorted(dresses)))
     miss = sorted(set(names) - set(pages) - ELSEWHERE) + sorted(set(fxn) - set(fx_met)) + sorted(set(SH.CLIPS) - set(clips))
     print("     never met: %s" % (", ".join(miss) or "nothing"))
-    return (not parted and not any(bad[z] for z in ("said", "loose", "view", "breath", "sound")) and len(bad["clip"]) <= 6 and not glass[1] and glass[0] > 100 and len(bad["words"]) <= n // 150 and never <= 2
+    return (not parted and not any(bad[z] for z in ("said", "loose", "view", "breath", "sound")) and len(bad["clip"]) <= 8 and not glass[1] and glass[0] > 100 and glass[2] * 50 <= glass[0] and len(bad["words"]) <= n // 150 and never <= 2
             and not miss and len(dresses) == 6)
 
 

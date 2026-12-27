@@ -10112,7 +10112,7 @@ Its design is `plans/FLOPPY-FLIPPER-SURF.md` (section 14), its waves `plans/FLOP
 | | |
 |---|---|
 | `EIGHTWAY.FFT` | the table file, by `tools/ffsurf.py` on `tools/ffesc.py`'s terms (71, 112), the VGA's cast and loose things by `tools/ffsurfcast.py` |
-| `eight360.img` | the game and it on a 360KB floppy, `make flippersurf`: 325 of 354 clusters. In no release yet |
+| `eight360.img` | the game and it on a 360KB floppy, `make flippersurf`: 324 of 354 clusters. In no release yet |
 | `ffoc.asm` | the program (ffoc: Ocho, whose table it is); a table's own labels are `ffo_` here |
 | `ffoca.inc`, `ffocd.inc` | its half of `ffabi.inc`: constants, props, states, holds, paths, events 41 to 93; and the model's state |
 | `ffoc.inc` | the step: the sea, the crossings, the move, the waves, what holds a ball and what carries it, the keys over a loose one, the reset |
@@ -10253,8 +10253,18 @@ ESCAPEMENT's free flight is 3.5k (119.8): the sea's low bytes, three gulls, the 
 | Enter to the first frame, s, of it in reads and unpacking | 21.0: 7.5, 7.6 | 11.9: 3.7, 3.7 | 13.9: 4.1, 4.4 |
 | ...with the show | 23.7: 9.3, 8.5 | 14.3: 5.1, 4.7 | 17.1: 5.9, 5.2 |
 
-With the VGA's cast (120.17), measured by `ffmem.py` with 454KB free at the desktop: a launch claims 287KB at its most of the 332 it may, so 45KB are over, and 46KB in play; `NEEDKB` 331. Code 21,154 bytes, of it the rule 2.2KB and
-the VGA's side 1.6KB; 2.1KB of the table's room are left on a VGA, 5.2 on the small cards. Enter to the first frame 31.3 s: 13.8 in reads, 11.3 unpacking. The file is 62 clusters more.
+With the VGA's cast (120.17), measured by `ffmem.py` with 454KB free at the desktop: a launch claims 287KB at its most of the 332 it may, so 45KB are over, and 46KB in play; `NEEDKB` 331. Code 21,196 bytes, of it the rule 2.2KB and
+the VGA's side 1.7KB; 2.1KB of the table's room are left on a VGA, 5.2 on the small cards. Enter to the first frame 31.3 s: 13.8 in reads, 11.3 unpacking. The file is 61 clusters more.
+
+As it is played (`ffplay.py`, 123; three games of the same seeds, half refresh), without the cast and with it, all else alike:
+
+| | flips with a late image | late of 100 in a flip | ...and besides | the worst second |
+|---|---|---|---|---|
+| a card that holds the bus 2 clocks a byte (PVGA1A) | 67%, 78% | 9.8, 11.7 | 0.3, 2.8 | 0.82, 0.77 |
+| ...6 clocks (OTI-037C) | 84%, 91% | 16.0, 17.4 | 0.6, 3.6 | 0.73, 0.69 |
+
+What it takes is taken outside the flips: a flip's image has 1k clocks more of it at the usual and at the late ones, the rest 11k more at the usual. **Not done, and why**: that its time is no part of what an image needs (`[ffe_dtk]`, as
+a display's is not) gave the model its steps back and 87% of the flips a late image for 64.
 
 (ESCAPEMENT by the same count: 390, 411.5 and 482.5KB at their most.) The show is 27.5KB of it: 22.7 of clips and pages,
 in the regions grid's claim, and 5.1 of songs and effects behind the map.
@@ -10327,7 +10337,7 @@ the view. `ffsurf.py cast_check()` refuses when the two have another name, timer
 
 - **A pose stands two tenths of a second at the least**, but for those that come at once (`URGENT`: a blow, a throw). He blinks and looks about by the same clock.
 - **His eyes are back before the view is.** A ball that has been deep has his head swing down in four pictures, from the left or the right, on the ball's side; the face above goes for as long. **It is back from the moment he turns round**, wherever the view is: when the ball will be at the surface in half a second, or the view goes up. On a VGA
-  that is a third of a second's drawing and goes before all else, in a flip's images too (`[ffov_eyes]`). For as long there may be two heads; a view of one without eyes, and nobody under the board, has the row red past three images together.
+  that is a third of a second's drawing and goes before all else, in a flip's images too (`[ffov_eyes]`). **His face goes only when the small head is to be seen, and that goes only when the face above has all of its eyes** (`ffov_boxes`, `ffov_try`): for as long there are two heads, and a view of one without eyes and nobody under the board has the row red past three images together.
 - **What strikes is felt**: the pelican flinches with a puff, the boy's hat goes over his eyes, the clam shuts, the moray stares and then goes in, a gull and the diver have a picture of being hit, and each who gave his fins away stands without them.
 - It has no clock but the model's steps; images that were not asked make its timers longer and nothing else, 16 steps at the most a time.
 
@@ -10354,6 +10364,7 @@ cone), and his head under the board. 60 pictures, 16,719 bytes.
 - **One cell for all of them**, and one place each for the plate under it: a thing's asking pays what the last one's still owes. `FFLO_HALF` makes the cell in one image and `FFLO_REST` shows it in the next, for an image that has not the time for both.
 - **No two may lie on one another**, for each keeps the plate under itself: the one that would come over another's stays where it is, its wings going, till that one is by (`AL` = 2). Two gulls' boxes meet in 2.4% of the images of a game, for half a second.
   One that has gone further than its cell holds is away and there in its next asking (`AL` = 3).
+- **One the view leaves behind goes**: it would lie on his face or the pelican, and what is under it waits for it to be gone.
 - **One by a flipper that moves is taken away in the same image** (`ffov_fins`) and is back when the images are clear: it would have holes, and would put back a plate with the old fin on it.
 - **They are smaller than the page's**: a gull is 32 pixels across for 42, the diver 44 for 54, the shoal 42 for 50, the splash 44 for 62. One move of a page's gull was 48k clocks on a card that holds the bus, of the 35k an image has over.
 

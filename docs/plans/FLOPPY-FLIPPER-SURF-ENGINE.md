@@ -100,7 +100,7 @@ played again; **a rule changed after the engine has it costs most**; the size on
   not use it yet. Its art has three poses that write where a fin does (121.4). Loose things that cross, and a box that changes under one that stays, are not done.
   **The VGA's half is done** (2026-12-27; FLIPPER-SPEC 120.16 to 120.19): the rule `surf/ocast.py` and its port, his face and seven others in 58 poses, eight loose things in 60 pictures, his moods, a splash's light, the view that goes with a wave; each of
   them judged on the glass. The three poses are drawn again. **What it found**: a gull as painted is 48k clocks a move on a card that holds the bus, so gulls, diver and shoal are smaller; what waits for the beam is a late image each time, so
-  the ball is in the pelican's pouch while he breathes in; two birds may not cross; 65 clusters.
+  the ball is in the pelican's pouch while he breathes in; two birds may not cross; 61 clusters.
 - [x] **3b. The displays, sound, attract, help** (2026-12-27; FLIPPER-SPEC 120.11 to 120.15): 75 pages and ten clips on one canvas, the view framing each clip's display whole; three songs in two dresses, six stings, 76 effects; an attract in which he
   dreams that he finds his fins; eight pages of help; the tilt greyed in the options for a table that has none. 6.6KB of code, 7.0KB of the table's room left on a VGA; a launch takes 27.5KB more, 399, 387 and 447.5KB; the disk is at 260 of 354
   clusters. Late frames of 1,536 at half refresh: 8, 2 and 9. **What it found**: on a CGA and a Hercules four arms held fins nobody had won, and the picture's check agreed, for it took the poses from the glass; H hung the game on a VGA;
