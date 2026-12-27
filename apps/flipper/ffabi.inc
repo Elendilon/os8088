@@ -1075,7 +1075,7 @@ FFLO_NSLOT  equ 2               ; byte: slots (FFLO_MAX at most)
 FFLO_NPIC   equ 3               ; byte: pictures
 FFLO_PICS   equ 4               ; word: offset of FFLP_SIZE bytes a picture
 FFLO_SLOTS  equ 6               ; ...then the slots, FFLS_SIZE bytes each
-FFLO_MAX    equ 5
+FFLO_MAX    equ 8
 FFLS_CW     equ 0               ; byte: THE CELL, where a slot's picture is made:
 FFLS_CH     equ 1               ; ...bytes a line, lines...
 FFLS_C      equ 2               ; ...word: its place - on the VGA in VRAM, 80 to
@@ -1223,10 +1223,8 @@ FFXB_CRAB   equ 45
 FFXB_IMG    equ 46              ; (from here behind the picture)
 FFXB_EYE    equ 46
 FFXB_N      equ 47              ; ...and the loose things', two a slot
-FFXL_GULL   equ 0               ; the slots: a gull each, or the thief; the diver or the
-FFXL_DIVER  equ 3               ; shoal; and one of what comes for a moment
-FFXL_BIT    equ 4
-FFXL_N      equ 5
+FFXL_N      equ 7               ; the slots, ffocc.inc's FFOG_*: a gull each, or the thief; the
+                                ; diver; the shoal; the bottle; what comes for a moment
 ; ...their pictures, by the same file's order
 FFXK_GULL   equ 0               ; three of a beat, struck
 FFXK_THIEF  equ 4               ; three
