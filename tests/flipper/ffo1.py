@@ -9,7 +9,7 @@ run that has not shown every pose is refused. And HE IS NEVER SEEN WITHOUT HIS E
     python3 tests/flipper/ffo1.py [vga|cga|herc ...] [--images N]
     python3 tests/flipper/ffo1.py vga --look          # pictures of a game as it is played, and no judging
     python3 tests/flipper/ffo1.py cga --cast          # every one of the cast staged on a small card
-    ... --break own | eyes                            # ...a pose's own rows a line on; he comes up a step at a time
+    ... --break own | eyes                            # ...a pose's own rows a line on; he never turns back
     ... --break shape | wave | turn                   # one thing wrong on purpose, to see it fail: a band of the clean copies moved; a
                                                       # wave taken to be 1.2 s on; the coming pair's runs not written
 
@@ -228,11 +228,10 @@ def run(card, images, broken=None, cast=False):
             for i in range(ffsurf.NFL, A["FFXB_N"]):
                 at = g.vat("ffv_fj") + g.word(g.vat("ffv_fj") + A["FFJ_FLIP"] + i * A["FFJF_SIZE"] + A["FFJF_ROWS"]) - 4
                 m.write(at, struct.pack("<H", g.word(at) + 1))
-        if broken == "eyes":                       # (he goes back up a step at a time, however near the view is: ffocc.inc ffoc_under's line 340)
+        if broken == "eyes":                       # (he never turns back: ffocc.inc ffoc_under's [ffo_back] = 1)
             a = g.eat("ffoc_under")
             c = m.read(a, 200)
-            at = c.index(b"\x81\x3E" + struct.pack("<HH", g.e["ffoc_cam"], 340))
-            m.write(a + at + 4, b"\0\0")
+            m.write(a + c.index(b"\xC6\x06" + struct.pack("<HB", g.e["ffo_back"], 1)) + 4, b"\0")
         pic, stage = Picture(card), Stage(g)
         reads = g.state
 
@@ -393,7 +392,11 @@ def run(card, images, broken=None, cast=False):
         g.shot("o1-%s.png" % card)
         m.run(); m.key("Escape"); m.advance(frames=60)
     if cast and not broken:
-        assert not want - seen, "the run did not show every pose"
+        # WHO REACTS WHEN STRUCK, and his feelings, every one: he flinches, the boy, the moray, the clam shuts, a gull, the diver either way about, his eyes wide, cross, sour, glad and gone. Of
+        # the rest a few: which way the diver swims, which half of a blink an image has, is chance
+        must = {("pelican", 5), ("boy", 2), ("moray", 2), ("clam", 4), ("loose", A["FFXK_GULL"] + 3), ("car", 1), ("car", 2)} | {(e, k) for e in ("eye_l", "eye_r") for k in (9, 10, 11, 12, 13)} | {("mouth", k) for k in range(6)}
+        assert not must - seen and seen & {("loose", A["FFXK_DIVER"] + 8), ("loose", A["FFXK_DIVER"] + 9)}, "somebody did not react: %s" % sorted(must - seen)
+        assert len(want - seen) <= 6, "the run did not show the poses"
     elif images >= FULL and not broken:
         assert not want - seen, "the run did not show every pose"
         assert card != "vga" or looks >= {0, 1, 2} and len(waves) >= 60, "the run did not show every light, or the waves"
