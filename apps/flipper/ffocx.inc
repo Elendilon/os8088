@@ -117,7 +117,7 @@ ffox_props:
     ; The head that hung under the board goes with it
     cmp byte [ffo_peek], 0
     je .up
-    call ffo_cast
+    call ffox_ask
 .up:
     cmp byte [ffox_ps + FFOX_FACE], FFOX_FACE_NONE
     jne .hold
@@ -137,7 +137,7 @@ ffox_props:
     jne .loose                  ; there is time in: nobody can strike it
     cmp dx, FFOX_MOVE / 2
     jb .hold
-    call ffo_cast
+    call ffox_ask
     mov byte [ffox_slot], FFOG_PUFF - 1
     call ffox_loose.next
     jmp short .boxes
@@ -162,10 +162,7 @@ ffox_props:
     jb .hold
     mov byte [ffox_odd], 2
 ..@ffox_t_cast0:
-    call ffo_cast
-%ifdef FF_TEST
-    call ffo_tgoes
-%endif
+    call ffox_ask
     inc byte [ffo_age]
     cmp byte [ffo_age], FFO_EVERY
     jb .face
@@ -196,6 +193,15 @@ ffox_props:
 .r:
 ..@ffox_t_cast1:
     ret
+
+; ffox_ask - the rule (and what it says of the loose things, for the test build's host)
+%ifdef FF_TEST
+ffox_ask:
+    call ffo_cast
+    jmp ffo_tgoes
+%else
+ffox_ask equ ffo_cast
+%endif
 
 ; ffox_time - DX = what this image has left, PIT counts to its sync, as a CGA's would be: a
 ; Hercules's work is a third more. Clobbers AX, CX
