@@ -328,3 +328,154 @@ ball is 10 units behind the pivot and a 0.2 s stroke has not reached it when the
 The readout adds how far the ball has rolled from its rest, the ms since the flipper came down (or that it was
 still coming down), and at the cap the place from the lever's zero. Tables: `feel/time-all.out`,
 `time-nozero.out`, `frac-FG-zero.out`. F and G remain in the models and the page only.
+
+## 13. ESCAPEMENT has the rule; a table's figures are its own (page v6; `feel2`, 2026-12-27)
+
+The owner, tuning [F]: "About 0.16 seems to work for 640k", "the tuning is going to be per table?", "We need something for
+escapement, as well". `feel2` took the work over on `ffperf/feel`. Page v5 was first rebuilt unchanged from fe14219dd:
+the four files byte for byte the published ones. **Prototypes still: not the game.** With no prototype chosen the three
+models and the three table files are the shipped ones byte for byte: `etrace.py`'s file (0526d913), `ktrace.json`,
+`trace.json`, `ESCAPE.FFT`, `640K.FFT`, `EVENTHZN.FFT` rebuilt and compared before and after; `etrace.js`, `ktrace.js`,
+`trace_check.js` print the same lines.
+
+### 13.1 What ESCAPEMENT is as shipped, and its first figures
+
+Its stroke is the whole one everywhere (`W_UP` = `ACC_UP` 18: 64 ms, at full rate on its first step; `CAP0` 0). What that
+stroke throws is a lever by itself (`feel2/curve-esc-shipped.out`; left flipper, held or tapped, the same):
+
+| the ball, along | rest (-2.3) | 0 | 4 | 8 | 12 | 16 | 20 | 24 | 28 and on |
+|---|---|---|---|---|---|---|---|---|---|
+| shipped: speed / degrees out | 1.8 / 0 | 2.3 / 3 | 3.2 / 5 | 4.3 / 8 | 5.2 / 9 | 5.4 / 15 | 5.6 / 20 | 5.3 / 20 | 4.5 to 5.6 / 37 |
+| [F], held | 2.0 / 8 | 2.5 / 10 | 3.4 / 12 | 4.3 / 13 | 5.2 / 17 | 5.3 / 24 | 5.3 / 28 | 5.5 / 36 | as shipped from 32 |
+| [F], taps of 65 / 80 / 100 / 120 / 150 ms | 1.1 / 0.4 / 1.4 / 1.5 / 1.8 | 1.4 / 1.6 / 1.8 / 2.0 / 2.3 | 2.2 / 2.4 / 2.6 / 2.9 / 3.4 | 2.8 / 3.1 / 3.4 / 3.8 / 4.3 | 3.6 / 3.8 / 4.3 / 4.9 / 5.2 | 3.6 / 3.9 / 4.4 / 5.3 | 3.7 / 4.1 / 5.3 | one | one |
+
+A cradled ball let down rests at -2.3, -2.2 (the pair at the foot), +0.5 (top), +0.1 (claw) along
+(`ffsim.rest_u("esc")`, from the table by the shipped model): on the top flipper and the claw it is at the pivot, not behind it.
+
+| figure | ESCAPEMENT | why | 640K, Event Horizon |
+|---|---|---|---|
+| `CAP0`, the toss at the zero | 525 (2.05 a step) | between what the shipped stroke throws from the rest on the pair (1.8) and on the other two (2.3, 2.4) | 420 (1.64) |
+| `CAP_K1`, a unit out | 61 (0.24) | the shipped stroke's own slope: 1.8 to 5.2 over 14.5 units from the rest | 41 (0.16, the owner's), 34 (0.13) |
+| `CAP_K2` | 61: one line | the shipped curve has no knee at 8 units | 174, 141 |
+| `CAP_TOP` | 1440 (5.6) | its whole strikes are 5.2 to 5.6 | 1440 |
+| the range's end, `FULL_U` | 30 units | its flippers are 640K's size (42.8, 42.8, 44.4, 46.0 for 42.8, 42.8, 49.6, 44.2); 24 and 26 gave 9 places with a medium for 10 | 30 |
+| F's stroke, `STROKE_N0`, `STROKE_NF` | 24, 14: 0.17 s to 0.10 s | 13.4 | 28, 9: 0.20 s to 0.064 s |
+| G's stroke | 28, 20, as the others | the long one, to try against F | 28, 20 |
+
+The cap line is not copied from 640K: it is the table's own shipped throw. So under any prototype **a held press throws what
+today's throws from every place**, and the rule adds only what a shorter press takes away. The owner's 0.16 or 0.13 here would
+make held shots from the inner 12 units up to a quarter weaker than the game's; the slider is there to try it.
+
+### 13.2 ESCAPEMENT's own rule, and its own parts
+
+**The cap is taken at the key, before the flipper has moved** (`esim.py` `key_cap`, rule `CAP_KEY`), for a loose ball in the
+flipper's band and box. Where `ffsim` takes it (the first touch, after the stroke's first step) that step, at full rate
+here, had struck the ball whole: from 16 units every press threw 2.7 a step (`feel2/curve-esc-F-1.out`). A stroke that
+begins with the ball away is the whole one for as long as it lasts.
+
+| | can the rule be met there | what it does (`feel2/own.out`) |
+|---|---|---|
+| the top flipper, the claw | yes: a ball lies on either | as on the pair. A ball in the air at the key (the box's throw, a ball off a rail) has the whole stroke under F and G. `CAP_FL` (a knob: all four / all but the claw / the two at the foot) leaves them as shipped |
+| time turned back | no | the model does not run steps backwards: the ball is carried back along kept places, nothing touches it, no cap is taken, the flippers' state is not kept. As time goes on a stroke under way is whole |
+| the freeze | no | the flippers go on moving, as they do today; a capped stroke goes to its top at its own rate. The throw is not given to a stopped ball (its speed took one value while the table stood). A stroke begun while it stands is whole when it goes on |
+| the shaft | no | a flipper key winds it and raises its flippers: whole strokes (the caps seen: none and `VMAX`). The pull is the hold's length already |
+| the rail's levers | no | under a riding ball the keys throw the points and raise the flippers: whole strokes |
+
+### 13.3 Its tables, beside 640K's at the owner's figure
+
+| | places with a medium | steps, pocket to 12 units, where the hold chose the height | dead cells by time | the pass, a person's taps, of 192 |
+|---|---|---|---|---|
+| ESCAPEMENT as shipped | 0 of 23 | 4 of 100 | 1 of 20 | 8, 0 |
+| C | 1 | 17 | 1 | 22, 12 |
+| D | 9 | 53 | 1 | 42, 24 |
+| **F** | **16** | 46 | **0** | **36, 17** |
+| G | 15 | 62 | 0 | 40, 23 |
+| 640K F, G (0.16) | 18, 18 of 24 | 50, 56 | 0, 0 | 31, 32; 32, 41 |
+| Event Horizon F, G | 8, 8 of 12 | | 0, 0 of 10 | 46, 45; 42, 35 |
+
+**The pass a person's tap can make** (left to right, right to left; good cells of 48, 14 ms each): F at 79 ms 14, 8 (windows
+of 200 and 110 ms), at 100 ms 10, 4; shipped at 79 ms 2, 0. The right-to-left pass is half the other on every variant.
+
+**By place, [F]** (speed leaving, taps 65 / 80 / 100 / 120 / 150 ms / held; `feel2/frac-esc.out`): left, a quarter out 3.4 /
+3.7 / 4.1 / 4.7 / 4.9; half way 3.7 / 4.1 / 5.4; three quarters 5.2, one. Top, a quarter out 2.8 / 3.0 / 3.3 / 3.8 / 4.4;
+half way 3.6 / 4.0 / 5.3. Claw 3.2 / 3.4 / 3.8 / 4.3 / 4.6; 3.7 / 4.1 / 5.4. A falling ball (within 6 units at the key), left:
+10 along 1.5 / 1.5 / 3.9 / 4.5 / 4.7; 21 along 2.4 / 2.4 / 4.8 / 5.3.
+
+**By time, [F]** (a press so long after a cradled flipper is let go; held | tapped 80 ms; `feel2/time-esc.out`). The flipper
+takes 0.22 s to come down and the ball is at the tip in 0.7 s:
+
+| | 100 ms | 200 | 300 | 400 | 500 | 700 |
+|---|---|---|---|---|---|---|
+| left, shipped | 1.0 | 1.7 | 2.7 | 4.2 | 5.3 | 5.6 |
+| left, F | 0.3 (carried back up) \| 1.8 | 1.9 \| 1.3 | 2.7 \| 1.9 | 4.2 \| 3.0 | 5.3 \| 3.9 | 5.6 \| 5.6 |
+| top, F | 0.7 \| 0.7 | 2.0 \| 0.6 | 3.0 \| 2.0 | 4.6 \| 3.3 | 5.3 \| 4.0 | 5.5 \| 5.5 |
+| claw, F | 0.7 \| 0.7 | 1.9 \| 0.5 | 3.0 \| 2.1 | 4.7 \| 3.5 | 5.3 \| 4.1 | 5.9 \| 5.9 |
+
+### 13.4 What it costs here, and why F's stroke is its own
+
+On 640K and Event Horizon the prototypes made the stroke near the base QUICKER than the game's (0.20 s for 0.29 and 0.48).
+Here every prototype makes it SLOWER (0.17 s for 0.064), and the table's shots were made with the quick one. A held strike
+from the inner half leaves later and further out (16 units: 24 degrees for 15; 24 units: 36 for 20). `echecks.py aim` (% of
+flips over the whole of a ball's roll down a flipper, at three speeds) and the fumbling player (mean seconds a ball, missing
+10% and 25%):
+
+| the stroke at the rest, at 30 units | places with a medium, of 23 | the pass | left: the ramp | right: a lever | claw: the clock | a ball, s |
+|---|---|---|---|---|---|---|
+| as shipped: 0.064 s | 0 | 8, 0 | 15 | 13 | 14 | 228, 99 |
+| 0.14, 0.10 | 13 | 24, 17 | 13 | 16 | 3 | 157, 63 |
+| **0.17, 0.10 (F)** | 16 | 36, 17 | 10 | 15 | 0 | 155, 60 |
+| 0.20, 0.086 | 17 | 35, 18 | 8 | 12 | 0 | 163, 60 |
+| 0.20, 0.064 (the other tables' F) | 10 | | 9 | 15 | 0 | |
+| 0.20, 0.14 (G) | 15 | 40, 23 | 7 | 8 | 0 | 139, 56 |
+| C, D (for comparison) | 1, 9 | 22, 12; 42, 24 | 11, 6 | 14, 16 | 7, 0 | 174, 81; 128, 54 |
+
+- **The stroke's end is 0.10 s, not 0.064**: its ball slides out along a flipper faster (`FRIC_N` 1 for 2) and with the
+  whole 64 ms stroke at the range's end a ball half way out was off the tip before any tap could end it (two speeds: 10 places
+  with a medium). 0.10 s gives three speeds there.
+- **The base is 0.17 s**: the long stroke's mediums and pass, and a quarter of the ramp's loss back. It is a middle, by the
+  figures above; the owner's hand decides.
+- **The claw's shot at the clock** from a rolling ball (struck from below: one of three ways to the fifth job) is made in 14%
+  of flips as shipped and in none under F: it wants a ball leaving under 12 degrees out. "All but the claw" gives it back
+  (14). In whole games the clock is still struck, two thirds as often (0.4 a minute for 0.6): by balls in the air.
+- **The fumbling player** flips as the ball ARRIVES (within 6 units half the time: "on the flipper") and holds 171 ms. Under F
+  it keeps a ball 155 s for 228 and 60 for 99. All of that is the pair at the foot: the rule on the top flipper and the claw
+  alone, 201 and 89; on the pair alone, 160 and 63. With "near" at 2 units for 6 (long stroke): 218 and 66. A person is not
+  that player; on the other two tables the owner found the difficulty about right.
+
+### 13.5 The page (v6), and the owner's figures
+
+- **640K's F and G come with `CAP_K1` 41 (0.16)** and `CAP_K2` 174: what the page's slider put beside it when the owner
+  moved it (the cap's own end stays at 12.7 units). Event Horizon 34 (0.13). C and D are as they were. As shipped is as shipped.
+- **Tune says which table's figures it moves** ("Tune ESCAPEMENT's figures ... kept for ESCAPEMENT alone"). Under the knobs
+  **the three tables' figures stand side by side**, a row a knob in the knob's own words; a figure the owner has moved is
+  coloured, with what it came with. "Copy the three tables' settings" gives three lines; a line pasted back is taken for the
+  table it names, on or not. (`mkpage.py` `feeldef` puts every table's prototypes in the page for this.)
+- **ESCAPEMENT**: the bar, "Cradle a ball on" its left, right, top and claw flippers, the readout, the settings line. Two
+  knobs of its own: "The rule is on" (all four / all but the claw / the two at the foot), and the rule's taking has no "at
+  the touch". A new knob on every table's F and G: "...near it is within" (`NEAR`, 6 units as it was).
+- The readout says "NO CAP: this table's stroke has none as shipped", or that the rule is not on this flipper.
+
+Chromium (`web/feelcheck.js`: 640K's upper and left, Event Horizon's left, ESCAPEMENT's four; A to G and as shipped; 56
+runs): no error; the bar, every knob tried, Reset, Copy, paste; a flip on ESCAPEMENT gives a readout; As shipped is each
+table's constants. `feel2/flow.js`: the bar's own buttons on ESCAPEMENT, the four cradles, a line pasted for another table.
+`esim.js` against `esim.py` under A to G at 140, 120 and 100 steps a second, and with `CAP_FL`, `NEAR` and the stroke
+moved: every value and event; `ksim.js`, `ffsim.js` under D, F, G the same.
+
+### 13.6 Unsure, not done, and what landing would add
+
+- The stroke's 0.17 s (13.4's table); whether the rule belongs on the claw and the top flipper; the pair at the foot under a
+  player who flips as the ball arrives ("near" is a slider for it).
+- One weak cell: a ball FALLING on the top flipper three quarters out is thrown 3.0 a step for every press (shipped 4.7): it
+  bounces once on a slow stroke and is gone. G has the like on the pair (2.0).
+- F and G on ESCAPEMENT are in the models and the page only: no disk. Nothing was run in an emulator.
+- CGA and Hercules rates: the figures scale in the model (the traces at 120 and 100 match); no look was taken.
+- Landing on ESCAPEMENT adds to section 8: `key_cap` in its flippers' routine (the ball's place along the flipper at the key,
+  one product pair a stroke), `CAP0` not 0 in its `FFC_KONST` (its table file and its recorded shows move), and section 5 of
+  `esc/MODEL.md` measured again. `esc/MODEL.md` 9 has this section's substance in the tree.
+- **A stray directory `/now`** (three table files, 600KB) is mine: a variable was unset in one command, which also read the
+  lead's checkout (`git status` there clean, no file changed). The harness refused my removing it: the lead's to delete.
+
+Files: `feel2/feelopts-esc.out`, `taps-esc.out`, `frac-esc.out`, `time-esc.out`, `aim-final.out`, `play-final.out`,
+`cand-1.out`, `cand-2.out`, `curve-esc-*.out`, `own.out`, `feelcheck-v6.out`, `flow-v6.out`, and 640K's at 0.16:
+`feelopts-k640-eh.out`, `frac-k640-eh.out`, `time-k640-eh.out`. Page v6: index.html 81ef4861, 640k.js 3a639a51,
+event-horizon.js e20029ea, escapement.js 2f8bf267. Head: f08fe7066. `git status --short` clean. No push. No emulator of mine.

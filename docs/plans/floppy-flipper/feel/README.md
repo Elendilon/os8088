@@ -9,7 +9,7 @@ none, is open: `docs/plans/FLOPPY-FLIPPER-NEXT.md` section 7.
 |---|---|
 | `FEEL-REPORT.md` | the prototypes A to G, the figures from the models, what each loses, the readout, the lever's zero where a cradled ball rests, and what landing one would take (its section 8). Paths in it are the session's own and are gone |
 | `OTHER-GAMES.md` | what other pinball games do about a soft flip, read from their sources: a real machine's stroke and tap times, Space Cadet's lever, Visual Pinball's coil ramp and its scripts |
-| `feel-prototypes.patch` | the prototypes themselves: the models (`sim/ffsim.py`, `.js`, `k640/ksim.*`), the page's bench (`web/shell/feel.js`), the tables by place and by time (`sim/feelopts.py`, `feeltaps.py`), and the guest's arm of two of them (`ffphys.inc`, `ffeng.asm`, off unless built). `git diff b319155b1 fe14219dd` |
+| `feel-prototypes.patch` | the prototypes themselves: the models (`sim/ffsim.py`, `.js`, `k640/ksim.*`), the page's bench (`web/shell/feel.js`), the tables by place and by time (`sim/feelopts.py`, `feeltaps.py`), and the guest's arm of two of them (`ffphys.inc`, `ffeng.asm`, off unless built). `git diff b319155b1 f08fe7066` (page v6: ESCAPEMENT has the rules too) |
 
 The patch is against **b319155b1**, the commit the pass began from. It does not apply to the tree after the
 pass (the engine moved under it): check out b319155b1, apply it there, and carry what is wanted forward. The
@@ -35,3 +35,10 @@ rests were made to cure, and had not yet been played.
   one letter away from a singularity, difficulty still seems about right there)." So: [F], 640K 0.16
   (`CAP_K1` 41), Event Horizon 0.13 (`CAP_K1` 34); ESCAPEMENT, whose model has the rule off, is being given
   it on the page to be tuned.
+- **Page v6 (2026-12-27)**: ESCAPEMENT has the bar. Its first figures are the line its shipped stroke
+  already throws by the ball's place - 2.05 a step at the base (`CAP0` 525), 0.24 more a unit (`CAP_K1`
+  61) - so a held press throws what today's throws and the rule only takes away for a shorter one; [F]'s
+  stroke there is 0.17 s at the base to 0.10 s at 30 units. Its cap is taken at the key, before the
+  flipper moves. Unsure, and the owner's hand to decide: the 0.17 s; whether the rule belongs on the claw
+  and the top flipper; a scripted fumbling player loses the ball a third sooner under [F] on the pair at
+  the foot. Not yet played by the owner.
