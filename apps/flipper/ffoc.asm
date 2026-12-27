@@ -14,7 +14,7 @@ FFT_NTSZ    equ 0               ; (their faces are square to their lines: no nor
 %define FIN_PUTS ffo_puts      ; (where the ball was: ffoc.inc)
 %define FIN_AWAY 3              ; the pose of one that is not there: the plate
 FIN_POSES   equ 5
-FIN_OWN     equ 2               ; his own two
+%define FIN_OWN 2               ; his own two
 TURN_PL     equ FIN_AWAY
 %define FFT_Z0 ffo_z0
 %define FFT_Z1 ffo_z1

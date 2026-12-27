@@ -24,7 +24,7 @@
 ; THE TABLE HAS, before it includes this: FFT_NFL, 2 to 8, even; FFT_NFIB, the bands;
 ; in its FFO list FIN, FFT_NFL * FFIN_SIZE and FINB, FFT_NFIB * FFIB_SIZE (ffabi.inc); in its
 ; FFQ list STROKE, two words a flipper. And, to have fin_show, FIN_AWAY (a %define) and
-; FIN_POSES, FFJ_NPOSE's number; FIN_OWN, how many are always there. It may have FIN_PUTS (a %define), a proc called as the ball is about to be
+; FIN_POSES, FFJ_NPOSE's number; FIN_OWN (a %define), how many are always there. It may have FIN_PUTS (a %define), a proc called as the ball is about to be
 ; put off one, which keeps every register: a pinched ball goes back to where it was then.
 ; THE TABLE CALLS: fin_reset for a new game; fin_move in every step, before the ball is
 ; moved; fin_ball after it; fin_forget where the model forgets the sides; fin_show in every image.
@@ -807,6 +807,9 @@ fin_hit:
     ret
 
 %ifdef FIN_AWAY
+%ifndef FIN_OWN
+ %define FIN_OWN 0
+%endif
 ; -----------------------------------------------------------------------------
 ; fin_show - ONE THAT IS NOT THERE IS IN POSE FIN_AWAY, which the store has as the plate
 ; alone, and one that has come is in its place's: in every image, behind the engine's own
