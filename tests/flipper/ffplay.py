@@ -234,7 +234,7 @@ class Rig:
         self.at_flip.append(("steps", "H", 1))
         self.fmt = struct.Struct("<" + "".join("%d%s" % (k, t) if k > 1 else t for _, t, k in self.at_flip))
         self.marks = {g.at("..@ff_t_frame"): "frame"}
-        for k in ("keys", "step", "cam", "pose", "rows", "disp", "comp", "mid", "mrise", "dlate", "dlate1", "wait", "flip", "ballw", "end", "out", "phys0"):
+        for k in ("keys", "step", "cam", "pose", "rows", "disp", "comp", "mid", "mrise", "dlate", "dlate1", "wait", "flip", "ballw", "end", "out", "phys1"):
             self.marks[g.eat("..@ffe_t_" + k)] = k
         self.marks[g.eat("..@ffe_r_props")] = "r_props"
         self.hits, self.down, self.presses = [], set(), []
@@ -269,6 +269,8 @@ class Rig:
         for b in bps:
             if self.marks[b["addr"]] == "flip":
                 b["peek"] = self.peek
+            elif self.marks[b["addr"]] == "phys1":
+                b["peek"] = [[self.g.eat("ffs_keys"), 1]]
             elif self.marks[b["addr"]] == "out":
                 b["peek"] = [[self.g.eat("ffe_sfx"), 2], [self.g.eat("ffe_mus"), 2]]
         self.m.breakpoints(bps if on else [])
@@ -369,7 +371,7 @@ def named(rig):
         at = sorted((v, k) for k, v in t.items() if not k.startswith("..@") and k[:1].islower())
         spans.append((base, [v for v, _ in at], [who + k for _, k in at]))
     spans.sort()
-    out, cuts, n = [], [(h[1], SEG[rig.marks[h[0]]]) for h in rig.hits if rig.marks[h[0]] != "phys0"], 0
+    out, cuts, n = [], [(h[1], SEG[rig.marks[h[0]]]) for h in rig.hits if rig.marks[h[0]] != "phys1"], 0
     for c, a in rig.samples:
         while n + 1 < len(cuts) and cuts[n + 1][0] <= c:
             n += 1
@@ -423,12 +425,13 @@ def covered(rig):
 
 def images(rig):
     """The log cut at the presents: an image each, what it did and the clocks of its parts."""
-    out, parts, last, steps, sfx, prev = [], {}, None, 0, [], None
+    out, parts, last, steps, sfx, prev, heard = [], {}, None, 0, [], None, ""
     under = covered(rig) if rig.table == "eh" else (lambda s: None)
     for h in rig.hits:
         k, c = rig.marks[h[0]], h[1]
-        if k == "phys0":                          # (inside `step`: counted, and no cut)
+        if k == "phys1":                          # (inside `step`: counted, with its Shifts, and no cut)
             steps += 1
+            heard += str(int(h[2], 16) & 3)
             continue
         if last:
             n = SEG[last[0]]
@@ -451,11 +454,11 @@ def images(rig):
         s["lamps"] = 0 if prev is None else sum(a != b for a, b in zip(lit, prev[1]))
         s["under"] = under(s)
         prev = (pose[rig.flips_n:], lit)
-        s.update(c=c, parts=parts, did=steps, sfx=sfx)
+        s.update(c=c, parts=parts, did=steps, sfx=sfx, heard=heard)
         if len(out) > 1:                          # (the parts are the whole of the time between two presents, or the cut is wrong)
             assert sum(parts.values()) == c - out[-1]["c"], (parts, c - out[-1]["c"])
         out.append(s)
-        parts, steps, sfx = {}, 0, []
+        parts, steps, sfx, heard = {}, 0, [], ""
     return out
 
 
@@ -551,6 +554,9 @@ def analyse(r):
                 break
         else:
             dead += 1
+    # THE SHIFTS THE MODEL HEARD GO DOWN, against those that did
+    said = "".join(i.get("heard", "") for i in im)
+    out["heard"] = sum(int(b) & bit and not int(a_) & bit for bit in (1, 2) for a_, b in zip(said, said[1:])) if said else None
     ans.sort()
     out["lame"] = len(lame), max(lame or [0])
     out["keys"], out["key50"], out["key"], out["dead"] = len(ans), ans[len(ans) // 2] if ans else 0, ans[-1] if ans else 0, dead
@@ -667,8 +673,9 @@ def more(r, a):
     print("\n  %s on %s, seed %d, %s refresh: %s after %.0f s, %d points; %d frames, %d late (the engine's own count: %d)%s; the bot: %s" % (
         TABLES[r["table"]][3], r["machine"], r["seed"], "every" if r["every"] else "half", r["end"], a["secs"], r["score"], a["frames"], a["same"][0], a["same"][1],
         "; %d frames of one image" % a["one"] if r["every"] else "", " ".join("%s %d" % q for q in r["bot"].items() if q[1])))
-    print("  %d keys timed; %d more were the model's own slow stroke with the ball by the pivot, %.0f ms at most; the music is the %s's; the model's clock over the game %.3f" % (
-        a["keys"], a["lame"][0], a["lame"][1], {1: "speaker", 2: "AdLib"}.get(r["arm"], "nobody"), a["speed"]))
+    print("  %d keys timed; %d more were the model's own slow stroke with the ball by the pivot, %.0f ms at most; the music is the %s's; the model's clock over the game %.3f; %d Shifts went down, the model heard %s" % (
+        a["keys"], a["lame"][0], a["lame"][1], {1: "speaker", 2: "AdLib"}.get(r["arm"], "nobody"), a["speed"],
+        sum(k.startswith("Shift") for _, k in r["presses"]), a["heard"]))
     print("  THE WORST MOMENTS (refreshes of each late frame; the time over a usual frame's, thousand clocks)")
     for w in a["worst"]:
         print("  %6.1f s  %-12s %s %-62s %s" % (w["at"], "+".join(map(str, w["pers"][:5])) + (".." if len(w["pers"]) > 5 else ""), "FLIP" if w["flip"] else "    ", ", ".join(w["on"])[:62],
