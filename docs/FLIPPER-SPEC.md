@@ -10603,12 +10603,13 @@ second image; and the walk behind the colours is 12k to 20k every second image. 
 
 ### 123.6 A flip's images, mended (`ffeng.asm`, `fffin.inc`, `ffdisp.inc`, `ffturn.inc`, `ffocs.inc`)
 
-**The turns, the image's kind, the dear step that waits and the walk's six images are the VGA's alone** (`FFK_KIND`). On a CGA and a Hercules turns took nothing off a flip's images, and finding out an image's kind cost 3k clocks of each and put off steps that would have been in time: ESCAPEMENT on a CGA
-went from 1.9 to 5.9 of 100 seconds under 0.95. There every flipper is told in its image, only a strike puts a step off, and a step that is taken whatever the clock says asks no clock (700 clocks).
+**On a CGA and a Hercules a table with four flippers or fewer keeps the plain rule** (`[ffe_plain]`): every flipper is told in its image, only a strike puts a step off, a step that is taken whatever the clock says asks no clock (700 clocks), and
+the walk waits three images. The turns took nothing off ESCAPEMENT's flips there, finding out an image's kind cost 3k clocks of each, and it had 5.9 of 100 seconds under 0.95 for 1.9. EIGHT WAYS' eight are the other way: 50% of flips late on a CGA
+by the plain rule, about 30% by the mends.
 
 - **Of the flippers in the view, those the ball is not at take turns** (`ffe_poses`). The ball's own are drawn in their image, and to the end of a stroke with one image between at the most; of the others one an image, none in an image with a
   nearer one if there is time; and whatever the time, none waits more than two images behind the first. It goes straight to where it is by then, and one that rose and came back before its turn is shown raised once all the same (`[ffe_pk]`): a flipper
-  that stands through a tap reads as a key that was lost. Out of the view all are told at once.
+  that stands through a tap reads as a key that was lost. With none at the ball in the stroke the first of them is told at once: it is all there is of the key's answer. Out of the view none is asked for its picture (500 clocks a flipper) until it comes in.
 - **One let go is shown at home at once** (a table with eight): no ball is on a flipper that falls away from it, and each picture between was drawn again with the ball over it.
 - **Eight flippers' picture is the nearest to a quarter of one further on the way** (the VGA's: a ring card's image has its steps). Two steps then show any of them moved, and the key's image need not have three.
 - **What an image needs behind its steps** (`[ffe_need]`) is kept by what is redrawn in it, `[ffe_nc]`: nothing, a far flipper, the ball's own. It was kept by whether a flipper struck, so that a ball struck on a flipper that stands was held for a
@@ -10633,25 +10634,35 @@ we can use the extra ram for that purpose - if it is there to use." `ff_ballmore
 
 ### 123.8 The tables with those mends (2026-12-27)
 
-The VGA, a Sound Blaster, half refresh; 301341e0 / with the mends. EIGHT WAYS' before is 3 games at 6 clocks a byte and 2 at 2, with them it is 4 a card; its colours' walk waits while steps are owed in the second, a trial of the bench's: the cast's
-branch has the rule that ships. The other three are 3 games a side at 6 clocks; at 2 they were not taken before, and are 2 games.
+The VGA, a Sound Blaster, half refresh: 301341e0 / with the mends. EIGHT WAYS' before is 3 games at 6 clocks a byte and 2 at 2, with them 4 a line; its colours' walk waits while steps are owed in the second, a trial of the bench's: the cast's branch has
+the rule that ships. The other three are 3 games a side at 6 clocks; at 2 they were not taken before, and are 2 games.
 
-| | flips with a late frame | late of 100 in a flip | late a minute | worst second | seconds under 0.95 | running | longest, ms | bars missed |
-|---|---|---|---|---|---|---|---|---|
-| EIGHT WAYS, 6 clocks a byte | 98 / 66% | 26.0 / 11.9 | 82 / 40 | 0.77 / 0.83 | 4.3 / 2.8% | 11 / 6 | 57 / 86 | flips, running, longest, worst second |
-| EIGHT WAYS, 2 | 97 / 48% | 22.3 / 6.5 | 72 / 23 | 0.85 / 0.88 | 3.1 / 1.3% | 5 / 4 | 57 / 57 | flips, running, worst second, a key at 100 ms |
-| 640K, 6 | 34 / 30% | 5.3 / 4.3 | 22 / 15 | 0.87 / 0.85 | 1.4 / 1.9% | 5 / 4 | 43 / 43 | flips, running, worst second |
-| ESCAPEMENT, 6 | 32 / 24% | 4.5 / 3.3 | 18 / 13 | 0.92 / 0.90 | 0.3 / 0.1% | 4 / 5 | 43 / 43 | flips, running |
-| Event Horizon, 6 | 9 / 9% | 0.9 / 1.0 | 6 / 4 | 0.92 / 0.92 | 0 / 0 | 2 / 3 | 43 / 43 | running |
-| 640K, 2 | 27% | 3.4 | 14 | 0.90 | 0.6% | 4 | 43 | flips, running, worst second |
-| ESCAPEMENT, 2 | 17% | 1.6 | 6 | 0.94 | 0 | 2 | 44 | none |
-| Event Horizon, 2 | 6% | 0.6 | 3 | 0.91 | 0 | 4 | 44 | running |
+| | flips with a late frame | late of 100 in a flip | late a minute | worst second | seconds under 0.95 | running | longest, ms | key at worst, ms | bars missed |
+|---|---|---|---|---|---|---|---|---|---|
+| EIGHT WAYS, 6 clocks a byte | 98 / 70% | 26.0 / 12.0 | 82 / 44 | 0.77 / 0.73 | 4.3 / 3.3% | 11 / 9 | 57 / 86 | 67 / 79 | all but the key's |
+| EIGHT WAYS, 2 | 97 / 41% | 22.3 / 5.9 | 72 / 19 | 0.85 / 0.88 | 3.1 / 1.2% | 5 / 4 | 57 / 58 | 75 / 100 | flips, running, worst second, key |
+| 640K, 6 | 34 / 32% | 5.3 / 3.6 | 22 / 14 | 0.87 / 0.90 | 1.4 / 0.4% | 5 / 4 | 43 / 43 | 69 / 81 | flips, running |
+| ESCAPEMENT, 6 | 32 / 25% | 4.5 / 2.7 | 18 / 11 | 0.92 / 0.91 | 0.3 / 0.3% | 4 / 3 | 43 / 43 | 63 / 99 | flips, running, key |
+| Event Horizon, 6 | 9 / 6% | 0.9 / 0.4 | 6 / 2 | 0.92 / 0.92 | 0 / 0 | 3 / 3 | 43 / 43 | 54 / 74 | running |
+| 640K, 2 | 13% | 1.4 | 4 | 0.94 | 0 | 3 | 43 | 68 | running |
+| ESCAPEMENT, 2 | 16% | 1.9 | 7 | 0.93 | 0 | 3 | 43 | 96 | running, key |
+| Event Horizon, 2 | 10% | 0.7 | 3 | 0.93 | 0 | 1 | 43 | 93 | key |
 
-A game moves a line by 5 to 10 points: 640K's and Event Horizon's flips are as they were, their late frames a minute fewer.
+**Four games do not settle EIGHT WAYS' line.** Builds that differ by a few hundred clocks an image had 53 to 70% at 6 clocks and 41 to 53% at 2 over the same seeds: 64% of 629 flips and 49% of 622 in all. Its worst second is one second of a game.
 
-**What the raised picture costs** (every flipper in the view, for every press, two images behind the first at the most): without it EIGHT WAYS had 56% and 27 a minute at 6 clocks, 45% and 18 at 2, and flippers that stood through a tap.
+The small cards, before / with (EIGHT WAYS 3 games a card and 4; the rest 2 to 4):
 
-**The 86 ms** is `ffturn.inc`: a pair of fins that comes into the view in another pose than it went has the rest of its store written in that image, 100k to 200k clocks, once or twice a game. It was so before
-as well: which games meet it is chance.
+| | flips with a late frame | late a minute | worst second | seconds under 0.95 |
+|---|---|---|---|---|
+| EIGHT WAYS, CGA | 33 / 30% | 18 / 17 | 0.87 / 0.82 | 0.9 / 0.8% |
+| EIGHT WAYS, Hercules | 40 / 22% | 19 / 10 | 0.85 / 0.88 | 0.5 / 0.5% |
+| ESCAPEMENT, CGA | 41 / 47% | 36 / 38 | 0.85 / 0.81 | 1.6 / 1.9% |
+| 640K, CGA | 47 / 45% | 29 / 29 | 0.83 / 0.87 | 3.2 / 2.4% |
+| 640K, Hercules | 32 / 34% | 23 / 17 | 0.86 / 0.87 | 1.6 / 1.4% |
 
-**On a CGA and a Hercules** the mends of the VGA's are off (123.6). ESCAPEMENT, CGA, four games a side: 41% of flips and 36 a minute before, 47% and 38 with what is left of them: no better, and within what a game moves it.
+ESCAPEMENT and 640K are as they were there, within what a game moves them; 123.4's one game a line had flattered 640K's two.
+
+**Every flipper in the view is seen raised for every press**, two images behind the first at the most, on the three cards: `ffplay.py --raised`, and its row `flipper-ways-raised-vga`. Red on the engine before it: 2 of 30 stood, one was six images behind.
+The price on the VGA, EIGHT WAYS without the rule: 56% and 27 a minute at 6 clocks, 45% and 18 at 2. It also makes the worst keys: with both Shifts down at once the third flipper of the view is the second key's answer.
+
+**The 86 ms** is `ffturn.inc`: a pair of fins that comes into the view in another pose than it went has the rest of its store written in that image, 100k to 200k clocks, once or twice a game. It was so before as well: which games meet it is chance.
