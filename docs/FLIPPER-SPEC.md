@@ -10567,3 +10567,53 @@ hold, which the ready shifts then take. With 380KB free the window says "needs 4
 - `flipper-ball-cga`, `-herc`: what each module makes of the ball, byte for byte against the host: a CGA's four shifts; a Hercules's strips, its ready shifts, and all 152 frames at each shift by the module's own routine,
   the roll frames both ways. Red with `--break shift`.
 - `flipper-mem-vga`, `-cga`, `-herc`: the launches above, each with what it took at its most against `FFT_NEED`; `flipper-mem-refuse-herc`: the refusal.
+
+## 123. As it is played (2026-12-27)
+
+The owner: "Performance is a big concern, and our tests seem to often miss or downplay the effect it has in real gameplay." They did.
+
+### 123.1 What the figures were short by
+
+- **A replay is a ball in flight.** "Late frames of 1,536" is a mean over a game that is mostly that. EIGHT WAYS' 8, 2 and 9 (120.10) were 0.5, 0.1 and 0.6 of a hundred;
+  as played it had 4.5, 1.0 and 1.6 of a hundred, and in the third of a second from a flip 24, 5 and 8. Every one of its 58 flips on the VGA had a late frame.
+- **A replay's images have the steps they had** (`[ffe_tgo]` 3): nothing is put off and nothing made up for, which is most of what a flip does.
+- **The machine had no sound card.** A Sound Blaster's AdLib is 5k to 10k clocks a frame, and 15k to 17k in a flip's.
+- **MartyPC's VGA held the bus for nothing.** 118.1 has the cards. A PVGA1A on a real 5150 holds a byte 2 clocks; 86Box's figure for the OTI-037C, which is the card of the owner's own 86Box
+  machine, is 6. MartyPC has both (`_pvga1a`, `_oti037c`). At 6 the wheel's calibration is 5,232 clocks where 86Box's OTI has 5,286 (118.1), and 3,776 with none.
+- **`fffeel.py`** puts the ball on a flipper of three tables. Its flips run one course each from a quiet table: no debt from the flip before, no clip, no song's row with it. EIGHT WAYS is not in it.
+
+### 123.2 `tests/flipper/ffplay.py`
+
+The engine that ships, launched from its window, a game from the first ball to the last. The keys go through the keyboard from a bot that reads the ball's place sixty times a second: taps, holds, a flipper raised early and
+the ball cradled, let down and flipped again, both sides, nudges, misses, and the table's own key. Every image is recorded as it is presented: when, the parts of its time, and what was going on.
+
+**It costs the guest nothing, held to the bit.** The breakpoints are the emulator's own, resumed inside it with no stop the guest or the host's clock could see; `peek` keeps bytes of memory at one, and `advance` ends where it
+is asked to (`exact`). `--proof` plays one game twice from one frozen machine, logged and not: the same clock, the same 640KB of memory, 20,752 stops against none.
+
+**It says what is broken.** `--break N` puts a delay into the images a flipper strikes in.
+
+| option | |
+|---|---|
+| `--card`, `--waits pvga1a`, `--no-waits`, `--machine`, `--speaker`, `--every` | the machine and the ball's rate |
+| `--seeds 1,2,3`, `--secs`, `--jobs`, `--read` | games a line; the last run's records again |
+| `--more` | the ten worst moments, where a late frame's time went, late by what was on |
+| `--where`, `--local` | where the CPU was, routine by routine: a usual frame beside one that is late in a flip |
+| `--bars` | exit 1 when a table is under a bar |
+
+One game moves a line's flips by 5 to 10 points. Two or three games a side for a better or a worse, the same seeds.
+
+### 123.3 The bars
+
+| | at most | why |
+|---|---|---|
+| flips and strikes with a late frame in the third of a second behind them | 20 of 100 | more than one in five, and a player calls the flippers sticky |
+| the longest one picture stands | 60 ms | longer is seen as a stop |
+| late frames running | 2 | three are a tenth of a second of slow motion |
+| the worst second, the model's clock over the real | 0.90 at the least | a tenth slow is seen by whoever knows the game |
+| seconds under 0.95 | 3 of 100 | a lurch a half minute |
+| the key to the present that shows its flipper moved, worst | 90 ms | a touch and its answer are one thing up to about there |
+
+### 123.4 Memory for speed
+
+The owner: 454KB free before the game is what every table must run in. "If there is more available, and there is a benefit to using it ..., and the code to do the shifting itself is small and the choosing the method is cheap in runtime, then
+we can use the extra ram for that purpose - if it is there to use." `ff_ballmore` (122.3) is the model of it: claimed last, chosen at the launch, no launch refused for it, not in `NEEDKB`.

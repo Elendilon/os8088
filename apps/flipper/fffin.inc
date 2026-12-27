@@ -89,29 +89,32 @@ fin_move:
     jne .move
     ret
 .move:
-    xor bx, bx                  ; BX = 2 i
-.f:
-    mov ax, [fin_go + bx]
+%assign fin_n_ 0
+%rep FFT_NFL                    ; (each by itself: 40 clocks one that stands, 120 one that moves)
+.fl%[fin_n_]:
+    mov ax, [fin_go + 2 * fin_n_]
     or ax, ax
-    jz .n
+    jz .fn%[fin_n_]
     dec ah
-    js .slow
-    mov [fin_go + bx], ax
-    mov ax, [fin_st + bx]
-    mov [fin_fd + bx], ax
-    add [ffs_fp + bx], ax
-.n:
-    inc bx
-    inc bx
-    cmp bl, 2 * FFT_NFL
-    jb .f
+    jns .fm%[fin_n_]
+    mov bx, 2 * fin_n_
+    call .slow
+    jmp short .fn%[fin_n_]
+.fm%[fin_n_]:
+    mov [fin_go + 2 * fin_n_ + 1], ah
+    mov ax, [fin_st + 2 * fin_n_]
+    mov [fin_fd + 2 * fin_n_], ax
+    add [ffs_fp + 2 * fin_n_], ax
+.fn%[fin_n_]:
+ %assign fin_n_ fin_n_ + 1
+%endrep
     ret
 .there:
     xor ax, ax                  ; (it does not move in this step, nor till its key does)
     mov [fin_fd + bx], ax
     mov [fin_go + bx], ax
     dec byte [fin_n]
-    jmp short .n
+    ret
 .slow:                          ; THE RULE: SI = its record, DI = where it is, DX = where
     mov si, [fin_rec + bx]      ; it is going
     mov di, [ffs_fp + bx]
@@ -137,9 +140,7 @@ fin_move:
     mov [fin_fd + bx], cx
     mov di, ax
     cmp di, dx
-    je .n                       ; (there: the next step says so)
-    call .count
-    jmp .n
+    je .cr                      ; (there: the next step says so)
 .count:                         ; HOW MANY SUCH STEPS from DI on, where it is, to DX, where it goes and
     call .rate                  ; is not: [fin_st], [fin_go]'s high byte. Clobbers all but BX, SI, DS
     mov [fin_st + bx], ax

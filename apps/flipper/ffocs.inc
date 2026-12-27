@@ -53,6 +53,10 @@ ffos_sound:
     mov byte [ffe_fit], 1       ; (attract: the table's own, as it is heard from below)
     jmp ffoq_image
 .game:
+    cmp byte [ffe_long], 0      ; (a long image: the next one's. All of it goes by the model's clock)
+    je .tell
+    ret
+.tell:
     call ffow_tell              ; (the displays' part had no time for its look)
     xor cx, cx                  ; THE PELICAN: 1 to 6, 0 none
     cmp byte [ffs_state], FFST_WAIT

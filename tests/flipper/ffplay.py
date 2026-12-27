@@ -245,23 +245,18 @@ class Rig:
         g, m = self.g, self.m
         a = g.eat("..@ffe_t_pose")
         assert m.read(a, 1) == b"\xe8", "the poses' call is not where it was"
-        seg = m.read(g.ebase + g.e["ffe_tab"], 35328)
-        best, at, i = 0, 0, 0
-        while i < len(seg):
-            j = i
-            while j < len(seg) and seg[j] == 0:
-                j += 1
-            if j - i > best:
-                best, at = j - i, i
-            i = j + 1
-        assert best > 600, "no room for the delay"
-        off = g.e["ffe_tab"] + at + best // 2
+        import ffe1
+        used = max(ffe1.syms(ffe1.Game.TABLE).values()) + 512      # (the table's code and zeros end by there; its head is at the far end: the link block's
+        ends = struct.unpack("<%dH" % (self.A["FFL_SIZE"] // 2), m.read(g.eat("ffe_l"), self.A["FFL_SIZE"]))      # words say where)
+        head = min(v for v in ends if used < v < g.e["ffe_end"])
+        assert head - used > 64, "no room for the delay"
+        off = head - 48
         loop = max(1, clocks // 17)
         code = b"" if always else b"\x83\x3e" + struct.pack("<H", g.e["ffe_nk"]) + b"\x02\x75\x05"      # cmp word [ffe_nk],2 / jne past the loop
         code += b"\xb9" + struct.pack("<H", loop) + b"\xe2\xfe"                                          # mov cx,n / loop $
-        code += b"\xe9" + struct.pack("<h", g.e["ffe_poses"] - (off + len(code) + 3))
+        code += b"\xe9" + struct.pack("<H", g.e["ffe_poses"] - (off + len(code) + 3) & 0xFFFF)
         m.write(g.ebase + off, code)
-        m.write(a, b"\xe8" + struct.pack("<h", off - (g.e["..@ffe_t_pose"] + 3)))
+        m.write(a, b"\xe8" + struct.pack("<H", off - (g.e["..@ffe_t_pose"] + 3) & 0xFFFF))
 
     def arm(self, on=True):
         self.logging = on
