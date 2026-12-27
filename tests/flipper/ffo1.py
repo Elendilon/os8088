@@ -6,6 +6,7 @@ table has there, each run whole in the picture the state says, or - what the mod
     python3 tests/flipper/ffo1.py [vga|cga|herc ...] [--images N]
     python3 tests/flipper/ffo1.py vga --look          # pictures of a game as it is played, and no judging
     python3 tests/flipper/ffo1.py vga --story [FROM] [--images N]        # the cast and the loose things, over ffo3.py's staged game (FLIPPER-SPEC 120.19)
+    python3 tests/flipper/ffo1.py --race              # the view leaves an end as the blank begins (120.20); --break race
     ... --break shape | wave | turn | piece | fins | owes    # one thing wrong on purpose, to see it fail: a band of the clean copies moved; a
                                                       # wave taken to be 1.2 s on; the coming pair's runs not written; with
                                                       # --story: a piece of the cast said to be written and not; a bird left where a fin moves
@@ -535,17 +536,62 @@ def look(card):
     return True
 
 
+def race(broken=None):
+    """THE BLANK BEGINS WHILE A BANK IS PUT TOGETHER (FLIPPER-SPEC 120.20): the view sent out of the top end again and again, the engine held a little longer each time between its look at the
+    blank and the flip, and the first frames behind each judged. The sixteen lines of the sky with the low end's colours in them are what is looked for."""
+    with ffo2.boot("vga") as ui:
+        g = Game(ui, "vga")
+        g.start()
+        m, pic = g.m, Picture("vga")
+        m.pause()
+        if broken == "race":                       # (the flip goes out whether or not the blank has begun)
+            m.write(g.vat("ffv_sflip.out"), b"\xC3")
+        # `call ffe_vout`, the first behind ffe_ahead, goes by a loop in the test's own inputs, which no replay uses here
+        b, at, vout, stub = m.read(g.ebase, 0x8000), g.e["..@ffe_r_ahead1"], g.e["ffe_vout"], g.e["ffe_tin"] + 128
+        while b[at] != 0xE8 or (at + 3 + struct.unpack_from("<h", b, at + 1)[0]) & 0xFFFF != vout:
+            at += 1
+        m.write(g.ebase + stub, b"\xE8" + struct.pack("<H", vout - stub - 3 & 0xFFFF) + b"\xB9\1\0\xE2\xFE\xC3")
+        m.write(g.ebase + at, b"\xE8" + struct.pack("<H", stub - at - 3 & 0xFFFF))
+        pose, end, st, tot, bad, late, i = g.eat("..@ffe_t_pose"), g.eat("..@ffe_t_end"), None, 0, [], 0, 0
+        was = 0
+        m.bp_exec(pose, end)
+        while tot < 100:
+            m.run()
+            assert m.wait_stop(60) == "breakpoint"
+            s, low = m.status(), i // 6 & 1
+            if m.lin(s["cs"], s["ip"]) == pose:
+                m.write(g.eat("ffe_cam"), struct.pack("<H", 207 if low else 6))
+                m.write(g.ebase + stub + 4, struct.pack("<H", 1900 + 12 * tot if low and i % 6 == 0 else 1))
+                continue
+            st, older = g.state(), st
+            pic.note(st)
+            if i % 6 == 0 and low:
+                tot, late = tot + 1, late + (s["cycles"] - was > 10 * g.word(g.eat("ffe_k") + A["FFK_REFP"]))
+                m.bp_exec()
+                for _ in range(2):
+                    m.advance(frames=1)
+                    obs, pic.slow = pic.observed(m), LATEST
+                    if ffs1.Picture.either(pic, obs, st, older)[1] > 1500:
+                        bad.append(1900 + 12 * (tot - 1))
+                m.bp_exec(pose, end)
+            i, was = i + 1, m.status()["cycles"]
+        print("  the view out of the top end %d times, %d of them late: %d with the low end's colours in the old view%s" % (tot, late, len(bad), ", held %s x 17 clocks" % bad[:12] if bad else ""))
+        assert 10 < late < 95, "it was not met on both sides of the blank"
+    return not bad
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("cards", nargs="*", default=["vga"])
     ap.add_argument("--images", type=int, default=0)
     ap.add_argument("--story", type=int, nargs="?", const=0, help="ffo3.py's staged game from this image on, for the cast and the loose things")
     ap.add_argument("--look", action="store_true")
-    ap.add_argument("--break", dest="broken", choices=("shape", "wave", "turn", "piece", "fins", "owes"))
+    ap.add_argument("--break", dest="broken", choices=("shape", "wave", "turn", "piece", "fins", "owes", "race"))
+    ap.add_argument("--race", action="store_true", help="the blank begins while a bank is put together")
     a = ap.parse_args()
     ffo2.build()
-    ok = True
-    for c in a.cards:
+    ok = not a.race or race(a.broken)
+    for c in () if a.race else a.cards:
         t = None if a.story is None else Story(c, a.story)
         ok &= look(c) if a.look else run(c, a.images or (len(t.script) if t else FULL), a.broken, t)
     print("ok" if ok else "FAILED")
