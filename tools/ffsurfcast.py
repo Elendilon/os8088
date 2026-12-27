@@ -73,6 +73,9 @@ def boxes(plate, bare, sprites, pal, others):
             a = bare.copy()
             for s in q:
                 lay(a, s)
+            mid = a[200:424]                                    # (between the ends no colour is an end's: a view of the other end has it another. Five pixels of what a gull lets go)
+            for e in [e for e in np.unique(mid) if 48 <= e < 64 or e >= 192]:
+                mid[mid == e] = near(pal, *(int(v) for v in pal[e]))
             pics.append(a)
         u = (np.stack(pics) != bare).any(0) | (plate != bare) & (pics[0] != bare)
         first = pics[0]
