@@ -214,12 +214,16 @@ ffv_v_init:
     cmp byte [es:FFB_BH], FV_BH
     jne .bad
 %if FV_KIND = FFK_CGA
-    mov dx, 3D8h                ; mode 5's bit: cyan, red and white
-    mov al, 2Eh                 ; (Bonanza's bz_cmode with bit 2)
-    out dx, al
-    inc dx
-    mov al, 30h                 ; ...bright
-    out dx, al
+    mov ax, 302Eh               ; mode 5's bit: cyan, red and white (Bonanza's bz_cmode
+    mov bx, [ffv_fj + FFJ_FLS]  ; with bit 2), bright, on black - or the first of the
+    or bx, bx                   ; table's own pairs, from the first image on
+    jz .pair
+    mov bx, [ffv_fj + bx + FFBK_PAL]
+    or bx, bx
+    jz .pair
+    mov ax, [ffv_fj + bx]
+.pair:
+    call ffv_cregs
 %endif
     mov byte [ffv_r5now], 0FFh
 %if FV_KIND = FFK_CGA
@@ -237,8 +241,6 @@ ffv_v_init:
     out dx, ax
     mov ax, 2F11h
     out dx, ax
-    mov ah, 10h
-    call ffv_epal
     jmp short .crt
 .m6845:
 %endif
@@ -910,26 +912,19 @@ ffv_v_flip:
 %if FV_KIND = FFK_CGA
     cmp byte [ffv_moodq], 0     ; (the mood, owed: one write, in the sync)
     je .nomood
-    mov al, 30h                 ; bright - or, Lights Out, not
+    mov ax, 302Eh               ; bright - or, Lights Out, not
     cmp byte [ffv_moodq], 1
     je .mw
-    mov al, 20h
+    mov ah, 20h
 .mw:
-    mov dx, 3D9h
-    out dx, al
     mov byte [ffv_moodq], 0
-    cmp byte [ffv_ega], 0       ; (an EGA has no such port: its palette)
-    je .nomood
-    mov ah, al
-    and ah, 10h
-    call ffv_epal
+    call ffv_cregs
 .nomood:
     mov ax, [ffv_cset]          ; (another look: its two registers together)
     or ax, ax
     jz .nocs
     mov word [ffv_cset], 0
-    mov dx, 3D8h
-    out dx, ax                  ; (AL there, AH to 3D9h)
+    call ffv_cregs
 .nocs:
 %endif
     cmp word [ffv_pendn], 0
@@ -1173,25 +1168,65 @@ ffv_v_pal:
     retf
 
 %if FV_KIND = FFK_CGA
-; ffv_epal - an EGA's four colours: black, cyan, RED (its mode has magenta) and
-; white, AH = 10h bright or 0. The mode set on leaving puts its own back.
-; Clobbers AX, DX
-ffv_epal:
+; ffv_cregs - AL and AH to a CGA's 3D8h and 3D9h: a look's four colours. AN EGA has no such
+; ports, and there they are its palette's registers 0 to 3 (FLIPPER-SPEC 97.6, 123.1), worked
+; out as the CGA does: colour 0 is AH's low four bits; the others are its green, red and brown,
+; its cyan, magenta and white (AH's 20h), or, AL's 4 set, cyan, red and white; AH's 10h makes
+; them bright, and so does the same bit here. Its mode set puts its own back. Keeps AX;
+; clobbers BX, CX, DX
+ffv_cregs:
+    cmp byte [ffv_ega], 0
+    jne .ega
+    mov dx, 3D8h
+    out dx, ax
+    ret
+.ega:
+    push ax
+    push si
+    xchg ax, bx                 ; BL, BH = the two
     mov dx, 3DAh                ; (the next write to 3C0h is an index)
     in al, dx
     mov dx, 3C0h
-%assign FV_I 1
-%rep 3
-    mov al, FV_I
+    mov cx, 700h                ; CH = colour 0's own bits, CL = the register
+    and ch, bh
+    test bh, 8                  ; (its bright bit is another place's)
+    jz .c0
+    or ch, 10h
+.c0:
+    mov si, .set
+    test bl, 10h                ; (640 dots, black and white: AH is the ink there. An EGA is
+    jz .four                    ; in four colours all the same: greys)
+    xor cx, cx
+    xor bh, bh
+    add si, byte 9
+    jmp short .w
+.four:
+    test bl, 4
+    jnz .c
+    add si, byte 3
+    test bh, 20h
+    jnz .c
+    add si, byte 3
+.c:
+    and bh, 10h
+.w:
+    mov al, cl
     out dx, al
-    mov al, 3 * (FV_I == 1) + 4 * (FV_I == 2) + 7 * (FV_I == 3)
-    or al, ah
+    mov al, ch
     out dx, al
- %assign FV_I FV_I + 1
-%endrep
+    lodsb
+    or al, bh
+    mov ch, al
+    inc cx
+    cmp cl, 4
+    jb .w
     mov al, 20h                 ; the picture on again
     out dx, al
+    pop si
+    pop ax
     ret
+.set:
+    db 3, 4, 7, 3, 5, 7, 2, 4, 6, 7, 10h, 17h
 %endif
 
 ; FFV_DONE - the start address and R5 home
