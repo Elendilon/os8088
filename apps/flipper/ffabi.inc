@@ -973,6 +973,11 @@ FFBS_OWN    equ 1               ; EACH POSE BY ITS OWN ROWS (FLIPPER-SPEC 123.2)
                                 ; the plate's own). The word at FFJF_ROWS - 2 x pose - 2 is
                                 ; where in the sprite's lines the first of those is, less
                                 ; its number in the box. A flipper's are whole bands of 8;
+FFBS_HIDE   equ 4               ; A LOOSE THING ON WHAT CHANGES is not made again there and
+                                ; then: on a flipper that moves it is put away, on another box
+                                ; or thing laid again as it is. The table asks which (FFV_POSE,
+                                ; FFV_LOOSE, AL = 0FEh -> AL, a bit a slot) and tells them
+                                ; again when it has the time
 FFBS_IMG    equ 2               ; the loose pictures and their cells are in FFL_IMG0's
                                 ; segment, behind the picture; and the poses of the
                                 ; sprites from number FFBK_IMGN on
