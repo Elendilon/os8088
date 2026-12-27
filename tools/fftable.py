@@ -2529,7 +2529,7 @@ def build():
             if cid == A["FFC_CODE"]:               # (a launch's first read takes it with the head)
                 first = -(-off // ALIGN) * ALIGN
                 assert len(report) == len(inline) + 1 and first <= A["FFE_TABSZ"], "the code stands behind the head"
-                head[A["FFT_NEED"] + 3] = first // 1024
+                head[A["FFT_NEED"] + 3] = first // 1024 | (A["FFT_NOTILT"] if TABLE.get("notilt") else 0)
     if headlen > A["FFE_HEADSZ"]:
         raise SystemExit("fftable: the head is %d bytes; the engine's buffer is %d"
                          % (headlen, A["FFE_HEADSZ"]))

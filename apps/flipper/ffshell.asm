@@ -1726,9 +1726,10 @@ ffw_opts:
     mov bx, ffw_cfine
     mov di, [ffw_finefl]
     call os88ui_chk
-    xor di, di
-    mov bx, ffw_rtilt
+    mov di, [ffw_tiltfl]        ; (greyed for a table that has none; a press on it is
+    mov bx, ffw_rtilt           ; then os88ui_radhit's to swallow)
     call os88ui_rad
+    xor di, di
     mov bx, ffw_cball5
     call os88ui_chk
     mov bx, ffw_ckeys
@@ -1740,6 +1741,9 @@ ffw_opts:
     mov si, [ffw_lay]
     mov dx, [si + L_STY]
     mov cx, FFW_C1
+    mov si, ffw_s_ognot
+    cmp word [ffw_tiltfl], 0
+    jne .say
     mov si, ffw_s_ogrey
     cmp word [ffw_finefl], 0
     jne .say
@@ -1772,6 +1776,10 @@ ffw_gkeys:
     mov si, [ffw_lay]
     add dx, [si + L_LP]
     mov si, [di + 2]
+    cmp word [ffw_tiltfl], 0
+    je .two
+    mov si, ffw_s_gk5
+.two:
     jmp ffw_text
 
 ; ffw_hi - ES:BX = the selected table's 17 bytes behind its best score (FFY_HI): the
@@ -1866,6 +1874,12 @@ ffw_oload:
     inc si
 .t:
     mov [ffw_rtilt + OS88UI_RD_SEL], si
+    xor ax, ax                  ; (THE SELECTED TABLE HAS NO TILT: its head says so)
+    test byte [es:bx + FFSB_CFG + FFY_PICN + 3], FFT_NOTILT
+    jz .tf
+    mov ax, OS88UI_DIS
+.tf:
+    mov [ffw_tiltfl], ax
     mov word [ffw_finefl], 0
     test byte [es:bx + FFSB_FLAGS], FFSBF_NOFINE
     jnz .nofine                 ; (...and on an EGA)
@@ -2151,6 +2165,8 @@ ffw_k_fine:                     ; F
 ffw_k_none:
     ret
 ffw_k_tilt:                     ; T
+    cmp word [ffw_tiltfl], 0
+    jne ffw_k_none
     mov bx, ffw_rtilt
     jmp short ffw_k_rad
 ffw_k_five:                     ; G: the balls a game
@@ -2288,9 +2304,14 @@ ffw_s_gk1:  db 'In the game:  the Shift keys (or Z and /) flip.  Space: the plun
 ffw_s_gk2:  db 'The arrows nudge.  P pauses.  R: a new game.  Esc or F: back here.   ', 0
 ffw_s_gk3:  db 'In the game:  the Shift keys (or arrows) flip.  Space: the plunger.  ', 0
 ffw_s_gk4:  db 'Z, / and Up nudge.  P pauses.  R: a new game.  Esc or F: back here.  ', 0
+ffw_s_gk5:  db 'This table is not nudged.  P pauses.  R: a new game.  Esc or F: back.', 0
+%if ffw_s_gk3 - ffw_s_gk2 != ffw_s_gk2 - ffw_s_gk1 || $ - ffw_s_gk5 != ffw_s_gk2 - ffw_s_gk1
+ %error "a line of keys is drawn over another table's"
+%endif
 %if ffw_s_gk3 - ffw_s_gk2 != ffw_s_gk2 - ffw_s_gk1 || ffw_s_gk4 - ffw_s_gk3 != ffw_s_gk2 - ffw_s_gk1
  %error "a line of keys is drawn over the other set's"
 %endif
+ffw_s_ognot: db 'Greyed: not on this display, or not this table.  Enter: done', 0
 ffw_s_ogrey: db 'Greyed: not on this display.  '
 ffw_s_odone: db 'Enter: done', 0
 
@@ -2412,6 +2433,7 @@ ffw_dm:     dw 0
 ffw_drm:    dw 0
 ffw_dh:     dw 0
 ffw_doty:   dw 0                ; the line being set: its first row
+ffw_tiltfl: dw 0                ; the tilt's group: OS88UI_DIS for a table with none
 ffw_finefl: dw 0                ; the fine scroll's box: OS88UI_DIS on a VGA
 ffw_cal:    dw 0                ; the speed test's count (0: not run yet)...
 ffw_nx:     dw 11585            ; ...and its own words
