@@ -1184,7 +1184,7 @@ class Marty:
 
     # --- reproducibility: guest-time positioning (docs/plans/completed/SNAPSHOT-PLAN.md) -----
 
-    def advance(self, frames=None, cycles=None, card=None, exact=False):
+    def advance(self, frames=None, cycles=None, card=None):
         """Run a bounded amount of GUEST time and stop.
 
         USE THIS INSTEAD OF time.sleep FOR ANYTHING THAT MUST REPEAT. The
@@ -1197,14 +1197,8 @@ class Marty:
         two-card machine - 50Hz Hercules against 60Hz CGA - so `card` picks
         which one is counting. Absent, it is the primary, which is what it
         always was.
-
-        `exact`, with `cycles`: it ends at the first instruction past them, not
-        up to a quarter of a millisecond later. Two runs that differ only in
-        what they log then stop at the same places (tests/flipper/ffplay.py).
         """
         kw = {"cmd": "advance", "card": card}
-        if exact:
-            kw["exact"] = True
         if frames is not None:
             kw["frames"] = frames
         if cycles is not None:
@@ -5494,6 +5488,48 @@ def apps_disk(path):
                         "megaapps.img")
 
 
+def waited(machine, run_dir=None):
+    """The twin of `machine` whose VGA charges $OS88_VGA_WAITS's wait states.
+
+        OS88_VGA_WAITS=pvga1a python3 tests/<row>.py
+
+    puts any script or row on the card without editing it: each VGA machine
+    of the run tree has one twin per card, `<machine>_<card>`, written by
+    tools/martypc/waits.py. The twin's name is what `instances` and the boot
+    cache's key then hold. A machine with no VGA, one already a twin, and any
+    machine while the variable is unset answer as they came. A card nobody
+    knows, and a run tree built before the twins, RAISE: a figure taken at 0
+    waits under this variable would be read as one with them.
+    """
+    card = os.environ.get("OS88_VGA_WAITS")
+    if not card:
+        return machine
+    sys.path.insert(0, os.path.join(os.path.dirname(
+        os.path.abspath(__file__)), "martypc"))
+    try:
+        import waits
+    finally:
+        sys.path.pop(0)
+    cards = waits.TWINS["VGA"]
+    if card not in cards:
+        raise MartyError("$OS88_VGA_WAITS=%s: the cards are %s"
+                         % (card, ", ".join(cards)))
+    if machine.endswith(tuple("_" + c for c in cards)):
+        return machine
+    cfg = os.path.join(run_dir or base_run_dir(), "configs", "machines",
+                       "ibm5150.toml")
+    with open(cfg) as f:
+        text = f.read()
+    twin = "%s_%s" % (machine, card)
+    if '"%s"' % twin in text:
+        return twin
+    if twin in waits.twins(text):
+        raise MartyError("$OS88_VGA_WAITS=%s and %s has no %s: this run tree "
+                         "was built before the wait states (`make marty`)"
+                         % (card, cfg, twin))
+    return machine
+
+
 def emulator():
     """THE EMULATOR `launch` answers with: "86box" under $OS88_EMU=86box (or,
     for kern_mega, $OS88_MEGA_EMU=86box), "bochs" under $OS88_MEGA otherwise
@@ -5664,6 +5700,7 @@ def _launch(image, apps=None, machine="os8088_5150_cga", addr=None,
     if not os.path.isdir(base):
         raise MartyError("no MartyPC run directory at %s - `make marty` first"
                          % base)
+    machine = waited(machine, run_dir)  # $OS88_VGA_WAITS, or as it came
 
     # Clear up after sessions that DIED. This kills an orphan - an emulator
     # whose owning script is gone - and never a live, owned instance: the

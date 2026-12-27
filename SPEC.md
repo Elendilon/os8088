@@ -219143,7 +219143,8 @@ the reports onto and read on the host. On it:
   the bracket's mode): 8,000 bytes READ from the screen, stored in 12h, and
   copied screen to screen through the LATCHES as the flipped player's back
   page is (98.3.8.1). They are what `VP_LCW` and `os88venc`'s `CYC_LCOPY`
-  are ESTIMATED from today; MartyPC's VGA has no wait states and reads all
+  are ESTIMATED from today; MartyPC's plain VGA has no wait states (its
+  `_pvga1a` twin has: docs/MARTYPC-DEBUG.md) and reads all
   three at its RAM rate (18.02 cycles a byte), so they are the field's.
 - **VIDDISK**, which writes its own 12.5 MB `STREAM.DAT` (W) and reads it
   back (R), and **VIDSND**.

@@ -242,7 +242,9 @@ did not know:
 - **The unchained 320x200 mode already exists,** in the Video Player. The
   plan was going to unchain mode 13h, which nothing in the tree does.
 - **MartyPC cannot time a VGA.** It charges no ISA wait states and its own
-  documentation says so. VGA costs measured there are floors.
+  documentation says so. VGA costs measured there are floors. (Since
+  2026-12-27 it can charge them: docs/MARTYPC-DEBUG.md, *The VGA's wait
+  states*. The machines used here do not.)
 - **Nobody has written palette animation here before.** Every package loads
   a palette once.
 - **A save-under on the glass would flash.** Lemmings had already learned to
