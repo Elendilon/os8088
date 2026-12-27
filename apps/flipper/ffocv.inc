@@ -21,6 +21,7 @@ FFOVP_PUFF  equ 42
 FFOVP_PEEK  equ 52
 FFOV_PEEK   equ FFOG_N          ; ...and his head under the board, the last slot
 FFOV_N      equ FFOG_N + 1
+FFOV_STAYS  equ 18              ; images his head stays under the board, once it is there: half a second
 FFOV_QUIET  equ 12              ; images from a stroke that have nothing of these in them
 ; PIT counts to the sync that a piece of work wants, with what comes after it in the image (10,000 to
 ; 12,000: the ball composed, the sound, a display's few dots, the frame's end):
@@ -145,6 +146,8 @@ ffov_quiet:
     je .k
     dec byte [ffe_quiet]
 .k:
+    cmp byte [ffov_seen], FFOV_STAYS
+    adc byte [ffov_seen], 0
     mov ah, [ffs_keys]
     mov al, ah
     xchg al, [ffov_keys]
@@ -428,14 +431,29 @@ ffov_try:
     push bx
     cmp bl, FFOV_PEEK
     jne .goes
+    mov ah, [ffov_pic + FFOV_PEEK]
     mov al, [ffo_ps + FFOX_PEEK]
     mov cx, 144
     mov dx, 322
     add al, FFOVP_PEEK - 1
+    cmp ah, 0FFh                ; (HE COMES ONLY ON THE WAY DOWN: an image that had no time for it may
+    je .comes                   ; have been that of his way back; and seen, he stays half a second)
     cmp al, FFOVP_PEEK
     jae .have
+    cmp byte [ffov_seen], FFOV_STAYS
+    jb .stands
 .away:
     mov al, 0FFh
+    jmp short .have
+.comes:
+    cmp byte [ffo_back], 0
+    jne .away
+    mov byte [ffov_seen], 0
+    cmp al, FFOVP_PEEK
+    jae .have
+    jmp short .away
+.stands:
+    mov al, ah
     jmp short .have
 .goes:
     mov al, bl
@@ -579,6 +597,7 @@ ffov_eyes:  db 0                ; 1: his face above is to have its eyes back, an
 ffov_shy:   db 0                ; ...and is not asked for them for so many images more
 ffov_go:    db 0                ; FFLO_HALF: by halves
 ffov_keys:  db 0
+ffov_seen:  db 0                ; images since his head came under the board, to FFOV_STAYS
 ffov_next:  dw 0, 0, 0          ; what the one half made is to show, and where
 ffov_half:  db 0FFh             ; the slot whose cell is made and not yet shown
     align 2, db 0
