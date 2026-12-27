@@ -9,6 +9,7 @@ FFT_NFL     equ 8               ; its flippers are its own (fffin.inc), four ban
 FFT_NFIB    equ 4
 FFT_REGO    equ 0               ; (no second map: the regions grid is alone)
 FFT_NTSZ    equ 0               ; (their faces are square to their lines: no normals)
+%define FIN_PUTS ffo_puts      ; (where the ball was: ffoc.inc)
 %define FIN_AWAY 3              ; the pose of one that is not there: the plate
 FIN_POSES   equ 5
 TURN_PL     equ FIN_AWAY

@@ -837,6 +837,17 @@ ffo_keep:
 .r:
     ret
 
+; ffo_puts - ffo_keep for fffin.inc (FIN_PUTS): keeps every register
+ffo_puts:
+    push cx
+    push si
+    push di
+    call ffo_keep
+    pop di
+    pop si
+    pop cx
+    ret
+
 ; ffo_off - THE BALL PUT OFF A ROUND THING of radius CX, [ffp_dx], [ffp_dy] from it, along
 ; [ffp_nx], [ffp_ny]
 ffo_off:
@@ -918,7 +929,7 @@ ffo_softq:  db 0
 ; =============================================================================
 ffp_ball_step:
     mov word [ffp_vdirty], 0    ; (and [ffp_clean])
-    mov byte [ffo_kept], 0
+    mov word [ffo_kept], 0      ; (and [ffo_met])
     ; --- 1. over the sea, in it, or between. IN REGISTERS: SI, DI = the velocity ----
     mov si, [ffs_vx]
     mov di, [ffs_vy]
@@ -1071,8 +1082,7 @@ ffp_ball_step:
     cmp word [fin_pr], 0
     je .fdone
 .fb:
-    call ffo_keep
-    call fin_ball
+    call fin_ball               ; (it keeps the place, FIN_PUTS, if it is about to move it)
 .fdone:
 ..@ffp_t_flip1:
     ; --- 5. what the ball is over; what is round, and only there --------------------
@@ -1090,7 +1100,7 @@ ffp_ball_step:
 .have1:
     mov [ffo_r], al
     jmp short .body
-    FS_CELLS FFE_MAXROW / 2
+    FS_CELLS FFE_MAXROW / 2     ; (.cls: it was touched, or put off something)
 .body:
     cmp byte [ffo_r], FFOR_GONDOLA
     jae .round
@@ -1108,17 +1118,15 @@ ffp_ball_step:
     jae .done
     call ffo_diver
     jmp short .done
-.sky:                           ; by line, then across
-..@ffo_t_sky:
-    FO_64 ffs_y
-    mov bx, ax
-    mov cx, 2 * FFOC_GULLR - 1
-    add bx, FFOC_GULLR - 1
+.sky:                           ; THE GULLS, by whole lines ([ffo_gline], which only their own
+..@ffo_t_sky:                   ; moves change); then as the model has it
+    mov ax, [ffs_y + 1]
+    mov cx, FFOC_GLINES
 %assign ffo_n_ 0
 %rep 3
-    mov ax, bx
-    sub ax, [ffs_gy + ffo_n_]
-    cmp ax, cx
+    mov bx, ax
+    sub bx, [ffo_gline + ffo_n_]
+    cmp bx, cx
     jb .g%[ffo_n_]
 .gn%[ffo_n_]:
  %assign ffo_n_ ffo_n_ + 2
@@ -1222,17 +1230,41 @@ ffo_change:
     ret
 
 FFOC_GULLR  equ 17 * 64
-; ffp_gull_near - OSim.gull_near(n): SI = 2 n, the ball in its lines; then across. Clobbers
-; AX, SI, DI, BP; keeps BX, CX
+FFOC_GLINES equ (2 * FFOC_GULLR >> 6) + 1 ; the whole units its lines are in, at most
+; ffo_gulls_line - gull SI = 2 n has moved: [ffo_gline + SI] = the first of its lines, whole
+; units. Clobbers AX, CL
+ffo_gulls_line:
+    mov ax, [ffs_gy + si]
+    sub ax, FFOC_GULLR - 1
+    mov cl, 6
+    sar ax, cl
+    mov [ffo_gline + si], ax
+    ret
+
+; ffp_gull_near - OSim.gull_near(n) and the two tests before it: SI = 2 n, the ball in its lines
+; or a unit off them. The model asks all three of the line the ball was on: a gull that is met
+; says so ([ffo_met], its line as it was). Clobbers BX, DX, SI, DI, BP; keeps AX, CX
 ffp_gull_near:
+    push ax
+    push cx
+    FO_64 ffs_y
+    cmp byte [ffo_met], 0
+    je .y
+    mov ax, [ffo_was6]
+.y:
+    mov bx, ax
+    sub ax, [ffs_gy + si]
+    add ax, FFOC_GULLR - 1
+    cmp ax, 2 * FFOC_GULLR - 1
+    jae .far
     FO_64 ffs_x
     sub ax, [ffs_gx + si]
     add ax, FFOC_GULLR - 1
-    cmp ax, cx
-    jae .r
+    cmp ax, 2 * FFOC_GULLR - 1
+    jae .far
 ..@ffo_t_gull:
-    push bx
-    push cx
+    mov [ffo_was6], bx
+    mov byte [ffo_met], 1
     push si
     mov ax, [ffs_gx + si]
     mov dx, [ffs_gy + si]
@@ -1274,9 +1306,9 @@ ffp_gull_near:
     FP_EMIT cl, al
 .n:
     pop si
+.far:
     pop cx
-    pop bx
-.r:
+    pop ax
     ret
 
 ; ffo_place - AX, DX = a place in 64ths, signed: [ffo_at] = it as a ball's is kept. Clobbers
@@ -1538,6 +1570,7 @@ ffo_reset:
     push si
     call ffp_gull_place
     pop si
+    call ffo_gulls_line
     inc si
     inc si
     cmp si, 6
