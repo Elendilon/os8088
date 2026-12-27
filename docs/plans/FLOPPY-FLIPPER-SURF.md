@@ -830,11 +830,11 @@ is gone in 14 s; the big wave, or the ball well under so that he puts his head d
 **One thing more in each part of the table.**
 - **The shoal** (under the board). The ball through it feeds the pelican, and the next one baits the boy's hook; what each has got is drawn on him. Fed, he takes one
   ball off his side's edge and puts it back in the sky. This is the save the push used to be, and it is earned.
-- **A message in a bottle** (on the surface). In behind the third wave, on the current. The ball opens it: fish for both, the big wave, 50,000, a Sunday Set, or a knock on what sleeps.
+- **A message in a bottle** (on the surface). It comes in as the current turns, after every second big wave, and crosses with it (until 2026-12-27 it was put in at the edge it was carried off, and was gone in half a second). The ball opens it: fish for both, the big wave, 50,000, a Sunday Set, or a knock on what sleeps.
 - **Stop thief** (in the sky). A gull in a mask takes an ice cream off the pier and has nine seconds to the cliff. 20,000 down to 5,000; the third one back is an extra ball, once a game.
 
 **Deaths.** The push is one, 110, and then nothing for 4.5 s; PUSH on the television is lit when he has it. With the friends' saves that alone made the scripts all
-but immortal (a ball 107 to 127 s), so the edges begin at 60 and 260, not 52 and 268, and have the ball in 0.5 s, not 0.8; and a shoal comes 32 s after the last was fed on.
+but immortal (a ball 107 to 127 s), so the edges begin at 60 and 260, not 52 and 268, and have the ball in 0.5 s, not 0.8; and a shoal comes 26 s after the last was fed on.
 
 | scripted, aiming, missing 30% | `perch` | `pass` | `round` |
 |---|---|---|---|
