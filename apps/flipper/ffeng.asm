@@ -1686,6 +1686,11 @@ FFE_AHMARG  equ 2400            ; counts kept before the sync: a timer tick in i
 ffe_ahead:
     test byte [ffe_k + FFK_FLAGS], FFKF_AHD
     jz .r
+    test byte [ffe_k + FFK_FLAGS], FFKF_PRE
+    jz .l
+    mov al, [ffe_hot]           ; (a VGA's cast: none of it in an image with a flipper at
+    or al, [ffe_long]           ; work, nor in a long one: FLIPPER-SPEC 120.17)
+    jnz .r
 .l:
     mov ax, FFE_AHMARG
     xchg ax, [ffe_dlmarg]

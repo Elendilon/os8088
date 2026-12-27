@@ -2138,6 +2138,11 @@ def pose_boxes6():
     return []
 
 
+def vga_behind():
+    """What a table keeps behind the regions grid on a VGA (EIGHT WAYS' flippers that take turns: FLIPPER-SPEC 120.17)."""
+    return b""
+
+
 def cast_chunk():
     """tools/ffcast.py's first block, for a table with a cast; its second is the table's own to put (second_ball, ball_chunk)."""
     return None
@@ -2457,6 +2462,9 @@ def build():
     if more:                                      # (the Hercules's own copy, first: the finder takes the first
         assert len(m1) + len(more) + 1024 + 15 <= 0xFFF0   # that is its card's or
         big.append((A["FFC_COLL"], K["herc"], 1, 0, 0, turned(m1 + more, [(0, len(m1), 1)] + pose_boxes6())))                      # every card's)
+    if vga_behind():
+        assert len(m1) + len(vga_behind()) <= 0xFFF0
+        big.append((A["FFC_COLL"], K["vga"], 1, 0, 0, m1 + vga_behind()))
     big.append((A["FFC_COLL"], A["FFK_ALL"], 1, 0, 0, m1))
     rows = pictures["vga"][0]
     big.append((A["FFC_BALL"], K["vga"], 0, 0, 0, turned(vball + covers["vga"][0], ball_boxes("vga", vball))))
@@ -2544,7 +2552,7 @@ def build():
     code += bytes(len(code) & 1)
     small = b"".join(x[5] + bytes(len(x[5]) & 1) for x in inline)
     big.insert(0, (A["FFC_CODE"], A["FFK_ALL"], 0, len(code), 0, code + small))
-    n = len(inline) + len(big) + bool(flip_store6())      # (the Hercules's own second map: a copy for each of the others)
+    n = len(inline) + len(big) + (bool(flip_store6()) and not vga_behind())      # (the Hercules's own second map: a copy for each of the others)
     table_room(code, inline, n)
     groups = grouped(big, A["FFT_DIR"] + n * A["FFD_SIZE"])
     assert n == len(inline) + sum(len(g) for g in groups)

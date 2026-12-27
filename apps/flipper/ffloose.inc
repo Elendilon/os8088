@@ -61,6 +61,7 @@ ffv_linit:
     mov [ffv_lot], bx
     mov ax, [bx + FFLO_FIRST]
     mov [ffv_lfst], ax
+    mov [ffv_llast], ax
     push es
     push ds
     pop es
@@ -258,8 +259,10 @@ ffv_lgeo:
     add si, [bx + FFLO_PICS]
     add si, ffv_fj
     mov [ffv_lrec], si
-    mov bl, [si + FFLP_W]
-    mov bh, [si + FFLP_H]
+    mov bx, [si + FFLP_W]       ; (and FFLP_H)
+%ifdef FFLO_VGA
+    and bl, ~FFLP_PARTS
+%endif
     mov al, [si + FFLP_HY]
     cbw
     mov dx, ax
@@ -319,6 +322,8 @@ ffv_loose:
 .go:
     cmp word [ffv_lpic], 0FFh
     jne .new
+.gone:
+    mov si, [ffv_lsl]
     cmp byte [si + LS_ON], 0
     je .r0
     call ffv_lready             ; (what it still owed is paid)
@@ -330,6 +335,12 @@ ffv_loose:
 .new:
     call ffv_lready
     call ffv_lgeo               ; [ffv_ln] = its box now
+    mov ax, [ffv_ln + LB_A]     ; (one that is not whole on the table is not there)
+    cmp ax, 80
+    jae .gone
+    add ax, [ffv_ln + LB_W]
+    cmp ax, 80
+    ja .gone
     call ffv_lunion
     mov si, [ffv_lsl]
     jc .was                     ; (apart: the new box alone - nothing there yet?)
@@ -398,13 +409,22 @@ ffv_lat:
     ret
 
 ; ffv_lready - what the slot's sprites still owe is paid: only one the view does
-; not hold can (the rest went after the last sync), so nobody sees it. Leaves
-; write mode 1
+; not hold can (the rest went after the last sync), so nobody sees it. SLOTS THAT
+; SHARE A CELL (their two places for the plate are one: FFLS_S0) pay the slot's that
+; had it last, for it is about to be written over. Leaves write mode 1
 ffv_lready:
     call ffv_lmode
+    mov di, [ffv_ltb]
+    mov ax, [di + FFLS_S0]
+    cmp ax, [di + FFLS_S1]
+    jne .own
     mov bx, [ffv_lsp]
+    xchg bx, [ffv_llast]
+    jmp short .two
+.own:
+    mov bx, [ffv_lsp]
+.two:
     call .p
-    mov bx, [ffv_lsp]
     inc bx
 .p:
     cmp byte [ffv_po + bx], 0
@@ -734,15 +754,26 @@ ffv_ldraw:
     push word [ffv_bseg]
     mov es, [ffv_dseg]
     mov [ffv_bseg], es
+    mov ax, [ffv_lk]
+    mov [ffv_cpos], ax
     mov si, [ffv_lrec]
     mov si, [si + FFLP_DATA]
+.part:
+    mov es, [ffv_dseg]
     mov ax, [es:si]
+    or ax, ax                   ; (ends a picture that is several)
+    jz .drawn
     mov [ffv_frun], ax
     mov ax, [es:si + 2]
     mov [ffv_fdat], ax
-    mov ax, [ffv_lk]
-    mov [ffv_cpos], ax
+    push si
     call ffv_planes
+    pop si
+    add si, byte 4
+    mov bx, [ffv_lrec]
+    test byte [bx + FFLP_W], FFLP_PARTS
+    jnz .part
+.drawn:
     pop word [ffv_bseg]
     ret
 
@@ -817,6 +848,8 @@ ffv_loose:
 .go:
     cmp word [ffv_lpic], 0FFh
     jne .new
+.gone:
+    mov si, [ffv_lsl]
     cmp byte [si + LS_ON], 0
     je .r0
     mov byte [si + LS_ON], 0    ; AWAY: the plate back
@@ -1303,6 +1336,7 @@ ffv_lfst:   dw 0FFFFh           ; the first sprite of theirs
 ffv_lpic:   dw 0                ; what ffv_loose was asked for
 ffv_lx:     dw 0
 ffv_lline:    dw 0
+ffv_llast:  dw 0                ; ...and the one of the slot that had the shared cell last
 ffv_lsp:    dw 0
 ffv_ltb:    dw 0
 ffv_lsl:    dw 0

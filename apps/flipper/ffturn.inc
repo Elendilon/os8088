@@ -3,8 +3,9 @@
 ; the VGA's pose store (FLIPPER-SPEC 119.5), a pair at each end of a tall table and never
 ; both in a view. Source for a table's own code, as fffin.inc is.
 ;
-; Each pair's part of the store lies in RAM, in FFL_BALL1's segment (a table with a palette
-; of two ends has its block at the front of it, and no second ball), as RUNS: 64
+; Each pair's part of the store lies in RAM, in the segment TURN_SEG names - FFL_BALL1's when the
+; table does not say (one with a palette of two ends has its block at the front of it, and
+; no second ball) - as RUNS: 64
 ; addresses, 64 bytes a plane, plane after plane, TURN_RUN bytes. As the view crosses the
 ; line half way between the two, the pair it goes to is written over the other's,
 ; TURN_N runs an image, by FFV_PUT.
@@ -23,6 +24,9 @@
 ; pairs are its last four flippers, the top one's first. The file's store has the BOTTOM
 ; pair in it, where a game begins.
 ; =============================================================================
+%ifndef TURN_SEG
+ %define TURN_SEG FFL_BALL1
+%endif
 TURN_RUN    equ 256
 TURN_N      equ 3               ; runs an image: 13.5k clocks
 TURN_F      equ 2 * (FFT_NFL - 4)
@@ -94,7 +98,7 @@ turn_image:
     add word [turn_src], TURN_RUN
     add word [turn_dst], TURN_RUN / 4
     dec word [turn_left]
-    mov es, [ffe_l + FFL_BALL1]
+    mov es, [ffe_l + TURN_SEG]
     mov cx, TURN_RUN / 8
     mov ax, FFV_PUT << 8
     FFE_VCALL FFV_POSE

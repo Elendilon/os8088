@@ -36,7 +36,6 @@ FFOM_AIR    equ 1
 FFOM_BULBS  equ 2
 FFOM_GULLS  equ 3
 FFO_WAKE    equ 0FFh            ; the eight runs of the module's own clock
-FFO_EVERY   equ 2               ; images a look at the state
 
 ; ffo_where - FFTH_WHERE: SI = the place the ball is drawn at, [ffe_hide]: not in the gondola,
 ; the clam, the wreck, the pelican's pouch, nor when the game is over
@@ -151,21 +150,25 @@ ffo_props:
     add [ffo_steps], ax
     cmp byte [ffe_field], 0     ; (the frame's second image, at every refresh)
     jne .same
-    cmp byte [ffe_long], 0      ; (a long image: the cast waits one)
-    jne .nocast
+    call ffov_wait
+    xor byte [ffo_turn], 1      ; TWO IMAGES BY TURNS: in the one who looks how is
+    jz .goes                    ; asked, and the colours; in the other a loose thing is made
+    mov al, [ffe_long]          ; again. None of the cast in a long image or with a flipper at
+    or al, [ffe_hot]            ; work: it waits for its next
+    jnz .walk
     call ffo_cast
 %ifdef FF_TEST
     call ffo_tgoes
 %endif
-.nocast:
-    inc byte [ffo_age]
-    cmp byte [ffo_age], FFO_EVERY
-    jae .walk
+    call ffov_boxes
+    call ffov_pick
+    jmp short .walk
+.goes:
+    call ffov_loose
 .same:
     mov ah, FFPL_SAME
     jmp .tell
 .walk:
-    mov byte [ffo_age], 0
     call ffo_clock
     call ffo_look
     cmp word [ffe_k + FFK_KIND], FFK_VGA
@@ -548,7 +551,7 @@ ffo_stirt:  dw 0                ; blows
 ffo_spoutt: dw 0
 ffo_v1:
 ffo_was:    dw 0                ; the model's clock as it was last seen
-ffo_age:    db 0
+ffo_turn:   db 0                ; whose image it is: the cast's, a loose thing's
 ffo_wseen:  db 0
 ffo_mooded: db 0FFh
     align 2, db 0
