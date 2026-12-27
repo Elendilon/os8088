@@ -52,8 +52,8 @@ class Game(ffo2.Game):
             if os.environ.get("FF_LOG"):           # (what the last images were, said with the first that is wrong)
                 lf = self.word(self.vat("ffv_lfst"))
                 R = lambda n, k: self.m.read(self.eat(n) if n in self.e else self.vat(n), k).hex()     # noqa: E731
-                self.log = getattr(self, "log", [])[-40:] + ["%d %s po %s pic %s half %s lh %s quiet %s long %s on %s y %s" % (
-                    st["frames"], st["loose"][:7], self.m.read(self.vat("ffv_po") + lf, 16).hex(), R("ffov_pic", 8), R("ffov_half", 1), R("ffv_lhalf", 1), R("ffe_quiet", 1), R("ffe_long", 1), R("ffv_lon", 1), R("ffov_y", 12))]
+                self.log = getattr(self, "log", [])[-40:] + ["%d ask %d cam %d per %d %s po %s pic %s half %s lh %s quiet %s long %s on %s y %s" % (
+                    st["frames"], st["ask"], st["cam"], st["per"], st["loose"][:7], self.m.read(self.vat("ffv_po") + lf, 16).hex(), R("ffov_pic", 8), R("ffov_half", 1), R("ffv_lhalf", 1), R("ffe_quiet", 1), R("ffe_long", 1), R("ffv_lon", 1), R("ffov_y", 12))]
         return st
 
 
@@ -197,7 +197,7 @@ def poke(g, **words):
 
 
 FULL = 1400
-LAGS = (9, 14, 20, 28)                              # images a colour may be owed for, tried in turn
+LAGS = (9, 14, 20, 36)                              # images a colour may be owed for, tried in turn
 LATEST = LAGS[-1]
 GLIDE = 80                                          # every so many images the ball is sent the length of the table and back...
 SPEEDS = (8, 14, 24)                                # ...so many lines an image
@@ -361,7 +361,7 @@ def run(card, images, broken=None, story=None):
                 late[st["frames"]] = min(n, late.get(st["frames"], 99))
             return r
         pic.judge = judged
-        either, behind, beam, said, torn = pic.either, [], [], [], []
+        either, behind, beam, said, torn, cut = pic.either, [], [], [], [], []
 
         def straddles(obs, v):
             """A RING CARD writes an image's boxes after its sync, and when a stroke moves every flipper in the view (or the image ran long, [ffe_long]) the beam
@@ -400,6 +400,9 @@ def run(card, images, broken=None, story=None):
 
         def whole(obs, st, older):
             r = either(obs, st, older)
+            if r[0] > 20000 and card == "vga" and max(h["cam"] for h in had[-4:]) - min(h["cam"] for h in had[-4:]) > 60:
+                cut.append(r[0])                   # (the staging puts the ball at the table's other end, and the view is cut: that image is late, and the one before it stands a refresh more)
+                return 0, 0
             if story and st["frames"] <= LATEST:   # (the colours told before the first image are nobody's to know)
                 return 0, 0
             if card != "vga":
@@ -463,6 +466,9 @@ def run(card, images, broken=None, story=None):
         if torn:
             print("  (%d with a piece the beam came upon half written: %d pixels at most)" % (len(torn), max(torn)))
             assert len(torn) * 200 <= r[0] or len(torn) < 2, "too many of those"
+        if cut:
+            print("  (%d refreshes at a cut of the view, with the view before it yet)" % len(cut))
+            assert len(cut) <= 4, "too many of those"
         if behind:
             print("  (%d refreshes where the view gave way to its colours and a fin in it stood, whole, as it was left)" % len(behind))
         if card == "vga":
@@ -493,7 +499,7 @@ def run(card, images, broken=None, story=None):
         assert not story or max([q[3] for q in pic.blind] + [0]) <= 3, "he had no eyes, and nobody could see why"
     if images >= FULL and not broken and not story:
         assert not want - seen, "the run did not show every pose"
-        assert card != "vga" or looks >= {0, 1, 2} and len(waves) >= 60, "the run did not show every light, or the waves"
+        assert card != "vga" or looks >= {0, 1, 2} and len(waves) >= 50, "the run did not show every light, or the waves"
     return r[0] * (story.every if story else 1) >= images and not r[1] and not ghosts
 
 

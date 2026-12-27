@@ -284,9 +284,9 @@ ffov_wait:
 ; long as the image has the time, or till every piece left lies under something. CF = 1: none
 ; was written. Clobbers all but DS
 ffov_write:
-    mov cx, 3                   ; (asks at the most: one may find the beam on a piece)
-    xor si, si
-.l:
+    mov cx, 9                   ; (asks at the most, three of them that write. A ball at rest has every
+    xor si, si                  ; image begin with the beam at one place: with three asks what stood
+.l:                             ; there was never written, and he had two heads till the ball went)
     push si
     push cx
     call ffov_time
@@ -304,6 +304,8 @@ ffov_write:
     pop si
     xor ah, ah
     add si, ax                  ; (0: the beam is on one)
+    cmp si, byte 3
+    jae .d
     loop .l
     jmp short .d
 .e:

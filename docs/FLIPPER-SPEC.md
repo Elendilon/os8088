@@ -10298,15 +10298,15 @@ ESCAPEMENT's free flight is 3.5k (119.8): the sea's low bytes, three gulls, the 
 | Enter to the first frame, s, of it in reads and unpacking | 21.0: 7.5, 7.6 | 11.9: 3.7, 3.7 | 13.9: 4.1, 4.4 |
 | ...with the show | 23.7: 9.3, 8.5 | 14.3: 5.1, 4.7 | 17.1: 5.9, 5.2 |
 
-With the VGA's cast (120.17), measured by `ffmem.py` with 454KB free at the desktop: a launch claims 287KB at its most of the 332 it may, so 45KB are over, and 46KB in play; `NEEDKB` 331. Code 21,196 bytes, of it the rule 2.2KB and
+With the VGA's cast (120.17), measured by `ffmem.py` with 454KB free at the desktop: a launch claims 287KB at its most of the 332 it may, so 45KB are over, and 46KB in play; `NEEDKB` 331. Code 21,202 bytes, of it the rule 2.2KB and
 the VGA's side 1.7KB; 2.1KB of the table's room are left on a VGA, 5.2 on the small cards. Enter to the first frame 31.3 s: 13.8 in reads, 11.3 unpacking. The file is 61 clusters more.
 
 As it is played (`ffplay.py`, 123; three games of the same seeds, half refresh), without the cast and with it, all else alike:
 
 | | flips with a late image | late of 100 in a flip | ...and besides | the worst second |
 |---|---|---|---|---|
-| a card that holds the bus 2 clocks a byte (PVGA1A) | 67%, 78% | 9.8, 11.7 | 0.3, 2.8 | 0.82, 0.77 |
-| ...6 clocks (OTI-037C) | 84%, 91% | 16.0, 17.4 | 0.6, 3.6 | 0.73, 0.69 |
+| a card that holds the bus 2 clocks a byte (PVGA1A) | 67%, 71% | 9.8, 12.3 | 0.3, 2.9 | 0.82, 0.73 |
+| ...6 clocks (OTI-037C) | 84%, 78% | 16.0, 12.9 | 0.6, 3.3 | 0.73, 0.66 |
 
 What it takes is taken outside the flips: a flip's image has 1k clocks more of it at the usual and at the late ones, the rest 11k more at the usual. **Not done, and why**: that its time is no part of what an image needs (`[ffe_dtk]`, as
 a display's is not) gave the model its steps back and 87% of the flips a late image for 64.
@@ -10421,6 +10421,9 @@ cone), and his head under the board. 60 pictures, 16,719 bytes.
 | `flipper-ways-stage-vga` | `ffo1.py vga --story`: the same game on the glass, one image in four judged, every colour: the plate, each piece of the cast in the picture its writer says it has, the flippers, the loose things, the ball. It is red when more than three of the nineteen things that are felt or fall are never whole in a view (`MUST`), and when a view has his head without eyes for more than three images. Red with `--break piece`, `fins` |
 | `flipper-ways-picture-vga` | its 1,400 images are judged with all of them there too |
 | `flipper-ways-rule-cast` | `ocast.py --selfcheck`, on the host |
+
+Allowed there, and counted: a piece the beam came upon half written, one refresh of two hundred at the most; a refresh with the view before it at a cut of the view (the staging's: play has none), four at the most; a wave shows 50 and more of its 72
+pictures, for the colours are told in one image of three.
 
 **What the glass found that the rule's own check could not**: two gulls that crossed left a piece of one another, a fall longer than the thing was high left its trail, a fin won under a gull left its tip in the air, and a thing half made was gone till its
 other half.
