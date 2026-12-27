@@ -4128,7 +4128,7 @@ ffv_fll %+ %1:
 .plain:
     FV_PLAINROWS
 %endmacro
-ffv_blit:
+ffv_blit:                       ; STKBALANCE-OK: its end, and the pops, are in the include below
     push di
     push ds
     mov bp, di

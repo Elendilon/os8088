@@ -10521,6 +10521,9 @@ many as leave 8KB free. No launch is refused for it and `NEEDKB` does not count 
 | ESCAPEMENT | 55.6 +- 3.8 | 53.9 +- 3.7 |
 | the three at half refresh | 0.0, 3.0, 5.5 | 0.1, 3.0, 6.5 (+- 2.5) |
 
+EIGHT WAYS, late of 1,536 (`ffo2.py --late`, three runs), before / after: half refresh 7, 6, 3 / 6, 4, 6 on a VGA, 1, 1, 1 / 2, 1, 1 on a CGA, 9, 8, 9 / 9, 7, 9 on a Hercules; every refresh 96 / 98, 22 / 21,
+72 / 76 in the mean.
+
 **The flips are to be counted from several places** (`fffeel.py`): the 20 flips run the same course each time, so eight runs from one place say how that course falls against the refresh and no more. One such place had a
 CGA's at 13.0 before and 16.6 after with the same code laying the ball, a Hercules's at 17.1 and 10.3. From ten places, late of 216, before / after: a CGA 7.2 / 6.4 (640K, half refresh) and
 14.9 / 14.9 (ESCAPEMENT, every); a Hercules 4.2 / 5.2 (+- 2.6) and 15.1 / 15.0.
