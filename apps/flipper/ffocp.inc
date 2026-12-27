@@ -99,6 +99,7 @@ ffo_event:
     loop .s
     ret
 .hit:
+    call ffox_strike
     cmp word [ffo_hitt], 0      ; (struck again at once, it goes on as it was)
     jne .r
     inc byte [ffo_pl + FFPL_HIT]
@@ -176,7 +177,7 @@ ffo_props:
     xor ah, ah
 .tell:
     cmp word [ffe_k + FFK_KIND], FFK_VGA
-    jne .r
+    jne .small
     cmp byte [ffe_long], 0      ; (a long image steps no run)
     je .b
     or ah, FFPL_BUSY
@@ -191,14 +192,18 @@ ffo_props:
 .r:
 ..@ffo_t_props1:
     ret
+.small:                         ; a CGA's and a Hercules's cast (ffocx.inc)
+    call ffox_image
+    jmp short .r
 .card:                          ; A CGA's two registers, by the mood (surf/cards/CARDS.md:
+    call ffo_lamps
     call ffo_mood               ; day, a wave, a SUNDAY SET, HANG EIGHT's two beats, dark);
     cmp al, [ffo_mooded]        ; a Hercules's module does nothing with it
-    je .r
+    je .small
     mov [ffo_mooded], al
     mov ah, FFV_CSET
     FFE_VCALL FFV_POSE
-    jmp short .r
+    jmp short .small
 
 ; ffo_clock - [ffo_steps] have gone since the last look: the timers and the blinks; and
 ; [ffo_dt] = them. Clobbers AX, BX, CX, DX

@@ -31,8 +31,8 @@ CLASS = {"eye_l": "AMB", "eye_r": "AMB", "mouth": "AMB", "sun": "AMB", "legs": "
 BITS = {"cga": 2, "herc": 1}
 # a slot's cell, bytes a line and lines: two places of its thing that can be told as one change. More than it holds: the plate is put
 # back and the thing drawn anew, which is right as well and is two boxes to write
-CELL = {"cga": ((9, 34),) * 3 + ((9, 34), (8, 28)), "herc": ((9, 52),) * 3 + ((9, 50), (8, 44))}
-SLOT = (("gull", "thief"),) * 3 + (("diver", "shoal"), ("bottle", "crest", "spray", "jet", "cone", "drop"))
+CELL = {"cga": ((9, 34),) * 3 + ((9, 28), (9, 32), (7, 16), (9, 28)), "herc": ((9, 52),) * 3 + ((9, 42), (9, 50), (7, 24), (9, 42))}
+SLOT = (("gull", "thief"),) * 3 + (("diver",), ("shoal",), ("bottle",), ("crest", "spray", "jet", "cone", "drop"))
 _P = {}
 
 
