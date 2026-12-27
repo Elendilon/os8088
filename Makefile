@@ -23802,13 +23802,21 @@ $(BUILD)/event360.img: $(BUILD)/flipper.o88 $(BUILD)/EVENTHZN.FFT tools/os88disk
 # All three tables and the game on one 720KB floppy (117.6)
 $(BUILD)/flip-720.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
 	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/flipper.o88
+# THE EIGHT-FLIPPER TEST TABLE (FLIPPER-SPEC 119.6; tests/flipper/ff8.py): on no disk that ships, and built by its rows alone
+FF_8SRC := tests/flipper/ff8table.py tests/flipper/ff8sim.py tools/fffins.py $(wildcard docs/plans/floppy-flipper/surf/model/o*.py docs/plans/floppy-flipper/surf/model/eightways.table.*) docs/plans/floppy-flipper/surf/out/eightways.json
+$(BUILD)/ff8fins.bin: tests/flipper/ff8fins.asm tests/flipper/ff8fins.inc $(FF_INC) $(BUILD)/ffexpt.inc
+	python3 tools/fftlink.py --code $< -I $(BUILD) -I tests/flipper $(if $(FFTEST),-D FF_TEST) -o $@ --map $(BUILD)/ff8fins.map
+$(BUILD)/EIGHT.FFT: $(FF_FFT) $(FF_ESCSRC) $(FF_8SRC) $(BUILD)/ff8fins.bin
+	python3 tests/flipper/ff8table.py --build $(BUILD) -o $@ --report
+$(BUILD)/eight-t720.img: $(BUILD)/flipper.o88 $(BUILD)/EIGHT.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(BUILD)/EIGHT.FFT $(BUILD)/flipper.o88
 # ...and for a 720KB drive, which the rows that began before 117 boot (tests/flipper/ffs1.py)
 $(BUILD)/escape-t720.img: $(BUILD)/flipper.o88 $(BUILD)/ESCAPE.FFT tools/os88disk.py
 	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(BUILD)/ESCAPE.FFT $(BUILD)/flipper.o88
 # the TEST engine's disks, in its private tree (FFTEST=1), for the suite's
 # rows to declare in wants=: the inner make is what knows whether it is
 # current, so this rule always asks it
-$(BUILD)/fftest/event360.img $(BUILD)/fftest/640k-360.img $(BUILD)/fftest/escape-t720.img: FFTEST-ASK
+$(BUILD)/fftest/event360.img $(BUILD)/fftest/640k-360.img $(BUILD)/fftest/escape-t720.img $(BUILD)/fftest/eight-t720.img: FFTEST-ASK
 	$(MAKE) BUILD=$(BUILD)/fftest FFTEST=1 $@
 .PHONY: FFTEST-ASK
 FFTEST-ASK:
