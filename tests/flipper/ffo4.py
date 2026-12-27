@@ -221,7 +221,7 @@ def attract(card, broken=None):
             w.fail(0, "attract after a game: %d images, the rule's %d" % (k, R.over))
         w.run(R, 40, "after the game")
         print("  the game over: attract again after %d images" % k)
-        ffe10.anykey(w)
+        ffe10.anykey(w, home=S.FL[0]["home"])
         m.bp_exec()
         m.key("Escape")
         m.run()

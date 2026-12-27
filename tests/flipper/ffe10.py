@@ -502,9 +502,9 @@ def begin(w, R, key, name):
     return w.state()
 
 
-def anykey(w, waits=None):
+def anykey(w, waits=None, home=0):
     """PRESS ANY KEY (FLIPPER-SPEC 98.1), on either table: `waits` = the state of a ball that
-    waits for a key (640K's), or None. Every tap here is DOWN AFTER a frame has read the keys and
+    waits for a key (640K's), or None; `home` the place the left flipper rests at. Every tap here is DOWN AFTER a frame has read the keys and
     UP BEFORE the next does. The engine is stopped at an image's end, and is left there."""
     g, m = w.g, w.m
     end, mid = g.eat("..@ffe_t_end"), g.eat("..@ffe_t_rows")
@@ -557,7 +557,7 @@ def anykey(w, waits=None):
     m.key("ShiftLeft", down=True, up=False)
     begun("ShiftLeft held in attract")
     frames(40)
-    up = lambda: word("ffs_fp")                             # noqa: E731
+    up = lambda: word("ffs_fp") != home                     # noqa: E731
     if up() or waits is not None and word("ffs_state") != waits:
         w.fail(0, "any key: the Shift that began the game lifts its flipper, or sent the ball (state %d)" % word("ffs_state"))
     m.key("ShiftLeft", down=False, up=True)
