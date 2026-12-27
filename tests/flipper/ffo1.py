@@ -36,6 +36,7 @@ class Game(ffo2.Game):
         st = super().state()
         if self.card != "vga":                     # (a box that is due goes when there is time: what the GLASS has of each)
             st["pose"] = tuple(self.m.read(self.vat("ffv_gp"), ffsurf.NFL))
+        st["on"] = self.m.read(self.eat("fin_on"), 1)[0]
         if self.card == "vga":                     # (what the module shows, which may not be what was asked)
             st["ask"], st["cam"] = st["cam"], self.word(self.vat("ffv_cur"))
             st["left"], st["cur"] = self.m.read(self.vat("ffv_zleft"), 1)[0], self.m.read(self.vat("ffv_zcur"), 1)[0]
@@ -125,7 +126,7 @@ class Stage:
 
 
 def run(card, images, broken=None):
-    seen, looks, waves, had = set(), set(), set(), []
+    seen, looks, waves, had, ghosts, steady = set(), set(), set(), [], {}, []
     with ffo2.boot(card) as ui:
         g = Game(ui, card)
         print("==== %s\n  load: %.1f s from Enter to the first frame: %.1f in reads, %.1f unpacking, %d reads" % ((card,) + g.start()))
@@ -159,6 +160,13 @@ def run(card, images, broken=None):
             for f, p in zip(T.sprites(card), st["pose"]):
                 if f["y"] < st["cam"] + pic.d["view"] and f["y"] + f["h"] > st["cam"]:
                     seen.add((f["name"], p))
+            # A FIN THAT IS NOT WON IS ON NOBODY'S ARM. (The poses are what the GLASS has, and it is judged by them: they do not say who should be there)
+            if not steady or steady[0] != st["on"]:
+                steady[:] = [st["on"], st["frames"]]
+            for k, f in enumerate(T.sprites(card)[:ffsurf.NFL]):
+                if k >= ffsurf.OWN and st["frames"] - steady[1] > 8 and f["y"] < st["cam"] + pic.d["view"] and f["y"] + f["h"] > st["cam"]:
+                    if (st["pose"][k] == ffsurf.AWAY) == bool(st["on"] >> k & 1):
+                        ghosts.setdefault(f["name"], set()).add(st["frames"])
             told(st)
         pic.note = note
         judge, late = pic.judge, {}
@@ -228,13 +236,15 @@ def run(card, images, broken=None):
         want = {(n, k) for i, (n, p) in enumerate(ffsurf.FINS) for k in range(len(p) + (i >= ffsurf.OWN))}
         print("  %d of the %d poses were in a view (not: %s); the looks %s; %d of a wave's 72 pictures of the sea" % (
             len(want & seen), len(want), sorted(want - seen), sorted(looks), len(waves)))
+        if ghosts:
+            print("  A FIN IS THERE AND IS NOT WON, or is won and is not there: %s" % {k: "%d images" % len(v) for k, v in ghosts.items()})
         m.pause()
         g.shot("o1-%s.png" % card)
         m.run(); m.key("Escape"); m.advance(frames=60)
     if images >= FULL and not broken:
         assert not want - seen, "the run did not show every pose"
         assert card != "vga" or looks >= {0, 1, 2} and len(waves) >= 60, "the run did not show every light, or the waves"
-    return r[0] > images and not r[1]
+    return r[0] > images and not r[1] and not ghosts
 
 
 def look(card):

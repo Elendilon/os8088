@@ -27,14 +27,20 @@ TURN_RUN    equ 256
 TURN_N      equ 3               ; runs an image: 13.5k clocks
 TURN_F      equ 2 * (FFT_NFL - 4)
 
-; turn_init - the four are in the pose the plate has. Clobbers AX, CX, DI, ES
+; turn_init - the four are in the pose the plate has, WHERE THE MODULE LEFT THEM SO: the VGA's.
+; A ring card's lays every box's first pose in its picture (FFV_SHOW), and is asked for the other
+; as for anybody's (fin_show). Told here that they were there already, none was, and all four
+; fins stood on arms that had won none. Clobbers AX, CX, DI, ES
 turn_init:
+    cmp word [ffe_k + FFK_KIND], FFK_VGA
+    jne .r
     push ds
     pop es
     mov ax, TURN_PL
     mov di, ffe_pose + TURN_F
     mov cx, 4
     rep stosw
+.r:
     ret
 
 ; turn_image - Clobbers all but DS
