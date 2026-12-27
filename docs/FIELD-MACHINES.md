@@ -169,6 +169,13 @@ VGA-plus-mono pairing.
 
 What it has found:
 
+- **What its VGA costs** (2026-12-27, out of Set 62): the PVGA1A holds the bus
+  for about 2 clocks a byte, where 86Box charges 6, and MartyPC's `pvga1a`
+  machines are fitted to it. The same rows say **its code runs about 5%
+  faster than a stock 5150's**, which fits a GLaBIOS built with
+  `UNSAFE_REFRESH` (memory refreshed at 1/655 rather than 1/18) and was not
+  read off the ROM. So a CPU figure from here is not a stock 5150's either.
+  V1, under *Standing requests*, would settle both.
 - **The Hercules was not detected** beside the VGA primary — §39.11.1.1. A
   Hercules whose configuration switch has never been written is an MDA, and
   the memory probe correctly rejects that signature; the probe now writes
@@ -775,6 +782,18 @@ folder.
 *What NOT to ask for.* Nothing about how many calls a frame makes — settled
 in the container. Only the ops/s figure, the two things a person sees, and
 the three canvas counters.
+
+**V1 — what a VGA really costs, on any 4.77 MHz machine with one: 5150 #2,
+and the OTI-037C.** MartyPC's `pvga1a` rests on nine rows of one run, all in
+mode 12h and none a read or a write by itself, and its `oti037c` on 86Box
+alone. *Boot* the 360 KB system disk with `make bench`'s `build/bench360.img`
+in B:, start GFXBENCH, press R (about half a minute) and send the whole
+`GFXVGA.TXT` it saves: the block `raw bandwidth` answers it. For the
+PVGA1A at 2 clocks and an ordinary refresh, `VRAM write word` should read
+near **4,370 us** against `RAM write word`'s **3,595**; 6 clocks would be
+6,080. *And the ROM*: `RAM write word` near 3,476 instead of 3,595 is a
+machine whose memory is hardly refreshed (and `VRAM write word` is then near
+4,333).
 
 ### Handing over a build
 

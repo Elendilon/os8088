@@ -15,8 +15,8 @@ A twin differs from its machine in `waits = "<card>"` on the VGA and in
 nothing else. They are written by build.sh into the run tree rather than kept
 in the file, so that a machine added there has its twins and no twin can drift.
 The figures of a card are in the patch (devices/vga_waits.rs), their sources in
-docs/MARTYPC-DEBUG.md. No machine
-here has an EGA; one takes `read_wait`/`write_wait`, and there is no name for one.
+docs/MARTYPC-DEBUG.md. No machine here has an EGA; one takes `read_wait` and
+`write_wait`, and no card of its kind has a name.
 """
 import re
 import sys

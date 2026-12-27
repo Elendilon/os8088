@@ -43,6 +43,11 @@ you may finally *time* work rather than only count it. The debugger attached
 to it costs the guest no cycles at all, so measuring does not change the
 measurement.
 
+**Its VGA is a FLOOR unless you ask for a card**: `os8088_xt_vga` charges no
+wait states, so a VGA figure taken on it is short by the card's. Set 62's
+addendum has how much; `OS88_VGA_WAITS=pvga1a` or an `os8088_xt_vga*_pvga1a`
+machine charges them (docs/MARTYPC-DEBUG.md).
+
 **It was cycle-accurate and NOT disk-accurate, and that half has now been
 fixed — read Set 35 before quoting the old ratio.** MartyPC models instruction
 timing, the prefetch queue and bus contention; upstream it modelled **no
@@ -6966,6 +6971,69 @@ slow case and sizing against them is still right**.
 7,882 — **12.1%**, which is within a whisker of §11.94's `gfxbench`-under-icount
 figure of 12.5% for the same pair. An independent confirmation on iron of a
 number that had only ever been counted in instructions.
+
+#### Against MartyPC (2026-12-27): the card holds a byte for 2 clocks
+
+The set above was run between 2026-08-14 and 08-17. The kernels of both days
+(`1a196084`, and `1de7dc1b` in upstream's pull request 92) and their own
+`gfxbench` were built again and run on MartyPC, which charges its VGA no wait
+states. They agree with each other on every row here but the `FONT_RUN` pair
+and the lock pair; the figures are the first kernel's. Microseconds:
+
+| row | bytes read / written on the card | real | MartyPC, as it is | no refresh, no waits | refresh 1/655, 2 / 2 | off by |
+|---|---|---|---|---|---|---|
+| `WM_CLIP_TEST` | 0 / 0 | 71.5 | 75.8 | 71.2 | 71.4 | -0.2% |
+| `GFX_PIXEL` | 1 / 1 | 505.4 | 534.0 | 503.1 | 504.8 | -0.1% |
+| `FONT_CHAR one cell` | 7 / 7 | 620.4 | 654.1 | 612.7 | 619.6 | -0.1% |
+| `GFX_FILL 8x8` | 8 / 8 | 593.5 | 624.2 | 584.6 | 592.3 | -0.2% |
+| `GFX_FILL 256x1` | 2 / 32 | 620.5 | 643.9 | 605.3 | 620.5 | 0.0% |
+| `GFX_FILL 64x64` | 128 / 512 | 3,922.6 | 3,917.8 | 3,657.1 | 3,930.8 | +0.2% |
+| `GFX_BLIT4 solid` | 128 / 512 | 39,498.8 | 41,475.5 | 39,107.1 | 39,434.9 | -0.2% |
+| `FONT_RUN 10 aligned` | 66 / 130 | 7,028.8 | 7,389.0 | - | 7,018.2 | -0.2% |
+| `FONT_RUN 10 skewed` | 110 / 182 | 7,882.0 | 8,277.7 | - | 7,873.5 | -0.1% |
+| `GFX_UNLOCK+LOCK pair` | the cursor's | 316.3 | 324.7 | - | 313.9 | -0.8% |
+| `WM_CLIP_SET+CLEAR` | 0 / 0 | 549.9 | 574.2 | 539.6 | 540.5 | -1.7% |
+
+**Two things differ, and they pull opposite ways.** The real machine runs
+code that touches no video memory in 5.6% LESS time than MartyPC does, and there
+is one way to be faster on the same clock: fewer refresh cycles. MartyPC's PIT
+channel 1 reloads at 18, as both BIOSes program it; taking it to 655 is what
+GLaBIOS's `UNSAFE_REFRESH` build option does, and it lands `WM_CLIP_TEST`.
+**That this machine's ROM was built so is inferred, not read off it.** Its CPU
+rows are therefore about 5% better than a stock 5150's, and the comparison
+with Part 2's mono column in the table above carries that 5%.
+
+**With the refresh out of the way the card is a constant.** Least squares over
+the ten rows but `WM_CLIP_SET+CLEAR`, less the lock pair (the pointer stood
+elsewhere): **2.3 clocks a byte read, 1.8 a byte written**, every row within
+0.1%. Fitted on five rows (`64x64`, `8x8`, `CLIP_TEST`, `PIXEL`, `FONT_CHAR`),
+the other four are predicted within 0.1%; leaving any one row out moves the
+pair by no more than 0.4 and 0.0. MartyPC waits whole clocks, so its `pvga1a`
+is 2 / 2. `GFX_PIXEL` programs the card's registers on every call and fits
+without any wait of theirs. **86Box's 6 / 6 for this chip puts `GFX_FILL 64x64` 20% slow.**
+
+Not explained: `WM_CLIP_SET+CLEAR`'s 1.7%, a row with no video memory in it.
+Not covered: any mode but 12h, a read against a write by itself, active
+display against blanking (a row is many frames long, so it holds their mean).
+
+**What a VGA figure taken on MartyPC was short by**, today's `gfxbench` on
+`os8088_xt_vga` against its twins, with the ordinary refresh:
+
+| row | no waits | `pvga1a` (2 / 2) | 86Box's `oti037c` (6 / 6) | `ibmvga` (8 / 8) |
+|---|---|---|---|---|
+| `VRAM write word`, 2,048 bytes | 3,594 us | +22% | +69% | +93% |
+| `GFX_FILL 256x128` | 9,769 us | +20% | +54% | +76% |
+| `GFX_SCROLL 256x128` | 19,534 us | +12% | +45% | +61% |
+| `GFX_FILL 64x64` | 2,863 us | +9% | +27% | +41% |
+| `GFX_BLIT1 128x128` | 9,048 us | +9% | +25% | +36% |
+| `GFX_BLITP 64x64` | 12,390 us | +8% | +21% | +31% |
+| `whole page of rows` | 741 ms | +4% | +11% | +11% |
+| `FONT_RUN 10 aligned` | 2,786 us | +2% | +4% | +6% |
+| `FONT_CHAR one cell` | 658 us | +1% | +3% | +3% |
+| `GFX_PIXEL`, `GFX_BLIT4 solid` | 447 us, 36.2 ms | 0% | 0%, +1% | 0%, +3% |
+
+So text and small shapes stand as they were, and code that is nothing but
+video memory was a fifth short on the one card that has been measured.
 
 ### Set 63 — a STRADDLED window, priced on iron, and what it costs
 
