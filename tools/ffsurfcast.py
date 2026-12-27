@@ -96,7 +96,7 @@ SLOTS = ("GULL0", "GULL1", "GULL2", "DIVER", "SHOAL", "BOTTLE", "PUFF", "PEEK")
 # ONE CELL FOR ALL OF THEM, for one of them is asked for in an image: addresses a line, lines; and beside it a place each for the plate under it, (column, line, addresses, lines). All of
 # it in the 64 addresses beside the compose buffer; what is left of those is the flippers' (strips())
 CELL = (16, 0, 16, 46)
-SAVE = dict(GULL0=(32, 0, 11, 31), GULL1=(43, 0, 11, 31), GULL2=(54, 0, 11, 31), PEEK=(65, 0, 9, 33), DIVER=(32, 31, 14, 25), SHOAL=(46, 31, 13, 29), PUFF=(59, 33, 12, 27), BOTTLE=(16, 46, 7, 14))
+SAVE = dict(GULL0=(32, 0, 8, 26), GULL1=(40, 0, 8, 26), GULL2=(48, 0, 8, 26), PEEK=(56, 0, 9, 33), PUFF=(65, 0, 12, 27), DIVER=(32, 26, 11, 21), SHOAL=(43, 26, 11, 25), BOTTLE=(16, 46, 7, 14))
 HOLE = 255
 _M = {}
 
@@ -171,38 +171,38 @@ def pictures(sprites, pal):
     body = {}
     for i in range(3):
         for k, n in enumerate(("0", "1", "2", "hit")):
-            p, s = px("tern%d-%s" % (i, n))
+            p, s = px("bird%d-%s" % (i, n))
             p = whole(p)
             if i == 0:                                              # the body: what all three have alike, and any one's where they differ
                 body[n] = p
             out.append(([body[n]] if i == 0 else [body[n], over(body[n], p)], 100 - s["x"], 100 - s["y"]))
     for n in "012":
-        p, s = px("thief-" + n)
+        p, s = px("bandit-" + n)
         p = whole(p)
         b = on(body[n], p.shape[0])
         out.append(([body[n], over(b, p)], 100 - s["x"], 100 - s["y"]))
-    cut = 20
-    p, s = px("thief-1")
+    cut = 16
+    p, s = px("bandit-1")
     out.append(([whole(p)[:, cut:]], 100 - s["x"] - cut, 100 - s["y"]))
     # the diver: his front half, his legs, and what is behind them, with both his fins or with one; all on one ground, so that the same half is the same bytes
     for one in ("", "-one"):
         for n in ("l0", "l1", "r0", "r1", "hit-l", "hit-r"):
-            p, s = px("frog-%s%s" % (n, one))
-            x0, y0, left = 139 if "l" in n else 126, 371, "l" in n
-            q = np.full((26, 56), HOLE, np.uint8)
+            p, s = px("swim-%s%s" % (n, one))
+            x0, y0 = 143 if "l" in n else 133, 374
+            q = np.full((21, 44), HOLE, np.uint8)
             q[s["y"] - y0:s["y"] - y0 + p.shape[0], s["x"] - x0:s["x"] - x0 + p.shape[1]] = p
-            c = 28
+            c = 24
             r = np.nonzero((q != HOLE).any(1))[0]
             q = q[r[0]:r[-1] + 1]
             out.append(([(q[:, :c], 0), (q[:, c:], c)], 160 - x0, 384 - y0 - int(r[0])))
     for n in ("l0", "l1", "r0", "r1"):
-        p, s = px("school" + n)
-        out.append(([(whole(p)[:, :24], 0), (whole(p)[:, 24:], 24)], 60 - s["x"], 33 - s["y"]))
+        p, s = px("fry" + n)
+        out.append(([(whole(p)[:, :20], 0), (whole(p)[:, 20:], 20)], 60 - s["x"], 33 - s["y"]))
     for left in (True, False):                                      # ...the half of them that is out of the rocks: on the right side the left one
         for n in ("l0", "l1", "r0", "r1"):
-            p, s = px("school" + n)
+            p, s = px("fry" + n)
             p = whole(p)
-            out.append(([p[:, :24] if left else p[:, 24:]], 60 - s["x"] - (0 if left else 24), 33 - s["y"]))
+            out.append(([p[:, :20] if left else p[:, 20:]], 60 - s["x"] - (0 if left else 20), 33 - s["y"]))
     for n in ("bottle0", "bottle2"):
         p, s = px(n)
         out.append(([whole(p)], 160 - s["x"], 306 - s["y"]))

@@ -38,13 +38,20 @@ FFOM_GULLS  equ 3
 FFO_WAKE    equ 0FFh            ; the eight runs of the module's own clock
 
 ; ffo_where - FFTH_WHERE: SI = the place the ball is drawn at, [ffe_hide]: not in the gondola,
-; the clam, the wreck, the pelican's pouch, nor when the game is over
+; the clam, the wreck, the pelican's pouch (from the moment he draws breath on), nor when the
+; game is over
 ffo_where:
     call ffow_start             ; (a clip that is to be up: before the camera)
     mov si, ffs_x
     mov al, 0
     cmp byte [ffs_state], FFST_OVER
     je .h
+    cmp byte [ffs_state], FFST_WAIT
+    jne .n
+    cmp word [ffs_charge], 1
+    cmc
+    adc al, 0
+.n:
     cmp byte [ffs_state], FFST_HOLD
     jne .s
     mov bx, [ffs_hold]
@@ -178,7 +185,6 @@ ffo_props:
     call ffo_tgoes
 %endif
     call ffov_boxes
-    call ffov_pick
     jmp .walk
 .goes:
     call ffov_loose
@@ -186,6 +192,7 @@ ffo_props:
     mov ah, FFPL_SAME
     jmp .tell
 .walk:
+..@ffo_t_wk0:
     mov byte [ffo_age], 0
     call ffo_clock
     call ffo_look
@@ -193,7 +200,9 @@ ffo_props:
     jne .card
     mov [ffo_pl + FFPL_LOOK], al
     call ffo_runs
+..@ffo_t_wk1:
     call ffo_lamps
+..@ffo_t_wk2:
     xor ah, ah
 .tell:
     cmp word [ffe_k + FFK_KIND], FFK_VGA
