@@ -10675,3 +10675,28 @@ MOVSB a row. Out of RAM it is dearer: a pixel is a plane, so an address of a dra
 
 The owner: 454KB free before the game is what every table must run in. "If there is more available, and there is a benefit to using it ..., and the code to do the shifting itself is small and the choosing the method is cheap in runtime, then
 we can use the extra ram for that purpose - if it is there to use." `ff_ballmore` (122.3) is the model of it: claimed last, chosen at the launch, no launch refused for it, not in `NEEDKB`.
+
+### 123.8 The tables with those mends (2026-12-27)
+
+The VGA, a Sound Blaster, half refresh; 301341e0 / with the mends. EIGHT WAYS' before is 3 games at 6 clocks a byte and 2 at 2, with them it is 4 a card; its colours' walk waits while steps are owed in the second, a trial of the bench's: the cast's
+branch has the rule that ships. The other three are 3 games a side at 6 clocks; at 2 they were not taken before, and are 2 games.
+
+| | flips with a late frame | late of 100 in a flip | late a minute | worst second | seconds under 0.95 | running | longest, ms | bars missed |
+|---|---|---|---|---|---|---|---|---|
+| EIGHT WAYS, 6 clocks a byte | 98 / 66% | 26.0 / 11.9 | 82 / 40 | 0.77 / 0.83 | 4.3 / 2.8% | 11 / 6 | 57 / 86 | flips, running, longest, worst second |
+| EIGHT WAYS, 2 | 97 / 48% | 22.3 / 6.5 | 72 / 23 | 0.85 / 0.88 | 3.1 / 1.3% | 5 / 4 | 57 / 57 | flips, running, worst second, a key at 100 ms |
+| 640K, 6 | 34 / 30% | 5.3 / 4.3 | 22 / 15 | 0.87 / 0.85 | 1.4 / 1.9% | 5 / 4 | 43 / 43 | flips, running, worst second |
+| ESCAPEMENT, 6 | 32 / 24% | 4.5 / 3.3 | 18 / 13 | 0.92 / 0.90 | 0.3 / 0.1% | 4 / 5 | 43 / 43 | flips, running |
+| Event Horizon, 6 | 9 / 9% | 0.9 / 1.0 | 6 / 4 | 0.92 / 0.92 | 0 / 0 | 2 / 3 | 43 / 43 | running |
+| 640K, 2 | 27% | 3.4 | 14 | 0.90 | 0.6% | 4 | 43 | flips, running, worst second |
+| ESCAPEMENT, 2 | 17% | 1.6 | 6 | 0.94 | 0 | 2 | 44 | none |
+| Event Horizon, 2 | 6% | 0.6 | 3 | 0.91 | 0 | 4 | 44 | running |
+
+A game moves a line by 5 to 10 points: 640K's and Event Horizon's flips are as they were, their late frames a minute fewer.
+
+**What the raised picture costs** (every flipper in the view, for every press, two images behind the first at the most): without it EIGHT WAYS had 56% and 27 a minute at 6 clocks, 45% and 18 at 2, and flippers that stood through a tap.
+
+**The 86 ms** is `ffturn.inc`: a pair of fins that comes into the view in another pose than it went has the rest of its store written in that image, 100k to 200k clocks, once or twice a game. It was so before
+as well: which games meet it is chance.
+
+**On a CGA and a Hercules** the mends of the VGA's are off (123.6). ESCAPEMENT, CGA, four games a side: 41% of flips and 36 a minute before, 47% and 38 with what is left of them: no better, and within what a game moves it.

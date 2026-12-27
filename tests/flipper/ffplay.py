@@ -615,6 +615,8 @@ def analyse(r):
             continue
         while i + 1 < len(im) and im[i + 1]["c"] <= c:
             i += 1
+        if i + 9 >= len(im):                          # (the record ends in it)
+            break
         side = [n for n, q in enumerate(r["sides"]) if (q == "L") == (k == "ShiftLeft")]
         inn = lambda b, n: r["boxes"][n][0] < b["ffe_cam"] + r["view"] and r["boxes"][n][1] > b["ffe_cam"]        # noqa: E731
         at, first, seen = im[i], None, {}
