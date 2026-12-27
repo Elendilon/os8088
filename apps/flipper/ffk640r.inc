@@ -181,6 +181,23 @@ ffk_turbo_off:
     mov ax, FFEV_TURBOOFF << 8
     jmp ffp_emit
 
+; ffk_score - DX:AX points more, and the score stops at 9,999,999. Clobbers AX, DX
+ffk_score:
+    add ax, [ffs_score]
+    adc dx, [ffs_score + 2]
+    cmp dx, 9999999 >> 16
+    jb .sc
+    ja .top
+    cmp ax, 9999999 & 0FFFFh
+    jbe .sc
+.top:
+    mov ax, 9999999 & 0FFFFh
+    mov dx, 9999999 >> 16
+.sc:
+    mov [ffs_score], ax
+    mov [ffs_score + 2], dx
+    ret
+
 ; -----------------------------------------------------------------------------
 ; THE PLAY CLOCKS ARE OWED, as Event Horizon's are (ffrules.inc; FLIPPER-SPEC 118.13).
 ; The model takes a step from mode_t and save_t and moves the heat in every step
@@ -449,7 +466,7 @@ ffp_rules:
     shr dx, 1
     rcr ax, 1
 .whole:
-    jmp ffk_score
+    call ffk_score
 .r:
     call ffk_arm                ; (a program begun, Turbo in or out, a card bought)
 .last:                          ; the step's end, from anywhere
@@ -497,6 +514,14 @@ ffp_rules:
     FFK_EMIT FFEV_MEMFULL
 .end1:
     jmp .end
+.cht:                           ; in a tilt it earns nothing; but the last to stand, and
+    mov ax, [ffp_sb1]           ; the bank fills again: no other chip is left to ask it
+    or ax, [ffs_drop_t]
+    jnz .ch4
+    mov ax, [ffq + FFQ_DROP_RESET]
+    mov [ffs_drop_t], ax
+.ch4:
+    jmp .next
 .sling:
     mov ax, 10
     jmp short .at
