@@ -334,9 +334,10 @@ def run(card, images, broken=None, cast=False):
                 for q in had[::-1]:
                     if q["frames"] < since - 3 or not (off & cell).any():
                         break
-                    if (tuple(q["pose"]), q["loose"]) not in tried:
-                        tried.add((tuple(q["pose"]), q["loose"]))
-                        off &= ~cell | (o != pic.undisplay(obs.copy(), pic.expect(dict(v, pose=q["pose"], loose=q["loose"])), v["cam"])[1])
+                    for t in (tuple(v["loose"]), q["loose"], (None,) * 7):       # (that ground with what lies there now, with what did then, and bare: where it was in the way)
+                        if (tuple(q["pose"]), t) not in tried:
+                            tried.add((tuple(q["pose"]), t))
+                            off &= ~cell | (o != pic.undisplay(obs.copy(), pic.expect(dict(v, pose=q["pose"], loose=t)), v["cam"])[1])
             return int(off.sum())
 
         def straddles(obs, v):

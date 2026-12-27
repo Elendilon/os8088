@@ -10593,8 +10593,8 @@ pictures (`FFXK_*`). It refuses when the two do not say the same things in the s
 `[ffv_srun]`, and its callers (`ffv_glass`, `ffv_fresh`, `ffv_sover`, `ffv_bands`) go on piece by piece. That is 12.6KB on a CGA and 19.8KB on a Hercules.
 
 **No claim is added**, for a table may hold eight and has them. A CGA's boxes are in the pose store. A Hercules's are in three places: the first four behind the regions' grid with the flippers, the last two and
-the loose pictures behind the picture's first half (`FFBS_IMG`, `[ffv_lseg]`), the rest behind the ball. Its three chunks have 176, 55 and 124 bytes to spare: **a new box there wants another to go**, and
-`docs/plans/floppy-flipper/surf/cards/sprops.py`'s `DROP` says which first.
+the loose pictures behind the picture's first half (`FFBS_IMG`, `[ffv_lseg]`), the rest behind the ball. Behind the regions and the ball there are 176 and some 100 bytes to spare, behind the picture 5KB: **a new box there goes behind
+the picture** (`FFXB_IMG`), or another goes: `docs/plans/floppy-flipper/surf/cards/sprops.py`'s `DROP` says which first.
 
 ### 124.3 A launch where it is tight
 
@@ -10610,7 +10610,7 @@ then the first claims are in the way. EIGHT WAYS' five of 62KB on a Hercules wit
 - The gondola is shut, and **open in HANG EIGHT alone**; with the ball in it the ball is at its window.
 - A ball out of breath is a picture of its own in the ball's place as it sinks, and the ball is not drawn.
 - A fin that is won leaves whoever wore it, and lamps, breath, waves, the push, the airship's bulbs and what sleeps in the wreck are boxes that go by the state, a quarter of them each time the rule is asked.
-- **A loose thing begins 16 pixels in from the table's side**: these cards do not clip one across.
+- **A loose thing begins 12 pixels in from the table's side** (what goes with the ball, 16): these cards do not clip one across.
 
 ### 124.5 Loose things that cross, and boxes that change under them
 
@@ -10633,7 +10633,7 @@ every image in which the view goes up to him they are there, or it fails; red wh
 each of a Shift's flippers in each image, 110k clocks an image; the pelican under a bird brought all his picture up to date at one go; three birds that crossed were made again together, 60k to 200k. So:
 
 - **From a Shift's key, a flipper's move or a strike to nine images behind it nothing of the cast is done**, not the rule either. A reaction begins when that is past, and lasts as long as it would have.
-- **What is on that side's flippers is put away** with the key, before they have moved, and comes back behind it (`FFV_LOOSE`, AL = 0FDh). That is what can be seen of all this: a bird is gone for a third of a second when the fin it is over strikes.
+- **A thing over a flipper that the ball is near is not there** (`ffox_loose`, `.fins`; a tenth of the time), and what is over one that is far from the ball is put away with the key, before it has moved (`FFV_LOOSE`, AL = 0FDh). That, and that nothing of the cast stirs for a third of a second, is what can be seen of all this.
 - In the images between, one in three asks the rule and tells the boxes, two move one loose thing each, and **only when the image has the time** by the engine's clock (`ffox_time`; `FFOX_RULE`, `FFOX_MOVE`).
 - **A thing on what changed is laid again as it is**, and its cell is made in a turn of its own (`FFBS_HIDE`, `ffv_lagain`, `[ffv_lhid]`). For a few images what was under it is seen round it.
 - Those flippers are known to be clear till a thing is told again (`[ffv_lclr]`), so the rest of the flip asks a bit a flipper.
@@ -10641,4 +10641,22 @@ each of a Shift's flippers in each image, 110k clocks an image; the pelican unde
 - **The birds, the diver and the shoal are 24 pixels across**, not 32, as the VGA's are smaller too: a move was 43k clocks on a Hercules, by its size.
 
 The other tables have none of this: `FFBS_HIDE` is EIGHT WAYS'.
+
+As played (`ffplay.py`, four games each, half refresh, with the flip's own mend of 2026-12-27; games differ by some five points):
+
+| | flips with a late frame | late of 100 in a flip | elsewhere | longest gap |
+|---|---|---|---|---|
+| Hercules, no cast | 21% | 3.2 | 0.1 | 60 ms |
+| ...the cast as it was first built (three games, without that mend: 31% to 48%, 7.0 to 9.2, 0.2 to 0.3 with no cast) | 74% | 25.9 | 5.0 | 100 ms |
+| ...the cast | 33% | 6.1 | 0.7 | 79 ms |
+| CGA, no cast | 31% | 3.9 | 0.2 | 67 ms |
+| ...the cast | 41% | 7.5 | 0.8 | 67 ms |
+
+**What is left falls where the view flies**: such an image of a flip is late in 23 of a hundred on a Hercules (14 with no cast) and 32 on a CGA (13), one whose view stands in 1 and 3. Nothing is told in it; rows that come in with a bird
+on them are laid a row at a time (`ffv_lrow`), and the ball over boxes the picture is behind for (`ffv_sover`). With no loose thing at all a Hercules had 33%, 4.5 and 0.3 where that build had 41%, 6.5 and 0.8.
+
+### 124.7 Whose sprites are whose
+
+**The loose sprites are as many as a table has** (`[ffv_lnum]`), not as many as there may be: 640K has 53 props behind its ten. With `FFLO_MAX` 8 and the most taken for the number, six of those were laid as loose things; 171 of
+1,200 images of its game on a CGA were wrong. `flipper-k640-played-cga` found it.
 

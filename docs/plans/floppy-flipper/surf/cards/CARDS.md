@@ -200,7 +200,7 @@ A VGA moves the water, the waves and the lamps by its colours. Here:
 All of it, in [FLIPPER-SPEC 124](../../../../FLIPPER-SPEC.md): each pose by its own rows (124.2), a background that is not black, on an EGA too and from the first image (124.1), a face's three boxes in one image, and loose things
 that may cross each other and boxes that change (124.5). The displays are drawn on colour 0, so on a CGA their glass is blue.
 
-**It is full.** The Hercules's three chunks have 176, 55 and 124 bytes to spare. A new box or picture there wants another to go: `DROP` in `sprops.py` is the order.
+**A Hercules is nearly full**: a new box goes behind the picture, where 5KB are left (124.2), or another goes: `DROP` in `sprops.py` is the order. The birds, the diver and the shoal are 24 pixels across and not 32, for the time a move takes (124.6).
 
 ## Checked in every run
 
