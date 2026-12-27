@@ -229,7 +229,7 @@ class Rig:
                 ("ffs_ball", "H", 1), ("ffs_score", "I", 1), ("ffs_level", "H", 1), ("ffs_nev", "H", 1), ("ffe_frames", "H", 1), ("ffe_miss", "H", 1), ("ffe_cam", "H", 1),
                 ("ffe_bcx", "H", 1), ("ffe_bcy", "H", 1), ("ffe_bfr", "H", 1), ("ffe_bfl", "B", 1), ("ffe_set", "B", 1), ("ffe_field", "B", 1),
                 ("ffe_long", "B", 1), ("ffe_owe", "B", 1), ("ffe_nk", "H", 1), ("ffe_hot", "B", 1), ("ffe_clip", "B", 1), ("ffe_hide", "B", 1),
-                ("ffe_attr", "B", 1), ("ffe_pose", "B", 2 * 72), ("ffe_lit", "B", 44)]
+                ("ffe_attr", "B", 1), ("ffs_fp", "H", nfl), ("ffe_pose", "B", 2 * 72), ("ffe_lit", "B", 44)]
         self.at_flip = [w for w in want if w[0] in g.e]
         self.peek = [[g.eat(n), struct.calcsize("<%d%s" % (k, t))] for n, t, k in self.at_flip] + [[g.eat("ffq") + A["FFQ_STEPS"], 2]]
         self.at_flip.append(("steps", "H", 1))
@@ -624,6 +624,8 @@ def analyse(r):
                  and any(b["pose"][n] != rest[n] for b in im)]
         if r["table"] == "ways":                  # (one that is not won has the plate for its picture: 3)
             there = [n for n in there if n < 2 or at["pose"][n] != 3]
+        if "ffs_fp" in at:                        # (one the model moved)
+            there = [n for n in there if any(b["ffs_fp"][n] != at["ffs_fp"][n] for b in im[i + 1:i + 9])]
         for m_, b in enumerate(im[i + 1:i + 13]):
             for n in there:
                 if n not in seen and b["pose"][n] != rest[n]:
