@@ -849,7 +849,7 @@ ff_inl:
 
 ; -----------------------------------------------------------------------------
 ; ff_claimall - every claim whose size the directory says, before a chunk is
-; read (the ball's, ff_ball, wait for its frames' height). An owner may hold
+; read. An owner may hold
 ; EIGHT (SPEC.md 50), the engine, the video module and the shell among them:
 ;       all        the first map (with the sound), and the STAGING buffer (ff_scr,
 ;                  [ff_scrb] bytes): where a group is read. On the ring cards
@@ -857,8 +857,10 @@ ff_inl:
 ;                  (FLIPPER-SPEC 102.4); the VGA's goes back when its bands
 ;                  are in VRAM
 ;       the ring cards  the picture (the Hercules: its first band)
+;                  the ball
 ;       Hercules   the picture's second band with the clips behind it, the
-;                  second map; two for the ball, the poses behind the second
+;                  second map; THE POSE STORE RIDES THE BALL'S CLAIM
+;                  (FLIPPER-SPEC 31, 120), a band of its own that holds no line
 ;       the others the clips with the second map behind them, or, that not
 ;                  fitting 64KB, a CGA's poses; what is left over by itself
 ; CF = 1 and [ff_err]
@@ -962,19 +964,38 @@ ff_claimall:
 .rest:
     cmp byte [ff_card], FFK_CGA
     jb .vga
-    ja .ok
+    ja .hball
     cmp word [ff_link + FFL_POSE], 0
-    jne .ok
+    jne .cball
     mov ax, FFC_ART | 0100h
     call ff_ulen
     or ax, ax
-    jz .ok
+    jz .cball
     call ff_claimb
     jc .r
     mov [ff_link + FFL_POSE], dx
+.cball:                         ; the ball's frames, and what the module makes of them
+    mov ax, FFC_BALL
+    call ff_ulen
+    add ax, FFB6_MOREC
+    call ff_claimb
+    jc .r
+    mov [ff_link + FFL_BALL0], dx
 .ok:
     clc
 .r:
+    ret
+.hball:                         ; the Hercules's, and its poses behind them
+    mov ax, FFC_ART | 0200h
+    call ff_ulen
+    xchg ax, cx
+    mov ax, FFC_BALL
+    call ff_ulen
+    add ax, FFB6_MORES
+    call .behind
+    jc .r
+    mov [ff_link + FFL_BALL0], dx
+    mov [ff_link + FFL_POSE], bx
     ret
 .vga:
     mov ax, FFC_BALL
@@ -1494,14 +1515,10 @@ ff_put:
     pop es
     mov al, [ff_ent + FFD_ID]
     cmp byte [ff_card], FFK_VGA
-    jne .ring
+    jne .ok
     cmp al, FFC_ART
     jne .ok
-    jmp ff_band
-.ring:
-    cmp al, FFC_BALL
-    jne .ok
-    jmp ff_ball
+    jmp short ff_band
 .ok:
     clc
 .r:
@@ -1520,10 +1537,8 @@ ff_dest:
     FF_DEST FFC_SCENES, 1, FFK_ALL, ff_link + FFL_CLIPS
     FF_DEST FFC_COLL, 0, FFK_ALL, ff_link + FFL_MAP0
     FF_DEST FFC_COLL, 1, FFK_ALL, ff_link + FFL_MAP1
-    FF_DEST FFC_BALL, 0, FFK_VGA, ff_link + FFL_BALL0
+    FF_DEST FFC_BALL, 0, FFK_ALL, ff_link + FFL_BALL0
     FF_DEST FFC_BALL, 1, FFK_VGA, ff_link + FFL_BALL1
-    FF_DEST FFC_BALL, 0, FFK_CGA, ff_link + FFL_IMG0 ; the raw frames: where the
-    FF_DEST FFC_BALL, 0, FFK_HERC, ff_hp2    ; picture, its second band, will be
     FF_DEST FFC_ART, 0, FFK_VGA, ff_scr
     FF_DEST FFC_ART, 0, FFK_ALL, ff_link + FFL_IMG0
     FF_DEST FFC_ART, 1, FFK_HERC, ff_hp2
@@ -1567,65 +1582,6 @@ ff_band:
     push ds
     pop es
     clc
-    ret
-
-; ff_ball - a ring card's raw ball frames are at DX: shifted four ways into a
-; claim or two. THE POSE STORE RIDES THE BLUR FRAMES' CLAIM (FLIPPER-SPEC 31)
-; where the table has it as a band of its own that holds no line (FFC_ART #2:
-; the Hercules, whose launch holds all eight claims): that claim is made the
-; store's size bigger, and [FFL_POSE] is a segment over its tail. CF = 1 and
-; [ff_err]
-ff_ball:
-    mov [ff_raw], dx
-    mov es, dx
-    call ffl_v_bsize            ; AX, DX = the two segments' paragraphs
-    jc .r
-    mov [ff_bpar], dx
-    push ax
-    xor ax, ax
-    or dx, dx
-    jz .nor
-    mov ax, FFC_ART | 0200h
-    call ff_ulen
-    add ax, 15
-    mov cl, 4
-    shr ax, cl
-.nor:
-    mov [ff_ppar], ax
-    pop ax
-    call ff_claimp
-    jc .r
-    mov [ff_link + FFL_BALL0], dx
-    mov [ff_link + FFL_BALL1], dx
-    xor cx, cx
-    mov ax, [ff_bpar]
-    or ax, ax
-    jz .shift
-    add ax, [ff_ppar]
-    call ff_claimp
-    jc .r
-    mov [ff_link + FFL_BALL1], dx
-    mov cx, dx
-.shift:
-    mov es, [ff_raw]
-    mov dx, [ff_link + FFL_BALL0]
-..@ff_t_shift0:
-    call ffl_v_shift
-..@ff_t_shift1:
-    cmp word [ff_ppar], 0
-    je .ok
-    mov dx, [ff_link + FFL_BALL1]
-    mov ax, [ff_bpar]
-    xor cx, cx
-    mov bl, SEG_SUB
-    call OSAPI_SEG              ; DX = a segment over the claim's tail
-    jc .r
-    mov [ff_link + FFL_POSE], dx
-.ok:
-    clc
-.r:
-    push ds
-    pop es
     ret
 
 ; ff_image - the ring cards: every chunk is in; the picture's segments and the
@@ -3014,7 +2970,7 @@ ff_vgaart:
     ret
 
 %include "ffunz.inc"            ; fpk_unpack
-%include "ffload.inc"           ; ffl_*: the directory, the shifts, the upload, the link
+%include "ffload.inc"           ; ffl_*: the directory, the upload, the link
 
 ; --- data -----------------------------------------------------------------------
 ff_fname:   times 13 db 0       ; SHELL: the selected table's (ff_shfname): 8.3 and its 0
@@ -3104,9 +3060,6 @@ FFVAR ff_gbase, 2               ; where in the buffer,
 FFVAR ff_rdn, 2                 ; the last read's bytes
 FFVAR ff_front, 1               ; a chunk of this group is unpacked at the buffer's front
 FFVAR ff_gcnt, 1                ; ...and how many it has (after ff_front: zeroed with it)
-FFVAR ff_raw, 2
-FFVAR ff_bpar, 2                ; the blur frames' paragraphs (0: with the roll)
-FFVAR ff_ppar, 2                ; ...and the pose store's behind them (0: none)
 FFVAR ff_next, 4                ; where the table's next read would follow
 FFVAR ff_ent, FFD_SIZE          ; a directory entry
 FFVAR ff_hent, FFD_SIZE         ; HELP (ff_help): its chunk's directory entry

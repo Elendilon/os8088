@@ -313,9 +313,8 @@ FFL_PAL     equ 14              ; ...FFC_PAL's bytes (0: none)
 FFL_VSEG    equ 16              ; the card's framebuffer segment (FSI_SEG)
 FFL_IMG0    equ 18              ; the table image in RAM (the 6845 cards)...
 FFL_IMG1    equ 20              ; ...and its second half (the Hercules)
-FFL_BALL0   equ 22              ; the ball's frames...
-FFL_BALL1   equ 24              ; ...and the blur frames' segment; on the VGA a
-                                ; table's second ball (0: it has one)
+FFL_BALL0   equ 22              ; the ball's frames
+FFL_BALL1   equ 24              ; the VGA's: a table's second ball (0: it has one)
 FFL_SPLIT   equ 26              ; the first line held in FFL_IMG1
 FFL_SET     equ 28              ; the settings: FFS_*, and in the high byte FFYO_*
 FFL_MAP0    equ 30              ; the collision map, level 0 (48,000 bytes)
@@ -773,10 +772,16 @@ FFBV_PAIR   equ FFBV_AREA + 4 * FFBV_NAREA ; words: where THE FLIPPERS' CHANGES 
 FFBV_BODY   equ FFBV_PAIR + 6
 FFBV_SHW    equ 5               ; a shape's rectangle: addresses a row, at most...
 FFBV_SHH    equ 16              ; ...and rows
-; the 6845 cards', after ffl_v_shift: the head above, then 6 bytes a row and
-; 4 shifts a frame - the roll masks, the roll frames, and (here or in a
-; segment of their own) each blur frame's mask and pixels
+; the 6845 cards', as it is in the file (FLIPPER-SPEC 6.7, 120): the head above, the roll
+; frames' one mask and the frames, FFB_RW bytes a row, then each blur frame's mask and
+; pixels, FFB_BW. What FFV_INIT makes of it in play is over it: on a CGA every frame at four
+; shifts, rows of 6 (ffball4.inc); on a Hercules the blur frames as STRIPS (ffball1.inc), which
+; tools/fftable.py makes too, and refuses a ball whose are over FFB6_STRIPS. FFB6_MORE* =
+; the claim's bytes over the chunk's
 FFB6_ROWB   equ 6
+FFB6_STRIPS equ 20416
+FFB6_MORES  equ FFB6_STRIPS - FFB_NBLUR * 10 * 26
+FFB6_MOREC  equ (FFB_NROLL + 1) * 13 * (24 - 4) + FFB_NBLUR * 16 * (48 - 10)
 
 ; =============================================================================
 ; THE PHYSICS'S NUMBERS (FLIPPER-SPEC 6.9). NOTHING here is a value: these are
