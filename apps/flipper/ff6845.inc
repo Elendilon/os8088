@@ -500,7 +500,7 @@ ffv_sbox:
 .loose:
     mov ax, bx
     sub ax, [ffv_lfst]
-    cmp ax, 2 * FFLO_MAX
+    cmp ax, [ffv_lnum]
     jae .rec
     shr ax, 1
     mov si, ffv_ls + LS_OB
@@ -1928,9 +1928,11 @@ ffv_tabs:
     mov di, [ffv_lfst]          ; (the loose things': last of the owed)
     cmp di, 0FFFFh
     je .nl
+    mov cx, [ffv_lnum]          ; (as many as there are: 640K has 53 props behind its ten)
+    shr cx, 1
+    jcxz .nl
     shl di, 1
-    add di, ffv_sy0
-    mov cx, FFLO_MAX            ; (and in an order of their own: every old place put
+    add di, ffv_sy0             ; (in an order of their own: every old place put
     mov ax, FV_LOOSE            ; back, then the cells as the slots are - one lies over
 .lo:                            ; those before it, whichever was told first)
     stosw
@@ -3046,7 +3048,7 @@ ffv_posew:
 .loose:
     mov ax, bx
     sub ax, [ffv_lfst]
-    cmp ax, 2 * FFLO_MAX
+    cmp ax, [ffv_lnum]
     jae .fbox
     call ffv_lglass
     jmp short .f

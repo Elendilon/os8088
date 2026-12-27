@@ -118,6 +118,7 @@ def poke(g, **words):
 
 
 FULL = 1400
+AGED = 60                                          # images a thing may wait for its turn, a Shift or two among them
 LAGS = (9, 14, 20, 28)                              # images a colour may be owed for, tried in turn
 LATEST = LAGS[-1]
 GLIDE = 80                                          # every so many images the ball is sent the length of the table and back...
@@ -198,7 +199,11 @@ SCENES = [(130, 150, 0, ("FLINCH", "GRIT"), {}), (160, 130, 0, ("BOY",), {}), (1
           (160, 420, 2, (), {}), (260, 420, 2, (), {}), (160, 560, 2, ("MHIT",), dict(ffs_got=0)), (160, 560, 2, ("MIN",), {}), (160, 540, 2, ("SHUT",), {}),
           (160, 560, 2, (), dict(ffs_got=63)), (160, 580, 2, (), dict(ffs_whale=2)), (160, 580, 2, (), dict(ffo_spoutt=50)), (160, 520, 2, (), dict(ffs_push_t=400, ffs_air=60, ffs_got=0)),
           (160, 200, 0, (), {}), (60, 304, 0, (), dict(ffs_botx=150 * 64)), (160, 330, 1, ("DUNK", "SPLASH"), {}),
-          (100, 14, 0, (), dict(ffs_hang_t=9000, ffs_gulls=2)), (100, 14, 0, (), dict(ffs_hang_t=9000, ffs_gulls=2)), (120, 120, 0, (), dict(ffs_fed=3)), (60, 130, 0, (), dict(ffs_state=1, ffs_charge=90)), (120, 120, 0, (), dict(ffs_fed=3))]
+          (100, 14, 0, (), dict(ffs_hang_t=9000, ffs_gulls=2)), (100, 14, 0, (), dict(ffs_hang_t=9000, ffs_gulls=2)), (120, 120, 0, (), dict(ffs_fed=3)), (60, 130, 0, (), dict(ffs_state=1, ffs_charge=90)), (120, 120, 0, (), dict(ffs_fed=3)),
+          # (what has to wait for its turn, once more)
+          (200, 405, 2, ("DIVER",), dict(ffs_got=8)), (200, 405, 2, (), dict(ffs_got=8)), (90, 400, 2, (), dict(ffs_got=8)), (200, 405, 2, ("DIVER",), dict(ffs_got=0)), (60, 290, 0, (), dict(ffs_botx=150 * 64)),
+          (60, 290, 0, (), dict(ffs_botx=150 * 64)), ((100, 100), (350, 520), 2, (), {}), ((100, 100), (520, 120), 2, (), {}), ((220, 220), (350, 560), 2, (), {}), ((220, 220), (560, 40), 2, (), {}),
+          (160, 520, 2, (), dict(ffs_push_t=400, ffs_air=60)), (160, 520, 2, (), dict(ffs_push_t=400, ffs_air=10))]
 
 
 def run(card, images, broken=None, cast=False):
@@ -294,6 +299,8 @@ def run(card, images, broken=None, cast=False):
                             else:
                                 v["loose"][k] = keep
                     pic.where = best
+                    if r[0]:                       # A THING ON WHAT CHANGED IS LAID AGAIN AS IT WAS, its ground with it, till its own next turn (124.6):
+                        r = (aged(obs, v),) + tuple(r[1:])      # in its cell, and nowhere else, what was there a while ago is right
                 return r
             note(st)
             told_ = {k: v for k, v in pic.told.items() if st["frames"] - v < LATEST + 8}
@@ -308,6 +315,23 @@ def run(card, images, broken=None, cast=False):
             return r
         pic.judge = judged
         either, behind, beam = pic.either, [], []
+
+        def aged(obs, v):
+            o, e = pic.undisplay(obs.copy(), pic.expect(v), v["cam"])
+            y, x = (pic.yoff if card == "herc" else None) or (0, 0)
+            o = o[y:y + e.shape[0], x:x + e.shape[1]]
+            off, cell = o != e, pic.np.zeros(e.shape, bool)
+            for t in {t for q in had[-6:] for t in q.get("loose") or ()} | set(v["loose"]):
+                if t:
+                    px, hx, hy, _ = ffsurf.CARD.loose_pics(ffsurf, card)[t[0]]
+                    a, b = t[2] - hy - v["cam"], (t[1] - hx) * pic.xs
+                    cell[max(0, a - 9):max(0, a + px.shape[0] + 9), max(0, b - 8 * pic.xs):max(0, b + px.shape[1] + 8 * pic.xs)] = True
+            for p, t in {(tuple(q["pose"]), q.get("loose")) for q in had if 0 <= v["frames"] - q["frames"] <= AGED}:
+                if not (off & cell).any():
+                    break
+                e2 = pic.undisplay(obs.copy(), pic.expect(dict(v, pose=p, loose=t)), v["cam"])[1]
+                off &= ~cell | (o != e2)
+            return int(off.sum())
 
         def straddles(obs, v):
             """A RING CARD writes an image's boxes after its sync, and when a stroke moves every flipper in the view (or the image ran long, [ffe_long]) the beam
