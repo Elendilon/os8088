@@ -783,10 +783,11 @@ folder.
 in the container. Only the ops/s figure, the two things a person sees, and
 the three canvas counters.
 
-**V1 — what a VGA really costs, on any 4.77 MHz machine with one: 5150 #2,
-and the OTI-037C.** MartyPC's `pvga1a` rests on nine rows of one run, all in
-mode 12h and none a read or a write by itself, and its `oti037c` on 86Box
-alone. *Boot* the 360 KB system disk with `make bench`'s `build/bench360.img`
+**V1 — what a VGA really costs, on any 4.77 MHz machine with one: 5150 #2
+first.** MartyPC's `pvga1a` rests on nine rows of one run, all in mode 12h and
+none a read or a write by itself. (Its `oti037c` is 86Box's figure alone, and
+no OTI-037C is a machine in this file: the one the owner plays on is 86Box's,
+docs/86BOX.md.) *Boot* the 360 KB system disk with `make bench`'s `build/bench360.img`
 in B:, start GFXBENCH, press R (about half a minute) and send the whole
 `GFXVGA.TXT` it saves: the block `raw bandwidth` answers it. For the
 PVGA1A at 2 clocks and an ordinary refresh, `VRAM write word` should read
