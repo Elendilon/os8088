@@ -6,7 +6,7 @@ table has there, each run whole in the picture the state says, or - what the mod
     python3 tests/flipper/ffo1.py [vga|cga|herc ...] [--images N]
     python3 tests/flipper/ffo1.py vga --look          # pictures of a game as it is played, and no judging
     python3 tests/flipper/ffo1.py vga --story [FROM] [--images N]        # the cast and the loose things, over ffo3.py's staged game (FLIPPER-SPEC 120.19)
-    ... --break shape | wave | turn | piece | fins    # one thing wrong on purpose, to see it fail: a band of the clean copies moved; a
+    ... --break shape | wave | turn | piece | fins | owes    # one thing wrong on purpose, to see it fail: a band of the clean copies moved; a
                                                       # wave taken to be 1.2 s on; the coming pair's runs not written; with
                                                       # --story: a piece of the cast said to be written and not; a bird left where a fin moves
 
@@ -236,6 +236,10 @@ class Story:
         if f:
             self.age = 0
             self.q.stage(f)
+            if self.card == "vga":                  # (A BOX OF THE BALL'S WAS PATCHED TO ONE that is owed out of the view: it is so in one image of twenty)
+                g = self.q.g
+                owed, touch = g.m.read(g.vat("ffv_po"), ffsurf.NFL), bytearray(g.m.read(g.vat("ffv_ptouch"), ffsurf.NFL))
+                g.m.write(g.vat("ffv_ptouch"), bytes(t or bool(o) for t, o in zip(touch, owed)))
         self.q.put("ffe_tin", bytes([keys] * 2)); self.q.put("ffe_ti", b"\0\0")
         self.q.put("ffe_owe", b"\0")
 
@@ -297,6 +301,8 @@ def run(card, images, broken=None, story=None):
         if broken == "piece":                      # (a piece of the cast is said to be written, and is not)
             a = g.vat("cst_write")
             m.write(a, b"\xE8" + struct.pack("<h", g.v["cst_pic"] - g.v["cst_write"] - 3) + b"\xC3")
+        if broken == "owes":                       # (the module says no flipper owes anything: with --story)
+            m.write(g.vat("ffv_v_pose.owes"), b"\x30\xC0" + b"\x90" * 6)
         if broken == "fins":                       # (a thing that lies by a flipper stays there as it moves)
             m.write(g.eat("ffov_fins"), b"\xC3")
         pic, stage = Picture(card), story or Stage(g)
@@ -534,7 +540,7 @@ def main():
     ap.add_argument("--images", type=int, default=0)
     ap.add_argument("--story", type=int, nargs="?", const=0, help="ffo3.py's staged game from this image on, for the cast and the loose things")
     ap.add_argument("--look", action="store_true")
-    ap.add_argument("--break", dest="broken", choices=("shape", "wave", "turn", "piece", "fins"))
+    ap.add_argument("--break", dest="broken", choices=("shape", "wave", "turn", "piece", "fins", "owes"))
     a = ap.parse_args()
     ffo2.build()
     ok = True
