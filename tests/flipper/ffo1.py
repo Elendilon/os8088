@@ -198,7 +198,7 @@ SCENES = [(130, 150, 0, ("FLINCH", "GRIT"), {}), (160, 130, 0, ("BOY",), {}), (1
           (160, 420, 2, (), {}), (260, 420, 2, (), {}), (160, 560, 2, ("MHIT",), dict(ffs_got=0)), (160, 560, 2, ("MIN",), {}), (160, 540, 2, ("SHUT",), {}),
           (160, 560, 2, (), dict(ffs_got=63)), (160, 580, 2, (), dict(ffs_whale=2)), (160, 580, 2, (), dict(ffo_spoutt=50)), (160, 520, 2, (), dict(ffs_push_t=400, ffs_air=60, ffs_got=0)),
           (160, 200, 0, (), {}), (60, 304, 0, (), dict(ffs_botx=150 * 64)), (160, 330, 1, ("DUNK", "SPLASH"), {}),
-          (100, 14, 0, (), dict(ffs_hang_t=9000, ffs_gulls=2)), (120, 120, 0, (), dict(ffs_fed=3)), (60, 130, 0, (), dict(ffs_state=1, ffs_charge=90)), (120, 120, 0, (), dict(ffs_fed=3))]
+          (100, 14, 0, (), dict(ffs_hang_t=9000, ffs_gulls=2)), (100, 14, 0, (), dict(ffs_hang_t=9000, ffs_gulls=2)), (120, 120, 0, (), dict(ffs_fed=3)), (60, 130, 0, (), dict(ffs_state=1, ffs_charge=90)), (120, 120, 0, (), dict(ffs_fed=3))]
 
 
 def run(card, images, broken=None, cast=False):
