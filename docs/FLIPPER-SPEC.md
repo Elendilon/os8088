@@ -10305,8 +10305,8 @@ As it is played (`ffplay.py`, 123; three games of the same seeds, half refresh),
 
 | | flips with a late image | late of 100 in a flip | ...and besides | the worst second |
 |---|---|---|---|---|
-| a card that holds the bus 2 clocks a byte (PVGA1A) | 67%, 71% | 9.8, 12.3 | 0.3, 2.9 | 0.82, 0.73 |
-| ...6 clocks (OTI-037C) | 84%, 78% | 16.0, 12.9 | 0.6, 3.3 | 0.73, 0.66 |
+| a card that holds the bus 2 clocks a byte (PVGA1A) | 67%, 79% | 9.8, 12.0 | 0.3, 3.1 | 0.82, 0.78 |
+| ...6 clocks (OTI-037C) | 84%, 86% | 16.0, 15.9 | 0.6, 3.7 | 0.73, 0.81 |
 
 What it takes is taken outside the flips: a flip's image has 1k clocks more of it at the usual and at the late ones, the rest 11k more at the usual. **Not done, and why**: that its time is no part of what an image needs (`[ffe_dtk]`, as
 a display's is not) gave the model its steps back and 87% of the flips a late image for 64.
