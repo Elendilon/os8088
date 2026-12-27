@@ -88,7 +88,215 @@ drum b bub    a4
 drum B bub    e5
 drum d kickq  a1
 
-; (the format wants an effect; the page has its own)
-inst fxhit
+; --- THE EFFECTS (sfx.map: which event plays which) -----------------------------------------------
+; Every held pitch is one of A B D E: the four notes that Eight Feet (A), Third Wave (E, flat second) and Sunday Set (C)
+; ALL have, so nothing struck is ever a wrong note. Two are wrong on purpose: `edge` (B flat against E, the alarm) and `steal`
+; (G sharp; a thief comes in no mode, so only Eight Feet is ever under him, and it has one). What slides holds no pitch.
+; The rules are Event Horizon's (apps/flipper/music/bank.bmb) and hold:
+; - what fires often is on ONE patch, fxhit; a change of patch is eleven registers on a channel that has eight a frame.
+; - NOTHING UNDER TWO SUB-TICKS, on either device: shorter falls between two frames.
+; - an AdLib version is one or two strikes; it slides only where the slide IS the sound; never a jitter without a slide.
+; - a speaker version is its own, short, for it takes the tune's one voice; water is jitter there.
+; Instruments 23 to 26 are the effects' alone: behind the songs', whose numbers do not move.
+; PRIORITIES: 1 his keys, and what is long and only scenery (a key may cut it); 2 the sea's small noises, the waves; 3 what the ball hits; 4 a journey's start, his
+; dunk and push, breath; 5 something done; 6 a ball kept, the big wave ridden; 7 the jackpot, the extra ball, flat.
+
+inst fxhit              ; the glockenspiel: a thock low down, a ting high up
   fm  07 1E F6 55 00 / 01 00 F4 26 00 / 04
-sfx flip inst fxhit prio 1 sens 255 : t=5 n=a2 v=10
+inst fxpipe             ; a stopped pipe: bubbles, breath, whistles
+  fm  23 2A F0 06 00 / 21 00 A0 07 00 / 00
+inst fxbird             ; a beak: gulls, the pelican, the moray, and what a flat ball says
+  fm  21 10 F0 05 00 / 21 00 C0 07 00 / 0C
+inst fxsea              ; water: the feedback's noise about a body that has the note's pitch, so it can be a small sea or a big one
+  fm  21 08 F0 05 00 / 21 00 93 35 00 / 0E
+inst fxlow              ; what is very big, and asleep
+  fm  21 14 60 05 00 / 21 00 70 05 00 / 06
+
+; --- his three keys: rubber fins, so low and short ---------------------------------------------------
+sfx finl     inst fxhit prio 1 sens 255 : t=5 n=e3 v=10
+sfxspk finl : t=2 n=e3
+sfx finr     inst fxhit prio 1 sens 255 : t=5 n=a3 v=10
+sfxspk finr : t=2 n=a3
+sfx finup    inst fxhit prio 1 sens 255 : t=5 n=d3 v=5
+sfxspk finup : none
+; he smacks it under: a thump. What the sea says to that is `dive`, a moment later
+sfx dunk     inst fxhit prio 4 sens 255 : t=3 n=a2 v=15 ; t=7 n=e2 v=15 legato
+sfxspk dunk : t=2 n=a3 ; t=4 n=a2 s=-32
+sfx smack    inst fxsea prio 2 sens 255 : t=5 n=e5 v=9
+sfxspk smack : t=2 n=b5 j=127
+sfx push     inst fxsea prio 4 sens 255 : t=9 n=a4 s=20 v=13 d=12
+sfxspk push : t=5 n=d4 s=40 j=31
+
+; --- THE PELICAN'S BREATH: six steps while the key is down, each higher and fuller, and out ------------
+sfx breath0  inst fxpipe prio 4 sens 255 : t=8 n=a3 s=4 v=9
+sfxspk breath0 : t=4 n=a3 s=6
+sfx breath1  inst fxpipe prio 4 sens 255 : t=8 n=b3 s=4 v=10
+sfxspk breath1 : t=4 n=b3 s=6
+sfx breath2  inst fxpipe prio 4 sens 255 : t=8 n=d4 s=4 v=11
+sfxspk breath2 : t=4 n=d4 s=6
+sfx breath3  inst fxpipe prio 4 sens 255 : t=8 n=e4 s=4 v=12
+sfxspk breath3 : t=4 n=e4 s=6
+sfx breath4  inst fxpipe prio 4 sens 255 : t=8 n=a4 s=4 v=13
+sfxspk breath4 : t=4 n=a4 s=6
+sfx breath5  inst fxpipe prio 4 sens 255 : t=10 n=b4 s=6 v=15
+sfxspk breath5 : t=6 n=b4 s=8
+sfx blow     inst fxsea prio 5 sens 255 : t=4 n=a3 s=40 v=15 ; t=14 n=a4 s=-16 v=14 d=10 legato
+sfxspk blow : t=4 n=a4 s=64 j=31 ; t=6 n=e5 s=-40 j=63
+sfx serve    inst fxhit prio 4 sens 255 : t=3 n=d4 v=11 ; t=6 n=a4 v=11
+sfxspk serve : t=2 n=d4 ; t=2 n=a4
+
+; --- the sea -------------------------------------------------------------------------------------------
+sfx splash   inst fxsea prio 2 sens 255 : t=9 n=d5 s=-16 v=14 d=14
+sfxspk splash : t=2 n=e6 j=127 ; t=3 n=a5 s=-32 j=127
+sfx dive     inst fxpipe prio 2 sens 255 : t=9 n=d5 s=-28 v=9
+sfxspk dive : t=5 n=d5 s=-40
+sfx surface  inst fxpipe prio 2 sens 255 : t=7 n=a3 s=32 v=10
+sfxspk surface : t=4 n=a3 s=48
+; A WAVE ON THE HORIZON: a buoy out there rings, once for the first, twice for the second, three times for the big one
+sfx swell0   inst fxhit prio 2 sens 255 : t=8 n=e5 v=9
+sfxspk swell0 : t=2 n=e6
+sfx swell1   inst fxhit prio 2 sens 255 : t=9 n=e5 v=9 ; t=9 n=e5 v=9
+sfxspk swell1 : t=2 n=e6 ; t=5 n=r ; t=2 n=e6
+sfx swell2   inst fxhit prio 2 sens 255 : t=8 n=e5 v=11 ; t=8 n=e5 v=11 ; t=10 n=a5 v=13
+sfxspk swell2 : t=2 n=e6 ; t=5 n=r ; t=2 n=e6 ; t=5 n=r ; t=3 n=a6
+; ...and it is here: a small one, the big one
+sfx breaks0  inst fxsea prio 2 sens 255 : t=14 n=a3 s=12 v=10 d=7
+sfxspk breaks0 : t=5 n=a4 s=-20 j=127
+sfx breaks1  inst fxsea prio 2 sens 255 : t=12 n=a2 s=16 v=12 ; t=36 n=a3 s=-6 v=15 d=5 legato
+sfxspk breaks1 : t=10 n=a2 s=24 j=63 ; t=12 n=e4 s=-16 j=127
+; it tosses the ball, or he puts it upstairs
+sfx toss     inst fxpipe prio 4 sens 255 : t=12 n=a3 s=28 v=13
+sfxspk toss : t=7 n=a3 s=44
+; THE BIG ONE RIDDEN: up its shoulder, two steps up and one back
+sfx ride     inst fxhit prio 6 sens 255 : t=4 n=a4 v=13 ; t=4 n=d5 v=13 ; t=4 n=b4 v=13 ; t=4 n=e5 v=13 ; t=4 n=d5 v=13 ; t=4 n=a5 v=14 ; t=4 n=e5 v=14 ;
+             t=4 n=b5 v=14 ; t=4 n=a5 v=14 ; t=14 n=e6 v=15
+sfxspk ride : t=3 n=a4 ; t=3 n=d5 ; t=3 n=b4 ; t=3 n=e5 ; t=3 n=d5 ; t=3 n=a5 ; t=3 n=e5 ; t=3 n=b5 ; t=3 n=a5 ; t=5 n=e6
+; the current turns: a long breath out
+sfx turn     inst fxsea prio 1 sens 255 : t=30 n=a3 s=3 v=7 d=3
+sfxspk turn : t=2 n=d4 ; t=3 n=r ; t=2 n=e4
+; the bubbles are nearly gone: three seconds, two, one. Higher each time
+sfx air1     inst fxpipe prio 4 sens 255 : t=3 n=d6 s=48 v=14 ; t=3 n=r ; t=3 n=d6 s=48 v=14 ; t=3 n=r ; t=3 n=d6 s=48 v=14
+sfxspk air1 : t=3 n=d6 s=48 ; t=2 n=r ; t=3 n=d6 s=48 ; t=2 n=r ; t=3 n=d6 s=48
+sfx air2     inst fxpipe prio 4 sens 255 : t=3 n=b5 s=48 v=13 ; t=3 n=r ; t=3 n=b5 s=48 v=13
+sfxspk air2 : t=3 n=b5 s=48 ; t=2 n=r ; t=3 n=b5 s=48
+sfx air3     inst fxpipe prio 4 sens 255 : t=6 n=a5 s=32 v=13
+sfxspk air3 : t=3 n=a5 s=48
+
+; --- in the sky ------------------------------------------------------------------------------------------
+; three gulls: one cross, one startled, one half asleep
+sfx gull0    inst fxbird prio 3 sens 255 : t=4 n=e6 s=-36 v=15 ; t=2 n=r ; t=6 n=d6 s=-32 v=15
+sfxspk gull0 : t=3 n=e6 s=-40 ; t=2 n=r ; t=4 n=d6 s=-36
+sfx gull1    inst fxbird prio 3 sens 255 : t=3 n=a6 s=-24 v=14 ; t=2 n=r ; t=3 n=a6 s=-24 v=14 ; t=2 n=r ; t=5 n=b6 s=-56 v=14
+sfxspk gull1 : t=2 n=a6 s=-24 ; t=2 n=r ; t=2 n=a6 s=-24 ; t=2 n=r ; t=4 n=b6 s=-60
+sfx gull2    inst fxbird prio 3 sens 255 : t=12 n=b5 s=-16 v=15
+sfxspk gull2 : t=8 n=b5 s=-24
+; its light, when the squawk is over; all three, but once more; and the throw that meets the lit one
+sfx lit      inst fxhit prio 3 sens 255 : t=3 n=d6 v=12 ; t=8 n=a6 v=12
+sfxspk lit : t=2 n=d6 ; t=3 n=a6
+sfx again    inst fxhit prio 5 sens 255 : t=4 n=e6 v=13 ; t=4 n=b5 v=13 ; t=9 n=e6 v=13
+sfxspk again : t=2 n=e6 ; t=2 n=b5 ; t=4 n=e6
+sfx throw    inst fxhit prio 5 sens 255 : t=3 n=a5 v=14 ; t=3 n=d6 v=14 ; t=3 n=e6 v=14 ; t=10 n=a6 v=14
+sfxspk throw : t=2 n=a5 ; t=2 n=d6 ; t=2 n=e6 ; t=4 n=a6
+sfx gondola  inst fxhit prio 3 sens 255 : t=2 n=e4 v=14 ; t=6 n=b4 v=13 legato
+sfxspk gondola : t=2 n=e4 ; t=2 n=b4
+; ...off a top fin: knock, knock
+sfx knock    inst fxhit prio 5 sens 255 : t=7 n=a2 v=15 ; t=8 n=a2 v=15
+sfxspk knock : t=3 n=a3 ; t=4 n=r ; t=3 n=a3
+sfx aboard   inst fxhit prio 5 sens 255 : t=3 n=e4 v=14 ; t=5 n=a2 v=15 ; t=8 n=d5 v=13
+sfxspk aboard : t=2 n=e4 ; t=3 n=a3 s=-48 ; t=3 n=d5
+sfx jackpot  inst fxhit prio 7 sens 255 : t=3 n=a5 v=15 ; t=3 n=e6 v=15 ; t=3 n=a6 v=15 ; t=3 n=e6 v=15 ; t=3 n=a6 v=15 ; t=3 n=b6 v=15 ; t=14 n=e7 v=15
+sfxspk jackpot : t=2 n=a5 ; t=2 n=e6 ; t=2 n=a6 ; t=2 n=e6 ; t=2 n=a6 ; t=2 n=b6 ; t=5 n=e7
+; a gull lets something go. It is a long way down
+sfx drop     inst fxpipe prio 4 sens 255 : t=30 n=e6 s=-13 v=12
+sfxspk drop : t=20 n=e6 s=-18
+sfx splat    inst fxsea prio 5 sens 255 : t=3 n=e5 v=15 ; t=9 n=a2 s=-16 v=15 d=12
+sfxspk splat : t=2 n=e5 j=127 ; t=5 n=a3 s=-64 j=63
+sfx clean    inst fxhit prio 5 sens 255 : t=3 n=e5 v=12 ; t=3 n=a5 v=12 ; t=3 n=b5 v=13 ; t=9 n=e6 v=13
+sfxspk clean : t=2 n=e5 ; t=2 n=a5 ; t=2 n=b5 ; t=4 n=e6
+; STOP THIEF: on tiptoe; and away, laughing; and caught
+sfx steal    inst fxhit prio 5 sens 255 : t=7 n=a4 v=12 ; t=7 n=g+4 v=12 ; t=7 n=a4 v=12 ; t=9 n=g+4 v=13
+sfxspk steal : t=3 n=a4 ; t=4 n=r ; t=3 n=g+4 ; t=4 n=r ; t=3 n=a4 ; t=4 n=r ; t=3 n=g+4
+sfx away     inst fxbird prio 4 sens 255 : t=4 n=e6 s=-28 v=14 ; t=3 n=r ; t=4 n=d6 s=-28 v=14 ; t=3 n=r ; t=10 n=b5 s=-20 v=14
+sfxspk away : t=3 n=e6 s=-32 ; t=3 n=r ; t=3 n=d6 s=-32 ; t=3 n=r ; t=6 n=b5 s=-28
+sfx caught   inst fxhit prio 6 sens 255 : t=3 n=b5 v=14 ; t=3 n=d6 v=14 ; t=3 n=e6 v=14 ; t=10 n=a6 v=15
+sfxspk caught : t=2 n=b5 ; t=2 n=d6 ; t=2 n=e6 ; t=5 n=a6
+sfx extra    inst fxhit prio 7 sens 255 : t=4 n=e5 v=15 ; t=4 n=a5 v=15 ; t=4 n=e5 v=15 ; t=4 n=a5 v=15 ; t=4 n=b5 v=15 ; t=14 n=e6 v=15
+sfxspk extra : t=2 n=e5 ; t=2 n=a5 ; t=2 n=e5 ; t=2 n=a5 ; t=2 n=b5 ; t=6 n=e6
+
+; --- his friends, and those who have a fin of his ----------------------------------------------------------
+sfx pelican  inst fxbird prio 3 sens 255 : t=4 n=a4 s=-8 v=15 ; t=8 n=d4 s=-20 v=15 legato
+sfxspk pelican : t=2 n=a4 ; t=5 n=d4 s=-28
+sfx boy      inst fxpipe prio 3 sens 255 : t=4 n=a5 s=20 v=15 ; t=7 n=d6 s=-36 v=15 legato
+sfxspk boy : t=3 n=a5 s=28 ; t=5 n=d6 s=-44
+sfx diver    inst fxpipe prio 3 sens 255 : t=3 n=d4 s=48 v=13 ; t=2 n=r ; t=3 n=a4 s=48 v=13 ; t=2 n=r ; t=4 n=d5 s=48 v=13
+sfxspk diver : t=2 n=d4 s=64 ; t=2 n=r ; t=2 n=a4 s=64 ; t=2 n=r ; t=3 n=d5 s=64
+sfx moray    inst fxbird prio 3 sens 255 : t=3 n=e4 s=32 v=15 ; t=7 n=b4 s=-44 v=15 legato
+sfxspk moray : t=2 n=e4 s=48 ; t=5 n=b4 s=-56
+sfx boat     inst fxhit prio 3 sens 255 : t=2 n=d3 v=15 ; t=6 n=a2 v=15 legato
+sfxspk boat : t=2 n=d3 ; t=3 n=a2
+sfx boom     inst fxlow prio 3 sens 255 : t=10 n=e2 s=-8 v=15
+sfxspk boom : t=5 n=e3 s=-40
+; one blow more: when his complaint is over
+sfx more     inst fxhit prio 3 sens 255 : t=4 n=b4 v=12 ; t=8 n=e5 v=13
+sfxspk more : t=2 n=b4 ; t=3 n=e5
+; the clam has it; what it thinks; and what it thought of
+sfx shut     inst fxhit prio 5 sens 255 : t=2 n=b4 v=15 ; t=8 n=b2 v=15
+sfxspk shut : t=2 n=b4 ; t=3 n=b2
+sfx think    inst fxhit prio 2 sens 255 : t=5 n=e5 v=9
+sfxspk think : t=2 n=e5
+sfx pearl    inst fxhit prio 5 sens 255 : t=3 n=e6 v=13 ; t=3 n=b6 v=13 ; t=12 n=e7 v=13
+sfxspk pearl : t=2 n=e6 ; t=2 n=b6 ; t=4 n=e7
+; the wreck: coins, six at once
+sfx gold     inst fxhit prio 5 sens 255 : t=2 n=e6 v=13 ; t=2 n=a6 v=13 ; t=3 n=d6 v=13 ; t=2 n=b6 v=13 ; t=2 n=e6 v=13 ; t=9 n=e7 v=14
+sfxspk gold : t=2 n=e6 ; t=2 n=a6 ; t=2 n=d6 ; t=2 n=b6 ; t=2 n=e6 ; t=4 n=e7
+; ...and out of the clam, or the wreck, it comes
+sfx out      inst fxhit prio 5 sens 255 : t=3 n=e4 v=14 ; t=7 n=e5 v=13
+sfxspk out : t=2 n=e4 ; t=3 n=e5
+; WHAT SLEEPS IN THE PIT turns over; and blows
+sfx stir     inst fxlow prio 5 sens 255 : t=16 n=a1 s=4 v=14 ; t=22 n=d2 s=-4 v=15 d=4 legato
+sfxspk stir : t=12 n=a2 s=5 j=7 ; t=12 n=d3 s=-5 j=7
+sfx spout    inst fxsea prio 6 sens 255 : t=6 n=a2 s=32 v=15 ; t=60 n=e3 s=6 v=15 d=3 legato
+sfxspk spout : t=6 n=a2 s=48 j=63 ; t=26 n=e4 s=8 j=127
+; the shoal: a glitter on one side; and who has had it
+sfx shoal    inst fxhit prio 1 sens 255 : t=3 n=a6 v=7 ; t=3 n=e6 v=7 ; t=3 n=b6 v=7 ; t=6 n=e6 v=7
+sfxspk shoal : t=2 n=a6 ; t=2 n=r ; t=2 n=b6
+sfx fed0     inst fxpipe prio 5 sens 255 : t=4 n=a4 s=-24 v=14 ; t=3 n=r ; t=6 n=d4 s=36 v=14
+sfxspk fed0 : t=3 n=a4 s=-32 ; t=2 n=r ; t=5 n=d4 s=44
+sfx fed1     inst fxhit prio 5 sens 255 : t=3 n=d5 v=10 ; t=3 n=d5 v=10 ; t=3 n=e5 v=11 ; t=3 n=e5 v=12 ; t=8 n=a5 v=13
+sfxspk fed1 : t=2 n=d5 ; t=2 n=r ; t=2 n=e5 ; t=2 n=r ; t=4 n=a5
+sfx fed2     inst fxhit prio 5 sens 255 : t=4 n=e5 v=13 ; t=4 n=d5 v=13 ; t=8 n=a4 v=13
+sfxspk fed2 : t=2 n=e5 ; t=2 n=d5 ; t=3 n=a4
+sfx fed3     inst fxhit prio 5 sens 255 : t=3 n=a4 v=13 ; t=3 n=d5 v=13 ; t=3 n=e5 v=13 ; t=9 n=a5 v=14
+sfxspk fed3 : t=2 n=a4 ; t=2 n=d5 ; t=2 n=e5 ; t=4 n=a5
+; a bottle clinks in; its cork, and what was in it
+sfx bottle   inst fxhit prio 2 sens 255 : t=3 n=b6 v=8 ; t=7 n=e7 v=8
+sfxspk bottle : t=2 n=b6 ; t=2 n=e7
+sfx letter   inst fxpipe prio 4 sens 255 : t=3 n=a4 s=72 v=15 ; t=3 n=r ; t=3 n=d6 v=12 ; t=9 n=a6 v=12
+sfxspk letter : t=3 n=a4 s=80 ; t=2 n=r ; t=2 n=d6 ; t=4 n=a6
+
+; --- the ball kept, and lost ------------------------------------------------------------------------------------
+; the crab's claws, or the urchins, are closing on it
+sfx edge     inst fxhit prio 5 sens 255 : t=4 n=e5 v=13 ; t=4 n=b-4 v=13 ; t=4 n=e5 v=13 ; t=5 n=b-4 v=13
+sfxspk edge : t=3 n=e5 ; t=2 n=r ; t=3 n=b-4 ; t=2 n=r ; t=3 n=e5
+; a friend has it out of there: the pelican honks, the reel runs
+sfx scoop0   inst fxbird prio 6 sens 255 : t=4 n=a4 v=14 ; t=3 n=r ; t=5 n=a4 v=14 ; t=2 n=r ; t=12 n=d5 s=3 v=14
+sfxspk scoop0 : t=3 n=a4 ; t=2 n=r ; t=3 n=a4 ; t=2 n=r ; t=7 n=d5 s=4
+sfx scoop1   inst fxhit prio 6 sens 255 : t=3 n=a5 v=11 ; t=3 n=a5 v=11 ; t=3 n=b5 v=12 ; t=3 n=b5 v=12 ; t=3 n=d6 v=13 ; t=3 n=d6 v=13 ; t=9 n=e6 v=14
+sfxspk scoop1 : t=2 n=a5 ; t=2 n=r ; t=2 n=b5 ; t=2 n=r ; t=2 n=d6 ; t=2 n=r ; t=5 n=e6
+sfx saved    inst fxhit prio 6 sens 255 : t=3 n=a4 v=13 ; t=3 n=d5 v=13 ; t=9 n=a5 v=14
+sfxspk saved : t=2 n=a4 ; t=2 n=d5 ; t=4 n=a5
+; out of breath: all of it leaves by one small hole. 1.4 s, till the clip's ball lies flat
+sfx flat     inst fxbird prio 7 sens 255 : t=24 n=e5 s=6 j=31 v=13 ; t=50 n=e5 s=-10 j=31 v=14 d=2 legato
+sfxspk flat : t=18 n=e5 s=6 j=31 ; t=36 n=e5 s=-14 j=31
+sfx bubble   inst fxpipe prio 3 sens 255 : t=6 n=d4 s=40 v=13
+sfxspk bubble : t=4 n=d4 s=56
+; the last five seconds of a mode
+sfx last     inst fxhit prio 2 sens 255 : t=5 n=a5 v=9
+sfxspk last : t=2 n=a5
+; the clips' own: a cap that is landed on, a floor that opens, a claw that shuts on nothing
+sfx bump     inst fxhit prio 3 sens 255 : t=5 n=e4 v=13
+sfxspk bump : t=2 n=e4
+sfx whistle  inst fxpipe prio 4 sens 255 : t=16 n=a5 s=-20 v=12
+sfxspk whistle : t=11 n=a5 s=-28
+sfx snap     inst fxhit prio 3 sens 255 : t=2 n=b5 v=12 ; t=5 n=b4 v=12
+sfxspk snap : t=2 n=b5 ; t=2 n=b4
