@@ -7037,14 +7037,14 @@ The spine tells the module (`FFL_EGA`, by the display's kind: `ff_pick`), and th
 | 96 rows shown, centred | R6 = 96, R7 = 110 | 12h = 191 (the display's end), 10h = 220 and 11h = 2Fh (the sync, five lines sooner: 42 lines before the view, as `FV_B0` has it) |
 | the scroll | R12, R13 | the same: with mode 4's mode control the counter's bit 12 is not an address line, so the ring wraps at 4,096 words as a 6845's does |
 | the fine scroll | R5 | none: `FFS_FINE` is cleared at a launch, S does nothing, the options grey the box. `[ffv_r5now]` begins at the value asked for, so R5 is never written and an image has no test for it |
-| cyan, red, white | 3D8h, 3D9h | the palette's registers 1 to 3 (13h, 14h, 17h; the mode has magenta in 2) |
+| the four colours | 3D8h, 3D9h | the palette's registers 0 to 3, worked out of the same pair (`ffv_cregs`; 1 to 3 alone, always cyan, red and white, before 123.1) |
 | Lights Out | 3D9h's bright bit | the same three without theirs (03h, 04h, 07h) |
 | on leaving | R5 to R7 put back | nothing: the next mode's set writes every register |
 
 One word at the link block's end; the CGA's module 96 bytes, the spine 38, the engine 16
 (S), and nothing in an image: 341 clusters of the 360KB disk as before.
-640K's looks by VIDEO card are 3D8h and 3D9h alone and do not show on an EGA: it keeps
-cyan, red and white.
+640K's looks by VIDEO card and ESCAPEMENT's moods were 3D8h and 3D9h alone and did not show on an EGA, which kept
+cyan, red and white; they do since 123.1.
 
 86Box, an XT with an EGA: 59 finished frames of the scripted path, the view over the
 whole table, against the picture for the guest's state: none wrong, every pixel. Attract,
@@ -10246,7 +10246,7 @@ The staged runs put the ball elsewhere, so their late images are no measure of p
 | the small cards' lamps, eyes, waves and sun (47 boxes, of which 8 are here); so attract's lamps there | the plate's | 3a: `ffo_props` `.card`; `ffo_lamps` and `ffoq_lamps` answer in `[ffo_lm]` on every card |
 | the camera's lift with a wave | the engine's own rule | 3a: `ffow_view` |
 | help on a VGA in the first second and a half | his two fins hang down in the picture of the keys: the store's first pose, which is written as the view first comes to them | the module's (`FFV_SHOW`) |
-| an EGA | `ff6845.inc`'s colours are 1 to 3 alone, so its sea is black | the engine's (1b2) |
+| an EGA | its sea is blue and its moods show (123.1) | done |
 
 ### 120.10 Measured
 
@@ -10554,3 +10554,19 @@ hold, which the ready shifts then take. With 380KB free the window says "needs 4
 - `flipper-ball-cga`, `-herc`: what each module makes of the ball, byte for byte against the host: a CGA's four shifts; a Hercules's strips, its ready shifts, and all 152 frames at each shift by the module's own routine,
   the roll frames both ways. Red with `--break shift`.
 - `flipper-mem-vga`, `-cga`, `-herc`: the launches above, each with what it took at its most against `FFT_NEED`; `flipper-mem-refuse-herc`: the refusal.
+
+## 123. EIGHT WAYS on the small cards: its colours, its cast, its loose things (2026-12-27)
+
+### 123.1 A look's pair of registers, on an EGA too
+
+**One routine writes a look's four colours** (`ff6845.inc` `ffv_cregs`): a CGA's 3D8h and 3D9h as they are; on an EGA, which has neither port, the palette's registers 0 to 3, worked out of the
+same two bytes as a CGA works them: the ground is 3D9h's low four bits, the other three are green, red and brown, or cyan, magenta and white (its 20h), or cyan, red and white (3D8h's 4), bright by its 10h.
+A pair of 640 dots, which an EGA in four colours cannot show, is black, two greys and white. The mood sprite of Event Horizon, a look of a table and help's pages all go through it. It was cyan, red
+and white on black whatever was asked, and EIGHT WAYS' sea, half its table, is the ground: black.
+
+So 640K's looks by VIDEO card and ESCAPEMENT's moods show on an EGA as they do on a CGA, which they did not.
+
+**The module begins with the first of a table's own pairs**, not with 2Eh and 30h: a CGA's first image had a black sea.
+
+`flipper-ega-colours` (86Box, an 8088 with an IBM EGA; MartyPC has none): the 23 pairs of four tables, the glass's colours against a CGA's for each. Red with the ground's register left out (`--break ground`).
+`flipper-ways-first-image-cga`: red on the module before.

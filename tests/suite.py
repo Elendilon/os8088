@@ -28371,6 +28371,16 @@ SOAK += (
           "sting, song and dress asked of the sound (FLIPPER-SPEC 120.11, "
           "120.12). Red with --break page, side, clip, view, dress, after",
           (("vga", 170), ("cga", 153), ("herc", 105)))
+    + [Row("flipper-ega-colours", "soak", ["env", "FF_NOBUILD=1"] + py("tests/flipper/ffega.py", "ways", "k640", "esc", "eh"), 110.0,
+           "An EGA's four colours are the CGA's, for every pair of registers a "
+           "table has: EIGHT WAYS' blue sea and its moods, 640K's looks "
+           "(FLIPPER-SPEC 97.6, 123.1). On 86Box. Red with --break ground",
+           needs=("86box", "nasm", "numpy", "pil"),
+           wants=("build/eight360.img", "build/640k-360.img", "build/escap360.img", "build/event360.img", "build/os8088-360.img")),
+       Row("flipper-ways-first-image-cga", "soak", ["env", "FF_NOBUILD=1"] + py("tests/flipper/ffega.py", "ways", "--first"), 20.0,
+           "A CGA's first image is in the table's own colours: its sea was black "
+           "in it (FLIPPER-SPEC 123.1)",
+           needs=("marty", "nasm", "numpy", "pil"), wants=_FF_WAYS_SHIPPED)]
     + _ff("ways-music", ("ffo5.py",), ("build/os8088-360.img",),
           "Does ffsnd.inc play EIGHT WAYS' songs as osfx.py's model does: both "
           "dresses, a sting and a cut in one frame, the way back to where the "
