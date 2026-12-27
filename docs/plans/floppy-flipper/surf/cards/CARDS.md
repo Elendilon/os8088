@@ -83,11 +83,11 @@ Budgets by [FLIPPER-MEMORY-2026-12-27](../../../../reports/FLIPPER-MEMORY-2026-1
 <!-- sets: scards.py writes it -->
 | what it is in | room | kept | boxes, loose | what goes, in this order |
 |---|---|---|---|---|
-| `cga`: CGA, each pose its own | 65535 | **62210** | 53402, 8808 | **nothing: the full set** |
-| `cga-whole`: CGA, whole boxes | 65535 | **65178** | 56370, 8808 | sun (all), clam half, swell in1, fin_left4 down1, fin_right4 down1, fin_left3 up1, fin_right3 up1, pelican puff2, boatfin glint, splat land, peek b, eyes downleft, eyes downright, fin_left2 up1, fin_right2 up1, eye e1 |
-| `herc`: Hercules, each pose its own | 102400 | **99808** | 86056, 13752 | **nothing: the full set** |
-| `herc-whole`: Hercules, whole boxes | 102400 | **102352** | 88600, 13752 | sun (all), clam half, swell in1, fin_left4 down1, fin_right4 down1, fin_left3 up1, fin_right3 up1, pelican puff2, boatfin glint, splat land, peek b, eyes downleft, eyes downright, fin_left2 up1, fin_right2 up1, eye e1, eyes sour |
-| `herc33`: Hercules, each pose its own | 33792 | **31252** | 29424, 1828 | sun (all), clam half, swell in1, fin_left4 down1, fin_right4 down1, fin_left3 up1, fin_right3 up1, pelican puff2, boatfin glint, splat land, peek b, eyes downleft, eyes downright, fin_left2 up1, fin_right2 up1, eye e1, eyes sour, shoal l1, shoal r1, boy fed, thief thief1, pelican fed, crab (all), legs twob, legs oneb, surf_l b, surf_r b, eyes cross, bulbs_top (all), bulbs_foot (all), spray s1, jet j1, bottle b1, crest (all), mouth grit, eyes upleft, eyes upright, swell in2, fin_left up1, fin_right up1, fin_left down1, fin_right down1, pelican puff1, moray in, splat run, clam pearl, swell (all), eye (all), splat (all), drop (all), cone (all), boy nod, peek a, diver l1x, diver r1x, diver l1, diver r1, mouth o, eyes shut, jet (all), surf_m (all), thief thief2, gull g1, legs (all), shoal (all), peek (all), eyes wide, pelican puff3, spray (all), surf_l (all), surf_r (all), boy cheer, bottle (all), thief (all), clam bare, boatfin (all), mouth (all), pelican throw, eyes (all), clam (all), diver (all), moray (all), boy (all), pelican (all) |
+| `cga`: CGA, each pose its own | 65535 | **59446** | 53402, 6044 | **nothing: the full set** |
+| `cga-whole`: CGA, whole boxes | 65535 | **65218** | 59174, 6044 | sun (all), clam half, swell in1, fin_left4 down1, fin_right4 down1, fin_left3 up1, fin_right3 up1, pelican puff2, boatfin glint, splat land, peek b, eyes downleft |
+| `herc`: Hercules, each pose its own | 102400 | **95528** | 86056, 9472 | **nothing: the full set** |
+| `herc-whole`: Hercules, whole boxes | 102400 | **102400** | 92928, 9472 | sun (all), clam half, swell in1, fin_left4 down1, fin_right4 down1, fin_left3 up1, fin_right3 up1, pelican puff2, boatfin glint, splat land, peek b, eyes downleft, eyes downright |
+| `herc33`: Hercules, each pose its own | 33792 | **33528** | 32304, 1224 | sun (all), clam half, swell in1, fin_left4 down1, fin_right4 down1, fin_left3 up1, fin_right3 up1, pelican puff2, boatfin glint, splat land, peek b, eyes downleft, eyes downright, fin_left2 up1, fin_right2 up1, eye e1, eyes sour, shoal l1, shoal r1, boy fed, thief thief1, pelican fed, crab (all), legs twob, legs oneb, surf_l b, surf_r b, eyes cross, bulbs_top (all), bulbs_foot (all), spray s1, jet j1, bottle b1, crest (all), mouth grit, eyes upleft, eyes upright, swell in2, fin_left up1, fin_right up1, fin_left down1, fin_right down1, pelican puff1, moray in, splat run, clam pearl, swell (all), eye (all), splat (all), drop (all), cone (all), boy nod, peek a, diver l1x, diver r1x, diver l1, diver r1, mouth o, eyes shut, jet (all), surf_m (all), thief thief2, gull g1, legs (all), shoal (all), peek (all), eyes wide, pelican puff3, spray (all), surf_l (all), surf_r (all), boy cheer, bottle (all), thief (all), clam bare, boatfin (all), mouth (all), pelican throw, eyes (all), clam (all), diver (all), moray (all), boy (all) |
 | `herc33-whole`: Hercules, whole boxes | 33792 | **34504** | 34324, 180 | sun (all), clam half, swell in1, fin_left4 down1, fin_right4 down1, fin_left3 up1, fin_right3 up1, pelican puff2, boatfin glint, splat land, peek b, eyes downleft, eyes downright, fin_left2 up1, fin_right2 up1, eye e1, eyes sour, shoal l1, shoal r1, boy fed, thief thief1, pelican fed, crab (all), legs twob, legs oneb, surf_l b, surf_r b, eyes cross, bulbs_top (all), bulbs_foot (all), spray s1, jet j1, bottle b1, crest (all), mouth grit, eyes upleft, eyes upright, swell in2, fin_left up1, fin_right up1, fin_left down1, fin_right down1, pelican puff1, moray in, splat run, clam pearl, swell (all), eye (all), splat (all), drop (all), cone (all), boy nod, peek a, diver l1x, diver r1x, diver l1, diver r1, mouth o, eyes shut, jet (all), surf_m (all), thief thief2, gull g1, legs (all), shoal (all), peek (all), eyes wide, pelican puff3, spray (all), surf_l (all), surf_r (all), boy cheer, bottle (all), thief (all), clam bare, boatfin (all), mouth (all), pelican throw, eyes (all), clam (all), diver (all), moray (all), boy (all), pelican (all), gull (all), breath (all), push (all) |
 <!-- end of the sets -->
 
@@ -151,10 +151,10 @@ Budgets by [FLIPPER-MEMORY-2026-12-27](../../../../reports/FLIPPER-MEMORY-2026-1
 | `car` | HANG EIGHT; the ball is in it | shut open in | 148, 74: 40 x 24 | 660 | 1080 | a mode |
 | `crab` | the ball is at his edge | c0 c1 | 272, 282: 36 x 8 | 128 | 216 | now and then |
 | `eye` | EV KNOCK; the spout | e0 e1 e2 | 132, 598: 68 x 28 | 1428 | 2040 | when it is knocked |
-| `gull` | the three of them; EV GULL | g0 g1 g2 hit | loose, 32 x 30 | 1328 | 2048 | one of the three an image, in turn |
-| `thief` | one of the three, in a mask | thief0 thief1 thief2 | loose, 32 x 27 | 1136 | 1744 | the same |
-| `diver` | the diver; x: he has one fin left | l0 l1 l0x l1x r0 r1 r0x r1x hitl hitr | loose, 32 x 24 | 2880 | 4576 | 4 kicks a second, 17 moves |
-| `shoal` | the shoal, when there is no diver in the lane | l0 l1 r0 r1 | loose, 32 x 27 | 1632 | 2560 | the same |
+| `gull` | the three of them; EV GULL | g0 g1 g2 hit | loose, 24 x 23 | 876 | 1332 | one of the three an image, in turn |
+| `thief` | one of the three, in a mask | thief0 thief1 thief2 | loose, 24 x 22 | 744 | 1188 | the same |
+| `diver` | the diver; x: he has one fin left | l0 l1 l0x l1x r0 r1 r0x r1x hitl hitr | loose, 24 x 18 | 1632 | 2616 | 4 kicks a second, 17 moves |
+| `shoal` | the shoal, when there is no diver in the lane | l0 l1 r0 r1 | loose, 24 x 21 | 960 | 1512 | the same |
 | `bottle` | a message | b0 b1 | loose, 24 x 13 | 288 | 420 | as it drifts |
 | `crest` | under a ridden ball | r l | loose, 32 x 14 | 448 | 704 | a ride |
 | `spray` | SPLASH, SURFACE, DUNK | s0 s1 | loose, 32 x 14 | 384 | 608 | 0.2 s as the ball goes through |
@@ -162,7 +162,7 @@ Budgets by [FLIPPER-MEMORY-2026-12-27](../../../../reports/FLIPPER-MEMORY-2026-1
 | `cone` | stop thief: dropped | cone | loose, 16 x 14 | 112 | 176 | once |
 | `drop` | let go | drop | loose, 16 x 9 | 72 | 112 | once |
 | `flat` | out of breath | flat | loose, 24 x 10 | 120 | 180 | all the way down |
-| **all, boxes whole** | | | | **76452** | **121076** | |
+| **all, boxes whole** | | | | **73688** | **116796** | |
 <!-- end of the table -->
 
 ## What stands for the palette
@@ -195,14 +195,12 @@ A VGA moves the water, the waves and the lamps by its colours. Here:
 
 **The far sea at his right cannot be seen**, for his board's end is in front of it, so a wave comes in on the left alone. On a Hercules, with no colour to help, the line, the white water and the camera's lift are all there is.
 
-## What the engine and the table's tool have to give
+## What the engine and the table's tool gave
 
-1. **Each pose its own rows**, above, or the shorter set: `sets` in the JSON has both, pose by pose.
-2. **A background that is not black.** `FFV_CSET` writes the whole of 3D9h, so on a CGA it is there now. **On an EGA it is not**: `ff6845.inc` `ffv_epal` writes registers 1 to 3, always cyan, red and white. It has to write register 0 as well, and
-   take the mood's colours. The CGA module's start writes 30h before the table's own pair is told: a black sea for an image or so.
-3. The displays are drawn on colour 0, so on a CGA their glass is blue.
-4. The three boxes of a face are to be told in one image. No box is told while its place is under a fin's: none meet, on either card.
-5. `tools/ffesc.py`'s `boxed` was given every box and says the same bytes as here. Loose things want `loose_pics`' five values from `origin` and the strip.
+All of it, in [FLIPPER-SPEC 124](../../../../FLIPPER-SPEC.md): each pose by its own rows (124.2), a background that is not black, on an EGA too and from the first image (124.1), a face's three boxes in one image, and loose things
+that may cross each other and boxes that change (124.5). The displays are drawn on colour 0, so on a CGA their glass is blue.
+
+**It is full.** The Hercules's three chunks have 176, 55 and 124 bytes to spare. A new box or picture there wants another to go: `DROP` in `sprops.py` is the order.
 
 ## Checked in every run
 

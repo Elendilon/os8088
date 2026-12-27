@@ -1,10 +1,10 @@
-"""EIGHT WAYS ON THE SMALL CARDS (docs/FLIPPER-SPEC.md 123): what tools/ffsurf.py puts in the table's file for a CGA and a Hercules
+"""EIGHT WAYS ON THE SMALL CARDS (docs/FLIPPER-SPEC.md 124): what tools/ffsurf.py puts in the table's file for a CGA and a Hercules
 beside the two plates - the eight flippers, the 40 boxes of his cast and lamps, the eleven loose things, their places in memory.
 
 It is all surf/cards/out/ew-props.json's and its strips' (surf/cards/CARDS.md); the numbers are apps/flipper/ffabi.inc's (FFXB_*, FFXL_*,
 FFXK_*), and this refuses when the two do not say the same things in the same order.
 
-WHERE A PICTURE IS KEPT (123.2). Of a box the plate's own is whole and of each pose only the lines it is on. No claim is added:
+WHERE A PICTURE IS KEPT (124.2). Of a box the plate's own is whole and of each pose only the lines it is on. No claim is added:
 
                  the flippers      the boxes                                   the loose pictures, their cells
   a CGA          the pose store    the pose store                              behind the picture
@@ -25,13 +25,13 @@ import fftable as F                                # noqa: E402
 
 A = F.abi("ffoca.inc")
 # how soon a change must be on the glass (FFJC_*). NOTHING HERE IS A MUST: a strike's images are the flippers' and the ball's, and a face
-# that comes an image or two after the blow is not late to anybody (123.4)
+# that comes an image or two after the blow is not late to anybody (124.4)
 CLASS = {"eye_l": "AMB", "eye_r": "AMB", "mouth": "AMB", "sun": "AMB", "legs": "AMB", "surf_l": "AMB", "surf_m": "AMB", "surf_r": "AMB",
          "swell": "AMB", "crab": "AMB", "bulbs_top": "AMB", "bulbs_foot": "AMB"}
 BITS = {"cga": 2, "herc": 1}
 # a slot's cell, bytes a line and lines: two places of its thing that can be told as one change. More than it holds: the plate is put
 # back and the thing drawn anew, which is right as well and is two boxes to write
-CELL = {"cga": ((9, 34),) * 3 + ((9, 28), (9, 32), (7, 16), (9, 28)), "herc": ((9, 50),) * 3 + ((9, 42), (9, 50), (7, 24), (9, 42))}
+CELL = {"cga": ((7, 26),) * 3 + ((7, 21), (7, 24), (7, 16), (9, 28)), "herc": ((7, 40),) * 3 + ((7, 32), (7, 37), (7, 24), (9, 42))}
 SLOT = (("gull", "thief"),) * 3 + (("diver",), ("shoal",), ("bottle",), ("crest", "spray", "jet", "cone", "drop", "flat"))
 _P = {}
 
@@ -162,7 +162,7 @@ def store(S, card):
 
 
 def flip_chunk(S, card, behind):
-    """FFC_FLIP (FLIPPER-SPEC 13, 80, 81, 123.2). behind: where in its segment what is behind the picture begins."""
+    """FFC_FLIP (FLIPPER-SPEC 13, 80, 81, 124.2). behind: where in its segment what is behind the picture begins."""
     fl = sprites(S, card)
     _, at, pics, cells, _ = store(S, card)
     b = bytearray(A["FFJ_FLIP"] + len(fl) * A["FFJF_SIZE"])

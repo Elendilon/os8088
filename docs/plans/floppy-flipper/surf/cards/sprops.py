@@ -576,17 +576,21 @@ WING = {  # the wing's front edge from the shoulder to the tip, and how deep it 
     "2": [(0, -1, 6), (5, -2.4, 6), (10, 1.6, 5), (14.2, 8.0, 1.4)], "up": [(0, -1, 6), (4, -8.0, 6), (8, -14.0, 5), (12.4, -17.6, 1.4)], "down": [(0, -1, 6), (5, 1.6, 6), (9.4, 7.4, 5), (13, 13.4, 1.4)]}
 
 
+# WHAT AN XT HAS THE TIME FOR (FLIPPER-SPEC 124.6): birds, diver and shoal are 24 pixels across, not 32, as the VGA's are smaller too
+SPAN, RISE, SMALL = 0.66, 0.76, 0.76
+
+
 def gull(P, q):
     """A bird before anything else: two long wings with dark ends, and between them a small head, a bill and a wedge of tail. Three heights of a beat; struck; or in a
     mask, with somebody's ice cream."""
     thief, hit = q[:5] == "thief", q == "hit"
     P.at(LX, LL)
-    P.put(poly([(-1.2, 4), (1.2, 4), (3.0, 10), (0, 8.8), (-3.0, 10)]), 3, 1, 1.3)                                                       # his tail
+    P.put(poly([(-1.2, 4), (1.2, 4), (2.8, 9), (0, 7.8), (-2.8, 9)]), 3, 1, 1.3)                                                       # his tail
     for s in (-1, 1):
-        w = WING["up" if s < 0 else "down"] if hit else WING[q[-1]]
+        w = [(1.2 + (a - 1.2) * SPAN if a else 0, b * RISE, d if a < 14 else d) for a, b, d in (WING["up" if s < 0 else "down"] if hit else WING[q[-1]])]
         q_ = [(a, b) for a, b, _ in w] + [(a - 0.6 * (k == 3), b + d) for k, (a, b, d) in list(enumerate(w))[::-1]]
         P.put(poly([(a * s, b) for a, b in q_]), 3, 1, 1.4, name="w")
-        P.put(poly([(a * s, b) for a, b in q_]).where(lambda X, Y: (np.abs(X) > (10.6 if not hit else 8.8)) & (P.cga or np.abs(X) < (12.4 if not hit else 10.6))), 0, 0, clip="w")    # (a Hercules's sky is dark: a bar there, not an end)
+        P.put(poly([(a * s, b) for a, b in q_]).where(lambda X, Y: (np.abs(X) > (7.4 if not hit else 6.2)) & (P.cga or np.abs(X) < (8.8 if not hit else 7.6))), 0, 0, clip="w")    # (a Hercules's sky is dark: a bar there, not an end)
         if P.cga:                                          # the shade under it
             P.put(poly([(a * s, b) for a, b in q_]).where(lambda X, Y, w=w: Y > np.interp(np.abs(X), [p[0] for p in w], [p[1] + p[2] - 1.5 for p in w])), 1, None, clip="w")
     P.put(ell(0, 2.0, 3.4, 4.4), 3, 1, 1.2)                # body, then head
@@ -596,14 +600,14 @@ def gull(P, q):
         P.put(box(-4.4, hy - 2.0, 4.4, hy + 0.7), 0, 0)
         for s in (-1, 1):
             P.put(box(1.8 * s - 0.6, hy - 1.2, 1.8 * s + 0.6, hy), 3, 1)
-        P.put(poly([(-2.8, 10), (2.8, 10), (0, 17)]), 2, 0.5, 1.2)
-        P.put(ell(0, 9.0, 3.7, 3.2), 3, 1, 1.2)
+        P.put(poly([(-2.8, 9), (2.8, 9), (0, 15)]), 2, 0.5, 1.2)
+        P.put(ell(0, 8.2, 3.7, 3.0), 3, 1, 1.2)
     else:
         for s in (-1, 1):
             P.put(box(1.9 * s - 0.7, hy - 1.8, 1.9 * s + 0.7, hy + 0.2), 0, 0)
     if hit:
         P.put(poly([(-2.2, hy + 0.8), (2.2, hy + 0.8), (1.2, hy + 5.0), (-1.2, hy + 5.0)]), 2, 0, 1.0)                      # a beak like a door
-        for x, y in ((8, -9), (13, -4), (-8, 7)):          # and feathers
+        for x, y in ((5.0, -8), (7.4, -3.4), (-7.6, 6)):     # and feathers
             P.put(taper((x, y), (x + 2.6, y - 2.8), 1.6, 0.5), 3, 1, 1.0)
     else:
         P.put(poly([(-1.8, hy + 0.8), (1.8, hy + 0.8), (0, hy + 4.6)]), 2, 0, 0.8 if P.cga else 0)
@@ -612,7 +616,7 @@ def gull(P, q):
 def diver(P, q):
     """A visitor who came to see an octopus: a mask, a tank, and red and white fins. q: l or r, his kick, how many fins; or hitl, hitr."""
     hit, right = q[:3] == "hit", ("r" in q[-2:] if q[:3] == "hit" else q[0] == "r")
-    P.at(LX, LL, 0.94, 0, right)
+    P.at(LX, LL, 0.94 * SMALL, 0, right)
     k, one = (0, False) if hit else (int(q[1]), q[-1] == "x")
     s = 1 if k else -1
     for j, (hip, foot, a) in enumerate((((3, 2), (8.4, 2.4 + 3.4 * s), 12 * s), ((3, -1), (8.4, 0.6 - 3.4 * s), -14 * s))):
@@ -644,7 +648,7 @@ def diver(P, q):
 
 
 def fish(P, x, y, right, c):
-    P.at(LX + x, LL + y / A, 1.0, 0, right)
+    P.at(LX + x, LL + y / A, 0.84, 0, right)
     P.put(poly([(2.4, 0), (6.4, -3.0), (6.4, 3.0)]) | ell(-0.6, 0, 4.4, 2.7), c, 1 if c == 3 else 0.5, 1.1)
     P.put(ell(-2.4, -0.4, 0.8), 0, 0)
 
@@ -652,7 +656,7 @@ def fish(P, x, y, right, c):
 def shoal(P, q):
     k = int(q[1])
     for j, (x, y) in enumerate(((-8, -1), (-3, -10), (-1, 7), (2, -2), (7, -9), (7.6, 4), (-7, 12))):
-        x, y = x + (1.2 if (j + k) % 2 else 0), y + (1.4 if (j + k) % 2 else -0.6)
+        x, y = 0.88 * SMALL * (x + (1.2 if (j + k) % 2 else 0)), SMALL * (y + (1.4 if (j + k) % 2 else -0.6))
         fish(P, x if q[0] == "l" else -x, y, q[0] == "r", 3 if (j + k) % 3 == 0 or not P.cga else 1)
 
 

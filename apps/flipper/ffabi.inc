@@ -967,7 +967,7 @@ FFBK_SEG    equ 8               ; byte: 1, on the Hercules: those sprites' poses
                                 ; are in FFL_MAP1's segment, behind the regions;
                                 ; n: and those of the n - 1 props after them
 FFBK_HOW    equ 9               ; byte, a small card's: how its poses are kept -
-FFBS_OWN    equ 1               ; EACH POSE BY ITS OWN ROWS (FLIPPER-SPEC 123.2): the box as
+FFBS_OWN    equ 1               ; EACH POSE BY ITS OWN ROWS (FLIPPER-SPEC 124.2): the box as
                                 ; the plate has it, whole, and then of each pose only the
                                 ; lines FFJF_ROWS says it is on (from its height to 0: none,
                                 ; the plate's own). The word at FFJF_ROWS - 2 x pose - 2 is
@@ -1196,7 +1196,7 @@ FFO_%1 equ FFO_N
     FFO PAD0, FFO_N & 1
 FFO_SHARED  equ FFO_N
 FFO_CAP     equ 640             ; the room the engine has for a table's
-; EIGHT WAYS' SPRITES ON THE SMALL CARDS (FLIPPER-SPEC 123.2), behind its eight flippers:
+; EIGHT WAYS' SPRITES ON THE SMALL CARDS (FLIPPER-SPEC 124.2), behind its eight flippers:
 ; surf/cards/out/ew-props.json's boxes, by its ids and in this order, which is where their
 ; poses lie on a Hercules (tools/ffsurfc.py): the first behind the regions, the last behind
 ; the picture, the rest behind the ball
