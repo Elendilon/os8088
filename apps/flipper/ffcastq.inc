@@ -45,7 +45,7 @@ cast_image:
     xchg ax, dx
     jmp short .m
 .in:
-%ifdef CAST_SOFT
+%ifmacro CAST_SOFT 0
     CAST_SOFT                   ; (AL = 0FFh, or 0FEh: nothing with care)
     mov ah, FFV_CAST
 %else
