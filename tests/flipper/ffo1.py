@@ -144,6 +144,20 @@ def run(card, images, broken=None):
                     at = g.vat("ffv_fj") + g.word(rec + A["FFJF_ROWS"]) + 2 * T.NPOSE + A["FFBD_B"] + k * A["FFBB_SIZE"] + A["FFBB_AT"]
                     m.write(at, struct.pack("<H", g.word(at) + 1))
         pic, stage = Picture(card), Stage(g)
+        reads = g.state
+
+        def state():
+            """A FIN THAT IS NOT WON IS ON NOBODY'S ARM. (The poses are what the GLASS has, and it is judged by them: they do not say who should be there. Asked of what is read of the
+            guest and of nothing else: the judging below tries poses of its own)"""
+            st = reads()
+            if not steady or steady[0] != st["on"]:
+                steady[:] = [st["on"], st["frames"]]
+            for k, f in enumerate(T.sprites(card)[:ffsurf.NFL]):
+                if k >= ffsurf.OWN and st["frames"] - steady[1] > 8 and f["y"] < st["cam"] + pic.d["view"] and f["y"] + f["h"] > st["cam"]:
+                    if (st["pose"][k] == ffsurf.AWAY) == bool(st["on"] >> k & 1):
+                        ghosts.setdefault(f["name"], set()).add(st["frames"])
+            return st
+        g.state = state
         told = pic.note
 
         def note(st):
@@ -160,13 +174,6 @@ def run(card, images, broken=None):
             for f, p in zip(T.sprites(card), st["pose"]):
                 if f["y"] < st["cam"] + pic.d["view"] and f["y"] + f["h"] > st["cam"]:
                     seen.add((f["name"], p))
-            # A FIN THAT IS NOT WON IS ON NOBODY'S ARM. (The poses are what the GLASS has, and it is judged by them: they do not say who should be there)
-            if not steady or steady[0] != st["on"]:
-                steady[:] = [st["on"], st["frames"]]
-            for k, f in enumerate(T.sprites(card)[:ffsurf.NFL]):
-                if k >= ffsurf.OWN and st["frames"] - steady[1] > 8 and f["y"] < st["cam"] + pic.d["view"] and f["y"] + f["h"] > st["cam"]:
-                    if (st["pose"][k] == ffsurf.AWAY) == bool(st["on"] >> k & 1):
-                        ghosts.setdefault(f["name"], set()).add(st["frames"])
             told(st)
         pic.note = note
         judge, late = pic.judge, {}
