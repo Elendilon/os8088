@@ -362,21 +362,24 @@ SAMPLE = 997
 
 
 def named(rig):
-    """The samples of where the CPU was: [clock, routine]"""
+    """The samples of where the CPU was: [clock, routine, the frame's part]"""
     import bisect
     g, spans = rig.g, []
     for base, t, who in ((g.ebase, g.e, ""), (g.vbase, g.v, "module "), (g.base, g.s, "spine ")):
         at = sorted((v, k) for k, v in t.items() if not k.startswith("..@") and k[:1].islower())
         spans.append((base, [v for v, _ in at], [who + k for _, k in at]))
     spans.sort()
-    out = []
+    out, cuts, n = [], [(h[1], SEG[rig.marks[h[0]]]) for h in rig.hits if rig.marks[h[0]] != "phys0"], 0
     for c, a in rig.samples:
+        while n + 1 < len(cuts) and cuts[n + 1][0] <= c:
+            n += 1
+        part = cuts[n][1]
         i = max((n for n, q in enumerate(spans) if q[0] <= a < q[0] + 0x10000), default=None)
         if i is None or a - spans[i][0] > spans[i][1][-1] + 4000:
-            out.append([c, "kernel, driver, ROM"])
+            out.append([c, "kernel, driver, ROM", part])
             continue
         base, at, names = spans[i]
-        out.append([c, names[max(0, bisect.bisect_right(at, a - base) - 1)]])
+        out.append([c, names[max(0, bisect.bisect_right(at, a - base) - 1)], part])
     return out
 
 
@@ -393,13 +396,14 @@ def profile(r, most=34, local=False):
             i += 1
         j = i
         while j < len(sm) and sm[j][0] < f["c"]:
-            if k is not None:
+            if k is not None and sm[j][2] not in ("(wait)", "display, late", "rows ahead", "palette, wheel"):      # (what is not only time left)
                 q = sm[j][1] if local else sm[j][1].split(".")[0]
                 tot[k][q] = tot[k].get(q, 0) + SAMPLE
             j += 1
         if k is not None:
             n[k] += 1
-    print("\n  WHERE THE CLOCKS GO, thousands a frame: %d usual ones, %d late in a flip, and the difference" % tuple(n))
+    print("\n  WHERE THE CLOCKS GO, thousands a frame: %d usual ones, %d late in a flip, and the difference (what is done in time left is not in it)" % tuple(n))
+    print("    %-34s %6.1f %6.1f" % (("all of it",) + tuple(sum(t.values()) / max(1, q) / 1000 for t, q in zip(tot, n))))
     v = sorted(((tot[1].get(q, 0) / max(1, n[1]) - tot[0].get(q, 0) / max(1, n[0]), q) for q in set(tot[0]) | set(tot[1])), key=lambda z: -tot[1].get(z[1], 0))
     for d, q in v[:most]:
         print("    %-34s %6.1f %6.1f  %+6.1f" % (q, tot[0].get(q, 0) / max(1, n[0]) / 1000, tot[1].get(q, 0) / max(1, n[1]) / 1000, d / 1000))
