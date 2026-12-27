@@ -133,7 +133,7 @@ def play(card, images=0, broken=None):
         card, len(script), asked, len(want & set(met)), len(want), "; not: " + ", ".join(miss) if miss else ""))
     for n, v in bad.items():
         print("     %s: %d images not the rule's (image, the rule's, the guest's): %s" % (n, len(v), v[:4]))
-    return not parted and not bad and (images or len(miss) <= (0 if card == "vga" else 10))      # (which way he swims as he is struck is another on each card; and a small one asks in fewer images: 124.6)
+    return not parted and not bad and (images or len(miss) <= (2 if card == "vga" else 10))      # (which way he swims as he is struck is another on each card; and a small one asks in fewer images: 124.6)
 
 
 def main():

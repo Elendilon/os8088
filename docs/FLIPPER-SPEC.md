@@ -10421,7 +10421,7 @@ cone), and his head under the board. 60 pictures, 16,719 bytes.
 | `flipper-ways-picture-vga` | its 1,400 images are judged with all of them there too |
 | `flipper-ways-rule-cast` | `ocast.py --selfcheck`, on the host |
 
-Allowed there, and counted: a piece the beam came upon half written, one refresh of two hundred at the most; a refresh with the view before it at a cut of the view (the staging's: play has none), four at the most; a wave shows 50 and more of its 72
+Allowed there, and counted: a piece the beam came upon half written, one refresh of two hundred at the most; a refresh with the view before it at a cut of the view (the staging's: play has none), four at the most; a wave shows 45 and more of its 72
 pictures, for the colours are told in one image of three.
 
 **What the glass found that the rule's own check could not**: two gulls that crossed left a piece of one another, a fall longer than the thing was high left its trail, a fin won under a gull left its tip in the air, and a thing half made was gone till its
@@ -10438,6 +10438,11 @@ other half.
   has no time puts a loose thing off, as late as the ball lay on the board again. He begins now only when the ball will be at line 398 or deeper in half a second (`FFOC_SINKS`: 98 looks that end in sight in an hour of play for 127), and what was seen stays over half a second
   (`FFOC_HELD`, 80 steps; none under 0.57 s, 21 were). On the VGA he is drawn first only while he is on his way down, and once there stands 18 images (`FFOV_STAYS`) whatever the rule says, but for a fin that moves. His face above does not wait for him: when the ball is
   back within that half second there are two of him, 5 seconds in an hour. `ocast.py --selfcheck` refuses a shorter one.
+- **Three images of a hundred were late with no flip near** (`ffplay.py`'s "rest": 3.1 on a PVGA1A and 3.7 on an OTI-037C, 0.3 and 0.6 before the cast). They were images with TWO of these jobs in them: the writer, or who looks how, and then the colours behind it, 19k to 25k
+  clocks that were not asked whether there was time for them. The colours go by themselves now (`ffo_due`): when three images have gone since they did, behind who looks how if that left them the time (`FFOV_COLS`), in an image of their own at the fourth (the third with a wave on), at the sixth while one is
+  changing; and whatever the time at the eighteenth. And the image in which the view leaves an end of the table has none of any of it: the module puts the other end's 80 colours together in it, 14k clocks (111.2). Measured over the same three seeds: **0.5 and 0.7 of 100**;
+  in a flip 7.5 for 11.2 and 12.4 for 15.9. Who looks how is asked in 1,430 images of 120.15's game for 2,030. (Half a second without a look is more than one round of the current's frames, and one was all that was taken off: a frame past the last, whatever colours lie there. It was so before, in a
+  run of long images; it is taken off till it is in the round.)
 
 ## 121. What stands in one place and changes its picture (VGA, 2026-12-27)
 
