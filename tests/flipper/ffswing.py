@@ -330,7 +330,7 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                     held = want
                 keys(int(pat[0]))
                 seq, per, owes, guest, lost = [], [], [], [], 0
-                poses, told, shots, wrong, worst = [], 0, [], 0, 0
+                poses, told, shots, wrong, worst, ups = [], 0, [], 0, 0, []
                 prev = older = None
                 if gl:
                     prev = gl.seen()[1]
@@ -349,8 +349,13 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                     asked = struct.unpack("<%dH" % len(fl), m.read(g.eat("ffe_pose"), 2 * len(fl)))
                     poses.append(asked[i])
                     # (of the one the ball is on, from the key on: another in the view may be told an image or more later, and is
-                    # out of this ball's way - 123.6)
-                    told += asked[i] != (fp[i] * 5 + swing[i] // 2) // swing[i]
+                    # out of this ball's way - 123.6. Once the ball has left it a picture may stand for one image more)
+                    was = pose_ if len(poses) > 1 else None
+                    pose_ = (fp[i] * 5 + swing[i] // 2) // swing[i]
+                    # (or the first picture, once, for a tap no image saw half a picture up: 123.6)
+                    first_ = asked[i] == 1 and not any(poses[:-1]) and max(ups + [0]) > 0
+                    ups = (ups + [fp[i]]) if len(poses) > 1 else [fp[i]]
+                    told += asked[i] not in (pose_, was) and not first_
                     if gl:
                         raw = m.fbuf()
                         obs, now = gl.seen()
