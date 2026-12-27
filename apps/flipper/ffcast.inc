@@ -623,7 +623,7 @@ cst_care:
     xor ah, ah
     add ax, 3 + CST_GRD
     mov [cst_olin], ax          ; (what it takes, in lines the beam goes)
-    mov byte [cst_ohit], 0
+    mov word [cst_ohit], 0
     mov bp, cst_ov
     mov cl, 1                   ; the slots first: CL = its bit
     mov si, ffv_ls
@@ -676,7 +676,7 @@ cst_care:
     mov ax, [ffv_sold]
     mov dx, [ffv_snew]
     call .put
-    or byte [cst_ohit], 80h
+    mov byte [cst_ohit + 1], 1
 .have:
     pop bx
     cmp byte [cst_lit], 0       ; THE BEAM is past it and not back before it is done...
@@ -707,13 +707,12 @@ cst_care:
     loop .w
 .ok:
 ..@ffv_t_care0:
-    mov al, [cst_ohit]
-    shl al, 1
-    jnc .nb
+    mov ax, [cst_ohit]
+    mov [cst_hit], al
+    or ah, ah
+    jz .nb
     mov word [ffv_ofr], 0FFFFh  ; (the ball is composed again, whether it moves or not)
 .nb:
-    shr al, 1
-    mov [cst_hit], al
     push bx
     push es
     push di
@@ -866,7 +865,7 @@ cst_lies:   db 0                ; ...and a ball or a thing is on it
 cst_ov:     times 2 * OV_SIZE db 0 ; cst_care: what lies on the piece...
 cst_oend:   dw 0                ; ...its end...
 cst_olin:   dw 0                ; ...the lines the beam goes in it...
-cst_ohit:   db 0                ; ...the slot's bit, and 80h the ball
+cst_ohit:   dw 0                ; ...the slot's bit, and in the high byte 1 for the ball
 cst_idle:   db 0                ; images since a piece was written
 cst_kept:   db 0                ; a ball or a thing kept one from it in this image...
 cst_age:    db 0                ; ...and in so many, till every piece is written

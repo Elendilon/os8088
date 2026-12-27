@@ -1498,12 +1498,12 @@ def pelican(A, pose="idle", breath=None, flinch=False):
                        bag=[(22, -60), (32, -56), (46, -43), (57, -33), (48, -30), (37, -34), (27, -44), (20, -53)]),
           "wind": dict(lean=-13, neck=[(-1, -32), (6, -42), (1, -50), (-5, -56), (-3, -64)], hd=(0, -66), up=[(7, -71), (20, -66), (42, -56), (62, -46), (64, -41), (58, -41), (40, -47), (18, -57), (6, -61)],
                        bag=[(6, -61), (18, -58), (40, -48), (60, -42), (57, -30), (50, -19), (39, -15), (27, -19), (17, -33), (7, -49)]),
-          "throw": dict(lean=12, neck=[(12, -29), (22, -37), (23, -46), (22, -53), (26, -60)], hd=(29, -61), up=[(33, -69), (42, -78), (52, -93), (62, -104), (66, -103), (64, -97), (57, -84), (48, -70), (38, -61)],
-                        bag=[(35, -58), (46, -62), (62, -72), (74, -80), (76, -76), (68, -64), (55, -53), (42, -48), (33, -51)]),
+          "throw": dict(lean=12, neck=[(12, -29), (22, -37), (23, -46), (22, -53), (26, -60)], hd=(29, -61), up=[(33, -69), (45, -73), (60, -79), (76, -82), (80, -80), (77, -76), (63, -70), (50, -63), (38, -59)],      # (all of it under line 128: over that is the top fin's place)
+                        bag=[(35, -56), (48, -54), (64, -54), (78, -54), (80, -50), (70, -43), (56, -39), (42, -43), (33, -50)]),
           "hit": dict(lean=-6, neck=[(3, -29), (8, -38), (3, -45), (0, -51), (4, -57)], hd=(7, -59), up=[(12, -67), (24, -72), (42, -80), (55, -84), (57, -80), (50, -74), (36, -66), (22, -59), (13, -57)],
                       bag=[(12, -55), (24, -54), (40, -53), (55, -48), (56, -43), (44, -40), (30, -40), (18, -44), (11, -49)])}[pose]
     if breath is not None:                                                   # an empty pouch hangs; a full one is a balloon that rests on his chest
-        lo, hi = [(56, -36), (47, -31), (36, -32), (25, -39), (15, -48), (7, -56)], [(72, -29), (68, -6), (46, 7), (20, 3), (4, -16), (0, -44)]
+        lo, hi = [(56, -36), (47, -31), (36, -32), (25, -39), (15, -48), (7, -56)], [(74, -30), (71, -9), (47, 2), (20, 0), (3, -16), (0, -44)]
         P0 = dict(P0, bag=[(6, -61), (18, -58), (40, -48), (60, -42)] + [(a + (c - a) * breath, b + (d - b) * breath) for (a, b), (c, d) in zip(lo, hi)])
     if flinch:                                                               # his head goes back into his shoulders, and what was in it goes into his pouch
         P0 = dict(P0, lean=-19, neck=[(-5, -32), (0, -40), (-5, -46), (-11, -50), (-9, -57)], hd=(-6, -58), up=[(a - 6, b + 7) for a, b in P0["up"]], bag=[(a - 6, b + 7) for a, b in P0["bag"]])
@@ -1620,11 +1620,11 @@ def boy(A, pose="idle", fins=2):
     A.put(blob((-7 + lean, -19), (3 + lean, -20), (8.6, -12), (8.6, -4), (-5.6, -4), (-8.4, -12)), "bill", 0.72, 1.2, lit=0.30, fall=5, name="tee")
     A.put(box(-14, -15.4, 14, -12.8) | box(-14, -9.6, 14, -7), "vest", lambda X, Y: 0.64 - 0.02 * X, clip="tee")
     if pose == "cheer":
-        for g, q in ((-1, (-19, -47)), (1, (14, -49))):
+        for g, q in ((-1, (-19, -47)), (1, (14, -45))):
             A.put(strand([(4 * g, -17), (11 * g, -25), q], 2.9, 2.2), "flesh", 0.72 if g < 0 else 0.58, 1.1, lit=0.25)
             A.put(taper((4 * g, -17.6), (9.6 * g, -23), 4.0, 3.9), "bill", 0.70, 1.1, lit=0.3)
             A.put(ell(q[0], q[1] - 1, 2.9, 3.0), "flesh", 0.8, 1.0, lit=0.2)
-        A.at(HIP[0] + 14, HIP[1] - 46, 1.0, 24)                                 # his hat, in the air
+        A.at(HIP[0] + 14, HIP[1] - 41, 1.0, 24)                                 # his hat, in the air
         hatwear(A, 8)
     else:                                                                   # the rod: line, float, hook
         tip = {"nod": (-41, -10), "hit": (-38, -40)}.get(pose, (-42, -22))
@@ -2014,9 +2014,9 @@ def swell(A, big):
     A.at(0, 0)
 
 
-def splash(A, k):
+def splash(A, k, sc=1.0):
     """A ball going through the surface: up, out, and down again."""
-    A.at(160, W)
+    A.at(160, W, sc)
     h = lambda j, m: float(S.hash2(j, 3, m))                                                                       # noqa: E731
     r, up = (13, 17, 21)[k], (14, 27, 19)[k]
     if k < 2:
@@ -2976,6 +2976,7 @@ def build(out):
         t.sprites["swell-%s-l" % q] = dict(x=320 - sp["x"] - sp["px"].shape[1], y=sp["y"], px=sp["px"][:, ::-1].copy())
     for k in range(3):
         one("splash%d" % k, lambda A: splash(A, k), 90, W - 60, 230, W + 20)
+        one("spray%d" % k, lambda A: splash(A, k, (0.74, 0.70, 0.60)[k]), 90, W - 60, 230, W + 20)       # ...and as the table has it: 48 across at the most, and 27 lines
     one("pop", popped, 100, W - 50, 220, W + 50)
     one("flat", flatball, 100, W - 50, 220, W + 50)
     one("ink", inkpuff, 80, W - 60, 240, W + 60)

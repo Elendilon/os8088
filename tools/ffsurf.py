@@ -29,6 +29,7 @@ import ffesc as E                                  # noqa: E402  (what a block o
 import fffins as N                                 # noqa: E402  (a table's own flippers on the VGA)
 import ffk640 as K                                 # noqa: E402  (a small card's box)
 import ffsurfshow as SHOW                          # noqa: E402  (what it says and plays)
+import ffsurfcast as SC                            # noqa: E402  (who stands about in it, and what goes about: the VGA's)
 
 SURF = F.PLAN / "surf"
 A = F.abi("ffoca.inc")
@@ -236,10 +237,11 @@ def art_():
         import numpy as np
         d = json.loads((SURF / "out/eightways.json").read_text())
         i = np.frombuffer(zlib.decompress(b64(d["idx"])), np.uint8).reshape(LINES, 320).copy()
+        bare = i.copy()
         for n in CAST:
             put_on(i, d["sprites"][n])
         for x, y in DISPLAYS:                      # (the preview's words are painted in the glass: dark dots)
-            i[y:y + 48, x:x + 128] = 80
+            i[y:y + 48, x:x + 128] = bare[y:y + 48, x:x + 128] = 80
         assert not ((i[200:424] >= 192) | ((i[200:424] >= 48) & (i[200:424] < 64))).any(), "an end's colours are used between the ends"
         assert not ((i >= 64) & (i < 80)).any(), "the ball's colours are used by the plate"
         pal = np.frombuffer(b64(d["pal"]), np.uint8).reshape(-1, 3)
@@ -252,7 +254,7 @@ def art_():
             q = next(e for e in d["events"] if e["id"] == "wave-" + size)["runs"]
             assert set(q) == {"sea", "current", "under"} and all(v["ms"] == 100 and len(v["frames"]) == here("FFON_WAVE") for v in q.values())
             waves[size] = {n: [b64(f) for f in v["frames"]] for n, v in q.items()}
-        _P["art"] = dict(idx=i, pal=pal, runs=runs, looks=looks, waves=waves, low=b64(d["low_art"])[:48], sprites=d["sprites"])
+        _P["art"] = dict(idx=i, bare=bare, pal=pal, runs=runs, looks=looks, waves=waves, low=b64(d["low_art"])[:48], sprites=d["sprites"])
     return _P["art"]
 
 
@@ -276,9 +278,47 @@ def picture():
                 win = np.s_[s["y"]:s["y"] + s["h"], s["x"]:s["x"] + s["w"]]
                 ground[win] = a["idx"][win]
             poses[n] = [on(ground, "%s-%s" % (n, k)) for k in ks] + ([plate] if i >= OWN else [])
+            if n in WORN:
+                poses[n] = worn(n, poses[n], plate)
         assert all((poses[n][2] == plate).all() for n, _ in FINS[:OWN])
         _P["fins"] = plate, poses
     return _P["fins"]
+
+
+WORN = dict(left2=("pouch0", "pelfin"), right2=("boy-idle",))                  # whose place on the glass a fin's bands have a part of, and who stands there without it
+GONE = dict(left2=("pouch0",), right2=("boy-one",))
+
+
+def worn(n, pics, plate):
+    """A FIN THAT IS WON LEAVES THE FEET OF WHO WORE IT, and that place is in part the fin's own bands' (an address is one thing's): so in the poses of the fin that is there, those addresses
+    have the feet without it. Which they are is what its bands cover, and its bands are worked out from its poses: round, until they are the same."""
+    import numpy as np
+    bare = art_()["bare"].copy()
+    for s in GONE[n]:
+        put_on(bare, art_()["sprites"][s])
+    had = np.zeros((LINES, 320), bool)
+    for s in WORN[n] + GONE[n]:
+        q = np.zeros((LINES, 320), np.uint8)
+        put_on(q, art_()["sprites"][s])
+        had |= q != 0
+    mask, out = np.zeros((LINES, 80), bool), pics
+    for _ in range(9):
+        f = N.fin(n, out, plate, MOST)
+        now = mask.copy()
+        for q in [f["clean"]] + f["bands"]:
+            for y0, y1, x0, x1 in q:
+                now[f["y"] + y0:f["y"] + y1, f["x"] + x0:f["x"] + x1] = True
+        if (now == mask).all():
+            return out
+        mask = now
+        m = np.repeat(mask, 4, 1) & had
+        out = []
+        for p in pics[:-1]:
+            a, own = p.copy(), p != plate
+            a[m & ~own] = bare[m & ~own]
+            out.append(a)
+        out.append(plate)
+    raise SystemExit("ffsurf: %s's bands and the feet beside them come to no end" % n)
 
 
 def card_picture(name):
@@ -336,7 +376,7 @@ def sprites(card):
     plate, poses = picture()
     f = _P[key] = [dict(N.fin(n, poses[n], plate, MOST), drv=("FLIP", i), cls="MUST") for i, (n, _) in enumerate(FINS)]
     room = 65536 // 80 * 80 - F.FLIP_STORE * 80
-    strips = [((LINES + r) * 80 + 16, 64) for r in range(F.SIDE_H)]             # (nothing else is there: the loose things' cells are 3a's)
+    strips = [((LINES + r) * 80 + c, n) for c, r, n in SC.strips()]            # (what the loose things' cells leave)
     _P["side"] = N.beside(f[:-TURNS], N.laid(f, TURNS)[1] - room, strips, F.FLIP_STORE * 80)
     _P["at"], _P["store"] = N.laid(f, TURNS)
     assert _P["store"] <= room
@@ -388,8 +428,8 @@ def vga_side_rows():
 
 
 def turn():
-    """(both turning pairs' runs, FFO_TURN): they lie behind the colours in the second ball's segment (FLIPPER-SPEC 119.5)"""
-    f, base = sprites("vga"), len(pal_block())
+    """(both turning pairs' runs, FFO_TURN): they lie behind the regions grid, in its claim (FLIPPER-SPEC 119.5)"""
+    f, base = sprites("vga"), 80 * (LINES // 4)                                # (behind the regions grid)
     top, n0 = N.runs(f[4:6])
     low, n1 = N.runs(f[6:8])
     last, first = max(q["y"] + q["h"] for q in f[4:6]), min(q["y"] for q in f[6:8])
@@ -398,22 +438,45 @@ def turn():
 
 
 def second_ball():
-    """What lies in the VGA's second ball's segment: the colours, then the runs of the two pairs that take turns."""
-    b = pal_block() + turn()[0]
-    assert len(b) <= 0xFFF0, "the colours and the turning flippers are %d bytes: a segment holds them" % len(b)
+    """What lies in the VGA's second ball's segment: the colours, then the cast's second block."""
+    b = pal_block() + cast()[1]
+    assert len(b) <= 0xFB00, "the colours and the cast's second block are %d bytes" % len(b)
     return b
 
 
+def cast():
+    """The cast's two blocks (tools/ffcast.py), the second to lie behind the colours; checked, every pose after every other."""
+    if "cast" not in _P:
+        import numpy as np
+        used = np.zeros((LINES, 80), bool)
+        for f in sprites("vga"):
+            for q in [f["clean"]] + f["bands"]:
+                for y0, y1, x0, x1 in q:
+                    used[f["y"] + y0:f["y"] + y1, f["x"] + x0:f["x"] + x1] = True
+        for x, y in DISPLAYS:
+            used[y:y + 48, x // 4:x // 4 + 32] = True
+        a = art_()
+        bare = np.where(a["idx"] != a["bare"], a["bare"], picture()[0])        # (his own two at rest are on it as they are on the plate)
+        _P["boxes"], _P["castcut"] = SC.boxes(picture()[0], bare, a["sprites"], a["pal"], used)
+        at, _P["castsaid"] = len(pal_block()), []
+        _P["cast"] = SC.C.build(_P["boxes"], 0xFB00, (at, 0xFB00 - at), _P["castsaid"].append)
+        SC.C.checked(_P["boxes"], _P["cast"], used, at)
+    return _P["cast"]
+
+
 def flip_chunk(card, store):
-    """FFC_FLIP (FLIPPER-SPEC 13, 80, 119.4)."""
+    """FFC_FLIP (FLIPPER-SPEC 13, 80, 119.4); on the VGA two sprites a loose thing behind the flippers', which have no poses (81)."""
     fl = sprites(card)
-    b = bytearray(A["FFJ_FLIP"] + NFL * A["FFJF_SIZE"])
+    nspr = NFL + (2 * len(SC.SLOTS) if card == "vga" else 0)
+    b = bytearray(A["FFJ_FLIP"] + nspr * A["FFJF_SIZE"])
     for i, f in enumerate(fl):
         at = 0 if card == "vga" else card_store(card)[1][i] + (80 * (LINES // 4) if card == "herc" else 0)
         struct.pack_into("<HHHHHH", b, A["FFJ_FLIP"] + i * A["FFJF_SIZE"], f["x"], f["y"], f["w"], f["h"], at, len(b))
         b += N.record(f, _P["at"][i]) if card == "vga" else bytes(v for q in (f["rows"] + [f["rows"][-1]] * NPOSE)[:NPOSE] for v in q)
     b += bytes(len(b) & 1)
-    struct.pack_into("<HHHHH", b, 0, NPOSE, store, NFL, 0, 1)
+    for i in range(NFL, nspr):                     # (their lines, for a pose nobody asks for: the first one's)
+        struct.pack_into("<HHHHHH", b, A["FFJ_FLIP"] + i * A["FFJF_SIZE"], 0, 0, 1, 1, 0, A["FFJ_FLIP"] + nspr * A["FFJF_SIZE"])
+    struct.pack_into("<HHHHH", b, 0, NPOSE, store, nspr, 0, 1)
     struct.pack_into("<H", b, A["FFJ_FLS"], len(b))
     bk = bytearray(A["FFBK_SIZE"])
     if card == "vga":
@@ -425,9 +488,16 @@ def flip_chunk(card, store):
     if card == "cga":                              # (its moods: 3D8h and 3D9h each, ffocp.inc ffo_mood's order)
         struct.pack_into("<H", bk, A["FFBK_PAL"], len(b) + len(bk))
         bk += b"".join(bytes([c["mode_3D8"], c["colour_3D9"]]) for c in cards()[0]["cga_sets"])
+    if card == "vga":
+        ball_chunk(card)
+        los = len(b) + len(bk)
+        struct.pack_into("<H", bk, A["FFBK_LOOSE"], los)
+        bk += SC.loose_records(NFL, LINES, _P["loose"])(los)
+        bk += bytes(len(b) + len(bk) & 1)
+        struct.pack_into("<H", bk, A["FFBK_PLAY"], len(b) + len(bk))            # (the module keeps none of what is behind)
     b += bk
     struct.pack_into("<H", b, A["FFJ_DRV"], len(b))
-    b += b"".join(bytes([A["FFJK_FLIP"], i, 0, 0, A["FFJC_MUST"], 0]) for i in range(NFL))
+    b += b"".join(bytes([A["FFJK_FLIP"], i, 0, 0, A["FFJC_MUST"], 0]) for i in range(NFL)) + bytes([A["FFJK_EVENT"], 0, 0, 0, A["FFJC_MUST"], 0]) * (nspr - NFL)
     struct.pack_into("<H", b, A["FFJ_PAIR"], len(b))
     return bytes(b + bytes(2))
 
@@ -609,6 +679,11 @@ def ball_chunk(card):
         lists, n = N.change_table(sprites("vga"), _P["at"])
         struct.pack_into("<HHH", b, A["FFBV_PAIR"], len(b), NFL * NPOSE ** 2, n)
         b += lists
+        b += bytes(len(b) & 1)
+        more, nsh, _P["loose"] = SC.loose_block(art_()["sprites"], art_()["pal"], len(b))
+        struct.pack_into("<HH", b, A["FFBV_AREA"] + 4, len(b), nsh)
+        b += more
+        assert len(b) <= 0xFB00, "the ball's chunk is %d bytes" % len(b)
     return bytes(b)
 
 
@@ -643,7 +718,7 @@ def describe():
           sprites=sprites, vga_side_rows=vga_side_rows, flip_store=flip_store, flip_chunk=flip_chunk, cover_bits=lambda card: None, text_chunk=text_chunk, shots=shots,
           **SHOW.use(A),
           ball_chunk=ball_chunk, ball_pixels=ball_pixels, ball_palette=ball_palette, second_ball=second_ball, flip_store6=flip_store6, pose_boxes=pose_boxes, pose_boxes6=pose_boxes6,
-          _ball=lambda: (None, _Poles()), POLE0=tuple(ball_()["start"]))
+          cast_chunk=lambda: cast()[0], vga_behind=lambda: turn()[0], _ball=lambda: (None, _Poles()), POLE0=tuple(ball_()["start"]))
     return F
 
 
@@ -653,6 +728,9 @@ if __name__ == "__main__":
         f = sprites("vga")
         print("ffsurf: the flippers' store %d of 8,560 addresses, %d beside the compose buffer; the turns' pairs %d and %d" % (
             _P["store"], sum(len(r) for v in _P["side"].values() for r in v) // 4, sum(map(N.size, f[4:6])), sum(map(N.size, f[6:8]))))
+        cast()
+        print("\n".join("ffsurf: the cast:" + v for v in _P["castcut"] + _P["castsaid"]))
+        print("ffsurf: the loose things %d bytes behind the ball's; the ball's chunk %d, the colours' %d" % (len(SC.loose_block(art_()["sprites"], art_()["pal"], 0)[0]), len(ball_chunk("vga")), len(second_ball())))
         print("ffsurf: the colours %d bytes, the turning pairs %d; a CGA's poses %d, a Hercules's %d" % (
             len(pal_block()), len(turn()[0]), len(card_store("cga")[0]), len(card_store("herc")[0])))
     F.main()
