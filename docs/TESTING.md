@@ -513,6 +513,7 @@ emulator have the hardware": a ✅ means reach for it first.
 | Capability | MartyPC | QEMU | How | Verified result |
 |---|---|---|---|---|
 | VGA 640x480x16 (mode 12h) | ✅ | ✅ | `make test`, or the `os8088_xt_vga` machine | MartyPC rasterises 12h: `vid_w=640 vid_h=480 vid_planes=4`, Minesweeper in 8 palette colours |
+| **A VGA's TIME** | ✅ | ❌ | an `os8088_xt_vga*_pvga1a` machine, or `OS88_VGA_WAITS=pvga1a` in front of a row (docs/MARTYPC-DEBUG.md, *The VGA's wait states*) | the plain `os8088_xt_vga` charges the card no wait states, so its times are FLOORS: right for text (1-3%), 9-22% short where a program does little but write the screen. `pvga1a` puts nine rows within 0.2% of a real card in a real 5150; the other cards' figures are 86Box's and unmeasured |
 | CGA 640x200 mono | ✅ | ✅ | `make test VIDEO=cga` | QEMU dumps 640x400 (line-doubled) |
 | Hercules 720x348 mono | ✅ | ✅ | `make test VIDEO=herc HERCSEG=0x7000` | docs/HERCULES-TESTING.md |
 | The DOS end of the parallel link (SPEC.md §62) | ✅ | ➖ | `make dosstub`, then `os8088_5150_cga_lpt` | There is no DOS here and none the tree may ship, so `tests/dosstub` is a bootable floppy carrying an int 21h stub and `OS88NET.COM` inside its own image, on a 4.77MHz 8088 with a parallel port at 0x378. `tests/lptlink/partner.py` in its MASTER role drives the program's whole command loop. The stub has **one file handle**, so `NF_COPY`'s body is not exercised; the wire's own verdict is the 5150's |
