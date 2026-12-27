@@ -18,7 +18,7 @@ with ffo2.boot(card) as ui:
     ffo2.begin(g,1); m.bp_exec()
     m.write(g.eat("ffow_z0"),bytes(g.e["ffow_z1"]-g.e["ffow_z0"])); m.write(g.eat("ffow_m"),b"\xff"); m.write(g.eat("ffow_then"),b"\xff")
     m.write(g.eat("ffoc_z0"),bytes(g.e["ffoc_z1"]-g.e["ffoc_z0"])); m.write(g.eat("ffe_in"),b"\0")
-    names=["..@ffo_t_props0","..@ffo_t_cast0","..@ffo_t_cast1","..@ffo_t_ov2","..@ffo_t_lo0","..@ffo_t_lo1","..@ffo_t_props1","..@ffe_t_step","..@ffe_t_comp","..@ffe_t_mid","..@ffe_t_dlate1","..@ffe_r_ahead1","..@ffe_t_flip"]
+    names=["..@ffo_t_props0","..@ffo_t_cast0","..@ffo_t_cast1","..@ffo_t_ov2","..@ffo_t_lo0","..@ffo_t_lo1","..@ffo_t_props1","..@ffo_t_wk0","..@ffo_t_wk1","..@ffo_t_wk2","..@ffo_t_ro0","..@ffo_t_ro1","..@ffe_t_step","..@ffe_t_comp","..@ffe_t_mid","..@ffe_t_dlate1","..@ffe_r_ahead1","..@ffe_t_flip"]
     v=["..@ffv_t_cst0","..@ffv_t_cst1","..@ffv_t_care0","..@ffv_t_care1","..@ffv_t_lcell0","..@ffv_t_lkeep0","..@ffv_t_ldraw0","..@ffv_t_lowes0"]
     marks={g.eat(n):n[9:] for n in names}
     for n in v: marks[g.vat(n)]="V"+n[9:]
@@ -46,7 +46,7 @@ def span(a,b):
     for q in im:
         if a in q and b in q and q[b][0]>=q[a][0]: r.append(q[b][0]-q[a][0])
     r.sort(); return "%-22s n %4d mean %6d p50 %6d p95 %6d max %6d"%(a+"-"+b,len(r),sum(r)/max(1,len(r)),r[len(r)//2] if r else 0,r[len(r)*95//100] if r else 0,r[-1] if r else 0)
-for a,b in (("step","props0"),("props0","cast0"),("cast0","cast1"),("ov2","lo0"),("lo0","lo1"),("lo0","Vlcell0"),("Vlcell0","Vlkeep0"),("Vlkeep0","Vldraw0"),("Vldraw0","Vlowes0"),("Vlowes0","lo1"),("props0","props1"),("props1","comp"),("comp","mid"),("mid","dlate1"),("dlate1","ahead1"),("step","mid"),("step","flip"),("lo1","mid")): print(span(a,b))
+for a,b in (("step","props0"),("props0","cast0"),("cast0","cast1"),("ov2","lo0"),("cast1","wk0"),("wk0","wk1"),("wk1","wk2"),("wk2","props1"),("ro0","ro1"),("ro1","props1"),("props0","ov2"),("lo0","lo1"),("lo0","Vlcell0"),("Vlcell0","Vlkeep0"),("Vlkeep0","Vldraw0"),("Vldraw0","Vlowes0"),("Vlowes0","lo1"),("props0","props1"),("props1","comp"),("comp","mid"),("mid","dlate1"),("dlate1","ahead1"),("step","mid"),("step","flip"),("lo1","mid")): print(span(a,b))
 fl=[q["flip"][0] for q in im if "flip" in q]; d=[b-a for a,b in zip(fl,fl[1:])]; print("frames",len(d),"over 140k:",sum(x>140000 for x in d))
 r=sorted(b["step"][0]-a["flip"][0] for a,b in zip(im,im[1:]) if "flip" in a and "step" in b); print("flip-step mean",sum(r)/len(r),"p95",r[len(r)*95//100])
 for w in (0,1):

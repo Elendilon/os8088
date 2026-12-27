@@ -881,11 +881,11 @@ def shoal(A, face, k):
         fish(A, x, y, 0.92, face, "silver", 0.45 + 0.5 * ((j + 2 * k) % 4 == 0) + 0.12 * (j % 2), 7 * sin(j + k * 2))
 
 
-def school(A, face, k):
+def school(A, face, k, sc=1.0):
     """The table's own: nine of them, small enough to draw, in the lane beside the set. At (60, 40)."""
     A.at(60, 40)
     for j, (x, y) in enumerate(((-15, -2), (-7, -11), (-6, 6), (1, -3), (4, 12), (8, -13), (11, 4), (16, -5))):
-        fish(A, x * -face + 1.4 * sin(k * 3 + j * 2), y + 1.8 * cos(k * 3 + j * 1.3), 0.95, face, "silver", 0.5 + 0.45 * ((j + 2 * k) % 3 == 0), 6 * sin(j + k * 3))
+        fish(A, sc * (x * -face + 1.4 * sin(k * 3 + j * 2)), sc * (y + 1.8 * cos(k * 3 + j * 1.3)), 0.95 * (0.5 + 0.5 * sc), face, "silver", 0.5 + 0.45 * ((j + 2 * k) % 3 == 0), 6 * sin(j + k * 3))
 
 
 def bubble(A, r):
@@ -1708,9 +1708,11 @@ GULLS = (("KKK...KKK", ".WKK.KKW.", ".WWK.KWW."), ("KKK...KKK", "KWKK.KKWK", "KK
 MASK = ("KKKKKKKKK", "KWWKKKWWK", "KKKKKKKKK")
 
 
-def tern(A, n, k=1, sit=False, thief=False, hit=False):
-    """Gull n, flap k, or sitting with its wings folded; or the one with the mask, who has somebody's ice cream. hit: one wing up and one down, a beak like a door, and feathers."""
+def tern(A, n, k=1, sit=False, thief=False, hit=False, span=1.0):
+    """Gull n, flap k, or sitting with its wings folded; or the one with the mask, who has somebody's ice cream. hit: one wing up and one down, a beak like a door, and feathers.
+    span: how far its wings go, of what they did; and with less than 1 its tail, and what it has, are nearer. The face is as it is."""
     A.at(100, 100)
+    f, up = (lambda x: 2 + (x - 2) * span), 0 if span == 1 else 1.6
     if sit:
         for s in (-1, 1):
             A.put(blob((3 * s, -4), (7.4 * s, -1), (8.6 * s, 5), (6.6 * s, 11), (3 * s, 11)), "plume", 0.45 if s > 0 else 0.6, 1.1, lit=0.2, fall=3)
@@ -1718,18 +1720,19 @@ def tern(A, n, k=1, sit=False, thief=False, hit=False):
     else:
         for s in (-1, 1):
             t_ = (-6.0, 0.0, 4.6)[k] if not hit else (-10.0 if s < 0 else 7.0)
-            w = blob((2 * s, -3), (8 * s, -5 + t_ * 0.6), (13 * s, -4 + t_), (17.6 * s, t_ * 1.4), (19.6 * s, 2.6 + t_ * 1.5), (16.4 * s, 3.4 + t_ * 1.3), (12 * s, 3.4 + t_ * 0.9), (6 * s, 4 + t_ * 0.25), (2 * s, 4))
+            t_ *= 1 if span == 1 else 0.8
+            w = blob((2 * s, -3), (f(8) * s, -5 + t_ * 0.6), (f(13) * s, -4 + t_), (f(17.6) * s, t_ * 1.4), (f(19.6) * s, 2.6 + t_ * 1.5), (f(16.4) * s, 3.4 + t_ * 1.3), (f(12) * s, 3.4 + t_ * 0.9), (f(6) * s, 4 + t_ * 0.25), (2 * s, 4))
             A.put(w, "plume", 1.0 if s < 0 else 0.84, 1.1, lit=0.14, fall=3, name="w")
-            sag = lambda X: t_ * np.interp(np.abs(X), [2, 8, 14, 22], [0.0, 0.45, 0.95, 1.55])                     # noqa: E731
+            sag = lambda X: t_ * np.interp(np.abs(X), [2, f(8), f(14), f(22)], [0.0, 0.45, 0.95, 1.55])            # noqa: E731
             A.put(w, "plume", 0.44, clip="w", mask=lambda X, Y: Y > sag(X) + 0.8)
-            A.put(w, "plume", 0.0, clip="w", mask=lambda X, Y: np.abs(X) > 15.4)
-        A.put(blob((-3.4, 5), (0, 4), (3.4, 5), (2.4, 10), (-2.4, 10)), "plume", 0.55, 0.9)
+            A.put(w, "plume", 0.0, clip="w", mask=lambda X, Y: np.abs(X) > f(15.4))
+        A.put(blob((-3.4, 5), (0, 4), (3.4, 5), (2.4, 10 - up), (-2.4, 10 - up)), "plume", 0.55, 0.9)
     if thief:
-        A.put(poly([(-3.4, 11), (3.4, 11), (0, 21)]), "hair", 0.45, 1.0, lit=0.3, fall=2, name="cone")
-        A.put(ell(0, 9.4, 4.6), "vest", 0.9, 1.0, lit=0.5, fall=3)
-        A.put(ell(-1.4, 7.6, 1.2), "wall", 1.0)
+        A.put(poly([(-3.4, 11 - up), (3.4, 11 - up), (0, 21 - 2 * up)]), "hair", 0.45, 1.0, lit=0.3, fall=2, name="cone")
+        A.put(ell(0, 9.4 - up, 4.6), "vest", 0.9, 1.0, lit=0.5, fall=3)
+        A.put(ell(-1.4, 7.6 - up, 1.2), "wall", 1.0)
     else:
-        lx, ly = 0.0, 9.0 if sit else 11.2
+        lx, ly = 0.0, 9.0 if sit else 11.2 - up
         if n is not None:
             A.put(ell(lx, ly, 3.1), "brassy", 0.45, 0.9)
             sl, X, Y = A.world(ell(lx, ly, 3).box, 0)
@@ -1739,7 +1742,7 @@ def tern(A, n, k=1, sit=False, thief=False, hit=False):
     if hit:
         A.put(blob((-3.4, -3.0), (0, -4.4), (3.4, -3.0), (2.6, 2.6), (0, 4.4), (-2.6, 2.6)), "bill", 0.8, 0.9)
         A.put(ell(0, 0.2, 1.9, 2.5), "vest", 0.1, 0)
-        for x, y, a in ((-15, -11, 0.4), (13, -14, 2.2), (18, 3, 1.2), (-11, 14, 2.8), (8, 16, 0.9)):                      # it moults a little
+        for x, y, a in ((-15, -11, 0.4), (13, -14, 2.2), (18, 3, 1.2), (-11, 14, 2.8), (8, 16, 0.9)) if span == 1 else ((9, -12, 2.2), (-11, 8, 2.8), (6, 12, 0.9)):       # it moults a little
             A.put(taper((x, y), (x + 4.4 * cos(a), y + 4.4 * sin(a)), 1.7, 0.6), "plume", 0.95, 0.7, line="wall")
         A.at(0, 0)
         return
@@ -2962,6 +2965,14 @@ def build(out):
     for f, c in ((-1, "l"), (1, "r")):                                       # ...and struck, either way about, no bigger than he is: his arms go out
         for nf, w in ((2, ""), (1, "-one")):
             one("frog-hit-%s%s" % (c, w), lambda A: diver(A, 0, f, nf, True, sc=0.56), 90, 330, 230, 430)
+            one("swim-hit-%s%s" % (c, w), lambda A: diver(A, 0, f, nf, True, sc=0.445), 90, 330, 230, 430)
+            for k in (0, 1):                                                 # WHAT THE XT HAS THE TIME FOR (FLIPPER-SPEC 120.18): some 180 addresses, and not 300
+                one("swim-%s%d%s" % (c, k, w), lambda A: diver(A, k, f, nf, sc=0.445), 90, 330, 230, 430)
+    for k in range(3):
+        for n in range(3):
+            one("bird%d-%d" % (n, k), lambda A: tern(A, n, k, span=0.72), 60, 70, 140, 130)
+            one("bird%d-hit" % n, lambda A: tern(A, n, 1, hit=True, span=0.72), 60, 70, 140, 130)
+        one("bandit-%d" % k, lambda A: tern(A, None, k, False, True, span=0.72), 60, 70, 140, 130)
     for k in range(3):
         one("curl%d" % k, lambda A: curl(A, k), 120, W - 30, 200, W + 14)
     q = t.sprites["curl1"]
@@ -3004,6 +3015,9 @@ def build(out):
             A = Art(0, 0, 120, 70)
             school(A, f, k)
             A.sprite(t, "school%s%d" % (c, k))
+            A = Art(0, 0, 120, 70)
+            school(A, f, k, 0.8)
+            A.sprite(t, "fry%s%d" % (c, k))
         A = Art(0, 0, 60, 24)
         ring(A, k)
         A.sprite(t, "ring%d" % k)
