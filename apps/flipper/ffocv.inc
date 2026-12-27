@@ -22,7 +22,9 @@ FFOV_PEEK   equ FFOG_N          ; ...and his head under the board, the last slot
 FFOV_N      equ FFOG_N + 1
 FFOV_FAR    equ 15              ; lines a thing may move and its cell hold both places
 FFOV_QUIET  equ 12              ; images from a stroke that have nothing of these in them
-FFOV_WHOLE  equ 17500           ; PIT counts to the sync that a thing's making wants, with what comes
+FFOV_LOOK   equ 15500           ; ...who looks how is asked, and what the colours do, with these
+FFOV_AFTER  equ 12500           ; PIT counts of an image kept for what comes after the writer in it
+FFOV_WHOLE  equ 18800           ; PIT counts to the sync that a thing's making wants, with what comes
 FFOV_CELL   equ 13500           ; after it in the image: all of it; the first half; the other
 FFOV_REST   equ 16500
 
@@ -95,6 +97,7 @@ ffov_boxes:
     inc byte [ffov_busy]
     call cast_image
 .told:
+    mov byte [ffov_left], 0FFh
     xor bx, bx
 .p:
     mov al, [ffov_want + bx]
@@ -208,19 +211,77 @@ ffov_fins:
 ; ffov_wait - every image, first: while the writer has pieces to come it is told that one begins,
 ; till none has. Clobbers all but DS
 ffov_wait:
-    mov byte [cast_hit], 0
+    mov byte [ffov_on], 0
     cmp byte [ffov_busy], 0
     je ffov_boxes.r
     call cast_image
     mov es, [ffe_l + FFL_VDS]
-    mov di, [cast_cnt]
+    mov bx, [cast_cnt]
     xor ax, ax
-    mov cx, CAST_N / 2
-    repe scasw
+    mov cx, CAST_N
+.c:
+    add al, [es:bx]
+    inc bx
+    loop .c
     push ds
     pop es
-    jne ffov_boxes.r
+    mov ah, al
+    xchg ah, [ffov_left]
+    cmp al, ah                  ; (fewer than in the last image: it is getting on. When all that is
+    adc byte [ffov_on], 0       ; left lies under something it is not, and the birds move)
+    or al, al
+    jnz ffov_boxes.r
     mov [ffov_busy], al
+    ret
+
+; ffov_write - THE WRITER, in the middle of an image and not in what it leaves alone: what has begun
+; to change is whole in some images more, and nothing else that can wait is done till it is. As
+; long as the image has the time, or till every piece left lies under something. CF = 1: none
+; was written. Clobbers all but DS
+ffov_write:
+    mov cx, 3                   ; (asks at the most: one may find the beam on a piece)
+    xor si, si
+.l:
+    push si
+    push cx
+    call ffov_time
+    sub dx, FFOV_AFTER
+    jbe .e
+    xchg ax, dx                 ; AX = the counts it has, DX = those since the refresh on the
+    cmp dx, [ffe_k + FFK_REFP]  ; glass began
+    jb .b
+    sub dx, [ffe_k + FFK_REFP]
+.b:
+    mov cx, 4
+    FFE_VCALL FFV_HALF
+    jc .e
+    pop cx
+    pop si
+    inc si
+    loop .l
+    jmp short .d
+.e:
+    pop cx
+    pop si
+.d:
+    cmp si, 1                   ; (CF = 1: 0)
+    ret
+
+; ffov_time - DX = the PIT counts there are to this frame's sync, 0 if none; AX = those gone since
+; the last. Clobbers nothing else
+ffov_time:
+    call ffe_wnow
+    mov dx, 0
+    jc .r
+    mov dx, [ffe_k + FFK_REFP]
+    test byte [ffe_set], FFS_RATE2
+    jnz .one
+    shl dx, 1
+.one:
+    sub dx, ax
+    jae .r
+    xor dx, dx
+.r:
     ret
 
 ; -----------------------------------------------------------------------------
@@ -233,20 +294,9 @@ ffov_loose:
 ..@ffo_t_ov2:
     cmp word [ffe_k + FFK_KIND], FFK_VGA
     jne .r
-    mov al, [ffe_quiet]
-    or al, [ffe_long]
-    jnz .r
     cmp byte [ffg_st], FFG_LIVE ; (a page of the displays' is being drawn: it takes what
     jne .r                      ; there is)
-    call ffe_wnow
-    jc .r
-    mov dx, [ffe_k + FFK_REFP]
-    test byte [ffe_set], FFS_RATE2
-    jnz .one
-    shl dx, 1
-.one:
-    sub dx, ax                  ; DX = the counts there are
-    jbe .r
+    call ffov_time
     mov bl, [ffov_half]
     cmp bl, 0FFh
     je .new
@@ -451,6 +501,8 @@ ffov_x:     times FFOV_N dw 0   ; where each is, and what it shows
 ffov_y:     times FFOV_N dw 0
 ffov_turn:  dw 0
 ffov_busy:  db 0                ; the writer has pieces to come,
+ffov_left:  db 0                ; ...so many when this image began,
+ffov_on:    db 0                ; ...fewer than in the last
 ffov_go:    db 0                ; FFLO_HALF: by halves
 ffov_keys:  db 0
 ffov_half:  db 0FFh             ; the slot whose cell is made and not yet shown

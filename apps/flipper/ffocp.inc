@@ -169,23 +169,46 @@ ffo_props:
     call ffov_quiet
     call ffov_fins
     call ffov_wait
-    dec byte [ffo_turn]         ; THREE IMAGES BY TURNS: in one who looks how is asked, and the
-    jns .goes                   ; colours; in the others a loose thing is made
-    mov byte [ffo_turn], 2
-    mov al, [ffe_long]          ; again. None of the cast in a long image nor in the third of a
-    or al, [ffe_quiet]          ; second from a stroke or a strike: it waits; and the colours
-    jz .clear                   ; wait there too, but for one look in three (their steps are
-    inc byte [ffo_age]          ; kept: they catch up)
-    cmp byte [ffo_age], 3
+    mov al, [ffe_long]          ; NONE OF THIS IN A LONG IMAGE NOR IN THE THIRD OF A SECOND FROM A
+    or al, [ffe_quiet]          ; STROKE OR A STRIKE: it waits; and the colours too, but for one
+    jz .clear                   ; look in nine images (their steps are kept: they catch up)
+    inc byte [ffo_age]
+    cmp byte [ffo_age], 9
     jb .same
     jmp short .walk
 .clear:
+    cmp byte [ffov_on], 0       ; ONE WHO HAS BEGUN TO CHANGE is gone on with first, as long as
+    je .turn                    ; pieces of it can go down
+    call ffov_write
+    jc .turn
+    inc byte [ffo_age]
+    cmp byte [ffo_age], 6
+    jb .same
+    jmp short .walk
+.turn:
+    dec byte [ffo_turn]         ; else THREE IMAGES BY TURNS: in one who looks how is asked, and the
+    jns .goes                   ; colours; in the others a loose thing is made again
+    call ffov_time
+    cmp dx, FFOV_LOOK
+    jae .cast
+    inc byte [ffo_turn]         ; (not in this one, and at the most the third)
+    inc byte [ffo_age]
+    cmp byte [ffo_age], 3
+    jb .same
+.cast:
+    mov byte [ffo_turn], 2
     call ffo_cast
 %ifdef FF_TEST
     call ffo_tgoes
 %endif
     call ffov_boxes
-    jmp .walk
+    call ffov_time
+    cmp dx, FFOV_LOOK - 1000
+    jae .walk
+    inc byte [ffo_age]
+    cmp byte [ffo_age], 3
+    jb .same
+    jmp short .walk
 .goes:
     call ffov_loose
 .same:
