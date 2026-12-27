@@ -32,6 +32,7 @@ ffo_init:
     call turn_init
 ffo_newgame:                    ; a new game: the props', the displays'
     call ffo_vnew
+    call ffoc_new
     jmp ffow_new
 ffo_zero:                       ; (its displays are its own: ffocw.inc)
     xor ax, ax
@@ -41,9 +42,10 @@ ffo_none:
 ffo_cell:                       ; (nothing comes and goes over the map)
     xor al, al
     ret
-ffo_ev:                         ; AN EVENT: what the displays say, what the music does, what
-    call ffow_event             ; the colours do
+ffo_ev:                         ; AN EVENT: what the displays say, what the music does, how the
+    call ffow_event             ; cast takes it, what the colours do
     call ffos_event
+    call ffoc_event
     jmp ffo_event
 
 %include "ffoc.inc"             ; the model: the step, the sea, what holds a ball
@@ -51,6 +53,7 @@ ffo_ev:                         ; AN EVENT: what the displays say, what the musi
 %include "ffocr.inc"            ; ...its rules
 %include "fffin.inc"            ; ...its flippers
 %include "ffocp.inc"            ; its half of the frame
+%include "ffocc.inc"            ; ...who looks how, and what goes about where
 %include "ffturn.inc"           ; ...two pairs in one place of the store
 %include "ffocw.inc"            ; ...what its displays show
 %include "ffocs.inc"            ; ...what is heard
