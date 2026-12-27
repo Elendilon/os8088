@@ -8,7 +8,7 @@ ESCAPEMENT was made). **Nothing of this table has run in the engine or been time
 
 | | the engine now | what it takes |
 |---|---|---|
-| eight flippers | four: `FFE_NFLMAX`, `FFJ_MAXFL`, `ffs_*` arrays of four, `FFO FLIP` 4 records first, `SWING0..3`, `ffp_ftab` | about a day. Places every table shares move, so `FF_IFACE` 2 becomes 3 and all tables are built again. `FFO_CAP` 640 must go to 744: 640K's 552 bytes and four records more are 656 |
+| eight flippers (**built**, FLIPPER-SPEC 119: no shared place moved) | four: `FFE_NFLMAX`, `FFJ_MAXFL`, `ffs_*` arrays of four, `FFO FLIP` 4 records first, `SWING0..3`, `ffp_ftab` | about a day. Places every table shares move, so `FF_IFACE` 2 becomes 3 and all tables are built again. `FFO_CAP` 640 must go to 744: 640K's 552 bytes and four records more are 656 |
 | a flipper that swings both ways | a place 0 to SWING with one rest at 0 | the table's own stroke, one flipper whose rest is part way: about 150 bytes. A strike with a negative speed raises no FLIP event now |
 | one let by from its back | not there | a byte a flipper, about 40 bytes and 35 clocks a test |
 | one that is not there until won | - | its key 0 and a band no ball is in: nothing |
@@ -57,7 +57,7 @@ cast's claim) and B (the help pages borrow it when memory is short); without the
 **A change is drawn as fast as RAM goes**: 64 clocks an address were timed for a list and 31 for straight code, on a card without wait states. In images of 25,000 clocks a look about him is 1, a feeling 2, the boy 2, the clam 3, and the
 pelican thrown back 5, a seventh of a second. `fit.py` says it for each.
 
-**It wants from the engine**: tables of poses by flipper (one count serves all now), five bands a pose and not three, and one new thing: **a box whose poses are in RAM**, written in a frame's slack. None exists on the VGA.
+**It wants from the engine** one new thing: **a box whose poses are in RAM**, written in a frame's slack. None exists on the VGA; `FFV_PUT` (FLIPPER-SPEC 119.5) writes RAM to what nobody sees, whole rows. (Poses by flipper and more bands a pose are there: 119.)
 
 **The small cards** (`surf/cards/sfit.py`). The full set of states fits a CGA (61,530 of 65,535 bytes) and a Hercules with the report's change C (98,708 of 102,400) **if a pose is kept by its own rows**: the first whole and of each other
 only the rows it changes. The engine keeps boxes whole; so, the set is 15 or 16 pictures short, nobody who reacts when struck among them. Without C a Hercules has 33KB: his eyes would never move, and it is not this table. They want from the engine
@@ -82,7 +82,10 @@ played again; **a rule changed after the engine has it costs most**; the size on
 - [x] **1a. The model** (2026-12-27): `surf/model/`, [MODEL.md](floppy-flipper/surf/model/MODEL.md). `osim.py` is the specification and `osim.js` the same: 15.8 million values of 140,000 steps identical at the three rates,
   every one of 58 events met. **It wanted no tuning**: the page's own numbers, made whole. Nothing stuck, looping or out in 250 hours; a ball lasts about a tenth longer than on the page. 113 values of state, ten regions, five states, nine ways a ball
   is carried. The page's bottle, which never crossed the table, was found by it and is mended in both.
-- [ ] **1b. The engine**: eight flippers, a flipper with its rest part way, one let by from behind; the report's A and B, and C, by which the three tables there are would start on a Hercules at 454KB as well. Done when the other three tables' trace and picture rows pass.
+- [x] **1b. The engine, its flippers** (2026-12-27; [FLIPPER-SPEC 119](../FLIPPER-SPEC.md)): eight, one with its rest part way, one let by from behind, one that is not there, two pairs that take turns in the store. Every step of a test table with EIGHT WAYS' own
+  map and flippers is `osim.py`'s on three cards, and its picture is right on the VGA; the other three tables' trace and picture rows pass and pay 16 bytes of engine and no clock. `FF_IFACE` did not move. **What it found**: `fit.py`'s 8,648 addresses are not
+  what the eight take. With the plate under the six that are not won they are 9,022 at seven bands a pose, of 9,195, and want `FFJ_BYTESV` raised; or six bands and the six put there and taken away by the cast's writer (3a): 8,248 (119.7).
+- [ ] **1b2. The engine, its memory**: the report's A and B, and C, by which the three tables there are would start on a Hercules at 454KB as well.
 - [ ] **1c. A table file** with a step that stands in: `tools/ffsurf.py`, the plate, the split palette. Done when the picture check is green over the gap.
 - [x] **1d. The small cards** (2026-12-27): `surf/cards/`, [CARDS.md](floppy-flipper/surf/cards/CARDS.md). Both plates, 47 boxes and 10 loose things, 198 pictures, made for the cards from the layout's numbers. CGA: cyan, red and white on
   BLUE, the background register, so the sea costs no pixels, and moods by six register pairs. Hercules: a quarter-tone sky, a black sea. Stills only: nothing has run. `sfit.py` holds the budgets.
