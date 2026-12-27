@@ -44,7 +44,7 @@ SETS = [("PELICAN", "FLINCH", 8), ("PELICAN", "GRIT", 8), ("BOY", "BOY", 8), ("B
 FELT = dict(FIN=("blush", 31), LOST=("white", 24), FLAT=("white", 24), STEAL=("hunt", 33), STIR=("hunt", 33))
 COUNTS = dict(NOD=90, SEVEN=70, SOUR=30, GLINT=15, CHEER=9)              # tenths a round; and TEN, a byte that only goes on
 STANDS = 2                                                               # tenths a pose stands at the least, whatever comes: what stood an image was a blink
-PEEKS = 5                                                                # steps down, the first of them his face gone
+PEEKS = 5                                                                # steps down; from the second he is to be seen there, and his face above goes
 URGENT = dict(FACE="blush fright dunk none", PELICAN="flinch throw", BOY="hit", CLAM="shut", MORAY="hit")      # ...but for these: they come at once
 # the camera with a wave, lines, every twentieth of a second from 1.15 s before it is here to 1.0 s behind: (small, big)
 _u = [(n + .5) / 20 - .9 for n in range(43)]
@@ -143,8 +143,8 @@ class Cast:
         return out
 
     def under(self, cam, gone):
-        """HIS HEAD UNDER THE BOARD. Deep for a moment, and he folds over the edge to look: his face goes, and a small one comes down between the fins, a step every eighth
-        step of the model's; and back when the ball is coming up, or the view is. He is up at once if his head above is about to be seen. HIS FACE ABOVE IS BACK FROM THE MOMENT HE
+        """HIS HEAD UNDER THE BOARD. Deep for a moment, and he folds over the edge to look: a small head comes down between the fins, a step every eighth step of the
+        model's, and the face above goes; and back when the ball is coming up, or the view is. He is up at once if his head above is about to be seen. HIS FACE ABOVE IS BACK FROM THE MOMENT HE
         TURNS ROUND, wherever the view is: it is a third of a second's drawing, and a view can be there in less. For as long there may be two of him; a head without eyes there may not."""
         S, o = self.S, self.o
         free = S.state == o.ST_PLAY and S.wet == 2
@@ -173,7 +173,7 @@ class Cast:
 
     def face(self, cam):
         S, o, t = self.S, self.o, self.t
-        if self.peek and not self.back:
+        if self.peek > 1 and not self.back:
             return "none"
         if S.splat_t and not t["GRIT"] and not t["DUNK"]:
             return "sour" if S.splat_t > S.K["SPLAT_T"] - 26 or self.n["SOUR"] < 10 else "sourer"

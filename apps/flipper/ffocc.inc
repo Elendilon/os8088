@@ -518,8 +518,8 @@ ffoc_under:
 ; -----------------------------------------------------------------------------
 ffoc_face:
     mov al, FFOX_FACE_NONE
-    cmp byte [ffo_peek], 0
-    je .on
+    cmp byte [ffo_peek], 2      ; (he is to be seen under the board first)
+    jb .on
     cmp byte [ffo_back], 0      ; (he turns round: his face above is back from that moment)
     je .r
 .on:

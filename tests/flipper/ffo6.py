@@ -73,9 +73,9 @@ def spoil(q, broken):
     elif broken == "gull":                         # a wing beat out of step
         a = g.eat("ffo_goes")
         m.write(a + m.read(a, 60).index(b"\x24\3\x3C\3") + 1, b"\1")
-    elif broken == "peek":                         # he comes up a step slower
+    elif broken == "peek":                         # he looks under the board after longer in the deep
         a = g.eat("ffoc_under")
-        m.write(a + m.read(a, 260).index(b"\x80\xFC\x08") + 2, b"\x0C")
+        m.write(a + m.read(a, 260).index(b"\x80\x3E" + struct.pack("<H", g.e["ffo_deep"]) + b"\x11") + 4, b"\x40")
     elif broken == "feel":                         # a blush a tenth short
         a = g.eat("ffoc_event")
         m.write(a + m.read(a, 120).index(bytes([1, 31])) + 1, b"\x1E")

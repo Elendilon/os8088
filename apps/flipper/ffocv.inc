@@ -56,6 +56,12 @@ ffov_boxes:
     mov di, ffov_want
     mov si, ffo_ps
     mov al, [si + FFOX_FACE]
+    cmp al, FFOX_FACE_NONE      ; (and has them till he is to be seen there)
+    jne .face
+    cmp byte [ffov_pic + FFOV_PEEK], 0FFh
+    jne .face
+    mov al, [cast_p]
+.face:
     stosb
     mov al, [si + FFOX_PELICAN] ; (a first puff is no other picture; by five, his fin gone;
     sub al, 1                   ; and as he rests, a fish on his bill)
@@ -405,9 +411,18 @@ ffov_try:
     shl si, 1
     mov ax, [ffe_cam]           ; is the view near its lines?
     cmp ax, [ffov_view + si]
-    jb .r1
+    jb .out
     cmp ax, [ffov_view + si + 2]
-    ja .r1
+    jbe .near
+.out:                           ; ONE THAT IS LEFT BEHIND GOES: it lies on his face, or the pelican, and
+    push bx                     ; what is under it waits for it to be gone; and he would be under the
+    jmp short .away             ; board yet when the view comes back
+.near:
+    cmp bl, FFOV_PEEK
+    jne .go
+    cmp byte [ffov_eyes], 0     ; (he stays under the board till his face above has its eyes)
+    jne .r1
+.go:
     push bx
     cmp bl, FFOV_PEEK
     jne .goes

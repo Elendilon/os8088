@@ -250,7 +250,8 @@ def follow(g, pic, n, act=None, shots=None, every=1):
         if act:
             act(i)
         m.run()
-        assert m.wait_stop(60) == "breakpoint"
+        why = m.wait_stop(60)
+        assert why == "breakpoint", "image %d never ended: %s, %s" % (i, why, m.status())
         if i % every:
             older, st = st, g.state()
             pic.note(st)
