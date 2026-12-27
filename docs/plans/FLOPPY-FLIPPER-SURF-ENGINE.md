@@ -109,4 +109,5 @@ played again; **a rule changed after the engine has it costs most**; the size on
 - [ ] **3c.** the web page's table.
 - [ ] **4. Together, and timed** with everything on, and a flip with the ball on it.
 - [ ] **5. The owner plays it** in the engine, and it is mended.
+- [x] **The two halves in one, on two 360KB disks** (2026-12-27; FLIPPER-SPEC 124, 125): a VGA's and one for the small cards, and a 720KB disk with all. Play says which to put in. For the owner still: that it is two disks, and that his face stays above while his small head hangs below.
 - [ ] **6. Registered**: the rows, the disk, the manual, the release's papers.
