@@ -1564,6 +1564,7 @@ ffv_v_pose:
     FF_VERB_IN
     or ah, ah
     jnz .loose
+.told:                          ; (FFV_COMMIT's too, of a box with a thing on it)
     mov bx, ax
     cmp dl, [ffv_poset + bx]
     je .out
@@ -1620,8 +1621,8 @@ ffv_v_pose:
 ; THE OWED ARE IN THE BEAM'S ORDER, by their boxes' first lines, among those not
 ; yet paid (FLIPPER-SPEC 90.6): a prop at the view's top behind two flippers was
 ; written after the beam, its old pose a refresh more. Loose things ([ffv_sy0]
-; 0FFFFh: ffv_tabs) are last and as they were told: a thing's old place is put
-; back before its new one is written, and both go over a prop that changed
+; from FV_LOOSE: ffv_tabs) are last: every old place is put back before a new one
+; is written, those by their slots, and all go over a prop that changed
 ; ffv_lrows - CF = 1: a loose thing has lines in the CX rows from row AX,
 ; [ffv_step]'s way. Clobbers DX, SI
 ffv_lrows:
@@ -1753,6 +1754,29 @@ ffv_v_commit:
     cld
 ..@ffv_t_commit0:
     mov bx, ax
+    ; A LOOSE THING LIES ON IT: the box over the thing, and the thing's cell with the ground
+    ; as it was, till it moved (FLIPPER-SPEC 123.5). It is owed then, and goes after the
+    ; sync with the thing over it
+    cmp byte [ffv_lon], 0
+    je .alone
+    push ax
+    push dx
+    mov si, bx
+    shl si, 1
+    mov ax, [si + ffv_sy0]
+    mov dx, [si + ffv_sy1]
+    call ffv_lany
+    jnc .free
+    push bx
+    call ffv_lunder
+    pop bx
+    cmc
+.free:
+    pop dx
+    pop ax
+    jnc .alone
+    jmp ffv_v_pose.told
+.alone:
     mov [ffv_poset + bx], dl
     mov byte [ffv_gowe + bx], 0
     call ffv_stales
@@ -1861,6 +1885,7 @@ ffv_recsi:
 ; and whether its box meets another's, by its number (a multiply and three
 ; reads each time they were asked for); no spans yet (ffv_xfill). CX = the
 ; sprites. Clobbers AX, BX, CX, DX, SI, DI, ES
+FV_LOOSE    equ 0FF00h          ; no line of a table: a loose thing's for [ffv_sy0]
 ffv_tabs:
     mov si, ffv_fj + FFJ_FLIP
     mov di, [ffv_fj + FFJ_DRV]
@@ -1887,9 +1912,14 @@ ffv_tabs:
     je .nl
     shl di, 1
     add di, ffv_sy0
-    mov cx, 2 * FFLO_MAX
-    mov ax, 0FFFFh
-    rep stosw
+    mov cx, FFLO_MAX            ; (and in an order of their own: every old place put
+    mov ax, FV_LOOSE            ; back, then the cells as the slots are - one lies over
+.lo:                            ; those before it, whichever was told first)
+    stosw
+    add ax, FFLO_MAX
+    stosw
+    sub ax, FFLO_MAX - 1
+    loop .lo
 .nl:
     mov di, ffv_xt
     mov cx, FV_XPOOL / 2
@@ -2976,7 +3006,7 @@ ffv_posew:
     xor bh, bh
     mov si, bx
     shl si, 1
-    mov ax, [si + ffv_sy0]      ; (a loose thing's is 0FFFFh)
+    mov ax, [si + ffv_sy0]      ; (a loose thing's: FV_LOOSE on)
     cmp [ffv_nxt], ax           ; THE DISPLAY'S PLACE OR THE BALL'S is above this one:
     jb .due                     ; one look a sprite, which are lamps by the dozen
     inc word [ffv_fi]
@@ -3024,7 +3054,7 @@ ffv_posew:
     je .nb
     cmp byte [ffv_bask], 1
     ja .nb
-    mov ax, 0FFFEh
+    mov ax, FV_LOOSE - 1
     je .nb
     mov ax, [ffv_bx0 + BX_Y]    ; (the lower of the boxes' ends)
     add ax, [ffv_bx0 + BX_H]

@@ -2,9 +2,14 @@
 """EIGHT WAYS on the glass (FLIPPER-SPEC 120.8): every finished frame of a run against the table's picture, the eight
 flippers in their poses and the ball, ALL COLOURS JUDGED on the VGA - each entry the colour its own end of the
 table has there, each run whole in the picture the state says, or - what the module turns by its clock - in any of its own.
+ON A CGA AND A HERCULES THE CAST IS JUDGED WITH IT (FLIPPER-SPEC 123.4): his face, the pelican, the boy, the clam, the moray, the door, the
+lamps, the waves, each box in the pose the module says the glass has, and the seven loose things where they are; every one of them staged, and a
+run that has not shown every pose is refused. And HE IS NEVER SEEN WITHOUT HIS EYES while the view goes up to him, or stands.
 
     python3 tests/flipper/ffo1.py [vga|cga|herc ...] [--images N]
     python3 tests/flipper/ffo1.py vga --look          # pictures of a game as it is played, and no judging
+    python3 tests/flipper/ffo1.py cga --cast          # every one of the cast staged on a small card
+    ... --break own | eyes                            # ...a pose's own rows a line on; he comes up a step at a time
     ... --break shape | wave | turn                   # one thing wrong on purpose, to see it fail: a band of the clean copies moved; a
                                                       # wave taken to be 1.2 s on; the coming pair's runs not written
 
@@ -32,10 +37,14 @@ FIELDS = ffo2.OSIM.FIELDS
 
 
 class Game(ffo2.Game):
+    LS = 34                                        # (ffloose.inc LS_SIZE)
+
     def state(self):
         st = super().state()
         if self.card != "vga":                     # (a box that is due goes when there is time: what the GLASS has of each)
-            st["pose"] = tuple(self.m.read(self.vat("ffv_gp"), ffsurf.NFL))
+            st["pose"] = tuple(self.m.read(self.vat("ffv_gp"), A["FFXB_N"]))
+            n, ls = self.LS, self.m.read(self.vat("ffv_ls"), 7 * self.LS)
+            st["loose"] = tuple(struct.unpack_from("<HHh", ls, i * n + 10) if ls[i * n + 8] else None for i in range(7))
         st["on"] = self.m.read(self.eat("fin_on"), 1)[0]
         if self.card == "vga":                     # (what the module shows, which may not be what was asked)
             st["ask"], st["cam"] = st["cam"], self.word(self.vat("ffv_cur"))
@@ -48,6 +57,29 @@ class Game(ffo2.Game):
 class Picture(ffs1.Picture):
     CGA16 = ffs1.Picture.CGA16
     MOODS = [c["colours"] for c in ffsurf.cards()[0]["cga_sets"]]
+
+    def expect(self, st, fine=False):
+        """...on a small card with the loose things of st over the boxes, the later slot over the earlier, all of them under the ball."""
+        if self.card == "vga" or not any(st.get("loose") or ()):
+            return super().expect(st, fine)
+        np, keep = self.np, (self.art, self.flips)
+        a = self.art.copy()
+        for i, (spr, k) in enumerate(zip(self.flips, st["pose"])):
+            if spr and (k or i < ffsurf.NFL):      # (a flipper's plate is not its first pose)
+                x, y, boxes = spr
+                a[y:y + boxes[k].shape[0], x:x + boxes[k].shape[1]] = boxes[k]
+        for t in st["loose"]:
+            if t:
+                px, hx, hy, hole = ffsurf.CARD.loose_pics(ffsurf, self.card)[t[0]]
+                x, y = (t[1] - hx) * self.xs, t[2] - hy
+                y0, y1 = max(0, y), min(len(a), y + px.shape[0])
+                w = a[y0:y1, x:x + px.shape[1]]
+                np.copyto(w, px[y0 - y:y1 - y], where=px[y0 - y:y1 - y] != hole)
+        self.art, self.flips = a, []
+        try:
+            return super().expect(dict(st, pose=()), fine)
+        finally:
+            self.art, self.flips = keep
 
     def colours(self, show):
         """What the 256 entries are at each end, told `show`; and the runs that turn by the clock, any frame of which will do."""
@@ -92,11 +124,37 @@ GLIDE = 80                                          # every so many images the b
 SPEEDS = (8, 14, 24)                                # ...so many lines an image
 
 
+TIMERS = "THROW BOY FLINCH SHUT MHIT MIN DIVER GULL0 GULL1 GULL2 GRIT FRIGHT BLUSH GRIN DUNK SPLASH FEEL".split()     # (surf/ocast.py's)
+SMALL = 4                                          # images a pose is asked for... (x 10)
+
+
 class Stage:
     """What the run has staged for it, by the image."""
 
     def __init__(self, g):
         self.g, self.down = g, 0
+
+    def cast(self, i):
+        """THE CAST ON THE SMALL CARDS: a place for the ball, and what is to be seen from there, forty images each, over and over the list."""
+        g, m = self.g, self.g.m
+        k, j = divmod(i, 10 * SMALL)
+        x, y, wet, timers, words = SCENES[k % len(SCENES)]
+        poke(g, ffs_state=0, ffs_reg=0, ffs_hold=0, ffs_clip=0, ffs_air=900, ffs_wet=wet, ffs_hang_t=0, ffs_sun_t=0, ffs_push_t=0, ffs_fed=0, ffs_whale=0, ffs_splat_t=0)
+        way = 0
+        if isinstance(y, tuple):
+            way, x = DOWN if y[1] > y[0] else UP, x[0]
+            y = y[0] + (y[1] - y[0]) * j // (10 * SMALL)
+            wet = 2 if y > 330 else 0
+            poke(g, ffs_wet=wet)
+        m.write(g.eat("ffs_x"), struct.pack("<iihhHH", x * 256, y * 307, 0, way, 0, 0))
+        m.write(g.eat("ffp_rkey"), struct.pack("<H", 0xFFFE))
+        if not j:
+            m.write(g.eat("ffo_tm"), bytes(2 * len(TIMERS)))
+        for t in timers:
+            m.write(g.eat("ffo_tm") + 2 * TIMERS.index(t), struct.pack("<H", 60))
+        poke(g, **words)
+        if j in (12, 25):                          # (and a Shift worked now and then: the cast waits, and is right behind it)
+            m.key("ShiftLeft", down=j == 12, up=j == 25)
 
     def act(self, i):
         g, m = self.g, self.g.m
@@ -125,8 +183,26 @@ class Stage:
             m.write(g.eat("ffs_x"), struct.pack("<ii", 150 * 256, 400 * 307))
 
 
-def run(card, images, broken=None):
-    seen, looks, waves, had, ghosts, steady = set(), set(), set(), [], {}, []
+# (the ball's place; under water; the timers that run; the model's words) - surf/ocast.py's reasons, one by one
+# x, y: a place, or from it to another over the scene
+UP, DOWN = -300, 300
+SCENES = [(130, 150, 0, ("FLINCH", "GRIT"), {}), (160, 130, 0, ("BOY",), {}), (160, 130, 0, ("GULL0", "GULL1", "GULL2"), {}), (100, 235, 0, ("GRIN",), {}), (225, 235, 0, ("GRIT",), {}), (225, 235, 0, ("FRIGHT",), {}),
+          (160, 150, 0, ("THROW",), dict(ffs_fed=3)), (160, 60, 0, (), dict(ffs_hang_t=9000, ffs_got=63)), (168, 70, 0, (), dict(ffs_hang_t=9000, ffs_state=5, ffs_hold=1, ffs_timer=200)), (100, 14, 0, (), dict(ffs_hang_t=9000, ffs_gulls=2)),
+          (160, 60, 0, ("BLUSH",), dict(ffs_sun_t=500, ffs_gulls=5)), (120, 120, 0, (), dict(ffs_fed=3)), (150, 260, 0, (), dict(ffs_splat_t=139)), (150, 260, 0, (), dict(ffs_splat_t=125)),
+          (150, 260, 0, (), dict(ffs_splat_t=90)), (150, 260, 0, (), dict(ffs_splat_t=40)), (60, 300, 0, (), dict(ffs_wave=60)), (60, 300, 0, (), dict(ffs_wave=140)),
+          (60, 300, 0, (), dict(ffs_wave=230)), (280, 300, 0, (), {}), (230, 150, 0, (), {}), (90, 260, 0, (), {}), (230, 260, 0, (), {}), (160, 200, 0, (), dict(ffs_th=2, ffs_thn=1)),
+          (60, 130, 0, (), dict(ffs_state=1, ffs_charge=10)), (60, 130, 0, (), dict(ffs_state=1, ffs_charge=45)), (60, 130, 0, (), dict(ffs_state=1, ffs_charge=90)),
+          ((100, 100), (350, 520), 2, (), {}), ((100, 100), (520, 120), 2, (), {}), ((220, 220), (350, 560), 2, (), {}), ((220, 220), (560, 40), 2, (), {}),   # HIS HEAD, down and up again
+          ((160, 160), (350, 420), 2, (), {}), ((160, 160), (420, 250), 2, (), {}), (200, 405, 2, ("DIVER",), {}), (200, 405, 2, (), dict(ffs_shk=9, ffs_shd=0, ffs_shx=70 * 64, ffs_shy=436 * 77)),
+          (200, 405, 2, (), dict(ffs_shk=9, ffs_shd=1, ffs_shx=250 * 64, ffs_shy=436 * 77)), (90, 400, 2, ("DIVER",), dict(ffs_got=8)), (90, 400, 2, (), dict(ffs_got=8)),
+          (160, 420, 2, (), {}), (260, 420, 2, (), {}), (160, 560, 2, ("MHIT",), dict(ffs_got=0)), (160, 560, 2, ("MIN",), {}), (160, 540, 2, ("SHUT",), {}),
+          (160, 560, 2, (), dict(ffs_got=63)), (160, 580, 2, (), dict(ffs_whale=2)), (160, 580, 2, (), dict(ffo_spoutt=50)), (160, 520, 2, (), dict(ffs_push_t=400, ffs_air=60, ffs_got=0)),
+          (160, 200, 0, (), {}), (60, 304, 0, (), dict(ffs_botx=150 * 64)), (160, 330, 1, ("DUNK", "SPLASH"), {}),
+          (100, 14, 0, (), dict(ffs_hang_t=9000, ffs_gulls=2)), (120, 120, 0, (), dict(ffs_fed=3)), (60, 130, 0, (), dict(ffs_state=1, ffs_charge=90)), (120, 120, 0, (), dict(ffs_fed=3))]
+
+
+def run(card, images, broken=None, cast=False):
+    seen, looks, waves, had, ghosts, steady, eyeless, upto, views = set(), set(), set(), [], {}, [], [], set(), []
     with ffo2.boot(card) as ui:
         g = Game(ui, card)
         print("==== %s\n  load: %.1f s from Enter to the first frame: %.1f in reads, %.1f unpacking, %d reads" % ((card,) + g.start()))
@@ -143,6 +219,15 @@ def run(card, images, broken=None):
                 for k in range(ffsurf.MOST):
                     at = g.vat("ffv_fj") + g.word(rec + A["FFJF_ROWS"]) + 2 * T.NPOSE + A["FFBD_B"] + k * A["FFBB_SIZE"] + A["FFBB_AT"]
                     m.write(at, struct.pack("<H", g.word(at) + 1))
+        if broken == "own":                        # (where a pose's own rows are: each a line on, from its second pose)
+            for i in range(ffsurf.NFL, A["FFXB_N"]):
+                at = g.vat("ffv_fj") + g.word(g.vat("ffv_fj") + A["FFJ_FLIP"] + i * A["FFJF_SIZE"] + A["FFJF_ROWS"]) - 4
+                m.write(at, struct.pack("<H", g.word(at) + 1))
+        if broken == "eyes":                       # (he goes back up a step at a time, however near the view is: ffocc.inc ffoc_under's line 340)
+            a = g.eat("ffoc_under")
+            c = m.read(a, 200)
+            at = c.index(b"\x81\x3E" + struct.pack("<HH", g.e["ffoc_cam"], 340))
+            m.write(a + at + 4, b"\0\0")
         pic, stage = Picture(card), Stage(g)
         reads = g.state
 
@@ -156,6 +241,15 @@ def run(card, images, broken=None):
                 if k >= ffsurf.OWN and st["frames"] - steady[1] > 8 and f["y"] < st["cam"] + pic.d["view"] and f["y"] + f["h"] > st["cam"]:
                     if (st["pose"][k] == ffsurf.AWAY) == bool(st["on"] >> k & 1):
                         ghosts.setdefault(f["name"], set()).add(st["frames"])
+            if card != "vga":                      # HIS EYES: there in every image of a view that goes up to him (he goes under while it stands or goes down).
+                f = T.sprites(card)[A["FFXB_EYE_L"]]       # (here, of what the machine has: judging makes states up)
+                if len(views) > 1 and views[-1][0] == st["frames"]:
+                    views.pop()
+                if views and st["cam"] < views[-1][1] and st["cam"] + 4 < f["y"] + f["h"] and f["y"] < st["cam"] + pic.d["view"]:
+                    upto.add(st["frames"])
+                    if st["pose"][A["FFXB_EYE_L"]] == 13:
+                        eyeless.append(st["frames"])
+                views.append((st["frames"], st["cam"]))
             return st
         g.state = state
         told = pic.note
@@ -174,6 +268,9 @@ def run(card, images, broken=None):
             for f, p in zip(T.sprites(card), st["pose"]):
                 if f["y"] < st["cam"] + pic.d["view"] and f["y"] + f["h"] > st["cam"]:
                     seen.add((f["name"], p))
+            for t in st.get("loose") or ():
+                if t:
+                    seen.add(("loose", t[0]))
             told(st)
         pic.note = note
         judge, late = pic.judge, {}
@@ -183,7 +280,21 @@ def run(card, images, broken=None):
             is, is found and said. (While the ball's box is at the view's top the box goes first.)"""
             if card != "vga":
                 note(st)
-                return judge(obs, st)
+                r = judge(obs, st)
+                if r[0] and cast:                  # A LOOSE THING is asked for in one image and paid for after the next sync, as a box is: whole in
+                    best = pic.where               # one place or the other, each of them by itself
+                    near = [q["loose"] for q in had if 0 <= st["frames"] - q["frames"] <= 2] + [q["loose"] for q in had if q["frames"] == st["frames"] + 1]
+                    v = dict(st, loose=list(st["loose"]))
+                    for k in range(7):
+                        for t in {q[k] for q in near} - {v["loose"][k]}:
+                            keep, v["loose"][k] = v["loose"][k], t
+                            n = judge(obs, v)
+                            if n[0] < r[0]:
+                                r, best = n, pic.where
+                            else:
+                                v["loose"][k] = keep
+                    pic.where = best
+                return r
             note(st)
             told_ = {k: v for k, v in pic.told.items() if st["frames"] - v < LATEST + 8}
             for n in LAGS:
@@ -202,19 +313,22 @@ def run(card, images, broken=None):
             """A RING CARD writes an image's boxes after its sync, and when a stroke moves every flipper in the view (or the image ran long, [ffe_long]) the beam
             is at the last of them first: one refresh with a box as the image before had it. -> the pixels of view v that are in none of what the
             last images had there, each flipper and the ball (ffs1.boxes, for more than one box and more than two poses)."""
-            off = None
-            for p in had[-4:]:                     # (no two flippers' boxes meet: a pixel is one's)
-                for q in had[-4:]:
-                    o, e = pic.undisplay(obs.copy(), pic.expect(dict(v, pose=p["pose"], **{k: q[k] for k in ("bx", "by", "bfr", "hide")})), v["cam"])
-                    y, x = (pic.yoff if card == "herc" else None) or (0, 0)
-                    w = o[y:y + e.shape[0], x:x + e.shape[1]] != e
-                    off = w if off is None else off & w
+            off, near = None, had[-4:] if not cast else [z for z in had[-40:] if -2 <= z["frames"] - v["frames"] <= 1]
+            ball = ("bx", "by", "bfr", "hide")
+            for p in {tuple(z["pose"]) for z in near}:                 # (no two flippers' boxes meet: a pixel is one's)
+                for q in {tuple(z[k] for k in ball) for z in near}:
+                    for t in {z.get("loose") for z in near} | {(None,) * 7} if cast else {None}:       # (and a bird its place, or none: a box that
+                                                                                                       # changed under it goes first, and it is over that next)
+                        o, e = pic.undisplay(obs.copy(), pic.expect(dict(v, pose=p, loose=t, **dict(zip(ball, q)))), v["cam"])
+                        y, x = (pic.yoff if card == "herc" else None) or (0, 0)
+                        w = o[y:y + e.shape[0], x:x + e.shape[1]] != e
+                        off = w if off is None else off & w
             return int(off.sum())
 
         def whole(obs, st, older):
             r = either(obs, st, older)
             if card != "vga":
-                for v in had[-3:] if r[0] and (any(q["long"] for q in had[-4:]) or len({tuple(q["pose"]) for q in had[-4:]}) > 1) else ():
+                for v in had[-3:] if r[0] and (any(q["long"] for q in had[-4:]) or len({(tuple(q["pose"]), q.get("loose")) for q in had[-4:]}) > 1) else ():
                     if not straddles(obs, v):
                         beam.append(r[0])
                         return 0, 0
@@ -230,17 +344,23 @@ def run(card, images, broken=None):
                             return 0, 0
             return r
         pic.either = whole
-        r = ffs1.follow(g, pic, images, stage.act)
+        r = ffs1.follow(g, pic, images, stage.cast if cast else stage.act)
         print("  %d finished frames judged, %d wrong (%d pixels the other end's); views held %d; late %d of %d" % (r + (images,)))
         if beam:
             print("  (%d refreshes with a stroke's boxes going by the beam: every pixel as one of the last images had it)" % len(beam))
-            assert len(beam) * 100 <= r[0], "too many of those"
+            assert len(beam) * 100 <= r[0] * (4 if cast else 1), "too many of those"       # (the cast's run: a stroke in every twenty images, three birds)
         if behind:
             print("  (%d refreshes where the view gave way to its colours and a fin in it stood, whole, as it was left)" % len(behind))
         if card == "vga":
             v = list(late.values())
             print("  every colour is one told in the last %d images in %d of them, %d in %d, %d in %d, %d in %d" % sum(((n, v.count(n)) for n in LAGS), ()))
         want = {(n, k) for i, (n, p) in enumerate(ffsurf.FINS) for k in range(len(p) + (i >= ffsurf.OWN))}
+        if cast:                                   # (no word of the rule asks for the clam `bare` or the wreck's fin gone; the clam half shut and a step of his swing stand an image, and may be missed)
+            want = {(f["name"], k) for f in T.sprites(card)[ffsurf.NFL:A["FFXB_N"]] for k in range(len(f["data"]))} - {("clam", 1), ("boatfin", 3), ("clam", 3), ("peek", 2)}
+            want |= {("loose", k) for k in range(A["FFXK_N"])} - {("loose", A["FFXK_" + n] + k) for n, c in (("CONE", 1), ("DROP", 1), ("FLAT", 1), ("JET", 2), ("CREST", 2)) for k in range(c)}
+            assert not eyeless, "HE IS SEEN WITHOUT HIS EYES in images %s" % eyeless[:6]
+            print("  the view went up to him in %d images, and he had his eyes in every one" % len(upto))
+            assert len(upto) > 20, "too few to say so"
         print("  %d of the %d poses were in a view (not: %s); the looks %s; %d of a wave's 72 pictures of the sea" % (
             len(want & seen), len(want), sorted(want - seen), sorted(looks), len(waves)))
         if ghosts:
@@ -248,10 +368,13 @@ def run(card, images, broken=None):
         m.pause()
         g.shot("o1-%s.png" % card)
         m.run(); m.key("Escape"); m.advance(frames=60)
-    if images >= FULL and not broken:
+    if cast and not broken:
+        assert not want - seen, "the run did not show every pose"
+    elif images >= FULL and not broken:
         assert not want - seen, "the run did not show every pose"
         assert card != "vga" or looks >= {0, 1, 2} and len(waves) >= 60, "the run did not show every light, or the waves"
-    return r[0] > images and not r[1] and not ghosts
+    # (the cast's: what is left behind stands for images on end, and is some tens of wrong refreshes. One alone, or two in 2,700, is a box and a bird the beam came between)
+    return r[0] > images and r[1] <= (2 if cast else 0) and not ghosts
 
 
 def look(card):
@@ -284,12 +407,13 @@ def main():
     ap.add_argument("cards", nargs="*", default=["vga"])
     ap.add_argument("--images", type=int, default=FULL)
     ap.add_argument("--look", action="store_true")
-    ap.add_argument("--break", dest="broken", choices=("shape", "wave", "turn"))
+    ap.add_argument("--break", dest="broken", choices=("shape", "wave", "turn", "own", "eyes"))
+    ap.add_argument("--cast", action="store_true", help="a CGA, a Hercules: every one of the cast staged, 40 images each")
     a = ap.parse_args()
     ffo2.build()
     ok = True
     for c in a.cards:
-        ok &= look(c) if a.look else run(c, a.images, a.broken)
+        ok &= look(c) if a.look else run(c, len(SCENES) * 10 * SMALL if a.cast and a.images == FULL else a.images, a.broken, a.cast)
     print("ok" if ok else "FAILED")
     return 0 if ok else 1
 
