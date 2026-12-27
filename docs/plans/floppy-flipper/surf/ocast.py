@@ -123,8 +123,9 @@ class Cast:
                 self.n[k] = self.n[k] + 1 if self.n[k] + 1 < m else 0
         if self.cone:
             c = self.cone
-            c[2] += CONE_G
-            c[1] += c[2]
+            for _ in range(max(1, gone >> 2)):
+                c[2] += CONE_G
+                c[1] += c[2]
             if c[1] > SEA:
                 self.cone = None
                 self.splash(c[0], SEA)
@@ -146,7 +147,7 @@ class Cast:
         step of the model's; and back when the ball is coming up, or the view is. He is up at once if his head above is about to be seen."""
         S, o = self.S, self.o
         free = S.state == o.ST_PLAY and S.wet == 2
-        self.deep = min(255, self.deep + 1) if free and S.y >> 8 > DEEP else 0
+        self.deep = min(255, self.deep + gone) if free and S.y >> 8 > DEEP else 0
         up, down = cam < self.cam, cam > self.cam
         if not free or up and self.peek or S.vy < 0 and (S.y >> 8) + (S.vy * 70 >> 8) < NEAR:
             self.back = True
@@ -155,7 +156,7 @@ class Cast:
         go = self.peek if self.peek in (0, PEEKS) else -1       # (a swing that is begun is gone through with)
         if self.back and self.peek and cam < ABOVE and not down:
             self.peek = 0
-        elif go == 0 and (self.back or self.deep < 4) or go == PEEKS and not self.back:
+        elif go == 0 and (self.back or self.deep < 17) or go == PEEKS and not self.back:
             self.pt = 0
         else:
             if go >= 0:
@@ -291,7 +292,7 @@ SEA = 367 * 64                                         # line 306
 DEEP, NEAR = 422, 390                                  # units: line 352; and 325
 UNSEEN = 288                                           # the first view that has none of his face above
 ABOVE = 340                                            # ...and the last one, going up, in which there is still time to put it back
-CONE_V, CONE_G = 77, 21                                # an ice cream, 64ths an image: up at 30 lines a second, and falls
+CONE_V, CONE_G = 77, 21                                # an ice cream, 64ths every four steps: up at 30 lines a second, and falls
 
 
 # ====================================================================================================================== the check ==

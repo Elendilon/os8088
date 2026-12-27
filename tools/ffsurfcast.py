@@ -95,8 +95,8 @@ NPIC = 60
 SLOTS = ("GULL0", "GULL1", "GULL2", "DIVER", "SHOAL", "BOTTLE", "PUFF", "PEEK")
 # ONE CELL FOR ALL OF THEM, for one of them is asked for in an image: addresses a line, lines; and beside it a place each for the plate under it, (column, line, addresses, lines). All of
 # it in the 64 addresses beside the compose buffer; what is left of those is the flippers' (strips())
-CELL = (16, 0, 17, 46)
-SAVE = dict(GULL0=(33, 0, 12, 31), GULL1=(45, 0, 12, 31), GULL2=(57, 0, 12, 31), PEEK=(69, 0, 9, 33), DIVER=(33, 31, 15, 25), SHOAL=(48, 31, 14, 29), PUFF=(62, 33, 13, 27), BOTTLE=(16, 46, 8, 14))
+CELL = (16, 0, 16, 46)
+SAVE = dict(GULL0=(32, 0, 11, 31), GULL1=(43, 0, 11, 31), GULL2=(54, 0, 11, 31), PEEK=(65, 0, 9, 33), DIVER=(32, 31, 14, 25), SHOAL=(46, 31, 13, 29), PUFF=(59, 33, 12, 27), BOTTLE=(16, 46, 7, 14))
 HOLE = 255
 _M = {}
 
@@ -219,7 +219,11 @@ def pictures(sprites, pal):
     for rows, key in ((DROP, dict(W=foam)), (CONE, dict(P=pink, C=brass))):
         out.append(([whole(np.array([[key.get(c, HOLE) for c in r] for r in rows], np.uint8))], 1 if rows is DROP else 3, 2 if rows is DROP else 0))
     # his head under the board: as much of it as is down, from its lower end
-    a, b = px("peek-l")[0], px("peek-r")[0]
+    a, b = px("peek-l")[0].copy(), px("peek-r")[0].copy()
+    ink = near(pal, 16, 12, 34)
+    for q in (a, b):                                                # (his right fin's place begins at 176, down to line 337: there he is behind it)
+        q[:16, 32:] = HOLE
+        q[:16, 31] = np.where(q[:16, 31] == HOLE, HOLE, ink)
     for q in (a, b):
         for h in (9, 18, 27, a.shape[0]):
             p, l = q[len(q) - h:], a[len(a) - h:]
@@ -241,39 +245,68 @@ def drawn(k, sprites, pal):
     return a
 
 
+def stream(p):
+    """A part as the cast's writer runs one (tools/ffcast.py stream()), with holes: every address that is whole its commonest colour on all four planes, then a plane at a time what is
+    another, and what stands by itself in an address that has a hole. Reckoned from the part's first line and its left edge. -> (bytes, clocks)"""
+    A = F.A
+    full, com, rest = [], {}, [{} for _ in range(4)]
+    for y in range(p.shape[0]):
+        for x in range(p.shape[1] // 4):
+            v, a = [int(q) for q in p[y, 4 * x:4 * x + 4]], 80 * y + x
+            if HOLE not in v:
+                com[a] = C.Counter(v).most_common(1)[0][0]
+                full.append(a)
+            for k, q in enumerate(v):
+                if q != HOLE and q != com.get(a):
+                    rest[k][a] = q
+    out, t = bytearray(), C.T_ALL
+    for mask, d in [(15, com)] + [(1 << k, r) for k, r in enumerate(rest)]:
+        if d:
+            r = C.runs(sorted(d))
+            way = [C.items(0, r, d)]
+            one, many = [q for q in r if q[1] == 1], [q for q in r if q[1] > 1]
+            head = bytes((mask, A["FFCE_PASS"]))
+            best = head + way[0][0], C.T_PASS + way[0][1]
+            if len(one) > 2 and many:
+                q, z = C.items(0, one, d), C.items(0, many, d)
+                two = head + q[0] + head + z[0], 2 * C.T_PASS + q[1] + z[1]
+                best = min(best, two, key=lambda w: w[1] + 4 * len(w[0]))
+            out += best[0]
+            t += best[1]
+    return bytes(out + bytes((0, A["FFCE_END"]))), t
+
+
 def loose_block(sprites, pal, base):
-    """The pictures as the VGA's module reads them, to lie at `base` of the ball's chunk -> (bytes, how many of a shape's records there are, FFLP_SIZE bytes a picture)."""
+    """The pictures as the VGA's module reads them, to lie at `base` of the ball's chunk -> (bytes, FFLP_SIZE bytes a picture, each one's clocks). A picture is a list: where a part begins in
+    it (addresses), its stream; and 0FFFFh."""
+    import numpy as np
     A, pics = F.A, pictures(sprites, pal)
-    shapes, datas, at_, made = bytearray(), bytearray(), {}, []
-    for parts, hx, hy in pics:
-        got = []
+    lists, datas, recs, clocks = bytearray(), bytearray(), bytearray(), []
+    size = sum(4 * len(parts) + 2 for parts, _, _ in pics)
+    for k, (parts, hx, hy) in enumerate(pics):
+        a, t = drawn(k, sprites, pal), 0
+        recs += struct.pack("<BBbbH", a.shape[1] // 4 | A["FFLP_PARTS"], a.shape[0], hx, hy, base + len(lists))
+        glass = np.full((80 * 80, 4), HOLE, np.uint8)
         for p, x in parts:
             y = int((p != HOLE).any(1).argmax())                    # (from its own first line: a part of two pictures may stand higher in the one)
-            sh, d = F.vga_shape(p[y:].tolist(), HOLE, 0)
-            sh = b"".join(struct.pack("<HBB", o + x // 4 + 80 * y if w else o, w, h) for o, w, h in struct.iter_unpack("<HBB", sh))
-            assert x % 4 == 0
-            if d and datas.find(d) < 0:
+            d, c = stream(p[y:])
+            t += c
+            if datas.find(d) < 0:
                 datas += d
-            got.append((sh, datas.find(d)))
-            if sh not in at_:
-                at_[sh] = len(shapes)
-                shapes += sh
-        made.append(got)
-    n = sum(4 * len(g) + 2 * (len(g) > 1) for g in made)
-    data0, head, recs = base + len(shapes) + n, bytearray(), bytearray()
-    for (parts, hx, hy), g in zip(pics, made):
-        a = drawn(len(recs) // A["FFLP_SIZE"], sprites, pal)
-        recs += struct.pack("<BBbbH", a.shape[1] // 4 | (A["FFLP_PARTS"] if len(g) > 1 else 0), a.shape[0], hx, hy, base + len(shapes) + len(head))
-        for sh, d in g:
-            head += struct.pack("<HH", base + at_[sh], data0 + d)
-        head += bytes(2 * (len(g) > 1))
-    for i, n_ in enumerate(SLOTS):                                  # (every picture of a slot has room in its place, wherever it stands)
+            assert x % 4 == 0
+            lists += struct.pack("<HH", 80 * y + x // 4, base + size + datas.find(d))
+            C.played(d, 0, 80 * y + x // 4, glass)
+        lists += b"\xff\xff"
+        clocks.append(t)
+        assert (glass.reshape(80, 320)[:a.shape[0], :a.shape[1]] == a).all() and (glass != HOLE).sum() == (a != HOLE).sum(), "picture %d's streams do not draw it" % k
+    assert len(lists) == size
+    for i, n_ in enumerate(SLOTS):                                  # (every picture of a slot has room in its place)
         lo = {"GULL0": 0, "GULL1": 0, "GULL2": 0}.get(n_, FIRST.get(n_, 0))
         hi = {"GULL0": 16, "GULL1": 16, "GULL2": 16, "DIVER": 28, "SHOAL": 40, "BOTTLE": 42, "PUFF": 52, "PEEK": 60}[n_]
         for k in range(lo, hi):
             a = drawn(k, sprites, pal)
-            assert a.shape[1] // 4 + (n_ != "PEEK") <= SAVE[n_][2] and a.shape[0] <= SAVE[n_][3], "picture %d is %s, over %s's place" % (k, a.shape, n_)
-    return bytes(shapes + head + datas), len(shapes) // 4, bytes(recs)
+            assert a.shape[1] // 4 <= SAVE[n_][2] and a.shape[0] <= SAVE[n_][3], "picture %d is %s, over %s's place" % (k, a.shape, n_)
+    return bytes(lists + datas), bytes(recs), clocks
 
 
 def loose_records(first, side_y, recs):

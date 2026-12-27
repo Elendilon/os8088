@@ -87,14 +87,15 @@ ffv_cst_here:
     ret
 
 ; ffv_cst - FFV_CAST: AL = a box, DL = its pose, asked for -> AL = its pieces that are not
-; so yet. AL = 0FFh: an image begins, DX = the counts since its refresh did (below) -> AL =
+; so yet. AL = 0FFh, or 0FEh, nothing to be written with care in it: an image begins, DX = the counts since its refresh did (below) -> AL =
 ; the loose thing that was made again, its bit, and CX = where in our segment the boxes'
 ; bytes are, how many of each one's pieces are not so yet. Clobbers everything but DS
 ffv_cst:
     cmp byte [cst_on], 0
     je .no
-    cmp al, 0FFh
-    jne .ask
+    cmp al, 0FEh
+    jb .ask
+    mov [cst_soft], al
     call cst_image
     mov cx, cst_cnt
     ret
@@ -426,6 +427,12 @@ cst_clear:
     call cst_on1
     jc .r
 .l:
+    test byte [ffv_lhalf], FFLO_REST ; (a cell half made has the plate as it was)
+    jz .l1
+    mov si, ffv_lb
+    call cst_on1
+    jc .r
+.l1:
     cmp byte [ffv_lon], 0
     je .c0
     mov si, ffv_ls
@@ -505,6 +512,8 @@ cst_pic:
 cst_write:
 ..@ffv_t_cst0:
     call cst_pic
+; cst_run - a stream, ES:SI, reckoned from address BP: likewise. (A loose thing's parts: ffloose.inc)
+cst_run:
     mov bx, [cst_go]
     mov dx, 3C5h                ; (the sequencer stands at its map mask)
     xor cx, cx
@@ -562,6 +571,8 @@ cst_image:
     mov [cst_kept], bh          ; (...since the first that a ball or a thing kept)
     inc byte [cst_age]
 .k:
+    cmp byte [cst_soft], 0FEh   ; (a ball is in play: what lies under something waits for it to
+    je .r0                      ; have gone)
     cmp byte [cst_age], CST_WAIT
     ja .go
     cmp byte [cst_idle], CST_LATE
@@ -845,6 +856,7 @@ cst_tower:
     times 255 db 0              ; (what it moves by at most)
 cst_go:     dw 0                ; where it stands (0: not moved yet)
 cst_on:     db 0                ; the cast is there
+cst_soft:   db 0                ; 0FEh: nothing is written with care in this image
 cst_any:    db 0                ; a piece may not be as it is to be
 cst_b0:     db 0                ; the first block's boxes...
 cst_nb:     db 0                ; ...both blocks'...

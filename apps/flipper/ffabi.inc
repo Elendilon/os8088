@@ -1081,9 +1081,10 @@ FFLP_HX     equ 2               ; signed bytes: from its left edge to its place,
 FFLP_HY     equ 3               ; world pixels; from its first line, card lines
 FFLP_DATA   equ 4               ; word: the VGA, in the ball's chunk: two words,
                                 ; its shape and its pixels, as ffv_planes reads
-                                ; a frame of the ball's (89); with FFLP_PARTS as
-                                ; many pairs as it has parts, drawn one over the
-                                ; other, and a word 0. The others, in
+                                ; a frame of the ball's (89); with FFLP_PARTS a
+                                ; pair of words a part - where in the picture it
+                                ; begins, its stream (ffcast.inc's: a table with a
+                                ; cast) - and 0FFFFh. The others, in
                                 ; the pose store's segment: W x H of mask (a
                                 ; set bit keeps the table), then of picture
 FFLP_SIZE   equ 6
@@ -1094,6 +1095,9 @@ FFV_LOOSE   equ 80h             ; FFV_POSE with AH this: AL = a slot, DX = the
                                 ; pixels, SI = its card line. BEFORE FFV_ROWS
                                 ; and FFV_BALLC, as a pose is
 FFLX_BALL   equ 0100h
+FFLO_HALF   equ 080h            ; ...the VGA's: AL with this, the first half of it alone; AL
+FFLO_REST   equ 040h            ; with this, the other of the one half made: AL = 0, there is
+                                ; none (ffloose.inc)
 FFBC_SRC    equ 0               ; word: from FFJ_STORE (once in, from 0)
 FFBC_DST    equ 2               ; word: on the glass (VRAM)
 FFBC_W      equ 4               ; byte: addresses a row, FFBC_MAXW at most, and

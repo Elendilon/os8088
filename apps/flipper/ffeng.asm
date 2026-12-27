@@ -1688,8 +1688,8 @@ ffe_ahead:
     jz .r
     test byte [ffe_k + FFK_FLAGS], FFKF_PRE
     jz .l
-    mov al, [ffe_hot]           ; (a VGA's cast: none of it in an image with a flipper at
-    or al, [ffe_long]           ; work, nor in a long one: FLIPPER-SPEC 120.17)
+    mov al, [ffe_quiet]         ; (a VGA's cast: none of it in an image the table keeps clear,
+    or al, [ffe_long]           ; nor in a long one: FLIPPER-SPEC 120.17)
     jnz .r
 .l:
     mov ax, FFE_AHMARG
@@ -1712,6 +1712,12 @@ ffe_ahead:
     jmp short .b
 .b1:
     pop ax
+    mov bx, ax                  ; (a card that holds the bus takes a quarter more than was
+    shr bx, 1                   ; reckoned, and nothing of the cast is worth a late image)
+    shr bx, 1
+    sub ax, bx
+    sub ax, FFE_AHMARG
+    jbe .e
 .ring:
     mov cx, 4
     FFE_VCALL FFV_HALF
@@ -3922,6 +3928,7 @@ ffe_dat:    dw 0                ; ...when the display looked at the clock (ffe_d
 ffe_dtk:    dw 0                ; ...and what it took from there, this image
 ffe_st:     dw 0                ; ...and the one before the step at hand
 ffe_slim:   dw 0                ; when an image has to be ready
+ffe_quiet:  db 0                ; images a table keeps clear of what can wait, its own count
 ffe_hot:    db 0                ; images since a flipper was struck: FFE_HOTN down
 ffe_owe:    db 0                ; steps the next image has besides its own
 ffe_ex:     db 0                ; those it has been given of them
