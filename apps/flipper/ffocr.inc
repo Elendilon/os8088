@@ -580,11 +580,14 @@ ffp_clocks:
 .play:
     cmp byte [ffs_wet], 2
     jne .shallow
-    mov ax, [ffs_y]
-    mov dx, [ffs_y + 2]
-    mov bx, ffo + FFO_BREATH
-    call ffo_over
+    mov ax, [ffs_y + 1]         ; (whole units decide, but in the line's own)
+    cmp ax, [ffo + FFO_BREATH + 1]
+    jb .breath
+    ja .deep
+    mov al, [ffs_y]
+    cmp al, [ffo + FFO_BREATH]
     jbe .breath
+.deep:
     dec word [ffs_air]
     jnz .sea
     FP_EMIT FFEV_FLAT           ; out of breath
@@ -594,6 +597,9 @@ ffp_clocks:
     mov word [ffs_clipon], 1
     ret
 .breath:
+    mov ax, [ffs_air]
+    cmp ax, [ffq + FFQ_AIR]
+    je .sea
     call .in
 .sea:
     cmp word [ffs_shk], 0
@@ -637,6 +643,9 @@ ffp_clocks:
     call ffo_clean
     jmp short .bot
 .shallow:
+    mov ax, [ffs_air]
+    cmp ax, [ffq + FFQ_AIR]
+    je .bot
     call .in
 .bot:
     cmp word [ffs_botx], 0
@@ -685,17 +694,13 @@ ffp_clocks:
     mov ax, cx
     call ffp_lose
     jmp .ten
-.in:                            ; a breath in, to the whole
-    mov ax, [ffs_air]
-    cmp ax, [ffq + FFQ_AIR]
-    jae .ir
+.in:                            ; AX = its breath, which is not whole: a step's more
     add ax, [ffq + FFQ_AIR_IN]
     cmp ax, [ffq + FFQ_AIR]
     jbe .is
     mov ax, [ffq + FFQ_AIR]
 .is:
     mov [ffs_air], ax
-.ir:
     ret
 
 ; ffo_clean - clean(): it is washed off him. Clobbers AX, DX

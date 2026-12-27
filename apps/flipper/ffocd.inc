@@ -103,7 +103,10 @@ ffo_at:     dd 0, 0             ; a place that moves, 16.8
 ffo_vn:     dw 0                ; ffp_disc_hit's: the speed along the normal,
 ffo_kick:   dw 0                ; the kick, the radius
 ffo_rad:    dw 0
+ffo_gline:  dw 0, 0, 0          ; the first of each gull's lines, whole units
+ffo_was6:   dw 0                ; the ball's line, 64ths, before the first gull it met
 ffo_kept:   db 0                ; [ffo_x0] is this step's
+ffo_met:    db 0                ; ...and [ffo_was6] (behind it: ffp_ball_step)
 ffo_still:  db 0                ; a clip holds the ball as the step begins
 ffo_r:      db 0                ; the region the ball is over
 ffs_keys:   db 0

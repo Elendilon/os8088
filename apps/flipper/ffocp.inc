@@ -191,6 +191,8 @@ ffo_props:
 .b:
     mov [ffo_pl + FFPL_NEW], ah
     mov word [ffo_pl + FFPL_WAKE], FFO_WAKE
+    push ds                     ; (turn_image leaves its own in ES)
+    pop es
     mov si, ffo_pl
     mov ax, FFVP_LOOK
     FFE_VCALL FFV_PAL

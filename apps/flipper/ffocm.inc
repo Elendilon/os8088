@@ -62,7 +62,11 @@ ffo_about:
     xor ax, ax
 .b:
     mov [ffs_beat], ax
+    push si
     call ffp_gull_moves
+    pop si
+    shl si, 1
+    call ffo_gulls_line
     test byte [ffs_t], 4
     jz .fish
     call ffp_diver_moves

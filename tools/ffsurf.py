@@ -13,8 +13,8 @@ Where each thing comes from (under docs/plans/floppy-flipper/):
   the model         surf/model/: osim.py build_constants(rate, table), eightways.table.*
   the tune          surf/music/songs.json
 WHAT STANDS IN for a later wave's: the ball is ESCAPEMENT's (esc/ball); one tune and a flipper's
-clack are all the sound; no clip, no word, no attract, no help; and nothing of the cast is
-drawn but as the plate has it (docs/plans/FLOPPY-FLIPPER-SURF-ENGINE.md 1e, 1f, 3a, 3b).
+clack are all the sound; no clip, no word, no attract, no help; and the cast is
+as a game begins with it, on the plate (docs/plans/FLOPPY-FLIPPER-SURF-ENGINE.md 1e, 1f, 3a, 3b).
 """
 import base64
 import json
@@ -39,6 +39,9 @@ RATES = F.RATES
 FINS = [("left", ("a2", "a1", "0", "1", "2")), ("right", ("a2", "a1", "0", "1", "2")), ("left2", ("0", "1", "2")), ("right2", ("0", "1", "2")),
         ("left3", ("0", "1", "2")), ("right3", ("0", "1", "2")), ("left4", ("0", "a1", "a2")), ("right4", ("0", "a1", "a2"))]
 OWN = 2                                            # his own two are always there, and at rest on the plate
+# WHAT STANDS IN ONE PLACE is painted on the VGA's plate as a game begins with it (play.src.html draw(), its order), as the small cards'
+# plates have it: whatever writes its other pictures keeps what differs from these (surf/fit.py exact())
+CAST = ("face-calm", "pouch0", "pelfin", "boy-idle", "clam-open", "moray-out", "wreckfin")
 CARDPOSE = {5: ("down2", "down1", "rest", "up1", "up2"), "up": ("rest", "up1", "up2", "bare"), "down": ("rest", "down1", "down2", "bare")}
 _P, b64 = {}, base64.b64decode
 
@@ -201,12 +204,24 @@ def coll_chunks():
 # --------------------------------------------------------------------------
 # the pictures
 # --------------------------------------------------------------------------
+def put_on(pic, s):
+    """A sprite of the picture's laid on a whole one, where it is painted."""
+    import numpy as np
+    x, y = max(0, s["x"]), max(0, s["y"])
+    px = np.frombuffer(b64(s["px"]), np.uint8).reshape(s["h"], s["w"])[y - s["y"]:, x - s["x"]:]
+    win = pic[y:y + px.shape[0], x:x + px.shape[1]]
+    px = px[:win.shape[0], :win.shape[1]]
+    win[px != 0] = px[px != 0]
+
+
 def art_():
     """surf/out/eightways.json, unpacked: the plate, the palette, the runs, the looks, the waves."""
     if "art" not in _P:
         import numpy as np
         d = json.loads((SURF / "out/eightways.json").read_text())
         i = np.frombuffer(zlib.decompress(b64(d["idx"])), np.uint8).reshape(LINES, 320).copy()
+        for n in CAST:
+            put_on(i, d["sprites"][n])
         for x, y in DISPLAYS:                      # (the preview's words are painted in the glass: dark dots)
             i[y:y + 48, x:x + 128] = 80
         assert not ((i[200:424] >= 192) | ((i[200:424] >= 48) & (i[200:424] < 64))).any(), "an end's colours are used between the ends"
@@ -232,10 +247,8 @@ def picture():
         a = art_()
 
         def on(ground, name):
-            s, out = a["sprites"]["tfin-" + name], ground.copy()
-            px = np.frombuffer(b64(s["px"]), np.uint8).reshape(s["h"], s["w"])
-            win = out[s["y"]:s["y"] + s["h"], s["x"]:s["x"] + s["w"]]
-            win[px != 0] = px[px != 0]
+            out = ground.copy()
+            put_on(out, a["sprites"]["tfin-" + name])
             return out
         plate, poses = a["idx"], {}
         for n, _ in FINS[:OWN]:
@@ -596,7 +609,7 @@ def shots():
 def describe():
     """This table into fftable: from here fftable.build() is EIGHT WAYS'."""
     K.NPOSE = NPOSE
-    F.use(A=A, TABLE=dict(name=b"EIGHT WAYS", code="ffoc"), NEEDKB=dict(vga=286, cga=306, herc=408), LINES=LINES, HROWS=HROWS,
+    F.use(A=A, TABLE=dict(name=b"EIGHT WAYS", code="ffoc"), NEEDKB=dict(vga=264, cga=252, herc=312), LINES=LINES, HROWS=HROWS,
           SIDE_Y=LINES, FLIP_STORE=LINES + F.SIDE_H, NPOSE=NPOSE, DISPLAYS=DISPLAYS, CYCLES=[], with_changes=lambda c: c,
           simmods=lambda: (model()[0].ffsim, model()[1]), sim=sim, model_check=model_check, konst_chunk=konst_chunk, props_chunk=props_chunk, coll_chunks=coll_chunks, art=art,
           sprites=sprites, vga_side_rows=vga_side_rows, flip_store=flip_store, flip_chunk=flip_chunk, cover_bits=lambda card: None, text_chunk=text_chunk, shots=shots,
