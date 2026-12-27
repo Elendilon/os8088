@@ -694,6 +694,7 @@ ffv_sflip:
     je .show
     call ffv_zend
 .show:
+    call .out
     jmp ffv_start
 .end:
     cmp al, [ffv_zcur]
@@ -725,8 +726,17 @@ ffv_sflip:
     mov ax, FFZ_LOW0 - 200
 .g:
     mov [ffv_line], ax
+    call .out
     call ffv_start
     pop word [ffv_line]
+    ret
+.out:                           ; THE BLANK MAY HAVE BEGUN since the engine saw that it had not (ffe_vout): a
+    mov dx, 3DAh                ; bank put together is 14k clocks. A line written in it is behind the sync that
+    xor cx, cx                  ; would have taken it, and the engine finds the blank and has the colours written:
+.o:                             ; the new end's, under the view of the old, for a refresh
+    in al, dx
+    test al, 1
+    loopnz .o
     ret
 
 ; ffv_zwhich - AX = a view's top line -> AL = the end it shows, or 0
