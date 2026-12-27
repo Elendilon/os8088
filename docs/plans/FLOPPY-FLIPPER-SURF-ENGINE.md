@@ -33,7 +33,7 @@ As first painted the eight fins alone were 2.2 times all the VGA has over. **`su
 | loose things and his face under the board: cells and what is under them | 3,973 | |
 | **left in the card** | **547** | |
 | the loose things' pictures, RAM | 20,163 bytes | 24,000 |
-| the cast that stands in one place, RAM, there and back | 55,936 bytes | 88,000 |
+| the cast that stands in one place, RAM, there and back; and the fins that take turns | 55,936 + 18,826 = 74,762 bytes | 88,000 |
 
 What was done for it, and is on the page:
 

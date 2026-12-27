@@ -12,6 +12,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = json.load(open(os.path.join(HERE, "out", "eightways.json")))
 S = D["sprites"]
+TURNS = 18826                                                              # FLIPPER-SPEC 119.5, as built
 CAST_ROOM, LOOSE_ROOM = 88000, 24000                                       # docs/reports/FLIPPER-MEMORY-2026-12-27.md: with 454KB free before the game, and its changes A and B
 STORE, BESIDE = 107 * 80, 64 * 72                                         # 110: lines 712 to 818; and what lies beside the compose buffer
 
@@ -130,6 +131,7 @@ def main():
         c, d = group(names)
         f[k] = c + sum(d)
         print("  %-8s %5d + %-24s = %5d" % (k, c, " ".join(map(str, d)), f[k]))
+    # (tools/fffins.py cuts them for the engine: 8,248 at six bands, the six that are not won put there by the cast's writer; 9,022 at seven without it, of the 9,195 there is: FLIPPER-SPEC 119.7)
     ends = max(f["left3"] + f["right3"], f["left4"] + f["right4"])          # the top pair and the bottom are never in one view: they take turns in one place
     fins = f["left"] + f["right"] + f["left2"] + f["right2"] + ends
     size = lambda n: ((S[n]["w"] + 7) // 4) * (S[n]["h"] + 1)                                                  # noqa: E731    a cell: any of four places across
@@ -159,6 +161,8 @@ def main():
     for k, n in (("...no face at all", listed(PLATE, sheet("face-calm") > 0)), ("...and it is under the board", whole(["peek-l"]) + exact(["peek-l", "peek-r"]))):
         t += n
         print("  %-28s %5d bytes" % (k, n))
+    t += TURNS
+    print("  %-28s %5d bytes: the pairs at the top and the bottom, whichever is not in the card" % ("fins that take turns", TURNS))
     print("  together %d of %d" % (t, CAST_ROOM))
     if t > CAST_ROOM:
         bad.append("the cast is %d bytes over" % (t - CAST_ROOM))
