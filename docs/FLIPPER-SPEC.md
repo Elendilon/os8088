@@ -10693,8 +10693,17 @@ As played (`ffplay.py`, four games each, half refresh, with the flip's own mend 
 | Hercules, no cast | 21% | 3.2 | 0.1 | 60 ms |
 | ...the cast as it was first built (three games, without that mend: 31% to 48%, 7.0 to 9.2, 0.2 to 0.3 with no cast) | 74% | 25.9 | 5.0 | 100 ms |
 | ...the cast | 33% | 6.1 | 0.7 | 79 ms |
+| ...in one with the VGA's half (125), eight games | 36% | 6.2 | 0.5 | 79 ms |
 | CGA, no cast | 31% | 3.9 | 0.2 | 67 ms |
 | ...the cast | 41% | 7.5 | 0.8 | 67 ms |
+| ...in one with the VGA's half, eight games | 49% | 8.5 | 0.7 | 67 ms |
+| a VGA that holds the bus 6 clocks a byte, in one, four games (120.10: 86%, 15.9, 3.7) | 78% | 14.1 | 0.8 | 57 ms |
+
+The two halves in one cost a CGA nothing: by the kind of image, before and after, 30.8 and 32.3 of a hundred late where the view flies in a flip, 5.3 and 4.9 where it does not, 0.7 and 0.7 besides. The games differ.
+
+**The Hercules's 79 ms** is one image of four refreshes, and not the cast (6k clocks of it): both Shifts go down as the view follows a falling ball at its fastest. 28 rows come in (48k clocks), the strokes in the view are put down (37k), and the
+model makes up the steps of the late images before it (70k): 289k clocks where three refreshes are 286k, so it waits the fourth out. It was so before the cast (60 ms was the longest in those four games, 79 in others). Not mended: it wants
+the rows of a flying view, or a stroke's boxes, cheaper, and neither is small.
 
 **What is left falls where the view flies**: such an image of a flip is late in 23 of a hundred on a Hercules (14 with no cast) and 32 on a CGA (13), one whose view stands in 1 and 3. Nothing is told in it; rows that come in with a bird
 on them are laid a row at a time (`ffv_lrow`), and the ball over boxes the picture is behind for (`ffv_sover`). With no loose thing at all a Hercules had 33%, 4.5 and 0.3 where that build had 41%, 6.5 and 0.8.
@@ -10703,14 +10712,14 @@ on them are laid a row at a time (`ffv_lrow`), and the ball over boxes the pictu
 
 | | before | now |
 |---|---|---|
-| the table's code, of 35,328 bytes less a card's head | 17,050 | 20,820, 2.5KB of it the shared rule |
-| ...left on a VGA, a CGA, a Hercules | 7,004, 9,358, 9,370 | 3.2KB, 4.0KB, 3.9KB |
-| the module of a CGA, a Hercules | 43,168, 51,872 | 44,384, 53,056 |
-| the package, packed | 83,201 | 84,945 |
-| `EIGHTWAY.FFT` | 182,272 | 220,160 |
-| clusters of its 360KB disk, of 354 | 263 | 301 |
+| the table's code, of 35,328 bytes less a card's head, the VGA's half in it | 17,050 | 23,020 |
+| ...left on a VGA, a CGA, a Hercules, on the 360KB disks | 7,004, 9,358, 9,370 | 568, 2,050, 1,978 |
+| ...on the 720KB disk, whose head lists every card's chunks | | **298**, 1,798, 1,726 |
+| the module of a CGA, a Hercules | 43,168, 51,872 | 44,416, 53,072 |
+| the package, packed | 83,201 | 85,617 |
+| the file and its disks | 182,272 | 125 |
 | `NEEDKB`, a CGA and a Hercules | 283, 310 | 316, 361 |
-| free in play with 454KB free at the launch | | 62.5KB on a CGA, 17KB on a Hercules |
+| free in play with 454KB free at the launch | | 61.5KB on a CGA, 16KB on a Hercules, 45.5KB on a VGA |
 
 ### 124.8 Whose sprites are whose
 
@@ -10741,5 +10750,5 @@ says the pictures are there (`--break words`) and when Play does not look again 
 
 | | a VGA's | a CGA's, Hercules's, EGA's | all |
 |---|---|---|---|
-| `EIGHTWAY.FFT` | 195,584 | 147,456 | 281,600 |
-| clusters, with the game and the line to read | 279 of 354 | 232 of 354 | 362 of 713 |
+| `EIGHTWAY.FFT` | 196,608 | 147,456 | 281,600 |
+| clusters, with the game and the line to read | 280 of 354 | 232 of 354 | 362 of 713 |
