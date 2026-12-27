@@ -118,6 +118,21 @@ def model_check():
         bad.append("the flippers' records, or the diver's way")
     if bad:
         raise SystemExit("ffsurf: osim.py and apps/flipper/ffoca.inc disagree on: " + ", ".join(bad))
+    cast_check()
+
+
+def cast_check():
+    """apps/flipper/ffocc.inc's names against surf/ocast.py's, one by one and in their order: the boxes, their poses, the loose things' pictures, the timers; and the camera's table."""
+    import re
+    oc, src = SHOW.module("ocast", "ocast.py"), (ROOT / "apps/flipper/ffocc.inc").read_text()
+    up = lambda v: [q.upper().replace("-", "_") for q in v]        # noqa: E731
+    lines = lambda m: [[w.strip() for w in q.split(",")] for q in re.findall(r"^    %s ([A-Z].*)$" % m, src, re.M)]      # noqa: E731
+    things = {k.rstrip("0"): v for k, v in oc.GOES.items() if k not in ("GULL1", "GULL2")}
+    bad = [n for n, a, b in (("a box or a pose", lines("FFOXB"), [[k] + up(v) for k, v in oc.POSES.items()]), ("a loose thing's picture", lines("FFOGS"), [[k] + up(things[k]) for k in
+           ("GULL", "DIVER", "SHOAL", "BOTTLE", "PUFF")]), ("a timer", lines("FFOTS")[0], up(oc.TIMERS)),
+           ("the lift", [int(v) for q in re.findall(r"^    db (-?\d+(?:, -?\d+){12,})$", src, re.M) for v in q.split(",")], oc.LIFT[0] + oc.LIFT[1])) if a != b]
+    if bad:
+        raise SystemExit("ffsurf: surf/ocast.py and apps/flipper/ffocc.inc disagree on: " + ", ".join(bad))
 
 
 # what the engine's own stroke, strike and kickers read and this table has none of: 0 (and DRAG_SH a speed no ball has)
