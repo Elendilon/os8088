@@ -67,13 +67,19 @@ def run(table, how):
             n = len(json_sets())
         pairs = [tuple(rec[at + 2 * i:at + 2 * i + 2]) for i in range(n)] if at and n else [None]
         for i, p in enumerate(pairs):
-            M.guest_sleep(m, .4)
-            m.pause()
-            if p:
-                m.write(g.vat("ffv_cset"), bytes(p))                       # (FFV_CSET's, which the next sync takes)
-            m.run()
-            M.guest_sleep(m, .12)
-            w, h, rgb = m.fbuf()
+            for _ in range(5):
+                M.guest_sleep(m, .4)
+                m.pause()
+                if p:
+                    m.write(g.vat("ffv_cset"), bytes(p))                   # (FFV_CSET's, which the next sync takes)
+                m.run()
+                M.guest_sleep(m, .12)
+                m.pause()
+                w, h, rgb = m.fbuf()
+                mine = not p or m.read(g.vat("ffv_cset"), 2) == bytes(p)   # (attract has a mood of its own, and may have told it just now)
+                m.run()
+                if mine:
+                    break
             M.write_png_rgb(str(ffe1.OUT / ("ega-%s-%d.png" % (table, i))), w, h, rgb)
             have = {}
             for q in range(0, len(rgb), 3):
