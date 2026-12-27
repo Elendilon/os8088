@@ -985,6 +985,7 @@ ffow_val:
 .left:                          ; (the first three want two)
     mov bl, [ffow_pg]
     sub bl, FFWP_GO0
+    xor bh, bh
     shl bx, 1
     mov ax, 2
     sub ax, [ffs_blows + bx]

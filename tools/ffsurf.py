@@ -520,7 +520,9 @@ def pal_block():
             recs.append((o, 0))
             o += 3 * q["n"] if q else 0
         for i, q in enumerate(cycles):
-            recs.append((put(b"".join(frames(CYCLERUNS[i], look))), E.ticks(ms(CYCLERUNS[i], look))) if q else (black, 0))
+            # (a run nobody has: no colours, one frame, and A TIME. The game never wakes it; the help pages wake every run there is, and one of no ticks
+            # is due for ever: H hung the game on a VGA)
+            recs.append((put(b"".join(frames(CYCLERUNS[i], look))), E.ticks(ms(CYCLERUNS[i], look))) if q else (black, 255))
         for i, q in enumerate(states):
             recs.append((byframe[STATERUNS[i]][0] + byframe[STATERUNS[i]][1] * LOOKS.index(look), 0) if q else (black, 0))
         for i, (src, t) in enumerate(recs):
