@@ -1261,6 +1261,11 @@ ffv_dues:
     jae .o1
     mov [ffv_ptop], ax
 .o1:
+    cmp bx, [ffv_nfl]           ; A FLIPPER THAT WAITS IS IN NO BOX OF THE BALL'S: it stands as it was till the
+    jb .nx                      ; view comes, and a box that lies on it keeps, and gives back, what stands. Patched
+                                ; to the pose it waits for, that was read of the store, which at the view's cut from
+                                ; one end to the other had the OTHER pair's by then: a scrap of it stayed on the
+                                ; glass (FLIPPER-SPEC 120.20)
     cmp bx, [ffv_lfst]          ; (A LOOSE THING'S TWO GO TOGETHER, in view or
     jb .near                    ; not: they may be on the same lines, and the
     mov byte [ffv_pq + bx], 1   ; one that waited went down over the other)
@@ -2185,6 +2190,7 @@ ffv_v_pose:
 .put:                           ; INTO THE STORE (FFV_PUT): CX words a plane from ES:SI to
     cmp ah, FFV_CAST            ; DI, plane after plane. Write mode 0, as it is found
     je .cast
+    jcxz .owes
     mov bx, cx
     mov bp, di
     push es
@@ -2202,6 +2208,11 @@ ffv_v_pose:
     jb .pl
     mov ah, 0Fh
     out dx, ax
+    jmp short .out
+.owes:                          ; (no words: AL = flipper AL owes lines, not 0)
+    xor ah, ah
+    mov bx, ax
+    mov al, [ffv_po + bx]
     jmp short .out
 .skin:                          ; ANOTHER BALL: its frames' segment, and what is
     mov bx, [ffv_b2seg]         ; there is made again whether or not it moves

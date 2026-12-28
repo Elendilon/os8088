@@ -16,6 +16,7 @@ FFT_NTSZ    equ 0               ; (their faces are square to their lines: no nor
 FIN_POSES   equ 5
 %define FIN_OWN 2               ; his own two
 TURN_PL     equ FIN_AWAY
+%define TURN_SEG FFL_MAP1       ; (the turning pairs' runs: behind the regions grid)
 %define FFT_Z0 ffo_z0
 %define FFT_Z1 ffo_z1
 %define FFT_HOOKS ffo_init, ffo_setup, ffo_reset, ffp_step, ffo_cell, ffo_none, ffo_none, \
@@ -31,8 +32,11 @@ ffo_init:
     mov word [ffe_camh], ffow_view
     mov byte [ffo_mooded], 0FFh
     call turn_init
+    call ffox_init
+    call ffov_init
 ffo_newgame:                    ; a new game: the props', the displays'
     call ffo_vnew
+    call ffoc_new
     jmp ffow_new
 ffo_zero:                       ; (its displays are its own: ffocw.inc)
     xor ax, ax
@@ -42,9 +46,10 @@ ffo_none:
 ffo_cell:                       ; (nothing comes and goes over the map)
     xor al, al
     ret
-ffo_ev:                         ; AN EVENT: what the displays say, what the music does, what
-    call ffow_event             ; the colours do
+ffo_ev:                         ; AN EVENT: what the displays say, what the music does, how the
+    call ffow_event             ; cast takes it, what the colours do
     call ffos_event
+    call ffoc_event
     jmp ffo_event
 
 %include "ffoc.inc"             ; the model: the step, the sea, what holds a ball
@@ -52,6 +57,9 @@ ffo_ev:                         ; AN EVENT: what the displays say, what the musi
 %include "ffocr.inc"            ; ...its rules
 %include "fffin.inc"            ; ...its flippers
 %include "ffocp.inc"            ; its half of the frame
+%include "ffocc.inc"            ; ...who looks how, and what goes about where
+%include "ffocx.inc"            ; ...the cast on the small cards
+%include "ffocv.inc"            ; ...and what of that a VGA shows
 %include "ffturn.inc"           ; ...two pairs in one place of the store
 %include "ffocw.inc"            ; ...what its displays show
 %include "ffocs.inc"            ; ...what is heard

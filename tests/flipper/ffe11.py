@@ -368,7 +368,8 @@ class Help:
         """The first frame's top after help shut: against before()."""
         g, m = self.g, self.m
         if self.heap() != s["heap"]:
-            self.fail("%s: the heap's claims are not what they were" % what)
+            self.fail("%s: the heap's claims are not what they were (gone %s, come %s)" % (
+                what, *([struct.unpack("<5H", c) for c in a if c not in b] for a, b in ((s["heap"], self.heap()), (self.heap(), s["heap"])))))
         e = m.read(g.ebase, len(s["eng"]))
         k = g.e["ffe_kmap"]
         diff = [i for i in range(len(e)) if e[i] != s["eng"][i] and not k <= i < k + 16]

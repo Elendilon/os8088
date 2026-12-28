@@ -364,7 +364,7 @@ def options(card, stem):
 def disk(card, stem, bits=0):
     """The game and a table, with the settings file as it was before (680 bytes)."""
     OUT.mkdir(parents=True, exist_ok=True)
-    img, fft = OUT / ("%s-%s-%d.img" % (stem, card, os.getpid())), B / (stem + ".FFT")   # (rows run side by side)
+    img, fft = OUT / ("%s-%s-%d.img" % (stem, card, os.getpid())), B / (ffe1.WAYS[card] if stem == "EIGHTWAY" else "") / (stem + ".FFT")   # (rows run side by side)
     subprocess.run(["python3", "tools/os88disk.py", "-o", str(img), "--size", "720" if stem == "ESCAPE" else "360", "--folder", "SYSTEM/APPDATA", str(fft), str(B / "flipper.o88")],
                    cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
     rec = stem.ljust(8).encode() + struct.pack("<II", fft.stat().st_size, OLDBEST) + b"A TABLE".ljust(16, b"\0")

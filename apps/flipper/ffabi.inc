@@ -882,7 +882,7 @@ FFIB_B      equ 9
 FFIB_SIZE   equ 10
 ; two pairs that take turns in the VGA's pose store (ffturn.inc, FLIPPER-SPEC 119.5): a
 ; table's FFO_TURN. Two words a pair, the top one's and then the bottom one's
-FFTN_SRC    equ 0               ; where its runs are in FFL_BALL1's segment...
+FFTN_SRC    equ 0               ; where its runs are in their segment (ffturn.inc's TURN_SEG)...
 FFTN_RUNS   equ 2               ; ...and how many
 FFTN_END    equ 4
 FFTN_DST    equ 8               ; ...then where in VRAM both go
@@ -941,8 +941,9 @@ FFJ_MAXSPR2 equ 104             ; ...and a CGA or a Hercules, whose lamps are
                                 ; boxes, in a table with 640K's engine
 FFJ_BYTES   equ 3072            ; ...and the most the chunk may be (a video
                                 ; module keeps a copy)...
-FFJ_BYTESV  equ 1928            ; ...and the most of it the VGA's module does: up to
-                                ; FFBK_PLAY's bytes, or all (Event Horizon's 1,927;
+FFJ_BYTESV  equ 2448            ; ...and the most of it the VGA's module does: up to
+                                ; FFBK_PLAY's bytes, or all (Event Horizon's 1,927,
+                                ; EIGHT WAYS' 2,446;
                                 ; tools/fftable.py refuses more)
 FFBK_N      equ 0               ; byte: how many sprites are not on the plate, the
                                 ; first ones, flippers all (FFJ_MAXFL at most)
@@ -963,9 +964,25 @@ FFBK_LOOSE  equ 4               ; word: 0, or offset of THE LOOSE SPRITES
                                 ; (FLIPPER-SPEC 81; ffloose.inc), FFLO_*
 FFBK_PLAY   equ 6               ; word: what only the engine reads (past what
                                 ; a module copies: FFKY_*, ffk640a.inc)
-FFBK_SEG    equ 8               ; word: 1, on the Hercules: those sprites' poses
+FFBK_SEG    equ 8               ; byte: 1, on the Hercules: those sprites' poses
                                 ; are in FFL_MAP1's segment, behind the regions;
                                 ; n: and those of the n - 1 props after them
+FFBK_HOW    equ 9               ; byte, a small card's: how its poses are kept -
+FFBS_OWN    equ 1               ; EACH POSE BY ITS OWN ROWS (FLIPPER-SPEC 124.2): the box as
+                                ; the plate has it, whole, and then of each pose only the
+                                ; lines FFJF_ROWS says it is on (from its height to 0: none,
+                                ; the plate's own). The word at FFJF_ROWS - 2 x pose - 2 is
+                                ; where in the sprite's lines the first of those is, less
+                                ; its number in the box. A flipper's are whole bands of 8;
+FFBS_HIDE   equ 4               ; A LOOSE THING ON WHAT CHANGES is not made again there and
+                                ; then: on a flipper that moves it is put away, on another box
+                                ; or thing laid again as it is. The table asks which (FFV_POSE,
+                                ; FFV_LOOSE, AL = 0FEh -> AL, a bit a slot) and tells them
+                                ; again when it has the time
+FFBS_IMG    equ 2               ; the loose pictures and their cells are in FFL_IMG0's
+                                ; segment, behind the picture; and the poses of the
+                                ; sprites from number FFBK_IMGN on
+FFBK_IMGN   equ 2               ; (byte, a small card's: the VGA's FFBK_PAIR is no use there)
 FFBK_PAL    equ 10              ; word: the VGA: 0, or THE PALETTE BY STATE's
                                 ; block in the ball's chunk (FLIPPER-SPEC 82;
                                 ; ffvpal.inc). The CGA: 0, or offset here of a
@@ -1048,7 +1065,9 @@ FFV_SKIN    equ 82h             ; FFV_POSE with AH this, the VGA's: AL = which b
 FFV_PUT     equ 83h             ; FFV_POSE with AH this, the VGA's: CX words a plane at ES:SI,
                                 ; plane 0's first, into VRAM at DI - what nobody sees: a
                                 ; part of the pose store whose flippers are out of the
-                                ; view (FLIPPER-SPEC 119.5). Any time but in a window
+                                ; view (FLIPPER-SPEC 119.5). Any time but in a window.
+                                ; CX = 0: nothing is written, and AL = not 0 if flipper AL
+                                ; owes the glass lines. Keeps all but AX, BX
 FFV_CAST    equ 84h             ; FFV_POSE with AH this, the VGA's: WHAT STANDS IN ONE PLACE,
                                 ; its poses in RAM (FLIPPER-SPEC 121). AL = a box, DL = the
                                 ; pose it is to show -> AL = its pieces that do not yet.
@@ -1064,30 +1083,39 @@ FFLO_NSLOT  equ 2               ; byte: slots (FFLO_MAX at most)
 FFLO_NPIC   equ 3               ; byte: pictures
 FFLO_PICS   equ 4               ; word: offset of FFLP_SIZE bytes a picture
 FFLO_SLOTS  equ 6               ; ...then the slots, FFLS_SIZE bytes each
-FFLO_MAX    equ 5
+FFLO_MAX    equ 8
 FFLS_CW     equ 0               ; byte: THE CELL, where a slot's picture is made:
 FFLS_CH     equ 1               ; ...bytes a line, lines...
 FFLS_C      equ 2               ; ...word: its place - on the VGA in VRAM, 80 to
                                 ; a line; else in the pose store's segment
 FFLS_S0     equ 4               ; words, the VGA's: two places, in turn, for the
-FFLS_S1     equ 6               ; plate under the thing
+FFLS_S1     equ 6               ; plate under the thing. ONE PLACE FOR BOTH: the slots share
+                                ; one cell, one of them is asked for in an image, and it
+                                ; holds where a thing was and where it goes (120.18)
 FFLS_SIZE   equ 8
-FFLP_W      equ 0               ; a picture: bytes a line, lines...
+FFLP_W      equ 0               ; a picture: bytes a line (the VGA: and FFLP_PARTS), lines...
 FFLP_H      equ 1
 FFLP_HX     equ 2               ; signed bytes: from its left edge to its place,
 FFLP_HY     equ 3               ; world pixels; from its first line, card lines
 FFLP_DATA   equ 4               ; word: the VGA, in the ball's chunk: two words,
                                 ; its shape and its pixels, as ffv_planes reads
-                                ; a frame of the ball's (89). The others, in
+                                ; a frame of the ball's (89); with FFLP_PARTS a
+                                ; pair of words a part - where in the picture it
+                                ; begins, its stream (ffcast.inc's: a table with a
+                                ; cast) - and 0FFFFh. The others, in
                                 ; the pose store's segment: W x H of mask (a
                                 ; set bit keeps the table), then of picture
 FFLP_SIZE   equ 6
+FFLP_PARTS  equ 080h
 FFV_LOOSE   equ 80h             ; FFV_POSE with AH this: AL = a slot, DX = the
                                 ; picture (0FFh: away; FFLX_BALL + n: frame n
                                 ; of the ball), CX = its place's x, world
                                 ; pixels, SI = its card line. BEFORE FFV_ROWS
                                 ; and FFV_BALLC, as a pose is
 FFLX_BALL   equ 0100h
+FFLO_HALF   equ 080h            ; ...the VGA's: AL with this, the first half of it alone; AL
+FFLO_REST   equ 040h            ; with this, the other of the one half made: AL = 0, there is
+                                ; none (ffloose.inc)
 FFBC_SRC    equ 0               ; word: from FFJ_STORE (once in, from 0)
 FFBC_DST    equ 2               ; word: on the glass (VRAM)
 FFBC_W      equ 4               ; byte: addresses a row, FFBC_MAXW at most, and
@@ -1180,6 +1208,54 @@ FFO_%1 equ FFO_N
     FFO PAD0, FFO_N & 1
 FFO_SHARED  equ FFO_N
 FFO_CAP     equ 640             ; the room the engine has for a table's
+; EIGHT WAYS' SPRITES ON THE SMALL CARDS (FLIPPER-SPEC 124.2), behind its eight flippers:
+; surf/cards/out/ew-props.json's boxes, by its ids and in this order, which is where their
+; poses lie on a Hercules (tools/ffsurfc.py): the first behind the regions, the last behind
+; the picture, the rest behind the ball
+FFXB_PELICAN equ 8
+FFXB_CLAM   equ 9
+FFXB_SURF_L equ 10
+FFXB_GULL0  equ 11              ; three: the first of them is the last behind the regions
+FFXB_AFTER  equ 12              ; (so many behind the regions)
+FFXB_EYE_L  equ 14
+FFXB_EYE_R  equ 15
+FFXB_MOUTH  equ 16
+FFXB_PELFIN equ 17
+FFXB_BOY    equ 18
+FFXB_LEGS   equ 19
+FFXB_MORAY  equ 20
+FFXB_BOATFIN equ 21
+FFXB_BREATH0 equ 22             ; eight
+FFXB_PUSH   equ 30
+FFXB_PEEK   equ 31
+FFXB_SPLAT  equ 32
+FFXB_SWELL  equ 33
+FFXB_SURF_M equ 34
+FFXB_SURF_R equ 35
+FFXB_SUN    equ 36
+FFXB_BULBS_TOP equ 37
+FFXB_BULBS_FOOT equ 38
+FFXB_CRAB   equ 39
+FFXB_CAR    equ 40
+FFXB_FINLAMP0 equ 41            ; six: the last of them is the first behind the picture
+FFXB_IMG    equ 46              ; (from here behind the picture)
+FFXB_EYE    equ 47
+FFXB_N      equ 48              ; ...and the loose things', two a slot
+FFXL_N      equ 7               ; the slots, ffocc.inc's FFOG_*: a gull each, or the thief; the
+                                ; diver; the shoal; the bottle; what comes for a moment
+; ...their pictures, by the same file's order
+FFXK_GULL   equ 0               ; three of a beat, struck
+FFXK_THIEF  equ 4               ; three
+FFXK_DIVER  equ 7               ; left, left; with one fin the same; right, right, ...; struck,
+FFXK_SHOAL  equ 17              ; left and right. Left, left, right, right
+FFXK_BOTTLE equ 21
+FFXK_CREST  equ 23              ; to the right, to the left
+FFXK_SPRAY  equ 25
+FFXK_JET    equ 27
+FFXK_CONE   equ 29
+FFXK_DROP   equ 30
+FFXK_FLAT   equ 31
+FFXK_N      equ 32
 
 ; --- FFC_CAST --------------------------------------------------------------------
 ; Made by tools/ffcast.py, read by ffcast.inc: a block. One is the chunk; there may be another,

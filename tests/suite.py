@@ -28247,8 +28247,8 @@ _FF_K640_SHIPPED = ("build/640k-360.img", "build/os8088-360.img")
 _FF_BOTH = _FF_SHIPPED + ("build/640k-360.img",)
 _FF_ESC = ("build/escape-t720.img", "build/os8088-360.img", "build/os8088-720.img")
 _FF_ESC_TEST = ("build/fftest/escape-t720.img", "build/os8088-360.img", "build/os8088-720.img")
-_FF_WAYS = ("build/fftest/eight360.img", "build/os8088-360.img")
-_FF_WAYS_SHIPPED = ("build/eight360.img", "build/os8088-360.img")
+_FF_WAYS = ("build/fftest/eightvga360.img", "build/fftest/eightcga360.img", "build/os8088-360.img")
+_FF_WAYS_SHIPPED = ("build/eightvga360.img", "build/eightcga360.img", "build/os8088-360.img")
 _FF_EIGHT = ("build/fftest/eight-t720.img", "build/os8088-360.img", "build/os8088-720.img")
 _FF_CAST = ("build/fftest/eightc-t720.img", "build/os8088-360.img", "build/os8088-720.img")
 
@@ -28345,7 +28345,43 @@ SOAK += (
           "every colour of both refreshes, over the split palette, in three "
           "lights and with a wave's 72 pictures, the view sent the length of the "
           "table at 8, 14 and 24 lines an image. Red with --break shape, wave, turn",
-          (("vga", 350), ("cga", 140), ("herc", 120)))
+          (("vga", 350),))
+    + _ff("ways-picture", ("ffo1c.py",), _FF_WAYS,
+          "The same on a CGA and a Hercules, with the cast and the loose things "
+          "in it as the module has them (FLIPPER-SPEC 124.5). Red with --break "
+          "shape, wave, turn",
+          (("cga", 140), ("herc", 130)))
+    + _ff("ways-stage", ("ffo1c.py", "--cast"), _FF_WAYS,
+          "EIGHT WAYS' cast on the small cards' glass (FLIPPER-SPEC 124.5): "
+          "every pose of his face, the pelican, the boy, the clam, the moray, "
+          "the gondola's door, the lamps and the waves, and every loose thing, "
+          "staged forty images each: each refresh pixel by pixel. And his eyes "
+          "are there in every image in which the view goes up to him. Red with "
+          "--break own, eyes, left",
+          (("cga", 330), ("herc", 340)))
+    + _ff("ways-stage", ("ffo1.py", "--story"), _FF_WAYS,
+          "EIGHT WAYS' cast and loose things on the glass, over ffo3.py's "
+          "staged game (FLIPPER-SPEC 120.19): one image in four, every colour: "
+          "each piece of the cast in the picture its writer says it has, the "
+          "birds, the diver, what splashes and falls; what is felt is seen "
+          "whole, and no view has his head without eyes. Red with --break "
+          "piece, fins",
+          (("vga", 560),))
+    + _ff("ways-race", ("ffo1.py", "--race"), _FF_WAYS,
+          "The view leaves an end of EIGHT WAYS' table as the blank begins "
+          "(FLIPPER-SPEC 120.20): a hundred times, the engine held a little "
+          "longer each time before the flip that puts the other end's colours "
+          "together; no frame has them under the old view. Red with --break race",
+          (("vga", 90),))
+    + _ff("ways-cast", ("ffo6.py",), _FF_WAYS,
+          "Is who looks how, and what goes about where, on the guest what "
+          "surf/ocast.py says, image by image over the same game (FLIPPER-SPEC "
+          "120.16): poses, places, the lift of a wave, his mood, the lamps? "
+          "Red with --break face, gull, peek, feel",
+          (("vga", 400), ("cga", 300), ("herc", 250)))
+    + [Row("flipper-ways-rule-cast", "soak", py("docs/plans/floppy-flipper/surf/ocast.py", "--selfcheck"), 9,
+           "EIGHT WAYS' rule for its cast plays games until all 117 poses, "
+           "pictures and moods have been met (FLIPPER-SPEC 120.16). Host only")]
     + [Row("flipper-ways-rule", "soak", py("docs/plans/floppy-flipper/surf/oshow.py"), 4,
            "Seven games of EIGHT WAYS' model through the rule for its show, at "
            "the three rates: every event, clip, effect, sting, page and song in "
@@ -28364,6 +28400,22 @@ SOAK += (
           "sting, song and dress asked of the sound (FLIPPER-SPEC 120.11, "
           "120.12). Red with --break page, side, clip, view, dress, after",
           (("vga", 170), ("cga", 153), ("herc", 105)))
+    + [Row("flipper-ega-colours", "soak", ["env", "FF_NOBUILD=1"] + py("tests/flipper/ffega.py", "ways", "k640", "esc", "eh"), 110.0,
+           "An EGA's four colours are the CGA's, for every pair of registers a "
+           "table has: EIGHT WAYS' blue sea and its moods, 640K's looks "
+           "(FLIPPER-SPEC 97.6, 124.1). On 86Box. Red with --break ground",
+           needs=("86box", "nasm", "numpy", "pil"),
+           wants=("build/eightcga360.img", "build/640k-360.img", "build/escap360.img", "build/event360.img", "build/os8088-360.img")),
+       Row("flipper-ways-first-image-cga", "soak", ["env", "FF_NOBUILD=1"] + py("tests/flipper/ffega.py", "ways", "--first"), 20.0,
+           "A CGA's first image is in the table's own colours: its sea was black "
+           "in it (FLIPPER-SPEC 124.1)",
+           needs=("marty", "nasm", "numpy", "pil"), wants=_FF_WAYS_SHIPPED)]
+    + _ff("ways-disks", ("ffdisk.py",), _FF_WAYS_SHIPPED,
+          "EIGHT WAYS on two 360KB disks: the other card's in the drive is "
+          "refused at Play with the disk to put in, in the window; Play again "
+          "with it still in, or none, says so again; the right one in, "
+          "the same press plays (FLIPPER-SPEC 125). Red with --break words, again",
+          (("vga", 60), ("cga", 60), ("herc", 60)))
     + _ff("ways-music", ("ffo5.py",), ("build/os8088-360.img",),
           "Does ffsnd.inc play EIGHT WAYS' songs as osfx.py's model does: both "
           "dresses, a sting and a cut in one frame, the way back to where the "

@@ -92,7 +92,7 @@ class Show:
         self.turn, self.t, self.over, self.hint = 0, self.S.t, 0, 0      # (hint: how many hints there have been, so that each time it is another)
         self.beat, self.prev, self.side, self.want, self.fit, self.song = False, 0, UP, 0, 0, TABLE
         self.puff = self.breath = self.nip = self.frame = 0
-        self.pot, self.score, self.clip_, self.secs = self.S.pot, self.S.score, None, 0
+        self.pot, self.score, self.clip_, self.rang, self.secs = self.S.pot, self.S.score, None, None, 0
         self.ask()
 
     def ask(self):
@@ -145,8 +145,18 @@ class Show:
             self.event(o.EV_NAMES[v >> 8], v & 255)
         self.pot, self.score = S.pot, S.score
 
-    def ears(self):
+    def ears(self, hears=True):
         """What no event says is asked ONCE AN IMAGE, behind all that its events said (it was once a step, which the 8088 has no time for)."""
+        S, o, K = self.S, self.o, self.S.K
+        c = self.clip()
+        if hears:
+            self.asked(c)
+        if self.then and S.state != o.ST_HOLD and self.clip_:      # the clip is over: what is said of it
+            self.say(*self.then)
+            self.then = None
+        self.clip_ = c
+
+    def asked(self, c):
         S, o, K = self.S, self.o, self.S.K
         puff = 1 + min(5, 6 * S.charge // K["PULL_MAX"]) if S.state == o.ST_WAIT and S.charge else 0
         if puff > self.puff:
@@ -163,15 +173,11 @@ class Show:
         if t != self.secs and 0 < t <= 50 and t % 10 == 0:
             self.fx("LAST")
         self.secs = t
-        c = self.clip()
-        if c and (not self.clip_ or c[:2] != self.clip_[:2]):
+        if c and (not self.rang or c[:2] != self.rang[:2]):
             row = "%s@%d" % c[:2]
             if self.sounds and row in self.sounds[0]:
                 self.fx(row)
-        if self.then and S.state != o.ST_HOLD and self.clip_:      # the clip is over: what is said of it
-            self.say(*self.then)
-            self.then = None
-        self.clip_ = c
+        self.rang = c
 
     def event(self, n, a):
         S, o = self.S, self.o
@@ -243,13 +249,14 @@ class Show:
             return None
         return name, min(max(f, 0), n - 1), S.clipon
 
-    def image(self, cam=None):
-        """cam: the view's top line (`lines` are of the same lines: the world's, or a card's), or None: by where the ball is.
+    def image(self, cam=None, hears=True):
+        """hears: or not, in an image of the port's that ran long: what no event says is the next one's to ask, and the song. cam: the view's top line (`lines` are of the same lines: the world's, or a card's), or None: by where the ball is.
         -> dict(up, down: a page's name on each; side; page: the one to draw; clip): what stands at the end of this image, the pages behind the clip."""
         S, o = self.S, self.o
         gone, self.t = S.t - self.t, S.t
-        self.ears()
-        self.music(gone)
+        self.ears(hears)
+        if hears:
+            self.music(gone)
         clip = self.clip_
         top = S.y // 307 - 100 if cam is None else cam
         l = self.lines

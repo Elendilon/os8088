@@ -39,7 +39,7 @@ files are packed), 119 (eight flippers, and flippers of a table's own kind) and 
 | `make flipperdisk` | `event360.img`, `640k-360.img`, `escap360.img` | the game and one table, 360KB: Event Horizon, 640K, ESCAPEMENT |
 | | `flip-720.img` | the game and all three, 720KB |
 | `make flippertall` | `flip-144.img`, `flip-120.img` | the game and all three, 1.44MB and 1.2MB; on demand, in no release |
-| `make flippersurf` | `eight360.img` | the game and EIGHT WAYS, 360KB; in no release until it is finished |
+| `make flippersurf` | `eightvga360.img`, `eightcga360.img`, `eight-720.img` | the game and EIGHT WAYS: 360KB for a VGA, 360KB for a CGA, a Hercules or an EGA, 720KB for all (125); in no release until it is finished |
 
 `flipperdisk`'s four are in the release's zip, in `PROGRAMS/FLIPPER/`, and required
 there (`.claude/skills/release-os8088/mkzip.py`); Setup's catalog offers them; and the
@@ -7003,14 +7003,14 @@ The spine tells the module (`FFL_EGA`, by the display's kind: `ff_pick`), and th
 | 96 rows shown, centred | R6 = 96, R7 = 110 | 12h = 191 (the display's end), 10h = 220 and 11h = 2Fh (the sync, five lines sooner: 42 lines before the view, as `FV_B0` has it) |
 | the scroll | R12, R13 | the same: with mode 4's mode control the counter's bit 12 is not an address line, so the ring wraps at 4,096 words as a 6845's does |
 | the fine scroll | R5 | none: `FFS_FINE` is cleared at a launch, S does nothing, the options grey the box. `[ffv_r5now]` begins at the value asked for, so R5 is never written and an image has no test for it |
-| cyan, red, white | 3D8h, 3D9h | the palette's registers 1 to 3 (13h, 14h, 17h; the mode has magenta in 2) |
+| the four colours | 3D8h, 3D9h | the palette's registers 0 to 3, worked out of the same pair (`ffv_cregs`; 1 to 3 alone, always cyan, red and white, before 124.1) |
 | Lights Out | 3D9h's bright bit | the same three without theirs (03h, 04h, 07h) |
 | on leaving | R5 to R7 put back | nothing: the next mode's set writes every register |
 
 One word at the link block's end; the CGA's module 96 bytes, the spine 38, the engine 16
 (S), and nothing in an image: 341 clusters of the 360KB disk as before.
-640K's looks by VIDEO card are 3D8h and 3D9h alone and do not show on an EGA: it keeps
-cyan, red and white.
+640K's looks by VIDEO card and ESCAPEMENT's moods were 3D8h and 3D9h alone and did not show on an EGA, which kept
+cyan, red and white; they do since 124.1.
 
 86Box, an XT with an EGA: 59 finished frames of the scripted path, the view over the
 whole table, against the picture for the guest's state: none wrong, every pixel. Attract,
@@ -10104,21 +10104,22 @@ Every step: within 14 clocks on all nine.
 ## 120. EIGHT WAYS (2026-12-27)
 
 The fourth table: an octopus on a surfboard, the sky over the water and the reef under it, and a ball that falls in the one and rises in the other.
-Its design is `plans/FLOPPY-FLIPPER-SURF.md` (section 14), its waves `plans/FLOPPY-FLIPPER-SURF-ENGINE.md`; this is waves 1c, 2 and 3b:
+Its design is `plans/FLOPPY-FLIPPER-SURF.md` (section 14), its waves `plans/FLOPPY-FLIPPER-SURF-ENGINE.md`; this is waves 1c, 2, 3b and the VGA's half of 3a:
 **the game loads it, shows its picture and plays it, every value of every step what its model says; and says, plays and explains what its rule has it**, on the three cards. What stands in for the rest is 120.9.
 
 ### 120.1 Its files
 
 | | |
 |---|---|
-| `EIGHTWAY.FFT` | the table file, by `tools/ffsurf.py` on `tools/ffesc.py`'s terms (71, 112): 182,272 bytes |
-| `eight360.img` | the game and it on a 360KB floppy, `make flippersurf`: 260 of 354 clusters. In no release yet |
+| `EIGHTWAY.FFT` | the table file, by `tools/ffsurf.py` on `tools/ffesc.py`'s terms (71, 112), the VGA's cast and loose things by `tools/ffsurfcast.py` |
+| `eightvga360.img`, `eightcga360.img`, `eight-720.img` | the game and it, `make flippersurf`: two 360KB floppies by the card, and one of 720KB (125). In no release yet |
 | `ffoc.asm` | the program (ffoc: Ocho, whose table it is); a table's own labels are `ffo_` here |
 | `ffoca.inc`, `ffocd.inc` | its half of `ffabi.inc`: constants, props, states, holds, paths, events 41 to 93; and the model's state |
 | `ffoc.inc` | the step: the sea, the crossings, the move, the waves, what holds a ball and what carries it, the keys over a loose one, the reset |
 | `ffocm.inc` | what goes about: the gulls and the thief, the diver, the shoal, the bottle |
 | `ffocr.inc` | the rules, and the clocks at a step's end |
 | `ffocp.inc` | its half of the frame: where the ball is drawn, the colours |
+| `ffocc.inc`, `ffocv.inc` | who looks how and what goes about where (120.16); that on a VGA (120.17, 120.18) |
 | `ffocb.inc` | its show by number: the pages, the values, the songs, the effects no event makes, attract's lamps. `tools/ffsurfshow.py` reads it and refuses when a source has another |
 | `ffocw.inc`, `ffocs.inc`, `ffocq.inc` | what its displays show and the view that frames a clip (120.11); what is heard (120.12); attract (120.13) |
 | `fffin.inc`, `ffturn.inc`, `ffstep.inc` | shared source: its eight flippers (119), the pairs that take turns, and the step's move (`FS_GO`, which was the first half of `FS_MOVE`: the other tables' code is the same bytes) |
@@ -10158,9 +10159,9 @@ A game is of the Options' number of balls (`[ffe_balls]`), three in the model.
 ### 120.6 The picture
 
 - **The VGA's plate** is `surf/out/eightways.json`'s, with his two flippers at rest and **the cast as a game begins with it** painted on (`CAST`): whatever comes to write their other pictures keeps what differs from these.
-- **The eight flippers** are in six bands a pose (119.7): 8,552 of the store's 8,560 addresses and **702 in the strips beside the compose buffer**, for the six are not there until they are won and have the plate for that. No loose thing is there
-  yet. **Theirs is the 635 that `fit.py` leaves: 67 short.** So the wave that draws them has 119.7's choice to make: seven bands and a bigger `FFJ_BYTESV`, or the six put there by the cast's writer.
-- **The turning pairs' runs lie behind the colours** in `FFL_BALL1`'s segment: 36,396 bytes and 18,688, 55,084 of 65,520.
+- **The eight flippers** are in six bands a pose (119.7): 8,552 of the store's 8,560 addresses and **702 in the strips beside the compose buffer**, for the six are not there until they are won and have the plate for that. **Six bands
+  and not seven**: the loose things share one cell (120.18), so what is beside the buffer holds both.
+- **The turning pairs' runs lie behind the regions grid** on a VGA (18,688 bytes; `vga_behind()`, `TURN_SEG`), for behind the colours is the cast's second block: 38,916 bytes and 18,884.
 - **The small cards'** plates and flippers are `surf/cards/`'s, whole boxes. A flipper that may be away has four pictures and his two have five; the store has those there are, and `FFQ_SWING4` never asks for a fifth of the six. On a Hercules all eight are behind the regions grid.
 - **The CGA's mood** is six pairs of 3D8h and 3D9h by the state: day, a wave, a SUNDAY SET, HANG EIGHT's two beats, dark. The game over is dark only while its clip plays: the score,
   the best and the letters asked for were hardly to be read in it.
@@ -10181,6 +10182,8 @@ The split palette of 111, whose block has places for ESCAPEMENT's groups; this t
 
 - **A wave is 36 pictures** of the sea, the current and the light, a tenth of a second each from the horizon, small and big. They are frames behind each group's own round in every look: a group by the state is a byte's number, up to 102 of them. The
   sea has them all; the other two from 0.15 s before the wave is here; the wave that set out first goes before the other.
+- **His moods are seven pictures each, a tenth of a second long**, behind the last look's round of his skin's two groups: a blush, white, the stripes of the hunt (`[ffo_feel]`, 120.16). They are every second one of the page's. A splash at the
+  line has three of the current and of the light under it, behind the waves'; a wave that is there goes before them.
 - **The current's round goes the way the current runs**, so it is the table's to turn and not the module's.
 - The table's rounds go by its own steps in 65,536ths of a picture (`FFQ_SHOW`), by the light's own time.
 - The state is looked at every second image, as ESCAPEMENT's is.
@@ -10208,13 +10211,10 @@ The staged runs put the ball elsewhere, so their late images are no measure of p
 
 | | now | whose it is |
 |---|---|---|
-| the cast's other pictures: his face, his head under the board, the pelican, the boy, the clam, the moray, the fins they stand on, the gold | the first of each, on the plate. **A fin that is won is still at the feet of the one it was won from** | 3a: `CAST` in `tools/ffsurf.py` has the names of what is on the plate |
-| loose things: the gulls, the thief, the diver, the shoal, the bottle, the crest; the splash, the spout, the drop, the splat | not drawn; **the ball meets them all the same, and the displays and the help speak of them** | 3a: `ffs_gx`, `ffs_gy`, `ffs_th`, `ffs_thn`; `ffs_dvx`, `ffs_dvy`, `ffs_dive_t`; `ffs_shk`, `ffs_shx`, `ffs_shy`; `ffs_botx`; `ffs_dropx`, `ffs_dropy`; `ffs_splat_t` |
-| the skin's changes with a feeling (`eightways.json`'s `blush`, `white`, `hunt`), the splash's in the current | none: the round alone | 3a: `ffo_runs`, groups `FFOS_SKIN` and `FFOS_SKIN2` |
-| the small cards' lamps, eyes, waves and sun (47 boxes, of which 8 are here); so attract's lamps there | the plate's | 3a: `ffo_props` `.card`; `ffo_lamps` and `ffoq_lamps` answer in `[ffo_lm]` on every card |
-| the camera's lift with a wave | the engine's own rule | 3a: `ffow_view` |
+| the cast, the loose things, his moods, a splash's light | they are there: on a VGA 120.16 to 120.18, on the small cards 124 (whose skin has no colours to change) | done |
+| the camera's lift with a wave | on a VGA, whose picture is all there (`ffo_ride`); a ring card would draw the rows of it | |
 | help on a VGA in the first second and a half | his two fins hang down in the picture of the keys: the store's first pose, which is written as the view first comes to them | the module's (`FFV_SHOW`) |
-| an EGA | `ff6845.inc`'s colours are 1 to 3 alone, so its sea is black | the engine's (1b2) |
+| an EGA | its sea is blue and its moods show (124.1) | done |
 
 ### 120.10 Measured
 
@@ -10252,7 +10252,20 @@ ESCAPEMENT's free flight is 3.5k (119.8): the sea's low bytes, three gulls, the 
 | Enter to the first frame, s, of it in reads and unpacking | 21.0: 7.5, 7.6 | 11.9: 3.7, 3.7 | 13.9: 4.1, 4.4 |
 | ...with the show | 23.7: 9.3, 8.5 | 14.3: 5.1, 4.7 | 17.1: 5.9, 5.2 |
 
-(ESCAPEMENT by the same count: 390, 411.5 and 482.5KB at their most.) The memory is the cast's to come: the report's figures for that stand. The show is 27.5KB of it: 22.7 of clips and pages,
+With the VGA's cast (120.17), measured by `ffmem.py` with 454KB free at the desktop: a launch claims 287KB at its most of the 332 it may, so 45KB are over, and 46KB in play; `NEEDKB` 331. Code 21,202 bytes, of it the rule 2.2KB and
+the VGA's side 1.7KB; 2.1KB of the table's room are left on a VGA, 5.2 on the small cards. Enter to the first frame 31.3 s: 13.8 in reads, 11.3 unpacking. The file is 61 clusters more.
+
+As it is played (`ffplay.py`, 123; three games of the same seeds, half refresh), without the cast and with it, all else alike:
+
+| | flips with a late image | late of 100 in a flip | ...and besides | the worst second |
+|---|---|---|---|---|
+| a card that holds the bus 2 clocks a byte (PVGA1A) | 67%, 79% | 9.8, 12.0 | 0.3, 3.1 | 0.82, 0.78 |
+| ...6 clocks (OTI-037C) | 84%, 86% | 16.0, 15.9 | 0.6, 3.7 | 0.73, 0.81 |
+
+What it takes is taken outside the flips: a flip's image has 1k clocks more of it at the usual and at the late ones, the rest 11k more at the usual. **Not done, and why**: that its time is no part of what an image needs (`[ffe_dtk]`, as
+a display's is not) gave the model its steps back and 87% of the flips a late image for 64.
+
+(ESCAPEMENT by the same count: 390, 411.5 and 482.5KB at their most.) The show is 27.5KB of it: 22.7 of clips and pages,
 in the regions grid's claim, and 5.1 of songs and effects behind the map.
 
 ### 120.11 The displays
@@ -10313,8 +10326,91 @@ which the window keeps with the picture already (93.5): 180 bytes of the window'
 | `flipper-ways-attract-*`, `-help-*`, `-first-key-cga` | `ffo4.py`. Red with `--break lamp`, `leg` |
 | `flipper-ways-scores-cga`, `-whole-game-*` | the engine's own, over this table |
 
-In that game every page, clip and effect is met and no image is another's. The words are over half a second behind in one image of 8,564 on the VGA and none on the others; two clips of 13 there are up an image late, in a long image. The display was whole in
+In that game every page, clip and effect is met and no image is another's. The words are over half a second behind in one image of 8,564 on the VGA and none on the others; two clips of 13 there are up an image late, in a long image; five since the VGA has its cast (120.17). The display was whole in
 100% of `pearl`'s and `flat`'s images, 84% of `hang`'s, which has the furthest to go.
+
+### 120.16 Who looks how, and what goes about: the rule
+
+**`surf/ocast.py` is the rule and `ffocc.inc` its port**: told the model's events in each step and asked once an image, it says a pose for each box, a picture and a place for each loose thing, his mood, what the lamps have and how far a wave lifts
+the view. `ffsurf.py cast_check()` refuses when the two have another name, timer or line of the lift. `ocast.py --selfcheck` plays games until all 117 poses, pictures and moods have been met.
+
+- **A pose stands two tenths of a second at the least**, but for those that come at once (`URGENT`: a blow, a throw). He blinks and looks about by the same clock.
+- **His eyes are back before the view is.** A ball that has been deep has his head swing down in four pictures, from the left or the right, on the ball's side; the face above goes for as long. **It is back from the moment he turns round**, wherever the view is: when the ball will be at the surface in half a second, or the view goes up. On a VGA
+  that is a third of a second's drawing and goes before all else, in a flip's images too (`[ffov_eyes]`). **His face goes only when the small head is to be seen, and that goes only when the face above has all of its eyes** (`ffov_boxes`, `ffov_try`): for as long there are two heads, and a view of one without eyes and nobody under the board has the row red past three images together.
+- **What strikes is felt**: the pelican flinches with a puff, the boy's hat goes over his eyes, the clam shuts, the moray stares and then goes in, a gull and the diver have a picture of being hit, and each who gave his fins away stands without them.
+- It has no clock but the model's steps; images that were not asked make its timers longer and nothing else, 16 steps at the most a time.
+
+### 120.17 The cast on a VGA (`ffocv.inc`, `tools/ffsurfcast.py`)
+
+Eight boxes of section 121's writer: his face (16 poses; none is one), the pelican (12: with his fin, without, fed), the boy (12), the clam, the moray, the boat with the gold, the gondola, and what a gull let go. 60,800 bytes are the launch's claim,
+18,884 lie behind the colours; both ship packed, 50KB. What a flipper's place has of a box is cut from it, and **the fins' own poses have the feet of whoever wore them, bare** (`worn()`): there a won fin leaves them.
+
+- **Nothing of it is in the images of a flip or a strike** (`ffov_quiet`, `[ffe_quiet]`): twelve images from a Shift that goes down in play, four from a blow, and none while steps are owed or in a long image. The colours wait with it: six images from a Shift at the least, nine at the most.
+- **By turns**: in one image of three who looks how is asked, and the colours are told; in the other two a loose thing is made again. Each looks first at what is left of the image (`ffov_time`), less what a clip or a page being drawn may take.
+- **Who has begun to change is made whole first** (`ffov_write`): 5 to 31 pieces, a tenth of a second to a third, and a box is gone on with till it is whole. When all that is left lies under something it is asked again after four images (`[ffov_shy]`), for the
+  birds want those. A blow is felt for eight tenths, since the first two or three go by before anything of it is drawn; in a long image nothing is, so one that keeps striking the pelican is seen to have struck him late.
+- **The beam**: a piece is written when the beam is past its last line and not back at its first before it is done, or not yet there by 18 lines (`CST_GRDA`: a timer's tick and the music's in it). Before 2026-12-27 a piece at the view's top could be begun as the beam left it
+  and be met by the next refresh. Two or three refreshes in a thousand still have a line of one as neither picture.
+- **What lies under the ball or a bird waits for it to be gone.** The writer can write it with care, but waits for the beam first, and at half refresh that was 60k clocks and a late image each time (`CAST_SOFT`). So the ball is in the pelican's pouch
+  while he draws breath, and is not drawn.
+
+### 120.18 The loose things on a VGA
+
+Eight slots: three gulls (three wing beats and a blow, three faces; the first is the thief with his ice cream), the diver, the shoal, the bottle, one for what goes with the ball or falls (a splash, the spout, a wave's crest, the flat ball, the drop, the
+cone), and his head under the board. 60 pictures, 16,719 bytes.
+
+- **A picture is a list of parts** (`FFLP_PARTS`), each a stream of section 121's tower: three gulls are one body a beat and a face each. It stands on whole addresses, the nearest.
+- **One cell for all of them**, and one place each for the plate under it: a thing's asking pays what the last one's still owes. `FFLO_HALF` makes the cell in one image and `FFLO_REST` shows it in the next, for an image that has not the time for both.
+- **No two may lie on one another**, for each keeps the plate under itself: the one that would come over another's stays where it is, its wings going, till that one is by (`AL` = 2). Two gulls' boxes meet in 2.4% of the images of a game, for half a second.
+  One that has gone further than its cell holds is away and there in its next asking (`AL` = 3).
+- **One the view leaves behind goes**: it would lie on his face or the pelican, and what is under it waits for it to be gone.
+- **One by a flipper that moves is taken away in the same image** (`ffov_fins`) and is back when the images are clear: it would have holes, and would put back a plate with the old fin on it.
+- **They are smaller than the page's**: a gull is 32 pixels across for 42, the diver 44 for 54, the shoal 42 for 50, the splash 44 for 62. One move of a page's gull was 48k clocks on a card that holds the bus, of the 35k an image has over.
+
+### 120.19 Its checks
+
+| row | |
+|---|---|
+| `flipper-ways-cast-vga`, `-cga`, `-herc` | `ffo6.py`: the rule and its port side by side, image by image, over 120.15's long game: every box's pose, every thing's picture and place, the lift, the mood, the lamps. Red with `--break face`, `gull`, `peek`, `feel` |
+| `flipper-ways-stage-vga` | `ffo1.py vga --story`: the same game on the glass, one image in four judged, every colour: the plate, each piece of the cast in the picture its writer says it has, the flippers, the loose things, the ball. It is red when more than three of the nineteen things that are felt or fall are never whole in a view (`MUST`), and when a view has his head without eyes for more than three images. Red with `--break piece`, `fins` |
+| `flipper-ways-picture-vga` | its 1,400 images are judged with all of them there too |
+| `flipper-ways-rule-cast` | `ocast.py --selfcheck`, on the host |
+
+Allowed there, and counted: a piece the beam came upon half written, one refresh of two hundred at the most; a refresh with the view before it at a cut of the view (the staging's: play has none), four at the most; a wave shows 45 and more of its 72
+pictures, for the colours are told in one image of three.
+
+**What the glass found that the rule's own check could not**: two gulls that crossed left a piece of one another, a fall longer than the thing was high left its trail, a fin won under a gull left its tip in the air, and a thing half made was gone till its
+other half.
+
+### 120.20 What a second look at it found
+
+- **A fin's place showed the other pair's store, and kept it** (once in twenty of the stage's runs: 900 pixels at the top left fin's, from a cut of the view until it moved again). The two pairs that take
+  turns (119.5) were read in full when one of them was to show another pose than the engine had last seen of it. But a flipper that owes the glass a pose, with a box of the ball's patched to that pose, and is then asked back to the one
+  it shows, is owed WHOLE by the module, though its pose is the old one: the lot of them do when the fins are lost with the view at the other end. It was drawn from the three runs that image had written and the other pair's rest: the picture that
+  was kept of it is that, to the pixel. **Who owes is the module's to say**: `FFV_PUT` with no words answers it, and every run goes in when a flipper of the pair has lines owed in the view. The engine's own list of poses is gone. And
+  where the patched box came from: `ffv_dues` had a flipper that waits OUT of the view among those near the ball when the ball's old box lay on it, which at a cut of the view it does. The patch was read of the store, which has the other pair's by then, and a scrap of four lines stayed on the glass
+  (`flipper-cast-vga`, once the engine told a flipper out of the view nothing, 123). One that waits is in no box of the ball's now: it stands as it was till the view comes, and the box keeps what stands. The
+  stage's row makes the state at every cut of its view (`ffo1.py --story`; red with `--break owes`).
+- **A second head for a blink.** His head under the board came when the ball had been deep for an eighth of a second, and went as soon as it was on its way up: a ball that bobbed under the board brought it for two images, and on the VGA, where an image that
+  has no time puts a loose thing off, as late as the ball lay on the board again. He begins now only when the ball will be at line 398 or deeper in half a second (`FFOC_SINKS`: 98 looks that end in sight in an hour of play for 127), and what was seen stays over half a second
+  (`FFOC_HELD`, 80 steps; none under 0.57 s, 21 were). On the VGA he is drawn first only while he is on his way down, and once there stands 18 images (`FFOV_STAYS`) whatever the rule says, but for a fin that moves. His face above does not wait for him: when the ball is
+  back within that half second there are two of him, 5 seconds in an hour. `ocast.py --selfcheck` refuses a shorter one.
+- **Three images of a hundred were late with no flip near** (`ffplay.py`'s "rest": 3.1 on a PVGA1A and 3.7 on an OTI-037C, 0.3 and 0.6 before the cast). They were images with TWO of these jobs in them: the writer, or who looks how, and then the colours behind it, 19k to 25k
+  clocks that were not asked whether there was time for them. The colours go by themselves now (`ffo_due`): when three images have gone since they did, behind who looks how if that left them the time (`FFOV_COLS`), in an image of their own at the fourth (the third with a wave on), at the sixth while one is
+  changing; and whatever the time at the eighteenth. And the image in which the view leaves an end of the table has none of any of it: the module puts the other end's 80 colours together in it, 14k clocks (111.2). Measured over the same three seeds: **0.5 and 1.1 of 100**;
+  in a flip 7.7 for 11.2 and 15.3 for 15.9. (With 123.6's second round in: 0.8 and 0.9; in a flip 10.3 and 7.6; flips with a late image 56 and 51 of 100.) An image whose turn it was to ask who looks how, and that has not the time, makes a loose thing go on instead of nothing. Over 2,400 images of the staged game the birds are there in 67 to 69 of 100 in which they
+  should be, the diver in 72, and a change is under way in 47 (before: 72 to 75, 73 and 46). (Half a second without a look is more than one round of the current's frames, and one was all that was taken off: a frame past the last, whatever colours lie there. It was so before, in a
+  run of long images; it is taken off till it is in the round.)
+- **The spray under a ball in the last lines of the deep was written past the table's foot**, ten lines of it, into the compose buffer and the cells. A loose thing that is not whole on the table's lines is not there now (`ffloose.inc`), as one that is over its side never was.
+- **Two-pixel stripes of blue in his eyes, for as long as they stood**: `FFV_LOOSE` left the card in the latches' write mode when it was asked for a thing that is not whole on the table and was not there - a gull coming in at the side in half of its askings. What is next written "in write mode 0, as it is found" -
+  a piece of the cast, a run of the turning pairs' store - was then the latches' four pixels all over. The ball's own box puts the mode right behind it, so it took a ball that lay still.
+- **The view of one end in the other end's colours, for one refresh** (13,900 pixels; one run in four of the stage's, always at the cut of image 6412, and in play whenever a ball leaves the top for the deep and the image has just that much work): the engine sees that the blank has not begun (`ffe_vout`) and asks for the
+  flip; `ffv_sflip` first puts the new end's bank together, 14k clocks; the blank begins in that time, its sync takes the OLD line, and the engine, finding the card in the blank, has the first 44 colours written. `ffv_sflip` waits a blank that has begun out before it writes the line, whatever it did before: the
+  image is a refresh late, as it was. ESCAPEMENT's crossings go by the same code. `flipper-ways-race-vga` holds the engine to that place: 10 of 100 wrong without the wait, none with it.
+- **The show's row and a long image** (123.6): in one the port asks for no song and for none of what no event says, and what is said has its time go on only if a display was looked at in it. `oshow.py`'s `image` has `hears` for that, and `ffo3.py` tells it which images were so: every image is the rule's again, sound and words.
+- **One run ended with an image that never ended**, some 80 images after the fault of the first point, and it is not known why. Looked for since: that game and parts of it 52 times over on the build it was seen on, with that fault made at every cut, and
+  17 more games on a later one, nine of them played by `ffplay.py`'s player at three speeds of the bus: 420,000 images and it did not come again; and every loop of the cast, the loose things and the turning pairs read for one that a beam, a clock or a list could keep going: each has a
+  count or a clock that runs out. `ffs1.follow` tells where the guest is, what the interrupt controller holds, its stack and the writer's words if it should (`wreck`), and keeps the memory.
 
 ## 121. What stands in one place and changes its picture (VGA, 2026-12-27)
 
@@ -10666,3 +10762,149 @@ ESCAPEMENT and 640K are as they were there, within what a game moves them; 123.4
 The price on the VGA, EIGHT WAYS without the rule: 56% and 27 a minute at 6 clocks, 45% and 18 at 2. It also makes the worst keys: with both Shifts down at once the third flipper of the view is the second key's answer.
 
 **The 86 ms** is `ffturn.inc`: a pair of fins that comes into the view in another pose than it went has the rest of its store written in that image, 100k to 200k clocks, once or twice a game. It was so before as well: which games meet it is chance.
+
+## 124. EIGHT WAYS on the small cards: its colours, its cast, its loose things (2026-12-27)
+
+### 124.1 A look's pair of registers, on an EGA too
+
+**One routine writes a look's four colours** (`ff6845.inc` `ffv_cregs`): a CGA's 3D8h and 3D9h as they are; on an EGA, which has neither port, the palette's registers 0 to 3, worked out of the
+same two bytes as a CGA works them: the ground is 3D9h's low four bits, the other three are green, red and brown, or cyan, magenta and white (its 20h), or cyan, red and white (3D8h's 4), bright by its 10h.
+A pair of 640 dots, which an EGA in four colours cannot show, is black, two greys and white. The mood sprite of Event Horizon, a look of a table and help's pages all go through it. It was cyan, red
+and white on black whatever was asked, and EIGHT WAYS' sea, half its table, is the ground: black.
+
+So 640K's looks by VIDEO card and ESCAPEMENT's moods show on an EGA as they do on a CGA, which they did not.
+
+**The module begins with the first of a table's own pairs**, not with 2Eh and 30h: a CGA's first image had a black sea.
+
+`flipper-ega-colours` (86Box, an 8088 with an IBM EGA; MartyPC has none): the 23 pairs of four tables, the glass's colours against a CGA's for each. Red with the ground's register left out (`--break ground`).
+`flipper-ways-first-image-cga`: red on the module before.
+
+### 124.2 Where the pictures are
+
+`tools/ffsurfc.py` makes them out of `surf/cards/out/ew-props.json` and its strips: 48 sprites (`FFXB_*`, behind the eight flippers), seven slots of loose things (`FFXL_N`, the rule's `FFOG_*`) and their 32
+pictures (`FFXK_*`). It refuses when the two do not say the same things in the same order.
+
+**Each pose by its own rows** (`FFBK_HOW`, `FFBS_OWN`). Of a box the plate's own picture is whole, and of every pose only the lines it is on: `ffv_storep` answers with a run of lines that lie together,
+`[ffv_srun]`, and its callers (`ffv_glass`, `ffv_fresh`, `ffv_sover`, `ffv_bands`) go on piece by piece. That is 12.6KB on a CGA and 19.8KB on a Hercules.
+
+**No claim is added**, for a table may hold eight and has them. A CGA's boxes are in the pose store. A Hercules's are in three places: the first four behind the regions' grid with the flippers, the last two and
+the loose pictures behind the picture's first half (`FFBS_IMG`, `[ffv_lseg]`), the rest behind the ball. Behind the regions and the ball there are 176 and some 100 bytes to spare, behind the picture 5KB: **a new box there goes behind
+the picture** (`FFXB_IMG`), or another goes: `docs/plans/floppy-flipper/surf/cards/sprops.py`'s `DROP` says which first.
+
+### 124.3 A launch where it is tight
+
+A table that would leave less than 64KB has all of the heap asked for once before its first claim, had or not (`flipper.asm`, `.fits`): the heap packs what may move only for a claim it has no room for as it stands, and by
+then the first claims are in the way. EIGHT WAYS' five of 62KB on a Hercules with 454KB free left holes of 16 and 61KB. It is every table's launch: `flipper-mem-vga`, `-cga` and `-herc` start all four with 454KB, and
+`flipper-mem-refuse-herc` the refusal.
+
+### 124.4 The cast
+
+`ffocc.inc` is the rule on every card (120.16): who looks how, and what goes about where. `ffocx.inc` has these cards' pictures show it.
+
+- His two eyes and his mouth are told together, in one image. **His face stays** as it is while his small head hangs under the board, as on a VGA: nobody sees him without his eyes. To turn that back is
+  the two compares with `FFOX_FACE_NONE` in `ffox_face`; the poses without a face are still in the store.
+- **The small head begins only while the rule has it on its way down** (`[ffo_back]` 0) **and stays five askings**, half a second (`ffox_head`): a turn put off for want of time may come when he is already going back, and that was a second head for a blink.
+- The gondola is shut, and **open in HANG EIGHT alone**; with the ball in it the ball is at its window.
+- A ball out of breath is a picture of its own in the ball's place as it sinks, and the ball is not drawn.
+- A fin that is won leaves whoever wore it, and lamps, breath, waves, the push, the airship's bulbs and what sleeps in the wreck are boxes that go by the state, a quarter of them each time the rule is asked.
+- **A loose thing begins 12 pixels in from the table's side** (what goes with the ball, 16): these cards do not clip one across.
+
+### 124.5 Loose things that cross, and boxes that change under them
+
+`ffloose.inc` was written for one captive ball, a bug and a few chips. Three gulls, a thief and boxes that change by themselves found five faults, all of them scraps that stood until something else went over them:
+
+| what stayed | why | now |
+|---|---|---|
+| the old box under a thing that stood still | the wheel's early commit (`FFV_COMMIT`) wrote the box over the thing, whose cell had the old ground | a box with a thing on it is owed as `FFV_POSE` owes it |
+| the same under a second thing | `ffv_lmeets` stopped at the first | all of them |
+| a crest or a hat of a pose ago, where a thing had been | the place was put back out of the picture, which is behind (`[ffv_stale]`) | brought up to date there first (`ffv_lfresh`) |
+| a wing's tip | a cell made again in the image its thing had moved in was the new place alone | while it is owed, all of the cell (`ffv_lwas`) |
+| a rectangle out of one bird where another crossed | a cell had the table under it and nothing else, and the list of the owed was in the order told | a cell has those of the slots before it in it; every old place is put back first, then the cells by their slots |
+
+`flipper-ways-stage-cga` and `-herc` (`ffo1c.py --cast`; `ffo1c.py` is `ffo1.py` for these two cards): every pose of every box and thing staged, forty images each, and every refresh judged pixel by pixel; in the cell of a thing that waits for its turn the ground may be as old as the thing has stood there (124.6). Red with a pose's rows a line on (`--break own`) and when no old place is put back (`--break left`). **His eyes**: in
+every image he is in the view of they are there, or it fails; red when his face goes with the rule's "none" (`--break eyes`). Everybody who reacts must have been seen to.
+
+### 124.6 What it may cost, and when
+
+**Every picture check was green, and as played it was bad**: late frames on a Hercules went from 12 to 89 a game to 170 to 474 (`ffplay.py`), in a flip from 7 or 9 of a hundred to 26. The cell of a bird over a flipper was made again for
+each of a Shift's flippers in each image, 110k clocks an image; the pelican under a bird brought all his picture up to date at one go; three birds that crossed were made again together, 60k to 200k. So:
+
+- **From a Shift's key, a flipper's move or a strike to nine images behind it nothing of the cast is done**, not the rule either. A reaction begins when that is past, and lasts as long as it would have.
+- **A thing over a flipper that the ball is near is not there** (`ffox_loose`, `.fins`; a tenth of the time), and what is over one that is far from the ball is put away with the key, before it has moved (`FFV_LOOSE`, AL = 0FDh). That, and that nothing of the cast stirs for a third of a second, is what can be seen of all this.
+- In the images between, one in three asks the rule and tells the boxes, two move one loose thing each, and **only when the image has the time** by the engine's clock (`ffox_time`; `FFOX_RULE`, `FFOX_MOVE`).
+- **A thing on what changed is laid again as it is**, and its cell is made in a turn of its own (`FFBS_HIDE`, `ffv_lagain`, `[ffv_lhid]`). For a few images what was under it is seen round it.
+- Those flippers are known to be clear till a thing is told again (`[ffv_lclr]`), so the rest of the flip asks a bit a flipper.
+- **Nothing that can wait is told out of the view**: the engine keeps rows ahead beside it (90), and what is told there throws them away. Lamps and what turns by itself wait for a turn in which they are seen, a loose thing beside the view is left as it is (`FFOX_BESIDE`, `FFOX_HELD`).
+- **The birds, the diver and the shoal are 24 pixels across**, not 32, as the VGA's are smaller too: a move was 43k clocks on a Hercules, by its size.
+
+The other tables have none of this: `FFBS_HIDE` is EIGHT WAYS'.
+
+As played (`ffplay.py`, four games each, half refresh, with the flip's own mend of 2026-12-27; games differ by some five points):
+
+| | flips with a late frame | late of 100 in a flip | elsewhere | longest gap |
+|---|---|---|---|---|
+| Hercules, no cast | 21% | 3.2 | 0.1 | 60 ms |
+| ...the cast as it was first built (three games, without that mend: 31% to 48%, 7.0 to 9.2, 0.2 to 0.3 with no cast) | 74% | 25.9 | 5.0 | 100 ms |
+| ...the cast | 33% | 6.1 | 0.7 | 79 ms |
+| ...in one with the VGA's half (125), eight games | 36% | 6.2 | 0.5 | 79 ms |
+| ...and the flip's second round (123.6), eight games | 31% | 7.4 | 0.5 | 79 ms |
+| CGA, no cast | 31% | 3.9 | 0.2 | 67 ms |
+| ...the cast | 41% | 7.5 | 0.8 | 67 ms |
+| ...in one with the VGA's half, eight games | 49% | 8.5 | 0.7 | 67 ms |
+| ...and the second round, eight games | 45% | 8.7 | 0.8 | 68 ms |
+| a VGA that holds the bus 6 clocks a byte, in one, four games (120.10: 86%, 15.9, 3.7) | 78% | 14.1 | 0.8 | 57 ms |
+| ...and the second round, four games | 72% | 14.0 | 0.9 | 71 ms |
+
+The two halves in one cost a CGA nothing: by the kind of image, before and after, 30.8 and 32.3 of a hundred late where the view flies in a flip, 5.3 and 4.9 where it does not, 0.7 and 0.7 besides. The games differ.
+
+**The Hercules's 79 ms** is one image of four refreshes, and not the cast (6k clocks of it): both Shifts go down as the view follows a falling ball at its fastest. 28 rows come in (48k clocks), the strokes in the view are put down (37k), and the
+model makes up the steps of the late images before it (70k): 289k clocks where three refreshes are 286k, so it waits the fourth out. With the second round the longest is the same sort of image, the view turning back at speed over strokes, 318k. It was so before the cast (60 ms was the longest in those four games, 79 in others). Not mended: it wants
+the rows of a flying view, or a stroke's boxes, cheaper, and neither is small.
+
+**What is left falls where the view flies**: such an image of a flip is late in 23 of a hundred on a Hercules (14 with no cast) and 32 on a CGA (13), one whose view stands in 1 and 3. Nothing is told in it; rows that come in with a bird
+on them are laid a row at a time (`ffv_lrow`), and the ball over boxes the picture is behind for (`ffv_sover`). With no loose thing at all a Hercules had 33%, 4.5 and 0.3 where that build had 41%, 6.5 and 0.8.
+
+### 124.7 Bytes
+
+| | before | now |
+|---|---|---|
+| the table's code, of 35,328 bytes less a card's head, the VGA's half in it | 17,050 | 23,264 |
+| ...left on a VGA, a CGA, a Hercules, on the 360KB disks | 7,004, 9,358, 9,370 | 324, 1,806, 1,734 |
+| ...on the 720KB disk, whose head lists every card's chunks | | **54**, 1,554, 1,482: what the table wants next is to be paid for |
+| the module of a CGA, a Hercules | 43,168, 51,872 | 44,416, 53,072 |
+| the package, packed | 83,201 | 86,401 |
+| the file and its disks | 182,272 | 125 |
+| `NEEDKB`, a CGA and a Hercules | 283, 310 | 316, 361 |
+| free in play with 454KB free at the launch | | 61.5KB on a CGA, 16KB on a Hercules, 45.5KB on a VGA |
+
+### 124.8 Whose sprites are whose
+
+**The loose sprites are as many as a table has** (`[ffv_lnum]`), not as many as there may be: 640K has 53 props behind its ten. With `FFLO_MAX` 8 and the most taken for the number, six of those were laid as loose things; 171 of
+1,200 images of its game on a CGA were wrong. `flipper-k640-played-cga` found it.
+
+## 125. A table on two disks, by the card (2026-12-27)
+
+EIGHT WAYS with every card's pictures is 363 clusters of a 360KB disk's 354. So it is two disks: `eightvga360.img` has the VGA's pictures, `eightcga360.img` the CGA's (an EGA's too) and the Hercules's. The
+720KB disk, `eight-720.img`, has them all. `make flippersurf` builds the three.
+
+**The file has one name, `EIGHTWAY.FFT`, on all of them**, so its scores and settings are the same table's. `tools/fftable.py --cards vga` (or `cga,herc`) leaves the other cards' chunks out, and puts **0 in
+`FFT_NEED` for a card it has nothing for**. What every card reads, help, and the window's three pictures are in both, so the window is itself on any machine.
+
+**Which disk is which, off the machine**: the volume's label (`8WAYS VGA`, `8WAYS CGA`; `os88disk.py --label`) and a line in `README.TXT`.
+
+**The other card's disk in the drive** (`ffkeep.inc` `ff_ours`, `ff_right`):
+
+1. The window lists the table and shows its picture. Nothing is made ready for a launch.
+2. Play says in the status line which disk to put in, *"Put in this table's VGA disk."* or *"Put in its CGA, Hercules, EGA disk."* (`FFERR_CARD`, `FFERR_CARDS`). No memory is asked for and no mode set.
+3. **The next press of Play looks whether the disk is another one** (the table's file is not there, or has another size), and then does what "Reload tables" does (85.5) and plays. With the same disk still in, or none, it says it again.
+   A disk with other tables has them listed, and waits for a press of its own.
+
+It takes 1 to 1.5 seconds to be told, on the first press and on every other.
+
+`flipper-ways-disks-<card>` (`ffdisk.py`): the refusal, that no pixel but that line has changed, that nothing more is held, the same with the disk still in, then the right one, a game, and a game after it. Red with a head that
+says the pictures are there (`--break words`) and when Play does not look again (`--break again`).
+
+| | a VGA's | a CGA's, Hercules's, EGA's | all |
+|---|---|---|---|
+| `EIGHTWAY.FFT` | 196,608 | 147,456 | 281,600 |
+| clusters, with the game and the line to read | 281 of 354 | 233 of 354 | 363 of 713 |
