@@ -462,6 +462,20 @@ def budget(rs):
         print("    %5.1f  %-56s %s" % (v / n / 1000, k, ", ".join("%s %.1f" % (a, w / n / 1000) for a, w in sorted(by[k].items(), key=lambda q: -q[1])[:5])))
 
 
+def howlate(rs):
+    """HOW LATE A LATE FLIP IS: how many of its dozen images are, and by how much the worst."""
+    by = {}
+    for r, q in rs:
+        by.setdefault((NAMES.get(r["table"], r["table"]) if "NAMES" in globals() else r["table"], r["card"], r["machine"].split("_")[-1]), []).extend(q["how"])
+    for (t, c, m), v in by.items():
+        late = [q for q in v if q[0]]
+        if not late:
+            continue
+        n = lambda f: 100 * sum(map(f, late)) / len(late)                                # noqa: E731
+        print("  %s, %s (%s): %d flips, %d with a late image. Of those: one late image %.0f%%, two %.0f%%, three %.0f%%, four or more %.0f%%; the longest image one refresh over %.0f%%, two %.0f%%, three or more %.0f%%" % (
+            t, c, m, len(v), len(late), n(lambda q: q[0] == 1), n(lambda q: q[0] == 2), n(lambda q: q[0] == 3), n(lambda q: q[0] > 3), n(lambda q: q[1] == 3), n(lambda q: q[1] == 4), n(lambda q: q[1] > 4)))
+
+
 def covered(rig):
     """-> f(state): is any of the ball under what stands over it?"""
     try:
@@ -547,7 +561,7 @@ def analyse(r):
             begun.append(c)
     j = 0
     struck = [False] * len(begun)
-    tally = [[0, 0] for _ in begun]
+    tally = [[0, 0, 0] for _ in begun]
     for f in fr:
         while j < len(begun) and begun[j] + look < f["c"] - f["per"] * ref:
             j += 1
@@ -555,12 +569,14 @@ def analyse(r):
         if f["flip"]:
             tally[j][0] += 1
             tally[j][1] += f["late"]
+            tally[j][2] = max(tally[j][2], round(f["per"]))
             struck[j] |= bool(f["ffe_nk"])
     hit = [t for t, s in zip(tally, struck) if s]
     inn, rest = [f for f in fr if f["flip"]], [f for f in fr if not f["flip"]]
     out.update(late=sum(f["late"] for f in fr), late_in=sum(f["late"] for f in inn), n_in=len(inn), late_out=sum(f["late"] for f in rest), n_out=len(rest))
     out["permin"] = 60 * out["late"] / out["secs"]
     out["nflips"], out["flips"] = len(hit), 100.0 * sum(t[1] > 0 for t in hit) / max(1, len(hit))
+    out["how"] = [t[1:] for t in hit]          # (of each: its late images, and the refreshes of the longest)
     out["gap"] = max((b["c"] - a["c"]) * ms for a, b in zip(im, im[1:]))
     run = best = 0
     for f in fr:
@@ -861,6 +877,8 @@ def main():
     if a.where:
         for v in got.values():
             budget([r for r, _ in v])
+    if a.more:
+        howlate([(r, q) for v in got.values() for r, q in v])
     if a.longest:
         long_ = [(r["table"], round((f["c"] - r["c0"]) / HZ, 1), round(f["per"], 1)) for v in got.values() for r, q in v for f in q["fr"] if f["per"] > a.longest + .5 and not f["ffs_state"]]
         print("  %s" % ("no image of play stood longer than %g refreshes" % a.longest if not long_ else "AN IMAGE STOOD TOO LONG (table, second, refreshes): %s" % long_[:8]))

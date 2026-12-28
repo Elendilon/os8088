@@ -3132,7 +3132,6 @@ FFE_OWSOFT  equ 6               ; ...and no more than these for an image with no
 FFE_SMARGL  equ -1400           ; ...and what may be on time all the same: what an image needs is
                                 ; the dearest of late, and most take less
 FFE_DEARST  equ 3200            ; PIT counts a step takes in an image with the ball at a flipper
-FFE_USUAL   equ 2000            ; ...and the least one is reckoned with for those behind it
 FFE_SMARG   equ 2400            ; PIT counts before the present an image is to be ready
 FFE_ONEM    equ 1200            ; PIT counts before its present every refresh's first image is to be
                                 ; ready, by what its kind needs: or the frame is one image (118.12)
@@ -3277,7 +3276,6 @@ ffe_play:
     sub ax, FFE_SMARG
     mov [ffe_slim], ax
     mov word [ffe_sn], 100h     ; (and [ffe_stu])
-    mov word [ffe_ft], 0        ; (and [ffe_ftn])
     mov word [ffe_nk], 0
     mov word [ffe_nc], 0
     cmp byte [ffe_hot], 0
@@ -3362,12 +3360,6 @@ ffe_play:
     mov byte [ffe_stu], 1
     jmp .take
 .looks:
-    cmp byte [ffe_ft], 0        ; HOW MANY MORE FIT WAS WORKED OUT with the last look (.fits), and none has
-    je .looks1                  ; struck since: a look is 1k clocks, and an image had one a step
-    dec byte [ffe_ft]
-    inc byte [ffe_ftn]
-    jmp .take
-.looks1:
     push cx
     call ffe_wnow               ; AX = now, CX = what a step takes
     mov dl, 0                   ; (DL = 1: without this step the image is on time)
@@ -3380,22 +3372,7 @@ ffe_play:
     popf
     jc .full
     shr byte [ffe_stu], 1       ; (what the last took is not known: [ffe_st] is an older look's)
-    jc .dearst
-    xor bh, bh                  ; (the mean of those since the last look)
-    xchg bh, [ffe_ftn]
-    or bh, bh
-    jz .cost
-    mov bl, bh
-    xor bh, bh
-    inc bx
-    push dx
-    xchg ax, cx
-    xor dx, dx
-    div bx
-    xchg ax, cx
-    pop dx
-    jmp short .cost
-.dearst:
+    jnc .cost
     mov cx, FFE_DEARST
 .cost:
     mov bx, [ffe_nc]            ; (what is still to come after them: ffe_need)
@@ -3491,20 +3468,6 @@ ffe_play:
 .toplace:
     jmp .place
 .fits:
-    mov dx, [ffe_slim]          ; ...AND SO MANY MORE of its kind would
-    sub dx, ax
-    xor al, al
-    cmp cx, FFE_USUAL
-    jae .fit
-    mov cx, FFE_USUAL
-.fit:
-    sub dx, cx
-    jb .fitted
-    inc ax
-    cmp al, 6
-    jb .fit
-.fitted:
-    mov [ffe_ft], al
     pop cx
 .take:
     mov al, [ffe_in]
@@ -3530,7 +3493,6 @@ ffe_play:
     jne .ev
     mov word [ffe_nk], 2        ; A FLIPPER STRUCK: an image of the dear kind, and the
     mov byte [ffe_hot], FFE_HOTN ; next few are to have nothing in them that can wait
-    mov byte [ffe_ft], 0
     cmp byte [ffe_plain], 0
     je .nknd
     mov byte [ffe_nc], 2        ; (the plain rule's dear kind)
@@ -4531,8 +4493,6 @@ ffe_owe:    db 0                ; steps the next image has besides its own
 ffe_ex:     db 0                ; those it has been given of them
 ffe_okeys:     dw 0, 0             ; the flippers' keys each owed step was owed with: two bits a step
 ffe_ql:     db 0                ; ...and how many there are of them while an image takes its steps
-ffe_ft:     db 0                ; steps that fit, by the last look, and those taken since it (a word)
-ffe_ftn:    db 0
 ffe_sn:     db 0                ; steps this one has had
 ffe_stu:    db 0                ; 1: what the last one took is not known (ffe_play .look). Behind ffe_sn
 ffe_smin:   db 0                ; ...and those it has whatever they take
