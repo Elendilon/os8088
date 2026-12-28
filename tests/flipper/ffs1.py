@@ -14,6 +14,7 @@ image stands are seen. FF_NOBUILD=1: build/ is there already. FF_SPLITBREAK=1: t
 that a bank is whole before its end is shown is taken out, to see this fail.
 """
 import argparse
+import json
 import os
 import struct
 import subprocess
@@ -270,6 +271,21 @@ def wreck(g):
     print("     step by step: %s" % " ".join(walk))
 
 
+def keep(g, pic, obs, st, older, now):
+    """THE FIRST WRONG IMAGE OF A RUN IS KEPT, for one that comes one run in ten and is not to be had again: build/flipper/trap-CARD.png, .mem (the 640KB, then the card's 64KB from
+    B0000h or A0000h) and .json: the states about it, and which pixels are wrong, by row and column, with what is there and what was expected."""
+    m, out = g.m, ffe1.OUT / ("trap-%s" % g.card)
+    M.write_png_rgb(str(out) + ".png", *m.fbuf())
+    Path(str(out) + ".mem").write_bytes(b"".join(m.read(a, 0x8000) for a in list(range(0, 0xA0000, 0x8000)) + ([0xA0000, 0xA8000] if g.card == "vga" else [0xB0000, 0xB8000])))
+    e = pic.expect(st)
+    y, x = (pic.yoff if g.card == "herc" else None) or (0, 0)
+    o = obs[y:y + e.shape[0], x:x + e.shape[1]]
+    e = e[:o.shape[0], :o.shape[1]]
+    off = [(int(a), int(b), int(o[a, b]), int(e[a, b])) for a, b in zip(*(o != e).nonzero())] if o.ndim == 2 else []
+    Path(str(out) + ".json").write_text(json.dumps(dict(st=st, older=older, now=now, off=off[:4000], offs=len(off)), default=lambda v: v.hex() if isinstance(v, (bytes, bytearray)) else str(v)))
+    print("     (kept: %s.png, .mem, .json)" % out)
+
+
 def follow(g, pic, n, act=None, shots=None, every=1):
     """n images, both their refreshes judged (every: the last refresh of one image in so many, and of the rest what was told). act(i): called before image i. -> (judged, wrong, the other
     end's, images whose view the palette held, late)."""
@@ -324,6 +340,8 @@ def follow(g, pic, n, act=None, shots=None, every=1):
             others += q
         if w and bad + len(behind) <= pic.__dict__.get("most", 6):
             M.write_png_rgb(str(ffe1.OUT / ("s1-%s-wrong%d.png" % (g.card, bad + len(behind)))), *m.fbuf())
+            if bad == 1 and (at_end or q):
+                keep(g, pic, obs, st, older, now)
             print("     wrong frame (%s): %d pixels, %d the other end's; %s; image %d, view %d, ball %d,%d frame %d, poses %s"
                   % ("end" if at_end else "mid", w, q, where, st["frames"], st["cam"], st["bx"], st["by"], st["bfr"], st["pose"][:4]))
         if at_end:
