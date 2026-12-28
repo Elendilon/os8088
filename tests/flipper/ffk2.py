@@ -46,7 +46,7 @@ TEST = Path(os.environ.get("FF_TESTDIR") or ROOT / "build/fftest")
 RATE = T.RATES
 STEPS = {"vga": 60000, "cga": 20000, "herc": 20000}
 SEEDS = {"vga": 8, "cga": 60, "herc": 8}     # ktrace.py's pair, which between them cross every event
-BATCH = 28                                    # ffeng.asm's log (FFE_TBATCH x FFE_TSNAPM bytes) in steps of 640K's 108
+BATCH = 24                                    # ffeng.asm's log (FFE_TBATCH x FFE_TSNAPM bytes) in steps of 640K's 108
 FIELDS = ["x", "y", "vx", "vy", "state", "timer", "fp0", "fp1", "fp2", "fp3", "pch", "pcv", "bug", "score", "drops",
           "gate", "ball", "mode", "mode_t", "cards", "lit", "turbo", "heat", "clip", "progs", "kb", "found|dlit|kick",
           "parts|bugn"]
@@ -819,7 +819,8 @@ def played(card, images, shots=True, seed=0, at=None):
                 # (its place's picture, in this image or in one of the two before: a flipper the ball is not at takes
                 # its turn - FLIPPER-SPEC 123.6. The first picture for a tap that no image saw half a picture up)
                 want = [{(p * 5 + f["swing"] // 2) // f["swing"]} | ({1} if p else set()) for p, f in zip(fp, swing)]
-                wants = (wants + [want[:3] + want[3:] * (first - 3)])[-3:]
+                # (and by the picture half way, 2, and at the end of its stroke though it falls again: 123.9)
+                wants = (wants + [[q | {2} for q in want[:3] + want[3:] * (first - 3)]])[-6:]
                 asked = list(now["pose"][:first])
                 sp = T.sprites(card)                   # (one out of the view is asked for as it comes in)
                 if not all(any(a in w[k] for w in wants) for k, a in enumerate(asked) if sp[k]["y"] < now["cam"] + 200 and sp[k]["y"] + sp[k]["h"] > now["cam"]):

@@ -75,7 +75,7 @@ FFE_TABP    equ FFM_VERB + 2 * FFE_NVERB ; the engine's header: word, the
                                 ; offset of the FFE_TABSZ bytes it keeps for a
                                 ; table's code and head (FLIPPER-SPEC 85), the
                                 ; last of its segment
-FFE_TABSZ   equ 35328           ; (the whole head is read there first; 34,816 + 512: FLIPPER-SPEC 118)
+FFE_TABSZ   equ 35840           ; (the whole head is read there first; 34,816 + 1,024: FLIPPER-SPEC 118, 123.9)
 FFE_KMAPP   equ FFE_TABP + 2    ; ...and of the 16 bytes OSAPI_KEY_MAP fills
                                 ; before every FFE_FRAME
 FFE_SCOREP  equ FFE_KMAPP + 2   ; ...and two words: where the score is, and the
@@ -886,8 +886,13 @@ FFTN_SRC    equ 0               ; where its runs are in their segment (ffturn.in
 FFTN_RUNS   equ 2               ; ...and how many
 FFTN_END    equ 4
 FFTN_DST    equ 8               ; ...then where in VRAM both go
-FFTN_MID    equ 10              ; ...and the view's top line half way between them
-FFTN_SIZE   equ 12
+FFTN_TOP    equ 10              ; ...the view's top line from which the top pair is above it
+FFTN_LOW    equ 12              ; ...and the one from which on up the bottom pair is under it
+FFTN_NEED   equ 14              ; ...and for each of the four FFTN_NSIZE bytes: the runs a picture of it is
+FFTN_NP     equ 4               ; read from, first and one past: the clean copy's, then each of FFTN_NP
+FFTN_NSIZE  equ 2 + 2 * FFTN_NP ; poses' own
+FFTN_SIZE   equ 14 + 4 * FFTN_NSIZE
+FFTN_MOST   equ 48              ; runs a pair may have
 ; a patch (the plunger gate, a drop target): cells, and its bytes' offset
 FFH_CX0     equ 0
 FFH_CY0     equ 2

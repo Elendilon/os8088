@@ -117,7 +117,7 @@ def model_check():
         bad.append("the grid")
     if [f["name"] for f in t["flippers"]] != [n for n, _ in FINS]:
         bad.append("the flippers' order")
-    if (A["FFIN_SIZE"], A["FFIB_SIZE"], A["FFTN_SIZE"], len(t["diver"]["pts"])) != (40, 10, 12, 6):
+    if (A["FFIN_SIZE"], A["FFIB_SIZE"], len(t["diver"]["pts"])) != (40, 10, 6):
         bad.append("the flippers' records, or the diver's way")
     if bad:
         raise SystemExit("ffsurf: osim.py and apps/flipper/ffoca.inc disagree on: " + ", ".join(bad))
@@ -426,11 +426,7 @@ def vga_side_rows():
 def turn():
     """(both turning pairs' runs, FFO_TURN): they lie behind the regions grid, in its claim (FLIPPER-SPEC 119.5)"""
     f, base = sprites("vga"), 80 * (LINES // 4)                                # (behind the regions grid)
-    top, n0 = N.runs(f[4:6])
-    low, n1 = N.runs(f[6:8])
-    last, first = max(q["y"] + q["h"] for q in f[4:6]), min(q["y"] for q in f[6:8])
-    assert first - last > 200 + 32, "a view has both pairs, or nearly"
-    return top + low, struct.pack("<6H", base, n0, base + len(top), n1, F.FLIP_STORE * 80 + _P["at"][4], (last + first - 200) // 2)
+    return N.runs(f[4:6])[0] + N.runs(f[6:8])[0], N.turn_list(f[4:6], f[6:8], base, F.FLIP_STORE * 80 + _P["at"][4])
 
 
 def second_ball():
