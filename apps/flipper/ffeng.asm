@@ -788,11 +788,8 @@ ffe_poses:
     mov ax, [ffe_wpo + bx]
     cmp ax, [ffe_pose + bx]
     jne .other
-    cmp word [ffe_nfl2], 8      ; the same picture: nobody waits for it, UNLESS IT ROSE AND CAME BACK
-    ja .rose                    ; before it was its turn. It is shown raised all the same, once: a
-    or ax, ax                   ; flipper that stands through a tap reads as a key that was lost
-    jnz .now                    ; (one that is not at rest has been seen to move)
-.rose:
+    ; THE SAME PICTURE: nobody waits for it, UNLESS IT ROSE AND CAME BACK before it was its turn. It is shown
+    ; raised all the same, once: a flipper that stands through a tap reads as a key that was lost
     cmp word [ffe_pk + bx], 0FFFFh
     jne .view
     or ax, ax
@@ -808,12 +805,26 @@ ffe_poses:
     or byte [ffe_nr + bx], 4
     jmp .now
 .other:
-    cmp word [ffe_nfl2], 8      ; [ffe_pk]: the picture it is owed; the highest, where a way home has
-    ja .pk                      ; pictures of its own
-    cmp word [ffe_pk + bx], 0FFFFh
+    mov dx, [ffe_pk + bx]       ; [ffe_pk]: the picture it is owed: as it is now, but for THE END OF A STROKE IT
+    cmp dx, 0FFFFh              ; HAS NOT BEEN SHOWN AT YET: that stays owed though it falls again (123.9)
     je .pk
-    cmp ax, [ffe_pk + bx]
+    cmp word [ffe_nfl2], 8
+    ja .owes8
+    cmp dx, [ffe_pose + bx]
+    jbe .pk
+    cmp ax, dx
     jbe .view
+    jmp short .pk
+.owes8:
+    test dl, 1                  ; (with eight: 0, 2 and 4 are ends and rests: 2 his own two's rest, 0 a fin's)
+    jnz .pk
+    mov cx, 2
+    cmp bx, 4
+    jb .rests
+    xor cx, cx
+.rests:
+    cmp dx, cx
+    jne .view
 .pk:
     mov [ffe_pk + bx], ax
     and byte [ffe_nr + bx], 0FBh
@@ -964,13 +975,14 @@ ffe_poses:
 
 .show:                          ; flipper BX / 2 is shown as it is, or as it is owed. Keeps BX, BP
     mov cx, [ffs_fp + bx]
+    mov ax, [ffe_pk + bx]
+    cmp ax, 0FFFFh
+    jne .owed
     mov ax, [ffe_wpo + bx]
-    cmp ax, [ffe_pose + bx]
-    jne .sh
-    cmp word [ffe_pk + bx], 0FFFFh
-    je .put
-    mov ax, [ffe_pk + bx]       ; (raised, and it is back: its way home is asked for from the next image on)
-    mov cx, 0FFFEh
+.owed:
+    cmp ax, [ffe_wpo + bx]
+    je .sh
+    mov cx, 0FFFEh              ; (it is elsewhere by now: that is asked for from the next image on)
 .sh:
     call ffe_step
     jc .put1                    ; (what it was owed it is owed yet)
