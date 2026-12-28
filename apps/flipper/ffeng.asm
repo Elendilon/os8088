@@ -1997,6 +1997,12 @@ FFE_AHMARG  equ 2400            ; counts kept before the sync: a timer tick in i
 ffe_ahead:
     test byte [ffe_k + FFK_FLAGS], FFKF_AHD
     jz .r
+    test byte [ffe_k + FFK_FLAGS], FFKF_PRE
+    jz .l
+    mov al, [ffe_long]          ; (a VGA's cast: none of it in an image the table keeps clear, nor,
+    and al, [ffe_ahq]           ; of a table that writes it in its own time too, in a long one:
+    or al, [ffe_quiet]          ; FLIPPER-SPEC 120.17)
+    jnz .r
 .l:
     mov ax, FFE_AHMARG
     xchg ax, [ffe_dlmarg]
@@ -2018,6 +2024,14 @@ ffe_ahead:
     jmp short .b
 .b1:
     pop ax
+    cmp byte [ffe_ahq], 0
+    je .ring
+    mov bx, ax                  ; (such a table's: this is what little is left. And a card that
+    shr bx, 1                   ; holds the bus takes a quarter more than was reckoned)
+    shr bx, 1
+    sub ax, bx
+    sub ax, 2 * FFE_AHMARG
+    jbe .e
 .ring:
     mov cx, 4
     FFE_VCALL FFV_HALF
@@ -4481,6 +4495,8 @@ ffe_dat:    dw 0                ; ...when the display looked at the clock (ffe_d
 ffe_dtk:    dw 0                ; ...and what it took from there, this image
 ffe_st:     dw 0                ; ...and the one before the step at hand
 ffe_slim:   dw 0                ; when an image has to be ready
+ffe_quiet:  db 0                ; images a table keeps clear of what can wait, its own count
+ffe_ahq:    db 0                ; 1, a table's: it writes its cast itself, and ffe_ahead only what is sure
 ffe_hot:    db 0                ; images since a flipper was struck: FFE_HOTN down
 ffe_owe:    db 0                ; steps the next image has besides its own
 ffe_ex:     db 0                ; those it has been given of them
@@ -4719,7 +4735,7 @@ ffe_dline:  times FFW_COLS + 2 db 0
 ffe_z1:
     align 2, db 0
 %ifdef FF_TEST
-FFE_TBATCH  equ 32              ; (ffe2.py and ffk2.py have it too; ffstage.py reads it here)
+FFE_TBATCH  equ 30              ; (ffe2.py and ffk2.py have it too; ffstage.py reads it here)
 FFE_TSNAPM  equ 104             ; (a step's log, at most: 640K's 102. The test engine is a
                                 ; segment, all but some 1,500 bytes: FLIPPER-SPEC 95.6)
 ffe_tlist:  dw 0                ; the table's (its FFTH_INIT)

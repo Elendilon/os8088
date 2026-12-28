@@ -14,7 +14,7 @@ carried, and the rest of otrace.wanted(): a row that is asked for the whole of i
     python3 tests/flipper/ffo2.py cga --late     # late frames of a replayed game, everything on
     ... --break FIELD                            # a word of the guest's changed once, to see it fail
 
-FF_NOBUILD=1: build/fftest/eight360.img is there already.
+FF_NOBUILD=1: build/fftest/eightvga360.img and eightcga360.img are there already.
 """
 import argparse
 import multiprocessing as mp
@@ -37,21 +37,21 @@ T = ffsurf.describe()
 OSIM, TAB, _ = ffsurf.model()
 MODEL = ROOT / "docs/plans/floppy-flipper/surf/model"
 B = Path(os.environ["FF_TESTDIR"])
-IMG = B / "eight360.img"
+IMGS = [B / "eightvga360.img", B / "eightcga360.img"]
 RUNS = dict(vga=0, cga=1, herc=2)                   # which of otrace.RUNS
 MACHINE = {"vga": "os8088_xt_vga", "cga": "os8088_5150_cga_gla", "herc": "os8088_5150_herc_gla"}
 
 
 def build():
     if not os.environ.get("FF_NOBUILD"):
-        subprocess.run(["make", "BUILD=%s" % B.relative_to(ROOT)] + (["FFTEST=1"] if "fftest" in B.name else []) + [str(IMG.relative_to(ROOT))],
+        subprocess.run(["make", "BUILD=%s" % B.relative_to(ROOT)] + (["FFTEST=1"] if "fftest" in B.name else []) + [str(i.relative_to(ROOT)) for i in IMGS],
                        cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
     ffe1.B = B
     ffe1.OUT.mkdir(parents=True, exist_ok=True)
 
 
 def boot(card, img=None):
-    return os88ui.boot("build/os8088-360.img", apps=str(img or IMG), machine=MACHINE[card], quick=True)
+    return os88ui.boot("build/os8088-360.img", apps=str(img or B / (ffe1.WAYS[card] + "360.img")), machine=MACHINE[card], quick=True)
 
 
 class Game(ffe1.Game):

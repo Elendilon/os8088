@@ -76,6 +76,8 @@ FFERR_MODE  equ 6               ; the mode or the bracket was refused
 FFERR_ABI   equ 7               ; a module is not this build's
 FFERR_TVER  equ 8               ; the table's code is for another engine
 FFERR_SWAP  equ 9               ; the table's disk is not in the drive (85.5)
+FFERR_CARD  equ 10              ; its other disk is wanted, the VGA's: this one has no pictures
+FFERR_CARDS equ 11              ; for our card; ...the small cards' (FLIPPER-SPEC 125)
 
 ; a verb in a part: BX = its data segment, a far call through the vector the
 ; binding wrote (FLIPPER-SPEC 5.2)
@@ -814,7 +816,30 @@ ff_load:
     jae .fits
     call ff_kshed
     jnc .fit
+    xor bx, bx                  ; (nothing kept, and short: the claims will say so)
+    xor ax, ax
 .fits:
+    ; WHERE IT IS TIGHT, IN ONE PIECE (FLIPPER-SPEC 124.3): the heap packs what may move, and
+    ; sheds its caches, only for a claim it has no room for as it stands, and by then the
+    ; first claims are in the way: EIGHT WAYS' five of 62KB on a Hercules, of 321 free, left
+    ; holes of 16 and 61. So all there is, is asked for at once: had or not, it is packed
+    sub bx, ax
+    cmp bx, 64                  ; (KB: a claim's worth over)
+    jae .claim
+    call ff_dropshell
+    mov ax, ff_slide
+    call ff_loosen
+    mov bl, MEMP_AVAIL
+    call OSAPI_MEM_P            ; BX = all of it, paragraphs
+    xchg ax, bx
+    mov bl, MEMP_CLAIM
+    call OSAPI_MEM_P
+    jc .packed
+    call OSAPI_MEM_FREE
+.packed:
+    xor ax, ax
+    call ff_loosen
+.claim:
     call ff_claimall
     jc .fail
     mov dx, [ff_link + FFL_MAP0]
@@ -3098,7 +3123,7 @@ ff_tpl:                         ; SHELL: placed and sized by ff_shopen
                ABOUT, ff_about, ONMOUSEUP, ff_onup, ONDRAG, ff_ondrag, \
                ONTIMER, ff_ontimer, ONCLOSE, ff_onclose
 ff_ttl:     db 'Floppy Flipper', 0
-ff_errs:    dw ff_e0, ff_e1, ff_e2, ff_e3, ff_e4, ff_e5, ff_e6, ff_e7, ff_e8, ff_e9
+ff_errs:    dw ff_e0, ff_e1, ff_e2, ff_e3, ff_e4, ff_e5, ff_e6, ff_e7, ff_e8, ff_e9, ff_e10, ff_e11
 ff_e0:      db '                                    ', 0
 ff_e1:      db 'No display here can run it.         ', 0
 ff_e2:      db 'An MCGA cannot scroll the table.    ', 0
@@ -3116,10 +3141,12 @@ ff_e6:      db 'The display mode was refused.       ', 0
 ff_e7:      db 'A module does not match this build. ', 0
 ff_e8:      db 'This table wants another version.   ', 0
 ff_e9:      db "The table's disk is not in the drive", 0
-%if $ - ff_e9 != ff_e9 - ff_e8 || ff_e5 - ff_e4 != ff_e9 - ff_e8
+ff_e10:     db "Put in this table's VGA disk.       ", 0
+ff_e11:     db "Put in its CGA, Hercules, EGA disk. ", 0
+%if $ - ff_e10 != 2 * (ff_e10 - ff_e9) || ff_e11 - ff_e10 != ff_e10 - ff_e9 || ff_e10 - ff_e9 != ff_e9 - ff_e8 || ff_e5 - ff_e4 != ff_e9 - ff_e8
  %error "the sentences are of one length"
 %endif
-ff_toasts:  dw 0, ff_t_disp, ff_t_mcga, 0, ff_t_table, ff_t_mem, ff_t_mode, ff_t_abi, ff_t_tver, 0
+ff_toasts:  dw 0, ff_t_disp, ff_t_mcga, 0, ff_t_table, ff_t_mem, ff_t_mode, ff_t_abi, ff_t_tver, 0, 0, 0
     TOASTSTR ff_t_tver, 'Table: other version'
     TOASTSTR ff_t_small, 'Needs the full kernel'
     TOASTSTR ff_t_disp, 'No display can run this'

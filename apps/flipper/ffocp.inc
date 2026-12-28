@@ -26,6 +26,8 @@ FFON_SKIN   equ 14              ; the frames of each round...
 FFON_CURRENT equ 12
 FFON_SEA    equ 10
 FFON_UNDER  equ 11
+FFON_FEEL   equ 7               ; ...of a mood, a tenth each, and of a splash
+FFON_SPLASH equ 3
 FFON_WAVE   equ 36              ; ...and of a wave. A group's frames are its round in each of
 FFON_LOOKS  equ 3               ; FFON_LOOKS looks, then the small wave's, then the big one's
 FFOK_NOON   equ 0               ; the looks
@@ -36,16 +38,22 @@ FFOM_AIR    equ 1
 FFOM_BULBS  equ 2
 FFOM_GULLS  equ 3
 FFO_WAKE    equ 0FFh            ; the eight runs of the module's own clock
-FFO_EVERY   equ 2               ; images a look at the state
 
 ; ffo_where - FFTH_WHERE: SI = the place the ball is drawn at, [ffe_hide]: not in the gondola,
-; the clam, the wreck, the pelican's pouch, nor when the game is over
+; the clam, the wreck, the pelican's pouch (from the moment he draws breath on), nor when the
+; game is over
 ffo_where:
     call ffow_start             ; (a clip that is to be up: before the camera)
     mov si, ffs_x
     mov al, 0
     cmp byte [ffs_state], FFST_OVER
     je .h
+    cmp byte [ffs_state], FFST_WAIT
+    jne .n
+    cmp word [ffs_charge], 1
+    cmc
+    adc al, 0
+.n:
     cmp byte [ffs_state], FFST_HOLD
     jne .s
     mov bx, [ffs_hold]
@@ -80,7 +88,32 @@ ffo_ride:
     mov ax, [ffe_bcy]
     mov [ffe_bmy], ax
 %endif
+    ; ...and THE WAVES MOVE THE VIEW, on a VGA, whose picture is all there (a ring card would
+    ; draw the rows): by as much more or less than an image ago; the camera's rule goes on from
+    ; there. Not while a display is what is looked at
+    cmp word [ffe_k + FFK_KIND], FFK_VGA
+    jne .r
+    call ffo_lift
+    mov dx, ax
+    xchg dx, [ffo_lifted]
+    sub ax, dx
+    jz .r
+    cmp word [ffe_clipq], 0FFFFh
+    jne .r
+    cmp byte [ffs_state], FFST_PLAY
+    je .up
+    cmp byte [ffs_state], FFST_CARRY
+    jne .r
+.up:
+    add ax, [ffe_cam]
+    js .r
+    mov bx, [ffe_l + FFL_DESC]
+    cmp ax, [bx + FFP_MAXLINE]
+    ja .r
+    mov [ffe_cam], ax
+.r:
     ret
+ffo_lifted: dw 0                ; the lines it was
 
 ; ffo_event - FFTH_EVENT: event AH in the step it happens. What strikes the ball has it
 ; flare; and what sleeps opens its eye
@@ -99,6 +132,17 @@ ffo_event:
     loop .s
     ret
 .hit:
+    call ffox_strike
+                                ; (and the images after it are kept clear: a flipper's strike, a
+    mov al, FFOV_QUIET          ; third of a second; another thing's, a tenth)
+    cmp ah, FFEV_FLIP
+    je .q
+    mov al, 4
+    cmp al, [ffe_quiet]
+    jbe .q1
+.q:
+    mov [ffe_quiet], al
+.q1:
     cmp word [ffo_hitt], 0      ; (struck again at once, it goes on as it was)
     jne .r
     inc byte [ffo_pl + FFPL_HIT]
@@ -140,6 +184,7 @@ ffo_props:
 ..@ffo_t_props0:
     call fin_show
     call turn_image
+..@ffo_t_turn1:
     mov ax, [ffs_t]             ; the steps since the last image's
     mov dx, ax
     xchg dx, [ffo_was]
@@ -149,27 +194,98 @@ ffo_props:
     mov ax, [ffq + FFQ_STEPS]
 .dt:
     add [ffo_steps], ax
+    cmp word [ffe_k + FFK_KIND], FFK_VGA
+    je .vga
+    jmp ffox_props              ; (a CGA's and a Hercules's way: ffocx.inc)
+.vga:
     cmp byte [ffe_field], 0     ; (the frame's second image, at every refresh)
     jne .same
-    inc byte [ffo_age]
-    cmp byte [ffo_age], FFO_EVERY
-    jae .walk
+    call ffov_quiet
+    call ffov_fins
+..@ffo_t_fins1:
+    call ffov_wait
+..@ffo_t_wait1:
+    inc byte [ffo_age]          ; (images since the colours were told)
+    mov al, [ffe_long]          ; NONE OF THIS IN A LONG IMAGE, NOR WHILE STEPS ARE OWED, NOR IN THE
+    or al, [ffe_owe]            ; THIRD OF A SECOND FROM A STROKE OR A STRIKE: it waits; and the
+    mov ah, al                  ; colours too, but for one look in nine images (their steps are kept:
+    or al, [ffe_quiet]          ; they catch up)
+    jz .clear
+    or ah, ah
+    jnz .wait
+    cmp byte [ffov_eyes], 0     ; BUT FOR HIS EYES: a fin that sends the ball up from the deep sends the
+    je .up                      ; view after it, to a head whose face is under the board
+    call ffov_write
+    jmp short .wait
+.up:
+    cmp byte [ffo_ps + FFOX_FACE], FFOX_FACE_NONE
+    jne .wait
+    cmp byte [ffs_vy + 1], 0
+    jl .cast
+.wait:
+    mov al, 9
+    call ffo_due
+    jnc .walk
+    jmp short .same
+.clear:                         ; THE COLOURS GO BY THEMSELVES when they have waited; while one is changing, the sixth
+    cmp byte [ffo_wseen], 1     ; image; and the third with a wave or a splash on: a picture of theirs is a
+    mov al, 3                   ; tenth of a second
+    adc al, 0
+    cmp byte [ffov_busy], 0
+    je .cd
+    mov al, 6
+.cd:
+    call ffo_due
+    jnc .walk
+    cmp byte [ffov_busy], 0     ; ONE WHO HAS BEGUN TO CHANGE is gone on with first, as long as
+    je .turn                    ; pieces of it can go down. When all that is left lies under
+    dec byte [ffov_shy]         ; something it is asked again after four images: the birds have those
+    jns .turn
+    mov byte [ffov_shy], 0
+    call ffov_write
+    jnc .same
+    cmp byte [ffov_eyes], 0
+    jne .turn
+    mov byte [ffov_shy], 4
+    jmp short .turn
+.turn:
+    dec byte [ffo_turn]         ; else THREE IMAGES BY TURNS: in one who looks how is asked, and the
+    jns .goes                   ; colours; in the others a loose thing is made again
+    call ffov_time
+    cmp dx, FFOV_LOOK
+    jae .cast
+    inc byte [ffo_turn]         ; (not in this one: it may do for a loose thing)
+    jmp short .goes
+.cast:
+    mov byte [ffo_turn], 2
+..@ffo_t_cst0:
+    call ffo_cast
+%ifdef FF_TEST
+    call ffo_tgoes
+%endif
+    call ffov_boxes
+..@ffo_t_cst1:
+    mov al, 3                   ; (and the colours with it, when it left them the time)
+    call ffo_due
+    jnc .walk
+    jmp short .same
+.goes:
+    call ffov_loose
 .same:
     mov ah, FFPL_SAME
     jmp .tell
 .walk:
+..@ffo_t_wk0:
     mov byte [ffo_age], 0
     call ffo_clock
     call ffo_look
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
-    jne .card
     mov [ffo_pl + FFPL_LOOK], al
     call ffo_runs
+..@ffo_t_wk1:
     call ffo_lamps
+..@ffo_t_wk2:
     xor ah, ah
 .tell:
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
-    jne .r
     cmp byte [ffe_long], 0      ; (a long image steps no run)
     je .b
     or ah, FFPL_BUSY
@@ -184,14 +300,18 @@ ffo_props:
 .r:
 ..@ffo_t_props1:
     ret
-.card:                          ; A CGA's two registers, by the mood (surf/cards/CARDS.md:
-    call ffo_mood               ; day, a wave, a SUNDAY SET, HANG EIGHT's two beats, dark);
-    cmp al, [ffo_mooded]        ; a Hercules's module does nothing with it
-    je .r
-    mov [ffo_mooded], al
-    mov ah, FFV_CSET
-    FFE_VCALL FFV_POSE
-    jmp short .r
+
+; ffo_due - CF = 0: the colours go in this image: AL images have gone since they did, and it has the
+; time for them; or it is half a second. Clobbers AX, DX
+ffo_due:
+    cmp [ffo_age], al
+    jb .r
+    call ffov_time
+    cmp dx, FFOV_COLS
+    jae .r
+    cmp byte [ffo_age], 18
+.r:
+    ret
 
 ; ffo_clock - [ffo_steps] have gone since the last look: the timers and the blinks; and
 ; [ffo_dt] = them. Clobbers AX, BX, CX, DX
@@ -320,16 +440,19 @@ ffo_runs:
     sub [si], ax                ; back
     mov al, [si + 2]
     sbb al, dl
-    jns .put
+.bk:                            ; (half a second without a look is more than a round of the
+    jns .put                    ; current's: once was not enough)
     add al, [si + 3]
-    jmp short .put
+    jmp short .bk
 .on:
     add [si], ax
     mov al, [si + 2]
     adc al, dl
+.fw:
     cmp al, [si + 3]
     jb .put
     sub al, [si + 3]
+    jmp short .fw
 .put:
     mov [si + 2], al
     mov bx, [si + 4]
@@ -350,6 +473,37 @@ ffo_runs:
     call .wave
     xor si, 2
     call .wave
+    ; the light of a splash, under a wave's
+    mov ax, [ffo_tm + 2 * FFOT_T_SPLASH]
+    dec ax
+    js .dry
+    cmp word [ffoc_at + 2], FFOC_SEA
+    jne .dry
+    div byte [ffq + FFQ_TENTH]
+    mov dl, 2 * FFON_WAVE + FFON_SPLASH - 1
+    sub dl, al
+    call .water
+.dry:
+    ; HIS MOOD
+    mov ax, [ffo_tm + 2 * FFOT_FEEL]
+    or ax, ax
+    jz .calm
+    div byte [ffq + FFQ_TENTH]  ; (330 steps at the most)
+    xor ah, ah
+    mov cl, FFON_FEEL
+    div cl
+    mov dh, ah                  ; DH = how far into its round, backwards
+    mov al, [ffo_feel]
+    mul cl
+    xchg ax, dx
+    dec dx
+    sub dl, ah
+    mov bx, FFOS_SKIN
+    mov dh, FFON_SKIN
+    mov al, 8
+    call .show
+    mov [ffo_fr + FFOS_SKIN2], al
+.calm:
     ; WHAT SLEEPS: shut, an eye open, half up, awake
     mov al, 3
     cmp word [ffo_spoutt], 0
@@ -390,6 +544,7 @@ ffo_runs:
     call .show
     cmp cx, [ffq + FFQ_COME]
     jb .wr
+.water:
     mov bx, FFOS_CURRENT
     mov dh, FFON_CURRENT
     mov al, 2
@@ -541,7 +696,8 @@ ffo_stirt:  dw 0                ; blows
 ffo_spoutt: dw 0
 ffo_v1:
 ffo_was:    dw 0                ; the model's clock as it was last seen
-ffo_age:    db 0
+ffo_age:    db 0                ; looks at the colours that have waited
+ffo_turn:   db 0                ; whose image it is: at 0 the cast's is next
 ffo_wseen:  db 0
 ffo_mooded: db 0FFh
     align 2, db 0

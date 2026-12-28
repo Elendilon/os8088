@@ -59,7 +59,7 @@ HZ = 4772727
 TABLES = {"eh": ("event360.img", "ffeh", "sim/eh.table.json", "Event Horizon"),
           "k640": ("640k-360.img", "ffk640", None, "640K"),
           "esc": ("escape-t720.img", "ffesc", "esc/escapement.table.json", "ESCAPEMENT"),
-          "ways": ("eight360.img", "ffoc", "surf/model/eightways.table.json", "EIGHT WAYS")}
+          "ways": (None, "ffoc", "surf/model/eightways.table.json", "EIGHT WAYS")}
 CARDS = ("vga", "cga", "herc")
 RATE = {"vga": 140, "cga": 120, "herc": 100}
 # The machines have a Sound Blaster unless --speaker: music on an AdLib costs a frame more than the speaker's, and a game is
@@ -215,7 +215,7 @@ class Rig:
         self.A = A = ffe1.T.A
         ffe1.B = B
         ffe1.Game.TABLE = code
-        self.booted = os88ui.boot("build/os8088-%d.img" % (720 if "_720_gla" in machine else 360), apps=str(B / img), machine=machine, quick=True)
+        self.booted = os88ui.boot("build/os8088-%d.img" % (720 if "_720_gla" in machine else 360), apps=str(B / (img or ffe1.WAYS[card] + "360.img")), machine=machine, quick=True)
         self.ui = self.booted.__enter__()
         self.g = g = ffe10.launch(self.ui, card)
         self.m = m = g.m
