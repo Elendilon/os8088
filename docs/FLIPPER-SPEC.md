@@ -10704,10 +10704,9 @@ the walk waits three images. The turns took nothing off ESCAPEMENT's flips there
 by the plain rule, about 30% by the mends.
 
 - **Of the flippers in the view, those the ball is not at take turns** (`ffe_poses`). The ball's own are drawn in their image, and to the end of a stroke with one image between at the most; of the others one an image, none in an image with a
-  nearer one if there is time; and whatever the time, none waits more than two images behind the first. It goes straight to where it is by then, and one that rose and came back before its turn is shown raised once all the same (`[ffe_pk]`): a flipper
-  that stands through a tap reads as a key that was lost. With none at the ball in the stroke the first of them is told at once: it is all there is of the key's answer. Out of the view none is asked for its picture (500 clocks a flipper) until it comes in.
-- **One let go is shown at home at once** (a table with eight): no ball is on a flipper that falls away from it, and each picture between was drawn again with the ball over it.
-- **Eight flippers' picture is the nearest to a quarter of one further on the way** (the VGA's: a ring card's image has its steps). Two steps then show any of them moved, and the key's image need not have three.
+  nearer one if there is time; and whatever the time, none waits more than two images behind the first. It is shown where it is by then, by the picture between if it is at the other end (123.9), and one that rose and came back before its turn is shown raised once all the same (`[ffe_pk]`): a flipper
+  that stands through a tap reads as a key that was lost. The nearest to the ball goes first, whichever Shift's. A Shift that goes down is answered in its own image, by the nearest of its flippers if none of them is at the ball, both Shifts at once included. Out of the view none is asked for its picture (500 clocks a flipper) until it comes in.
+- **Eight flippers' picture is the nearest to a quarter of one further on the way** while its key is down. Two steps then show any of them moved, and the key's image need not have three.
 - **What an image needs behind its steps** (`[ffe_need]`) is kept by what is redrawn in it, `[ffe_nc]`: nothing, a far flipper, the ball's own. It was kept by whether a flipper struck, so that a ball struck on a flipper that stands was held for a
   dear image and had two steps with a third of it left. The kind is known with the first step taken: the picture of where it will be is another than the one shown.
 - **A dear step waits wherever the image is on time without it**, a strike or no, while no more than six are owed (`FFE_OWSOFT`): a second that owes eleven more at its end than at its start is a second of slow motion. One that is late either way has them all. On a table with eight an image that draws the ball's flipper again may have one step.
@@ -10716,9 +10715,9 @@ by the plain rule, about 30% by the mends.
 - **A stroke is counted** (`fin_move`): how many steps a flipper goes at one rate is worked out once and kept, and a step is an addition.
 - **The displays know a slow card** (`[ffe_dslow]`, `ffe_wcalib`): their units were timed on a VGA that holds the bus for nothing, and with a ball held they are given all an image has. On a card with wait states one such image in five was a refresh over.
 - **The queue of owed keys**: 118.18.
-- The two pairs' runs are one an image and not three where the image is long; `ffos_sound`'s looks wait an image there.
+- **The two turning pairs' runs** are written in images that have the time, and never a whole store at once (`ffturn.inc`, 123.9); `ffos_sound`'s looks wait an image where it is long.
 
-The test engine's batch is 32 steps for 40: it was at a part's 65,024 bytes.
+The test engine's batch is 25 steps for 40: it is at a part's 65,024 bytes, and a table's part of the engine is 35 KB for 34.5 (`FFE_TABSZ`), half a KB more of every launch: EIGHT WAYS' on the VGA had 118 bytes too many.
 
 **Refused: a flipper's change as straight code** (2026-12-27). Event Horizon's left flipper, one change of 192 addresses, no waits: the list (89) 4,414 clocks, the same copies as code of their own 4,422. The list is straight code already, a run of
 MOVSB a row. Out of RAM it is dearer: a pixel is a plane, so an address of a drawn flipper is up to four writes where a latch copy is a read and a write.
@@ -10728,7 +10727,10 @@ MOVSB a row. Out of RAM it is dearer: a pixel is a plane, so an address of a dra
 The owner: 454KB free before the game is what every table must run in. "If there is more available, and there is a benefit to using it ..., and the code to do the shifting itself is small and the choosing the method is cheap in runtime, then
 we can use the extra ram for that purpose - if it is there to use." `ff_ballmore` (122.3) is the model of it: claimed last, chosen at the launch, no launch refused for it, not in `NEEDKB`.
 
-### 123.8 The tables with those mends (2026-12-27)
+### 123.8 The tables with those mends (2026-12-27; 4002e051)
+
+**These figures were had in part by leaving pictures out, and that is refused since: 123.9.** 4002e051 showed EIGHT WAYS' flippers at home at once when they were let go, every one of them, and 29 of 100 strokes went from down to up with nothing
+between; 640K's and Event Horizon's far flippers on the VGA 59 and 80 of 100. The engine before it left none out. What the pictures cost is in 123.9: less than a game moves a line.
 
 The VGA, a Sound Blaster, half refresh: 301341e0 / with the mends. EIGHT WAYS' before is 3 games at 6 clocks a byte and 2 at 2, with them 4 a line; its colours' walk waits while steps are owed in the second, a trial of the bench's: the cast's branch has
 the rule that ships. The other three are 3 games a side at 6 clocks; at 2 they were not taken before, and are 2 games.
@@ -10761,7 +10763,51 @@ ESCAPEMENT and 640K are as they were there, within what a game moves them; 123.4
 **Every flipper in the view is seen raised for every press**, two images behind the first at the most, on the three cards: `ffplay.py --raised`, and its row `flipper-ways-raised-vga`. Red on the engine before it: 2 of 30 stood, one was six images behind.
 The price on the VGA, EIGHT WAYS without the rule: 56% and 27 a minute at 6 clocks, 45% and 18 at 2. It also makes the worst keys: with both Shifts down at once the third flipper of the view is the second key's answer.
 
-**The 86 ms** is `ffturn.inc`: a pair of fins that comes into the view in another pose than it went has the rest of its store written in that image, 100k to 200k clocks, once or twice a game. It was so before as well: which games meet it is chance.
+**The 86 ms** was `ffturn.inc`: a pair of fins that came into the view in another pose than it went had the rest of its store written in that image, 100k to 200k clocks, once or twice a game. It is gone: 123.9.
+
+### 123.9 Three positions, always (2026-12-28)
+
+The owner: "We already went from 5 positions to 3, which is kind of bare minimum." **A STROKE SHOWS THREE POSITIONS AT THE LEAST, DOWN, BETWEEN AND UP, and so does its way home; no saving may drop one.** On every table and card. `ffe_step`: a
+flipper that would go from one end to the other is shown the picture half way, and is asked again in the next image. It holds for one the ball is at, for one that waited its turn, for one let go, and for one that comes into the view.
+
+`ffplay.py` counts the strokes seen whole that had nothing between their ends, prints the count beside the late flips, and fails on any with `--between`; the row is `flipper-ways-raised-vga`. Red on 4002e051.
+
+EIGHT WAYS with its cast, three games a line, the VGA at 6 clocks a byte; 549cc999, which left pictures out / this engine:
+
+| | flips with a late frame (flips) | late a minute | worst second | seconds under 0.95 | running | longest, ms | key at worst, ms | Shifts over 90 ms | strokes with nothing between, up | down |
+|---|---|---|---|---|---|---|---|---|---|---|
+| VGA | 69 / 73% (210, 198) | 59 / 64 | 0.81 / 0.80 | 3.7 / 6.3% | 8 / 7 | 71 / 57 | 147 / 71 | 2 of 288 / 0 of 249 | 32 / 0% | 100 / 0% |
+| CGA | 40 / 41% (159, 131) | 31 / 33 | 0.80 / 0.74 | 2.7 / 2.8% | 8 / 9 | 67 / 67 | 118 / 86 | 2 of 230 / 0 of 169 | 29 / 0% | 100 / 0% |
+| Hercules | 29 / 39% (73, 137) | 19 / 25 | 0.87 / 0.81 | 1.2 / 3.0% | 4 / 5 | 60 / 79 | 136 / 89 | 1 of 106 / 0 of 145 | 49 / 0% | 100 / 0% |
+| VGA, 2 clocks a byte | not played / 50% (110) | / 38 | / 0.85 | / 1.6% | / 5 | / 57 | / 69 | / 0 of 132 | / 0% | / 0% |
+
+So the pictures cost some five late frames a minute, and on the VGA at 6 clocks seconds of slow motion as well. A build hours before, with the VGA's half of the cast, had shown no price: a game moves a line by 5 to 10 points.
+
+The others: 640K on the VGA at 6 clocks 28% of 123 flips, 13 a minute, its worst second 0.89; ESCAPEMENT there 33% of 146, 17, and on a CGA 46% of 136, 42; Event Horizon 6% of 113, 3. **At 2 clocks a byte the first engine had, two games a line, 640K 26%, ESCAPEMENT
+17%, Event Horizon 6%** (301341e0): for ESCAPEMENT and Event Horizon there is no gain there to claim.
+
+A Shift counts as answered by the first of its flippers in the view.
+
+**Measured and refused: a flipper shown at the END of its stroke in its first image** (EIGHT WAYS). A stroke of the ball's own was two redraws and not three: on the VGA 66 to 57% of flips late at 6 clocks a byte (224 and 228 flips), 52 to 41% at 2
+(234 and 264); a CGA 45 to 34% (258 and 170), a Hercules 30 and 31% (215 and 211). For one image the ball was drawn in front of or under the raised fin. The owner said no. It is not to be tried again.
+
+**The turning pairs** (`ffturn.inc`). A run of the shared place is one pair's or the other's, and what is written is what a picture is read from, the clean copy's runs and its own (`FFTN_NEED`, 24 for two flippers where a store is 37). It is written in
+images that have the time, for the pair the view is on its way to; one that comes into the view in another picture is told when its runs are there, two or three images on. `ffo1.py` counts the runs of an image (28 is too many; `--break store`), and
+`ffplay.py --longest 4` fails on an image of more than four refreshes.
+
+**How late a late flip is.** By one refresh, 14 to 20 ms, in 98 of 100 late flips at the worst image, by two in the others. Late images in one, of a dozen: on the VGA at 6 clocks one in 26 of 100 late flips, two in 24, three in 27, four or more in 23; at 2 clocks 40, 35, 9
+and 16; on a CGA 48, 13, 22, 17; on a Hercules 59, 22, 13, 6. The first engine at 6 clocks had 21, 19, 26 and 34, and 95 flips of 100 late for 73.
+
+**Not to be had.** How many steps fit, worked out once and not asked at each: the looks it saved were in images that had the time, and a late one kept its 8k (taken out again). ESCAPEMENT's stroke counted as EIGHT WAYS' is: its flippers gather speed,
+and no count holds.
+
+**A possible later saving, not made: the AdLib's waits.** A flip's late image has some 15k clocks of sound, 4.3k of them the driver's register writes, 790 clocks each. Half of one is waiting, counted for a 12 MHz 8088 (SPEC.md 34.12.1). At 4.77 MHz
+about 1.5k an image could go if the driver knew the machine's clock. That is a change to every program that plays, and wants a real card.
+
+**Known and not mended.** `flipper-ways-picture-vga` had one image of 1,400 wrong in two runs of some fifteen: six pixels and three at the edge of the ball's shadow, by his left flipper as it rises with the ball at (114, 309), entries 1 and 18. The Hercules' cast row has one to
+four images of 4,200 wrong in most runs, on 549cc999 as on this engine. The first wrong image of a run is kept now (`ffs1.keep`: `build/flipper/trap-CARD.png`, `.mem`, `.json`).
+
+**Seen once, cause not known.** On 86Box's OTI one run of `fffeel.py` had strokes of the right flipper that the model made and the picture never did. 128 staged flips and 24 games since have none. `fffeel.py` prints the engine's state if it comes again.
 
 ## 124. EIGHT WAYS on the small cards: its colours, its cast, its loose things (2026-12-27)
 

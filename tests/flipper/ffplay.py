@@ -15,7 +15,7 @@
     --where   where the CPU was, every 997 clocks: a usual frame's routines beside those of one late in a flip
     --proof   the same game with nothing logged: is the guest's memory the same?
     --bars    exit 1 when a table is under a bar
-    --between  exit 1 when a stroke goes from one end to the other with no picture between, up or down (the owner's rule)
+    --between  exit 1 when a stroke goes from one end to the other with no picture between, up or down, or its end is never shown (the owner's rule)
     --longest N  exit 1 when an image of play stood longer than N refreshes (two is an image's; a whole store written at once was six)
     --raised  exit 1 when a flipper in the view does not rise for a Shift, or more than two images behind the first
 
@@ -465,6 +465,30 @@ def budget(rs):
         print("    %5.1f  %-56s %s" % (v / n / 1000, k, ", ".join("%s %.1f" % (a, w / n / 1000) for a, w in sorted(by[k].items(), key=lambda q: -q[1])[:5])))
 
 
+def tops(r):
+    """[strokes the MODEL took to the end of the swing with the flipper in the view, those of them whose end no image showed]"""
+    im, n, no = r["images"], 0, 0
+    if "boxes" not in r or "ffs_fp" not in im[0]:
+        return [0, 0]
+    ways = r["table"] == "ways"
+    for k, (y0, y1) in enumerate(r["boxes"]):
+        at = [b["ffs_fp"][k] for b in im]
+        home, far = max(set(at), key=at.count), {max(at), min(at)}
+        ends = {0, 4} if ways and k < 2 else {2} if ways else {max(b["pose"][k] for b in im)}
+        seen = [y0 < b["ffe_cam"] + r["view"] and y1 > b["ffe_cam"] and not b["ffs_state"] for b in im]
+        j = 0
+        while j < len(im) - 12:
+            m = j + 1
+            if at[j] == home != at[m] and not (ways and k > 1 and im[j]["pose"][k] == 3):
+                while m < len(im) - 1 and at[m] != home:
+                    m += 1
+                if all(seen[j:m + 6]) and (far - {home}) & set(at[j:m]):
+                    n += 1
+                    no += not any(b["pose"][k] in ends for b in im[j + 1:m + 9])
+            j = m
+    return [n, no]
+
+
 def howlate(rs):
     """HOW LATE A LATE FLIP IS: how many of its dozen images are, and by how much the worst."""
     by = {}
@@ -610,7 +634,7 @@ def analyse(r):
     out.update(late=sum(f["late"] for f in fr), late_in=sum(f["late"] for f in inn), n_in=len(inn), late_out=sum(f["late"] for f in rest), n_out=len(rest))
     out["permin"] = 60 * out["late"] / out["secs"]
     out["nflips"], out["flips"] = len(hit), 100.0 * sum(t[1] > 0 for t in hit) / max(1, len(hit))
-    out["between"] = strokes(r)
+    out["between"], out["tops"] = strokes(r), tops(r)
     nst = max(1, sum(q[0] for q in out["between"]))
     out["up0"], out["down0"] = (100.0 * sum(q[i] for q in out["between"]) / nst for i in (1, 2))
     out["how"] = [t[1:] for t in hit]          # (of each: its late images, and the refreshes of the longest)
@@ -779,6 +803,7 @@ def merge(qs):
         a[k] = max(q[k] for q in qs)
     a["second"] = min(q["second"] for q in qs)
     a["between"] = [[sum(q["between"][w][i] for q in qs) for i in range(3)] for w in (0, 1)]
+    a["tops"] = [sum(q["tops"][i] for q in qs) for i in (0, 1)]
     a["up0"], a["down0"] = (100.0 * sum(q[i] for q in a["between"]) / max(1, sum(q[0] for q in a["between"])) for i in (1, 2))
     a["permin"] = 60 * a["late"] / a["secs"]
     for k, by in (("flips", "nflips"), ("slow", "secs"), ("speed", "secs"), ("key50", "keys")):
@@ -807,8 +832,8 @@ def table(rows):
             a["slow"], a["key50"], a["key"], a["secs"], a["nflips"], a["up0"], a["down0"], "holds" if not bad else "FAILS: " + ", ".join(bad)))
     for n, c, a in rows:
         (n0, u0, d0), (n1, u1, d1) = a["between"]
-        print("%-14s %-5s  strokes seen whole: the ball's own %d, with nothing between their ends %d up and %d down; others %d: %d up and %d down. Shifts answered (by the first of theirs in the view) after more than 90 ms: %d of %d, %.1f%%" % (
-            n, c, n0, u0, d0, n1, u1, d1, a["over"], a["keys"], 100 * a["over"] / max(1, a["keys"])))
+        print("%-14s %-5s  strokes seen whole: the ball's own %d, with nothing between their ends %d up and %d down; others %d: %d up and %d down; the model's %d to the end, %d never shown there. Shifts answered (by the first of theirs in the view) after more than 90 ms: %d of %d, %.1f%%" % (
+            n, c, n0, u0, d0, n1, u1, d1, *a["tops"], a["over"], a["keys"], 100 * a["over"] / max(1, a["keys"])))
     print("bars: " + "; ".join("%s %s %s" % (n.lower(), ">=" if k == "second" else "<=", (f.split(" of")[0] if k == "flips" else f) % b) for k, n, f, b, _ in BARS))
 
 
@@ -926,6 +951,7 @@ def main():
         howlate([(r, q) for v in got.values() for r, q in v])
     if a.between:
         none = [(r["table"], r["seed"], q["between"]) for v in got.values() for r, q in v if q["up0"] or q["down0"]]
+        none += [(r["table"], r["seed"], "the end never shown: %d of %d" % (q["tops"][1], q["tops"][0])) for v in got.values() for r, q in v if q["tops"][1]]
         few = sum(k[0] for v in got.values() for _, q in v for k in q["between"])
         print("  %s" % ("every stroke of %d showed a picture between its ends, up and down" % few if few and not none else
                         "STROKES WITH NOTHING BETWEEN THEIR ENDS, or none seen: (table, seed, [strokes, up, down] with the ball at it and not) %s" % none))

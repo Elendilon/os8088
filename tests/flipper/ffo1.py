@@ -555,6 +555,7 @@ def race(broken=None):
         g.start()
         m, pic = g.m, Picture("vga")
         m.pause()
+        m.write(g.eat("turn_image"), b"\xC3")      # (the turning pairs' runs take what time an image has, and it is the time that is asked here)
         if broken == "race":                       # (the flip goes out whether or not the blank has begun)
             m.write(g.vat("ffv_sflip.out"), b"\xC3")
         # `call ffe_vout`, the first behind ffe_ahead, goes by a loop in the test's own inputs, which no replay uses here
