@@ -202,20 +202,27 @@ turn_image:
     mov bx, [ffe_pose + di]
     test byte [ffe_nr + di], 8
     jz .stays
+%ifdef FIN_AWAY
+    cmp bx, FIN_AWAY            ; (one that is not there: nothing comes but the plate)
+    je .plate
+%endif
     mov bx, [ffe_wpo + di]      ; IT COMES IN, and is held: some of what its picture is to be read from.
     or al, al                   ; But one that went out with lines owed has them written now, so it is
     jz .comes                   ; told now, and one picture is all it takes
-    push bx
-    xchg ax, bx
-    mov bx, di
     push si
     push di
     push bp
+    xchg ax, bx
+    mov bx, di
+    push bx
+    call ffe_step               ; (by the picture between, if that is due)
+    pop bx
+    push ax
     call ffe_setpose
+    pop bx
     pop bp
     pop di
     pop si
-    pop bx
     mov al, 1
 .comes:
     push ax
@@ -230,6 +237,12 @@ turn_image:
     not al
     and [ffe_hold], al
     ret
+%ifdef FIN_AWAY
+.plate:
+    mov ah, [turn_bit]
+    not ah
+    and [ffe_hold], ah
+%endif
 .stays:
     or al, al
     jz .o
