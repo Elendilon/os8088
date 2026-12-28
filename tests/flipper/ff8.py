@@ -204,7 +204,7 @@ def picture(card, images, broken):
         print("==== %s\n  load: %.1f s from Enter to the first frame: %.1f in reads, %.1f unpacking, %d reads" % ((card,) + g.start()))
         m = g.m
         if broken == "turn":                       # (turn_image counts its runs and writes none: `call far` out of it)
-            a = g.eat("turn_image")
+            a = g.eat("turn_put")
             code = m.read(a, 160)
             at = code.index(b"\xFF\x1E")
             m.write(a + at, b"\x90" * 4)
@@ -259,7 +259,7 @@ def picture(card, images, broken):
                     if bad <= 4:
                         M.write_png_rgb(str(ffe1.OUT / ("ff8-wrong%d.png" % bad)), *m.fbuf())
                         print("     wrong image %d: %d pixels in %s; view %d, ball %d,%d, poses %s, turn %d with %d runs to come" % (
-                            i, w, where, top, prev["bx"], prev["by"], prev["pose"][:8], g.word(g.eat("turn_at")), g.word(g.eat("turn_left"))))
+                            i, w, where, top, prev["bx"], prev["by"], prev["pose"][:8], m.read(g.eat("turn_for"), 1)[0], g.word(g.eat("turn_left"))))
             left = g.word(g.eat("turn_left"))
             runs = max(runs, left)
             if sent and prev is not None and now["miss"] != prev["miss"]:

@@ -51,7 +51,7 @@ FFOC_LEGSZ  equ 8
 ; --- FFC_PROPS -------------------------------------------------------------------
     FFO FIN, 8 * 40             ; (ffabi.inc FFIN_*, FFIB_*, FFTN_*)
     FFO FINB, 4 * 10
-    FFO TURN, 12
+    FFO TURN, FFTN_SIZE
     FFO WET0, 4                 ; the ball's line at the sea's top, and 16 units under
     FFO WETH, 2                 ; (those 16, 8.8)
     FFO GONDOLA, 8              ; a place is a pair of dwords, 16.8

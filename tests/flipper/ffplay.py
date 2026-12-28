@@ -15,6 +15,8 @@
     --where   where the CPU was, every 997 clocks: a usual frame's routines beside those of one late in a flip
     --proof   the same game with nothing logged: is the guest's memory the same?
     --bars    exit 1 when a table is under a bar
+    --between  exit 1 when a stroke goes from one end to the other with no picture between, up or down, or its end is never shown (the owner's rule)
+    --longest N  exit 1 when an image of play stood longer than N refreshes (two is an image's; a whole store written at once was six)
     --raised  exit 1 when a flipper in the view does not rise for a Shift, or more than two images behind the first
 
 The engine that SHIPS, launched from its window, with the settings it launches with: a game from the
@@ -76,7 +78,9 @@ BARS = [("flips", "late in a flip", "%d of 100 flips have a late frame", 20, "on
         ("run", "late running", "%d", 2, "three late running is a tenth of a second and more of slow motion"),
         ("slow", "seconds under 0.95", "%.1f%%", 3.0, "a lurch a half minute"),
         ("second", "worst second", "%.2f", 0.90, "a tenth slow is seen by whoever knows the game"),
-        ("key", "key, worst", "%d ms", 90, "a touch and its answer are one thing up to about here")]
+        ("key", "key, worst", "%d ms", 90, "a touch and its answer are one thing up to about here"),
+        ("up0", "strokes up with nothing between", "%d%%", 0, "THE OWNER'S RULE: a stroke shows three positions at the least, and no saving may drop one (FLIPPER-SPEC 123.9)"),
+        ("down0", "strokes down with nothing between", "%d%%", 0, "the same, on its way home")]
 
 SEG = {"keys": "keys", "step": "steps", "cam": "camera", "pose": "poses", "r_props": "props", "rows": "rows", "disp": "display", "comp": "compose",
        "mid": "(wait)", "mrise": "palette, wheel", "dlate": "display, late", "dlate1": "rows ahead", "wait": "(wait)", "flip": "colours",
@@ -461,6 +465,75 @@ def budget(rs):
         print("    %5.1f  %-56s %s" % (v / n / 1000, k, ", ".join("%s %.1f" % (a, w / n / 1000) for a, w in sorted(by[k].items(), key=lambda q: -q[1])[:5])))
 
 
+def tops(r):
+    """[strokes the MODEL took to the end of the swing with the flipper in the view, those of them whose end no image showed]"""
+    im, n, no = r["images"], 0, 0
+    if "boxes" not in r or "ffs_fp" not in im[0]:
+        return [0, 0]
+    ways = r["table"] == "ways"
+    for k, (y0, y1) in enumerate(r["boxes"]):
+        at = [b["ffs_fp"][k] for b in im]
+        home, far = max(set(at), key=at.count), {max(at), min(at)}
+        ends = {0, 4} if ways and k < 2 else {2} if ways else {max(b["pose"][k] for b in im)}
+        seen = [y0 < b["ffe_cam"] + r["view"] and y1 > b["ffe_cam"] and not b["ffs_state"] for b in im]
+        j = 0
+        while j < len(im) - 12:
+            m = j + 1
+            if at[j] == home != at[m] and not (ways and k > 1 and im[j]["pose"][k] == 3):
+                while m < len(im) - 1 and at[m] != home:
+                    m += 1
+                if all(seen[j:m + 6]) and (far - {home}) & set(at[j:m]):
+                    n += 1
+                    no += not any(b["pose"][k] in ends for b in im[j + 1:m + 9])
+            j = m
+    return [n, no]
+
+
+def howlate(rs):
+    """HOW LATE A LATE FLIP IS: how many of its dozen images are, and by how much the worst."""
+    by = {}
+    for r, q in rs:
+        by.setdefault((NAMES.get(r["table"], r["table"]) if "NAMES" in globals() else r["table"], r["card"], r["machine"].split("_")[-1]), []).extend(q["how"])
+    for (t, c, m), v in by.items():
+        late = [q for q in v if q[0]]
+        if not late:
+            continue
+        n = lambda f: 100 * sum(map(f, late)) / len(late)                                # noqa: E731
+        print("  %s, %s (%s): %d flips, %d with a late image. Of those: one late image %.0f%%, two %.0f%%, three %.0f%%, four or more %.0f%%; the longest image one refresh over %.0f%%, two %.0f%%, three or more %.0f%%" % (
+            t, c, m, len(v), len(late), n(lambda q: q[0] == 1), n(lambda q: q[0] == 2), n(lambda q: q[0] == 3), n(lambda q: q[0] > 3), n(lambda q: q[1] == 3), n(lambda q: q[1] == 4), n(lambda q: q[1] > 4)))
+
+
+def strokes(r):
+    """THE STROKES SEEN WHOLE, in the view from rest to the end of the swing and home: [how many, with no picture between going up, and coming down] of those with the ball at the
+    flipper, and of the others. By the pictures asked for: a tap that turns back on its way is none."""
+    im, out = r["images"], [[0, 0, 0], [0, 0, 0]]
+    if "boxes" not in r:
+        return out
+    ways = r["table"] == "ways"                    # (his own two rest in the middle of five pictures; a fin that is not there has a picture of its own, 3)
+    for k, (y0, y1) in enumerate(r["boxes"]):
+        rest = 2 if ways and k < 2 else 0
+        ends = {0, 4} if ways and k < 2 else {2} if ways else {max(b["pose"][k] for b in im)}
+        seen = lambda b: y0 < b["ffe_cam"] + r["view"] and y1 > b["ffe_cam"] and not b["ffs_state"]        # noqa: E731
+        j = 0
+        while j < len(im) - 1:
+            j += 1
+            if im[j - 1]["pose"][k] != rest or im[j]["pose"][k] in (rest, 3 if ways and k > 1 else rest) or not seen(im[j - 1]):
+                continue
+            m, went, whole, near = j, [], True, False
+            while m < len(im) and im[m]["pose"][k] != rest:
+                whole &= seen(im[m])
+                near |= m < j + 3 and y0 - 24 <= im[m]["ffe_bcy"] <= y1 + 24
+                went.append(im[m]["pose"][k])
+                m += 1
+            if whole and m < len(im) and ends & set(went):
+                o = out[0 if near else 1]
+                o[0] += 1
+                o[1] += went[0] in ends
+                o[2] += went[-1] in ends
+            j = m
+    return out
+
+
 def covered(rig):
     """-> f(state): is any of the ball under what stands over it?"""
     try:
@@ -546,7 +619,7 @@ def analyse(r):
             begun.append(c)
     j = 0
     struck = [False] * len(begun)
-    tally = [[0, 0] for _ in begun]
+    tally = [[0, 0, 0] for _ in begun]
     for f in fr:
         while j < len(begun) and begun[j] + look < f["c"] - f["per"] * ref:
             j += 1
@@ -554,12 +627,17 @@ def analyse(r):
         if f["flip"]:
             tally[j][0] += 1
             tally[j][1] += f["late"]
+            tally[j][2] = max(tally[j][2], round(f["per"]))
             struck[j] |= bool(f["ffe_nk"])
     hit = [t for t, s in zip(tally, struck) if s]
     inn, rest = [f for f in fr if f["flip"]], [f for f in fr if not f["flip"]]
     out.update(late=sum(f["late"] for f in fr), late_in=sum(f["late"] for f in inn), n_in=len(inn), late_out=sum(f["late"] for f in rest), n_out=len(rest))
     out["permin"] = 60 * out["late"] / out["secs"]
     out["nflips"], out["flips"] = len(hit), 100.0 * sum(t[1] > 0 for t in hit) / max(1, len(hit))
+    out["between"], out["tops"] = strokes(r), tops(r)
+    nst = max(1, sum(q[0] for q in out["between"]))
+    out["up0"], out["down0"] = (100.0 * sum(q[i] for q in out["between"]) / nst for i in (1, 2))
+    out["how"] = [t[1:] for t in hit]          # (of each: its late images, and the refreshes of the longest)
     out["gap"] = max((b["c"] - a["c"]) * ms for a, b in zip(im, im[1:]))
     run = best = 0
     for f in fr:
@@ -640,6 +718,7 @@ def analyse(r):
     said = "".join(i.get("heard", "") for i in im)
     out["heard"] = sum(int(b) & bit and not int(a_) & bit for bit in (1, 2) for a_, b in zip(said, said[1:])) if said else None
     ans.sort()
+    out["over"] = sum(v > 90 for v in ans)
     out["lame"] = len(lame), max(lame or [0])
     out["keys"], out["key50"], out["key"], out["dead"] = len(ans), ans[len(ans) // 2] if ans else 0, ans[-1] if ans else 0, dead
     # THE TEN WORST MOMENTS: late frames within a third of a second of each other are one
@@ -718,11 +797,14 @@ def on(f):
 def merge(qs):
     """Several games of one table on one card: the worst of each, and the shares over all of them."""
     a = dict(qs[0])
-    for k in ("frames", "secs", "one", "late", "late_in", "n_in", "late_out", "n_out", "nflips", "keys", "dead"):
+    for k in ("frames", "secs", "one", "late", "late_in", "n_in", "late_out", "n_out", "nflips", "keys", "over", "dead"):
         a[k] = sum(q[k] for q in qs)
     for k in ("gap", "run", "key"):
         a[k] = max(q[k] for q in qs)
     a["second"] = min(q["second"] for q in qs)
+    a["between"] = [[sum(q["between"][w][i] for q in qs) for i in range(3)] for w in (0, 1)]
+    a["tops"] = [sum(q["tops"][i] for q in qs) for i in (0, 1)]
+    a["up0"], a["down0"] = (100.0 * sum(q[i] for q in a["between"]) / max(1, sum(q[0] for q in a["between"])) for i in (1, 2))
     a["permin"] = 60 * a["late"] / a["secs"]
     for k, by in (("flips", "nflips"), ("slow", "secs"), ("speed", "secs"), ("key50", "keys")):
         a[k] = sum(q[k] * q[by] for q in qs) / max(1, a[by])
@@ -741,13 +823,17 @@ def table(rows):
     """One screen, the worst first. rows: [(name, card, merged)]"""
     rows.sort(key=lambda q: (-len(verdict(q[2])), -q[2]["flips"]))
     print("\nWHAT A PLAYER FEELS, worst first%s" % ("" if len(rows) < 2 else ": the table and card with most bars missed at the top"))
-    print("%-14s %-5s| flips | late of 100 |late |longest|late|worst |secs  |key, ms   | game    | verdict" % ("", ""))
-    print("%-14s %-5s| late  | flip  rest  |/min |gap ms |run |second|<0.95 |mid worst | s  flips|" % ("", ""))
+    print("%-14s %-5s| flips | late of 100 |late |longest|late|worst |secs  |key, ms   | game    |nothing  | verdict" % ("", ""))
+    print("%-14s %-5s| late  | flip  rest  |/min |gap ms |run |second|<0.95 |mid worst | s  flips|up  down |" % ("", ""))
     for n, c, a in rows:
         bad = verdict(a)
-        print("%-14s %-5s| %3.0f%%  | %4.1f  %4.1f  | %3.0f | %4.0f  | %2d | %.2f | %4.1f%%|%4.0f %4.0f |%4.0f %4d | %s" % (
+        print("%-14s %-5s| %3.0f%%  | %4.1f  %4.1f  | %3.0f | %4.0f  | %2d | %.2f | %4.1f%%|%4.0f %4.0f |%4.0f %4d |%3.0f%% %3.0f%%| %s" % (
             n, c, a["flips"], 100 * a["late_in"] / max(1, a["n_in"]), 100 * a["late_out"] / max(1, a["n_out"]), a["permin"], a["gap"], a["run"], a["second"],
-            a["slow"], a["key50"], a["key"], a["secs"], a["nflips"], "holds" if not bad else "FAILS: " + ", ".join(bad)))
+            a["slow"], a["key50"], a["key"], a["secs"], a["nflips"], a["up0"], a["down0"], "holds" if not bad else "FAILS: " + ", ".join(bad)))
+    for n, c, a in rows:
+        (n0, u0, d0), (n1, u1, d1) = a["between"]
+        print("%-14s %-5s  strokes seen whole: the ball's own %d, with nothing between their ends %d up and %d down; others %d: %d up and %d down; the model's %d to the end, %d never shown there. Shifts answered (by the first of theirs in the view) after more than 90 ms: %d of %d, %.1f%%" % (
+            n, c, n0, u0, d0, n1, u1, d1, *a["tops"], a["over"], a["keys"], 100 * a["over"] / max(1, a["keys"])))
     print("bars: " + "; ".join("%s %s %s" % (n.lower(), ">=" if k == "second" else "<=", (f.split(" of")[0] if k == "flips" else f) % b) for k, n, f, b, _ in BARS))
 
 
@@ -818,6 +904,8 @@ def main():
     ap.add_argument("--more", action="store_true")
     ap.add_argument("--bars", action="store_true")
     ap.add_argument("--raised", action="store_true")
+    ap.add_argument("--between", action="store_true")
+    ap.add_argument("--longest", type=float, metavar="REFRESHES")
     ap.add_argument("--break", dest="spoil", type=int, default=0, metavar="CLOCKS")
     ap.add_argument("--break-all", action="store_true")
     ap.add_argument("--proof", action="store_true")
@@ -859,6 +947,25 @@ def main():
     if a.where:
         for v in got.values():
             budget([r for r, _ in v])
+    if a.more:
+        howlate([(r, q) for v in got.values() for r, q in v])
+    if a.between:
+        none = [(r["table"], r["seed"], q["between"]) for v in got.values() for r, q in v if q["up0"] or q["down0"]]
+        none += [(r["table"], r["seed"], "the end never shown: %d of %d" % (q["tops"][1], q["tops"][0])) for v in got.values() for r, q in v if q["tops"][1]]
+        few = sum(k[0] for v in got.values() for _, q in v for k in q["between"])
+        print("  %s" % ("every stroke of %d showed a picture between its ends, up and down" % few if few and not none else
+                        "STROKES WITH NOTHING BETWEEN THEIR ENDS, or none seen: (table, seed, [strokes, up, down] with the ball at it and not) %s" % none))
+        if none or not few:
+            return 1
+        if not (a.longest or a.raised):
+            return 0
+    if a.longest:
+        long_ = [(r["table"], round((f["c"] - r["c0"]) / HZ, 1), round(f["per"], 1)) for v in got.values() for r, q in v for f in q["fr"] if f["per"] > a.longest + .5 and not f["ffs_state"]]
+        print("  %s" % ("no image of play stood longer than %g refreshes" % a.longest if not long_ else "AN IMAGE STOOD TOO LONG (table, second, refreshes): %s" % long_[:8]))
+        if long_:
+            return 1
+        if not a.raised:
+            return 0
     if a.raised:
         bad = [q["raise"] for v in got.values() for _, q in v if q["raise"][1] or q["raise"][2] > 2 or not q["raise"][0]]
         print("  %s" % ("every flipper of every Shift was seen raised, and none more than two images behind" if not bad else "A FLIPPER IS NOT SEEN TO RISE, OR LATE: %s" % bad))

@@ -710,6 +710,9 @@ ffe_poses:
 .rset:
     mov byte [ffe_nr + bx], 0
 .rtell:
+    mov cx, [ffe_pfp + bx]
+    call ffe_step
+    mov [ffe_pfp + bx], cx
     call ffe_setpose
     jmp short .rn
 .rrest:
@@ -722,8 +725,9 @@ ffe_poses:
     jmp ..@ffe_r_props
 
 .turns:
-    mov bp, 0FFFFh              ; BP = the far one that has waited longest (none yet)
     mov [ffe_nc], bx
+    mov word [ffe_sd], 7FFFh
+    mov word [ffe_sd + 2], 7FFFh
     mov byte [ffe_farn], bl
     mov [ffe_mvd], bl
     mov ax, [ffe_cam]
@@ -743,12 +747,23 @@ ffe_poses:
     mov word [ffe_pk + bx], 0FFFFh
     jmp .n
 .enter:
-    mov word [ffe_nr + bx], 0
     mov [ffe_lfp + bx], ax
     call .pose
     jc .in_
     mov [ffe_wpo + bx], ax
-    jmp .now
+    mov cx, bx                  ; (not before its table has the pictures ready: [ffe_hold], a bit each)
+    shr cx, 1
+    mov al, 1
+    shl al, cl
+    test [ffe_hold], al
+    jnz .in_
+    mov word [ffe_nr + bx], 0
+    mov ax, [ffe_wpo + bx]
+    mov cx, [ffs_fp + bx]
+    call ffe_step               ; (it may have been seen at rest while it was held)
+    mov word [ffe_pk + bx], 0FFFFh
+    call .put1
+    jmp .n
 .in_:
     jmp .n
 .moved:
@@ -773,11 +788,8 @@ ffe_poses:
     mov ax, [ffe_wpo + bx]
     cmp ax, [ffe_pose + bx]
     jne .other
-    cmp word [ffe_nfl2], 8      ; the same picture: nobody waits for it, UNLESS IT ROSE AND CAME BACK
-    ja .rose                    ; before it was its turn. It is shown raised all the same, once: a
-    or ax, ax                   ; flipper that stands through a tap reads as a key that was lost
-    jnz .now                    ; (one that is not at rest has been seen to move)
-.rose:
+    ; THE SAME PICTURE: nobody waits for it, UNLESS IT ROSE AND CAME BACK before it was its turn. It is shown
+    ; raised all the same, once: a flipper that stands through a tap reads as a key that was lost
     cmp word [ffe_pk + bx], 0FFFFh
     jne .view
     or ax, ax
@@ -793,12 +805,26 @@ ffe_poses:
     or byte [ffe_nr + bx], 4
     jmp .now
 .other:
-    cmp word [ffe_nfl2], 8      ; [ffe_pk]: the picture it is owed; the highest, where a way home has
-    ja .pk                      ; pictures of its own
-    cmp word [ffe_pk + bx], 0FFFFh
+    mov dx, [ffe_pk + bx]       ; [ffe_pk]: the picture it is owed: as it is now, but for THE END OF A STROKE IT
+    cmp dx, 0FFFFh              ; HAS NOT BEEN SHOWN AT YET: that stays owed though it falls again (123.9)
     je .pk
-    cmp ax, [ffe_pk + bx]
+    cmp word [ffe_nfl2], 8
+    ja .owes8
+    cmp dx, [ffe_pose + bx]
+    jbe .pk
+    cmp ax, dx
     jbe .view
+    jmp short .pk
+.owes8:
+    test dl, 1                  ; (with eight: 0, 2 and 4 are ends and rests: 2 his own two's rest, 0 a fin's)
+    jnz .pk
+    mov cx, 2
+    cmp bx, 4
+    jb .rests
+    xor cx, cx
+.rests:
+    cmp dx, cx
+    jne .view
 .pk:
     mov [ffe_pk + bx], ax
     and byte [ffe_nr + bx], 0FBh
@@ -823,11 +849,16 @@ ffe_poses:
 .near:
     or byte [ffe_nr + bx], 1
     mov byte [ffe_nc], 4
+    call .side                  ; (its Shift is answered)
+    not al
+    and [ffe_ans], al
     call .show
     jmp short .n
 .now:                           ; (just come into the view, or as it is shown)
     mov word [ffe_pk + bx], 0FFFFh
-    call .show
+    mov cx, [ffs_fp + bx]
+    mov ax, [ffe_wpo + bx]
+    call .put
     jmp short .n
 .wait:
     inc byte [ffe_farn]
@@ -838,13 +869,18 @@ ffe_poses:
 .aged:
     inc ax
     mov [ffe_nr + bx + 1], al
-    or bp, bp
-    js .mine
-    mov al, [ffe_nr + bx + 1]
-    cmp al, [ds:bp + ffe_nr + 1]
-    jbe .n
-.mine:
-    mov bp, bx
+    sub cx, [ffe_bcy]           ; THE NEAREST TO THE BALL FIRST, whichever Shift's: where one can only be
+    jns .dist                   ; late it is the farthest
+    mov cx, [ffe_bcy]
+    sub cx, dx
+.dist:
+    call .side                  ; (the nearest of each Shift's too)
+    mov si, ax
+    and si, 2
+    cmp cx, [ffe_sd + si]
+    jge .n
+    mov [ffe_sd + si], cx
+    mov [ffe_sn1 + si], bx
 .n:
     inc bx
     inc bx
@@ -862,11 +898,37 @@ ffe_poses:
     jae .norun
     inc byte [ffe_nrun]
 .norun:
-    or bp, bp
-    js .toprops
+    ; A SHIFT THAT HAS JUST GONE DOWN IS ANSWERED IN ITS OWN IMAGE, whatever the time and whatever
+    ; the other one's do: with none of its own at the ball, by the nearest of them
+    xor si, si
+.key:
+    shr byte [ffe_ans], 1
+    jnc .kn2
+    cmp word [ffe_sd + si], 7FFFh
+    je .kn2
+    mov bx, [ffe_sn1 + si]
+    call .show
+    cmp byte [ffe_nc], 0
+    jne .kn2
+    mov byte [ffe_nc], 2
+.kn2:
+    inc si
+    inc si
+    cmp si, 4
+    jb .key
+    mov bx, [ffe_sn1]           ; BX = the far one whose turn it is, the nearer of the two
+    mov ax, [ffe_sd]
+    cmp ax, [ffe_sd + 2]
+    jle .turn
+    mov ax, [ffe_sd + 2]
+    mov bx, [ffe_sn1 + 2]
+.turn:
+    cmp ax, 7FFFh
+    je .toprops
+    cmp byte [ffe_nr + bx + 1], 0 ; (it was told just now)
+    je .rest
     ; THE FAR ONES' TURN. One in an image with time for it and no nearer one; and whatever the time, none more
     ; than two images behind the ball's own: of two that wait the first is told an image after
-    mov bx, bp
     mov al, [ffe_nc]            ; (none at the ball in this stroke: this one is all there is of the key's answer)
     or al, [ffe_nrun]
     jz .tell
@@ -900,71 +962,61 @@ ffe_poses:
 .toprops:
     jmp ..@ffe_r_props
 
+.side:                          ; AL = the Shift of flipper BX / 2, FFI_LEFT or FFI_RIGHT
+    mov al, [ffp_fkey + bx]
+    cmp word [ffe_nfl2], 8
+    jbe .sd1
+    mov al, bl                  ; (left and right by turns)
+    and al, 2
+    shr al, 1
+    inc ax
+.sd1:
+    ret
+
 .show:                          ; flipper BX / 2 is shown as it is, or as it is owed. Keeps BX, BP
-    mov byte [ffe_nr + bx + 1], 0
     mov cx, [ffs_fp + bx]
+    mov ax, [ffe_pk + bx]
+    cmp ax, 0FFFFh
+    jne .owed
     mov ax, [ffe_wpo + bx]
-    cmp ax, [ffe_pose + bx]
-    jne .sh
-    cmp word [ffe_pk + bx], 0FFFFh
+.owed:
+    cmp ax, [ffe_wpo + bx]
     je .sh
-    mov ax, [ffe_pk + bx]       ; (raised, and it is back: its way home is asked for from the next image on)
-    mov cx, 0FFFEh
+    mov cx, 0FFFEh              ; (it is elsewhere by now: that is asked for from the next image on)
 .sh:
-    mov [ffe_pfp + bx], cx
+    call ffe_step
+    jc .put1                    ; (what it was owed it is owed yet)
+.put:
     mov word [ffe_pk + bx], 0FFFFh
+.put1:
+    mov byte [ffe_nr + bx + 1], 0
+    mov [ffe_pfp + bx], cx
     push bp
     call ffe_setpose
     pop bp
     ret
+
 .pose:                          ; AX = flipper BX / 2's place -> its pose; CF = 1: it has none
     mov cx, [ffq + FFQ_SWING0 + bx]
     stc
     jcxz .pr
-    ; A TABLE WITH FLIPPERS OF ITS OWN KIND (119; FLIPPER-SPEC 123.6), whose Shifts are left and right by
-    ; turns. ONE THAT IS LET GO, and on its way home, is shown there at once: no ball is on
-    ; one that falls away from it, and each picture between is redrawn with the ball over it.
-    ; ANY OTHER on its way: the nearest pose to a quarter of one further on. So two steps
-    ; of any of EIGHT WAYS' eight show that it moved, and the image of the key need not have
-    ; three (ffe_play's .full1)
+    ; ON A TABLE WITH EIGHT, one whose key is down is in the nearest pose to a quarter of one further on
+    ; (119; FLIPPER-SPEC 123.6). So two steps of any of them show that it moved, and the image of the key need
+    ; not have three (ffe_play's .full1)
     xor di, di                  ; DI = the quarter, or none
     cmp word [ffe_nfl2], 8
     jbe .round
-    mov dx, cx
-    shr dx, 1
-    shr dx, 1
-    mov di, dx
+    push ax
+    call .side
+    test [ffe_in], al
+    pop ax
+    jz .round
+    mov di, cx
+    shr di, 1
+    shr di, 1
     cmp ax, [ffe_pfp + bx]
-    jae .up
+    jae .round
     neg di
-.up:
-    mov dl, 1
-    test bl, 2
-    jz .left
-    inc dx
-.left:
-    test [ffe_in], dl
-    jnz .round
-    mov dx, [ffe_hom + bx]
-    or di, di
-    js .down
-    cmp dx, ax
-    jb .round
-    jmp short .home
-.down:
-    cmp dx, ax
-    ja .round
-.home:
-    mov ax, [ffe_hpo + bx]      ; (its picture at home, worked out once)
-    or ax, ax
-    js .hfirst
-    ret
-.hfirst:
-    mov ax, dx
-    xor di, di
-    call .round
-    mov [ffe_hpo + bx], ax
-    ret
 .round:
     mul word [ffe_np1]
     mov dx, cx
@@ -980,6 +1032,35 @@ ffe_poses:
 ..@ffe_r_props:
     jmp [ffth + FFTH_PROPS]
 
+; A STROKE SHOWS THREE POSITIONS AT THE LEAST, DOWN, BETWEEN AND UP (the owner's rule, FLIPPER-SPEC 123.9), and so
+; does its way home: one that would go from an end to the other goes by the picture half way, and is
+; asked again in the next image. AX = the pose it is to have, CX its [ffe_pfp] -> AX, CX; CF = 1:
+; half way. Clobbers DX, DI
+ffe_step:
+    mov dx, [ffe_pose + bx]
+    mov di, ax
+    sub di, dx
+    jns .d
+    neg di
+.d:
+    cmp di, [ffe_ends]
+    jb .whole
+    cmp word [ffe_nfl2], 8      ; (with eight, one that is not there has a picture of its own, 3)
+    jbe .half
+    push ax
+    or al, dl
+    test al, 1
+    pop ax
+    jnz .whole
+.half:
+    add ax, dx
+    shr ax, 1
+    mov cx, 0FFFEh
+    stc
+    ret
+.whole:
+    clc
+    ret
 ; ffe_setpose - sprite BX / 2 is to be shown in pose AX: FFV_POSE when that
 ; is not the pose it is in. Preserves BX, SI
 ffe_setpose:
@@ -2643,15 +2724,8 @@ ffe_newgame:
 .r:
     jmp [ffth + FFTH_NEWGAME]
 
-; ffe_homes - every flipper's place as a game begins is its home (ffe_poses). Clobbers AX, CX, SI,
-; DI, ES
+; ffe_homes - what ffe_poses knows of the flippers, as a game begins. Clobbers AX, CX, SI, DI
 ffe_homes:
-    push ds
-    pop es
-    mov si, ffs_fp
-    mov di, ffe_hom
-    mov cx, FFE_NFLOWN
-    rep movsw
     ; THE PLAIN RULE, a ring card's on a table with four flippers or fewer (FLIPPER-SPEC 123.6): no turns, and
     ; a strike alone puts steps off. What finds out more costs 3k clocks an image, and took nothing off
     ; a flip's there; with EIGHT WAYS' eight it does
@@ -2663,6 +2737,12 @@ ffe_homes:
     inc ax
 .rule:
     mov [ffe_plain], al
+    mov ax, [ffe_np1]           ; ([ffe_ends]: pictures from one end of a stroke to the other)
+    cmp word [ffe_nfl2], 8
+    jbe .ends
+    mov ax, 2
+.ends:
+    mov [ffe_ends], ax
     mov cx, [ffe_nfl2]          ; ...and its box's lines, once and for all
     shr cx, 1
     mov si, [ffe_l + FFL_FLIP]
@@ -2673,7 +2753,6 @@ ffe_homes:
     add ax, [si + FFJ_FLIP + FFJF_H]
     mov [ffe_fy1 + di], ax
     mov word [ffe_lfp + di], 0FFFFh
-    mov word [ffe_hpo + di], 0FFFFh
     mov word [ffe_pk + di], 0FFFFh
     add si, FFJF_SIZE
     inc di
@@ -3165,6 +3244,8 @@ ffe_play:
     and bl, al                  ; that take a flipper to its first pose, whatever they take -
     test bl, FFI_LEFT | FFI_RIGHT ; with two, a ball lying on it had the image show nothing,
     jz .fx                      ; and the flipper answered an image later: 118.10)
+    and bl, FFI_LEFT | FFI_RIGHT
+    mov [ffe_ans], bl           ; (and one of each Shift's is told in it: ffe_poses)
     inc byte [ffe_smin]
 .fx:
     call ffe_flipfx
@@ -4475,6 +4556,7 @@ ffe_dtk:    dw 0                ; ...and what it took from there, this image
 ffe_st:     dw 0                ; ...and the one before the step at hand
 ffe_slim:   dw 0                ; when an image has to be ready
 ffe_quiet:  db 0                ; images a table keeps clear of what can wait, its own count
+ffe_hold:   db 0                ; a table's: flippers that are not to be told as they come into the view yet
 ffe_ahq:    db 0                ; 1, a table's: it writes its cast itself, and ffe_ahead only what is sure
 ffe_hot:    db 0                ; images since a flipper was struck: FFE_HOTN down
 ffe_owe:    db 0                ; steps the next image has besides its own
@@ -4619,9 +4701,8 @@ ffe_nspr2:  dw 0
 ffe_drv:    dw 0                ; FFJ_DRV, here
 ffe_pdrops: dw 0                ; the drop bank as the props last showed it
     align 2, db 0
+ffe_ends:   dw 0                ; (ffe_poses .step)
 ffe_np1:    dw 0                ; poses a flipper, less one
-ffe_hom:    times FFE_NFLOWN dw 0
-ffe_hpo:    times FFE_NFLOWN dw 0
 ffe_lfp:    times FFE_NFLOWN dw 0 ; the place its pose was last worked out at, and that pose
 ffe_wpo:    times FFE_NFLOWN dw 0
 ffe_nr:     times FFE_NFLOWN dw 0 ; 1: its stroke began with the ball at it; 4: ffe_poses. The high byte: images it has waited
@@ -4630,6 +4711,9 @@ ffe_fy0:    times FFE_NFLOWN dw 0 ; its box's first line, and the one past its l
 ffe_fy1:    times FFE_NFLOWN dw 0
 ffe_farn:   db 0                ; far ones that waited in this image
 ffe_nrun:   db 0
+ffe_ans:    db 0                ; the Shifts that went down in this image, and none of theirs is told yet
+ffe_sd:     dw 0, 0             ; of each Shift's that wait: lines from the ball to the nearest...
+ffe_sn1:    dw 0, 0             ; ...and which
 ffe_mvd:    db 0                ; 1: the last walk had one that had moved
 ffe_plain:  db 0                ; 1: the plain rule (ffe_homes)
 ffe_vend:   dw 0                ; the view's end, for ffe_poses
@@ -4714,7 +4798,7 @@ ffe_dline:  times FFW_COLS + 2 db 0
 ffe_z1:
     align 2, db 0
 %ifdef FF_TEST
-FFE_TBATCH  equ 30              ; (ffe2.py and ffk2.py have it too; ffstage.py reads it here)
+FFE_TBATCH  equ 25              ; (ffe2.py and ffk2.py have it too; ffstage.py reads it here)
 FFE_TSNAPM  equ 104             ; (a step's log, at most: 640K's 102. The test engine is a
                                 ; segment, all but some 1,500 bytes: FLIPPER-SPEC 95.6)
 ffe_tlist:  dw 0                ; the table's (its FFTH_INIT)

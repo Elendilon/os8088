@@ -278,8 +278,12 @@ class Stage:
             m.write(g.eat("ffs_x"), struct.pack("<ii", 150 * 256, 400 * 307))
 
 
+TURNS_MOST = 28                                    # runs of ffturn.inc's in an image: two pictures are 24 (a pair has 37, and all of them were 86 ms)
+
+
 def run(card, images, broken=None, story=None):
     seen, looks, waves, had, ghosts, steady = set(), set(), set(), [], {}, []
+    runs_ = [0]
     with ffo2.boot(card) as ui:
         if story:
             g = story.begin(ui)
@@ -288,8 +292,10 @@ def run(card, images, broken=None, story=None):
             print("==== %s\n  load: %.1f s from Enter to the first frame: %.1f in reads, %.1f unpacking, %d reads" % ((card,) + g.start()))
         m = g.m
         if broken == "turn":                       # (turn_image counts its runs and writes none: `call far` out of it)
-            a = g.eat("turn_image")
+            a = g.eat("turn_put")
             m.write(a + m.read(a, 160).index(b"\xFF\x1E"), b"\x90" * 4)
+        if broken == "store":                      # (a picture is read from all of its pair's runs: a whole store in one image, as it was)
+            m.write(g.eat("ffo") + A["FFO_TURN"] + A["FFTN_NEED"], bytes([0, A["FFTN_MOST"]]) * (4 * A["FFTN_NSIZE"] // 2))
         if broken == "shape":                      # (each clean copy's bands from an address on; a small card's poses from a byte on)
             for i in range(ffsurf.NFL):
                 rec = g.vat("ffv_fj") + A["FFJ_FLIP"] + i * A["FFJF_SIZE"]
@@ -327,6 +333,8 @@ def run(card, images, broken=None, story=None):
         def note(st):
             if "maybe" not in st and (st["frames"], st["pose"], st.get("cast")) not in [(q["frames"], q["pose"], q.get("cast")) for q in had[-12:]]:
                 had.append(st)                     # (what the last images were, each once: judging tells of them again)
+            if card == "vga":
+                runs_.append(g.word(g.eat("turn_n")))
             v = st.get("show")
             if v:
                 looks.add(v[0])
@@ -481,6 +489,8 @@ def run(card, images, broken=None, story=None):
         if card == "vga":
             v = list(late.values())
             print("  every colour is one told in the last %d images in %d of them, %d in %d, %d in %d, %d in %d" % sum(((n, v.count(n)) for n in LAGS), ()))
+        if card == "vga":
+            print("  %d runs of the turning pairs' store at the most in an image (%d: too many)" % (max(runs_), TURNS_MOST))
         want = {(n, k) for i, (n, p) in enumerate(ffsurf.FINS) for k in range(len(p) + (i >= ffsurf.OWN))}
         print("  %d of the %d poses were in a view (not: %s); the looks %s; %d of a wave's 72 pictures of the sea" % (
             len(want & seen), len(want), sorted(want - seen), sorted(looks), len(waves)))
@@ -504,6 +514,7 @@ def run(card, images, broken=None, story=None):
             assert len(no) <= 3, "too many of them"
             assert len(want_ & set(pic.met)) >= 75, "the game showed too few of them"
         assert not story or max([q[3] for q in pic.blind] + [0]) <= 3, "he had no eyes, and nobody could see why"
+    assert max(runs_) < TURNS_MOST or broken and broken != "store", "a whole store in one image"
     if images >= FULL and not broken and not story:
         # (the picture in the middle of his own two's stroke, on a small card: an image has four steps there, and may go past it)
         assert not want - seen - ({(n, 3) for n, _ in ffsurf.FINS[:ffsurf.OWN]} if card != "vga" else set()), "the run did not show every pose"
@@ -544,6 +555,7 @@ def race(broken=None):
         g.start()
         m, pic = g.m, Picture("vga")
         m.pause()
+        m.write(g.eat("turn_image"), b"\xC3")      # (the turning pairs' runs take what time an image has, and it is the time that is asked here)
         if broken == "race":                       # (the flip goes out whether or not the blank has begun)
             m.write(g.vat("ffv_sflip.out"), b"\xC3")
         # `call ffe_vout`, the first behind ffe_ahead, goes by a loop in the test's own inputs, which no replay uses here
@@ -586,7 +598,7 @@ def main():
     ap.add_argument("--images", type=int, default=0)
     ap.add_argument("--story", type=int, nargs="?", const=0, help="ffo3.py's staged game from this image on, for the cast and the loose things")
     ap.add_argument("--look", action="store_true")
-    ap.add_argument("--break", dest="broken", choices=("shape", "wave", "turn", "piece", "fins", "owes", "race"))
+    ap.add_argument("--break", dest="broken", choices=("shape", "wave", "turn", "store", "piece", "fins", "owes", "race"))
     ap.add_argument("--race", action="store_true", help="the blank begins while a bank is put together")
     a = ap.parse_args()
     ffo2.build()

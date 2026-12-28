@@ -116,11 +116,7 @@ def vga_side_rows():
 def turn():
     """(the second ball's segment: a head that says it has no shapes, then both pairs' runs; FFO_TURN)"""
     f, head = sprites("vga"), bytearray(A["FFBV_BODY"])
-    top, n0 = N.runs(f[4:6])
-    low, n1 = N.runs(f[6:8])
-    last, first = max(q["y"] + q["h"] for q in f[4:6]), min(q["y"] for q in f[6:8])
-    assert first - last > 200 + 32, "a view has both pairs, or nearly"
-    return bytes(head) + top + low, struct.pack("<6H", len(head), n0, len(head) + len(top), n1, F.FLIP_STORE * 80 + _P["at"][4], (last + first - 200) // 2)
+    return bytes(head) + N.runs(f[4:6])[0] + N.runs(f[6:8])[0], N.turn_list(f[4:6], f[6:8], len(head), F.FLIP_STORE * 80 + _P["at"][4])
 
 
 def flip_chunk(card, store):
@@ -205,7 +201,7 @@ def model_check():
     f = m.ffsim
     bad = [n for n, v in (("FFEV_FLIP", f.EV_FLIP), ("FFEV_BUMPER", f.EV_BUMPER), ("FFEV_STANDUP", f.EV_STANDUP), ("FFI_PLUNGE", f.K_PLUNGE),
                           ("FFST_PLAY", m.ST_PLAY), ("F8_PLACES", m.PLACES), ("F8_N", len(t["flippers"]))) if A[n] != v]
-    assert (A["FFIN_SIZE"], A["FFIB_SIZE"], A["FFTN_SIZE"], A["F8P_SIZE"]) == (40, 10, 12, 14)
+    assert (A["FFIN_SIZE"], A["FFIB_SIZE"], A["F8P_SIZE"]) == (40, 10, 14)
     if bad:
         raise SystemExit("ff8table: the model and the source disagree on: " + ", ".join(bad))
 

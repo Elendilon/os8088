@@ -28827,12 +28827,15 @@ SOAK += (
           "frozen machine with nothing logged - the same clock and the same "
           "640KB of memory, or what it measures is not what a player has",
           (("vga", 45),))
-    + _ff("ways-raised", ("ffplay.py", "ways", "--secs", "60", "--raised"), _FF_WAYS_SHIPPED,
+    + _ff("ways-raised", ("ffplay.py", "ways", "--secs", "60", "--raised", "--longest", "4", "--between"), _FF_WAYS_SHIPPED,
           "A minute of EIGHT WAYS as it is played: every flipper in the view "
           "that a Shift works is seen raised, however short the tap, and none "
           "more than two images behind the first (FLIPPER-SPEC 123.6). One "
           "that stands through a tap reads as a key that was lost. Red on the "
-          "engine whose far flippers waited for as long as steps were owed",
+          "engine whose far flippers waited for as long as steps were owed. No "
+          "image stands for more than four refreshes, and EVERY STROKE SHOWS A "
+          "PICTURE BETWEEN ITS ENDS, up and down (123.9: the owner's rule): red "
+          "on the engine that showed one let go at home at once",
           (("vga", 90),))
     + _ff("owed-keys", ("ffowed.py", "eh"), _FF_SHIPPED,
           "A Shift let go with eight steps owed: no step may hear it go down "
