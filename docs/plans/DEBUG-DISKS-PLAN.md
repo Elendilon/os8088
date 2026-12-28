@@ -48,6 +48,9 @@ source, kept up to date as the drivers grow, and shipped in the release zip.
 - [ ] **S6 The next debug disks**, one per subsystem as the field asks: the
   mouse (MOUSECHK, draft PR #340, is the interactive half of that already), the disk
   drivers, the network card. Each follows 127.1's rules.
+- [x] **S7 The boot recorder** (SPEC.md 127.6): `make debugboot`, for a
+  freeze BEFORE a debug disk can open its program. Built for
+  docs/FIELD-NOTES.md 78's 5155 with a 286 card; on demand, not shipped.
 
 ## Evidence
 

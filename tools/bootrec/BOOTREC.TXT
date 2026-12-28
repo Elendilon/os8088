@@ -1,0 +1,27 @@
+os8088 BOOT RECORDER
+
+This disk finds out where os8088 stops on a PC where it does not start.
+It holds the normal os8088. Nothing is installed and your hard disk is
+not written to. A report is written to this floppy only.
+
+1. Boot from this disk. After some dots a page of hardware tests
+   appears. PHOTOGRAPH IT. If the page stops part way, photograph that.
+
+2. Press 1. os8088 starts, with a line of numbers along the top.
+
+3. If it stops, wait 4 minutes and do not switch off.
+   - A page headed BOOT REPORT appears: photograph pages 1, 2, 3 and 4.
+     They change every 20 seconds, or when you press a key.
+   - No report after 4 minutes: photograph the stopped screen. The
+     numbers along the top matter, so please get them sharp.
+   To ask for the report yourself, hold Ctrl and both Shift keys.
+
+4. Boot the disk again and press 8 (SAFE). Say whether the desktop
+   appears, and photograph the report if it stops.
+
+5. If 8 reached the desktop, try 2, 3, 4, 5, 6 and 7 in turn, one boot
+   each, and say which of them reach it.
+   If 1 stopped with NO report, press 9 instead and wait 15 minutes.
+
+Please send the photographs, the file BOOTLOG.TXT from this disk if you
+can copy it, and a list of the cards in the machine.

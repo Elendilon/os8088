@@ -1,0 +1,437 @@
+#!/usr/bin/env python3
+"""os88bootrec - wrap a system disk in the BOOT RECORDER, and read its reports.
+
+    python3 tools/os88bootrec.py wrap build/os8088-360.img -o OUT.img
+    python3 tools/os88bootrec.py names OUT.json 017B 0060:72AC 179B:0166
+    python3 tools/os88bootrec.py report OUT.json BOOTLOG.TXT
+
+SPEC.md 127.7 is the contract, tools/bootrec/bootrec.asm the recorder.
+
+For a machine that FREEZES DURING BOOT, in the hands of a user with a camera.
+The kernel on the disk is the shipped KERNEL.SYS, byte for byte: only the boot
+sector is replaced, two files are added (BOOTREC.SYS, BOOTLOG.TXT) and four
+drivers no boot reads make room for them (DROP). All the
+instrumenting is done in RAM at stage 2's last jump, off tables this file makes
+from the kernel's own map and listing - so a report's numbers mean something
+only with the .json written beside the image. KEEP THAT FILE.
+"""
+import argparse
+import json
+import os
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+from os88fat import Fat12          # noqa: E402
+import os88layout                   # noqa: E402
+
+MON_KB = 32
+HDR = 4
+LOG_BYTES = 8192
+# What the 360KB disk gives up for the two files: SPEC.md 127.1 rule 6's list,
+# none of it read by a boot (a floppy boot asks for HIBER.DRV only when the
+# disk carries a hibernation).
+DROP = ("SAVER.DRV", "HIBER.DRV", "RAMDISK.DRV", "RAMPAGE.DRV")
+DATA_OPS = {"db", "dw", "dd", "dq", "dt", "times", "incbin", "resb", "resw",
+            "resd", "align", "alignb"}
+
+# The 512-byte blocks of the kernel that never match at the handoff: the boot
+# header's two words and the variables stage 2 and the splash write.
+OWN = ("00", "01", "02", "03")
+
+# What of `.text` is worth a one-shot INT 3: the boot's own path through it.
+# `.ovl` and `.boot3` are boot-only and get every label and every call.
+TEXT = ("kmain", "ui_task", "wm_paint_all", "cursor_show", "sch_idle_body",
+        "task_yield")
+
+VARS = ["ticks", "sch_lock", "sch_cur", "sch_top", "sch_coop", "sch_chbusy",
+        "sch_idleslot", "sch_idlewake", "sch_idlespin", "sch_fast",
+        "sch_old08", "sch_old08+2", "spl_live", "spl_busy", "spl_fseg",
+        "spl_ifp", "spl_ifseg", "cpu_tier", "vid_kind", "vid_seg", "vid_avail",
+        "disk_drive", "dsk_bootvol", "api_coldseg", "mem_base", "mem_top",
+        "snd_live", "ui_rebootq", "fdd_dbg_blk", "fdd_dbg_blk+2",
+        "fdd_dbg_blk+4", "fdd_dbg_blk+6", "fdd_dbg_blk+8", "fdd_dbg_blk+10",
+        "mou_bases", "mou_bases+2", "mou_need", "mou_p2st", "kbm_ivec",
+        "boot_ticks", "drv_tab+14", "clk_tier", "gfx_lockv", "cur_lazy"]
+
+
+def kernel_tables(build):
+    """syms, sections, equates - and the LISTING of that same assembly.
+
+    os88sym proves its own assembly byte-identical to build/kernel.bin and
+    runs whatever $NASM names, so a wrapper that adds `-l` gives the listing
+    of exactly the kernel on the disk.
+    """
+    tmp = tempfile.mkdtemp(prefix="os88bootrec")
+    lst = os.path.join(tmp, "k.lst")
+    real = os.environ.get("NASM", "nasm")
+    wrap = os.path.join(tmp, "nasm")
+    with open(wrap, "w") as f:
+        f.write('#!/bin/sh\nexec "%s" -l "%s" "$@"\n' % (real, lst))
+    os.chmod(wrap, 0o755)
+    os.environ["NASM"] = wrap
+    os.environ["OS88_NOSYMCACHE"] = "1"
+    os.environ["OS88_BUILD"] = build
+    import os88sym
+    try:
+        off, sect, equ = os88sym._load(os88sym._DEFAULT, True)
+        with open(lst, errors="replace") as f:
+            lines = f.read().split("\n")
+    finally:
+        os.environ["NASM"] = real
+        for p in (lst, wrap):
+            if os.path.exists(p):
+                os.unlink(p)
+        os.rmdir(tmp)
+    return off, sect, equ, lines
+
+
+LINE = re.compile(r"^ *\d+ (?:([0-9A-F]{8}) (\S+))? *(?:<\d+>)? ?(.*)$")
+LABEL = re.compile(r"^([A-Za-z_.$?@%][\w.$?@#~]*):?(?:\s|$)")
+
+
+def code_points(lines, off, sect):
+    """{(section, offset): name} of the labels that stand on an INSTRUCTION in
+    `.ovl`, `.boot3` and TEXT, and of the calls in the first two."""
+    want = {}
+    last = ""
+    pend = []
+    cursec = None
+    where = {}
+    for n, s in sect.items():
+        where.setdefault(n, s)
+    for ln in lines:
+        m = LINE.match(ln)
+        if not m:
+            continue
+        addr, hexb, src = m.groups()
+        code = src.split(";", 1)[0].rstrip()
+        lm = LABEL.match(code)
+        if lm and (code[lm.end(1):lm.end(1) + 1] == ":" ):
+            n = lm.group(1)
+            if n.startswith("."):
+                full = last + n
+            else:
+                full = last = n
+            if full in off:
+                pend.append(full)
+                cursec = where[full]
+            code = code[lm.end(1) + 1:].strip()
+        sm = re.match(r"\s*\[?section\s+(\.\w+)", code)
+        if sm:
+            cursec = sm.group(1)
+            pend = []
+            continue
+        if not addr or not hexb or hexb.startswith("<"):
+            continue
+        a = int(addr, 16)
+        op = code.split()[0].lower() if code.split() else ""
+        isdata = op in DATA_OPS or op == ""
+        for n in pend:
+            if off[n] == a and not isdata:
+                s = where[n]
+                g = n.split(".")[0]
+                if s in (".ovl", ".boot3") or (s == ".text" and g in TEXT):
+                    want.setdefault((s, a), n)
+        pend = []
+        if cursec in (".ovl", ".boot3") and op == "call" and last:
+            if where.get(last) == cursec and off[last] <= a:
+                want.setdefault((cursec, a), "%s+%Xh call" % (
+                    last, a - off[last]))
+    return want
+
+
+def add_file(fat, name, data):
+    """Add NAME; its sectors' LBAs, in order."""
+    fd, p = tempfile.mkstemp()
+    os.write(fd, data)
+    os.close(fd)
+    try:
+        fat.add(p, name)
+    finally:
+        os.unlink(p)
+    first = struct.unpack_from("<H", fat.find(name)[2], 26)[0]
+    lbas = [fat.cluster_lba(c) + i for c in fat.chain(first)
+            for i in range(fat.spc)]
+    return lbas[:-(-len(data) // 512)]
+
+
+def assemble(src, defs=()):
+    fd, p = tempfile.mkstemp()
+    os.close(fd)
+    try:
+        subprocess.run([os.environ.get("NASM", "nasm"), "-f", "bin",
+                        "-w+error", "-DMON_KB=%d" % MON_KB] + list(defs) +
+                       ["-o", p, os.path.join(HERE, "bootrec", src)],
+                       check=True)
+        with open(p, "rb") as f:
+            return bytearray(f.read())
+    finally:
+        if os.path.exists(p):
+            os.unlink(p)
+
+
+def wrap(a):
+    build = os.path.abspath(a.build)
+    off, sect, equ, lines = kernel_tables(build)
+    with open(os.path.join(build, "kernel.bin"), "rb") as f:
+        kern = f.read()
+    kseg = equ["KERNEL_SEG"] if "KERNEL_SEG" in equ else 0x60
+    segs = {".text": kseg, ".ovl": equ["FAT_SEG"], ".boot3": equ["B3_SEG"]}
+    pad = os88layout.boot2_pad()
+    fat = Fat12(a.image)
+    sysf = fat.read("KERNEL.SYS")
+    with open(os.path.join(build, "kernel.sys"), "rb") as f:
+        if f.read() != sysf:
+            raise SystemExit("os88bootrec: %s does not carry %s/kernel.sys - "
+                             "the tables would describe another kernel"
+                             % (a.image, a.build))
+
+    def filebyte(sec, o, n):
+        """The kernel's bytes at section:offset, out of kernel.bin."""
+        at = os88layout.seg_at(segs[sec], kseg) + o
+        return kern[at:at + n]
+
+    pts = code_points(lines, off, sect)
+    order = sorted(pts, key=lambda k: (segs[k[0]], k[1]))
+    at = {}
+    for n in off:                       # ...and who each call is OF
+        at.setdefault((sect[n], off[n]), n)
+    where = dict((v, k) for k, v in segs.items())
+    where[equ["COLD_SEG"]] = ".cold"
+    where[equ["BLOB_SEG_AT"]] = ".boot2"
+    for s, o in order:
+        if pts[s, o].endswith(" call"):
+            b = filebyte(s, o, 5)
+            t = None
+            if b[0] == 0xE8:
+                t = (s, (o + 3 + struct.unpack_from("<h", b, 1)[0]) & 0xFFFF)
+            elif b[0] == 0x9A:
+                to, ts = struct.unpack_from("<HH", b, 1)
+                t = (where.get(ts), to)
+            pts[s, o] += " " + at.get(t, "(indirect)")
+    names = [pts[k] for k in order]
+    tab = b"".join(struct.pack("<HHB", segs[s], o, 0) for s, o in order)
+    desk = names.index("ui_task")
+
+    # --- the variants' patches ------------------------------------------------
+    pats = []
+
+    def patch(mask, seg, o, old, new):
+        assert len(old) == len(new) <= 3
+        pats.append(struct.pack("<HHHH", mask, seg, o, len(old)) +
+                    old.ljust(3, b"\0") + new.ljust(3, b"\0"))
+
+    d0, d1 = off["cpu_detect"], off["cpu_detect.store"]
+    body = filebyte(".ovl", d0, d1 - d0)
+    done = 0
+    for tier in (1, 2):                 # `mov al, CPU_286` / `CPU_386`
+        i = body.find(bytes((0xB0, tier)))
+        if i >= 0:
+            patch(0x01, segs[".ovl"], d0 + i, bytes((0xB0, tier)), b"\xB0\0")
+            done += 1
+    if done != 2:
+        raise SystemExit("os88bootrec: cpu_detect no longer says B0 01 / B0 02")
+    h = off["sch_idle_body.rearm"] - 1
+    assert filebyte(".text", h, 1) == b"\xF4", "the idle task's hlt moved"
+    patch(0x02, kseg, h, b"\xF4", b"\x90")
+    o = off["dsk_fdd_probe"]
+    patch(0x04, segs[".ovl"], o, filebyte(".ovl", o, 3), b"\xB0\x01\xC3")
+    o = off["drv_sniff"]
+    patch(0x08, segs[".ovl"], o, filebyte(".ovl", o, 1), b"\xCB")
+    o = off["splf_anim"]
+    blob = equ["BLOB_SEG_AT"]
+    patch(0x20, blob, o, kern[o:o + 1], b"\xCB")
+
+    if a.hang:                          # the recorder's own test: stop there
+        how, _, n = a.hang.partition(":")
+        new = {"spin": b"\xEB\xFE", "cli": b"\xFA\xEB\xFE",
+               "ud": b"\x0F\xFF"}[how]
+        s = sect[n]
+        patch(0x4000, segs[s], off[n], filebyte(s, off[n], len(new)), new)
+
+    # --- variables, sums, the last jump ---------------------------------------
+    var, vnames = [], []
+    for v in VARS:
+        n, _, plus = v.partition("+")
+        if n not in off or sect[n] not in (".text", ".bss"):
+            continue
+        vnames.append(v)
+        short = "%s%s" % (n.split("_", 1)[-1][:6 - len(plus)], plus)
+        var.append(struct.pack("<HH", kseg, off[n] + int(plus or 0)) +
+                   short.encode().ljust(6)[:6])
+    end = os88layout.seg_at(segs[".boot3"], kseg) + section_len(off, sect, ".boot3")
+    img = kern[pad:end]
+    nsum = len(img) // 512
+    sums = b"".join(struct.pack("<H", sum(struct.unpack_from(
+        "<256H", img, i * 512)) & 0xFFFF) for i in range(nsum))
+    jmp = kern[:pad].find(struct.pack("<BHH", 0xEA, 0, kseg))
+    if jmp < 0 or kern[:pad].find(struct.pack("<BHH", 0xEA, 0, kseg),
+                                  jmp + 1) >= 0:
+        raise SystemExit("os88bootrec: stage 2's `jmp 0060:0000` is not the "
+                         "one far jump of its shape any more")
+
+    # --- the recorder's image -------------------------------------------------
+    mon = assemble("bootrec.asm")
+    bss = struct.unpack_from("<H", mon, 36)[0]
+    boot = bytes(fat.img[:512])
+    if mon[HDR:HDR + 4] != b"BREC":
+        raise SystemExit("os88bootrec: bootrec.asm's header moved")
+
+    def put(at, blob_):
+        if len(mon) & 1:
+            mon.append(0)
+        struct.pack_into("<H", mon, at, len(mon))
+        mon.extend(blob_)
+
+    def word(at, v):
+        struct.pack_into("<H", mon, at, v)
+    word(8, len(order)); put(10, tab)
+    word(12, len(pats)); put(14, b"".join(pats))
+    word(16, len(var)); put(18, b"".join(var))
+    word(20, nsum); put(22, sums)
+    put(24, boot)
+    word(26, blob); word(28, jmp)
+    word(30, off["vid_kind"]); word(32, desk)
+    for n in DROP:
+        if fat.find(n)[2] is not None:
+            fat.delete(n)
+    log = b"The boot recorder has not written a report on this disk yet.\r\n"
+    loglba = add_file(fat, "BOOTLOG.TXT", log.ljust(LOG_BYTES))
+    put(34, struct.pack("<%dH" % len(loglba), *loglba))
+    title = (a.title or os.path.basename(a.image)).encode()[:39]
+    mon[38:38 + len(title)] = title
+    while len(mon) % 512:
+        mon.append(0)
+    if len(mon) > bss:
+        raise SystemExit("os88bootrec: %d bytes of recorder and tables, and "
+                         "its bss is at %d" % (len(mon), bss))
+    log = b"The boot recorder has not written a report on this disk yet.\r\n"
+    monlba = add_file(fat, "BOOTREC.SYS", bytes(mon))
+    if a.readme:
+        with open(a.readme, "rb") as f:
+            t = f.read().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+        add_file(fat, "BOOTREC.TXT", t)
+
+    # --- the boot sector: ours, with the volume's own BPB ---------------------
+    bs = assemble("brboot.asm")
+    bs[3:62] = boot[3:62]
+    if len(monlba) > 40:
+        raise SystemExit("os88bootrec: the loader's sector table holds 40")
+    struct.pack_into("<%dH" % (len(monlba) + 1), bs, 428, len(monlba), *monlba)
+    fat.img[:512] = bs
+    with open(a.output, "wb") as f:
+        f.write(fat.img)
+
+    side = os.path.splitext(a.output)[0] + ".json"
+    js = {"image": os.path.basename(a.image), "title": title.decode(),
+          "steps": [["%04X:%04X" % (segs[s], o), n]
+                    for (s, o), n in zip(order, names)],
+          "vars": vnames, "segs": {k: v for k, v in segs.items()},
+          "cold": equ.get("COLD_SEG"), "blob": blob, "blocks": nsum,
+          "syms": sorted([sect[n], off[n], n] for n in off
+                         if sect[n] in (".text", ".cold", ".vga", ".bss",
+                                        ".ovl", ".boot3", ".boot2"))}
+    with open(side, "w") as f:
+        json.dump(js, f)
+    print("os88bootrec: %s: %d steps, %d patches, %d variables, %d blocks "
+          "summed; recorder %d bytes; names in %s"
+          % (a.output, len(order), len(pats), len(var), nsum, len(mon),
+             side))
+
+
+def section_len(off, sect, name):
+    return max(off[n] for n in off if sect[n] == name)
+
+
+# --- reading a report ----------------------------------------------------------
+def resolve(js, seg, o):
+    segs = js["segs"]
+    secs = []
+    for s, v in segs.items():
+        if v == seg:
+            secs.append(s)
+    if seg == segs[".text"]:
+        secs += [".vga", ".bss"]
+    if seg == js["blob"]:
+        secs.append(".boot2")
+    if js["cold"] and js["cold"] - 0x200 <= seg <= js["cold"]:
+        secs.append(".cold")            # home, or slid down over `.vga`
+    if seg >= 0xC000:
+        return "ROM"
+    best = None
+    for s, at, n in js["syms"]:
+        if s in secs and at <= o and (best is None or at >= best[1]):
+            best = (s, at, n)
+    return "%s+%Xh (%s)" % (best[2], o - best[1], best[0]) if best else "?"
+
+
+def names(a):
+    with open(a.json) as f:
+        js = json.load(f)
+    for t in a.what:
+        m = re.fullmatch(r"([0-9A-Fa-f]{4}):([0-9A-Fa-f]{4})", t)
+        if m:
+            print("%s  %s" % (t, resolve(js, int(m[1], 16), int(m[2], 16))))
+        else:
+            i = int(t.split("@")[0], 16)
+            print("%s  %s  %s" % ((t,) + tuple(js["steps"][i])))
+
+
+def report(a):
+    with open(a.json) as f:
+        js = json.load(f)
+    with open(a.log, "rb") as f:
+        text = f.read(8000).decode("latin1")
+    print(text.rstrip("\0 "))
+    print("\n--- decoded, newest first ---")
+    for m in re.finditer(r"\b([0-9A-F]{4})@([0-9A-F]{4})\b", text):
+        i, t = int(m[1], 16), int(m[2], 16)
+        if t and i < len(js["steps"]):
+            print("  tick %5d (%6.2f s)  %s  %s" % ((t, t / 18.2065) +
+                                                    tuple(js["steps"][i])))
+    print("--- the kernel image ---")
+    m = re.search(r"at the handoff (\d+) of \d+:\s*\n([0-9A-F ]*)", text)
+    if m:
+        bad = [b for b in m[2].split() if b not in OWN]
+        print("  %s" % (("BLOCKS CORRUPT IN RAM: " + " ".join(bad)) if bad else
+                        "as built (blocks 00-03 hold the splash's own "
+                        "variables and always differ)"))
+    print("--- addresses ---")
+    seen = set()
+    for m in re.finditer(r"\b([0-9A-F]{4}):([0-9A-F]{4})\b", text):
+        if m[0] not in seen and m[0] != "0000:0000":
+            seen.add(m[0])
+            print("  %s  %s" % (m[0], resolve(js, int(m[1], 16),
+                                              int(m[2], 16))))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = p.add_subparsers(dest="cmd", required=True)
+    w = sub.add_parser("wrap")
+    w.add_argument("image")
+    w.add_argument("-o", "--output", required=True)
+    w.add_argument("--build", default=os.path.join(ROOT, "build"))
+    w.add_argument("--title")
+    w.add_argument("--readme")
+    w.add_argument("--hang", metavar="spin|cli|ud:LABEL", help="TEST ONLY: "
+                   "make the boot stop at LABEL - looping, looping with "
+                   "interrupts off, or on an invalid opcode")
+    n = sub.add_parser("names")
+    n.add_argument("json")
+    n.add_argument("what", nargs="+")
+    r = sub.add_parser("report")
+    r.add_argument("json")
+    r.add_argument("log")
+    a = p.parse_args()
+    {"wrap": wrap, "names": names, "report": report}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    main()

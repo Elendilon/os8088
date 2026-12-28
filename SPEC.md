@@ -268561,6 +268561,55 @@ does not. Rule 5 holds with no `SYSTEM.CFG` (no driver to ask for), and rules
 and a probe added to the kernel's §9.9.1 handshake is a row added to §139's
 sections in the same change.
 
+### 127.6 The boot recorder (`make debugboot`; on demand, in no release)
+
+`build/debug-boot{-360,-720,-120,}.img`: the system disk of a geometry with
+`tools/bootrec/` in front of it, for a machine that **freezes during boot** in
+the hands of a user with a camera. It is not a debug disk by 127.1's rules (it
+opens no program) and not `bootdiag` (§2.9.10, a machine whose BIOS says
+`Disk error`): the kernel starts, and stops.
+
+**The kernel is the shipped one, byte for byte on the disk** - a freeze that is
+timing moves when the kernel is rebuilt (docs/FIELD-NOTES.md 61).
+`tools/os88bootrec.py wrap` replaces the boot sector (the original travels in
+the recorder and is entered at 0000:7C00), adds `BOOTREC.SYS` and
+`BOOTLOG.TXT`, drops four drivers no floppy boot reads, and writes the `.json`
+that names the report's numbers. The recorder takes 32KB off the top of
+memory and int 12h, then:
+
+1. **a hardware page**: CPU, ROM date and model, option ROMs, ports (reads
+   only), what the ROM answers to the kernel's own questions (int 15h
+   `C0h`/`88h`, 1Ah `02h`, 13h `08h`/`15h`, a PicoMEM's `60xxh`), `HLT` waking,
+   the PIT, memory by 64KB block, and **whether a CPU card's cache notices
+   DMA** (a track read over a buffer the CPU has cached, against one it has
+   not). Each line shows before its question is asked, so a test that stops
+   the machine is the last line up;
+2. **a menu**: normal, six single changes patched in RAM (the CPU reported as
+   an 8088, no `HLT`, no drive B: probe, no `drv_sniff`, the cache flushed
+   after each read, no splash animation), all six, and a single-stepped boot;
+3. **at stage 2's `jmp 0060:0000`** (aimed at the recorder once stage 2 is
+   running, so after stage 1's checksum): every 512-byte block of the expanded
+   kernel summed against the build, the variant's patches, and a **one-shot
+   `INT 3`** on every label and call of `.ovl` and `.boot3` and the boot's path
+   through `.text`;
+4. **while it boots**: the last three steps, the last int 13h and the sampled
+   `CS:IP` on scan rows 0-7 of a CGA's or Hercules's screen (none on a planar
+   one), written at the step itself, so **a freeze with interrupts off still
+   names its place**. IRQ0 is taken in FRONT of `sch_isr` after `sched_init`;
+5. **the report**, on a text screen: 30 s without a step or a BIOS call
+   (3 minutes without a step; 2 minutes without an `int 16h` poll once
+   `ui_task` ran), a CPU fault (0, 6, 7, 0Dh told from IRQ5 by the 8259), a
+   stray `INT 3`, or Ctrl and both Shifts. Four pages, then written to
+   `BOOTLOG.TXT`. The machine is not given back.
+
+`os88bootrec.py report IMG.json BOOTLOG.TXT` decodes a report, `names IMG.json
+017B 0060:72AC` what was read off a photograph. Blocks 00-03 always differ
+(the header's two words, the splash's variables). `wrap --hang
+spin|cli|ud:LABEL` makes a boot stop on purpose; `tests/bootrec.py` is that.
+The hooks keep to their own stack and pass each BIOS service's flags through
+unchanged, but a timer tick and a disk call do cost a little more than the
+shipped boot's.
+
 ## 128. Wire Arena — a text-mode arena shooter (`apps/wirearena/`, `WIRERENA.O88`)
 
 `WIRERENA.O88` is Wire Arena: a first-person arena shooter drawn in text mode.

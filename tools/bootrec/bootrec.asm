@@ -1,0 +1,2588 @@
+; =============================================================================
+; tools/bootrec/bootrec.asm - the BOOT RECORDER (SPEC.md 127.7)
+;
+; A freeze during boot on a machine we do not have, reported by a user with no
+; debugger and a camera. This is loaded BEFORE the disk's own boot sector and
+; watches the SHIPPED kernel boot, unmodified on the disk:
+;
+;   1. a page of hardware tests, before a byte of os8088 is read;
+;   2. a menu of variants, each a few bytes patched in RAM at the handoff;
+;   3. a one-shot INT 3 on every label of the boot code, so the last label
+;      reached is known (and on a 1bpp screen, DRAWN) even with interrupts off;
+;   4. int 13h logged with its result, every other BIOS service marked in/out;
+;   5. IRQ0 sampled in front of the kernel's own handler: CS:IP, registers;
+;   6. no progress for STALL_S seconds, a CPU fault, or both Shifts + Ctrl:
+;      the machine is taken over and the report is paged on a text screen,
+;      then written to BOOTLOG.TXT on the disk.
+;
+; tools/os88bootrec.py wraps a system image with it, appends the tables (the
+; labels, the patches, the kernel's checksums) out of the kernel's own map, and
+; decodes a report's numbers back into names.
+;
+; CS = DS = the recorder's segment, at the top of conventional memory. Its own
+; stack; IF = 0 whenever SS is its own, except in the takeover.
+; =============================================================================
+cpu 8086
+bits 16
+org 0
+
+%ifndef MON_KB
+%define MON_KB 32
+%endif
+BSS         equ 0x3C00          ; the image and its tables end under here
+MON_TOP     equ MON_KB * 1024
+
+STALL_S     equ 30              ; seconds without a sign of life in the boot
+LOOP_S      equ 180             ; ...or this long with BIOS calls but no label
+DESK_S      equ 120             ; ...and after the desktop, no int 16h poll
+NLAB        equ 35              ; labels kept
+NDSK        equ 12              ; int 13h calls kept
+NSMP        equ 28              ; CS:IP samples kept
+NTRC        equ 14              ; steps kept by the slow trace
+NPAGE       equ 4
+PGSZ        equ 2000            ; 25 x 80 characters
+KSEG        equ 0x0060
+VTXT        equ 0xB800
+
+    jmp near start
+    align 4, db 0
+; --- the header tools/os88bootrec.py fills in (offsets are its contract) -----
+hdr:
+h_magic:    db 'BREC'           ; 4
+h_ntab:     dw 0                ; 8   labels in the table
+h_tab:      dw 0                ; 10  -> 5 bytes each: seg, off, saved opcode
+h_npat:     dw 0                ; 12  patches
+h_pat:      dw 0                ; 14  -> 14 bytes each: mask, seg, off, n,
+                                ;        old[3], new[3]
+h_nvar:     dw 0                ; 16
+h_var:      dw 0                ; 18  -> 10 bytes each: seg, off, name[6]
+h_nsum:     dw 0                ; 20  512-byte blocks of the kernel at 0060:0
+h_sum:      dw 0                ; 22  -> a word sum each
+h_boot:     dw 0                ; 24  -> the disk's own boot sector
+h_bseg:     dw 0                ; 26  stage 2's segment...
+h_bjmp:     dw 0                ; 28  ...and its `jmp 0060:0000`
+h_vkind:    dw 0                ; 30  [vid_kind], in KSEG
+h_desk:     dw 0                ; 32  the label index that means "desktop"
+h_log:      dw 0                ; 34  -> BOOTLOG.TXT's sectors, an LBA each
+            dw BSS              ; 36  the image and its tables end under it
+h_name:     times 40 db 0       ; 38  what was wrapped, NUL-terminated
+
+; =============================================================================
+; Text: everything goes into an 80x25 character page at ES:DI = DS:page, and
+; `flush` puts a page on the text screen
+; =============================================================================
+%macro AT 2                     ; row, column -> DI in the current page
+    mov di, [pg]
+    add di, (%1) * 80 + (%2)
+%endmacro
+%macro SAY 1+
+    call saycs
+    db %1, 0
+%endmacro
+
+saycs:                          ; print the string after the call
+    push bp
+    mov bp, sp
+    push si
+    push ax
+    mov si, [ss:bp+2]
+.n: lodsb
+    or al, al
+    jz .e
+    stosb
+    jmp short .n
+.e: mov [ss:bp+2], si
+    pop ax
+    pop si
+    pop bp
+    ret
+
+hex4:                           ; AX
+    push ax
+    mov al, ah
+    call hex2
+    pop ax
+hex2:                           ; AL
+    push ax
+    push cx
+    mov cl, 4
+    shr al, cl
+    call hex1
+    pop cx
+    pop ax
+hex1:
+    push ax
+    and al, 0x0F
+    add al, 0x90
+    daa
+    adc al, 0x40
+    daa
+    stosb
+    pop ax
+    ret
+
+dec5:                           ; AX in decimal, no padding
+    push ax
+    push bx
+    push cx
+    push dx
+    mov bx, 10
+    xor cx, cx
+.d: xor dx, dx
+    div bx
+    push dx
+    inc cx
+    or ax, ax
+    jnz .d
+.p: pop ax
+    add al, '0'
+    stosb
+    loop .p
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+
+clrpage:                        ; AX = the page's offset: made current, blank
+    mov [pg], ax
+    mov di, ax
+    mov cx, PGSZ / 2
+    mov ax, '  '
+    rep stosw
+    ret
+
+flush:                          ; the current page -> the text screen, and only
+    push ax                     ; the cells that changed, each in a horizontal
+    push bx                     ; retrace: a CGA snows on any other write, and
+    push cx                     ; a photograph is the whole point of the screen
+    push dx
+    push si
+    push di
+    push es
+    mov si, [pg]
+    mov ax, 0x0040
+    mov es, ax
+    mov ax, VTXT
+    cmp byte [es:0x49], 7
+    jne .c
+    mov ah, 0xB0
+.c: mov es, ax
+    xor di, di                  ; the cell, in bytes
+    mov bx, shad
+    mov cx, PGSZ
+.l: lodsb
+    cmp al, [bx]
+    je .s
+    mov [bx], al
+    mov ah, 0x07
+    push cx
+    push ax
+    mov cx, 200                 ; (bounded: a card with no 3DAh still draws)
+    mov dx, 0x3DA
+    cli
+.w1: in al, dx
+    test al, 1
+    loopnz .w1
+    mov cx, 200
+.w0: in al, dx
+    test al, 1
+    loopz .w0
+    pop ax
+    stosw
+    sti
+    pop cx
+    jmp short .n
+.s: inc di
+    inc di
+.n: inc bx
+    loop .l
+    pop es
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+
+textmode:                       ; an 80-column text screen, no cursor. A
+    int 0x11                    ; monochrome card keeps mode 7
+    and al, 0x30
+    cmp al, 0x30
+    mov ax, 0x0003
+    jne .m
+    mov al, 7
+.m: int 0x10
+    mov ah, 1
+    mov cx, 0x2000
+    int 0x10
+    cld
+    mov di, shad                ; the mode set blanked it
+    mov cx, PGSZ / 2
+    mov ax, '  '
+    rep stosw
+    ret
+
+; =============================================================================
+; Entry: from brboot.asm, DL = the drive, IF = 1
+; =============================================================================
+start:
+    cli
+    mov ax, cs
+    mov ds, ax
+    mov es, ax
+    mov ss, ax
+    mov sp, MON_TOP
+    sti
+    cld
+    mov di, BSS                 ; the bss is ours to clear
+    mov cx, (bss_end - BSS + 1) / 2
+    xor ax, ax
+    rep stosw
+    mov [drive], dl
+    call textmode
+    mov ax, page0
+    call clrpage
+    call hwtests
+    call menu
+    call install
+
+    ; --- the disk's own boot sector, where the BIOS would have put it --------
+    xor ax, ax
+    mov es, ax
+    mov si, [h_boot]
+    mov di, 0x7C00
+    mov cx, 256
+    rep movsw
+    mov dl, [drive]
+    cli
+    mov ds, ax
+    mov ss, ax
+    mov sp, 0x7C00
+    sti
+    jmp 0x0000:0x7C00
+
+; =============================================================================
+; The hardware page. Each line is flushed BEFORE the thing it asks, so a test
+; that stops the machine is the last line on the screen.
+; =============================================================================
+%macro ROMCALL 2                ; the result of a BIOS call: CF, AX BX CX DX
+    call flush
+    mov ax, %2
+    call romcall
+%endmacro
+
+romcall:                        ; AX, DX in; prints 'c AX BX CX DX'
+    push bp
+    push di
+    push es
+    mov bx, 0xBBBB              ; known values, not junk
+    stc
+    mov cx, 0xCCCC
+    call [romvec]
+    pop es
+    pop di
+    pop bp
+    push ax
+    mov al, '0'
+    adc al, 0
+    stosb
+    mov al, ' '
+    stosb
+    pop ax
+    call hex4
+    mov al, ' '
+    stosb
+    mov ax, bx
+    call hex4
+    mov al, ' '
+    stosb
+    mov ax, cx
+    call hex4
+    mov al, ' '
+    stosb
+    mov ax, dx
+    call hex4
+    sti
+    cld
+    ret
+do13: int 0x13
+    ret
+do15: int 0x15
+    ret
+do1a: int 0x1A
+    ret
+
+ticksnow:                       ; AX = the BIOS tick's low word
+    push es
+    xor ax, ax
+    mov es, ax
+    mov ax, [es:0x046C]
+    pop es
+    ret
+
+%macro PORT 2                   ; label, port
+    SAY %1
+    mov dx, %2
+    in al, dx
+    call hex2
+%endmacro
+
+hwtests:
+    AT 0, 0
+    SAY 'os8088 BOOT RECORDER - HARDWARE PAGE.  PLEASE PHOTOGRAPH THIS SCREEN.'
+    AT 1, 0
+    mov si, h_name
+.nm: lodsb
+    or al, al
+    jz .nmd
+    stosb
+    jmp short .nm
+.nmd:
+    ; --- the CPU, the ROM ----------------------------------------------------
+    AT 2, 0
+    SAY 'CPU '
+    pushf
+    pop ax
+    and ax, 0x0FFF
+    push ax
+    popf
+    pushf
+    pop ax
+    and ax, 0xF000
+    cmp ax, 0xF000
+    mov al, '0'
+    je .cpu
+    mov ax, 0xF000
+    push ax
+    popf
+    pushf
+    pop ax
+    and ax, 0xF000
+    mov al, '2'
+    jz .cpu
+    mov al, '3'
+.cpu:
+    stosb
+    SAY '86  ROM date '
+    push ds
+    mov ax, 0xF000
+    mov ds, ax
+    mov si, 0xFFF5
+    mov cx, 8
+    rep movsb
+    pop ds
+    SAY ' model '
+    push es
+    mov ax, 0xF000
+    mov es, ax
+    mov al, [es:0xFFFE]
+    pop es
+    call hex2
+    SAY '  int11 '
+    int 0x11
+    call hex4
+    SAY ' int12 '
+    int 0x12
+    call dec5
+    SAY '+', '0' + MON_KB / 10, '0' + MON_KB % 10, 'K  drive '
+    mov al, [drive]
+    call hex2
+
+    ; --- option ROMs ---------------------------------------------------------
+    AT 3, 0
+    SAY 'ROMs'
+    mov bx, 0xC000
+    mov cx, 8
+.rom:
+    push ds
+    mov ds, bx
+    cmp word [0], 0xAA55
+    mov al, [2]
+    pop ds
+    jne .romn
+    push ax
+    mov al, ' '
+    stosb
+    mov ax, bx
+    call hex4
+    mov al, ':'
+    stosb
+    pop ax
+    call hex2
+    dec cx
+    jz .romd
+.romn:
+    add bx, 0x0080
+    cmp bx, 0xF600
+    jb .rom
+.romd:
+
+    ; --- ports, read only ----------------------------------------------------
+    AT 4, 0
+    SAY 'ports'
+    PORT ' 20=', 0x20
+    PORT ' 21=', 0x21
+    PORT ' A1=', 0xA1
+    PORT ' 60=', 0x60
+    PORT ' 61=', 0x61
+    PORT ' 62=', 0x62
+    PORT ' 64=', 0x64
+    PORT ' 71=', 0x71
+    PORT ' 92=', 0x92
+    PORT ' 3F2=', 0x3F2
+    PORT ' 3F4=', 0x3F4
+
+    ; --- the ROM's answers to what the kernel asks ---------------------------
+    mov word [romvec], do15
+    AT 5, 0
+    SAY 'int15 C0: '
+    ROMCALL 15, 0xC000
+    AT 5, 40
+    SAY 'int15 88: '
+    ROMCALL 15, 0x8800
+    mov word [romvec], do1a
+    AT 6, 0
+    SAY 'int1A 02: '
+    ROMCALL 1A, 0x0200
+    mov word [romvec], do13
+    ; a PicoMEM counts its reads of port 2A3h, and the kernel asks its BIOS
+    ; two questions in the phase the splash calls 'Looking for Drives'
+    ; (disk.inc's dsk_fdd_pmemu, drv_sniff's DSK_PMHD). Asked only of a
+    ; machine whose port counts, as the kernel does
+    AT 6, 40
+    SAY '2A3:'
+    mov dx, 0x2A3
+    mov cx, 4
+    in al, dx
+    mov ah, al
+    xor bx, bx
+.ramp:
+    mov al, ' '
+    stosb
+    in al, dx
+    call hex2
+    inc ah
+    cmp al, ah
+    je .rg
+    inc bx
+    mov ah, al
+.rg:
+    loop .ramp
+    or bx, bx
+    jz .pm
+    SAY ' no PicoMEM'
+    jmp .nopm
+.pm:
+    SAY ' PicoMEM'
+    AT 15, 0
+    SAY 'int13 6000: '
+    mov dx, 0x1234
+    ROMCALL 13, 0x6000
+    AT 15, 40
+    SAY 'int13 6003: '
+    mov dx, 0x1234
+    ROMCALL 13, 0x6003
+.nopm:
+                                ; rows 7-9: AH=08h and 15h for three units
+    mov byte [tmp], 0
+.unit:
+    mov bl, [tmp]
+    xor bh, bh
+    mov al, [bx+units]
+    mov [tmp+1], al
+    mov ax, 80
+    mul bx
+    add ax, 7 * 80
+    add ax, [pg]
+    mov di, ax
+    push di
+    SAY 'int13 08 dl='
+    mov al, [tmp+1]
+    call hex2
+    mov al, ' '
+    stosb
+    mov dl, [tmp+1]
+    ROMCALL 13, 0x0800
+    pop di
+    add di, 40
+    SAY 'int13 15 dl='
+    mov al, [tmp+1]
+    call hex2
+    mov al, ' '
+    stosb
+    mov dl, [tmp+1]
+    ROMCALL 13, 0x1500
+    inc byte [tmp]
+    cmp byte [tmp], 3
+    jb .unit
+
+    ; --- interrupts and time -------------------------------------------------
+    AT 10, 0
+    SAY 'LOOPs a tick '
+    call flush
+    call ticksnow
+    mov bx, ax
+.sync:
+    call ticksnow
+    cmp ax, bx
+    je .sync
+    mov bx, ax
+    xor dx, dx                  ; DX = passes of 256 loops in one tick
+.spd:
+    mov cx, 256
+    loop $
+    inc dx
+    call ticksnow
+    cmp ax, bx
+    je .spd
+    mov ax, dx
+    call dec5
+    SAY '*256   HLT wakes: '
+    call flush
+    call ticksnow
+    mov bx, ax
+    mov cx, 5
+.hlt:
+    sti
+    hlt
+    loop .hlt
+    call ticksnow
+    sub ax, bx
+    SAY 'yes, 5 HLTs = '
+    call dec5
+    SAY ' ticks'
+
+    ; the 8253 counting, and the 8259's idea of IRQ0
+    AT 11, 0
+    SAY 'PIT latches '
+    mov cx, 6
+.pit:
+    push cx
+    mov al, 0
+    out 0x43, al
+    in al, 0x40
+    mov ah, al
+    in al, 0x40
+    xchg al, ah
+    call hex4
+    mov al, ' '
+    stosb
+    mov cx, 200
+    loop $
+    pop cx
+    loop .pit
+    SAY ' self-modifying code: '
+    mov al, 0
+    mov byte [cs:.smc+1], 0x5A
+.smc:
+    mov al, 0xA5                ; 5A = saw the write, A5 = ran the old byte
+    mov byte [cs:.smc+1], 0xA5
+    call hex2
+
+    ; --- memory: every 64KB block written, then every block verified ---------
+    AT 12, 0
+    SAY 'memory 1000 up: '
+    call flush
+    mov bx, 0x1000
+.mw:
+    call memfill
+    add bx, 0x1000
+    call memlast
+    jbe .mw
+    mov bx, 0x1000
+.mr:
+    call memtest                ; CX = words wrong
+    or cx, cx
+    jz .mg
+    mov ax, bx
+    call hex4
+    SAY ' BAD:'
+    mov ax, cx
+    call hex4
+    mov al, ' '
+    stosb
+    jmp short .mn
+.mg:
+    SAY 'ok '
+.mn:
+    add bx, 0x1000
+    call memlast
+    jbe .mr
+
+    call disktests
+    call flush
+    ret
+units: db 0, 1, 0x80
+
+memlast:                        ; CF/ZF of BX against the last whole block
+    push ax
+    mov ax, cs
+    sub ax, 0x1000
+    cmp bx, ax
+    pop ax
+    ret
+memfill:                        ; a word in every 16 bytes: its own paragraph
+    push di
+    push es
+    mov es, bx
+    xor di, di
+    mov ax, bx
+    mov cx, 4096
+.l: mov [es:di], ax
+    add di, 16
+    inc ax
+    loop .l
+    pop es
+    pop di
+    ret
+memtest:
+    push es
+    push dx
+    push si
+    mov es, bx
+    xor si, si
+    mov ax, bx
+    mov cx, 4096
+    xor dx, dx
+.l: cmp [es:si], ax
+    je .g
+    inc dx
+.g: add si, 16
+    inc ax
+    loop .l
+    mov cx, dx
+    pop si
+    pop dx
+    pop es
+    ret
+
+; --- the disk, and the cache over DMA ----------------------------------------
+; A CPU card with a cache of its own must notice the 8237 writing memory
+; behind it. Buffer A is read, summed (so it is IN the cache), read again with
+; ANOTHER track, and compared with buffer B, which the CPU has never touched.
+; Our own copy of the diskette table, EOT = this disk's, as stage 1 makes it.
+BUFA equ 0x1000                 ; 16KB apart: the same lines of any small
+BUFB equ 0x1400                 ; direct-mapped cache, and all under 128KB
+BUFC equ 0x1800
+rdtrk:                          ; CH = cylinder, DH = head, AL = sectors,
+    push es                     ; ES:0 <- BX; out CF, AH; [rdt] = ticks
+    mov es, bx
+    mov [rda], ax
+    call ticksnow
+    mov [rdt], ax
+    mov ax, [rda]
+    xor bx, bx
+    mov cl, 1
+    mov dl, [drive]
+    mov ah, 2
+    int 0x13
+    mov [rda], ax
+    pushf
+    call ticksnow
+    sub ax, [rdt]
+    mov [rdt], ax
+    mov ax, [rda]
+    popf
+    pop es
+    sti
+    cld
+    ret
+rdsay:                          ; 'AX tN ' or 'ERR AX '
+    jnc .o
+    SAY 'ERR '
+.o: call hex4
+    SAY ' t'
+    mov ax, [rdt]
+    call dec5
+    mov al, ' '
+    stosb
+    ret
+cmpbuf:                         ; segments SI, BX; CX words -> AX = differing
+    push ds
+    push es
+    push di
+    push dx
+    mov ds, si
+    mov es, bx
+    xor si, si
+    xor di, di
+    xor dx, dx
+.l: cmpsw
+    je .s
+    inc dx
+.s: loop .l
+    mov ax, dx
+    pop dx
+    pop di
+    pop es
+    pop ds
+    ret
+touch:                          ; read CX words of segment BX with the CPU
+    push ds
+    push si
+    push ax
+    mov ds, bx
+    xor si, si
+    rep lodsw
+    pop ax
+    pop si
+    pop ds
+    ret
+
+disktests:
+    AT 13, 0
+    int 0x12
+    cmp ax, 112
+    jae .room
+    SAY 'disk tests skipped: too little memory'
+    ret
+.room:
+    push ds                     ; the diskette table, EOT patched
+    push es
+    push di
+    xor ax, ax
+    mov es, ax
+    mov ax, [es:0x78]
+    mov [dpt], ax
+    mov ax, [es:0x7A]
+    mov [dpt+2], ax
+    lds si, [es:0x78]
+    mov di, 0x0580
+    mov cx, 11
+    rep movsb
+    pop di
+    pop es
+    pop ds
+    push es
+    xor ax, ax
+    mov es, ax
+    mov bx, [h_boot]
+    mov al, [bx+24]             ; sectors a track, from the disk's own BPB
+    mov [spt], al
+    mov [es:0x0584], al
+    mov word [es:0x78], 0x0580
+    mov word [es:0x7A], 0
+    pop es
+
+    SAY 'disk: track 0 -> A '
+    call flush
+    mov bx, BUFA
+    mov ch, 0
+    mov dh, 0
+    mov al, [spt]
+    call rdtrk
+    call rdsay
+    mov bx, BUFA                ; into the cache
+    call trkwords
+    call touch
+    SAY ' track 1 -> A '
+    call flush
+    mov bx, BUFA
+    mov ch, 1
+    mov dh, 0
+    mov al, [spt]
+    call rdtrk
+    call rdsay
+    SAY ' track 1 -> B '
+    call flush
+    mov bx, BUFB
+    mov ch, 1
+    mov dh, 0
+    mov al, [spt]
+    call rdtrk
+    call rdsay
+    AT 14, 0
+    SAY 'CACHE/DMA words of A that are stale: '
+    mov si, BUFA
+    mov bx, BUFB
+    call trkwords
+    call cmpbuf
+    call hex4
+    or ax, ax
+    jnz .bad
+    SAY ' (good)'
+    jmp short .one
+.bad:
+    SAY ' **** BAD ****'
+.one:
+    ; one sector at a time against the whole track
+    AT 14, 52
+    SAY 'by sector: '
+    call flush
+    mov byte [tmp], 1
+.sec:
+    push es
+    mov ax, BUFC
+    mov es, ax
+    mov cl, [tmp]
+    mov ch, 1
+    mov dh, 0
+    mov dl, [drive]
+    mov bh, cl
+    dec bh
+    shl bh, 1
+    xor bl, bl
+    mov ax, 0x0201
+    int 0x13
+    pop es
+    sti
+    cld
+    inc byte [tmp]
+    mov al, [tmp]
+    cmp al, [spt]
+    jbe .sec
+    mov si, BUFC
+    mov bx, BUFB
+    call trkwords
+    call cmpbuf
+    call hex4
+    SAY ' differ'
+    push es                     ; the ROM's table back: the disk's own boot
+    xor ax, ax                  ; sector makes its own copy
+    mov es, ax
+    mov ax, [dpt]
+    mov [es:0x78], ax
+    mov ax, [dpt+2]
+    mov [es:0x7A], ax
+    pop es
+    ret
+trkwords:
+    mov ch, [spt]
+    xor cl, cl
+    ret
+
+; =============================================================================
+; The menu
+; =============================================================================
+menu:
+    AT 16, 0
+    SAY '1  NORMAL BOOT - start with this one'
+    AT 17, 0
+    SAY '2  treat the CPU as an 8088'
+    AT 18, 0
+    SAY '3  never use HLT'
+    AT 19, 0
+    SAY '4  skip the drive B: test'
+    AT 16, 40
+    SAY '5  skip the sound/disk sniff'
+    AT 17, 40
+    SAY '6  flush the CPU cache after disk reads'
+    AT 18, 40
+    SAY '7  no loading animation'
+    AT 19, 40
+    SAY '8  SAFE: all of 2 to 7 together'
+    AT 20, 0
+    SAY '9  normal + SLOW TRACE (minutes; only if 1 freezes and no report appears)'
+    AT 22, 0
+    SAY 'PHOTOGRAPH THIS SCREEN, then press 1.   (1 starts by itself in      s)'
+    call flush
+.drain:                         ; nothing typed before the menu counts
+    mov ah, 1
+    int 0x16
+    jz .drained
+    xor ah, ah
+    int 0x16
+    jmp short .drain
+.drained:
+    call ticksnow
+    mov [t0], ax
+.w:
+    call ticksnow
+    sub ax, [t0]
+    xor dx, dx
+    mov bx, 18
+    div bx
+    mov bx, 90
+    sub bx, ax
+    jbe .one
+    mov ax, bx
+    AT 22, 63
+    push ax
+    mov ax, '  '
+    stosw
+    sub di, 2
+    pop ax
+    call dec5
+    call flush
+    mov ah, 1
+    int 0x16
+    jz .w
+    xor ah, ah
+    int 0x16
+    sub al, '1'
+    cmp al, 8
+    ja .w
+    jmp short .got
+.one:
+    xor al, al
+.got:
+    mov [var], al
+    xor ah, ah
+    mov bx, ax
+    shl bx, 1
+    mov ax, [bx+masks]
+    mov [mask], ax
+    AT 22, 0
+    SAY 'VARIANT '
+    mov al, [var]
+    add al, '1'
+    stosb
+    SAY ' - starting os8088. If it stops, WAIT 4 MINUTES for a report.          '
+    call flush
+    ret
+; bit 0 tier, 1 hlt, 2 fdd probe, 3 sniff, 4 cache flush, 5 animation, 7 trace
+masks: dw 0, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x3F, 0x80
+
+; =============================================================================
+; Hooks
+; =============================================================================
+%macro HOOK 3                   ; vector, handler, where the old one goes
+    mov ax, [es:(%1)*4]
+    mov [%3], ax
+    mov ax, [es:(%1)*4+2]
+    mov [%3+2], ax
+    mov word [es:(%1)*4], %2
+    mov [es:(%1)*4+2], cs
+%endmacro
+install:
+    cli
+    push es
+    xor ax, ax
+    mov es, ax
+    push ds                     ; the vectors as the ROM left them: the report
+    push es                     ; puts them back before it calls the BIOS
+    pop ds
+    pop es
+    xor si, si
+    mov di, ivt
+    mov cx, 512
+    rep movsw
+    push es
+    pop ds
+    xor ax, ax
+    mov es, ax
+    HOOK 0x08, i08, old08
+    HOOK 0x13, i13, old13
+    HOOK 0x10, w10, old10
+    HOOK 0x11, w11, old11
+    HOOK 0x12, w12, old12
+    HOOK 0x15, w15, old15
+    HOOK 0x16, w16, old16
+    HOOK 0x1A, w1A, old1A
+    HOOK 0x00, f00, old00
+    HOOK 0x01, i01, old01
+    HOOK 0x03, i03, old03
+    HOOK 0x06, f06, old06
+    HOOK 0x07, f07, old07
+    HOOK 0x0D, f0D, old0D
+    pop es
+    mov si, svn
+    mov di, svs + SV_NUM
+    mov cx, NSV
+.sn:
+    lodsb
+    mov [di], al
+    add di, SV_SZ
+    loop .sn
+    mov ax, labs                ; the rings start empty at their bases
+    mov [labp], ax
+    mov word [dskp], dsk
+    mov word [smpp], smp
+    mov word [trp], trc
+    mov byte [armed], 1
+    sti
+    ret
+svn: db 0x10, 0x11, 0x12, 0x13, 0x15, 0x16, 0x1A
+
+; --- the interrupt hooks' own stack -------------------------------------------
+; The kernel's task stacks are sized to its own interrupts, so nothing of ours
+; beyond the CPU's frame may stand on one. IF = 0 and TF = 0 from the CPU, and
+; no hook that uses this enters another, so one stack and one set of cells do.
+; After ENTER: DS = ours, ES:BX -> the interrupted IP, CS, FLAGS
+%macro ENTER_ 0
+    mov [cs:x_ax], ax
+    mov [cs:x_ss], ss
+    mov [cs:x_sp], sp
+    mov ax, cs
+    mov ss, ax
+    mov sp, MON_TOP - 1200
+    push bx
+    push cx
+    push dx
+    push si
+    push di
+    push bp
+    push ds
+    push es
+    mov ds, ax
+    les bx, [x_sp]
+    cld
+%endmacro
+%macro LEAVE_ 0
+    pop es
+    pop ds
+    pop bp
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    mov ss, [cs:x_ss]
+    mov sp, [cs:x_sp]
+    mov ax, [cs:x_ax]
+%endmacro
+
+; --- a BIOS service, marked in and out ---------------------------------------
+; The caller's FLAGS go in the frame the ROM sees and the ROM's come back with
+; `retf 2`, so CF, ZF and IF cross exactly as they would without us.
+SV_IN  equ 0
+SV_NUM equ 1
+SV_AX  equ 2
+SV_CS  equ 4
+SV_IP  equ 6
+SV_N   equ 8
+SV_SZ  equ 10
+%macro WRAP 3                   ; label, slot, old
+%1:
+    push bp
+    mov bp, sp
+    push ds
+    push cs
+    pop ds
+    push ax
+    mov [%2+SV_AX], ax
+    mov ax, [bp+2]
+    mov [%2+SV_IP], ax
+    mov ax, [bp+4]
+    mov [%2+SV_CS], ax
+    mov ax, [bp+6]
+    mov [wfl], ax
+    inc word [%2+SV_N]
+    mov byte [%2+SV_IN], 1
+    pop ax
+    pop ds
+    pop bp
+    push word [cs:wfl]
+    call far [cs:%3]
+    pushf
+    mov byte [cs:%2+SV_IN], 0
+    popf
+    retf 2
+%endmacro
+    WRAP w10, s10, old10
+    WRAP w11, s11, old11
+    WRAP w12, s12, old12
+    WRAP w1A, s1A, old1A
+w15:                            ; int 15h AH=4Fh/90h/91h come from the ROM's
+    cmp ah, 0x4F                ; own handlers: not a call anybody made
+    je .far
+    cmp ah, 0x90
+    je .far
+    cmp ah, 0x91
+    jne w15b
+.far:
+    jmp far [cs:old15]
+    WRAP w15b, s15, old15
+w16:                            ; every poll is a sign of life
+    mov word [cs:quiet], 0
+    WRAP w16b, s16, old16
+
+; --- int 13h -----------------------------------------------------------------
+DK_AX  equ 0
+DK_BX  equ 2
+DK_CX  equ 4
+DK_DX  equ 6
+DK_ES  equ 8
+DK_CS  equ 10
+DK_IP  equ 12
+DK_RAX equ 14
+DK_T   equ 16
+DK_DT  equ 18
+DK_ST  equ 20                   ; 0 = still in, 1 = back, 2 = back with CF
+DK_SZ  equ 22
+i13:
+    push bp
+    mov bp, sp
+    push ds
+    push cs
+    pop ds
+    push ax
+    push bx
+    mov byte [s13+SV_IN], 1
+    inc word [s13+SV_N]
+    mov [s13+SV_AX], ax
+    mov bx, [dskp]
+    mov [bx+DK_AX], ax
+    pop ax                      ; (the caller's BX)
+    push ax
+    mov [bx+DK_BX], ax
+    mov [bx+DK_CX], cx
+    mov [bx+DK_DX], dx
+    mov [bx+DK_ES], es
+    mov ax, [bp+2]
+    mov [bx+DK_IP], ax
+    mov [s13+SV_IP], ax
+    mov ax, [bp+4]
+    mov [bx+DK_CS], ax
+    mov [s13+SV_CS], ax
+    mov ax, [bp+6]
+    mov [wfl], ax
+    mov ax, [mt]
+    mov [bx+DK_T], ax
+    mov byte [bx+DK_ST], 0
+    mov word [quiet], 0
+    mov ax, [bp+4]
+    cmp byte [patched], 0
+    jne .go
+    cmp ax, [h_bseg]            ; STAGE 2 IS READING: its blob is aboard and
+    jne .go                     ; stage 1 has summed it, so its last jump can
+    call patchjmp               ; be aimed at us
+.go:
+    call lv13in
+    pop bx
+    pop ax
+    pop ds
+    pop bp
+    push word [cs:wfl]
+    call far [cs:old13]
+    pushf
+    push bp
+    mov bp, sp
+    push ds
+    push cs
+    pop ds
+    push ax
+    push bx
+    mov byte [s13+SV_IN], 0
+    mov word [quiet], 0
+    mov bx, [dskp]
+    mov [bx+DK_RAX], ax
+    mov ax, [mt]
+    sub ax, [bx+DK_T]
+    mov [bx+DK_DT], ax
+    mov al, [bp+2]
+    and al, 1
+    inc ax
+    mov [bx+DK_ST], al
+    add bx, DK_SZ
+    cmp bx, dsk + NDSK * DK_SZ
+    jb .nw
+    mov bx, dsk
+.nw:
+    mov [dskp], bx
+    call lv13out
+    test byte [mask], 0x10
+    jz .nf
+    call cflush
+.nf:
+    pop bx
+    pop ax
+    pop ds
+    pop bp
+    popf
+    retf 2
+
+cflush:                         ; 32KB of reads: any small cache is all ours
+    push cx
+    push si
+    push ax
+    push ds
+    pushf
+    cld
+    mov ax, 0x1000
+    mov ds, ax
+    xor si, si
+    mov cx, 16384
+    rep lodsw
+    popf
+    pop ds
+    pop ax
+    pop si
+    pop cx
+    ret
+
+patchjmp:                       ; the blob's `EA 00 00 60 00` -> handoff
+    push es
+    push bx
+    mov es, [h_bseg]
+    mov bx, [h_bjmp]
+    cmp word [es:bx], 0x00EA
+    jne .no
+    cmp word [es:bx+3], KSEG
+    jne .no
+    mov word [es:bx+1], handoff
+    mov [es:bx+3], cs
+    mov byte [patched], 1
+.no:
+    pop bx
+    pop es
+    ret
+
+; =============================================================================
+; The handoff: the kernel is expanded, and nothing of it has run
+; =============================================================================
+handoff:
+    mov [cs:hs_ss], ss
+    mov [cs:hs_sp], sp
+    pushf
+    push ax
+    push bx
+    push cx
+    push dx
+    push si
+    push di
+    push bp
+    push ds
+    push es
+    mov [cs:hs_sp2], sp
+    cli
+    push cs
+    pop ds
+    push cs
+    pop ss
+    mov sp, MON_TOP - 1024      ; not the interrupt hooks' top
+    cld
+    ; --- did the kernel arrive, and expand, right? ---------------------------
+    mov si, [h_sum]
+    mov cx, [h_nsum]
+    mov ax, KSEG
+    xor bx, bx                  ; BX = the block, DI = how many are wrong
+    xor di, di
+    jcxz .sumd
+.blk:
+    push cx
+    push si
+    push ds
+    mov ds, ax
+    push ax
+    xor si, si
+    xor dx, dx
+    mov cx, 256
+.s: lodsw
+    add dx, ax
+    loop .s
+    pop ax
+    pop ds
+    pop si
+    pop cx
+    cmp dx, [si]
+    je .bok
+    cmp di, NBAD
+    jae .bcnt
+    push di
+    shl di, 1
+    mov [di+badb], bx
+    pop di
+.bcnt:
+    inc di
+.bok:
+    inc si
+    inc si
+    inc bx
+    add ax, 32
+    loop .blk
+.sumd:
+    mov [nbad], di
+    ; --- the variant's patches, each only over the bytes it expects -----------
+    mov si, [h_pat]
+    mov cx, [h_npat]
+    jcxz .patd
+.pat:
+    push cx
+    mov ax, [mask]
+    or ax, 0x4000               ; (os88bootrec.py --hang: every variant)
+    test ax, [si]
+    jz .pn
+    mov es, [si+2]
+    mov di, [si+4]
+    mov cx, [si+6]
+    push si
+    push di
+    add si, 8
+    repe cmpsb
+    pop di
+    pop si
+    jne .pbad
+    mov cx, [si+6]
+    push si
+    add si, 11
+    rep movsb
+    pop si
+    inc byte [npat]
+    jmp short .pn
+.pbad:
+    inc byte [npbad]
+.pn:
+    add si, 14
+    pop cx
+    loop .pat
+.patd:
+    ; --- INT 3 on every label ------------------------------------------------
+    mov si, [h_tab]
+    mov cx, [h_ntab]
+    jcxz .tabd
+.tab:
+    mov es, [si]
+    mov di, [si+2]
+    mov al, [es:di]
+    mov [si+4], al
+    mov byte [es:di], 0xCC
+    add si, 5
+    loop .tab
+.tabd:
+    mov byte [handed], 1
+    mov ax, [mt]
+    mov [labt], ax
+    mov word [quiet], 0
+    mov ss, [hs_ss]
+    mov sp, [cs:hs_sp2]
+    pop es
+    pop ds
+    pop bp
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    popf
+    jmp KSEG:0x0000
+
+; =============================================================================
+; INT 3: a label, once
+; =============================================================================
+i03:
+    ENTER_
+    mov ax, [es:bx+2]           ; the segment...
+    mov dx, [es:bx]
+    dec dx                      ; ...and the offset of the 0CCh
+    ; the table is sorted by (segment, offset): halve it
+    xor bx, bx                  ; low
+    mov cx, [h_ntab]            ; high
+.bs:
+    cmp bx, cx
+    jae .stray
+    mov si, bx
+    add si, cx
+    shr si, 1                   ; SI = the middle
+    mov di, si
+    shl di, 1
+    shl di, 1
+    add di, si
+    add di, [h_tab]
+    cmp ax, [di]
+    jne .d
+    cmp dx, [di+2]
+    je .hit
+.d: jb .lo
+    lea bx, [si+1]
+    jmp short .bs
+.lo:
+    mov cx, si
+    jmp short .bs
+.stray:                         ; no label of ours: an INT 3 out of nowhere is
+    mov byte [why], 0x83        ; a machine executing the wrong bytes
+    LEAVE_
+    jmp near snap
+.hit:                           ; SI = its index, DI -> its row
+    mov es, ax
+    mov bx, dx
+    mov al, [di+4]
+    mov [es:bx], al
+    les bx, [x_sp]
+    mov [es:bx], dx             ; back over it
+    mov ax, [mt]
+    mov [labt], ax
+    mov word [quiet], 0
+    mov di, [labp]
+    mov [di], si
+    mov [di+2], ax
+    add di, 4
+    cmp di, labs + NLAB * 4
+    jb .nw
+    mov di, labs
+.nw:
+    mov [labp], di
+    inc word [nhit]
+    cmp si, [h_desk]
+    jne .nd
+    mov byte [desk], 1
+.nd:
+    test byte [mask], 0x80
+    jz .nt
+    or word [es:bx+4], 0x0100   ; the slow trace: single-step from here
+.nt:
+    call lvlab
+    LEAVE_
+    iret
+
+; --- INT 1: the slow trace. Works with IF = 0 and with a dead IRQ0 ------------
+i01:
+    ENTER_
+    mov di, [trp]
+    mov ax, [es:bx]
+    mov [t_ip], ax
+    mov [di], ax
+    mov ax, [es:bx+2]
+    mov [t_cs], ax
+    mov [di+2], ax
+    add di, 4
+    cmp di, trc + NTRC * 4
+    jb .nw
+    mov di, trc
+.nw:
+    mov [trp], di
+    inc word [stepl]
+    jnz .n
+    inc word [steph]
+.n:
+    test word [stepl], 0x03FF
+    jnz .o
+    mov ax, [mt]                ; IRQ0 dead? then the steps are the clock
+    cmp ax, [trmt]
+    mov [trmt], ax
+    jne .alive
+    inc word [trdead]
+    cmp word [trdead], 500      ; half a million steps with no tick at all
+    jb .draw
+    mov byte [why], WHY_DEAD
+    LEAVE_
+    jmp near snap
+.alive:
+    mov word [trdead], 0
+.draw:
+    call lvstep
+.o:
+    LEAVE_
+    iret
+
+; =============================================================================
+; CPU faults. 0Dh is also IRQ5: the 8259 says which
+; =============================================================================
+%macro FAULT 2
+%1:
+    mov byte [cs:why], %2
+    jmp near snap
+%endmacro
+    FAULT f00, 0x80
+    FAULT f06, 0x86
+    FAULT f07, 0x87
+f0D:
+    push ax
+    mov al, 0x0B
+    out 0x20, al
+    in al, 0x20
+    test al, 0x20
+    pop ax
+    jz .cpu
+    jmp far [cs:old0D]
+.cpu:
+    mov byte [cs:why], 0x8D
+    jmp near snap
+
+; =============================================================================
+; IRQ0. Two ways in: i08 is what the ROM's vector became, and once the kernel
+; has hooked int 08h over it, i08f is put IN FRONT of the kernel's handler, so
+; the frame sampled is the interrupted code's and not the kernel's chain
+; =============================================================================
+i08:
+    ENTER_
+    cmp byte [handed], 0
+    je .self
+    xor ax, ax
+    mov es, ax
+    mov ax, cs
+    cmp [es:0x22], ax
+    je .in                      ; already ours (this one, or the front)
+    mov ax, [es:0x20]
+    mov [nxt], ax
+    mov ax, [es:0x22]
+    mov [nxt+2], ax
+    mov word [es:0x20], i08f
+    mov [es:0x22], cs
+    mov byte [front], 1
+.in:
+    les bx, [x_sp]
+    cmp byte [front], 0
+    jne .rom                    ; the front has done this tick's work
+.self:
+    call tick
+    or al, al
+    jnz take
+.rom:
+    LEAVE_
+    jmp far [cs:old08]
+i08f:
+    ENTER_
+    call tick
+    or al, al
+    jnz take
+    LEAVE_
+    jmp far [cs:nxt]
+take:
+    mov [why], al
+    LEAVE_
+    jmp near snap
+
+; tick - one sample of the frame at ES:BX. AL = why the machine is to be taken
+; over, 0 = it is not
+tick:
+    inc word [mt]
+    inc word [quiet]
+    mov di, [smpp]
+    mov ax, [es:bx]
+    mov [r_ip], ax
+    mov [di], ax
+    mov ax, [es:bx+2]
+    mov [r_cs], ax
+    mov [di+2], ax
+    add di, 4
+    cmp di, smp + NSMP * 4
+    jb .nw
+    mov di, smp
+.nw:
+    mov [smpp], di
+    mov ax, [es:bx+4]
+    mov [r_fl], ax
+    ; --- both Shifts and Ctrl: the user asks ----------------------------------
+    xor ax, ax
+    mov es, ax
+    mov al, [es:0x0417]
+    and al, 7
+    cmp al, 7
+    mov al, WHY_KEYS
+    je .take
+    ; --- the watch ------------------------------------------------------------
+    test byte [mask], 0x80      ; single-stepping is some fifty times slower
+    jz .full
+    mov al, WHY_QUIET
+    cmp word [quiet], 600 * 18
+    jae .take
+    jmp short .live
+.full:
+    cmp byte [desk], 0
+    jne .dk
+    mov al, WHY_QUIET
+    cmp word [quiet], STALL_S * 18
+    jae .take
+    mov cx, [mt]
+    sub cx, [labt]
+    mov al, WHY_LOOP
+    cmp cx, LOOP_S * 18
+    jae .take
+    jmp short .live
+.dk:
+    mov al, WHY_DESK
+    cmp word [quiet], DESK_S * 18
+    jae .take
+    cmp word [deskt], 60 * 18   ; the live line stays a minute on the desktop
+    jae .none
+    inc word [deskt]
+.live:
+    call lvtick
+.none:
+    xor al, al
+.take:
+    ret
+
+WHY_QUIET equ 1
+WHY_LOOP  equ 2
+WHY_DESK  equ 3
+WHY_KEYS  equ 4
+WHY_DEAD  equ 5
+
+; =============================================================================
+; The live line: scan rows 0-7 of a CGA's or a Hercules's graphics screen,
+; written straight into the frame buffer. A planar screen (VGA, EGA) gets none:
+; its registers are the splash's, and the report does not need it.
+;
+;   L017B 017A 0179 13:0209 0201 CF0 #0021 T01F3 0060:1234 F246 M=BC
+; =============================================================================
+lvgo:                           ; CF = 1: no live line here. ES = the screen
+    cmp byte [handed], 0
+    je .no
+    push bx
+    mov bx, [h_vkind]
+    mov ax, KSEG
+    mov es, ax
+    mov al, [es:bx]
+    pop bx
+    mov [vk], al
+    cmp al, 2
+    mov ax, 0xB800
+    je .ok
+    cmp byte [vk], 1
+    mov ax, 0xB000
+    je .ok
+.no:
+    stc
+    ret
+.ok:
+    mov es, ax
+    clc
+    ret
+
+lvch:                           ; AL = the character, BX = the column (kept +1)
+    push ax
+    push cx
+    push si
+    push di
+    push ds
+    xor ah, ah
+    mov cl, 3
+    shl ax, cl
+    add ax, 0xFA6E              ; the ROM's own 8x8 set
+    mov si, ax
+    cmp byte [vk], 2
+    mov ax, 0xF000
+    mov ds, ax
+    mov di, bx
+    mov cx, 4
+    jne .herc
+.cga:
+    lodsb
+    mov [es:di], al
+    lodsb
+    mov [es:di+0x2000], al
+    add di, 80
+    loop .cga
+    jmp short .e
+.herc:
+    mov cl, 2
+.h: lodsb
+    mov [es:di], al
+    lodsb
+    mov [es:di+0x2000], al
+    lodsb
+    mov [es:di+0x4000], al
+    lodsb
+    mov [es:di+0x6000], al
+    add di, 90
+    loop .h
+.e: pop ds
+    pop di
+    pop si
+    pop cx
+    pop ax
+    inc bx
+    ret
+lvh4:                           ; AX in hex at BX
+    push ax
+    mov al, ah
+    call lvh2
+    pop ax
+lvh2:
+    push ax
+    push cx
+    mov cl, 4
+    shr al, cl
+    call lvh1
+    pop cx
+    pop ax
+lvh1:
+    push ax
+    and al, 0x0F
+    add al, 0x90
+    daa
+    adc al, 0x40
+    daa
+    call lvch
+    pop ax
+    ret
+
+lvlab:                          ; the newest label and the two before it
+    call lvgo
+    jc .r
+    mov bx, 0
+    mov al, 'L'
+    call lvch
+    mov si, [labp]
+    mov cx, 3
+.l:
+    cmp si, labs
+    ja .k
+    mov si, labs + NLAB * 4
+.k: sub si, 4
+    mov ax, [si]
+    call lvh4
+    inc bx
+    loop .l
+.r: ret
+
+lv13in:                         ; 'AX>' : in the BIOS
+    push es
+    call lvgo
+    jc .r
+    push bx
+    mov bx, 17
+    mov al, 'D'
+    call lvch
+    mov ax, [s13+SV_AX]
+    call lvh4
+    mov al, '>'
+    call lvch
+    pop bx
+.r: pop es
+    ret
+lv13out:                        ; ...back, with AH and how many so far
+    push es
+    call lvgo
+    jc .r
+    push bx
+    push si
+    mov si, [dskp]
+    cmp si, dsk
+    ja .k
+    mov si, dsk + NDSK * DK_SZ
+.k: sub si, DK_SZ
+    mov bx, 22
+    mov al, '='
+    call lvch
+    mov ax, [si+DK_RAX]
+    call lvh4
+    mov al, ' '
+    cmp byte [si+DK_ST], 2
+    jne .nc
+    mov al, '!'
+.nc: call lvch
+    mov ax, [s13+SV_N]
+    call lvh4
+    pop si
+    pop bx
+.r: pop es
+    ret
+
+lvtick:                         ; 5 characters of the clock half a tick, in
+    push es                     ; turn: the interrupt stays short
+    call lvgo
+    jc .r
+    push cx
+    mov bx, [lvphase]
+    inc bx
+    and bx, 3
+    mov [lvphase], bx
+    shl bx, 1
+    mov cx, [bx+.tab]
+    mov bx, cx
+    jmp bx
+.tab: dw .a, .b, .c, .d
+.a: mov bx, 33
+    mov al, 'T'
+    call lvch
+    mov ax, [mt]
+    call lvh4
+    jmp short .q
+.b: mov bx, 39
+    mov ax, [r_cs]
+    mov [lvip], ax
+    call lvh4
+    mov al, ':'
+    call lvch
+    mov ax, [r_ip]
+    call lvh4
+    jmp short .q
+.c: mov bx, 49
+    mov al, 'F'
+    call lvch
+    mov ax, [r_fl]
+    call lvh4
+    jmp short .q
+.d: mov bx, 55
+    mov al, 'M'
+    call lvch
+    in al, 0x21
+    call lvh2
+    inc bx
+    mov al, [var]
+    add al, '1'
+    call lvch
+.q: pop cx
+.r: pop es
+    ret
+
+lvstep:                         ; the trace: CS:IP, and the step count's top
+    call lvgo
+    jc .r
+    mov bx, 61
+    mov al, 'S'
+    call lvch
+    mov ax, [t_cs]
+    call lvh4
+    mov al, ':'
+    call lvch
+    mov ax, [t_ip]
+    call lvh4
+    inc bx
+    mov ax, [steph]
+    call lvh2
+.r: ret
+
+; =============================================================================
+; snap - take the machine over. The stack holds the interrupted IP, CS, FLAGS
+; and nothing of ours; every other register is the interrupted code's
+; =============================================================================
+snap:
+    cli
+    cmp byte [cs:taken], 0
+    jne snap                    ; a fault inside the report: leave it up
+    mov byte [cs:taken], 1
+    mov [cs:r_ds], ds
+    push cs
+    pop ds
+    mov [r_ax], ax
+    mov [r_bx], bx
+    mov [r_cx], cx
+    mov [r_dx], dx
+    mov [r_si], si
+    mov [r_di], di
+    mov [r_bp], bp
+    mov [r_es], es
+    mov [r_ss], ss
+    pop ax
+    mov [r_ip], ax
+    pop ax
+    mov [r_cs], ax
+    pop ax
+    mov [r_fl], ax
+    mov [r_sp], sp
+    mov ax, cs
+    mov ss, ax
+    mov sp, MON_TOP
+    mov es, ax
+    cld
+
+    ; --- the hardware as it stands, before anything is acknowledged ----------
+    in al, 0x21
+    mov [p_imr], al
+    mov al, 0x0A
+    out 0x20, al
+    in al, 0x20
+    mov [p_irr], al
+    mov al, 0x0B
+    out 0x20, al
+    in al, 0x20
+    mov [p_isr], al
+    in al, 0x61
+    mov [p_61], al
+    mov dx, 0x3F4
+    in al, dx
+    mov [p_msr], al
+    xor al, al
+    out 0x43, al
+    in al, 0x40
+    mov ah, al
+    in al, 0x40
+    xchg al, ah
+    mov [p_pit], ax
+    ; the vectors as they stand, and then the ROM's back
+    push ds
+    xor ax, ax
+    mov ds, ax
+    xor si, si
+    mov di, ivt2
+    mov cx, 128 * 2
+    rep movsw
+    pop ds
+
+    ; --- the pages, while memory is still what it was -------------------------
+    call pagea
+    call pageb
+    call pagec
+
+    ; --- and now the machine is ours ------------------------------------------
+    xor ax, ax
+    mov es, ax
+    mov si, ivt
+    xor di, di
+    mov cx, 512
+    rep movsw
+    push cs
+    pop es
+    mov cx, 9                   ; every interrupt left in service, ended
+.eoi:
+    mov al, 0x20
+    out 0x20, al
+    loop .eoi
+    mov al, [p_imr]
+    and al, 0xBC                ; the timer, the keyboard and the diskette
+    out 0x21, al
+    mov al, 0x34                ; channel 0 counting by one, 18.2 a second:
+    out 0x43, al                ; `pause` reads it
+    xor al, al
+    out 0x40, al
+    out 0x40, al
+    sti
+    call textmode
+
+.rotate:
+    mov byte [cur], 0
+.page:
+    mov al, [cur]
+    xor ah, ah
+    mov bx, ax
+    shl bx, 1
+    mov ax, [bx+pages]
+    mov [pg], ax
+    call flush
+    call pause
+    inc byte [cur]
+    cmp byte [cur], NPAGE
+    jb .page
+    cmp byte [saved], 0
+    jne .rotate
+    mov byte [saved], 1
+    call save
+    jmp short .rotate
+pages: dw page1, page2, page3, page0
+
+pause:                          ; ~20 s, or a key. By the 8253 and not [046C],
+    push cx                     ; so pages turn even if IRQ0 never comes back
+    xor bx, bx                  ; BX = whole periods seen
+    mov dx, 0xFFFF
+.l:
+    xor al, al
+    out 0x43, al
+    in al, 0x40
+    mov ah, al
+    in al, 0x40
+    xchg al, ah
+    cmp ax, dx                  ; it counts DOWN: up again is a reload
+    mov dx, ax
+    jbe .n
+    inc bx
+    cmp bx, 20 * 18
+    jae .e
+.n:
+    mov ah, 1
+    int 0x16
+    jz .l
+    xor ah, ah
+    int 0x16
+.e: pop cx
+    ret
+
+; --- BOOTLOG.TXT: the four pages, a CR LF in the last two columns -------------
+save:
+    mov di, page1 + 24 * 80
+    SAY 'writing BOOTLOG.TXT ...'
+    mov ax, page1
+    mov [pg], ax
+    call flush
+    mov si, page0               ; the pages lie one after another
+    mov cx, 25 * NPAGE
+    lea di, [si+78]
+.crlf:
+    mov word [di], 0x0A0D
+    add di, 80
+    loop .crlf
+    xor ah, ah
+    mov dl, [drive]
+    int 0x13
+    mov ax, [h_log]
+    mov [lba], ax
+    mov word [tmp], page0
+    mov cx, (PGSZ * NPAGE + 511) / 512
+.sec:
+    push cx
+    mov si, [tmp]               ; a 512-aligned bounce: no 64KB page crossed
+    mov di, bounce
+    mov cx, 256
+    rep movsw
+    mov bp, 3
+.try:
+    mov bx, [lba]
+    mov ax, [bx]
+    mov bx, [h_boot]
+    xor dx, dx
+    div word [bx+24]
+    inc dx
+    mov cl, dl
+    xor dx, dx
+    div word [bx+26]
+    mov ch, al
+    mov dh, dl
+    mov dl, [drive]
+    mov bx, bounce
+    mov ax, 0x0301
+    push bp
+    int 0x13
+    pop bp
+    sti
+    cld
+    jnc .ok
+    mov [werr], ah
+    xor ah, ah
+    int 0x13
+    dec bp
+    jnz .try
+    pop cx
+    stc
+    jmp short .done
+.ok:
+    add word [tmp], 512
+    add word [lba], 2
+    pop cx
+    loop .sec
+    clc
+.done:
+    pushf
+    mov di, page0 + 78          ; the pages' own blanks back
+    mov cx, 25 * NPAGE
+.un:
+    mov word [di], '  '
+    add di, 80
+    loop .un
+    mov di, page1 + 24 * 80
+    popf
+    jc .bad
+    SAY 'SAVED on this disk as BOOTLOG.TXT - send that file too if you can.'
+    ret
+.bad:
+    SAY 'BOOTLOG.TXT could not be written (status '
+    mov al, [werr]
+    call hex2
+    SAY ') - the photographs are enough.'
+    ret
+
+; =============================================================================
+; The report's pages
+; =============================================================================
+%macro VAL 2                    ; label, word in our segment
+    SAY %1
+    mov ax, [%2]
+    call hex4
+%endmacro
+%macro VALB 2
+    SAY %1
+    mov al, [%2]
+    call hex2
+%endmacro
+
+title:                          ; AL = the page's digit
+    AT 0, 0
+    push ax
+    SAY 'os8088 BOOT REPORT '
+    pop ax
+    stosb
+    SAY '/4  PHOTOGRAPH ALL 4 (20 s each, a key = next) variant '
+    mov al, [var]
+    add al, '1'
+    stosb
+    ret
+
+pagea:
+    mov ax, page1
+    call clrpage
+    mov al, '1'
+    call title
+    AT 1, 0
+    SAY 'WHY: '
+    mov al, [why]
+    cmp al, 0x80
+    jb .nf
+    SAY 'CPU FAULT, vector '
+    mov al, [why]
+    and al, 0x7F
+    call hex2
+    jmp .wd
+.nf:
+    cmp al, WHY_QUIET
+    jne .n1
+    SAY 'the boot stopped: 30 s with no progress'
+    jmp .wd
+.n1:
+    cmp al, WHY_LOOP
+    jne .n2
+    SAY 'the boot is going round: 3 minutes of BIOS calls, no new step'
+    jmp .wd
+.n2:
+    cmp al, WHY_DESK
+    jne .n3
+    SAY 'the desktop came up and then stopped'
+    jmp .wd
+.n3:
+    cmp al, WHY_KEYS
+    jne .n4
+    SAY 'asked for with Shift+Shift+Ctrl'
+    jmp .wd
+.n4:
+    SAY 'slow trace: the timer interrupt has stopped'
+.wd:
+    AT 2, 0
+    VAL 'CS:IP ', r_cs
+    VAL ':', r_ip
+    VAL ' FL ', r_fl
+    VAL ' SS:SP ', r_ss
+    VAL ':', r_sp
+    VAL ' DS ', r_ds
+    VAL ' ES ', r_es
+    AT 3, 0
+    VAL 'AX ', r_ax
+    VAL ' BX ', r_bx
+    VAL ' CX ', r_cx
+    VAL ' DX ', r_dx
+    VAL ' SI ', r_si
+    VAL ' DI ', r_di
+    VAL ' BP ', r_bp
+    AT 4, 0
+    SAY 'code -8: '
+    push ds
+    mov si, [r_ip]
+    sub si, 8
+    mov ds, [r_cs]
+    mov cx, 22
+.cb:
+    lodsb
+    call hex2
+    mov al, ' '
+    stosb
+    loop .cb
+    pop ds
+    ; --- which BIOS services never came back ----------------------------------
+    AT 5, 0
+    SAY 'inside BIOS: '
+    mov si, svs
+    mov cx, NSV
+.sv:
+    cmp byte [si+SV_IN], 0
+    je .svn
+    mov al, [si+SV_NUM]
+    call hex2
+    SAY '(AX='
+    mov ax, [si+SV_AX]
+    call hex4
+    SAY ' from '
+    mov ax, [si+SV_CS]
+    call hex4
+    mov al, ':'
+    stosb
+    mov ax, [si+SV_IP]
+    call hex4
+    SAY ') '
+.svn:
+    add si, SV_SZ
+    dec cx
+    jz .svx
+    jmp .sv
+.svx:
+    AT 6, 0
+    VALB 'IMR ', p_imr
+    VALB ' IRR ', p_irr
+    VALB ' ISR ', p_isr
+    VALB ' 61 ', p_61
+    VALB ' FDC ', p_msr
+    VAL ' PIT ', p_pit
+    VAL ' tick ', mt
+    VAL ' quiet ', quiet
+    VAL ' lab@ ', labt
+    VALB ' d', desk
+    AT 7, 0
+    VALB 'handoff ', handed
+    VALB ' jump ', patched
+    VALB ' front ', front
+    VALB ' patches ', npat
+    VALB '/bad ', npbad
+    VAL ' labels hit ', nhit
+    VAL ' int13s ', s13+SV_N
+    ; --- the labels, newest first ---------------------------------------------
+    AT 8, 0
+    SAY 'steps, newest first (step@tick):'
+    mov si, [labp]
+    mov cx, NLAB
+    mov bx, 9 * 80
+    xor dx, dx
+.lb:
+    cmp si, labs
+    ja .lk
+    mov si, labs + NLAB * 4
+.lk:
+    sub si, 4
+    mov di, [pg]
+    add di, bx
+    mov ax, [si]
+    call hex4
+    mov al, '@'
+    stosb
+    mov ax, [si+2]
+    call hex4
+    add bx, 11
+    inc dx
+    cmp dl, 7
+    jb .ln
+    xor dl, dl
+    add bx, 80 - 77
+.ln:
+    loop .lb
+    ; --- the int 13h calls, newest first --------------------------------------
+    AT 14, 0
+    SAY 'int 13h, newest first  AX   CX   DX   ES:BX     from      =AX  ticks'
+    mov si, [dskp]
+    mov cx, 9
+    mov bx, 15 * 80
+.dk:
+    cmp si, dsk
+    ja .dkk
+    mov si, dsk + NDSK * DK_SZ
+.dkk:
+    sub si, DK_SZ
+    push cx
+    mov di, [pg]
+    add di, bx
+    add bx, 80
+    mov ax, [si+DK_T]
+    call hex4
+    add di, 19
+    mov ax, [si+DK_AX]
+    call hex4
+    inc di
+    mov ax, [si+DK_CX]
+    call hex4
+    inc di
+    mov ax, [si+DK_DX]
+    call hex4
+    inc di
+    mov ax, [si+DK_ES]
+    call hex4
+    mov al, ':'
+    stosb
+    mov ax, [si+DK_BX]
+    call hex4
+    inc di
+    mov ax, [si+DK_CS]
+    call hex4
+    mov al, ':'
+    stosb
+    mov ax, [si+DK_IP]
+    call hex4
+    inc di
+    cmp byte [si+DK_ST], 0
+    jne .dkb
+    SAY 'NOT BACK'
+    jmp short .dkn
+.dkb:
+    mov ax, [si+DK_RAX]
+    call hex4
+    inc di
+    mov ax, [si+DK_DT]
+    call hex4
+    cmp byte [si+DK_ST], 2
+    jne .dkn
+    SAY ' ERR'
+.dkn:
+    pop cx
+    dec cx
+    jz .dkx
+    jmp .dk
+.dkx:
+    ret
+
+; row BX, a dump of [bp] bytes a row
+dumprow:                        ; DS:SI -> CX words at the page's row/col in DI
+    push ax
+.l: lodsw
+    call hex4
+    inc di
+    loop .l
+    pop ax
+    ret
+
+pageb:                          ; the stack, the samples, the BIOS data area
+    mov ax, page2
+    call clrpage
+    mov al, '2'
+    call title
+    AT 1, 0
+    SAY 'stack from SS:SP'
+    mov dx, 7
+    mov si, [r_sp]
+    AT 2, 0
+.st:
+    mov cx, 15
+    push ds
+    mov ds, [r_ss]
+    call dumprow
+    pop ds
+    add di, 80 - 75
+    dec dx
+    jnz .st
+    AT 9, 0
+    SAY 'CS:IP a tick apart, newest first'
+    mov si, [smpp]
+    mov bp, smp
+    mov cx, NSMP
+    mov bx, 10 * 80
+    call ring
+    AT 14, 0
+    SAY 'BIOS data 0040:0000'
+    AT 15, 0
+    push ds
+    mov ax, 0x40
+    mov ds, ax
+    xor si, si
+    mov dx, 5
+.bd:
+    mov cx, 15
+    call dumprow
+    add di, 80 - 75
+    dec dx
+    jnz .bd
+    pop ds
+    AT 20, 0
+    VAL 'trace steps ', steph
+    VAL ' ', stepl
+    mov si, [trp]
+    mov bp, trc
+    mov cx, NTRC
+    mov bx, 21 * 80
+; ring - CX off:seg pairs, newest first from SI down, the ring's base BP and
+; its end BP + CX * 4; seven a row from the page offset BX
+ring:
+    mov ax, cx
+    shl ax, 1
+    shl ax, 1
+    add ax, bp
+    mov [tmp], ax
+    xor dx, dx
+.l:
+    cmp si, bp
+    ja .k
+    mov si, [tmp]
+.k:
+    sub si, 4
+    mov di, [pg]
+    add di, bx
+    call segoff
+    add bx, 11
+    inc dx
+    cmp dl, 7
+    jb .n
+    xor dl, dl
+    add bx, 80 - 77
+.n:
+    loop .l
+    ret
+segoff:                         ; the off:seg pair at SI, as seg:off
+    mov ax, [si+2]
+    call hex4
+    mov al, ':'
+    stosb
+    mov ax, [si]
+    jmp near hex4
+
+pagec:                          ; the vectors, the kernel's variables, its sums
+    mov ax, page3
+    call clrpage
+    mov al, '3'
+    call title
+    AT 1, 0
+    SAY 'vectors 00-1F, seven a row; then 40-46'
+    AT 2, 0
+    mov si, ivt2
+    mov cx, 32
+    call vecs
+    AT 7, 0
+    mov si, ivt2 + 0x40 * 4
+    mov cx, 7
+    call vecs
+    AT 8, 0
+    SAY 'kernel image: blocks wrong at the handoff '
+    mov ax, [nbad]
+    call dec5
+    SAY ' of '
+    mov ax, [h_nsum]
+    call dec5
+    mov al, ':'
+    stosb
+    mov cx, [nbad]
+    cmp cx, NBAD
+    jbe .nb
+    mov cx, NBAD
+.nb:
+    jcxz .nbd
+    mov si, badb
+    AT 9, 0
+.bl:
+    lodsw
+    call hex2
+    mov al, ' '
+    stosb
+    loop .bl
+.nbd:
+    AT 11, 0
+    SAY 'kernel variables'
+    mov si, [h_var]
+    mov cx, [h_nvar]
+    mov bx, 12 * 80
+    xor dx, dx
+    jcxz .vd
+.v:
+    push cx
+    mov di, [pg]
+    add di, bx
+    add bx, 13
+    inc dx
+    cmp dx, 6
+    jb .vs
+    xor dx, dx
+    add bx, 80 - 78
+.vs:
+    push si
+    add si, 4
+    mov cx, 6
+    rep movsb
+    pop si
+    mov al, '='
+    stosb
+    push es
+    mov es, [si]
+    push bx
+    mov bx, [si+2]
+    mov ax, [es:bx]
+    pop bx
+    pop es
+    call hex4
+    add si, 10
+    pop cx
+    loop .v
+.vd:
+    ret
+vecs:                           ; CX vectors at SI, seven a row from DI
+    xor dx, dx
+.l:
+    call segoff
+    inc di
+    inc di
+    add si, 4
+    inc dx
+    cmp dl, 7
+    jb .n
+    xor dl, dl
+    add di, 80 - 77
+.n:
+    loop .l
+    ret
+
+    align 2, db 0
+; --- initialised state the bss cannot hold: it is past the tables -------------
+img_end:
+
+%if (img_end - $$) > BSS
+%error "bootrec: the code runs into its bss"
+%endif
+
+; =============================================================================
+absolute BSS
+bounce:  resb 512               ; 512-aligned: BSS is
+page0:   resb PGSZ              ; the hardware page; in the file's order
+page1:   resb PGSZ
+page2:   resb PGSZ
+page3:   resb PGSZ
+shad:    resb PGSZ              ; what the text screen shows
+ivt:     resb 1024
+ivt2:    resb 512
+old00: resd 1
+old01: resd 1
+old03: resd 1
+old06: resd 1
+old07: resd 1
+old08: resd 1
+old0D: resd 1
+old10: resd 1
+old11: resd 1
+old12: resd 1
+old13: resd 1
+old15: resd 1
+old16: resd 1
+old1A: resd 1
+nxt: resd 1
+svs:
+s10: resb SV_SZ
+s11: resb SV_SZ
+s12: resb SV_SZ
+s13: resb SV_SZ
+s15: resb SV_SZ
+s16: resb SV_SZ
+s1A: resb SV_SZ
+NSV      equ ($ - svs) / SV_SZ
+labs:    resb NLAB * 4
+dsk:     resb NDSK * DK_SZ
+smp:     resb NSMP * 4
+trc:     resb NTRC * 4
+NBAD     equ 25
+badb:    resw NBAD
+nbad:    resw 1
+labp:    resw 1
+dskp:    resw 1
+smpp:    resw 1
+trp:     resw 1
+pg:      resw 1
+mt:      resw 1                 ; our ticks
+quiet:   resw 1                 ; ...since the last sign of life
+labt:    resw 1                 ; ...at the last label
+deskt:   resw 1
+nhit:    resw 1
+stepl:   resw 1
+steph:   resw 1
+trmt:    resw 1
+trdead:  resw 1
+romvec:  resw 1
+wfl:     resw 1
+mask:    resw 1
+t0:      resw 1
+tmp:     resw 1
+rda:     resw 1
+rdt:     resw 1
+dpt:     resd 1
+lba:     resw 1
+lvphase: resw 1
+lvip:    resw 1
+x_sp:    resw 1                 ; (les bx, [x_sp]: SP then SS)
+x_ss:    resw 1
+x_ax:    resw 1
+hs_ss:   resw 1
+hs_sp:   resw 1
+hs_sp2:  resw 1
+t_cs: resw 1
+t_ip: resw 1
+r_ax: resw 1
+r_bx: resw 1
+r_cx: resw 1
+r_dx: resw 1
+r_si: resw 1
+r_di: resw 1
+r_bp: resw 1
+r_ds: resw 1
+r_es: resw 1
+r_ss: resw 1
+r_sp: resw 1
+r_cs: resw 1
+r_ip: resw 1
+r_fl: resw 1
+p_pit:   resw 1
+p_imr:   resb 1
+p_irr:   resb 1
+p_isr:   resb 1
+p_61:    resb 1
+p_msr:   resb 1
+drive:   resb 1
+spt:     resb 1
+var:     resb 1
+vk:      resb 1
+why:     resb 1
+armed:   resb 1
+handed:  resb 1
+patched: resb 1
+front:   resb 1
+desk:    resb 1
+taken:   resb 1
+saved:   resb 1
+cur:     resb 1
+npat:    resb 1
+npbad:   resb 1
+werr:    resb 1
+bss_end:
+%if (bss_end - bounce) + BSS + 2048 > MON_TOP
+%error "bootrec: the bss runs into the stacks"
+%endif
