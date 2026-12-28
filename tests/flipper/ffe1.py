@@ -32,6 +32,7 @@ import fftable as T        # noqa: E402
 B = ROOT / "build"
 OUT = B / "flipper"                # pictures and the figures
 MACHINE = {"vga": "os8088_xt_vga", "cga": "os8088_5150_cga_gla", "herc": "os8088_5150_herc_gla"}
+WAYS = {"vga": "eightvga", "cga": "eightcga", "herc": "eightcga"}        # EIGHT WAYS is two disks (FLIPPER-SPEC 125): build/<this>360.img and build/<this>/EIGHTWAY.FFT
 MODULE = {"vga": "ffvga", "cga": "ffcga", "herc": "ffherc"}
 
 
@@ -201,7 +202,7 @@ class Picture:
         # the flippers (FLIPPER-SPEC 13): each pose's box, as pixels
         perb = {"vga": 4, "cga": 4, "herc": 8}[card]
         # ...and the props after them (16); a VGA lamp is colour, not pixels
-        self.flips = [None if "lamp" in f else
+        self.flips = [None if "lamp" in f or "loose" in f else
                       (f["x"] * perb, f["y"],
                        [np.array([list(r) for r in box], dtype=np.uint8) for box in f["data"]])
                       for f in T.sprites(card)]

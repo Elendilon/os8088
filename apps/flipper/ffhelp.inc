@@ -465,13 +465,9 @@ fhp_colour:
     push ax
     call fhp_blank
     pop ax
-    mov dx, 3D8h
-    out dx, al
-    inc dx
-    xchg al, ah
-    out dx, al
+    call ffv_cregs
     mov bx, 5555h
-    test ah, 10h
+    test al, 10h
     jz .c
     mov bx, 0FFFFh
 .c:

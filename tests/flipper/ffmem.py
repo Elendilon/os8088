@@ -25,7 +25,7 @@ import ffe1                # noqa: E402
 
 A = ffe1.T.A
 CODE = {"eh": "ffeh", "k640": "ffk640", "esc": "ffesc", "ways": "ffoc"}
-IMG = {"eh": "event360.img", "k640": "640k-360.img", "esc": "escape-t720.img", "ways": "eight360.img"}
+IMG = {"eh": "event360.img", "k640": "640k-360.img", "esc": "escape-t720.img", "ways": None}
 MACHINE = {"vga": "os8088_xt_vga_720b", "cga": "os8088_5150_cga_720b_gla", "herc": "os8088_5150_herc_720_gla"}
 
 
@@ -57,7 +57,7 @@ def leave(m, kb):
 def run(card, table, kb, refuse):
     own = ROOT / "build" / "flipper" / ("mem-%s-%s-%d.img" % (card, table, os.getpid()))
     own.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy(ROOT / "build" / IMG[table], own)
+    shutil.copy(ROOT / "build" / (IMG[table] or ffe1.WAYS[card] + "360.img"), own)
     try:
         with os88ui.boot("build/os8088-%d.img" % (720 if card == "herc" else 360), apps=str(own), machine=MACHINE[card], quick=True) as ui:
             m = ui.m
@@ -146,7 +146,7 @@ def main():
     a = ap.parse_args()
     os.chdir(ROOT)
     if not os.environ.get("FF_NOBUILD"):
-        subprocess.run(["make"] + ["build/" + IMG[t] for t in a.tables.split(",")], check=True, stdout=subprocess.DEVNULL)
+        subprocess.run(["make"] + ["build/" + i for t in a.tables.split(",") for i in ([IMG[t]] if IMG[t] else ["eightvga360.img", "eightcga360.img"])], check=True, stdout=subprocess.DEVNULL)
     ok = all([run(a.card, t, a.free, a.refuse) for t in a.tables.split(",")])
     print("ok" if ok else "FAILED")
     return 0 if ok else 1

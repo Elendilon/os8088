@@ -12,7 +12,7 @@ table has there, each run whole in the picture the state says, or - what the mod
                                                       # --story: a piece of the cast said to be written and not; a bird left where a fin moves
 
 It is played by a script's keys, and what a script would seldom meet is staged: all eight flippers there, the ball sent the length
-of the table and back at three speeds, a wave of each size, HANG EIGHT's light and the deep's. FF_NOBUILD=1: build/fftest/eight360.img is there.
+of the table and back at three speeds, a wave of each size, HANG EIGHT's light and the deep's. FF_NOBUILD=1: build/fftest/eightvga360.img and eightcga360.img are there.
 """
 import argparse
 import os

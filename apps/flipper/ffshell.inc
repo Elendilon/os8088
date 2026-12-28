@@ -258,6 +258,8 @@ ff_step:
     call ff_shtid
     cmp al, [ff_needt]
     jne .stop
+    call ff_ours                ; (nothing is made ready for a card the disk is not for)
+    jc .stop
     call ff_memory
     jb .stop
     cmp byte [ff_eng], 0
@@ -441,6 +443,8 @@ ff_shplay:
     and ax, (0F0h << 8) | FFS_FINE
     or ax, [ff_sh + FFSB_RATE]  ; (the ball's rate: the shell knows this machine)
     mov [ff_set], ax
+    call ff_right               ; its disk is for this card, or that one is in now
+    jc .away
     call ff_shselrec            ; the table selected: the file a launch reads
     jc .r
     call ff_shseln              ; (the one to open on: written after the game - a
@@ -449,6 +453,8 @@ ff_shplay:
     mov byte [ff_err], FFERR_SWAP
     jc .away
     call ff_shneed              ; (known by now, but to an Enter before the picture)
+    call ff_ours
+    jc .away
     cmp byte [ff_moved], 0      ; A PART OF THE GAME THAT IS NOT HERE, and a disk without
     je .have                    ; it: that is said, and nothing begun
     mov al, [ff_fetched]
