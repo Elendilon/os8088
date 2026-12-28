@@ -409,8 +409,12 @@ def bulbs(P, k=0, part="top"):
 
 
 def gondola(P, pose="shut"):
+    """Shut, but in HANG EIGHT: then two doors hang from its belly with the light between them (open), and a ball that is in is at the window beside the pilot (in)."""
     gx, gy, _ = CIRC[("gondola", None)]
     P.at(gx, gy)
+    if pose != "shut":
+        for s in (-1, 1):
+            P.put(poly([(5.0 * s, 7.6), (11.0 * s, 5.6), (15.6 * s, 14.2), (11.8 * s, 16.8)]), 3, 1, 1.5)
     P.put(cap([(-9, -7), (-13, -15)], 0.8) | cap([(9, -7), (13, -15)], 0.8), 0, 0)
     P.put(blob((-14, -7), (0, -9), (14, -7), (15, 0), (11, 8), (0, 11), (-11, 8), (-15, 0)), 2, 1, 1.6, name="car")
     P.put(box(-10.5, -5.4, 10.5, 2.6, 2.4), 0, 0, clip="car")
@@ -419,6 +423,12 @@ def gondola(P, pose="shut"):
     for x in (-3.4, 1.4):
         P.put(ell(x, 0.6, 1.0), 0, 0)
     P.put(cap([(-15, 4.6), (15, 4.6)], 0.8), 3, 0, clip="car")
+    if pose != "shut":
+        P.put(poly([(-7.6, 6.0), (7.6, 6.0), (5.8, 12.0), (-5.8, 12.0)]), 0, 0, 1.0)
+        P.put(poly([(-5.8, 7.4), (5.8, 7.4), (4.4, 10.8), (-4.4, 10.8)]), 3, 1)
+    if pose == "in":
+        P.put(ell(5.4, -1.2, 4.6, 4.6), 3, 1, 1.2, name="bb")
+        P.put(ell(5.4, -1.2, 4.6, 4.6).where(lambda X, Y: np.cos(np.arctan2(Y + 1.2, X - 5.4) * 3) > 0.3), 2, 0, clip="bb")
     P.at()
 
 
@@ -545,7 +555,7 @@ def layers():
     o = [(None, f) for f in (sky,)]
     o += [("sun", lambda P, q: sun(P, int(q[1])))] + [(None, f) for f in (clouds, farsea)]
     o += [("swell", M.swell)] + [(None, f) for f in (arms_far, headland, arm_tip, arms_behind, post, pier, blimp)]
-    o += [("bulbs_" + d, lambda P, q, d=d: bulbs(P, int(q[1]), d)) for d in ("top", "foot")] + [(None, gondola)]
+    o += [("bulbs_" + d, lambda P, q, d=d: bulbs(P, int(q[1]), d)) for d in ("top", "foot")] + [("car", gondola)]
     o += [(None, f) for f in (water, rocks, pit, seabed, wreck, sand)]
     o += [("eye", lambda P, q: eye(P, int(q[1]))), (None, kelp), (None, telly)]
     o += [(None, lambda P: [urchin(P, *q) for q in ((36, 303, 5.5, 0.1), (42, 316, 6.0, 0.5), (45, 331, 5.0, 0.9))]), ("crab", lambda P, q: crab(P, int(q[1])))]

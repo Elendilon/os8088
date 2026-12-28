@@ -131,7 +131,9 @@ ffo_event:
     inc si
     loop .s
     ret
-.hit:                           ; (and the images after it are kept clear: a flipper's strike, a
+.hit:
+    call ffox_strike
+                                ; (and the images after it are kept clear: a flipper's strike, a
     mov al, FFOV_QUIET          ; third of a second; another thing's, a tenth)
     cmp ah, FFEV_FLIP
     je .q
@@ -192,6 +194,10 @@ ffo_props:
     mov ax, [ffq + FFQ_STEPS]
 .dt:
     add [ffo_steps], ax
+    cmp word [ffe_k + FFK_KIND], FFK_VGA
+    je .vga
+    jmp ffox_props              ; (a CGA's and a Hercules's way: ffocx.inc)
+.vga:
     cmp byte [ffe_field], 0     ; (the frame's second image, at every refresh)
     jne .same
     call ffov_quiet
@@ -273,8 +279,6 @@ ffo_props:
     mov byte [ffo_age], 0
     call ffo_clock
     call ffo_look
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
-    jne .card
     mov [ffo_pl + FFPL_LOOK], al
     call ffo_runs
 ..@ffo_t_wk1:
@@ -282,8 +286,6 @@ ffo_props:
 ..@ffo_t_wk2:
     xor ah, ah
 .tell:
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
-    jne .r
     cmp byte [ffe_long], 0      ; (a long image steps no run)
     je .b
     or ah, FFPL_BUSY
@@ -298,14 +300,6 @@ ffo_props:
 .r:
 ..@ffo_t_props1:
     ret
-.card:                          ; A CGA's two registers, by the mood (surf/cards/CARDS.md:
-    call ffo_mood               ; day, a wave, a SUNDAY SET, HANG EIGHT's two beats, dark);
-    cmp al, [ffo_mooded]        ; a Hercules's module does nothing with it
-    je .r
-    mov [ffo_mooded], al
-    mov ah, FFV_CSET
-    FFE_VCALL FFV_POSE
-    jmp short .r
 
 ; ffo_due - CF = 0: the colours go in this image: AL images have gone since they did, and it has the
 ; time for them; or it is half a second. Clobbers AX, DX

@@ -33,6 +33,7 @@ ffo_init:
     mov word [ffe_camh], ffow_view
     mov byte [ffo_mooded], 0FFh
     call turn_init
+    call ffox_init
     call ffov_init
 ffo_newgame:                    ; a new game: the props', the displays'
     call ffo_vnew
@@ -58,6 +59,7 @@ ffo_ev:                         ; AN EVENT: what the displays say, what the musi
 %include "fffin.inc"            ; ...its flippers
 %include "ffocp.inc"            ; its half of the frame
 %include "ffocc.inc"            ; ...who looks how, and what goes about where
+%include "ffocx.inc"            ; ...the cast on the small cards
 %include "ffocv.inc"            ; ...and what of that a VGA shows
 %include "ffturn.inc"           ; ...two pairs in one place of the store
 %include "ffocw.inc"            ; ...what its displays show

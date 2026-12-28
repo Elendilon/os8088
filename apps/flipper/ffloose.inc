@@ -148,7 +148,11 @@ ffv_lnew:
 ; Clobbers everything but DS
 ffv_lunion:
     call ffv_lalone
+%ifdef FFLO_VGA
     mov si, [ffv_lsl]
+%else
+    call ffv_lwas
+%endif
     mov di, ffv_lb
     mov bx, [ffv_ltb]
     mov cl, [bx + FFLS_CW]
@@ -929,11 +933,115 @@ ffv_lowes:
 ; ffv_loose - FFV_LOOSE. Clobbers everything but DS
 ; -----------------------------------------------------------------------------
 ffv_loose:
+    cmp al, 0FEh
+    jne .ask
+    xor al, al                  ; which were put away for a flipper (FFBS_HIDE)
+    xchg al, [ffv_lhid]
+    ret
+.stroke:                        ; the flippers CL has a bit for are to move, and on those CH has one
+    push cx                     ; for there is something: it is put away, and all of them are clear
+    xor bx, bx                  ; till a thing is told again ([ffv_lclr]): a flip asks a bit a flipper
+.sf:
+    or ch, ch
+    jz .s1
+    shr ch, 1
+    jnc .s0
+    push bx
+    push cx
+    call ffv_lmeets
+    pop cx
+    pop bx
+.s0:
+    inc bx
+    jmp short .sf
+.s1:
+    pop cx
+    mov [ffv_lclr], cl
+    ret
+.ask:
+    cmp al, 0FDh
+    je .stroke
     call ffv_lask
     jnc .go
 .r0:
     ret
 .go:
+    cmp byte [ffv_lnest], 0
+    jne .one
+    mov byte [ffv_lclr], 0
+    ; THINGS CROSS (three gulls do, all the time). A thing's cell has those of the slots before
+    ; it in it (ffv_lcell); so when one moves, those after it that it lay under, or does now,
+    ; are made again
+    mov al, [si + LS_ON]
+    mov [ffv_lhad], al
+    push si
+    call ffv_lwas
+    push ds
+    pop es
+    mov di, ffv_lold            ; (where it was)
+    movsw
+    movsw
+    movsw
+    movsw
+    pop si
+    push si
+    call .one
+    pop si
+    cmp byte [ffv_lon], 1
+    jb .r0
+    push si
+    inc byte [ffv_lnest]
+.k:
+    add si, LS_SIZE
+    cmp si, ffv_ls + FFLO_MAX * LS_SIZE
+    jae .ke
+    cmp byte [si + LS_ON], 0
+    je .k
+    pop di
+    push di
+    push si
+    cmp byte [di + LS_ON], 0
+    je .k1
+    lea bx, [di + LS_CB]
+    call .meets
+    jnc .k2
+.k1:
+    cmp byte [ffv_lhad], 0
+    je .k3
+    pop si
+    push si
+    mov bx, ffv_lold
+    call .meets
+    jc .k3
+.k2:
+    pop si
+    push si
+    mov ax, si
+    sub ax, ffv_ls
+    mov dl, LS_SIZE
+    div dl
+    xor ah, ah
+    call ffv_lagain
+.k3:
+    pop si
+    jmp short .k
+.ke:
+    dec byte [ffv_lnest]
+    pop si
+    ret
+.meets:                         ; CF = 0: the thing at SI meets the box at BX
+    push ds
+    pop es
+    push si
+    mov si, bx
+    mov di, ffv_lb
+    movsw
+    movsw
+    movsw
+    movsw
+    pop si
+    jmp ffv_linter
+.one:
     cmp word [ffv_lpic], 0FFh
     jne .new
 .gone:
@@ -991,20 +1099,47 @@ ffv_loose:
     call ffv_llist
     mov bx, [ffv_lsp]
     inc bx
+    call ffv_lbit
+    not ch
+    and [ffv_lrel], ch
+    and [ffv_lwid], ch
     jmp ffv_gowes
 .off:                           ; the first sprite: the old box, from the picture
     push ds
     pop es
-    mov si, [ffv_lsl]
-    lea di, [si + LS_OB]
+    call ffv_lwas
+    mov di, [ffv_lsl]
+    add di, LS_OB
+    push di
     movsw
     movsw
     movsw
     movsw
-    mov bx, [ffv_lsp]
+    pop di
+    call ffv_lfresh             ; (now, while there is time: the picture may be behind there,
+    mov bx, [ffv_lsp]           ; and an old pose came back with the plate - FLIPPER-SPEC 124.5)
     jmp ffv_gowes
 
-; ffv_llist - [ffv_ll2]: of each thing that is there its first line, the one past
+; ffv_lwas - SI = the box the glass has the slot's thing in: its own - and WHILE ITS CELL IS
+; STILL OWED the cell's, which has the place before too. (Made again in the image it moved in,
+; for a box that changed under it, the cell was the new place alone: a wing's tip stayed at the
+; old one. FLIPPER-SPEC 124.5.) Clobbers BX
+ffv_lwas:
+    mov si, [ffv_lsl]
+    mov bx, [ffv_lsp]
+    cmp byte [ffv_gowe + bx + 1], 0
+    jne .c
+    push cx
+    call ffv_lbit
+    test [ffv_lwid], ch
+    pop cx
+    jz .r
+.c:
+    add si, LS_CB
+.r:
+    ret
+
+; ffv_llist - [ffv_ll2]: of each thing that is there its cell's first line, the one past
 ; its last and its state, ended by a first line of 0FFFFh: what a row and the
 ; ball's box look at, every one. Clobbers AX, SI, DI
 ffv_llist:
@@ -1013,9 +1148,9 @@ ffv_llist:
 .s:
     cmp byte [si + LS_ON], 0
     je .n
-    mov ax, [si + LB_Y]
+    mov ax, [si + LS_CB + LB_Y]
     mov [di], ax
-    add ax, [si + LB_H]
+    add ax, [si + LS_CB + LB_H]
     mov [di + 2], ax
     mov [di + 4], si
     add di, 6
@@ -1042,26 +1177,30 @@ ffv_lrect:
     jnz .l
     ret
 
+; ffv_lfresh - the picture brought up to date in the box at DI, for what is read of it
+; there. Clobbers everything but DS
+ffv_lfresh:
+    cmp byte [ffv_stale], 0
+    je .r
+    mov byte [ffv_flo], 1
+    mov ax, [di + LB_A]
+    mov [ffv_fx0], ax
+    add ax, [di + LB_W]
+    mov [ffv_fx1], ax
+    mov ax, [di + LB_Y]
+    mov dx, ax
+    add dx, [di + LB_H]
+    call ffv_fresh
+    mov byte [ffv_flo], 0
+.r:
+    ret
+
 ; ffv_lcell - the cell = the picture at [ffv_lb], brought up to date there (the
 ; bug's box and the middle flipper's meet, though no pixel does); [ffv_lk] = where in the cell
 ; the thing's own box begins
 ffv_lcell:
-    cmp byte [ffv_stale], 0
-    je .up
-    mov byte [ffv_flo], 1
-    mov ax, [ffv_lb + LB_A]
-    mov [ffv_fx0], ax
-    add ax, [ffv_lb + LB_W]
-    mov [ffv_fx1], ax
-    mov ax, [ffv_lb + LB_Y]
-    mov dx, ax
-    add dx, [ffv_lb + LB_H]
-    call ffv_fresh
-    mov byte [ffv_flo], 0
-.up:
-    mov ax, [ffv_lb + LB_Y]
-    call ffv_src                ; ES:SI = the line (a box lies in one claim:
-    add si, [ffv_lb + LB_A]     ; tools/ffk640.py keep_whole)
+    mov di, ffv_lb
+    call ffv_lfresh
     mov di, [ffv_ltb]
     mov di, [di + FFLS_C]
     mov ax, [ffv_ln + LB_Y]
@@ -1071,17 +1210,89 @@ ffv_lcell:
     sub ax, [ffv_lb + LB_A]
     add ax, di
     mov [ffv_lk], ax
+    mov ax, [ffv_lb + LB_Y]
+    mov cx, [ffv_lb + LB_H]
+.half:                          ; (A HERCULES'S PICTURE IS IN TWO CLAIMS, and the lanes of
+    push ax                     ; EIGHT WAYS' things go across the parting)
+    push cx
+    call ffv_lclaim
+    push di
+    call ffv_src                ; ES:SI = the line
+    pop di
+    add si, [ffv_lb + LB_A]
     mov bx, [ffv_lb + LB_W]
-    mov bp, [ffv_lb + LB_H]
     mov ax, FV_IMGB
     sub ax, bx
     xor dx, dx
     push ds
     push es
-    mov es, [ffv_pseg]
+    mov es, [ffv_lseg]
     pop ds
+    push bp
+    call ffv_lrect
+    pop bp
+    pop ds
+    pop cx
+    pop ax
+    add ax, bp
+    sub cx, bp
+    jnz .half
+    mov si, ffv_ls              ; ...and what lies there of the slots before it, off
+.b:                             ; their cells: their ground is this one's
+    cmp si, [ffv_lsl]
+    jae .be
+    cmp byte [si + LS_ON], 0
+    je .bn
+    push si
+    call ffv_linter             ; AX, DX = the first byte and line, BX, BP = how many
+    jc .bm
+    mov cx, ax
+    push dx
+    mov ax, dx
+    sub ax, [ffv_lb + LB_Y]
+    mul word [ffv_lb + LB_W]
+    add ax, cx
+    sub ax, [ffv_lb + LB_A]
+    mov di, [ffv_ltb]
+    add ax, [di + FFLS_C]
+    mov di, ax                  ; DI = there in this one
+    pop ax
+    sub ax, [si + LB_Y]
+    mul word [si + LS_CB + LB_W]
+    add ax, cx
+    sub ax, [si + LB_A]
+    add ax, [si + LS_AT]
+    mov dx, [ffv_lb + LB_W]
+    sub dx, bx
+    mov cx, [si + LS_CB + LB_W]
+    sub cx, bx
+    mov si, ax                  ; SI = ...in its own
+    mov ax, cx
+    push ds
+    mov es, [ffv_lseg]
+    mov ds, [ffv_lseg]
     call ffv_lrect
     pop ds
+.bm:
+    pop si
+.bn:
+    add si, LS_SIZE
+    jmp short .b
+.be:
+    ret
+
+; ffv_lclaim - of CX lines from line AX, BP = those that are in the one claim. Clobbers CX
+ffv_lclaim:
+    mov bp, cx
+%if FV_KIND = FFK_HERC
+    cmp ax, [ffv_split]
+    jae .r
+    add cx, ax
+    sub cx, [ffv_split]
+    jbe .r
+    sub bp, cx
+.r:
+%endif
     ret
 
 ; -----------------------------------------------------------------------------
@@ -1100,6 +1311,8 @@ ffv_lglass:
     mov si, ax
     popf
     jnc .plate
+    cmp byte [si + LS_ON], 0    ; (told and put away in one image: the plate has been put back)
+    je .gone
     mov ax, [si + LS_AT]        ; the cell's own first byte: its box's corner
     mov di, si                  ; from the thing's
     push ax
@@ -1112,6 +1325,16 @@ ffv_lglass:
     sub dx, ax
     mov ax, dx
     mov dx, [di + LS_CB + LB_W]
+    call ffv_lbit
+    test [ffv_lrel], ch
+    jz .cell
+    not ch
+    and [ffv_lrel], ch
+    mov ax, [di + LS_AT]        ; (its own box out of the cell: ffv_lrelay)
+    jmp short ffv_lput
+.gone:
+    ret
+.cell:
     add di, LS_CB
     ; (falls into ffv_lput)
 
@@ -1132,7 +1355,7 @@ ffv_lput:
     mov ax, bx
     mov dx, [ffv_lsk]
     sub dx, [di + LB_W]
-    mov bx, [ffv_pseg]
+    mov bx, [ffv_lseg]
     jmp ffv_wlines
 .r:
     ret
@@ -1161,21 +1384,71 @@ ffv_lput:
     ret
 ffv_lglass.plate:
     lea di, [si + LS_OB]
+    push di
+    call ffv_lfresh             ; (what was told since it was asked for)
+    pop di
     call ffv_lput.clip
     jbe ffv_lput.r
-    push cx
-    push bx
     mov ax, bx
+.half:
+    push ax
+    push cx
     push di
+    call ffv_lclaim
+    push bp
+    push ax
     call ffv_src
-    pop di
-    add si, [di + LB_A]
     pop ax
-    pop cx
+    pop cx                      ; (those of this claim)
+    push cx
+    add si, [di + LB_A]
     mov dx, FV_IMGB
     sub dx, [di + LB_W]
     mov bx, es
-    jmp ffv_wlines
+    call ffv_wlines
+    pop bp
+    pop di
+    pop cx
+    pop ax
+    add ax, bp
+    sub cx, bp
+    jnz .half
+    mov si, di                  ; what else lies there goes over it
+    mov di, ffv_lb
+    push ds
+    pop es
+    movsw
+    movsw
+    movsw
+    movsw
+    mov si, ffv_ls
+    mov cx, [ffv_lfst]
+    mov byte [ffv_lhad], 0
+.o:
+    cmp byte [si + LS_ON], 0
+    je .on
+    push si
+    push cx
+    cmp byte [ffv_lhad], 0      ; (from the first of them on, all: they may lie on it)
+    jne .oo
+    call ffv_linter
+    jc .om
+.oo:
+    pop bx
+    push bx
+    inc bx
+    mov byte [ffv_lhad], 1
+    call ffv_lrelay
+.om:
+    pop cx
+    pop si
+.on:
+    add si, LS_SIZE
+    inc cx
+    inc cx
+    cmp si, ffv_ls + FFLO_MAX * LS_SIZE
+    jb .o
+    ret
 
 ; -----------------------------------------------------------------------------
 ; ffv_lrow - row AX has been written to the ring from the picture: what is
@@ -1314,7 +1587,7 @@ ffv_lover:
     push ds
     pop es
     push ds
-    mov ds, [ffv_pseg]
+    mov ds, [ffv_lseg]
     call ffv_lrect
     pop ds
 .m:
@@ -1328,11 +1601,97 @@ ffv_lover:
     ret
 
 ; -----------------------------------------------------------------------------
-; ffv_lmeets - sprite BX has been asked for another pose: A LOOSE THING OVER ITS
-; BOX is made again over it, and goes to the glass after it. Clobbers everything
-; but DS
+; ffv_lmeets - sprite BX has been asked for another pose: THE LOOSE THINGS OVER
+; ITS BOX are made again over it, and go to the glass after it. Clobbers
+; everything but DS
 ; -----------------------------------------------------------------------------
 ffv_lmeets:
+    push bx
+    call ffv_lunder             ; the first of them, and any after it
+    pop bx
+    jc .r
+.s:
+    push bx
+    push ax
+    push si
+    cmp bx, [ffv_nfl]
+    jae .prop
+    mov byte [ffv_lhide], 1
+.prop:
+    call ffv_lagain             ; (and those that lie on it, whatever box they are on)
+    mov byte [ffv_lhide], 0
+    pop si
+    pop ax
+    pop bx
+    push bx
+    push ax
+    push si
+    call ffv_lbox
+    pop si
+    pop ax
+    call ffv_lunder.n
+    pop bx
+    jnc .s
+..@ffv_t_lmeets1:
+.r:
+    ret
+
+; ffv_lagain - slot AX, its state SI, made again as it is, for what changed under it. WHERE A
+; TABLE'S THINGS MOVE BY TURNS (FFBS_HIDE) it is only laid again over that, its ground as it
+; was, and made in a turn of its own ([ffv_lhid]) an image or a few behind: to make it here was
+; 60k to 200k clocks, with a big box's picture to be brought up to date or three birds that cross.
+; AND UNDER A STROKE ([ffv_lhide]) IT IS PUT AWAY till then: a Shift moves four flippers in each
+; of some eight images, 110k an image (FLIPPER-SPEC 124.6). Clobbers everything but DS
+ffv_lagain:
+    mov dx, [si + LS_PIC]       ; (its slot asks for what it shows)
+    test byte [ffv_kept], FFBS_HIDE
+    jz .a
+    mov cl, al
+    mov ch, 1
+    shl ch, cl
+    or [ffv_lhid], ch
+    cmp byte [ffv_lhide], 0
+    jne .away
+    mov bx, ax
+    shl bx, 1
+    add bx, [ffv_lfst]
+    inc bx
+    jmp short ffv_lrelay
+.away:
+    mov dx, 0FFh
+.a:
+    mov cx, [si + LS_X]
+    mov si, [si + LS_LN]
+    jmp ffv_loose
+
+; ffv_lrelay - a thing's cell (sprite BX, the second of its two) is owed again as it is: ITS OWN
+; BOX OUT OF IT ([ffv_lrel]), for beside that the cell has the place before with the ground of
+; then. When the whole cell is owed yet it goes down with that ground round it, and that is
+; kept in mind ([ffv_lwid]): its next move is made from all of it. Preserves all but SI
+ffv_lrelay:
+    push cx
+    call ffv_lbit
+    cmp byte [ffv_gowe + bx], 0
+    jne .w
+    or [ffv_lrel], ch
+    jmp short .g
+.w:
+    or [ffv_lwid], ch
+.g:
+    pop cx
+    jmp ffv_gowes
+
+; ffv_lbit - CH = the bit of the slot whose sprite is BX. Clobbers CL
+ffv_lbit:
+    mov cx, bx
+    sub cx, [ffv_lfst]
+    shr cx, 1
+    mov ch, 1
+    shl ch, cl
+    ret
+
+; ffv_lbox - [ffv_lb] = sprite BX's box. Clobbers AX, DX, SI, DI, ES
+ffv_lbox:
     call ffv_recsi              ; (a record begins as a box: X, Y, W, H)
     push ds
     pop es
@@ -1341,6 +1700,13 @@ ffv_lmeets:
     movsw
     movsw
     movsw
+    ret
+
+; ffv_lunder - CF = 0: a loose thing is on sprite BX's box, the first of them: AL =
+; its slot, SI = its state. (.n: the next after AL, SI, [ffv_lb] being the box.) Clobbers
+; everything but DS
+ffv_lunder:
+    call ffv_lbox
     xor ax, ax
     mov si, ffv_ls
 .s:
@@ -1348,25 +1714,23 @@ ffv_lmeets:
     je .n
     push ax
     push si
+    mov bx, ax                  ; (while its cell is owed, all of the cell: ffv_lwas)
+    shl bx, 1
+    add bx, [ffv_lfst]
+    cmp byte [ffv_gowe + bx + 1], 0
+    je .own
+    add si, LS_CB
+.own:
     call ffv_linter
     pop si
     pop ax
-    jc .n
-    push ax
-    push si
-    mov dx, [si + LS_PIC]       ; (its slot asks for what it shows)
-    mov cx, [si + LS_X]
-    mov si, [si + LS_LN]
-    call ffv_loose
-    pop si
-    pop ax
-..@ffv_t_lmeets1:
-    ret                         ; (a box is under one thing at most)
+    jnc .r
 .n:
     add si, LS_SIZE
     inc ax
     cmp ax, FFLO_MAX
     jb .s
+    stc
 .r:
     ret
 
@@ -1384,13 +1748,13 @@ ffv_ldraw:
     mul byte [di + FFLP_H]
     mov bx, ax
     add bx, si
-    mov ax, [ffv_pseg]
+    mov ax, [ffv_lseg]
 .go:                            ; AX:SI = the mask, BX = the picture
     sub bx, si
     dec bx
     dec bx                      ; (the picture's word behind SI)
     mov di, [ffv_lk]
-    mov es, [ffv_pseg]
+    mov es, [ffv_lseg]
     mov cx, [ffv_ln + LB_W]
     mov dx, [ffv_lb + LB_W]
     sub dx, cx
@@ -1450,7 +1814,15 @@ ffv_lon:    db 0                ; slots with a thing on the table
 ffv_lsh:    db 0
 %ifndef FFLO_VGA
 ffv_lsk:    dw 0
-ffv_lnum:   dw 0                ; the loose things' sprites, two a slot
+ffv_lold:   dw 0, 0, 0, 0       ; ffv_loose: where the thing was...
+ffv_lhad:   db 0                ; ...if it was
+ffv_lnest:  db 0                ; ...and it is one asked for on another's account
+ffv_lhide:  db 0                ; ...or put away, for a flipper
+ffv_lhid:   db 0                ; those that were, a bit a slot
+ffv_lrel:   db 0                ; those owed again as they are: ffv_lrelay...
+ffv_lwid:   db 0                ; ...and those whose cell went down with old ground round them
+ffv_lclr:   db 0                ; the flippers no thing is on, a bit each
+ffv_lnum:   dw 0                ; the loose things' sprites, two a slot: OTHERS MAY STAND BEHIND THEM
 ffv_ll2:    dw 0FFFFh           ; ffv_llist's
             times 3 * FFLO_MAX dw 0
 ffv_fx0:    dw 0                ; ffv_fresh: when [ffv_flo], only what is behind

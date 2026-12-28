@@ -28,6 +28,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools"), str(Path(__file__).resolve().parent)]
 import ffs3                # noqa: E402  (how a display on the glass is judged; it describes ESCAPEMENT)
+import ffo1c               # noqa: E402  (...a CGA's and a Hercules's picture)
 import ffo1                # noqa: E402  (...and this describes ours, over it)
 import ffo2                # noqa: E402
 import ffsurf              # noqa: E402
@@ -328,8 +329,8 @@ class Rule:
             evs += self.S.ev
         return evs
 
-    def image(self, cam=None):
-        im = self.show.image(cam)
+    def image(self, cam=None, hears=True):
+        im = self.show.image(cam, hears)
         return dict(page=im["page"], clip=im["clip"], both=self.canvases(im["page"]), dots=pack_clip(self.clips, im["clip"]), heard=self.show.heard())
 
 
@@ -390,7 +391,7 @@ class Rig:
     """A replay held image by image: tgo = 3, an input at a time (ffs3.py's)."""
 
     def __init__(self, ui, card):
-        self.g = g = ffo1.Game(ui, card)
+        self.g = g = (ffo1 if card == "vga" else ffo1c).Game(ui, card)
         g.start()
         m = self.m = g.m
         g.setting("Digit1", A["FFS_RATE2"], False)
@@ -475,11 +476,14 @@ def play(card, broken=None):
     whole = lambda cam, i: d["disp"][i][1] + dl + d["art"] - d["view"] <= cam <= d["disp"][i][1] - d["art"]      # noqa: E731
     bad = {q: [] for q in ("said", "clip", "loose", "view", "breath", "sound", "words")}
     lag, pages, clips, fx_met, mus_met, glass, never, hist, framed, was, runs = {}, {}, {}, {}, {}, [0, 0, 0], 0, [], {}, None, None
+    longs = running = most_ = 0
+    im = None
+    last_cam, cut_at = None, -9
     parted, song_now, dresses, seenmsg, shot, before = 0, "eightfeet", set(), 0, {}, None
     with ffo2.boot(card) as ui:
         q = Rig(ui, card)
         g, m = q.g, q.m
-        pic = ffo1.Picture(card)
+        pic = (ffo1 if card == "vga" else ffo1c).Picture(card)
         spoil(g, broken)
         bss = g.vat("ffv_dbss")
         s0 = g.state()
@@ -494,13 +498,25 @@ def play(card, broken=None):
             q.image(keys)
             regs = m.regs()
             cam = q.w("ffe_cam")[0]
-            im, S, W = r.image(cam), r.S, r.show
+            S, W = r.S, r.show
             got, want = q.state(), kept(S)
             if got != want:
                 parted += 1
                 if parted == 1:
                     print("     THE GAMES PART at image %d (staged: %s): the model's %s, the guest's %s" % (i, f is not None, want, got))
                     break
+            # A LONG IMAGE asks for no song and for none of what no event says (FLIPPER-SPEC 123.6, ffocs.inc): that is the next one's. And what is said has its time
+            # go on in it only if a display was looked at, which is as the image had the time (ffow_tell: whoever asks first)
+            if m.read(g.eat("ffe_long"), 1)[0]:
+                longs += 1
+                running += 1
+                most_ = max(most_, running)
+                if q.w("ffow_t") == q.w("ffs_t"):
+                    im = r.image(cam, False)
+                else:
+                    im = dict(im, heard=r.show.heard()) if im else r.image(cam)
+            else:
+                running, im = 0, r.image(cam)
             # --- what is said
             page, rank, left, up, wait = q.w("ffow_m", "BBhHH")
             guest = (None if page == 255 else (names[page], rank, left, up, wait), q.w("ffow_turn")[0], q.w("ffow_side", "BB"), None if q.w("ffow_then", "B")[0] == 255 else names[q.w("ffow_then", "B")[0]])
@@ -546,7 +562,7 @@ def play(card, broken=None):
             # --- the view over it
             if im["clip"]:
                 c, on_ = im["clip"][0], S.clipon
-                if not runs or runs["c"] != c or i - runs["at"] > 1:
+                if not runs or runs["c"] != c or i - runs["at"] > 1 + most_:
                     far = max(d["disp"][on_][1] + dl + d["art"] - d["view"] - cam, cam - (d["disp"][on_][1] - d["art"]), 0)
                     runs = dict(c=c, n=0, there=0, at=i, way=(far // d["cam1"]["up"] + 3 + d["cam1"]["turn"]) * (far > 0))      # (and the camera's own wait before it turns round)
                     framed.setdefault(c, []).append(runs)
@@ -563,7 +579,10 @@ def play(card, broken=None):
             if S.state == o.ST_WAIT and S.charge > PER * 12 and not whole(cam, 0):
                 bad["breath"].append((i, cam))
             # --- the glass, two looks in five: a display that stands
-            if i % 5 < 2:
+            if last_cam is not None and abs(last_cam - cam) > 60:      # (the staging puts the ball at the table's other end: that image is late, and the one before it stands a
+                cut_at = i                                             # refresh more, so what is looked at is not yet this view)
+            last_cam = cam
+            if i % 5 < 2 and i - cut_at > 3:
                 st = g.state()
                 now = (on if clip == 0xFF else over, clip, cam, m.read(g.vat("fd_nd"), 1)[0], m.read(g.vat("ffv_dcur"), 1)[0], m.read(g.vat("ffv_dnone"), 1)[0])
                 if i % 5 and now == was and not now[3] and not now[5]:
@@ -609,6 +628,7 @@ def play(card, broken=None):
         s1 = g.state()
     n = len(script)
     print("==== %s: %d images of one game, the rule's and the guest's (%d apart); %d frames, %d late" % (card, n, parted, s1["frames"] - s0["frames"], s1["miss"] - s0["miss"]))
+    print("     %d of them long, whose show is the next one's, %d running at the most" % (longs, most_))
     say = lambda t, z: print("     %s: %d images not the rule's%s" % (t, len(bad[z]), " (image, the rule's, the guest's): %s" % bad[z][:4] if bad[z] else ""))      # noqa: E731
     say("what is said, its time, the turns and the side", "said")
     print("     the words: %d of the %d pages met; behind by so many images: %s; over half a second in %d: %s" % (
@@ -622,7 +642,7 @@ def play(card, broken=None):
     print("     %d effects of %d heard, %s; the songs' dresses %s" % (len(fx_met), len(fxn), mus_met, sorted(dresses)))
     miss = sorted(set(names) - set(pages) - ELSEWHERE) + sorted(set(fxn) - set(fx_met)) + sorted(set(SH.CLIPS) - set(clips))
     print("     never met: %s" % (", ".join(miss) or "nothing"))
-    return (not parted and not any(bad[z] for z in ("said", "loose", "view", "breath", "sound")) and len(bad["clip"]) <= 8 and not glass[1] and glass[0] > 100 and glass[2] * 50 <= glass[0] and len(bad["words"]) <= n // 150 and never <= 2
+    return (not parted and longs * 4 <= n and most_ <= 8 and not any(bad[z] for z in ("said", "loose", "view", "breath", "sound")) and len(bad["clip"]) <= 8 and not glass[1] and glass[0] > 100 and glass[2] * 50 <= glass[0] and len(bad["words"]) <= n // 150 and never <= 2
             and not miss and len(dresses) == 6)
 
 

@@ -969,9 +969,25 @@ FFBK_LOOSE  equ 4               ; word: 0, or offset of THE LOOSE SPRITES
                                 ; (FLIPPER-SPEC 81; ffloose.inc), FFLO_*
 FFBK_PLAY   equ 6               ; word: what only the engine reads (past what
                                 ; a module copies: FFKY_*, ffk640a.inc)
-FFBK_SEG    equ 8               ; word: 1, on the Hercules: those sprites' poses
+FFBK_SEG    equ 8               ; byte: 1, on the Hercules: those sprites' poses
                                 ; are in FFL_MAP1's segment, behind the regions;
                                 ; n: and those of the n - 1 props after them
+FFBK_HOW    equ 9               ; byte, a small card's: how its poses are kept -
+FFBS_OWN    equ 1               ; EACH POSE BY ITS OWN ROWS (FLIPPER-SPEC 124.2): the box as
+                                ; the plate has it, whole, and then of each pose only the
+                                ; lines FFJF_ROWS says it is on (from its height to 0: none,
+                                ; the plate's own). The word at FFJF_ROWS - 2 x pose - 2 is
+                                ; where in the sprite's lines the first of those is, less
+                                ; its number in the box. A flipper's are whole bands of 8;
+FFBS_HIDE   equ 4               ; A LOOSE THING ON WHAT CHANGES is not made again there and
+                                ; then: on a flipper that moves it is put away, on another box
+                                ; or thing laid again as it is. The table asks which (FFV_POSE,
+                                ; FFV_LOOSE, AL = 0FEh -> AL, a bit a slot) and tells them
+                                ; again when it has the time
+FFBS_IMG    equ 2               ; the loose pictures and their cells are in FFL_IMG0's
+                                ; segment, behind the picture; and the poses of the
+                                ; sprites from number FFBK_IMGN on
+FFBK_IMGN   equ 2               ; (byte, a small card's: the VGA's FFBK_PAIR is no use there)
 FFBK_PAL    equ 10              ; word: the VGA: 0, or THE PALETTE BY STATE's
                                 ; block in the ball's chunk (FLIPPER-SPEC 82;
                                 ; ffvpal.inc). The CGA: 0, or offset here of a
@@ -1197,6 +1213,54 @@ FFO_%1 equ FFO_N
     FFO PAD0, FFO_N & 1
 FFO_SHARED  equ FFO_N
 FFO_CAP     equ 640             ; the room the engine has for a table's
+; EIGHT WAYS' SPRITES ON THE SMALL CARDS (FLIPPER-SPEC 124.2), behind its eight flippers:
+; surf/cards/out/ew-props.json's boxes, by its ids and in this order, which is where their
+; poses lie on a Hercules (tools/ffsurfc.py): the first behind the regions, the last behind
+; the picture, the rest behind the ball
+FFXB_PELICAN equ 8
+FFXB_CLAM   equ 9
+FFXB_SURF_L equ 10
+FFXB_GULL0  equ 11              ; three: the first of them is the last behind the regions
+FFXB_AFTER  equ 12              ; (so many behind the regions)
+FFXB_EYE_L  equ 14
+FFXB_EYE_R  equ 15
+FFXB_MOUTH  equ 16
+FFXB_PELFIN equ 17
+FFXB_BOY    equ 18
+FFXB_LEGS   equ 19
+FFXB_MORAY  equ 20
+FFXB_BOATFIN equ 21
+FFXB_BREATH0 equ 22             ; eight
+FFXB_PUSH   equ 30
+FFXB_PEEK   equ 31
+FFXB_SPLAT  equ 32
+FFXB_SWELL  equ 33
+FFXB_SURF_M equ 34
+FFXB_SURF_R equ 35
+FFXB_SUN    equ 36
+FFXB_BULBS_TOP equ 37
+FFXB_BULBS_FOOT equ 38
+FFXB_CRAB   equ 39
+FFXB_CAR    equ 40
+FFXB_FINLAMP0 equ 41            ; six: the last of them is the first behind the picture
+FFXB_IMG    equ 46              ; (from here behind the picture)
+FFXB_EYE    equ 47
+FFXB_N      equ 48              ; ...and the loose things', two a slot
+FFXL_N      equ 7               ; the slots, ffocc.inc's FFOG_*: a gull each, or the thief; the
+                                ; diver; the shoal; the bottle; what comes for a moment
+; ...their pictures, by the same file's order
+FFXK_GULL   equ 0               ; three of a beat, struck
+FFXK_THIEF  equ 4               ; three
+FFXK_DIVER  equ 7               ; left, left; with one fin the same; right, right, ...; struck,
+FFXK_SHOAL  equ 17              ; left and right. Left, left, right, right
+FFXK_BOTTLE equ 21
+FFXK_CREST  equ 23              ; to the right, to the left
+FFXK_SPRAY  equ 25
+FFXK_JET    equ 27
+FFXK_CONE   equ 29
+FFXK_DROP   equ 30
+FFXK_FLAT   equ 31
+FFXK_N      equ 32
 
 ; --- FFC_CAST --------------------------------------------------------------------
 ; Made by tools/ffcast.py, read by ffcast.inc: a block. One is the chunk; there may be another,
