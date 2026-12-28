@@ -1577,6 +1577,18 @@ FAST = [
         "SPEC.md 127.4/34.5.8: Sound Debug fits the 640x200 CGA display, including "
         "the ten-second tone and DMA-3/refused report injection",
         needs=("marty", "nasm"), wants=("build/debug-sound-360.img", "build/apps360.img")),
+    Row("bootrec", "soak", py("tests/bootrec.py"), 36.0,
+        "THE BOOT RECORDER ON A BOOT THAT STOPS (SPEC.md 127.6): "
+        "os8088-360.img wrapped by tools/os88bootrec.py with its --hang, so "
+        "desk_init loops at .kset, on MartyPC's CGA 5150. The hardware page "
+        "comes up and its cache and HLT tests pass; after the menu's 1 the "
+        "report comes up by itself, says the boot stopped, its newest step "
+        "resolves through the .json to desk_init.kset, and the kernel's "
+        "checksums differ in no more than the splash's four blocks. Then the "
+        "whole disk reaches the desktop with the recorder in front of it. Red "
+        "if the kernel's handoff, idle hlt or cpu_detect moves out from under "
+        "the wrapper's patches",
+        needs=("marty", "nasm"), wants=("build/os8088-360.img",)),
     Row("sndonce", "soak", py("tests/unit/t_sndonce.py"), 1.0,
         "SPEC.md 34.15.1: nothing SOUND.DRV keeps reaches into what its "
         "attach hands back - read off the assembler's own listing, no "

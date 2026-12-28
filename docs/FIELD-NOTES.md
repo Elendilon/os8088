@@ -4773,3 +4773,29 @@ answers in status bits 1-2, whether DFh reads 2xh on it (Avance's program
 requires it), and what the machine's firmware had set. If the MPU-401 is still
 missing, read mixer DFh, CAh, CCh, CDh and CEh first; if the FM is still an
 OPL2, read port 388h.
+
+## 78. IBM 5155 with an Orchid Tiny Turbo 286: os8088 does not start (OPEN - not reproduced; the boot recorder goes out first, SPEC.md 127.6)
+
+**Reported 2026-12-28**, a user's post: the card was just installed and os8088
+"is not compatible with the 80286 CPU. Or at least this series of CPU upgrade
+cards". A photograph shows the 5155's own CGA screen at **85%, `Looking for
+Drives`**. The user did not say the boot stops there.
+
+**What the photograph fits**: kern_big off a floppy, between `kmain_o`'s
+MARK 20 and `hb_probe_x` - `desk_init` (the drive B: probe, int 13h `08h`),
+`drv_sniff`, `snd_init`. A boot made to stop in `desk_init` or `drv_sniff`
+draws that screen exactly.
+
+**Ruled out: the plain "a 286 is an AT" mistake.** 86Box's IBM XT given a 286
+(`CPU_PKG_286` added to `ibmxt`'s row in its machine table; the 11/08/82 ROM,
+a CGA, 8 MHz) boots the shipped 360KB disk to the desktop. So it is something
+that machine has not got: the card's cache against floppy DMA, `HLT` on the
+card's bus, its timing, or another card in the slots.
+
+**Worth asking**: note 74's reporter also has a 5155, with an XT-IDE and a
+PicoMEM 2, and `Looking for Drives` is where the kernel asks a PicoMEM about
+its drives (18.97.6, 18.91.7). Not known to be the same person or machine.
+
+**What goes out**: `make debugboot`, the 360KB image. Its hardware page
+answers the cache and `HLT` questions before os8088 is read, and its variants
+switch the suspects off one at a time.
