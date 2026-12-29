@@ -176,7 +176,6 @@ def stages(rate):
     # the sky
     go(2, lambda S, f: gull(S.lit)(S, dict(f, gulls=1 << S.lit)), first=1)               # a good throw
     go(3, gull(1), gulls=5)                                                              # the third light: a SUNDAY SET
-    go(3, at(130, 560), sun_t=300, gulls=7)                                              # (its song under water, whatever the games before it did: on a CGA none of them took it there)
     go(5, at(160, 60), sun_t=28, gulls=7)                                                # ...its last seconds, its end
     go(2.4, gull(0), gulls=6, suns=1)                                                    # once more, all three
     go(2, hit("GONDOLA"), top=1)
@@ -206,6 +205,7 @@ def stages(rate):
     go(6, hit("EYE"), whale=1)                                                           # it blows
     go(3, hit("BOOM", 0, (135, 580)))
     go(3, hit("BOOM", 1, (185, 580)))
+    go(3, at(130, 560), sun_t=300, gulls=7)                                              # (its song under water, whatever the games before it did: on a CGA none of them took it there)
     # lost, and not
     go(4.4, floats(40), NEVER, fed=1)
     go(4.4, floats(280), NEVER, fed=2)
