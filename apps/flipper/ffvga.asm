@@ -156,6 +156,9 @@ ffv_v_init:
     mov [ffv_b2seg], ax
     mov ax, [es:di + FFL_MAP1]
     mov [ffv_mseg], ax
+    mov ax, [es:di + FFL_VCS]   ; (a claim's code selector is as far from its data's as ours is)
+    sub ax, [es:di + FFL_VDS]
+    mov [ffv_cstep], ax
     mov bx, [es:di + FFL_DESC]  ; the table's cover (FLIPPER-SPEC 60): its
     push es                     ; block rides the ball's chunk, FFP_COV says
     mov es, [es:di + FFL_EDS]   ; where; it is unpacked last (ffv_covered)
