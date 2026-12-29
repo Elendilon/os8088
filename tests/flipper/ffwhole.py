@@ -174,7 +174,7 @@ class Words:
         np, b = self.G.np, self.m.read(self.at, 384)
         if not self.had or self.had[-1][0] != b:
             q = np.frombuffer(b, np.uint8).reshape(24, 16)
-            self.had = (self.had + [(b, (q[:, :, None] >> np.array([6, 4, 2, 0]) & 3).reshape(24, 64))])[-24:]
+            self.had = (self.had + [(b, (q[:, :, None] >> np.array([6, 4, 2, 0]) & 3).reshape(24, 64))])[-400:]
         d = next(((x, y) for x, y in self.disp if cam is not None and cam <= y and y + 48 <= cam + 200), None)
         if d is None or clip or any(x0 < d[0] + 128 and x1 > d[0] and y0 < d[1] + 48 and y1 > d[1] for x0, y0, x1, y1 in over):
             return self.end()
@@ -185,6 +185,11 @@ class Words:
             if all(len(np.unique(o[q == v])) <= 1 for v in range(4)) and len({int(o[q == v][0]) for v in range(4) if (q == v).any()}) == len(np.unique(q)):
                 return self.end()
         self.k += 1
+        if os.environ.get("FF_WORDS"):
+            best = max(range(len(self.had)), key=lambda i: sum(all(len(np.unique(o[r][self.had[i][1][r] == v])) <= 1 for v in range(4)) for r in range(24)))
+            n = lambda w: self.m.read(self.g.vat(w), 1)[0]                          # noqa: E731
+            print("     parts, look %d of it: cam %d, display %d (pointed at %d), owes %d, the other %d, age %d; the engine: dwait %d, half %d, pend %d; pages %d, of the best %d back" % (
+                self.k, cam, d[1], n("ffv_dcur"), n("fd_nd"), n("fd_nd2"), n("ffv_dcage") if "ffv_dcage" in self.g.v else -1, *(self.m.read(self.g.eat(w), 1)[0] for w in ("ffe_dwait", "ffe_dhalf", "ffe_dpend")), len(self.had), len(self.had) - best))
 
     def end(self):
         if self.k:

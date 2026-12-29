@@ -2126,22 +2126,34 @@ ffv_v_dshow:
     jne .out
     cmp byte [fd_nd], 0         ; (NOTHING IS OWED, most frames: no look at the ball's
     je .out                     ; box, no writer - FLIPPER-SPEC 118.6)
+    cmp byte [ffv_drest], 0
+    jne .rest
     or ax, ax
     jz .out
+    mov bp, ax                  ; (BP = what there is, by the engine)
     call ffv_dbud
     cmp word [fd_src], fd_tcv   ; (the words: the display out of the view first, and the one shown off that)
     jne .clip
     cmp byte [fd_nd2], 0
     je .copy
     call fd_write2
+    mov al, [fd_nd2]
+    mov [ffv_dpart], al
     mov ax, [fd_bl]
 .copy:
     push ax
     call ffv_dball
     pop ax
     jnz .out
+    cmp bp, 7 * 24              ; (the engine's FFE_DLCHUNK: it has the time, or has waited for as long as it may)
+    jb .fit
+    mov ax, FD_ALL
+.fit:
     call ffv_dcopy
     jmp short .out
+.rest:                          ; (what it still owes, whatever the image has: ffv_dpick)
+    mov byte [ffv_drest], 0
+    mov ax, FD_ALL * 2
 .clip:
     push ax
     call ffv_dball

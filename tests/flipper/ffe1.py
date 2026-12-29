@@ -385,7 +385,7 @@ def check(g, pic, n, fine=False):
         m.run()
         assert m.wait_stop(60) == "breakpoint"
         obs = pic.observed(m)
-        if prev is not None and prev["frames"] > 1:
+        if older is not None and prev["frames"] > 1:     # (the glass may be an image behind: from the second state on there are the two it may show)
             if g.card == "herc" and pic.yoff is None and not fine:
                 pic.wrong(obs, pic.expect(prev, fine), fine)        # (finds where the field sits)
 
