@@ -56,6 +56,7 @@ ffv_dcur:   db 0FFh             ; the display fd_point was last told (0FFh: none
 ffv_dnone:  db 1                ; no display is in the view
 ffv_dpri:   db 0                ; the view is nearly at the other display
 %ifdef FD_LATCH
+ffv_dcage:  db 0                ; looks the display shown has waited for the time to be copied
 ffv_dpart:  db 0                ; the other has part of a page
 ffv_drest:  db 0                ; the one shown came into the view so
 %endif
@@ -394,10 +395,11 @@ ffv_dlate:
 ; the owner: "once they start changing they need to finish changing"). Both have the same words, two views apart, and
 ; an address moved by the latches is four pixels, a third of what drawing them takes. AX = the budget, fd_write's
 ; units; no ball lies on the display shown. Nothing goes while the other owes a row itself, nor when it is dearer than
-; what there is: FFV_DSHOW gives it whatever it takes when the engine's own wait is over, and FFV_DLATE never does, for
+; what there is: FFV_DSHOW gives it whatever it takes once it has waited FFV_DCWAIT looks, and FFV_DLATE never does, for
 ; nothing may run over behind an image's work (a view stood an image too long). A row of the other's that a loose thing
 ; lies on is drawn and not copied. ZF = 0: it was done. Keeps BX, DS
 ; -----------------------------------------------------------------------------
+FFV_DCWAIT  equ 4
 ffv_dcopy:
     cmp byte [fd_nd], 0
     je .none
@@ -429,9 +431,14 @@ ffv_dcopy:
     loop .c
     cmp dx, ax
     jbe .go
+    inc byte [ffv_dcage]
+    jns .w
+    dec byte [ffv_dcage]
+.w:
     xor cx, cx
     jmp .out
 .go:
+    mov byte [ffv_dcage], 0
     call ffv_dunder             ; AX, DX = the rows x 2 from and past which things lie on the other
     push ax
     push dx

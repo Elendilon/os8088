@@ -2146,7 +2146,10 @@ ffv_v_dshow:
     pop ax
     jnz .out
     cmp bp, 7 * 24              ; (the engine's FFE_DLCHUNK: it has the time, or has waited for as long as it may)
+    jae .all
+    cmp byte [ffv_dcage], FFV_DCWAIT
     jb .fit
+.all:
     mov ax, FD_ALL
 .fit:
     call ffv_dcopy
