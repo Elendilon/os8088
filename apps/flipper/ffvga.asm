@@ -1992,6 +1992,7 @@ ffv_v_ballw:
 ; to the other it is pointed at and repainted by budget.
 ; =============================================================================
 %define FD_VGA
+%define FD_LATCH                ; (the display shown has its words off the other one)
 %define FD_TABS ffv_dtabs
 %define FV_DMODE fd_vga_mode
 FV_DMODES   equ 2
@@ -2068,11 +2069,27 @@ ffv_v_dshow:
     jne .out
     cmp byte [fd_nd], 0         ; (NOTHING IS OWED, most frames: no look at the ball's
     je .out                     ; box, no writer - FLIPPER-SPEC 118.6)
+    or ax, ax
+    jz .out
+    call ffv_dbud
+    cmp word [fd_src], fd_tcv   ; (the words: the display out of the view first, and the one shown off that)
+    jne .clip
+    cmp byte [fd_nd2], 0
+    je .copy
+    call fd_write2
+    mov ax, [fd_bl]
+.copy:
     push ax
     call ffv_dball
     pop ax
     jnz .out
-    call ffv_dbud
+    call ffv_dcopy
+    jmp short .out
+.clip:
+    push ax
+    call ffv_dball
+    pop ax
+    jnz .out
     call fd_write
 .out:
     mov al, [fd_play]           ; (the clip's state, and the rows still

@@ -11,6 +11,7 @@ Told, of the shipped disk (build/eightvga360.img), which is only read:
   parts       refreshes in which a gull, the pelican, his eyes, his skin or his mouth is in the view and shows part of one picture and part of another. NONE MAY
   late        images that stood longer than their two refreshes, of a hundred; the model's clock over the real one, and its worst second
   the display how long at the most a page stood there with some of its rows not sent
+  the words   how often, and for how long, the display in the view was parts of two pages
   the diver   images in which the model has him in the view and the glass has not got him; how far behind he is, and the longest he stood while he should have moved
 Exit 1 when anybody is seen in parts.
 """
@@ -158,6 +159,39 @@ class Glass:
         return out, (known, cols)
 
 
+class Words:
+    """THE DISPLAY IN THE VIEW IS ONE PAGE OR IT IS PARTS OF TWO: its dots on the glass against every canvas the module has had of late. Which colour a level is, is not asked:
+    in a page that is whole each level is one colour."""
+
+    def __init__(self, G, m, g, displays):
+        self.G, self.m, self.g, self.at, self.disp, self.had, self.runs, self.k, self.looks = G, m, g, None, displays, [], [], 0, 0
+
+    def look(self, cam, over, clip):
+        if self.at is None:                        # (what is shown while no clip is: the words' layer)
+            if clip:
+                return
+            self.at = self.g.vbase + self.g.word(self.g.vat("fd_src"))
+        np, b = self.G.np, self.m.read(self.at, 384)
+        if not self.had or self.had[-1][0] != b:
+            q = np.frombuffer(b, np.uint8).reshape(24, 16)
+            self.had = (self.had + [(b, (q[:, :, None] >> np.array([6, 4, 2, 0]) & 3).reshape(24, 64))])[-24:]
+        d = next(((x, y) for x, y in self.disp if cam is not None and cam <= y and y + 48 <= cam + 200), None)
+        if d is None or clip or any(x0 < d[0] + 128 and x1 > d[0] and y0 < d[1] + 48 and y1 > d[1] for x0, y0, x1, y1 in over):
+            return self.end()
+        o = self.G.o[d[1] - cam:d[1] - cam + 48:2, d[0]:d[0] + 128:2].astype(np.int64)
+        o = o[..., 0] << 16 | o[..., 1] << 8 | o[..., 2]
+        self.looks += 1
+        for _, q in reversed(self.had):
+            if all(len(np.unique(o[q == v])) <= 1 for v in range(4)) and len({int(o[q == v][0]) for v in range(4) if (q == v).any()}) == len(np.unique(q)):
+                return self.end()
+        self.k += 1
+
+    def end(self):
+        if self.k:
+            self.runs.append(self.k)
+        self.k = 0
+
+
 def play(job):
     busy, secs, seed, machine, shots, floats = job
     import ffplay as P
@@ -185,6 +219,7 @@ def play(job):
         hots = [(hx, hy) for _, hx, hy in S.SC.pictures(G.a["sprites"], G.a["pal"])]
         rec, events, over_, parts, seen, press = [], [], [], [], {}, []
         cams, n, balls, divers, put = [0], 0, [], [], 0
+        words = Words(G, m, g, S.DISPLAYS)
         while last - c0 < secs * HZ:
             c = m.advance(frames=1)["cycles"]
             s = {k: struct.unpack("<" + f, m.read(g.eat(w), 1 + (f in "Hh")))[0] for k, w, f in lay}
@@ -210,6 +245,7 @@ def play(job):
             balls, divers = (balls + [now[:1] if not s["hide"] else []])[-6:], (divers + [s["loose"][0]])[-4:]
             over_ = (over_ + [now])[-6:]                   # (the glass is an image or two behind the engine's words)
             over = [q for v in over_ for q in v]
+            words.look(cam if not s["attr"] else None, over, s["clip"] != 0xFF)
             who = {}
             s["diver"] = None                              # (where he should be, where he is: only what the glass has)
             if cam is not None and not s["attr"]:
@@ -286,7 +322,7 @@ def play(job):
         m.breakpoints([])
     finally:
         rig.close()
-    return dict(busy=busy, rec=rec, events=events, parts=parts, seen=seen, press=press, machine=machine, c0=c0, floats=floats)
+    return dict(busy=busy, rec=rec, events=events, parts=parts, seen=seen, press=press, machine=machine, c0=c0, floats=floats, words=(words.looks, words.runs + [words.k] * bool(words.k)))
 
 
 def answers(r):
@@ -385,6 +421,9 @@ def report(r):
         print("  the diver: %d looks with him in the view, not there in %d (%.1f of 100), the longest %d ms; %.1f moves a second, the longest he stood %d ms; behind by %d pixels in the middle, %d at the 95th, %d at the worst" % (
               len(d), len(out), 100 * len(out) / len(d), gone * 1000 / HZ, moves * 70 / len(d), stood * 1000 / HZ, far[len(far) // 2] if far else 0, far[len(far) * 95 // 100] if far else 0, far[-1] if far else 0))
     print("  the display: %d new pages in the view; from its first rows on the glass to its last %d ms in the middle and %d at the worst" % (len(runs), runs[len(runs) // 2] if runs else 0, runs[-1] if runs else 0))
+    n, runs = r["words"]
+    runs = sorted(runs)
+    print("  the words: %d looks at a display with nothing over it; IN PARTS OF TWO PAGES %d times, %d ms in the middle and %d at the worst" % (n, len(runs), runs[len(runs) // 2] * 1000 / 70 if runs else 0, runs[-1] * 1000 / 70 if runs else 0))
     return not r["parts"]
 
 
