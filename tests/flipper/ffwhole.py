@@ -184,6 +184,8 @@ class Words:
         for _, q in reversed(self.had):
             if all(len(np.unique(o[q == v])) <= 1 for v in range(4)) and len({int(o[q == v][0]) for v in range(4) if (q == v).any()}) == len(np.unique(q)):
                 return self.end()
+        if self.m.read(self.g.vat("fd_nd"), 1)[0] == 24:   # (every row owed, so none of it is new: a clip's last picture, which no canvas had)
+            return self.end()
         self.k += 1
         if os.environ.get("FF_WORDS"):
             best = max(range(len(self.had)), key=lambda i: sum(all(len(np.unique(o[r][self.had[i][1][r] == v])) <= 1 for v in range(4)) for r in range(24)))
