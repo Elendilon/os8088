@@ -135,3 +135,9 @@ the most. The lighthouse's beam and the wind gave their colours, and the sun's r
 
 **Tests while it is being built** (the owner, 2026-12-29): a cycle's checks take **under 20 minutes by the clock**, all together, and the full set runs only when several cycles are done and the work is ready to go in. The whole flipper set is 282 rows and
 about 110 minutes on three emulators. A cycle on the VGA is `-k 'flipper-ways-*-vga'` with the other tables' `trace-vga` rows, 37 and 4 minutes of rows, some 15 on three; less when the change reaches less. A row whose answer cannot have changed is not run again.
+
+**In the game on a VGA** (2026-12-29; [FLIPPER-SPEC 126](../FLIPPER-SPEC.md)). The owner, on the fifth disk: "it is starting to feel much more like a table". Everybody is back but the thief. A sixth disk waits for a verdict.
+
+**The small cards' trial art** is `surf/trial-small/` (`small.py`, a page to play with). Measured with nobody moving (`tests/flipper/ffspare.py`, 16 games): a CGA has 30 images a second of 159k clocks, 70k to 78k over in the middle one and 46k to 52k with somebody
+flipping all the time; a Hercules 25 of 188k, 94k to 96k and 65k to 75k. **The third of a second behind a flip is not short of time**; an image whose view flies is. A byte on the glass is 28 to 37 clocks copied, 21 to 27 as straight code, 77 to 86 by a cell with a mask, which is
+how a gull goes now. The budget: 16k and 20k an answer, 26k and 32k a great picture, 10k and 14k a move of who moves all the time, and **who moves does it over flat ground**. Nothing of it is in the engine, and the owner has not said yet.

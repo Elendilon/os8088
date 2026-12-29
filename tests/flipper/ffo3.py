@@ -205,13 +205,14 @@ def stages(rate):
     go(6, hit("EYE"), whale=1)                                                           # it blows
     go(3, hit("BOOM", 0, (135, 580)))
     go(3, hit("BOOM", 1, (185, 580)))
-    # lost, and not (with no ball more: three thieves are worth one, and none goes)
+    go(3, at(130, 560), sun_t=300, gulls=7)                                              # (its song under water, whatever the games before it did: on a CGA none of them took it there)
+    # lost, and not
     go(4.4, floats(40), NEVER, fed=1)
     go(4.4, floats(280), NEVER, fed=2)
     go(4, floats(40), NEVER)
     go(4, floats(280), NEVER)
     go(4, floats(40), NEVER, safe_t=30)
-    go(4, floats(280), NEVER, ball=2)
+    go(4, floats(280), NEVER, **(dict(ball=2, extra=1) if o.THIEVES else dict(ball=1)))   # (an extra ball is what three thieves are worth, and nothing says it while none goes)
     go(3, lambda S, f: dict(at(150, 560)(S, f), air=int(3.3 * rate)), NEVER)             # out of breath
     go(8, lambda S, f: dict(at(150, 560)(S, f), air=int(.4 * rate)), NEVER)
     # HANG EIGHT
