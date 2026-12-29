@@ -272,7 +272,7 @@ ffe_display:
     jne .sigc
     mov [ffe_dsig], ax          ; ...or THE WHOLE DISPLAY is its own, always
     call [ffth + FFTH_PAGE]     ; (FLIPPER-SPEC 86)
-    mov [ffe_dpend], al         ; (what is not done yet: ffe_dlate's to ask)
+    call ffe_dpart              ; (what is not done yet: ffe_dlate's to ask)
     jmp .show
 .noq:
     cmp word [ffe_msgt], 0
@@ -394,8 +394,16 @@ ffe_display:
     shl cx, 1
     add cx, dx
     shl cx, 1                   ; (x 6 against three seconds of images: half
+    cmp byte [ffe_dhalf], 0     ; (A PAGE THAT STANDS HALF NEW on a VGA's glass goes on in every second image,
+    je .s0                      ; whatever that has: FLIPPER-SPEC 126.4)
+    cmp byte [ffe_dpend], 2
+    je .s0
+    cmp byte [ffe_dage], 2
+    jae .s1b
+.s0:
     cmp cx, [ffe_msgf]          ; a second)
     jb .s2
+.s1b:
     cmp ax, FFE_DLCHUNK
     jae .s3
     mov ax, FFE_DLCHUNK
@@ -421,6 +429,27 @@ ffe_display:
                                 ; aged: a pull's frames give 160 units and
                                 ; the group is 168 - FLIPPER-SPEC 63)
     mov [ffe_dwait], ah
+    ; falls into ffe_dwhole
+; ffe_dwhole - AH = the rows that wait at the module: none, and none to come of a page of which it has a part:
+; the page is whole
+ffe_dwhole:
+    or ah, ah
+    jnz .r
+    cmp byte [ffe_dpend], 2
+    je .r
+    mov byte [ffe_dhalf], ah
+.r:
+    ret
+; ffe_dpart - AL = FFTH_PAGE's answer: 2, the module has a part of a page, and a VGA's glass will have part of
+; it from when it has all of it to when that is written ([ffe_dhalf]). Clobbers nothing
+ffe_dpart:
+    mov [ffe_dpend], al
+    cmp al, 2
+    jne .r
+    test byte [ffe_k + FFK_FLAGS], FFKF_PRE
+    jz .r
+    mov byte [ffe_dhalf], 1
+.r:
     ret
 
 ; ffe_dowe - EVERY LINE OF THE DISPLAY IS OWED AGAIN, IN FULL (a clip has

@@ -159,7 +159,7 @@ def play(job):
         bot, b = P.Bot("ways", rig.fl, seed), Busy(seed)
         c0 = last = m.status()["cycles"]
         lay = [("cam", "ffe_cam", "H"), ("bx", "ffe_bcx", "H"), ("by", "ffe_bcy", "H"), ("hide", "ffe_hide", "B"), ("frames", "ffe_frames", "H"), ("miss", "ffe_miss", "H"), ("t", "ffs_t", "H"), ("state", "ffs_state", "H"),
-               ("pg", "ffg_st", "B"), ("attr", "ffe_attr", "B")]
+               ("pg", "ffg_st", "B"), ("clip", "ffe_clip", "B"), ("half", "ffe_dhalf", "B"), ("wait", "ffe_dage", "B"), ("attr", "ffe_attr", "B")]
         slots = len(S.SC.SLOTS) - 2
         pics = [S.SC.drawn(k, G.a["sprites"], G.a["pal"]).shape for k in range(S.SC.FIRST["MOUTH"])]
         hots = [(hx, hy) for _, hx, hy in S.SC.pictures(G.a["sprites"], G.a["pal"])]
@@ -169,6 +169,7 @@ def play(job):
             c = m.advance(frames=1)["cycles"]
             s = {k: struct.unpack("<" + f, m.read(g.eat(w), 1 + (f == "H")))[0] for k, w, f in lay}
             s["c"], s["nd"], s["cur"] = c, m.read(g.vat("fd_nd"), 1)[0], g.word(g.vat("ffv_cur"))
+            s["disp"] = S.DISPLAYS[m.read(g.vat("ffv_dcur"), 1)[0] & 1][1]
             r = m.cmd(cmd="bplog")
             assert not r.get("dropped"), "the log ran over"
             for q in r["hits"]:                            # [address, clock, what was peeked]
@@ -220,6 +221,16 @@ def play(job):
                 seen[k] = seen.get(k, 0) + 1
                 if not v:
                     parts.append((len(rec), k, s["frames"], cam))
+                    if len(parts) in (1, 9) and k in ("skin", "eyes", "pelican"):      # (which of him is another colour than the rest of its entry: where, and what the module was told)
+                        for n_ in {"skin": ("skin", "skin2")}.get(k, (k,)):
+                            for e, px in enumerate(G.px[n_]):
+                                px = G.clear(px, cam, over)
+                                if len(px):
+                                    q_ = [tuple(int(z) for z in G.o[y - cam, x]) for y, x in px]
+                                    odd = [(int(x), int(y), c_) for (y, x), c_ in zip(px, q_) if c_ != max(set(q_), key=q_.count)]
+                                    if odd:
+                                        print("     %s's entry %d is %s, but: %s" % (n_, e, max(set(q_), key=q_.count), odd[:8]))
+                        print("     told %s, owed %x, look %d, fits %.2f; loose %s; pic %s" % (list(m.read(g.eat("ffo_fr"), 10)), g.word(g.vat("ffv_zfst")), m.read(g.eat("ffo_pl"), 1)[0], G.fit, s["loose"], m.read(g.eat("ffov_pic"), 7).hex()))
                     if shots and len(parts) < 12:
                         M.write_png_rgb(str(P.OUT.parent / ("whole-%s-%d-%s.png" % ("busy" if busy else "play", len(rec), k))), *m.fbuf())
             s["who"], s["view"] = who, cam
@@ -299,24 +310,24 @@ def report(r):
     fr = (rec[-1]["frames"] - rec[0]["frames"]) & 0xFFFF
     late = (rec[-1]["miss"] - rec[0]["miss"]) & 0xFFFF
     sec = [((rec[min(i + 70, len(rec) - 1)]["t"] - rec[i]["t"]) & 0xFFFF) / 140 / max(1e-9, (rec[min(i + 70, len(rec) - 1)]["c"] - rec[i]["c"]) / HZ) for i in range(0, len(rec) - 71, 7)]
-    print("  late %d of %d images (%.1f of 100), %.1f images a second; the model's clock %.3f, its worst second %.2f" % (late, fr, 100 * late / max(1, fr), len(play_) / dt,
+    gaps = [b["c"] - a["c"] for a, b in zip([rec[i] for i in play_], [rec[i] for i in play_[1:]])]
+    print("  late %d of %d images (%.1f of 100), the longest one stood %d ms (two refreshes are 29), %.1f images a second; the model's clock %.3f, its worst second %.2f" % (late, fr, 100 * late / max(1, fr), max(gaps) * 1000 / HZ, len(play_) / dt,
           ((rec[-1]["t"] - rec[0]["t"]) & 0xFFFF) / 140 / dt, min(sec)))
     # A PAGE WITH PART OF ANOTHER: from the first row of a new one that the glass gets to the last (the module's rows still to go, [fd_nd], after the engine has sent it: [ffg_st] is FFG_LIVE again)
     runs, k, was, new = [], 0, 0, False
     for s in rec:
         if was == 2 and s["pg"] == 0:
-            new, k = True, 0
+            new, k, at_ = True, 0, (s["c"], s["cam"], s["by"], s["nd"])
         was = s["pg"]
         if new:
-            k += 1
-            if not s["nd"]:
+            k += s["disp"] < s["cam"] + 200 and s["disp"] + 48 > s["cam"]      # (while any of the display is in the view)
+            if os.environ.get("FF_PAGE") and k > 20:
+                print("     page", at_, k, "cam", s["cam"], "ball", s["bx"], s["by"], "rows", s["nd"], "state", s["state"], "clip", s["clip"], "half", s["half"], "wait", s["wait"])
+            if not s["nd"] or s["pg"]:
                 runs.append(k * 1000 / 70)
                 new = False
-            elif s["pg"]:
-                runs.append(k * 1000 / 70)
-                new = False
-    runs.sort()
-    print("  the display: %d new pages; from all of one being ready to all of it on the glass %d ms in the middle and %d at the worst" % (len(runs), runs[len(runs) // 2] if runs else 0, runs[-1] if runs else 0))
+    runs = sorted(v for v in runs if v)
+    print("  the display: %d new pages in the view; from all of one being ready to all of it on the glass %d ms in the middle and %d at the worst" % (len(runs), runs[len(runs) // 2] if runs else 0, runs[-1] if runs else 0))
     return not r["parts"]
 
 
