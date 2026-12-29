@@ -3024,10 +3024,6 @@ ff_sndwant:
     pop bx
     ret
 
-; SIX REGISTERS OF AN ADLIB A FRAME, NOT EIGHT (FLIPPER-SPEC 126): a register is 760 clocks and a row where every
-; voice strikes was 25k in one image, which is where the late ones are. The seventh and the eighth, the last
-; voices of a full row, go down a frame later, 28 ms
-%define FS_FMCAP 6
 %include "ffsnd.inc"
 
 ; ff_vgaart - the groups the desktop left: the VGA's ball and every band of the
