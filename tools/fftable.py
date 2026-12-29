@@ -2145,6 +2145,11 @@ def behind_picture(card):
 
 
 BEHIND = {}
+def vga_clips():
+    """What a VGA has behind the clips, in their segment."""
+    return b""
+
+
 def vga_behind():
     """What a table keeps behind the regions grid on a VGA (EIGHT WAYS' flippers that take turns: FLIPPER-SPEC 120.17)."""
     return b""
@@ -2469,6 +2474,9 @@ def build():
     # its end and were read first, a seek across the whole file and back on a
     # floppy (FLIPPER-SPEC 33)
     if clips is not None:
+        if vga_clips():                           # (a VGA's own copy, with what lies behind the clips; first, for the finder takes the first that is its card's)
+            assert len(clips) + len(vga_clips()) <= 0xFB00
+            big.append((A["FFC_SCENES"], K["vga"], 1, 0, 0, clips + vga_clips()))
         big.append((A["FFC_SCENES"], A["FFK_ALL"], 1, 0, 0, clips))
     m0, m1 = coll_chunks()
     rider, mus, sfx, notes = sound()              # (the sound rides the first map)

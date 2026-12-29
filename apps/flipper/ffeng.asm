@@ -340,7 +340,19 @@ ffe_v_frame:
     cmp byte [ffe_field], 0     ; (once a frame: its clock is the frame's)
     jne ..@ffe_t_comp
     cmp byte [ffe_long], 0      ; (a long image: the display's 3k of looking
-    je .disp                    ; for a line to write waits an image too -
+    jne .long                   ; for a line to write waits an image too -
+    test byte [ffe_frames], 1   ; ...and a table's own pages, that owe nothing with a ball on the move, are looked at
+    jz .disp                    ; in every second image: what they are to draw is ffe_dlate's, in each)
+    mov al, [ffe_dwait]
+    or al, [ffe_dheld]
+    jnz .disp
+    cmp word [ffe_clipq], 0FFFFh ; (and [ffe_clip])
+    jne .disp
+    cmp byte [ffe_dsig + 1], 6
+    jne .disp
+.long:
+    cmp byte [ffe_dhalf], 0     ; not while a page stands half new, 126.4 -
+    jne .disp
     test byte [ffe_k + FFK_FLAGS], FFKF_PRE ; where its rows go straight to
     jnz ..@ffe_t_comp           ; the glass. On the ring cards the display is
 .disp:                          ; also what points at the one the view gains)
@@ -1980,8 +1992,12 @@ ffe_dlate:
     call [ffth + FFTH_PAGEQ]    ; (which it is; asked twice of an image, the second
     mov [ffe_dsig], ax          ; finds no time gone by)
     call [ffth + FFTH_PAGE]
-    mov [ffe_dpend], al
+    call ffe_dpart
     mov byte [ffe_dwait], 1
+    test byte [ffe_k + FFK_FLAGS], FFKF_PRE ; (a page of which the module has a part: ffe_display's .s2)
+    jz .write
+    cmp al, 2
+    je .r
 .write:
     cmp byte [ffe_dwait], 0
     je .r
@@ -2044,6 +2060,7 @@ ffe_dlate:
 .w2d:
     FFE_VCALL FFV_DLATE         ; AL: 1 rows owed to the glass, 2 rows written,
     mov [ffe_dwait], ah         ; 4 of the display shown; AH = rows waiting
+    call ffe_dwhole
     test al, 2
     jz .w2b
     mov byte [ffe_dlw], 1
@@ -3919,6 +3936,8 @@ ffe_tlogcam:
     mov ax, FFE_TCAM
     mul word [ffe_ti]
     mov bx, ax
+    cmp ax, FFE_TBATCH * FFE_TSNAPM - FFE_TCAM ; (WHAT THE LOG HAS NO ROOM FOR IS NOT LOGGED: 64 images of a replay went 224
+    ja .full                    ; bytes over it, into the table's code)
     mov ax, [ffe_cam]
     mov [ffe_tlog + bx], ax
     mov ax, [ffe_bmy]
@@ -3958,6 +3977,7 @@ ffe_tlogcam:
     mov [ffe_tlog + bx + 6], al
     mov ax, [ffe_tct]
     mov [ffe_tlog + bx + 8], ax
+.full:
     mov bx, [ffe_ti]
     inc bx
     cmp bx, [ffe_tn]
@@ -4597,6 +4617,7 @@ ffe_posed:  db 0                ; a flipper's pose changed since the display
     align 2, db 0
 ffe_dleft:  dw 0                ; PIT counts the frame has left for the display
 ffe_dpend:  db 0                ; lines to send: 1 the score, 2 and 4 the text
+ffe_dhalf:  db 0                ; a page is on its way to a VGA's glass (FFG_WHOLE)
     align 2, db 0
 ffe_attr:   db 0                ; ATTRACT is on (the table's: ffattr.inc)
 ffe_msg:    db 0                ; the message showing (0FFh: none)
@@ -4798,7 +4819,7 @@ ffe_dline:  times FFW_COLS + 2 db 0
 ffe_z1:
     align 2, db 0
 %ifdef FF_TEST
-FFE_TBATCH  equ 25              ; (ffe2.py and ffk2.py have it too; ffstage.py reads it here)
+FFE_TBATCH  equ 4               ; (ffe2.py and ffk2.py have it too; ffstage.py reads it here)
 FFE_TSNAPM  equ 104             ; (a step's log, at most: 640K's 102. The test engine is a
                                 ; segment, all but some 1,500 bytes: FLIPPER-SPEC 95.6)
 ffe_tlist:  dw 0                ; the table's (its FFTH_INIT)

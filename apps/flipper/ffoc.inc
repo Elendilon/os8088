@@ -1273,23 +1273,6 @@ ffp_gull_near:
     call ffo_place
     shr si, 1
     mov bx, ffo_at
-    cmp word [ffs_th], FFOT_NONE
-    je .gull
-    cmp si, [ffs_thn]
-    jne .gull
-    cmp word [ffs_th], FFOT_FLIES
-    jne .n
-    mov cx, [ffo + FFO_THIEF_R]
-    mov ax, [ffq + FFQ_K_THIEF]
-    call ffp_disc_hit
-    jnc .n
-    pop si
-    push si
-    shr si, 1
-    mov ax, FFOB_THIEF_
-    mov cl, FFEV_CAUGHT
-    jmp short .say
-.gull:
     mov cx, [ffo + FFO_GULL_R]
     mov ax, [ffq + FFQ_K_GULL]
     call ffp_disc_hit
@@ -1301,9 +1284,10 @@ ffp_gull_near:
     mov cx, si
     shl ax, cl
     mov cl, FFEV_GULL
-.say:
     call ffp_bumped
     jnz .n
+    mov ax, [ffq + FFQ_RUSH]
+    mov [ffs_rush], ax
     mov ax, si
     FP_EMIT cl, al
 .n:
@@ -1571,15 +1555,8 @@ ffo_reset:
     jnz .g
     neg word [ffs_side]
 .g:
-    xor si, si
-.gl:
-    push si
+    mov ax, [ffq + FFQ_HOP]
+    mov [ffs_beat], ax
     call ffp_gull_place
-    pop si
-    call ffo_gulls_line
-    inc si
-    inc si
-    cmp si, 6
-    jb .gl
     xor ax, ax
     jmp ffp_serve

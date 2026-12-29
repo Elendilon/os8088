@@ -145,7 +145,7 @@ def pages(H, F):
         then: a small one throws the ball up, the big one carries it, 10,000 more each time.""")
     p.text(0, 15, 40, """{A SHOAL} comes out beside the television. The ball through it feeds the pelican, the next one the boy. A friend who
         is fed takes one ball back from the urchins, or from the crab.""")
-    p.text(0, 20, 40, """{A BOTTLE} on the current: touch it. {STOP THIEF}: hit the gull with the ice cream. Three in a game: an extra ball.""")
+    p.text(0, 20, 40, """{A BOTTLE} on the current: touch it. There is 3,000 in it, and a letter.""")
     out.append((p, LOW))
 
     p = H.Page(F, "LOST AND SAVED, AND UPSTAIRS")

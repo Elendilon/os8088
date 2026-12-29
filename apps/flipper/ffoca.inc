@@ -18,13 +18,13 @@ FFQ_%1 equ FFQ_N
 %endmacro
     FFQ TENTH
     FFQ LIFT, WET_K, BOB_V, DRIFT, FLOW, SPLASH_V, KICK_AT
-    FFQ K_GONDOLA, K_GULL, K_THIEF, K_MORAY, K_EYE, AWAY_V, AWAY_DN, BOOM_V, BOOM_DN
+    FFQ K_GONDOLA, K_GULL, K_MORAY, K_EYE, AWAY_V, AWAY_DN, BOOM_V, BOOM_DN
     FFQ PUSH_V, DUNK_V, DUNK_K, DUNK_N, PUSH_T, SMACK_T
     FFQ PULL_MAX, LAUNCH_VX, PULL_KX, LAUNCH_VY, PULL_KY
     FFQ COME, HERE, OVER, TOSS_V, TOSS_X
     FFQ RIDE_V, RIDE_K, RIDE_N, RIDE_R, RIDE_VX, RIDE_VY, RIDE_Y, RIDE_LEAST
     FFQ AIR, AIR_IN, NIP
-    FFQ LAP, THIRD, GO, GO_R, FLY, FLY_X, FLY_A, FLY_B, FLY_RA, FLY_RB, FLY_PAY, HOME, HOME_R
+    FFQ HOP, HOP_Q, RUSH, FLY_PAY
     FFQ STAY, REACH, REACH_K, SWAY, SWAY_R, SHOAL_X, SHOAL_Y, DIVE_N
     FFQ DROP_G, DROP_V, DROP_END, BOTTLE_V, BOTTLE_EVERY
     FFQ SAFE_T, FIN_SAFE, HANG_T, SUN_T, SUN_SET, SUN_REST, SET_FIRST, TURN_T, TOSS_T, BOAT_T
@@ -59,17 +59,10 @@ FFOC_LEGSZ  equ 8
     FFO MORAY, 8
     FFO MORAY_R, 2
     FFO GULL_R, 2
-    FFO THIEF_R, 2
     FFO DIVER_R, 2
     FFO EDGE, 2 * 4             ; x: an edge has the ball left of the one, right of the other
     FFO DUNK, 2 * 4             ; x: what his two fins can smack
     FFO BREATH, 4               ; y: it breathes out under this
-    FFO GULLX, 2                ; 64ths: the round's middle and its radii,
-    FFO GULLY, 2
-    FFO GULLRX, 2
-    FFO GULLRY, 2
-    FFO PIER, 4                 ; the ice creams, and where a thief is gone
-    FFO OFF, 4
     FFO PAD, FFO_N & 1
 FFO_SIZE    equ FFO_N
 ; ...and behind it, read where the chunk is (FFL_PROPS)
@@ -84,6 +77,7 @@ FFO_SIZE    equ FFO_N
     FFO CLAM_OUT, 8
     FFO RIDES, 2 * 8
     FFO DIVEP, 6 * 4            ; the diver's points, 64ths
+    FFO GULLP, 12 * 4           ; the gulls' places, 64ths
 FFO_ALL     equ FFO_N
 
 ; --- the regions' ids (otable.py's) -------------------------------------------------

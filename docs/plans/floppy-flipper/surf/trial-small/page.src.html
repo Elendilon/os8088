@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eight Ways on the small cards</title>
+<meta name="claude:search" content="A playable trial of the pinball table Eight Ways as a CGA, an EGA or a Hercules would show it: an octopus on a surfboard, a pelican, gulls, a boy fishing, a diver, a clam and a whale. Buttons set off each character, the ball bounces among them, and a graph shows what each picture costs an old PC. Pixel art in cyan, red and white, or black and white.">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:#55e6f0;color:#0a0a5a;font:500 16px/1.45 "Trebuchet MS",Verdana,system-ui,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.05;margin:0;font-weight:800}h1{font-size:clamp(26px,3.6vw,38px)}h2{font-size:21px}
+p{margin:6px 0 0;max-width:64ch}
+main{max-width:1240px;margin:auto;padding:18px max(14px,2.6vw) 26px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start}
+.glass{background:#0a0a5a;padding:8px;border-radius:10px;margin-bottom:8px}.left{position:sticky;top:8px}
+#view{display:block;width:100%;border-radius:3px;touch-action:manipulation;cursor:crosshair}
+#spend{display:block;width:100%;height:84px}
+.say{color:#fff;font-size:14px;margin:6px 2px 0;min-height:3.1em;font-variant-numeric:tabular-nums}
+.key{display:flex;flex-wrap:wrap;gap:2px 14px;color:#fff;font-size:13px;margin:2px}
+.key i{display:inline-block;width:10px;height:10px;margin-right:5px}
+fieldset{border:0;margin:14px 0 0;padding:0}legend{font-weight:800;padding:0;margin-bottom:5px}
+.row{display:flex;flex-wrap:wrap;gap:7px}
+button{font:700 15px/1 inherit;font-family:inherit;min-height:44px;padding:0 13px;border:2px solid #0a0a5a;border-radius:8px;background:#fff;color:#0a0a5a;cursor:pointer;touch-action:manipulation}
+button:hover{background:#ffe0dc}button:focus-visible{outline:3px solid #c81e1e;outline-offset:2px}
+button[aria-pressed=true]{background:#0a0a5a;color:#fff}
+button.go{background:#ff5555}
+button:disabled{opacity:.4;cursor:default}
+.deep{background:#0a0a5a;color:#fff}
+.deep section{max-width:1240px;margin:auto;padding:22px max(14px,2.6vw) 34px}
+table{border-collapse:collapse;margin-top:10px;font-size:14px;font-variant-numeric:tabular-nums;width:100%}
+td,th{text-align:left;padding:5px 10px 5px 0;border-bottom:1px solid #4747a8;vertical-align:top}th{color:#8ff}
+@media(max-width:800px){main{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:12px}.left{display:contents}.glass{margin:0}.screen{position:sticky;top:0;z-index:1;padding:5px}main:has(#all[aria-pressed=true]) .screen{position:static}}
+</style></head><body>
+<main>
+ <div class="left"><div class="glass screen"><canvas id="view" role="img" aria-label="The table on a CGA or a Hercules: an octopus on a surfboard, a pelican, gulls, a boy who fishes"></canvas></div>
+  <div class="glass"><canvas id="spend" aria-hidden="true"></canvas>
+  <div class="key"><span><i style="background:#ff5555"></i>answers to the ball</span><span><i style="background:#55e6f0"></i>gulls, diver, fish</span><span><i style="background:#ffff55"></i>display</span><span><i style="background:#ff8cff"></i>Ocho, small things</span><span><i style="background:#fff"></i>line: what the image has</span></div>
+  <p class="say" id="say"></p></div></div>
+ <div>
+  <h1>Eight Ways on the small cards</h1>
+  <p>Everybody changes whole, in one image. Tap the picture to throw the ball there.</p>
+  <fieldset><legend>Card</legend><div class="row" id="cards"></div></fieldset>
+  <fieldset><legend>When changes happen</legend><div class="row"><button id="real">When the image has time</button><button id="once">At once</button></div></fieldset>
+  <fieldset><legend>How it is played</legend><div class="row"><button id="calm">As people play</button><button id="busy">Flipping all the time</button></div></fieldset>
+  <fieldset><legend>Above water</legend><div class="row"><button id="puff" class="go">Hold: pelican breathes in</button><button id="bop">Hit the pelican</button><button id="gull">Hit a gull</button><button id="drop">Gull lets go</button><button id="boy">Hit the boy</button><button id="cheer">Boy cheers</button><button id="fish">Boy has a fish</button></div></fieldset>
+  <fieldset><legend>Ocho</legend><div class="row" id="faces"></div></fieldset>
+  <fieldset><legend>Below water</legend><div class="row"><button id="diver">Hit the diver</button><button id="peek">He looks under</button><button id="shoal">Fish come out</button><button id="clam">Clam shuts</button><button id="moray">Hit the moray</button><button id="duck">Moray hides</button><button id="blow">The whale blows</button></div></fieldset>
+  <fieldset><legend>The whole screen</legend><div class="row" id="moods"></div></fieldset>
+  <fieldset><legend>View</legend><div class="row"><button id="where">Go below water</button><button id="all" aria-pressed="false">Whole table</button><button id="auto" aria-pressed="true">Ball in play</button><button id="fins" aria-pressed="false">All eight fins</button><button id="page">New page on the display</button><button id="stop">Pause</button></div></fieldset>
+ </div>
+</main>
+<div class="deep"><section><h2>What the budget is made of</h2>
+<p>Two games were played on an emulated 4.77 MHz PC with nobody moving, and what every image had over was written down. The line under the picture is that record, image by image, so the changes here come when they would come on the machine.</p>
+<table id="tab"></table>
+<p>One change over 10k in an image, small ones in what is left. Who goes first: answers to the ball, then gulls and diver, then the display (earlier once half a page is up), then Ocho's face and small things. Whoever has waited too long goes anyway, and that image is late.</p></section></div>
+<script>{
+const D=/*DATA*/null;
+const $=i=>document.getElementById(i),raw=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function unpack(s,w,h,k){const b=raw(s),o=new Uint8Array(w*h);if(k===4)for(let i=0;i<o.length;i++)o[i]=b[i>>2]>>(6-2*(i&3))&3;else for(let i=0;i<o.length;i++)o[i]=b[i>>3]>>(7-(i&7))&1;return o}
+const CARDS={};
+for(const n of['cga','herc']){const c=D.cards[n],k=n==='cga'?4:8;c.name=n;c.base=unpack(c.plate,c.w,c.h,k);
+ for(const i in c.boxes){const b=c.boxes[i];b.names=Object.keys(b.p);for(const q in b.p)b.p[q]=unpack(b.p[q],b.w,b.h,k)}
+ for(const i in c.stamps){const b=c.stamps[i];for(const q in b.p)b.p[q]=unpack(b.p[q],b.w,b.h,k)}
+ for(const q in c.pages)c.pages[q]=unpack(c.pages[q],c.disp[0][2],c.disp[0][3],k);
+ c.ball.p=c.ball.p.map(raw);c.tape=D.tapes[n];c.face=c.cost.face;CARDS[n]=c}
+// ---- the state of things as the rules have it (want), and what the glass has (g)
+let kind='cga',C=CARDS.cga,g,real=true,busy=false,below=false,whole=false,auto=true,fins8=false,paused=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let t=0,n=0,cam=66,tape=0,mood='day',moodT=0,beat=0;
+const S={pel:'idle',pelT:0,held:false,hold:0,boy:'idle',boyT:0,legs:'two',face:'calm',faceT:0,force:null,splat:'none',splatT:0,drip:null,clam:'fin',clamT:0,moray:'out',morayT:0,eye:'e0',eyeT:0,spout:'none',spoutT:0,shoal_l:'none',shoal_r:'none',shoalT:0,shoalSide:'l',peek:'none',peekT:0,swell:'calm',boatfin:'fin',car:'shut',
+ lap:0,lapT:0,fast:0,hit:[0,0,0],dv:0,dvT:0,dvHit:0,page:'play',L:0,R:0};
+const ball={x:120,y:90,vx:40,vy:-60,a:0,hid:0};
+function fresh(){g={buf:C.base.slice(),box:{},gull:[null,null,null],diver:null,rows:[0,0],pg:['',''],wait:{},late:0,seen:0,long:{}};for(const i in C.boxes)g.box[i]=C.boxes[i].names[0];g.face='calm'}
+function put(x,y,w,h,p){for(let j=0;j<h;j++)g.buf.set(p.subarray(j*w,j*w+w),(y+j)*C.w+x)}
+function setBox(i,q){const b=C.boxes[i];put(b.x,b.y,b.w,b.h,b.p[q]);g.box[i]=q}
+function setFace(f){const q=D.faces[f];['eye_l','eye_r','mouth'].forEach((i,k)=>setBox(i,q[k]));g.face=f}
+const dirAt=k=>{const a=C.places[k][0],b=C.places[(k+1)%12][0];return b>=a?'r':'l'};
+// ---- who wants what in this image: [name, order, thousand clocks, longest wait, what it does]
+function wants(){
+ const w=[],box=(i,q,pri,lim)=>{if(g.box[i]!==q)w.push([i,pri,C.cost[i][g.box[i]+'>'+q],lim,()=>setBox(i,q)])};
+ box('pelican',S.pel,S.pel==='blink'||g.box.pelican==='blink'?7:4,4);box('boy',S.boy,S.boy==='nod'||g.box.boy==='nod'?7:4,4);box('legs',S.legs,7,20);
+ box('splat',S.splat,4,4);box('clam',S.clam,4,4);box('moray',S.moray,S.moray==='in'||g.box.moray==='in'?5:4,5);box('eye',S.eye,4,5);box('spout',S.spout,4,4);
+ box('shoal_l',S.shoal_l,5,12);box('shoal_r',S.shoal_r,5,12);box('peek',S.peek,4,5);box('swell',S.swell,7,12);box('boatfin',S.boatfin,7,30);box('car',S.car,7,20);
+ for(const [k,s] of [['fin_left',S.L],['fin_right',S.R]]){const q=['rest','up1','up2'][s];if(g.box[k]!==q)w.push([k,3,0,0,()=>setBox(k,q)])}
+ for(const k of['left2','right2','left3','right3'])box3('fin_'+k,fins8?['rest','up1','up2'][k[0]==='l'?S.L:S.R]:'bare');
+ for(const k of['left4','right4'])box3('fin_'+k,fins8?['rest','down1','down2'][k[0]==='l'?S.L:S.R]:'bare');
+ function box3(k,q){if(g.box[k]!==q)w.push([k,3,0,0,()=>setBox(k,q)])}
+ for(let i=0;i<3;i++){const k=(S.lap+i*4)%12,had=g.gull[i],st=C.stamps.gull;let at='p'+k,d=dirAt(k),q;
+  if(S.hit[i]>t){at=had?had.at:at;q='hit'+(had?had.d:d)}
+  else{const age=S.lapT;if(age<.10&&had&&had.at!==at)at='m'+(k+11)%12,d=dirAt((k+11)%12),q='level'+d;else q=['up','level','down','level'][Math.floor(t/(t<S.fast?.1:.2)+i*1.3)%4]+d}
+  if(had&&had.at===at&&had.q===q)continue;
+  const xy=at[0]==='p'?C.places[+at.slice(1)]:C.mid[+at.slice(1)],hop=!had||had.at!==at;
+  w.push(['gull '+(i+1),q[0]==='h'&&!hop?4:5,q[0]==='h'?C.cost.gull.hit:hop?C.cost.gull.hop:C.cost.gull.flap,q[0]==='h'?4:10,()=>{if(had&&hop)put(had.x,had.y,st.w,st.h,st.p.off);put(xy[0],xy[1],st.w,st.h,st.p[q]);g.gull[i]={at,d,q,x:xy[0],y:xy[1]}}])}
+ {const k=S.dv%C.way.length,[x,y,d]=C.way[k],q=S.dvHit>t?'hit'+d:d+(S.dv&1),had=g.diver,st=C.stamps.diver;
+  if(!had||had.k!==k||had.q!==q){const turn=had&&had.d!==d;w.push(['diver',S.dvHit>t?4:5,turn?C.cost.diver.turn:C.cost.diver.move,10,()=>{if(had&&(turn||Math.abs(had.k-k)>1)){for(let j=0;j<st.h;j++)g.buf.fill(0,(had.y+j)*C.w+had.x,(had.y+j)*C.w+had.x+st.w)}put(x,y,st.w,st.h,st.p[q]);g.diver={k,q,d,x,y}}])}}
+ if(g.face!==S.face)w.push(['his face',7,C.face[g.face+'>'+S.face],S.faceT>t?8:20,()=>setFace(S.face)]);
+ return w}
+const row=()=>kind==='herc'?.74:.71;
+function displays(left){                                 // its rows from the top, as many as there is time for; a page that is begun is over soon
+ let used=0;for(let i=0;i<2;i++){if(g.pg[i]===S.page)continue;const [x,y,w,h]=C.disp[i],p=C.pages[S.page];let m=Math.min(h-g.rows[i],Math.floor((left-used-1)/row()));if(!real)m=h-g.rows[i];if(m<6&&m<h-g.rows[i])continue;
+  put(x,y+g.rows[i],w,m,p.subarray(g.rows[i]*w));g.rows[i]+=m;used+=1+m*row();if(g.rows[i]>=h){g.rows[i]=0;g.pg[i]=S.page}}return used}
+const seenIn=(y0,y1)=>{const a=cam,b=cam+C.view/C.sy;return y1>a-20&&y0<b+20};
+const LINES={pelican:[126,197],boy:[112,158],legs:[156,180],splat:[210,244],clam:[520,568],moray:[517,561],eye:[598,626],spout:[545,600],shoal_l:[423,450],shoal_r:[423,450],peek:[323,356],swell:[270,302],boatfin:[566,597],car:[74,98],diver:[365,415],'his face':[243,290]};
+const hist=[];
+function image(){
+ n++;tape++;const tp=C.tape[busy?'busy':'bot'],over=tp[tape%tp.length];let left=real?over-4:1e9,great=false;const did=[],sum={a:0,m:0,d:0,o:0};
+ const w=wants(),now={};
+ for(const q of w)q.push(g.wait[q[0]]||0);
+ // (out of the view nobody has to be paid for in this image: it is done in what is left of a quiet one)
+ const vis=q=>{const l=LINES[q[0]]||(q[0][0]==='g'?[90,190]:[0,640]);return whole||seenIn(l[0],l[1])};
+ const half=g.rows[0]||g.rows[1];
+ w.sort((a,b)=>a[1]-b[1]||b[5]-a[5]);
+ let paid=false;const pay=()=>{if(paid)return;paid=true;const u=displays(left);if(u){sum.d+=u;left-=u;did.push('a page '+u.toFixed(0))}};
+ for(const q of w){const [name,pri,cost,lim,act,wt]=q;
+  if(pri===3||!real||!vis(q)){act();if(pri!==3&&vis(q)){did.push(name+' '+cost.toFixed(1));sum[pri===4?'a':pri===5?'m':'o']+=cost}continue}
+  if(half&&pri>=5)pay();if(pri>=7)pay();
+  const big=cost>10;
+  if(cost<=left&&!(big&&great)||wt>=lim&&!great){act();left-=cost;great=great||big;did.push(name+' '+cost.toFixed(1));sum[pri===4?'a':pri===5?'m':'o']+=cost;g.long[name]=Math.max(g.long[name]||0,wt)}
+  else now[name]=wt+1}
+ pay();g.wait=now;
+ const tot=sum.a+sum.m+sum.d+sum.o,late=real&&tot>over;if(late)g.late++;g.seen++;
+ hist.push([sum.a,sum.m,sum.d,sum.o,over,late]);if(hist.length>150)hist.shift();
+ if(did.length)said='This image had '+over+'k over and spent '+tot.toFixed(0)+'k: '+did.join(', ')+'.';
+ glass()}
+let said='';
+// ---- the picture
+const cv=$('view'),cx=cv.getContext('2d');let im=null;
+function colours(){if(kind==='herc')return[[0,0,0],[255,255,255]];const M=kind==='ega'?D.egasets:D.sets;let m=mood;if(m==='beat')m=Math.floor(t/.36)&1?'beat':'beat0';return(M[m]||M.day).map(c=>D.rgb[c])}
+function glass(){
+ const vh=whole?C.h:C.view;if(cv.width!==C.w||cv.height!==vh||!im){cv.width=C.w;cv.height=vh;im=cx.createImageData(C.w,vh);cv.style.aspectRatio=320+'/'+(vh/C.sy*1.2)}
+ cv.style.imageRendering=cv.clientWidth*devicePixelRatio<C.w?'auto':'pixelated';
+ const y0=whole?0:Math.max(0,Math.min(C.h-vh,Math.round(cam*C.sy/2)*2)),p=colours(),b=g.buf,o=new Uint32Array(im.data.buffer),pp=p.map(c=>255<<24|c[2]<<16|c[1]<<8|c[0]);
+ for(let i=0,q=y0*C.w;i<o.length;i++,q++)o[i]=pp[b[q]];
+ const dot=(x,y,c)=>{y-=y0;if(x>=0&&x<C.w&&y>=0&&y<vh)o[y*C.w+x]=pp[c]};
+ if(S.drip){const X=Math.round(S.drip.x)*C.sx,Y=Math.round(S.drip.y*C.sy);for(let y=-3*C.sy;y<=3*C.sy;y++)for(let x=-2*C.sx;x<=2*C.sx;x++){const d=Math.hypot(x/C.sx,y/C.sy*.8);if(d<2.4)dot(X+x,Math.round(Y+y),d<1.5?C.name==='cga'?3:1:0)}}
+ if(!ball.hid){const B=C.ball,s=B.p[((Math.round(ball.a/6.2832*8)%8)+8)%8],X=Math.round(ball.x*C.sx)-(B.w>>1),Y=Math.round(ball.y*C.sy)-(B.h>>1);for(let j=0;j<B.h;j++)for(let i=0;i<B.w;i++){const c=s[j*B.w+i];if(c!==255)dot(X+i,Y+j,c)}}
+ cx.putImageData(im,0,0)}
+const sc=$('spend'),sx=sc.getContext('2d');
+function chart(){const w=sc.clientWidth,h=sc.clientHeight,r=devicePixelRatio||1;if(sc.width!==Math.round(w*r)){sc.width=Math.round(w*r);sc.height=Math.round(h*r)}sx.setTransform(r,0,0,r,0,0);sx.clearRect(0,0,w,h);
+ const top=kind==='herc'?120:100,y=v=>h-Math.min(v,top)/top*h,b=w/150,col=['#ff5555','#55e6f0','#ffff55','#ff8cff'];
+ hist.forEach((q,i)=>{let a=0;for(let k=0;k<4;k++){sx.fillStyle=col[k];sx.fillRect(i*b,y(a+q[k]),Math.max(1,b-.7),y(a)-y(a+q[k]));a+=q[k]}});
+ if(real){sx.strokeStyle='#fff';sx.lineWidth=1;sx.beginPath();hist.forEach((q,i)=>{sx[i?'lineTo':'moveTo'](i*b,y(q[4]));sx.lineTo(i*b+b,y(q[4]))});sx.stroke()}
+ const l=Object.entries(g.long).sort((a,b)=>b[1]-a[1])[0];
+ $('say').textContent=said+(real&&g.seen>20?' So far '+g.late+' late of '+g.seen+(l&&l[1]?'; the longest anybody waited: '+l[0]+', '+l[1]+(l[1]>1?' images.':' image.'):'.'):'')}
+// ---- things that happen
+const face=(f,s)=>{if(S.force)return;S.face=f;S.faceT=t+s};
+function hitPel(){S.pel='flinch';S.pelT=t+.45;face('grin',.8)}
+function hitGull(i,x){S.hit[i]=t+.5;S.fast=t+1.6;face(Math.random()<.5?'glad':'grin',.8);if(Math.random()<.35)letGo(i)}
+function letGo(i){const q=g.gull[i]||g.gull[0];if(S.drip||S.splat!=='none')return;S.drip={x:q?q.x/C.sx+12:160,y:q?q.y/C.sy+14:150,v:30}}
+function hitBoy(){S.boy='hit';S.boyT=t+.55;face('glad',.7)}
+function thrown(){const p=Math.min(3,Math.floor(S.hold/.3));S.held=false;S.pel='throw';S.pelT=t+.35;Object.assign(ball,{x:70,y:154,vx:90+p*34,vy:-150-p*42,hid:0});below=false;where();face('upright',.6);S.hold=0}
+function hitDiver(){S.dvHit=t+.6;face('wink',.8)}
+function shut(){S.clam='half';S.clamT=t+1.5;S.page='out'}
+function hitMoray(){S.moray='hit';S.morayT=t+.7}
+function blow(){S.eye='e1';S.eyeT=t+2.6;S.spout='up';S.spoutT=t}
+function lost(){face('shock',1.1);S.force=null;if(kind!=='herc'){mood='dim';moodT=t+(kind==='ega'?.35:.7)}}
+const P=[[33,146,13],[33,176,25]],R=8;
+function meet(c,k,min){const dx=ball.x-c[0],dy=(ball.y-c[1])*1.2,d=Math.hypot(dx,dy),r=c[2]+R;if(d>=r||!d)return false;const nx=dx/d,ny=dy/d,v=ball.vx*nx+ball.vy*ny;ball.x=c[0]+nx*r;ball.y=c[1]+ny*r/1.2;if(v>=0)return false;const j=Math.max(-v*(1+k),min);ball.vx+=nx*j;ball.vy+=ny*j;return -v>20}
+function step(dt){
+ t+=dt;
+ S.lapT+=dt;const hop=t<S.fast?.32:10/12;if(S.lapT>hop){S.lapT-=hop;S.lap=(S.lap+1)%12}
+ S.dvT+=dt;if(S.dvT>.16&&S.dvHit<t){S.dvT=0;S.dv=(S.dv+1)%C.way.length}
+ if(S.held){S.hold+=dt;S.pel=['puff1','puff2','puff3','puff3'][Math.min(3,Math.floor(S.hold/.3))];ball.hid=1;if(S.hold>2.4)thrown()}
+ else if(S.pelT&&t>S.pelT){S.pelT=0;S.pel='idle'}else if(!S.pelT)S.pel=t%4.3<.16?'blink':'idle';
+ if(S.boyT&&t>S.boyT){S.boyT=0;S.boy='idle'}else if(!S.boyT)S.boy=t%9.1<1.1?'nod':'idle';
+ S.legs=Math.floor(t/.9)&1?'twob':'two';
+ if(S.drip){S.drip.v+=160*dt;S.drip.y+=S.drip.v*dt;S.drip.x+=(160-S.drip.x)*dt*2.2;if(S.drip.y>214){S.drip=null;S.splat='land';S.splatT=t}}
+ if(S.splat!=='none'){const a=t-S.splatT;S.splat=a<.4?'land':a<1.3?'sit':a<4?'run':'none'}
+ if(S.clamT){if(S.clam==='half'&&t>S.clamT-1.42)S.clam='shut';if(t>S.clamT){S.clamT=0;S.clam='pearl';S.page='play';if(ball.hid&&!S.held){ball.hid=0;Object.assign(ball,{x:57,y:528,vx:90,vy:-190})}}}
+ if(S.morayT&&t>S.morayT){S.morayT=0;S.moray='out'}else if(!S.morayT)S.moray=t%7.4<.9?'in':'out';
+ if(S.eyeT){if(t>S.eyeT-2.4)S.eye='e2';const a=t-S.spoutT;S.spout=a<.12?'up':a<.75?'full':a<1.1?'drops':'none';if(t>S.eyeT){S.eyeT=0;S.eye='e0';S.spout='none'}else if(t>S.eyeT-.5)S.eye='e1'}
+ if(S.shoalT){const a=t-S.shoalT,k='shoal_'+S.shoalSide;S[k]=a<.3?'half':a<3.3?Math.floor(a/.35)&1?'a':'b':a<3.6?'half':'none';if(a>3.6)S.shoalT=0}else if(t%11<dt)goShoal();
+ if(S.peekT){const a=t-S.peekT;S.peek=a<.1?'a':a<.2?'b':a<2.2?ball.x<160?'l':'r':a<2.3?'b':a<2.4?'a':'none';if(a>2.4)S.peekT=0}
+ if(moodT&&t>moodT){moodT=0;mood='day';S.swell='calm';press()}else if(mood==='wave'&&moodT){const a=6-(moodT-t);S.swell=a<.8?'in1':a<1.6?'in2':a<2.6?'in3':'calm'}
+ S.car=mood==='beat'?'open':'shut';S.boatfin=S.clam==='pearl'?t%3<.2?'glint':'gold':S.boatfin;
+ if(S.L&&t>S.Lt)S.L=Math.max(0,S.L-1),S.Lt=t+.035;if(S.R&&t>S.Rt)S.R=Math.max(0,S.R-1),S.Rt=t+.035;
+ if(auto&&!ball.hid){
+  const G=below?70:190;ball.vy+=G*dt;if(below){ball.vx*=1-.35*dt;ball.vy*=1-.35*dt}ball.x+=ball.vx*dt;ball.y+=ball.vy*dt/1.2;ball.a+=ball.vx*dt*.07;
+  const x0=below?34:19,x1=below?284:301;if(ball.x<x0){ball.x=x0;ball.vx=Math.abs(ball.vx)}if(ball.x>x1){ball.x=x1;ball.vx=-Math.abs(ball.vx)}
+  if(!below){
+   if(ball.y<76&&ball.vy<0)ball.vy=Math.abs(ball.vy)*.6;
+   for(const c of P)if(meet(c,.8,150))hitPel();
+   if(meet([242,142,14],.7,90))hitBoy();
+   for(let i=0;i<3;i++){const b=g.gull[i];if(b&&S.hit[i]<t&&meet([b.x/C.sx+12,b.y/C.sy+7,7],.5,110))hitGull(i)}
+   if(ball.y>302){ball.y=302;const r=ball.x>160;flip(r?'R':'L');ball.vy=-300-Math.random()*70;ball.vx=(r?-1:1)*(20+Math.random()*120)}
+  }else{
+   if(ball.y<345&&ball.vy<0)ball.vy=Math.abs(ball.vy)*.7;
+   if(ball.x>80&&ball.x<242&&ball.y>417&&ball.y<508){const u=ball.y-417,v=508-ball.y,l=ball.x-80,r=242-ball.x,m=Math.min(u,v,l,r);if(m===u){ball.y=417;ball.vy=-Math.abs(ball.vy)*.8-30;ball.vx+=(ball.x<161?-1:1)*26}else if(m===v){ball.y=508;ball.vy=Math.abs(ball.vy)*.7}else if(m===l){ball.x=80;ball.vx=-Math.abs(ball.vx)}else{ball.x=242;ball.vx=Math.abs(ball.vx)}}
+   const d=g.diver;if(d&&S.dvHit<t&&meet([d.x/C.sx+20,d.y/C.sy+11,11],.4,60))hitDiver();
+   if(meet([296,538,14],.6,120))hitMoray();
+   if(ball.x>32&&ball.x<82&&ball.y>545&&!S.clamT){ball.hid=1;shut()}
+   if(ball.y>588){ball.y=588;if(ball.x>112&&ball.x<222){blow();ball.x=166;ball.vy=-330;ball.vx=(Math.random()-.5)*160}else{ball.vy=-Math.abs(ball.vy)*.6-60;ball.vx+=(166-ball.x)*.6}}
+  }}
+ // his eyes are on the ball, three looks a second; what he feels is before that, and what lies on his head before all
+ if(!S.force){if(S.splat!=='none')S.face='sour';else if(t>S.faceT){const k=t%5.3<.17;if(k)S.face='blink';else if(t%.33<dt||S.face==='blink'||S.face==='sour'||S.faceT){S.faceT=0;const dx=ball.hid?-100:ball.x-160,dy=ball.hid?-60:ball.y-246,h=dx<-24?'left':dx>24?'right':'',v=dy<-34?'up':dy>30?'down':'';S.face=v==='down'&&!h?'calm':v+h||'calm'}}}else S.face=S.force}
+function flip(s){S[s]=2;S[s+'t']=t+.12;tape+=0}
+function goShoal(){S.shoalT=t;S.shoalSide=ball.x>160?'l':'r'}
+// ---- the buttons
+const on=(b,v)=>b.setAttribute('aria-pressed',v);
+const CK=[['cga','CGA'],['ega','EGA'],['herc','Hercules']];
+$('cards').innerHTML=CK.map(([k,v])=>`<button data-k="${k}">${v}</button>`).join('');
+$('cards').onclick=e=>{const k=e.target.dataset.k;if(!k)return;kind=k;C=CARDS[k==='ega'?'cga':k];im=null;hist.length=0;S.dv=0;if(k==='herc')mood='day',moodT=0;fresh();press();tell();image()};
+const FACES=[['Watches the ball',null],['Calm','calm'],['Blinks','blink'],['Winks','wink'],['Sour','sour'],['Shocked','shock'],['Glad','glad'],['Grin','grin'],['Grits his teeth','grit']];
+$('faces').innerHTML=FACES.map(([v],i)=>`<button data-i="${i}">${v}</button>`).join('');
+$('faces').onclick=e=>{const i=e.target.dataset.i;if(i===undefined)return;S.force=FACES[i][1];S.faceT=0;press();kick();if(below){below=false;where()}};
+const MOODS=[['day','Day'],['wave','A wave comes'],['sunset','Sunday set'],['beat','Hang eight'],['lost','Ball lost'],['over','Game over']];
+$('moods').innerHTML=MOODS.map(([k,v])=>`<button data-m="${k}">${v}</button>`).join('');
+$('moods').onclick=e=>{const m=e.target.dataset.m;if(!m)return;kick();moodT=0;S.swell='calm';if(m==='lost'){lost();press();return}mood=m;if(m==='wave')moodT=t+6;if(m==='beat'){moodT=t+6;S.boy='cheer';S.boyT=t+6;face('glad',6)}if(kind==='herc'&&m!=='wave'&&m!=='beat')mood='day';press()};
+function press(){for(const b of $('cards').children)on(b,b.dataset.k===kind);for(const b of $('faces').children)on(b,FACES[b.dataset.i][1]===S.force);for(const b of $('moods').children){on(b,b.dataset.m===mood);b.disabled=kind==='herc'&&['sunset','over'].includes(b.dataset.m)}
+ on($('real'),real);on($('once'),!real);on($('calm'),!busy);on($('busy'),busy);on($('auto'),auto);on($('all'),whole);on($('fins'),fins8);on($('stop'),paused)}
+function where(){$('where').textContent=below?'Go above water':'Go below water'}
+const kick=()=>{if(paused){paused=false;press()}},go=(b)=>{kick();if(below!==b){below=b;where();Object.assign(ball,b?{x:200,y:352,vx:-50,vy:30,hid:0}:{x:120,y:90,vx:40,vy:-60,hid:0})}};
+$('real').onclick=()=>{real=true;g.late=g.seen=0;g.long={};press()};$('once').onclick=()=>{real=false;press()};
+$('calm').onclick=()=>{busy=false;g.late=g.seen=0;g.long={};press()};$('busy').onclick=()=>{busy=true;g.late=g.seen=0;g.long={};press()};
+const pf=$('puff'),down=e=>{e.preventDefault();if(S.held)return;go(false);S.held=true;S.hold=0;S.pelT=0;auto=true;press()},up=()=>{if(S.held)thrown()};
+pf.style.touchAction='none';pf.addEventListener('pointerdown',down);addEventListener('pointerup',up);addEventListener('pointercancel',up);
+pf.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')down(e)});pf.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();up()}});
+$('bop').onclick=()=>{go(false);hitPel()};$('gull').onclick=()=>{go(false);hitGull(Math.floor(Math.random()*3))};$('drop').onclick=()=>{go(false);letGo(Math.floor(Math.random()*3))};
+$('boy').onclick=()=>{go(false);hitBoy()};$('cheer').onclick=()=>{go(false);S.boy='cheer';S.boyT=t+1.6};$('fish').onclick=()=>{go(false);S.boy='fed';S.boyT=t+2;face('glad',1)};
+$('diver').onclick=()=>{go(true);hitDiver()};$('peek').onclick=()=>{go(true);S.peekT=t;ball.y=Math.min(ball.y,380)};$('shoal').onclick=()=>{go(true);goShoal()};$('clam').onclick=()=>{go(true);Object.assign(ball,{x:57,y:540,vx:0,vy:60})};
+$('moray').onclick=()=>{go(true);hitMoray();ball.y=Math.max(ball.y,520);ball.x=Math.min(ball.x,250)};$('duck').onclick=()=>{go(true);S.moray='in';S.morayT=t+1.2;ball.y=Math.max(ball.y,520)};$('blow').onclick=()=>{go(true);Object.assign(ball,{x:166,y:575,vx:0,vy:80})};
+$('where').onclick=()=>go(!below);$('all').onclick=()=>{whole=!whole;press();glass()};$('auto').onclick=()=>{auto=!auto;press()};$('fins').onclick=()=>{fins8=!fins8;kick();press()};
+$('page').onclick=()=>{kick();S.page={play:'fin',fin:'out',out:'play'}[S.page]};$('stop').onclick=()=>{paused=!paused;press()};
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*320,h=(whole?C.h:C.view)/C.sy,y=(e.clientY-r.top)/r.height*h+(whole?0:cam),d=Math.hypot(x-ball.x,(y-ball.y)*1.2)||1;if(whole&&(y>310)!==below)go(y>310);auto=true;ball.vx=(x-ball.x)/d*330;ball.vy=(y-ball.y)*1.2/d*330-40;kick();press()});
+addEventListener('keydown',e=>{if(e.key==='Shift'){flip(e.location===2?'R':'L')}});
+function tell(){const q=x=>x.slice().sort((a,b)=>a-b),p=(v,f)=>q(v)[Math.floor(v.length*f)]+'k',B=C.budget,T=C.tape;
+ $('tab').innerHTML=`<tr><th>${kind==='herc'?'Hercules':kind==='ega'?'EGA (the CGA\u2019s figures; not measured)':'CGA'}</th><th>as people play</th><th>flipping all the time</th></tr>
+ <tr><td>an image</td><td colspan="2">${(T.image/1000).toFixed(0)}k clocks, ${T.rate.toFixed(0)} a second</td></tr>
+ <tr><td>over in the middle image</td><td>${p(T.bot,.5)}</td><td>${p(T.busy,.5)}</td></tr><tr><td>...in the worst tenth, at most</td><td>${p(T.bot,.1)}</td><td>${p(T.busy,.1)}</td></tr>
+ <tr><td>an answer to the ball</td><td colspan="2">up to ${B.answer}k</td></tr><tr><td>one great picture</td><td colspan="2">up to ${B.great}k</td></tr><tr><td>a move of a gull or the diver</td><td colspan="2">up to ${B.move}k</td></tr>`}
+let last=0,acc=0,fr=0;
+function loop(now){const e=Math.min(.1,(now-last)/1000||0);last=now;if(!paused){acc+=e;const DT=1/C.tape.rate;let any=false;while(acc>=DT){step(DT/2);step(DT/2);acc-=DT;any=true;
+  const v=C.view/C.sy,lo=below?300:40,hi=below?640-v:310-v+16,want=S.held?70:Math.max(lo,Math.min(hi,ball.hid?cam:ball.y-v*.5));cam+=(want-cam)*.12;image()}
+  if(any&&fr++%4===0)chart()}requestAnimationFrame(loop)}
+window.trial={S,ball,step,image,get g(){return g},set(k){kind=k;C=CARDS[k==='ega'?'cga':k];im=null;fresh();press();tell()},cam(v){cam=v},go};
+fresh();press();tell();S.page='play';image();chart();requestAnimationFrame(loop);
+}</script></body></html>
