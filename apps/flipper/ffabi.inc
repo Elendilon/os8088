@@ -75,7 +75,7 @@ FFE_TABP    equ FFM_VERB + 2 * FFE_NVERB ; the engine's header: word, the
                                 ; offset of the FFE_TABSZ bytes it keeps for a
                                 ; table's code and head (FLIPPER-SPEC 85), the
                                 ; last of its segment
-FFE_TABSZ   equ 36352           ; (the whole head is read there first; 34,816 + 1,024: FLIPPER-SPEC 118, 123.9; + 512: 126)
+FFE_TABSZ   equ 36864           ; (the whole head is read there first; 34,816 + 1,024: FLIPPER-SPEC 118, 123.9; + 1,024: 126)
 FFE_KMAPP   equ FFE_TABP + 2    ; ...and of the 16 bytes OSAPI_KEY_MAP fills
                                 ; before every FFE_FRAME
 FFE_SCOREP  equ FFE_KMAPP + 2   ; ...and two words: where the score is, and the
@@ -1048,6 +1048,8 @@ FFPL_NRUN   equ 1               ; ...the runs, their times
 FFPL_NLAMP  equ 2               ; ...the lamps
 FFPL_BUSY   equ 4               ; ...and this image has much to do: no run steps in
                                 ; it, and one group of the rest is made
+FFPL_SOME   equ 64              ; ...and, there: nothing is new but the states' frames that FFPL_MASK
+                                ; has a bit of, group 0's the lowest (126.2)
 FFPL_MARCH  equ 16              ; ...and, there: runs that go by the engine (FFPL_MF)
 FFPL_NCHS   equ 32              ; ...the lamps FFPL_QCH to FFPL_QCH + FFPL_NCH alone (640K's two lines of
 FFPL_QCH    equ 24              ; lights that chase: FLIPPER-SPEC 118.3). With FFPL_NLAMP: all, as before
@@ -1058,6 +1060,7 @@ FFPL_Q      equ 20              ; 98 bytes: entries 158 up, how lit: 0 to
 FFPL_LIT    equ 16              ; ...this; more: halfway to white
 FFPL_SIZE   equ FFPL_Q + 98
 ; ...and to a table with ends, whose looks and runs are FFZ_*'s:
+FFPL_MASK   equ FFPL_MUL + FFZ_NCYC ; word: with FFPL_SOME
 FFPL_BACK   equ FFPL_HEAT       ; byte: 1, what turns turns the other way
 FFPL_FR     equ FFPL_Q          ; FFZ_NST bytes: the frame each group by state shows
 FFPL_ON     equ FFPL_FR + FFZ_NST ; a byte a group of lamps, a bit each: lit...

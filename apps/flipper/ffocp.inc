@@ -163,7 +163,7 @@ ffo_event:
 ffo_strikes: db FFEV_FLIP, FFEV_GULL, FFEV_CAUGHT, FFEV_GONDOLA, FFEV_PELICAN, FFEV_BOY, FFEV_BOOM, FFEV_BOAT, FFEV_MORAY
 FFO_NSTRIKE equ $ - ffo_strikes
 
-; ffo_vnew - FFTH_NEWGAME: its clocks. Clobbers AX, CX, DI, ES
+; ffo_vnew - FFTH_NEWGAME: its clocks. Clobbers all but DS
 ffo_vnew:
     push ds
     pop es
@@ -201,10 +201,13 @@ ffo_props:
     cmp byte [ffe_field], 0     ; (the frame's second image, at every refresh)
     jne .tell
     call ffov_image
+    xor ax, ax
+    cmp [ffov_tell], al         ; (AH = 0: the lamps, the light, or all of it)
+    jne .tell
+    cmp [ffo_pl + FFPL_MASK], ax
     mov ah, FFPL_SAME
-    cmp byte [ffov_tell], 0
     je .tell
-    xor ah, ah
+    mov ah, FFPL_SOME
 .tell:
     cmp byte [ffe_long], 0      ; (a long image steps no run)
     je .b
