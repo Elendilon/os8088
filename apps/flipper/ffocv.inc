@@ -5,9 +5,9 @@
 ; mouth, what goes with the ball, the diver ...(ffloose.inc). Nothing of anybody is ever half done.
 ;
 ;   ffov_event  an event: it says who has to change, and wakes those whose time that is
-;   ffov_image  once an image. NOTHING IS LOOKED FOR: what goes by a time has it in [ffov_next], the
-;               soonest of them is [ffov_wake], and what is wanted drawn has a bit in [ffov_need]. An
-;               image with nothing to do pays a compare for the one and a test for the other
+;   ffov_image  once an image. NOTHING IS LOOKED FOR: what goes by a time has a bit in the wheel at it
+;               ([ffov_wheel]), and what is wanted drawn has a bit in [ffov_need]. An
+;               image with nothing to do pays a word of the wheel for the one and a test for the other
 ;
 ; The pictures' numbers are tools/ffsurfcast.py's FIRST, and the places its boxes()'; tools/ffsurf.py
 ; refuses others. (The small cards' is ffocx.inc, by ffocc.inc's rule.)
@@ -84,10 +84,17 @@ FFOVW_SOON  equ 2 * FFOVW_N     ; (from here on they may wait an image: one of t
 FFOV_AFTER  equ 7200
 FFOV_DISP   equ 4500            ; ...and as many more while a clip shows or a page is being drawn
 
+; WHEN: THE WHEEL (Bounce Bonanza's bz queue, SPEC.md 148). A bit for each of them, in one of 32 words: the word
+; of the four steps its time is in, or the next ones. An image takes the words of the steps that have gone since
+; the last and looks at who has a bit there, and at nobody else; it was all eleven in every image one was due
+; in, and one was in two of three. Their times are kept beside ([ffov_next]), for who is asked for earlier than
+; he said leaves his bit where it was: it finds that his time is another, and is nothing.
+FFOVW_FAR   equ 120             ; steps the wheel goes round in, all but one word: who has longer is asked then
+FFOVW_NEVER equ 1000            ; ...and from here up is not at all
 %macro FFOV_WAKE 1              ; %1 has its time now. Clobbers AX
     mov ax, [ffs_t]
     mov [ffov_next + FFOVW_%1], ax
-    mov [ffov_wake], ax
+    or word [ffov_due], 1 << (FFOVW_%1 / 2)
 %endmacro
 
 ; ffov_init - every thing as the plate has it, and everybody's time now. ffov_new - a new game: the
@@ -108,9 +115,21 @@ ffov_new:
     push ds
     pop es
     mov di, ffov_next
-    mov cx, FFOVW_N + 1         ; (and [ffov_wake])
+    mov cx, FFOVW_N
     mov ax, [ffs_t]
     rep stosw
+    push ax
+    xor ax, ax
+    mov cx, 32
+    rep stosw                   ; (ffov_wheel)
+    mov ax, (1 << FFOVW_N) - 1
+    stosw                       ; (ffov_due: all of them)
+    pop ax
+    push ax
+    shr ax, 1
+    shr ax, 1
+    mov [ffov_at], al
+    pop ax
     mov word [ffov_lookt], ax
     mov word [ffov_pelt], ax
     mov byte [ffov_looks], 0
@@ -171,7 +190,8 @@ ffov_event:
     mul byte [ffq + FFQ_TENTH]
     add ax, [ffs_t]
     mov [ffov_lookt], ax
-    mov [ffov_next + FFOVW_LOOK], ax
+    mov si, FFOVW_LOOK
+    call ffov_sched
     mov al, [ffov_facesw + si]
     mov ah, al
     and ax, 0F00Fh
@@ -407,59 +427,63 @@ ffov_image:
  %error "ffov_image: the timers it asks do not stand together"
 %endif
 .t1:
-    mov ax, [ffs_t]             ; WHOEVER'S TIME IT IS
-    sub ax, [ffov_wake]
-    js .under
-    mov byte [ffov_one], 0
+    mov dx, [ffs_t]             ; WHOEVER'S TIME IT IS: DI = a bit each
+    mov bx, dx
+    shr bx, 1
+    shr bx, 1
+    xor di, di
+    xchg di, [ffov_due]
+    mov al, [ffov_at]
+.g:
+    cmp al, bl
+    je .gd
+    inc ax
+    mov si, ax
+    and si, byte 31
+    shl si, 1
+    xor cx, cx
+    xchg cx, [ffov_wheel + si]
+    or di, cx
+    jmp short .g
+.gd:
+    mov [ffov_at], al
+    or di, di
+    jz .under
     mov al, [ffe_posed]
     or al, [ffe_long]
-    jz .go
-    inc byte [ffov_one]
-.go:
-    mov si, ffov_next
-    mov cx, FFOVW_N
-    mov dx, [ffs_t]
-    mov di, 7FFFh               ; DI = the soonest of the others, steps from now
+    mov [ffov_one], al
+    xor si, si                  ; SI = 2 x whose
 .l:
-    lodsw
+    shr di, 1
+    jnc .ln
+    mov ax, [ffov_next + si]
     sub ax, dx
-    jle .due
-.soon:
-    cmp ax, di
-    jge .ln
-    mov di, ax
-.ln:
-    loop .l
-    jmp short .all
-.due:
-    mov bx, si
-    sub bx, ffov_next + 2
-    cmp bl, FFOVW_SOON
+    jg .ln                      ; (his time is another: a bit that was left)
+    cmp si, byte FFOVW_SOON
     jb .now
     cmp byte [ffov_one], 0
     je .one
     cmp ax, -12
-    jg .soon
+    jle .one
+    mov ax, [ffov_bits + si]    ; (the next image's)
+    or [ffov_due], ax
+    jmp short .ln
 .one:
     inc byte [ffov_one]
 .now:
-    push si
-    push cx
     push di
-    push dx
-    call [ffov_procs + bx]      ; -> AX = steps to its next time
-    pop dx
-    pop di
-    pop cx
+    push si
+    call [ffov_procs + si]      ; -> AX = steps to its next time
     pop si
-    mov bx, dx
-    add bx, ax
-    mov [si - 2], bx
-    jmp short .soon
-.all:
-    mov cx, di
-    add cx, [ffs_t]
-    mov [ffov_wake], cx
+    mov dx, [ffs_t]
+    add ax, dx
+    call ffov_sched
+    pop di
+.ln:
+    inc si
+    inc si
+    or di, di
+    jnz .l
 .under:
     cmp byte [ffs_wet], 2       ; HIS HEAD UNDER THE BOARD, while a ball is under water or he is on his
     je .deep                    ; way
@@ -482,6 +506,31 @@ ffov_image:
     ja .r
 .some:
     jmp ffov_draws
+.r:
+    ret
+
+; ffov_sched - SI = 2 x whose, AX = his time. Clobbers BX
+ffov_sched:
+    mov [ffov_next + si], ax
+    mov bx, ax
+    sub bx, [ffs_t]
+    cmp bx, FFOVW_FAR
+    jbe .in
+    cmp bx, FFOVW_NEVER
+    jae .r
+    mov bx, [ffs_t]
+    add bx, FFOVW_FAR
+    mov [ffov_next + si], bx
+    mov bx, FFOVW_FAR
+.in:
+    add bx, [ffs_t]
+    add bx, byte 3              ; (the first word that is wholly behind it)
+    shr bx, 1
+    and bx, byte 62
+    push ax
+    mov ax, [ffov_bits + si]
+    or [ffov_wheel + bx], ax
+    pop ax
 .r:
     ret
 
@@ -839,8 +888,7 @@ ffov_look:
     jg .r
     mov word [ffov_lookt], 0
     call ffov_own
-    mov ax, [ffs_t]
-    mov [ffov_next + FFOVW_GAZE], ax
+    FFOV_WAKE GAZE
 .none:
     mov ax, 2000
 .r:
@@ -1847,7 +1895,16 @@ ffov_poses: times 8 dw 0
 ffov_x:     times FFOV_N dw 0   ; where each is, and what it shows
 ffov_y:     times FFOV_N dw 0
 ffov_next:  times FFOVW_N dw 0  ; when each is to be asked: the model's steps, the low word
-ffov_wake:  dw 0                ; ...and the soonest of them
+ffov_wheel: times 32 dw 0       ; ...and the four steps that is in: a bit each
+ffov_due:   dw 0                ; those who are asked whatever the wheel says
+ffov_bits:
+%assign ffov_i 0
+%rep FFOVW_N
+    dw 1 << ffov_i
+ %assign ffov_i ffov_i + 1
+%endrep
+ffov_at:    db 0                ; the word the last image ended with
+    align 2, db 0
 ffov_ax:    dw 0                ; ffov_set's
 ffov_left:  dw 0                ; ffov_draws: the counts there were
 ffov_ladt:  dw 0                ; till when the boy does what he does (0: nothing)
