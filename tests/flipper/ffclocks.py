@@ -29,6 +29,7 @@ MACHINE = {"vga": "os8088_xt_vga_sb_pvga1a", "cga": "os8088_5150_sb_gla", "herc"
 MARK = {"ffe_t_keys": "keys", "ffe_t_step": "steps", "ffe_t_cam": "view", "ffe_t_pose": "poses", "ffo_t_props0": "table: fins", "ffo_t_ov0": "table: who", "ffo_t_ov1": "table: draws, tells",
         "ffo_t_props1": "poses", "ffe_t_rows": "rows", "ffe_t_disp": "display", "ffe_t_comp": "ball made", "ffe_t_mid": None, "ffe_t_mrise": "colours", "ffe_t_dlate": "display late", "ffe_t_dlate1": "rows ahead",
         "ffe_t_wait": None, "ffe_t_flip": "ball down, poses", "ffe_t_ballw": "colours, end", "ffe_t_end": "end", "ffe_t_out": "sound"}
+TAIL = {"ball down, poses", "colours, end", "end", "sound"}   # (behind the flip: the next image's time)
 LATER = {"display late", "rows ahead"}                       # (what is done in the time that is over)
 
 
@@ -117,7 +118,7 @@ def replay(q):
             v["i"] = i
             out.append(v)
     samples.sort()
-    ts, spans, routines, inside, local, got = [s[0] for s in samples], [], collections.Counter(), {}, collections.Counter(), {}
+    ts, spans, inside, got = [s[0] for s in samples], [], {}, {}
 
     def name(a, maps=maps):
         for base, v, who in maps:
@@ -132,9 +133,7 @@ def replay(q):
                 continue
             p[what] += d - c
             for s in samples[bisect.bisect_left(ts, c):bisect.bisect_left(ts, d)]:
-                r = name(s[1])
-                routines[r] += STEP
-                local[name(s[1], fine)] += STEP
+                r = name(s[1], fine)
                 got.setdefault((what, v["i"]), collections.Counter())[r] += STEP
                 inside.setdefault(what, collections.Counter())[r] += STEP
         spans.append(dict(p, i=v["i"], cam=v["peek"][2], long=v["peek"][3]))
@@ -143,7 +142,7 @@ def replay(q):
         most = sorted(spans, key=lambda s: -s.get(what, 0))[:N // 10]
         dear[what] = {k: v / len(most) for k, v in sum((got.get((what, s["i"]), collections.Counter()) for s in most), collections.Counter()).items()}
     miss = (out[-1]["peek"][1] - out[0]["peek"][1]) & 0xFFFF
-    return dict(card=card, mode=mode, seed=seed, n=N, miss=miss, spans=spans, routines={k: v / N for k, v in routines.items()}, local={k: v / N for k, v in local.items()}, inside={w: {k: v / N for k, v in c.items()} for w, c in inside.items()}, dear=dear)
+    return dict(card=card, mode=mode, seed=seed, n=N, miss=miss, spans=spans, inside={w: {k: v / N for k, v in c.items()} for w, c in inside.items()}, dear=dear)
 
 
 def parts(r):
@@ -154,12 +153,34 @@ def parts(r):
     return t
 
 
+def whole(r):
+    """{an image: its clocks from flip to flip}: what stands behind the flip before it, and its own work up to its own. That is what has to fit 136k."""
+    sp = {s["i"]: s for s in r["spans"]}
+    own = [k for k in dict.fromkeys(k for s in r["spans"] for k in s) if k not in ("i", "cam", "long") and k not in LATER]
+    return {i: {k: (sp[i - 1] if k in TAIL else s).get(k, 0) for k in own} for i, s in sp.items() if i - 1 in sp}
+
+
+def by_routine(c, fine):
+    out = collections.Counter()
+    for k, v in c.items():
+        out[k if fine else k.split(".")[0]] += v
+    return out
+
+
 def pc(v, q):
     v = sorted(v)
     return v[min(len(v) - 1, int(len(v) * q))]
 
 
-def say(rs, old, top, span, within=(), dear=False):
+DEAR = 125000
+
+
+def over(b):
+    v = [sum(q.values()) for q in b.values()]
+    return "%d / %d / %d" % tuple(sum(x > n for x in v) for n in (DEAR, 130000, 136000))
+
+
+def say(rs, old, top, span, within=(), of_dear=False, fine=False):
     for r in rs:
         t, w = parts(r), old and next((o for o in old if (o["card"], o["mode"]) == (r["card"], r["mode"])), None)
         u = w and parts(w)
@@ -167,16 +188,27 @@ def say(rs, old, top, span, within=(), dear=False):
         for n, v in t.items():
             print("  %-24s mean %6.2fk  95%% %6.1fk%s" % (n, sum(v) / len(v) / 1000, pc(v, .95) / 1000, "   before %6.2fk %6.1fk: %+.2fk" % (
                 sum(u[n]) / len(u[n]) / 1000, pc(u[n], .95) / 1000, (sum(v) / len(v) - sum(u[n]) / len(u[n])) / 1000) if u and n in u else ""))
-        if w:
-            a, b = ({s["i"]: sum(v for k, v in s.items() if k in t and k not in LATER) for s in q["spans"]} for q in (w, r))
-            d = [b[i] - a[i] for i in a if i in b]
-            print("  the same image, after less before: %+.2fk in the mean, %d of %d dearer by 1k and more, the worst %+.1fk" % (sum(d) / len(d) / 1000, sum(v > 1000 for v in d), len(d), max(d) / 1000))
-        c, d = (r["dear" if dear else "inside"].get(span, {}), (w or {}).get("dear" if dear else "inside", {}).get(span, {})) if span else (r["routines"], (w or {}).get("routines", {}))
+        b = whole(r)
+        if w:                                     # (the dear ones of EITHER, so that chance picks none for one side)
+            a = whole(w)
+            both = [i for i in a if i in b]
+            dear = [i for i in both if max(sum(a[i].values()), sum(b[i].values())) > DEAR]
+            d = [sum(b[i].values()) - sum(a[i].values()) for i in dear]
+            print("  FLIP TO FLIP, over 125k / 130k / 136k: %s, before %s; the %d over 125k in either: %+.2fk" % (over(b), over(a), len(dear), sum(d) / max(1, len(d)) / 1000))
+            print("    " + "; ".join("%s %+.2f" % (k, v / 1000) for k, v in sorted(((k, sum(b[i].get(k, 0) - a[i].get(k, 0) for i in dear) / max(1, len(dear))) for k in t if k in next(iter(b.values()))), key=lambda q: q[1])))
+        else:
+            v = sorted(sum(q.values()) for q in b.values())
+            print("  FLIP TO FLIP, over 125k / 130k / 136k: %s of %d; mean %.1fk, 95%% %.1fk" % (over(b), len(v), sum(v) / len(v) / 1000, pc(v, .95) / 1000))
+        c, d = ({}, {})
+        if span:
+            c, d = (by_routine((q or {}).get("dear" if of_dear else "inside", {}).get(span, {}), fine) for q in (r, w))
+        else:
+            c, d = (by_routine(sum((collections.Counter(v) for v in (q or {}).get("inside", {}).values()), collections.Counter()), fine) for q in (r, w))
         if top:
             print("  " + "; ".join("%s %d%s" % (k, v, " (%+d)" % (v - d.get(k, 0)) if w else "") for k, v in sorted(c.items(), key=lambda q: -q[1])[:top]))
 
         for q in within:                          # (a routine by its own local labels)
-            c, d = ({k: v for k, v in o.items() if k.split(":")[-1].split(".")[0] == q} for o in (r["local"], (w or {}).get("local", {})))
+            c, d = ({k: v for k, v in sum((collections.Counter(v) for v in (o or {}).get("inside", {}).values()), collections.Counter()).items() if k.split(":")[-1].split(".")[0] == q} for o in (r, w))
             print("  %s: " % q + "; ".join("%s %d%s" % (k.split(":")[-1][len(q):] or "(its head)", v, " (%+d)" % (v - d.get(k, 0)) if w else "") for k, v in sorted(c.items(), key=lambda q: -q[1])[:30]))
 
 
@@ -189,6 +221,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--top", type=int, default=0)
     ap.add_argument("--span")
+    ap.add_argument("--fine", action="store_true", help="by the routines' own local labels")
     ap.add_argument("--dear", action="store_true", help="--span's routines, in the tenth of the images it takes longest in")
     ap.add_argument("--within", action="append", default=[], metavar="ROUTINE")
     ap.add_argument("--save")
@@ -209,7 +242,7 @@ def main():
     keep.mkdir(parents=True, exist_ok=True)
     for r in rs if a.save else ():
         (keep / ("clocks-%s-%s-%s.json" % (a.save, r["card"], r["mode"]))).write_text(json.dumps(r))
-    say(rs, get(a.against) if a.against else None, a.top, a.span, a.within, a.dear)
+    say(rs, get(a.against) if a.against else None, a.top, a.span, a.within, a.dear, a.fine)
     return 0
 
 
