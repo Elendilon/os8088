@@ -11044,3 +11044,7 @@ The replay flatters: on a VGA as it is played the gain is with somebody flipping
 **Tried and left**: only the lamps that changed (50 clocks); runs of equal words in the view's rows (7% by the sum); a map of the step's clearances (14 to 34% of steps); a shadow of the AdLib's registers (6% of writes). **For the owner**: six registers of an AdLib a frame for eight, 639 late
 images of all six replays for 703, a full row's last two 28 ms later; it is made, and taken out (branch history, "A8"). **Next to try**: whom the ball has just met waiting an image for time on a VGA; a loose thing's picture as code on the small cards, 3.9k to 2.3k on a CGA and 6.1k to 4.0k on a
 Hercules for 1.7 to 1.9 times the bytes, with their new art.
+
+**Open.** *A page's words come late on a VGA*: of the show's 8,165 images (`ffo3.py vga`) some 30 have words over half a second behind what is said, on the code before 126.7 as on this, 20 to 40 images at the worst and once 53, at which `flipper-ways-show-vga` is red. It is the page being made in the
+module's own time, before a row of it goes to the glass, so `ffwhole.py` does not see it. A turn for a page on its way in every sixth image gained nothing (31, 31 and 11 images) and was taken out: where the time goes is still to be found. *A lamp of 640K caught between two of its
+pictures*, two dots of one arrow in one image of 1,200: once in 21 games on a Hercules, in none of 20 on the code before; once in 13 on a CGA.
