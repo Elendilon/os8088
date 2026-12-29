@@ -36,6 +36,7 @@ ffow_new:
     xor ax, ax
     rep stosw
     mov [ffe_fit], al
+    call ffow_sums
     ; falls into ffow_clear
 ; ffow_clear - nothing is said any more. Keeps every register
 ffow_clear:
@@ -690,7 +691,19 @@ ffow_tell:
     jnz .go
     ret
 .go:
-    FSW_BLINK ffow_blt          ; CX = the steps since the last image's
+    mov cx, ax                  ; CX = the steps since the last image's
+    mov dx, [ffow_blk]          ; THE BLINK (FSW_BLINK, its time worked out once: ffow_sums)
+    mov bx, [ffow_blt]
+    add bx, cx
+    cmp bx, dx
+    jb .bl
+    xor byte [ffg_lit], 1
+    sub bx, dx
+    cmp bx, dx
+    jb .bl
+    xor bx, bx
+.bl:
+    mov [ffow_blt], bx
     mov [ffow_dt], cx
     push cx
     call ffow_clip
@@ -715,24 +728,10 @@ ffow_tell:
     pop ax
 .t0:
     push ax
-    mov bx, [ffe_l + FFL_DESC]  ; THE SIDE: half way between the last line with any of the
-    push cx                     ; blimp's display and the first with the television's, and
-    mov ax, 1                   ; six either way it stays
-    call ffow_dline
-    mov si, ax
-    add si, [bx + FFP_ART]
-    sub si, [bx + FFP_VIEW]     ; SI = the first view with a frame's worth of the lower one
-    xor ax, ax
-    call ffow_dline
-    mov di, ax
-    add di, [bx + FFP_DLINES]
-    sub di, [bx + FFP_ART]      ; DI = the last with as much of the upper
-    pop cx
-    mov dx, [ffe_cam]
-    mov ax, si
-    add ax, di
-    shr ax, 1
-    add ax, 6
+    mov si, [ffow_vlo]          ; SI = the first view with a frame's worth of the lower one
+    mov di, [ffow_vhi]          ; DI = the last with as much of the upper
+    mov dx, [ffe_cam]           ; THE SIDE: half way between, and six either way it stays
+    mov ax, [ffow_vmid]
     cmp dx, ax
     mov bl, 1
     ja .side
@@ -774,7 +773,17 @@ ffow_tell:
     mov byte [ffow_m + FFOW_PAGE], FFOW_NONE
     mov word [ffow_turn], 0
 .turn:                          ; THE TURNS, 360 seconds round (what divides it: 10, 8 and
-    call ffow_sec               ; 7.2); and each time the hints come up, another
+    mov ax, [ffow_turn]         ; 7.2); and each time the hints come up, another
+    mov dx, ax
+    add ax, cx
+    cmp ax, [ffow_nxt]          ; (WHEN THAT IS, or the round is over, is kept: seconds are a division each)
+    jae .look
+    cmp dx, [ffow_nx0]
+    jb .look
+    mov [ffow_turn], ax
+    ret
+.look:
+    call ffow_sec
     mov bl, ah
     add [ffow_turn], cx
     call ffow_sec
@@ -789,13 +798,57 @@ ffow_tell:
 .t1:
     mov ax, 360
     mul word [ffe_rate]
+    mov bx, ax
     cmp [ffow_turn], ax
-    jb .r
+    jb .t2
     sub [ffow_turn], ax
+.t2:
+    call ffow_sec               ; the next time: when the unit of the seconds is 7 again, or the round's end
+    mov al, 7
+    cmp ah, al
+    jb .t3
+    mov al, 17
+.t3:
+    sub al, ah
+    cbw
+    add ax, dx
+    mul word [ffe_rate]
+    cmp ax, bx
+    jbe .t4
+    mov ax, bx
+.t4:
+    mov [ffow_nxt], ax
+    mov ax, [ffow_turn]
+    mov [ffow_nx0], ax
 .r:
     ret
 
-; ffow_sec - AX = the turns' seconds, AH = the unit of them (0 to 9), AL = of eight. Clobbers DX
+; ffow_sums - what an image's clocks go by and no image changes. Clobbers AX, BX, CX, DX, SI
+ffow_sums:
+    mov ax, 21
+    mul word [ffe_rate]
+    mov cl, 7                   ; (/ 128)
+    shr ax, cl
+    mov [ffow_blk], ax
+    mov bx, [ffe_l + FFL_DESC]  ; half way between the last line with any of the blimp's display and the first
+    mov ax, 1                   ; with the television's, and six down
+    call ffow_dline
+    add ax, [bx + FFP_ART]
+    sub ax, [bx + FFP_VIEW]
+    mov [ffow_vlo], ax
+    mov si, ax
+    xor ax, ax
+    call ffow_dline
+    add ax, [bx + FFP_DLINES]
+    sub ax, [bx + FFP_ART]
+    mov [ffow_vhi], ax
+    add ax, si
+    shr ax, 1
+    add ax, 6
+    mov [ffow_vmid], ax
+    ret
+
+; ffow_sec - DX = the turns' seconds, AH = the unit of them (0 to 9), AL = of eight
 ffow_sec:
     mov ax, [ffow_turn]
     xor dx, dx
@@ -1218,6 +1271,10 @@ ffow_h:     db 0, 0, 0          ; the hints there are
 ffow_over:  db 0, 0             ; turns put off for want of time
 ffow_pts:   dw 0, 0             ; what is being said, its figure
 ffow_arg:   db 0, 0             ; ...and what else
+ffow_blk:   dw 0                ; ffow_sums: a blink's steps...
+ffow_vlo:   dw 0                ; ...the first view with a frame's worth of the lower display, the last with as
+ffow_vhi:   dw 0                ; much of the upper, and half way with six more
+ffow_vmid:  dw 0
 ffow_z0:                        ; zeroed by a new game
 ffow_m:     times FFOW_SIZE db 0 ; the message that is up, or none
 ffow_t:     dw 0                ; the model's clock, an image ago
@@ -1237,6 +1294,8 @@ ffos_nip:   dw 0                ; an edge's hold,
 ffos_secs:  dw 0                ; a mode's clock,
 ffos_frame: dw 0                ; the clip and its frame,
 ffos_deep:  dw 0                ; steps the ball has been under
+ffow_nxt:   dw 0                ; [ffow_turn] at which it is to be looked at again; and as it was then
+ffow_nx0:   dw 0
 ffow_z1:
 %if (ffow_z1 - ffow_z0) & 1
  %error "ffow_z1: whole words"
