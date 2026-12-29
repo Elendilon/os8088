@@ -28,6 +28,8 @@ HZ = 4772727
 #        what happens, whose answer it is, what of him has to be there
 WANT = {"PELICAN": [("pelican", {(1, 2)}), ("mouth", {1})], "GULL": [("mouth", {2}), ("eyes", {"open"}), ("feathers", {1})], "BOY": [("mouth", {1}), ("eyes", {"open"})], "LAUNCH": [("mouth", {1}), ("pelican", {(0, 2)})],
         "SPLASH": [("splash", {1})], "FIN": [("mouth", {1}), ("skin", {"blush"})], "LOST": [("mouth", {3}), ("eyes", {"shock"}), ("skin", {"white"})], "GONDOLA": [("mouth", {1})], "DUNK": [("mouth", {5}), ("eyes", {"shut"})]}
+FACES = {k: v for k, v in zip("GULL PELICAN BOY LAUNCH SCOOP TOSS GONDOLA DIVER BOOM BOAT MORAY PUSH DUNK FIN RIDE JACKPOT SPOUT GOLD PEARL LOST FLAT SPLAT CLEAN STIR".split(),
+                              "2o 1o 1o 1o 2o 2o 1o 1o 4h 4h 4h 4o 5s 1h 2o 2o 2o 2o 2o 3x 3x 4h 1o 4h".split())}               # ffocv.inc ffov_faces: a mouth and a lid
 WITHIN = 1.2                                               # (seconds an answer may take before it is said to have none: something else happened to him)
 
 
@@ -221,8 +223,8 @@ def play(job):
                 seen[k] = seen.get(k, 0) + 1
                 if not v:
                     parts.append((len(rec), k, s["frames"], cam))
-                    if len(parts) in (1, 9) and k in ("skin", "eyes", "pelican"):      # (which of him is another colour than the rest of its entry: where, and what the module was told)
-                        for n_ in {"skin": ("skin", "skin2")}.get(k, (k,)):
+                    if len(parts) in (1, 9) and k in ("skin", "eyes", "pelican", "gulls"):      # (which of him is another colour than the rest of its entry: where, and what the module was told)
+                        for n_ in {"skin": ("skin", "skin2"), "gulls": ("birds", "birds2")}.get(k, (k,)):
                             for e, px in enumerate(G.px[n_]):
                                 px = G.clear(px, cam, over)
                                 if len(px):
@@ -278,11 +280,13 @@ def answers(r):
     for c, e, who, want in todo:
         got = None
         k = [i for i, s in enumerate(rec) if s["c"] >= c]
+        # (what happens to him next, and is taken another way, is that one's to answer)
+        other = min((c2 for c2, e2, _ in r["events"] if c2 >= c and e2 != e and e2 in FACES and FACES[e2] != FACES.get(e)), default=1 << 62) if who in ("mouth", "eyes") else 1 << 62
         if not k:
             continue
         blind, c1 = 0, None                                # (from when he can be seen: a view that comes to him later is not late)
         for s in rec[k[0]:]:
-            if s["c"] > (c1 or c) + WITHIN * HZ:
+            if s["c"] > (c1 or c) + WITHIN * HZ or s["c"] > other + HZ // 35 or c1 and c1 > c + HZ // 4:
                 break
             h = has(s, who, want)
             if h is None:
@@ -291,7 +295,7 @@ def answers(r):
             elif h:
                 got = (s["c"] - (c1 or c)) * 1000 / HZ
                 break
-        if got is None and blind:                          # (out of the view, or under the ball)
+        if got is None and (blind or other < c + WITHIN * HZ):                          # (out of the view, or under the ball; or something else happened to him)
             continue
         out.setdefault((e, who), []).append(got)
     return out
@@ -316,14 +320,15 @@ def report(r):
             new, k, at_ = True, 0, (s["c"], s["cam"], s["by"], s["nd"])
         was = s["pg"]
         if new:
-            k += s["disp"] < s["cam"] + 200 and s["disp"] + 48 > s["cam"]      # (while any of the display is in the view)
+            # (while any of the display is in the view, and from its first rows on: under a ball that lies on it the old one stands, whole)
+            k += s["disp"] < s["cam"] + 200 and s["disp"] + 48 > s["cam"] and s["nd"] < at_[3]
             if os.environ.get("FF_PAGE") and k > 20:
                 print("     page", at_, k, "cam", s["cam"], "ball", s["bx"], s["by"], "rows", s["nd"], "state", s["state"], "clip", s["clip"], "half", s["half"], "wait", s["wait"])
             if not s["nd"] or s["pg"]:
                 runs.append(k * 1000 / 70)
                 new = False
     runs = sorted(v for v in runs if v)
-    print("  the display: %d new pages in the view; from all of one being ready to all of it on the glass %d ms in the middle and %d at the worst" % (len(runs), runs[len(runs) // 2] if runs else 0, runs[-1] if runs else 0))
+    print("  the display: %d new pages in the view; from its first rows on the glass to its last %d ms in the middle and %d at the worst" % (len(runs), runs[len(runs) // 2] if runs else 0, runs[-1] if runs else 0))
     return not r["parts"]
 
 
