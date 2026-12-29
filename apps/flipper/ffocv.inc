@@ -37,9 +37,9 @@ FFOV_N      equ 7
 FFOV_STAYS  equ 18              ; images his head stays under the board, once it is there: half a second
 FFOV_EYEY   equ 295             ; units: a ball over this is over his eyes (line 246)
 FFOV_BEAT   equ 28              ; steps from one of a swimmer's pictures to his next, a fifth of a second...
-FFOV_BEATL  equ 28              ; ...and as many more as he waits for an image with the time, and then no longer
-FFOV_LATED  equ 6               ; (...images for the rest of a picture that is begun)
-FFOV_LOST   equ 3500            ; PIT counts to the sync: AN IMAGE THAT HAS NO MORE when it comes to who is drawn is
+FFOV_BEATL  equ 56              ; ...and as many more as he waits for an image with the time, and then no longer
+FFOV_LATED  equ 10              ; (...images for the rest of a picture that is begun)
+FFOV_LOST   equ 4200            ; PIT counts to the sync: AN IMAGE THAT HAS NO MORE when it comes to who is drawn is
                                 ; late whatever is done, and stands a refresh longer: it has all that time
 FFOV_CALM   equ 100             ; steps with no splash, and the next is one again (what bobs makes one)
 FFOV_LATE   equ 2               ; images his mouth waits for one with the time, and then no longer
@@ -76,7 +76,7 @@ FFOVW_SOON  equ 2 * FFOVW_N     ; (from here on they may wait an image: one of t
 ; PIT counts to the sync that a piece of work wants, with what comes after it in the image: the
 ; display's look, the ball composed, the frame's end
 FFOV_AFTER  equ 7200
-FFOV_DISP   equ 3000            ; ...and as many more while a clip shows or a page is being drawn
+FFOV_DISP   equ 4500            ; ...and as many more while a clip shows or a page is being drawn
 
 %macro FFOV_WAKE 1              ; %1 has its time now. Clobbers AX
     mov ax, [ffs_t]
@@ -121,6 +121,7 @@ FFOVD_PUFF  equ 2               ; ...something goes with the ball, or falls, or 
 FFOVD_BOX   equ 4               ; ...somebody who stands
 FFOVD_PEEK  equ 8               ; ...his head is on its way under the board, or there
 FFOVD_HALF  equ 16              ; ...what is begun and not on the glass
+FFOVD_RUSH  equ 32              ; ...who stands has just met the ball: he waits for no time and nobody
 FFOV_SWIM1  equ 440             ; (the diver, the shoal, the bottle are always asked, but in a view under this)
 
 ; -----------------------------------------------------------------------------
@@ -192,7 +193,10 @@ ffov_event:
     cmp ah, FFEV_FIN            ; A FIN THAT SOMEBODY HOLDS is seen when he is there without it
     jne .o2
     cmp al, FFOF_BOAT
-    jb .o2
+    jae .o4
+    or al, al                   ; (or the pelican's, that is across his bill)
+    jnz .o2
+.o4:
     mov cl, al
     mov ch, ~(1 << 2)           ; (fin f is flipper f + 2)
     rol ch, cl
@@ -240,6 +244,28 @@ ffov_event:
     FFOV_WAKE PELICAN
     pop ax
 .n2:
+    mov si, ffov_lads           ; THE BOY: hit, glad, or something has his line
+.y:
+    cmp ah, [si]
+    je .yes
+    add si, byte 3
+    cmp si, ffov_lads1
+    jb .y
+    jmp short .noy
+.yes:
+    cmp ax, FFEV_FIN << 8 | FFOF_BOY ; (his own fin is nothing to be glad of)
+    je .noy
+    cmp ax, FFEV_FED << 8       ; (the first that is fed is the pelican)
+    je .noy
+    push ax
+    mov al, [si + 1]
+    mov [ffov_ladp], al
+    mov al, [si + 2]
+    mul byte [ffq + FFQ_TENTH]
+    add ax, [ffs_t]
+    mov [ffov_ladt], ax
+    pop ax
+.noy:
     mov si, ffov_wakes          ; ...AND WHO ELSE IS CONCERNED: what goes with the ball, what stands
 .w:
     cmp ah, [si]
@@ -289,11 +315,16 @@ ffov_faces:
     FFOVF CLEAN, SMILE, OPEN, 8
     FFOVF STIR, GRIT, HALF, 20
 ffov_faces1:
+ffov_lads:                      ; an event, his picture, its tenths
+    db FFEV_BOY, 1, 8, FFEV_FIN, 2, 16, FFEV_JACKPOT_, 2, 14, FFEV_RIDE, 2, 14, FFEV_GOLD, 2, 14
+    db FFEV_SCOOP, 2, 14, FFEV_FED, 3, 14
+ffov_lads1:
 ffov_wakes:
-    db FFEV_SPLASH, FFOVD_PUFF, FFEV_PUSH, FFOVD_PUFF, FFEV_LOST, FFOVD_PUFF, FFEV_FED, FFOVD_PUFF
-    db FFEV_SPOUT, FFOVD_PUFF, FFEV_RIDE, FFOVD_PUFF, FFEV_FLAT, FFOVD_PUFF, FFEV_DROP_, FFOVD_PUFF
-    db FFEV_SPLAT, FFOVD_BOX, FFEV_CLEAN, FFOVD_BOX, FFEV_FIN, FFOVD_BOX, FFEV_GOLD, FFOVD_BOX
-    db FFEV_PEARL, FFOVD_BOX, FFEV_MORAY, FFOVD_BOX, FFEV_GONDOLA, 0, FFEV_ABOARD, FFOVD_BOX
+    db FFEV_SPLASH, FFOVD_PUFF, FFEV_PUSH, FFOVD_PUFF, FFEV_LOST, FFOVD_PUFF, FFEV_FED, FFOVD_PUFF | FFOVD_BOX
+    db FFEV_SPOUT, FFOVD_PUFF, FFEV_RIDE, FFOVD_PUFF | FFOVD_BOX, FFEV_FLAT, FFOVD_PUFF, FFEV_DROP_, FFOVD_PUFF
+    db FFEV_SPLAT, FFOVD_BOX, FFEV_CLEAN, FFOVD_BOX, FFEV_FIN, FFOVD_BOX | FFOVD_RUSH, FFEV_GOLD, FFOVD_BOX
+    db FFEV_BOY, FFOVD_BOX | FFOVD_RUSH, FFEV_SHUT, FFOVD_BOX | FFOVD_RUSH, FFEV_SCOOP, FFOVD_BOX, FFEV_JACKPOT_, FFOVD_BOX
+    db FFEV_PEARL, FFOVD_BOX, FFEV_MORAY, FFOVD_BOX | FFOVD_RUSH, FFEV_GONDOLA, 0, FFEV_ABOARD, FFOVD_BOX
     db FFEV_HANG, FFOVD_BOX, FFEV_HANGEND, FFOVD_BOX, FFEV_SERVE, FFOVD_BOX, FFEV_SWELL, 0, FFEV_LIT, 0
 ffov_wakes1:
 
@@ -472,6 +503,9 @@ ffov_given:
     test al, 1 << (FFOF_CLAM + 2)
     jz .box
     mov bl, FFOV_BBOAT
+    test al, 1 << (FFOF_BOAT + 2)
+    jz .box
+    mov bl, FFOV_BBILL
 .box:
     cmp byte [ffov_bshow + bx], 0
     jne .there
@@ -887,20 +921,30 @@ ffov_lamps:
 ; WHO STANDS AND IS DRAWN when he is another: [ffov_bwant], in boxes()' order. Asked now and then,
 ; and when something happened to one
 ; -----------------------------------------------------------------------------
-FFOV_NBOX   equ 5
+FFOV_NBOX   equ 9
 FFOV_BBOAT  equ 0
 FFOV_BMORAY equ 1
 FFOV_BCAR   equ 2
 FFOV_BSPLAT equ 3
 FFOV_BCLAM  equ 4
+FFOV_BLAD   equ 5               ; ...the boy, what is on his line, what the pelican has across his bill
+FFOV_BLINE  equ 6
+FFOV_BBILL  equ 7
+FFOV_BPIT   equ 8               ; ...and the whale's spout, out of the pit
 ffov_box:
     push ds
     pop es
     mov di, ffov_bwant
     mov dl, [ffs_got]
-    mov al, 0                   ; the wreck: the duck, or gold
+    mov al, 0                   ; the wreck: the duck, or gold, with a glint on it now and then
     test dl, 1 << FFOF_BOAT
     jz .boat
+    inc ax
+    cmp word [ffe_cam], 360
+    jb .boat
+    inc byte [ffov_glint]
+    test byte [ffov_glint], 7
+    jnz .boat
     inc ax
 .boat:
     stosb
@@ -936,12 +980,68 @@ ffov_box:
     stosb
     call ffoc_splat             ; what a gull let go
     stosb
-    mov al, 0                   ; the clam: her fin, or a pearl
+    mov al, 2                   ; the clam: she has the ball, and is shut; her fin, or a pearl
+    cmp byte [ffs_state], FFST_HOLD
+    jne .open
+    cmp byte [ffs_hold], FFOH_SHUT
+    je .clam
+.open:
+    mov al, 0
     test dl, 1 << FFOF_CLAM
     jz .clam
     inc ax
 .clam:
     stosb
+    mov cx, [ffov_ladt]         ; the boy, while what he does lasts
+    mov al, 0
+    jcxz .lad
+    sub cx, [ffs_t]
+    jle .lad0
+    mov al, [ffov_ladp]
+    jmp short .lad
+.lad0:
+    mov word [ffov_ladt], 0
+.lad:
+    stosb
+    mov dh, [ffs_fed]
+    mov al, dh                  ; who is fed has the fish by him
+    shr al, 1
+    and al, 1
+    stosb
+    mov al, 2
+    test dh, 1
+    jnz .bill
+    mov al, dl
+    and al, 1 << FFOF_PELICAN
+.bill:
+    stosb
+    mov al, 0                   ; THE WHALE BLOWS: from a second before the ball goes up till it is there
+    cmp byte [ffs_state], FFST_HOLD
+    jne .up
+    cmp byte [ffs_hold], FFOH_SPOUT
+    jne .pit
+    mov al, [ffq + FFQ_TENTH]
+    mov cl, 10
+    mul cl
+    mov dx, ax                  ; (a second)
+    mov al, 0
+    cmp [ffs_timer], dx
+    ja .pit
+    inc ax
+    jmp short .pit
+.up:
+    cmp byte [ffs_state], FFST_CARRY
+    jne .pit
+    cmp byte [ffs_path], FFOP_SPOUTL
+    jb .pit
+    cmp byte [ffs_path], FFOP_SPOUTR
+    ja .pit
+    inc ax
+.pit:
+    stosb
+%if FFOF_PELICAN != 0
+ %error "ffov_box: the pelican's fin is not the first"
+%endif
     mov si, ffov_bwant
     mov di, ffov_bshow
     mov cx, FFOV_NBOX
@@ -982,22 +1082,22 @@ ffov_draws:
     je .half2
     cmp al, 80h | FFOV_SPUFF
     je .half2
-    cmp byte [ffov_fin], 0FFh   ; (nor waits he whose fin the ball has just won: the fin waits for him)
-    jne .half2
+    test byte [ffov_need], FFOVD_RUSH ; (nor waits he whom the ball has just met: his fin waits for him)
+    jnz .half2
     call ffow_halved
     jne .r
 .half2:
     jmp .half
 .late:
-    cmp byte [ffov_fin], 0FFh   ; WHO HAS JUST LOST HIS FIN
-    je .late1
-    test byte [ffov_need], FFOVD_BOX
+    test byte [ffov_need], FFOVD_RUSH ; WHOM THE BALL HAS JUST MET
     jz .late1
     call ffov_try_box
     jc .r
 .late1:                         ; THE DIVER, when he has waited too long: whatever the time, and whoever else
     mov ax, [ffs_t]
     sub ax, [ffov_dnext]
+    cmp byte [ffov_pic], 0FFh   ; (the view has just come to him: he is not there yet, and waits for nobody)
+    je .late2
     sub ax, FFOV_BEATL
     js .puff
     cmp byte [ffe_hot], 0       ; (a flipper is at work: as long again)
@@ -1068,8 +1168,8 @@ ffov_draws:
     cmp byte [ffov_half], 80h
     jae .want
     mov ax, FFOV_CPART
-    cmp byte [ffov_fin], 0FFh   ; (a fin waits for it)
-    jne .rest
+    test byte [ffov_need], FFOVD_RUSH
+    jnz .rest
 .want:
     cmp dx, ax
     jae .rest
@@ -1077,8 +1177,12 @@ ffov_draws:
     mov al, FFOV_LATE + 1
     cmp byte [ffov_half], 80h | FFOV_SPUFF
     je .wait
+    mov al, FFOV_LATED + 1
     cmp byte [ffov_half], 80h
     jb .wait
+    mov al, FFOV_LATE + 1
+    cmp byte [ffov_pic], 0FFh
+    je .wait
     mov al, FFOV_LATED + 1      ; (a swimmer's: and what goes with the ball does not wait for him)
     cmp byte [ffe_hot], 0
     je .cold
@@ -1122,7 +1226,7 @@ ffov_draws:
 ; clocks a byte (FLIPPER-SPEC 126.5)
 FFOV_CMOUTH equ FFOV_AFTER + 5800
 FFOV_CWHOLE equ FFOV_AFTER + 9800 ; ...a loose thing's making, in one image...
-FFOV_CHALF  equ FFOV_AFTER + 5200 ; ...its cell alone; the plate kept, and it drawn
+FFOV_CHALF  equ FFOV_AFTER + 6200 ; ...its cell alone; the plate kept, and it drawn
 FFOV_CREST  equ FFOV_AFTER + 6000
 FFOV_CPART  equ FFOV_AFTER + 4500 ; ...a part of who stands
 
@@ -1162,8 +1266,8 @@ ffov_try_mouth:
 ; ffov_try_box - the first of those who stand that is to be another: made in its cell in this image, a
 ; part of it in each that has the time, and on the glass when it is whole. CF = 1: begun
 ffov_try_box:
-    cmp byte [ffov_fin], 0FFh   ; (nor does he wait for the time whose fin the ball has won)
-    jne .now
+    test byte [ffov_need], FFOVD_RUSH
+    jnz .now
     cmp word [ffov_left], FFOV_CPART
     jb .no
 .now:
@@ -1176,11 +1280,21 @@ ffov_try_box:
     inc bx
     cmp bl, FFOV_NBOX
     jb .b
-    and byte [ffov_need], ~FFOVD_BOX
+    and byte [ffov_need], ~(FFOVD_BOX | FFOVD_RUSH)
 .no:
     clc
     ret
 .this:
+    cmp bl, FFOV_BLAD           ; (the boy is glad, or himself again, or has a fish: that has time)
+    jb .met
+    cmp bl, FFOV_BLINE
+    ja .met
+    cmp al, 1
+    je .met
+    and byte [ffov_need], ~FFOVD_RUSH
+    cmp word [ffov_left], FFOV_CPART
+    jb .no
+.met:
     mov [ffov_bnew], al
     mov [ffov_half], bl
     mov si, bx
@@ -1634,10 +1748,14 @@ ffov_halves:                    ; ...and as much of a slot's things, from their 
     db 29, 10, 27, 19, 18, 7, 27, 32, 38, 38
 ffov_boxat:                     ; where who stands stands: x, line, its first picture, its last line and 1
     dw 240, 559, 53, 595
-    dw 256, 515, 55, 560
-    dw 148, 77, 59, 97
-    dw 144, 211, 62, 246
-    dw 44, 533, 67, 561
+    dw 256, 515, 56, 560
+    dw 148, 77, 60, 97
+    dw 144, 211, 63, 246
+    dw 28, 532, 68, 578
+    dw 204, 113, 71, 155
+    dw 196, 163, 75, 191
+    dw 56, 166, 77, 183
+    dw 136, 561, 80, 604
 ffov_poses: times 8 dw 0
 ffov_x:     times FFOV_N dw 0   ; where each is, and what it shows
 ffov_y:     times FFOV_N dw 0
@@ -1645,6 +1763,9 @@ ffov_next:  times FFOVW_N dw 0  ; when each is to be asked: the model's steps, t
 ffov_wake:  dw 0                ; ...and the soonest of them
 ffov_ax:    dw 0                ; ffov_set's
 ffov_left:  dw 0                ; ffov_draws: the counts there were
+ffov_ladt:  dw 0                ; till when the boy does what he does (0: nothing)
+ffov_ladp:  db 0                ; ...and his picture
+ffov_glint: db 0                ; looks at the gold
 ffov_dnext: dw 0, 0, 0          ; when the diver, the shoal, the bottle has its next picture
 ffov_spl:   dw 0                ; the last splash, ...
 ffov_splt:  dw 0                ; ...and the last that was one

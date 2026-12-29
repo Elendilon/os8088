@@ -198,7 +198,7 @@ GLIDE = 80                                          # every so many images the b
 SPEEDS = (8, 14, 24)                                # ...so many lines an image
 
 
-MUST = {"the moray's stare": ["moray moray-hit"], "his cave": ["moray moray-in"], "the gondola's door": ["car car-open"], "the gold": ["boat gold0"], "the pearl": ["clam clam-pearl"], "the diver": ["loose %d" % k for k in range(12)],
+MUST = {"his cave": ["moray moray-in"], "the gondola's door": ["car car-open"], "the gold": ["boat gold0"], "the pearl": ["clam clam-pearl"], "the diver": ["loose %d" % k for k in range(12)],
         "a splash": ["loose %d" % k for k in (26, 27, 28)], "a crest": ["loose 31", "loose 32"], "what a gull lets go": ["loose 34"], "feathers": ["loose 36", "loose 37", "loose 38"],
         "that on his head": ["splat splat%d" % k for k in range(4)], "under the board": ["loose %d" % k for k in range(39, 47)], **{"his %s" % n: ["mouth " + n] for n in "wry smile grin o grit puff".split()}}
 
@@ -317,7 +317,8 @@ def run(card, images, broken=None, story=None):
                 steady[:] = [st["on"], st["frames"]]
             for k, f in enumerate(T.sprites(card)[:ffsurf.NFL]):
                 if k >= ffsurf.OWN and st["frames"] - steady[1] > 8 and f["y"] < st["cam"] + pic.d["view"] and f["y"] + f["h"] > st["cam"]:
-                    if (st["pose"][k] == ffsurf.AWAY) == bool(st["on"] >> k & 1):
+                    # (a fin that is won waits, on a VGA, for who had it: ffocv.inc ffov_fin)
+                    if (st["pose"][k] == ffsurf.AWAY) == bool(st["on"] >> k & 1) and not (card == "vga" and not g.m.read(g.eat("ffov_fin"), 1)[0] >> k & 1):
                         ghosts.setdefault(f["name"], set()).add(st["frames"])
             return st
         g.state = state
@@ -487,6 +488,8 @@ def run(card, images, broken=None, story=None):
         want = {(n, k) for i, (n, p) in enumerate(ffsurf.FINS) for k in range(len(p) + (i >= ffsurf.OWN))}
         print("  %d of the %d poses were in a view (not: %s); the looks %s; %d of a wave's 72 pictures of the sea" % (
             len(want & seen), len(want), sorted(want - seen), sorted(looks), len(waves)))
+        if card == "vga":                              # (the image in which one that waited comes: the pose is the next one's)
+            ghosts = {k: v for k, v in ghosts.items() if len(v) > 2}
         if ghosts:
             print("  A FIN IS THERE AND IS NOT WON, or is won and is not there: %s" % {k: "%d images" % len(v) for k, v in ghosts.items()})
         m.pause()

@@ -18,9 +18,12 @@ import ffcast as C                                 # noqa: E402
 
 SPLATS = {"land": ("splat0", 0), "sit": ("splat1", 0), "run": ("splat2", 0), "drip": ("splat3", -3)}      # (and lines moved: none under line 245, where his face begins)
 # WHAT STANDS IN ONE PLACE and is drawn whole, in one image (apps/flipper/ffloose.inc, a slot that keeps nothing): the pictures a box has, a sprite of eightways.json's or none. The first is
-# what the plate has. A clam that shuts is 959 addresses, three images' work: hers are the fin and the pearl
-BOXES = [("BOAT", ["wreckfin", "gold0"]), ("MORAY", ["moray-out", "moray-in", "moray-hit", "moray-bare"]), ("CAR", [None, "car-open", "car-in"]),
-         ("SPLAT", [None] + list(SPLATS.values())), ("CLAM", ["clam-open", "clam-pearl"])]
+# what the plate has. (A clam that shuts is 959 addresses, and no cell holds her: what shuts is her inside)
+BOXES = [("BOAT", ["wreckfin", "gold0", "gold1"]), ("MORAY", ["moray-out", "moray-in", "moray-hit", "moray-bare"]), ("CAR", [None, "car-open", "car-in"]),
+         ("SPLAT", [None] + list(SPLATS.values())), ("CLAM", ["clam-open", "clam-pearl", "clam-lid"]),
+         ("LAD", [None, "lad-hit", "lad-cheer", "lad-tug"]), ("LINE", [None, "line-fish"]), ("BILL", ["bill-fin", None, "bill-fish"]), ("PIT", [None, "blows"])]
+BILLFIN = ("..KKKKK.......KKKKKK....", ".KYYYYYKKKKKKKLLLLLLKK..", "KYYYYYYYYKLLLLLBBBBBBBK.", "KYKKKYYYYKLBBBBBBBBBBBBK", "KYKKKKYYYKSSSSSSBBBBBBK.", "KYYYYYYYyKBBBBBBSSSSSSK.",
+           ".KyyyyyyyKBBBBBBBBBBBBBK", "..KKKKyyyKSSSSBBBBBBBBK.", "......KKKKDDDDSSSSBBDK..", "..........KKKDDDDDSSSSK.", ".............KKKKDDDDDK.", ".................KKKKK..")
 
 
 GOLD = ("       oo      ", "     oo.oo  o  ", "   oo.oooo.ooo ", "  o.ooo.oo.oo.o", " oo.oo.ooo.ooo.", "oo.ooo.oo.oo.oo", ".o.oo.ooo.oo.o.")
@@ -38,11 +41,64 @@ def gold(pal, k):
     return dict(x=254, y=586, w=15, h=7, raw=px)
 
 
+def blows(pal):
+    """The whale blows: a column out of the pit that opens at its top, 64 by 46."""
+    import numpy as np
+    ink, foam, spray_, wet = (near(pal, *c) for c in ((10, 14, 50), (255, 255, 255), (150, 220, 240), (60, 160, 210)))
+    a = np.zeros((46, 64), np.uint8)
+    for y in range(46):
+        for x in range(64):
+            d = abs(x - 31.5)
+            top = 3 + (d - 11) ** 2 / 13.0                       # (it opens to both sides and comes down again)
+            if d < 28 and 0 <= y - top < 6 - d * .1:
+                a[y, x] = foam if y - top < 2.2 else spray_ if y - top < 4 else wet
+            elif d < 28 and 7 < d and 6 <= y - top < 15 and (x * 5 + int(y - top) * 3) % 13 == 0:
+                a[y, x] = foam                                   # (drops)
+            elif y > 5 and d <= 5 + y * .05:
+                a[y, x] = (foam, spray_, foam, wet, spray_, foam, foam, foam)[int(d + (y // 5 & 1))]
+    solid = np.pad(a != 0, 1)
+    near_ = (solid[:-2, 1:-1] | solid[2:, 1:-1] | solid[1:-1, :-2] | solid[1:-1, 2:])
+    solid = solid[1:-1, 1:-1]
+    a[near_ & ~solid] = ink
+    return dict(x=136, y=558, w=64, h=46, raw=a.tobytes())
+
+
+def held(sprites):
+    """What the friends have by them: the pelican's fin across his bill, the fish that fed him there, and the boy's on his line."""
+    import numpy as np
+    import base64
+    ink = dict(K=1, Y=18, y=17, L=32, B=30, S=36, D=29)            # (the fin's own colours: eightways.json's pelfin)
+    fish = sprites["snack-pel"]
+    up = np.rot90(np.frombuffer(base64.b64decode(fish["px"]), np.uint8).reshape(fish["h"], fish["w"]), -1)
+    return {"bill-fin": dict(x=56, y=171, w=24, h=12, raw=bytes(ink.get(c, 0) for r in BILLFIN for c in r)), "bill-fish": dict(fish, x=56, y=166),
+            "line-fish": dict(x=198, y=163, w=up.shape[1], h=up.shape[0], raw=up.tobytes())}
+
+
+def lid(bare, sprites):
+    """The clam shut, as much of her as opens: what is inside her rim is her shut shell's, in a box of 64 by 46."""
+    import numpy as np
+    import base64
+    (o, a), (s, b) = ((v, np.frombuffer(base64.b64decode(v["px"]), np.uint8).reshape(v["h"], v["w"])) for v in (sprites["clam-open"], sprites["clam-shut"]))
+    a = a.copy()
+    x0, y0, x1, y1 = LID
+    to, by = a[y0 - o["y"]:y1 - o["y"], x0 - o["x"]:x1 - o["x"]], b[y0 - s["y"]:y1 - s["y"], x0 - s["x"]:x1 - s["x"]]
+    y, x = np.mgrid[y0:y1, x0:x1]
+    dome = ((x + .5 - (x0 + x1) / 2) / ((x1 - x0) / 2)) ** 2 + ((y - 560) / 29.0) ** 2 <= 1
+    dome |= y >= 560                                                # (round over her lip, and down to it at both sides)
+    edge = dome & (y < 566) & ~(np.roll(dome, 1, 0) & np.pad(dome, 1)[1:-1, 2:] & np.pad(dome, 1)[1:-1, :-2])
+    to[dome & (by != 0)] = by[dome & (by != 0)]
+    to[edge] = 1
+    return dict(o, raw=a.tobytes())
+
+
+LID = (28, 532, 92, 578)
+
+
 def boxes(bare, sprites, pal, used):
     """-> [(name, x, y, [a picture, HOLE where the plate is let be])]: of each box the addresses that any two of its pictures have another, whole; none that a flipper or a display writes."""
     import numpy as np
     import base64
-    extra = {"gold0": gold(pal, 0)}
+    extra = {"gold0": gold(pal, 0), "gold1": gold(pal, 1), "clam-lid": lid(bare, sprites), "blows": blows(pal), **held(sprites)}
     out = []
 
     def lay(pic, q):
@@ -51,7 +107,7 @@ def boxes(bare, sprites, pal, used):
         px = np.frombuffer(s.get("raw") or base64.b64decode(s["px"]), np.uint8).reshape(s["h"], s["w"])
         win = pic[s["y"] + dy:s["y"] + dy + s["h"], s["x"]:s["x"] + s["w"]]
         win[px[:, :win.shape[1]] != 0] = px[:, :win.shape[1]][px[:, :win.shape[1]] != 0]
-    order = ["CLAM", "MORAY", "BOAT", "CAR", "SPLAT"]               # (as ffsurf.py CAST paints them on the plate: where two meet by a pixel each has the other as a game begins)
+    order = ["CLAM", "MORAY", "BOAT", "BILL", "LAD", "LINE", "PIT", "CAR", "SPLAT"]               # (as ffsurf.py CAST paints them on the plate: where two meet by a pixel each has the other as a game begins)
     for name, poses in BOXES:
         pics = []
         for q in poses:
@@ -210,17 +266,13 @@ def pictures(sprites, pal, more=None):
             out.append(([l] if (p == l).all() or h < 27 else [l, over(l, p)], 0, 0))
     out += [([p], 0, 0) for p in mouths]
     # (a box in slices of a dozen lines: one that has not the time for all of it is made in as many images as that takes, where nobody sees it)
-    def slices(p):
-        n, at, out_ = (p != HOLE).reshape(p.shape[0], -1, 4).any(2).sum(1), 0, []
-        while at < len(p):
-            e = at + 1
-            while e < len(p) and n[at:e + 1].sum() <= 230:
-                e += 1
+    def slices(p):                                                # (nine lines a part, from the same line in every picture of a box: what two of them have alike is there once)
+        out_ = []
+        for at in range(0, len(p), BAND):
             q = np.full_like(p, HOLE)
-            q[at:e] = p[at:e]
-            if n[at:e].any():
-                out_.append(q[:e])
-            at = e
+            q[at:at + BAND] = p[at:at + BAND]
+            if (q != HOLE).any():
+                out_.append(q[:at + BAND])
         return out_
     out += [(slices(p), 0, 0) for _, _, _, pics, _ in stand for p in pics]
     assert len(out) == NPIC, len(out)
@@ -240,100 +292,152 @@ def drawn(k, sprites, pal):
     return a
 
 
-PLACES = dict(BOX="FFLP_THERE", SHOAL="FFLP_LIT", BOTTLE="FFLP_LIT", PEEK="FFLP_LIT")       # whose pictures are in FFL_MAP1's segment, whose in the colours'; the others' are in the ball's chunk
+# whose pictures are in FFL_MAP1's segment, whose in the colours', whose behind the clips, a slot's or a box's; the others' are in the ball's chunk
+PLACES = dict(BOX="FFLP_THERE", CLAM="FFLP_CLIPS", PIT="FFLP_CLIPS", SHOAL="FFLP_LIT", BOTTLE="FFLP_LIT", PEEK="FFLP_LIT", LAD="FFLP_LIT", LINE=None, BILL=None)
+
+
+def place(k):
+    """Which of them picture k is in."""
+    n = next(n for n, (lo, hi) in SPAN.items() if lo <= k < hi)
+    if n == "BOX":
+        at = FIRST["BOX"]
+        for b, v in BOXES:
+            if at <= k < at + len(v):
+                n = b if b in PLACES else n
+            at += len(v)
+    return PLACES.get(n)
+
+
+BAND = 9                                                         # lines of a picture that three registers reach with a byte each
 
 
 def code(p):
-    """A part as 8086 code of its own, with holes: DS:DI = its first address, 80 to a line, DX = the map mask's port. Every address that is whole its commonest colour on all four planes, then a
-    plane at a time what is another, and what stands by itself in an address that has a hole; what is the same is stored from AX. -> (bytes, clocks)"""
-    com, rest = {}, [{} for _ in range(4)]
-    for y in range(p.shape[0]):
-        for x in range(p.shape[1] // 4):
-            v, a = [int(q) for q in p[y, 4 * x:4 * x + 4]], 80 * y + x
-            if HOLE not in v:
-                com[a] = C.Counter(v).most_common(1)[0][0]
-            for k, q in enumerate(v):
-                if q != HOLE and q != com.get(a):
-                    rest[k][a] = q
-    out, t = bytearray(), 0
+    """A part as 8086 code of its own, with holes: DS:DI = its first address, 80 to a line, DX = the map mask's port; it keeps DX, and ends in a far return. Nine lines at a time, which are DI's, SI's and
+    BX's to reach with a byte: every address that is whole its commonest colour on all four planes, then a plane at a time what is another, and what stands by itself in an address that has a hole. CX
+    has the two colours of the nine lines that save the most, AX what is wanted now. -> (bytes, clocks)"""
+    out, t, gone, y0 = bytearray(), 0, 0, 0
     FETCH, STORE = 4, 6                                          # clocks a byte of code, and one to a card that holds the bus two
 
-    def put(op, reg, a, imm=b""):                                # op [di + a], reg or imm
+    def emit(b, more=0):
         nonlocal t
-        out.extend(bytes((op, reg << 3 | 0x45, a)) if a < 128 else bytes((op, reg << 3 | 0x85, a & 255, a >> 8)))
-        out.extend(imm)
-        t += FETCH * ((3 if a < 128 else 4) + len(imm)) + STORE * (1 + (op & 1))
-    for mask, d in [(15, com)] + [(1 << k, r) for k, r in enumerate(rest)]:
-        if not d:
+        out.extend(b)
+        t += FETCH * len(b) + more
+
+    def put(op, reg, a, imm=b""):                                # op [DI, SI or BX + a byte], reg or imm
+        emit(bytes((op, (0x45, 0x44, 0x47)[a >> 8] | reg << 3, (a & 255) - 128 & 255)) + imm, STORE * (1 + (op & 1)))
+    for y0 in range(0, p.shape[0], BAND):
+        band, com, rest = p[y0:y0 + BAND], {}, [{} for _ in range(4)]
+        for y in range(band.shape[0]):
+            for x in range(p.shape[1] // 4):
+                v, a = [int(q) for q in band[y, 4 * x:4 * x + 4]], 80 * y + x
+                if HOLE not in v:
+                    com[a] = C.Counter(v).most_common(1)[0][0]
+                for k, q in enumerate(v):
+                    if q != HOLE and q != com.get(a):
+                        rest[k][a] = q
+        plan = []
+        for mask, d in [(15, com)] + [(1 << k, r) for k, r in enumerate(rest)]:
+            words, ones, ads, i = {}, {}, sorted(d), 0
+            while i < len(ads):
+                a, two = ads[i], i + 1 < len(ads) and ads[i + 1] == ads[i] + 1
+                (words if two else ones).setdefault(d[a] | d[a + 1] << 8 if two else d[a], []).append(a)
+                i += 1 + two
+            if d:
+                plan.append((mask, words, ones, max(ads)))
+        if not plan:
             continue
-        out.extend((0xB0, mask, 0xEE))                           # mov al, mask / out dx, al
-        t += 3 * FETCH + 8
-        words, ones, ads, i = {}, {}, sorted(d), 0
-        while i < len(ads):
-            a, two = ads[i], i + 1 < len(ads) and ads[i + 1] == ads[i] + 1
-            (words if two else ones).setdefault(d[a] | d[a + 1] << 8 if two else d[a], []).append(a)
-            i += 1 + two
-        for v, at in sorted(words.items(), key=lambda q: (-len(q[1]), q[0])):
-            lo, hi = v & 255, v >> 8
-            if len(at) == 1 and not (lo == hi and lo in ones):
-                put(0xC7, 0, at[0], bytes((lo, hi)))
-                continue
-            out.extend((0xB8, lo, hi))                           # mov ax, v; and what stands by itself of either
-            t += 3 * FETCH
+        on = 80 * y0 + 128 - gone
+        gone += on
+        emit(b"\x81\xC7" + struct.pack("<H", on))                 # add di, on; lea si, [di + 256]; lea bx, [di + 512]
+        most = max(q[3] for q in plan)
+        assert most < 768
+        emit(b"\x8D\xB5\0\1" * (most > 255) + b"\x8D\x9D\0\2" * (most > 511))
+        n1, n2 = C.Counter(), C.Counter()
+        for _, words, ones, _ in plan:
+            n1.update({v: len(at) for v, at in ones.items()})
+            n2.update({v: len(at) for v, at in words.items()})
+        often = sorted(n1, key=lambda v: (-n1[v], v))[:8]
+        pairs = [(a, b) for a in often for b in often if a != b] + [(v & 255, v >> 8) for v in sorted(n2, key=lambda v: (-n2[v], v))[:10]]
+        cx = max(((n1[a] + (n1[b] if a != b else 0) + 2 * n2[a | b << 8] - 3, -a, -b) for a, b in pairs), default=(0, 0, 0))
+        reg = {}                                                 # a byte register's number -> its colour: AL 0, CL 1, AH 4, CH 5
+        if cx[0] > 0:
+            reg[1], reg[5] = -cx[1], -cx[2]
+            emit(bytes((0xB9, reg[1], reg[5])))
+
+        def single(v, at):
+            have = next((r for r, q in reg.items() if q == v), None)
             for a in at:
-                put(0x89, 0, a)
-            for a in ones.pop(lo, []):
-                put(0x88, 0, a)
-            for a in ones.pop(hi, []):
-                put(0x88, 4, a)
-        for v, at in sorted(ones.items()):
-            if len(at) > 2:
-                out.extend((0xB0, v))
-                t += 2 * FETCH
-            for a in at:
-                put(0x88, 0, a) if len(at) > 2 else put(0xC6, 0, a, bytes((v,)))
-    out.append(0xCB)                                             # retf
+                put(0xC6, 0, a, bytes((v,))) if have is None else put(0x88, have, a)
+        for mask, words, ones, _ in plan:
+            emit(bytes((0xB0, mask, 0xEE)), 8)                   # mov al, mask / out dx, al
+            reg[0] = mask
+            for v in [v for v in ones if v in reg.values()]:
+                single(v, ones.pop(v))
+            for v, at in sorted(words.items(), key=lambda q: (-len(q[1]), q[0])):
+                lo, hi = v & 255, v >> 8
+                have = next((r for r in (0, 1) if (reg.get(r), reg.get(r + 4)) == (lo, hi)), None)
+                if have is None:
+                    if 2 * len(at) - 3 + sum(len(ones.get(q, ())) for q in {lo, hi}) + (hi == reg.get(4) or lo == reg[0]) <= 0:
+                        for a in at:
+                            put(0xC7, 0, a, bytes((lo, hi)))
+                        continue
+                    emit(bytes((0xB0, lo)) if hi == reg.get(4) else bytes((0xB4, hi)) if lo == reg[0] else bytes((0xB8, lo, hi)))
+                    reg[0], reg[4], have = lo, hi, 0
+                for a in at:
+                    put(0x89, have, a)
+                for q in {lo, hi} & set(ones):
+                    single(q, ones.pop(q))
+            for v, at in sorted(ones.items(), key=lambda q: (-len(q[1]), q[0])):
+                if len(at) > 2:
+                    emit(bytes((0xB0, v)))
+                    reg[0] = v
+                single(v, at)
+    out.append(0xCB)
     return bytes(out), t + 60
 
 
 def ran(s, org, glass):
     """The 8088, on the host, as much of it as code() writes: onto glass (addresses x 4)."""
-    at, al, ah, mask = 0, 0, 0, 0
+    b, at, mask = [0] * 8, 0, 0                                   # AL CL DL BL AH CH DH BH
+    di, si, bx = org, None, None
     while True:
-        op = s[at]
+        op, m, d = s[at], *(s[at + 1:at + 3] + b"\0\0")[:2]
         if op == 0xCB:
             return
         if op == 0xEE:
-            mask, at = al, at + 1
-        elif op == 0xB0:
-            al, at = s[at + 1], at + 2
-        elif op == 0xB8:
-            al, ah, at = s[at + 1], s[at + 2], at + 3
+            mask, at = b[0], at + 1
+        elif op in (0xB0, 0xB4):
+            b[op & 7], at = m, at + 2
+        elif op in (0xB8, 0xB9):
+            b[op & 1], b[4 + (op & 1)], at = m, d, at + 3
+        elif op == 0x81 and m == 0xC7:
+            di, at = di + (d | s[at + 3] << 8), at + 4
+        elif op == 0x8D:
+            v = di + (d | s[at + 3] << 8)
+            si, bx, at = (v, bx, at + 4) if m == 0xB5 else (si, v, at + 4)
         else:
-            m, a, at = s[at + 1], s[at + 2], at + 3
-            if m & 0xC0 == 0x80:
-                a, at = a | s[at] << 8, at + 1
-            assert m & 7 == 5 and (m & 0x80 or a < 128)
+            a, r, at = {5: di, 4: si, 7: bx}[m & 7] + (d ^ 128) - 128, m >> 3 & 7, at + 3
+            assert m & 0xC0 == 0x40
             if op in (0xC6, 0xC7):
                 v, at = s[at:at + op - 0xC5], at + op - 0xC5
             else:
-                v = {0x89: bytes((al, ah)), 0x88: bytes((ah if m >> 3 & 7 else al,))}[op]
+                v = {0x88: (b[r],), 0x89: (b[r], b[r + 4]) if op == 0x89 else ()}[op]
             for k, q in enumerate(v):
                 for p in range(4):
                     if mask >> p & 1:
-                        glass[org + a + k, p] = q
+                        glass[a + k, p] = q
 
 
-def loose_block(sprites, pal, base, base2, base3):
+def loose_block(sprites, pal, base, base2, base3, base4):
     """The pictures as the VGA's module reads them, to lie at `base` of the ball's chunk, and the boxes' at `base2` of the colours' -> (bytes, FFLP_SIZE bytes a picture, each one's clocks,
-    the bytes that lie at `base2` of FFL_MAP1's, and those at `base3` of the colours'). A picture is a list: where a part begins in it (addresses), its stream; and 0FFFFh."""
+    the bytes that lie at `base2` of FFL_MAP1's, those at `base3` of the colours', and those at `base4` of the clips'). A picture is a list: where a part begins in it (addresses), its stream; and 0FFFFh."""
     A = F.A
     out, them = [], {}
-    for at, place in ((base, None), (base2, "FFLP_THERE"), (base3, "FFLP_LIT")):
-        b, some = some_loose(sprites, pal, [k for n, (lo, hi) in SPAN.items() for k in range(lo, hi) if PLACES.get(n) == place], at, A["FFLP_PARTS"] | (A[place] if place else 0))
+    for at, there in ((base, None), (base2, "FFLP_THERE"), (base3, "FFLP_LIT"), (base4, "FFLP_CLIPS")):
+        b, some = some_loose(sprites, pal, [k for k in range(NPIC) if place(k) == there], at, A["FFLP_PARTS"] | (A[there] if there else 0))
         out.append(b)
         them.update(some)
-    return out[0], b"".join(them[k][0] for k in range(NPIC)), [them[k][1] for k in range(NPIC)], out[1], out[2]
+    return out[0], b"".join(them[k][0] for k in range(NPIC)), [them[k][1] for k in range(NPIC)], out[1], out[2], out[3]
 
 
 def some_loose(sprites, pal, which, base, flags):
