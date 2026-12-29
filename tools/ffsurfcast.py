@@ -136,8 +136,8 @@ def boxes(bare, sprites, pal, used):
 # --------------------------------------------------------------------------
 # A slot's pictures stand together, in ocast.GOES' order: the shoal's, and the half of it that is out of the rocks; what goes with the ball, and the feathers of a gull that was hit; his head under the
 # board. Then the two that KEEP NOTHING under them (their place for the plate is 0): his mouth, in a cell of its own, and the boxes
-FIRST = dict(DIVER=0, SHOAL=12, LEAD=16, BOTTLE=24, PUFF=26, FEATHER=36, PEEK=39, MOUTH=47, BOX=53)
-NPIC = 53 + sum(len(v) for _, v in BOXES)
+FIRST = dict(DIVER=0, SHOAL=12, LEAD=16, BOTTLE=24, PUFF=26, FEATHER=36, PEEK=39, MOUTH=47, BOX=54)
+NPIC = 54 + sum(len(v) for _, v in BOXES)
 SLOTS = ("DIVER", "SHOAL", "BOTTLE", "PUFF", "PEEK", "MOUTH", "BOX")
 SPAN = dict(DIVER=(0, 12), SHOAL=(12, 24), BOTTLE=(24, 26), PUFF=(26, 39), PEEK=(39, 47), MOUTH=(47, 53), BOX=(53, NPIC))
 # ONE CELL FOR THE FIVE AND THE BOXES, for one of them is made in an image: (column, line, addresses, lines); and beside it a place each for the plate under it. All of

@@ -20,7 +20,7 @@ FFOVP_PUFF  equ 26
 FFOVP_FEATHER equ 36
 FFOVP_PEEK  equ 39              ; ...and his head under the board
 FFOVP_MOUTH equ 47
-FFOVP_BOX   equ 53
+FFOVP_BOX   equ 54
 FFOV_MOUTHX equ 132
 FFOV_MOUTHY equ 276
 FFOV_SDIVER equ 0               ; the module's slots: FFOG_* from the diver on, ...
@@ -51,6 +51,7 @@ FFOVM_GRIN  equ 2
 FFOVM_O     equ 3
 FFOVM_GRIT  equ 4
 FFOVM_PUFF  equ 5
+FFOVM_FLAT  equ 6               ; ...what he has for a gull's present
 FFOVL_OPEN  equ 0 << 4
 FFOVL_SHOCK equ 1 << 4
 FFOVL_HALF  equ 2 << 4
@@ -311,8 +312,8 @@ ffov_faces:
     FFOVF PEARL, GRIN, OPEN, 14
     FFOVF LOST, O, SHOCK, FFOV_WHITE
     FFOVF FLAT, O, SHOCK, 13
-    FFOVF SPLAT, GRIT, HALF, 40
-    FFOVF CLEAN, SMILE, OPEN, 8
+    FFOVF SPLAT, FLAT, OPEN, 0  ; (at once his own, with that on his head: ffov_look, ffov_gaze)
+    FFOVF CLEAN, GRIN, OPEN, 16
     FFOVF STIR, GRIT, HALF, 20
 ffov_faces1:
 ffov_lads:                      ; an event, his picture, its tenths
@@ -721,6 +722,31 @@ ffov_gaze:
     mov bh, [ffov_lid]
     cmp word [ffov_lookt], 0    ; (something has just happened to him)
     jne .lid
+    push ax
+    call ffov_own
+    cmp word [ffs_splat_t], 0
+    je .clean
+    mov ax, [ffq + FFQ_SPLAT_T] ; IT IS ON HIS HEAD, for so many tenths: five seconds round he looks up at it,
+    sub ax, [ffs_splat_t]       ; aside, at whoever plays, all with lids like lead; and at the ball, under them
+.five:
+    sub ax, 50
+    jns .five
+    add al, 50
+    mov bh, FFOVL_HALF
+    cmp al, 36
+    jae .sour
+    mov bl, 4
+    cmp al, 22
+    jae .sour
+    inc bx
+    cmp al, 9
+    jae .sour
+    mov bx, 1 | FFOVL_OPEN << 8
+.sour:
+    pop ax
+    jmp .lid
+.clean:
+    pop ax
     mov bh, FFOVL_OPEN
     sub ax, 300                 ; NEAR HIM: he opens them
     FP_ABS
@@ -769,6 +795,20 @@ ffov_gaze:
     pop ax
     ret
 
+; ffov_own - his mouth is his own again: wry; or, for as long as that is on his head, a line. Clobbers AL
+ffov_own:
+    mov al, FFOVM_WRY
+    cmp word [ffs_splat_t], 0
+    je .m
+    mov al, FFOVM_FLAT
+.m:
+    cmp al, [ffov_mouth]
+    je .r
+    mov [ffov_mouth], al
+    or byte [ffov_need], FFOVD_MOUTH
+.r:
+    ret
+
 ; how he took it is over
 ffov_look:
     mov ax, [ffov_lookt]
@@ -777,8 +817,7 @@ ffov_look:
     sub ax, [ffs_t]
     jg .r
     mov word [ffov_lookt], 0
-    mov byte [ffov_mouth], FFOVM_WRY
-    or byte [ffov_need], FFOVD_MOUTH
+    call ffov_own
     mov ax, [ffs_t]
     mov [ffov_next + FFOVW_GAZE], ax
 .none:
@@ -1747,15 +1786,15 @@ ffov_view:                      ; the views the diver, the shoal, the bottle may
 ffov_halves:                    ; ...and as much of a slot's things, from their places, or more
     db 29, 10, 27, 19, 18, 7, 27, 32, 38, 38
 ffov_boxat:                     ; where who stands stands: x, line, its first picture, its last line and 1
-    dw 240, 559, 53, 595
-    dw 256, 515, 56, 560
-    dw 148, 77, 60, 97
-    dw 144, 211, 63, 246
-    dw 28, 532, 68, 578
-    dw 204, 113, 71, 155
-    dw 196, 163, 75, 191
-    dw 56, 166, 77, 183
-    dw 136, 561, 80, 604
+    dw 240, 559, 54, 595
+    dw 256, 515, 57, 560
+    dw 148, 77, 61, 97
+    dw 144, 211, 64, 246
+    dw 28, 532, 69, 578
+    dw 204, 113, 72, 155
+    dw 196, 163, 76, 191
+    dw 56, 166, 78, 183
+    dw 136, 561, 81, 604
 ffov_poses: times 8 dw 0
 ffov_x:     times FFOV_N dw 0   ; where each is, and what it shows
 ffov_y:     times FFOV_N dw 0

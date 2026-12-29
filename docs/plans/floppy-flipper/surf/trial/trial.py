@@ -290,7 +290,16 @@ def eye_state(gaze, lid, skin):
 
 # ------------------------------------------------------------------------------------- his mouth
 MBOX = (134, 276, 186, 293)
-MOUTHS = ("wry", "smile", "grin", "o", "grit", "puff")
+MOUTHS = ("wry", "smile", "grin", "o", "grit", "puff", "flat")
+
+
+def unmoved(A):
+    """The seventh, for what a gull let go: a line from side to side that stands for all he has to say of it."""
+    y = 25.2
+    A.put(W.strand([(-17, y), (-8, y - 0.2), (8, y - 0.2), (17, y)], 1.8, 1.8), "ink", 0)
+    for g in (-1, 1):
+        A.put(W.cap([(16.6 * g, y - 1.8), (19.2 * g, y + 1.8)], 1.1), "ink", 0)
+    A.put(W.strand([(-6, y + 6.4), (0, y + 5.6), (6, y + 6.4)], 0.8, 0.8), "ocho", 0.0)
 
 
 def mouths(plate):
@@ -300,7 +309,9 @@ def mouths(plate):
         A = W.Art(0, 0, 320, 640)
         A.ix[:] = plate
         A.at(160, W.HY)
-        W.face(A, mouth=n)
+        W.face(A, mouth=None if n == "flat" else n)
+        if n == "flat":
+            unmoved(A)
         out[n] = A.ix[y0:y1, x0:x1].astype(np.uint8)
     return out
 
