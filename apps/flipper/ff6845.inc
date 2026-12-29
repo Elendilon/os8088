@@ -151,6 +151,11 @@ ffv_v_init:
     mov ax, [es:di + FFL_BALL1]
     mov [ffv_ball1], ax
 %endif
+    mov ax, [es:di + FFL_FINC]
+    mov [ffv_pcs], ax
+    mov ax, [es:di + FFL_VCS]   ; (a claim's code selector is as far from its data's as ours is)
+    sub ax, [es:di + FFL_VDS]
+    mov [ffv_cstep], ax
     mov ax, [es:di + FFL_BALL0]
     mov [ffv_ball0], ax
     push ax
@@ -290,6 +295,7 @@ ffv_v_init:
     xor ax, ax
     mov dx, 0FFFFh              ; (every line)
     call ffv_fresh
+    call ffv_pmake
     push ds
     pop es
     call ffv_blinit
@@ -2067,6 +2073,8 @@ ffv_glass:
     jbe .r
     cmp bx, [ffv_nfl]
     jae .whole
+    call ffv_prun               ; (by code of its own, where there was memory for it)
+    jnc .r
     mov byte [ffv_bdst], 0
     call ffv_bands
     jnc .r
@@ -2380,16 +2388,7 @@ ffv_xent:
     or di, di
     jz .no
     mov ax, cx
-    cmp ah, al
-    ja .o
-    xchg ah, al
-.o:                             ; (AL the lesser: b (b - 1) / 2 + a)
-    mov dl, al
-    mov al, ah
-    dec al
-    mul ah
-    shr ax, 1
-    add al, dl
+    call ffv_pairn
     mov dl, [bx + ffv_xn]
     mul dl
     shl ax, 1
@@ -2806,6 +2805,7 @@ ffv_xfill:
     clc
     ret
 
+%include "ffpcode.inc"
 %include "ffloose.inc"
 
 ; -----------------------------------------------------------------------------
