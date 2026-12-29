@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eight Ways trial art</title>
+<meta name="claude:search" content="A playable art test for a surf pinball table: a pixel octopus, a pelican that puffs up and three gulls circling a cloud, animated almost entirely by changing VGA palette colours. Throw the ball, hold to fill the pelican, change the octopus's mood, and see what each frame would cost an old PC. Palette cycling demo, retro pinball.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color-scheme:light;background:#5ca8ee;color:#161028;font:500 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Lilita One",Nunito,sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(30px,4.4vw,46px)}h2{font-size:25px}
+p{margin:6px 0 0;max-width:66ch}
+main{max-width:1180px;margin:auto;padding:22px max(16px,3vw) 30px;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:26px;align-items:start}
+.glass{background:#161028;padding:10px;border-radius:12px}
+canvas{display:block;width:100%;image-rendering:pixelated;border-radius:4px}
+#view{touch-action:manipulation;cursor:crosshair}
+fieldset{border:0;margin:16px 0 0;padding:0}legend{font-weight:800;padding:0;margin-bottom:6px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:700 16px/1 Nunito,sans-serif;min-height:44px;padding:0 15px;border:2px solid #161028;border-radius:9px;background:#fff;color:#161028;cursor:pointer;touch-action:none}
+button:hover{background:#ffeec4}button:focus-visible{outline:3px solid #b81e3a;outline-offset:2px}
+button[aria-pressed=true]{background:#161028;color:#fff}
+button.go{background:#ffc818}
+.deep{background:#0b4c8a;color:#fff}
+.deep section{max-width:1180px;margin:auto;padding:26px max(16px,3vw) 40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px}
+#cost{height:110px;background:#07305c;border-radius:6px;margin-top:12px}
+.pal{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));gap:1px;margin-top:12px;background:#07305c;padding:2px;border-radius:6px}
+.pal i{aspect-ratio:1}
+ul{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:4px}li{display:grid;grid-template-columns:2.6em minmax(0,1fr)}li b{color:#ffd75a}
+.now{font-weight:800}
+@media(max-width:760px){main,.deep section{grid-template-columns:minmax(0,1fr);gap:18px}}
+</style></head><body>
+<main>
+ <div><div class="glass"><canvas id="view" width="320" height="200" role="img" aria-label="The table: an octopus on a surfboard, a pelican on a cliff and three gulls round a cloud"></canvas></div></div>
+ <div>
+  <h1>Eight Ways trial art</h1>
+  <p>Nothing here is redrawn but the ball, Ocho's mouth and a puff of feathers. Everything else is a colour change, so it lands whole. Tap the picture to throw the ball there.</p>
+  <fieldset><legend>Pelican</legend><div class="row"><button id="puff" class="go">Hold to fill, let go to throw</button><button id="bop">Bop him</button></div></fieldset>
+  <fieldset><legend>Gulls</legend><div class="row"><button id="hit">Hit one</button><button id="slow" aria-pressed="false">Slower</button></div></fieldset>
+  <fieldset><legend>Ocho</legend><div class="row" id="moods"></div></fieldset>
+  <fieldset><legend>View</legend><div class="row"><button id="all" aria-pressed="false">Whole table</button><button id="auto" aria-pressed="true">Ball in play</button><button id="stop" aria-pressed="false">Pause</button></div></fieldset>
+ </div>
+</main>
+<div class="deep"><section>
+ <div><h2>What each frame costs</h2><p>Estimated, in thousands of processor clocks. The line is the 44k a typical frame has to spare. The sea and light were already paid for, so the blue is counted twice, to be safe. <span class="now" id="now"></span></p><canvas id="cost"></canvas></div>
+ <div><h2>The 256 colours</h2><p>The lighthouse beam and the wind streaks gave up theirs. The sea and light rays run on slightly fewer.</p><div class="pal" id="pal" aria-hidden="true"></div>
+ <ul><li><b>16</b>three gulls, twelve places round the cloud</li><li><b>18</b>pelican: pouch, eye, crest</li><li id="ne"></li><li><b>35</b>Ocho's skin, as before: his moods</li></ul></div>
+</section></div>
+<script>{
+const D=/*DATA*/null;
+const $=i=>document.getElementById(i),W=320,H=D.h,un=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const ix=un(D.idx),pal=D.pal.map(c=>c.slice()),mouths={};for(const k in D.mouths)mouths[k]=un(D.mouths[k]);
+const eyeA=D.eyes.at,eyeN=D.eyes.names.length;$('ne').innerHTML='<b>'+eyeN+'</b>Ocho\u2019s eyes: six ways to look, a lid, shut, shocked';
+const [mx0,my0,mx1,my1]=D.mbox;
+const cv=$('view'),cx=cv.getContext('2d');
+const FEATH=['...W....W...|..WgW..WgW..|...W.WW.W...|.W..WggW..W.|WgW.WWWW.WgW|.W...WW...W.','W....W.....W|.W..gW...Wg.|............|gW........Wg|W....W......|....Wg...W..','W..........W|............|.....g......|............|g.........W.|.....W......'].map(s=>s.split('|'));
+// ---- the state of things: what a rule would say, and what the glass has
+const S={t:0,phase:0,ph:0,rate:1,puff:0,peye:'half',lid:'half',gaze:4,mouth:'wry',mood:'calm'},Z={mouth:'wry'};
+let T={pel:0,crest:0,look:0,mood:0,mouth:0,fast:0,blink:3},feather=null,hold=0,held=false,cam=60,auto=true,paused=matchMedia('(prefers-reduced-motion:reduce)').matches,whole=false,slow=false,force=null,frame=0;
+const hist=[];
+const ball={x:120,y:90,vx:40,vy:-60,on:true,a:0};
+const PEL=[[33,146,13],[33,176,25]],HEAD=[160,250,53],BOY=[242,142,14],R=9;
+// ---- colours: only entries whose value changes are written
+function put(at,list){let n=0;for(let i=0;i<list.length;i++){const p=pal[at+i],c=list[i];if(p[0]!==c[0]||p[1]!==c[1]||p[2]!==c[2]){pal[at+i]=c;n++}}return n}
+function colours(){
+ let n=0;const ms=S.t*1000;
+ for(const k in D.runs){const r=D.runs[k];if(k!=='skin')n+=put(r.at,r.frames[Math.floor(ms/r.ms)%r.frames.length])}
+ const M=D.moods[S.mood],sk=M[Math.floor(ms/(S.mood==='calm'?130:60))%M.length];n+=put(96,sk);
+ n+=put(D.birds.at,D.birds.states[S.phase]);
+ n+=put(D.pel.at,D.pel.states[S.puff+' '+S.peye]);
+ n+=put(eyeA,D.eyes.states[S.lid+' '+S.gaze].map(c=>c[0]==='skin'?sk[c[1]]:c));
+ return n}
+function drawMouth(m){const w=mx1-mx0,s=mouths[m];for(let y=my0;y<my1;y++)for(let x=mx0;x<mx1;x++){const q=y*W+x;if(ix[q]<eyeA||ix[q]>=eyeA+eyeN)ix[q]=s[(y-my0)*w+x-mx0]}}
+// ---- things that happen
+function birdAt(i){return D.birds.places[(i*4+S.phase)%12]}
+function hitBird(x,y){feather={x:Math.round(x),y:Math.round(y),k:0,t:S.t};T.fast=S.t+1.6;look('grin','open',.9)}
+function hitPel(){S.peye='shock';T.pel=S.t+.45;if(!held)S.puff=1;look('smile','open',.8)}
+function hitHead(){look('grit','shut',.28);T.after=S.t+.28}
+function look(m,l,s){if(force)return;S.mouth=m;S.lid=l;T.look=S.t+s}
+function throwIt(){const p=Math.min(3,Math.floor(hold/.3));held=false;S.puff=0;S.peye='shock';T.pel=S.t+.3;Object.assign(ball,{on:true,x:66,y:160,vx:80+p*34,vy:-150-p*42});look('smile','open',.6);hold=0}
+// ---- a very small table: enough to see who reacts
+function step(dt){
+ S.t+=dt;
+ const rate=(S.t<T.fast?.085:.15)*(slow?1.7:1);S.ph+=dt;if(S.ph>rate){S.ph=0;S.phase=(S.phase+1)%4}
+ if(held){hold+=dt;S.puff=Math.min(3,Math.floor(hold/.3));S.peye=S.puff>1?'wide':'half';if(S.puff===3&&hold>2.2)throwIt()}
+ else if(T.pel&&S.t>T.pel){T.pel=0;S.puff=0;S.peye='half'}
+ else if(!T.pel){const b=S.t%4.7;S.peye=b<.14?'shut':'half'}
+ if(ball.on&&auto){
+  ball.vy+=190*dt;ball.x+=ball.vx*dt;ball.y+=ball.vy*dt/1.2;ball.a+=ball.vx*dt*.09;
+  if(ball.x<17){ball.x=17;ball.vx=Math.abs(ball.vx)}if(ball.x>303){ball.x=303;ball.vx=-Math.abs(ball.vx)}
+  if(ball.y<74&&ball.vy<0){ball.vy=Math.abs(ball.vy)*.6}
+  const hit=(c,k,min)=>{const dx=ball.x-c[0],dy=(ball.y-c[1])*1.2,d=Math.hypot(dx,dy),r=c[2]+R;if(d>=r||!d)return false;const nx=dx/d,ny=dy/d,v=ball.vx*nx+ball.vy*ny;ball.x=c[0]+nx*r;ball.y=c[1]+ny*r/1.2;if(v>=0)return false;const j=Math.max(-v*(1+k),min);ball.vx+=nx*j;ball.vy+=ny*j;return -v>25};
+  for(const c of PEL)if(hit(c,.8,150))hitPel();
+  if(hit(BOY,.7,90)){}
+  if(hit(HEAD,.55,190)){hitHead();ball.vx+=(Math.random()-.5)*150}
+  if(!feather)for(let i=0;i<3;i++){const b=birdAt(i);if(hit([b[0],b[1],7],.5,110)){hitBird(b[0],b[1]);break}}
+  if(ball.y>300){ball.y=300;const right=ball.x>160;ball.vy=-300-Math.random()*60;ball.vx=(right?-1:1)*(20+Math.random()*110);look('smile','open',.5)}
+ }
+ if(feather){feather.k=Math.floor((S.t-feather.t)/.09);if(feather.k>2)feather=null}
+ // his eyes: on the ball, a few looks a second
+ if(T.after&&S.t>T.after){T.after=0;look('o','open',.35)}
+ if(!force){
+  if(S.t>T.look&&T.look){T.look=0;S.mouth='wry';S.lid='half'}
+  const dx=ball.x-160,g=(dx<-26?0:dx>26?2:1)+(ball.y<246?0:3);
+  if(S.lid!=='half'||S.t%.2<dt)S.gaze=g;
+  if(!T.look){const near=Math.hypot(dx,ball.y-250)<95;S.lid=S.t%5.3<.13?'shut':near||S.gaze<3&&S.t%6>3?'open':'half'}
+  S.mood=S.t<T.mood?S.mood:'calm'}
+}
+// ---- one image
+const img=cx.createImageData(W,H);
+function dot(x,y,c){if(x>=0&&x<W&&y>=0&&y<H){const q=(y*W+x)*4;img.data[q]=c[0];img.data[q+1]=c[1];img.data[q+2]=c[2]}}
+const STR=[[240,66,70],[255,255,255],[255,200,24],[255,255,255],[52,126,214],[255,255,255]];
+function image(){
+ let n=colours(),drawn=0,adr=0;
+ if(Z.mouth!==S.mouth){adr+=D.cost[Z.mouth+'>'+S.mouth];drawMouth(S.mouth);Z.mouth=S.mouth}
+ for(let q=0,o=0;q<ix.length;q++,o+=4){const c=pal[ix[q]];img.data[o]=c[0];img.data[o+1]=c[1];img.data[o+2]=c[2];img.data[o+3]=255}
+ if(feather){const f=FEATH[feather.k];adr+=130;f.forEach((r,j)=>[...r].forEach((c,i)=>{if(c!=='.')for(const u of[0,1])dot(feather.x-12+i*2+u,feather.y-6+j*2,c==='W'?[255,255,255]:[168,190,214]);}))}
+ if(ball.on&&!held){const bx=Math.round(ball.x),by=Math.round(ball.y);for(let y=-8;y<=8;y++)for(let x=-10;x<=10;x++){const d=Math.hypot(x,y*1.2);if(d>9.6)continue;let c=[22,16,40];if(d<8.4){const a=((Math.atan2(y*1.2,x)+ball.a)/6.2832*6%6+6)%6;c=d<2?[255,255,255]:STR[Math.floor(a)]}if(Math.hypot(x+3,y*1.2+4)<1.6)c=[255,255,255];dot(bx+x,by+y,c)}}
+ const h=whole?H-24:200;if(cv.height!==h)cv.height=h;cv.style.aspectRatio='320/'+h*1.2;
+ const want=held?70:Math.max(0,Math.min(H-24-200,ball.y-100));cam+=(want-cam)*.09;
+ cx.putImageData(img,0,whole?0:-Math.round(cam));
+ const k=[n*.115,adr*.106];hist.push(k);if(hist.length>140)hist.shift();
+ $('now').textContent=n+' colours changed'+(adr?', '+adr+' points drawn':'')+'.';
+ if(frame++%3===0){chart();swatch()}
+}
+const cc=$('cost'),cg=cc.getContext('2d');
+function chart(){const w=cc.clientWidth,h=cc.clientHeight,r=devicePixelRatio||1;if(cc.width!==Math.round(w*r)){cc.width=Math.round(w*r);cc.height=Math.round(h*r)}cg.setTransform(r,0,0,r,0,0);cg.clearRect(0,0,w,h);const y=v=>h-v/50*h,b=w/140;
+ hist.forEach(([c,d],i)=>{cg.fillStyle='#8fd0ff';cg.fillRect(i*b,y(c),b-.6,h-y(c));cg.fillStyle='#ff8a3c';cg.fillRect(i*b,y(c+d),b-.6,y(c)-y(c+d))});
+ cg.fillStyle='#ffd75a';cg.fillRect(0,y(44),w,2);cg.font='700 13px Nunito,sans-serif';cg.fillText('44k to spare',8,y(44)+17);cg.fillStyle='#8fd0ff';cg.fillText('colours',8,y(22));cg.fillStyle='#ff8a3c';cg.fillText('drawing',66,y(22))}
+$('pal').innerHTML='<i></i>'.repeat(256);const sw=[...$('pal').children];
+function swatch(){for(let i=0;i<256;i++){const c=pal[i].join();if(sw[i].c!==c){sw[i].c=c;sw[i].style.background='rgb('+c+')'}}}
+// ---- the buttons
+const press=(b,v)=>b.setAttribute('aria-pressed',v);
+const MOODS=[['Watch the ball',null],['Blush',['blush','smile','half',4]],['Goes white',['white','o','shock',1]],['Hunting',['hunt','grit','half',4]],['Grin',['calm','grin','open',1]],['Asleep',['calm','wry','shut',4]]];
+$('moods').innerHTML=MOODS.map((m,i)=>`<button id="m${i}" aria-pressed="${!i}">${m[0]}</button>`).join('');
+MOODS.forEach((m,i)=>$('m'+i).onclick=()=>{MOODS.forEach((_,j)=>press($('m'+j),i===j));force=m[1];if(force){[S.mood,S.mouth,S.lid,S.gaze]=force}else{S.mood='calm';S.mouth='wry';S.lid='half';T.look=0}kick()});
+const P=$('puff'),down=e=>{e.preventDefault();if(held)return;held=true;hold=0;T.pel=0;auto=true;press($('auto'),true);kick()},up=()=>{if(held)throwIt()};
+P.addEventListener('pointerdown',down);addEventListener('pointerup',up);addEventListener('pointercancel',up);
+P.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')down(e)});P.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();up()}});
+$('bop').onclick=()=>{hitPel();cam=Math.min(cam,90);kick()};
+$('hit').onclick=()=>{const b=birdAt(Math.floor(Math.random()*3));hitBird(b[0],b[1]);kick()};
+$('slow').onclick=e=>{slow=!slow;press(e.target,slow)};
+$('all').onclick=e=>{whole=!whole;press(e.target,whole);image()};
+$('auto').onclick=e=>{auto=!auto;press(e.target,auto)};
+$('stop').onclick=e=>{paused=!paused;press(e.target,paused)};
+function kick(){if(paused){paused=false;press($('stop'),false)}}
+cv.addEventListener('pointerdown',e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*320,y=(e.clientY-r.top)/r.height*cv.height+(whole?0:Math.round(cam)),d=Math.hypot(x-ball.x,(y-ball.y)*1.2)||1;ball.on=auto=true;press($('auto'),true);const v=330;ball.vx=(x-ball.x)/d*v;ball.vy=(y-ball.y)*1.2/d*v-40;kick()});
+let last=0,acc=0;const DT=1/35;
+function loop(t){const e=Math.min(.1,(t-last)/1000||0);last=t;if(!paused){acc+=e;let any=false;while(acc>=DT){step(DT/2);step(DT/2);acc-=DT;any=true}if(any)image()}requestAnimationFrame(loop)}
+press($('stop'),paused);window.trial={S,ball,step,image,hitPel,hitBird,D};
+image();requestAnimationFrame(loop);
+}</script></body></html>

@@ -116,3 +116,17 @@ played again; **a rule changed after the engine has it costs most**; the size on
 - [ ] **5. The owner plays it** in the engine, and it is mended.
 - [x] **The two halves in one, on two 360KB disks** (2026-12-27; FLIPPER-SPEC 124, 125): a VGA's and one for the small cards, and a 720KB disk with all. Play says which to put in. For the owner still: that it is two disks, and that his face stays above while his small head hangs below.
 - [ ] **6. Registered**: the rows, the disk, the manual, the release's papers.
+
+## The owner's verdict on the cast, and the way it is to be drawn (2026-12-29)
+
+Played on a VGA: the ball and the flippers are right, and **everybody else changes in strips**. The writer of FLIPPER-SPEC 121 cuts a picture into pieces of 2k to 10k clocks that each wait for time, the beam and the ball; some two thirds of its
+clocks went into finding the next piece. ESCAPEMENT's mice are not drawn at all: a thing there is colours, and changes whole. So, on a VGA:
+
+- **What moves, or must answer at once, is COLOUR**; what is drawn is one small picture, whole, in one image. 44k clocks are over in a typical image when the display waits (35k with somebody flipping all the time), and a picture may have 35k to 40k.
+- **Who goes first** (the owner): 1 the colours, never late; 2 the ball; 3 the flippers, which may slip an image and are never left out; 4 what the ball has just met; 5 what moves all the time; 6 the displays, higher while one stands half drawn, and with a longest
+  wait; 7 the air of the place: his face, the boy. None of 4 to 7 may stand half done but a display's page.
+- **One great thing an image, small ones in what is over, and no hunting**: who wants something says so, and one look tells that nobody does, as Bounce Bonanza's wakes do (`bounce-bonanza`, its SPEC.md 148.25.6.11).
+- **The pelican is a bumper**: nothing of him that changes lies where the ball can be.
+
+**The trial art** is `surf/trial/trial.py`, a page to play with: birds in twelve places round a cloud (16 colours), a compact pelican with his pouch over his own chest (18), Ocho's eyes (19) and his skin as it was; his mouth is drawn, 154 addresses at
+the most. The lighthouse's beam and the wind gave their colours; the sea, the line and the light under it have 41 for 59. Its clocks are sums and none is measured. The boy, the diver, the clam, the moray and the small cards are not in it.

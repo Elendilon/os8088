@@ -1,0 +1,416 @@
+#!/usr/bin/env python3
+"""EIGHT WAYS, the trial art: what moves is COLOUR, and what is drawn is one small whole picture.
+
+    python3 docs/plans/floppy-flipper/surf/trial/trial.py       # -> trial/out/page.html, stills beside it
+
+eightways.py's own plate, with three of its players made again so that no pixel of them is ever written:
+  the birds   twelve places round a cloud, four phases; three birds, a place each fourth. Off, a place is the flat sky it lies on
+  the pelican compact, his pouch over his own white chest in four sizes, an eye, a crest. Nothing of it is outside what the ball bounces off
+  Ocho        his eyes: six places to look, a lid, shut, small pupils. His mouth is DRAWN: one box, whole, in one image
+A LABEL MAP says which entry a pixel has; a state is a list of colours for the entries. check() holds it to the entries there are:
+the lighthouse's beam and the wind are gone for it, and the sea, the line and the light under it have fewer steps.
+"""
+import base64
+import json
+import math
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import numpy as np                     # noqa: E402
+import eightways as W                  # noqa: E402
+
+E, cloud, SMALL, BIG = W.E, W.cloud, W.SMALL, W.BIG
+OUT = os.path.join(HERE, "out")
+H = 424                                # lines of it that are here: the sky, Ocho, the shallows
+rgb = lambda n, k: tuple(int(v) for v in E.TABLE[W.ramp(n)[k]])                       # noqa: E731
+INK, WHITE = (22, 16, 40), (255, 255, 255)
+
+# ------------------------------------------------------------------------------------- the plate, with a sky to fly in
+FLAT = (66, 204)                       # lines of one blue
+CLOUD = (151, 142)
+
+
+def sky(P):
+    X, Y = E.XW, E.YW
+    y = W.lines(Y)
+    n = W.S.fnoise(X, Y * 2.2, 90, 5) - 0.5
+    P.field(y < FLAT[0], "skyall", np.clip(0.02 + 0.56 * (y / FLAT[0]) ** 1.1 + 0.04 * n, 0, 4 / 7), 0.9)
+    P.field((y >= FLAT[0]) & (y < FLAT[1]), "skyall", np.full(y.shape, 4 / 7), 0.0)
+    P.field((y >= FLAT[1]) & (y < W.HZ + 6), "skylow", np.clip(0.25 + 0.70 * (y - FLAT[1]) / 50 + 0.05 * n, 0, 1), 0.9)
+
+
+def clouds(P):
+    cloud(P, CLOUD[0], CLOUD[1] + 6, 0.70, SMALL)
+    cloud(P, 280, 124, 0.62, BIG, flip=True)
+    cloud(P, 226, 200, 0.62, SMALL)
+    cloud(P, 18, 92, 0.9, SMALL)
+    for q in ((112, 262, 0.8, SMALL), (206, 262, 1.0, SMALL), (236, 262, 0.7, BIG), (150, 262, 0.5, BIG), (292, 262, 0.9, SMALL)):
+        cloud(P, *q, rp="cumlow")
+
+
+def fewer(fr, n):
+    """A run's frames (f x k x 3) with n entries for its k: -> (which entry each had becomes, the frames)."""
+    a = np.array(fr, float)
+    f, k = a.shape[:2]
+    v = a.transpose(1, 0, 2).reshape(k, -1)
+    g = [[i] for i in range(k)]
+    while len(g) > n:                                  # the two that are most alike become one
+        c = [v[q].mean(0) for q in g]
+        _, i, j = min((((c[i] - c[j]) ** 2).sum() * len(g[i]) * len(g[j]) / (len(g[i]) + len(g[j])), i, j) for i in range(len(g)) for j in range(i))
+        g[j] += g.pop(i)
+    to = np.zeros(k, int)
+    for q, m in enumerate(g):
+        to[m] = q
+    return to, np.stack([v[m].mean(0) for m in g]).reshape(n, f, 3).transpose(1, 0, 2).round().astype(int).tolist()
+
+
+# ------------------------------------------------------------------------------------- the birds
+BIRD = ("""
+..........KKKKKK..........
+.........KWWWWWWK.........
+KKK......KKKWWKKK......KKK
+.KKKK....KWKWWKWK....KKKK.
+..KWWKK..KWWooWWK..KKWWK..
+...KWWWKKKWWooWWKKKWWWK...
+....KKWWWWWWWWWWWWWWKK....
+......KKggWWWWWWggKK......
+........KKWWWWWWKK........
+..........KWWWWK..........
+...........KggK...........
+............KK............
+""", """
+..........KKKKKK..........
+.........KWWWWWWK.........
+.........KKKWWKKK.........
+..KKKKK..KWKWWKWK..KKKKK..
+KKKWWWWKKKWWooWWKKKWWWWKKK
+.KKggWWWWWWWooWWWWWWWggKK.
+...KKKggggWWWWWWggggKKK...
+......KKKKWWWWWWKKKK......
+..........WWWWWW..........
+..........KWWWWK..........
+...........KggK...........
+............KK............
+""", """
+..........KKKKKK..........
+.........KWWWWWWK.........
+.........KKKWWKKK.........
+.........KWKWWKWK.........
+.....KKKKKWWooWWKKKKK.....
+...KKWWWWWWWooWWWWWWWKK...
+..KWWWggWWWWWWWWWWggWWWK..
+.KWggKKKKKWWWWWWKKKKKggWK.
+KKKKK....KWWWWWWK....KKKKK
+KK........KWWWWK........KK
+...........KggK...........
+............KK............
+""")
+FLAP = (0, 1, 2, 1)
+BW, BH = 26, 12
+ROUTE = [(111, 105), (222, 105), (206, 121), (184, 142), (181, 175), (140, 175), (121, 158), (111, 131)]          # round the cloud, clear of the rod, the gondola and his arms
+
+
+def places(n=12):
+    """n places round the route, as far from one another as it lets them be."""
+    p = np.array(ROUTE + ROUTE[:1], float)
+    d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(p, axis=0).T))])
+    return [(int(round(np.interp(q, d, p[:, 0]))), int(round(np.interp(q, d, p[:, 1])))) for q in np.arange(n) * d[-1] / n]
+
+
+def birds(lab):
+    """-> 16 entries: a phase's ink, white, grey, orange. lab gets 0 to 15 where a bird can be."""
+    lost = 0
+    for i, (x, y) in enumerate(places()):
+        rows = BIRD[FLAP[i % 4]].split()
+        for j, r in enumerate(rows):
+            for k, c in enumerate(r):
+                if c != ".":
+                    q = (y - BH // 2 + j, x - BW // 2 + k)
+                    lost += lab[q] >= 0
+                    lab[q] = 4 * (i % 4) + "KWgo".index(c)
+    return lost
+
+
+def bird_state(phase, off):
+    on = [INK, WHITE, rgb("wall", 2), (255, 150, 40)]
+    return [c for p in range(4) for c in (on if p == phase else [off] * 4)]
+
+
+# ------------------------------------------------------------------------------------- the pelican
+PX, PY = 33, 197                       # his feet
+U = lambda p: [(a, b) for a, b in p]                                                 # noqa: E731
+BODY = [(-22, -12), (-25, -28), (-18, -46), (-4, -56), (12, -54), (22, -40), (24, -22), (19, -7), (4, -2), (-12, -4)]
+BAGS = ([(3, -62), (12, -50), (20, -36), (24, -26), (18, -28), (9, -38), (1, -50)],
+        [(3, -62), (12, -50), (20, -36), (24, -26), (17, -20), (4, -27), (-3, -45)],
+        [(3, -62), (12, -50), (20, -36), (24, -26), (19, -12), (0, -14), (-9, -32), (-6, -50)],
+        [(3, -62), (12, -50), (20, -36), (24, -26), (21, -8), (4, -4), (-13, -12), (-17, -32), (-9, -52)])
+
+
+def pelican(A):
+    """All of him that stands still, and the masks of what does not."""
+    A.at(PX, PY)
+    for q, d in ((-7, 0.44), (6, 0.62)):
+        A.put(W.blob((q - 1.6, -5), (q + 2.4, -5), (q + 7.6, 1.2), (q + 5, 2.4), (q + 2.6, 1.6), (q, 2.6), (q - 2.6, 1.6), (q - 5, 2.0)), "bill", d, 1.0, lit=0.25, fall=2)
+    tail = W.blob((-18, -20), (-28, -10), (-31, -2), (-25, 0), (-14, -4), (-8, -10))
+    skull = W.ell(-1, -66, 9.6, 9.0)
+    neck = W.strand([(-8, -44), (-10, -54), (-4, -62)], 11, 7)
+    A.put(W.joined(tail, W.blob(*BODY), neck, skull), "plume", lambda X, Y: 0.99 - 0.42 * np.clip((-X - 12) / 10, 0, 1) - 0.4 * np.clip((Y + 7) / 6, 0, 1), 1.5, lit=0.0, fall=7, dith=0.5, name="bird")
+    W.wing(A, W.blob((-29, -4), (-26, -22), (-18, -38), (-8, -38), (-7, -26), (-12, -13), (-20, -5)), -8, -36)
+    A.at(PX, PY)
+    m = {}
+    for k, b in enumerate(BAGS):
+        q = W.Art(0, 0, 320, H)
+        q.at(PX, PY)
+        q.put(W.blob(*b), "pouch", 1.0, 1.3, name="in")
+        m["in", k], m["on", k] = q.names["in"], q.ix > 0
+    for k in (1, 2, 3):                                              # (each holds the one before it, and none leaves the bird)
+        m["on", k] |= m["on", k - 1]
+        m["in", k] |= m["on", k - 1] & m["in", k]
+    A.put(W.blob((2, -70), (10, -66), (20, -48), (29, -28), (28, -22), (22, -24), (12, -42), (2, -58)), "bill", 0.72, 1.3, lit=0.36, fall=3, name="ub")
+    A.put(W.cap([(6, -62), (15, -46), (24, -28)], 0.45), "bill", 0.0, clip="ub")
+    A.put(W.ell(26.4, -25.4, 3.6, 3.4), "vest", 0.55, clip="ub")
+    m["bill"] = A.names["ub"].copy()
+    m["bill"][:-1] |= A.names["ub"][1:]
+    m["bill"][1:] |= A.names["ub"][:-1]
+    m["bill"][:, 1:] |= A.names["ub"][:, :-1]
+    m["bill"][:, :-1] |= A.names["ub"][:, 1:]
+    m["bird"] = A.names["bird"]
+    return m
+
+
+# entries of his: the pouch by rings, then his eye, his cheek, his crest
+PEL = ["line0", "lt1", "dk1", "line1", "lt2", "dk2", "line2", "lt3", "dk3", "line3", "shine", "lid", "pup", "dot", "shut", "cheek", "crestlo", "cresthi"]
+PEYE = ("...KKKKK...", ".KKlllllKK.", ".KlllllllwK", "KwlllddpwwK", "KwwwwddpwwK", "KssssspssssK"[:11], ".KwwwwwwwK.", "..KKwwwKK..", "....KKK....")
+
+
+def pel_labels(A, m, lab, base):
+    """The labels, and what stands under them."""
+    r = lambda n: base + PEL.index(n)                                               # noqa: E731
+    free = ~m["bill"]
+    Y, X = np.mgrid[0:H, 0:320]
+    POUCH = W.ramp("pouch")[3]
+    core = m["in", 0] & free
+    A.ix[core] = POUCH                                                  # (what is always his pouch)
+    lab[m["on", 0] & ~m["in", 0] & free] = r("line0")
+    for k in (1, 2, 3):
+        was = m["on", k - 1]
+        ring = m["in", k] & ~was & free
+        q = m["in", k]                                               # its own dark edge, below and behind: dark while it is his size, and then as the rest
+        s_ = np.zeros(q.shape, bool)
+        s_[:-4, :-1] = q[4:, 1:]
+        s_ &= np.roll(q, -5, 0)
+        lab[ring & s_], lab[ring & ~s_] = r("lt%d" % k), r("dk%d" % k)
+        lab[m["on", k] & ~m["in", k] & ~was & free] = r("line%d" % k)
+    q = ((X - PX + 1) / 2.6) ** 2 + ((Y - PY + 38 / 1.2) / 3.0) ** 2 < 1
+    lab[q & free & (lab >= 0)] = r("shine")
+    x0, y0 = PX - 4, PY - 61
+    for j, row in enumerate(PEYE):
+        for i, c in enumerate(row):
+            if c == ".":
+                continue
+            lab[y0 + j, x0 + i] = {"K": -1, "l": r("lid"), "p": r("pup"), "d": r("dot"), "s": r("shut"), "w": -1}[c]
+            A.ix[y0 + j, x0 + i] = W.ramp("ink")[0] if c == "K" else W.ramp("wall")[4]
+    for i, j in ((3, 8), (4, 8), (5, 8), (2, 9), (3, 9), (4, 9), (5, 9), (3, 10), (4, 10)):
+        lab[y0 + j - 1, x0 + i - 4] = r("cheek")
+    up = [(i + dx, -j) for i, h, k in ((-1, 6, -3), (3, 8, 0), (7, 6, 3)) for j in range(1, h) for dx in {round(k * j / h), round(k * j / h) + (j < h - 2)}]
+    dn = [(-3 - j, 1 + j // 2 + t) for j in range(6) for t in range(2 if j < 4 else 1)]
+    for (i, j), n in [(q, "cresthi") for q in up] + [(q, "crestlo") for q in dn]:
+        q = (y0 - 3 + j + (3 if n == "crestlo" else 0), x0 + i)
+        if not m["bird"][q] or n == "crestlo":
+            lab[q] = r(n)
+
+
+def pel_state(puff, eye, under):
+    """puff 0 to 3; eye: half, wide, shock, shut. under: what is behind his crest."""
+    lt, dk, w = rgb("pouch", 3), (232, 122, 52), WHITE
+    c = {"line0": INK if puff == 0 else lt, "shine": (255, 248, 226) if puff >= 2 else lt if puff else w}
+    for k in (1, 2, 3):
+        c["lt%d" % k], c["dk%d" % k] = (lt, dk if puff == k else lt) if puff >= k else (w, w)
+        c["line%d" % k] = INK if puff == k else lt if puff > k else w
+    c.update(lid=(236, 140, 70) if eye in ("half", "shut") else w, pup=(236, 140, 70) if eye == "shut" else w if eye == "shock" else INK, dot=(236, 140, 70) if eye == "shut" else INK,
+             shut=INK if eye == "shut" else w, cheek=(255, 120, 120) if puff == 3 else w, crestlo=w if eye != "shock" else under, cresthi=w if eye == "shock" else under)
+    return [c[n] for n in PEL]
+
+
+# ------------------------------------------------------------------------------------- Ocho's eyes
+EYE = ["whiteU", "whiteL", "crease"] + ["%s%d" % (n, k) for k in range(6) for n in ("iris", "pupil")] + ["both01", "both12", "both34", "both45"]          # places: up left, up, up right, down left, down, down right
+
+
+def eye_labels(ix, lab, base):
+    r = lambda n: base + EYE.index(n)                                               # noqa: E731
+    Y, X = np.mgrid[0:H, 0:320]
+    X, Y = X + 0.5 - 160, (Y + 0.5 - W.HY) * 1.2
+    for g in (-1, 1):
+        u, v = X - g * W.EX, Y + 1
+        d = np.hypot(u / 18.5, v / 17.0)
+        ix[(d < 1.09)] = W.ramp("ink")[0]
+        lab[(d < 1.09)] = -1
+        e = d < 1.0
+        lab[e & (v < 0)], lab[e & (v >= 0)] = r("whiteU"), r("whiteL")
+        for k in range(6):
+            cx, cy = (-10.2, 0, 10.2)[k % 3], (-8.2, 8.2)[k // 3]
+            q = e & (np.hypot((u - cx) / 7.6, (v - cy) / 7.8) < 1) & ((v < 0) == (k < 3))
+            two = q & (lab == r("iris%d" % (k - 1))) if k % 3 else q & False
+            lab[q & ((lab == r("whiteU")) | (lab == r("whiteL")))] = r("iris%d" % k)
+            lab[two] = r(("both01", "both12", "both34", "both45")[k // 3 * 2 + k % 3 - 1])
+        for k in range(6):
+            cx, cy = (-10.2, 0, 10.2)[k % 3], (-8.2, 8.2)[k // 3]
+            q = np.hypot((u - cx) / 3.9, (v - cy) / 4.4) < 1
+            lab[e & q & (np.hypot(u - cx + 1.6, v - cy + 2.2) >= 1.3)] = r("pupil%d" % k)
+            lab[e & (np.hypot(u - cx + 1.6, v - cy + 2.2) < 1.3)] = r("whiteU" if k < 3 else "whiteL")
+        lab[e & (np.abs(v - 0.0) < 0.9)] = r("crease")
+
+
+def eye_state(gaze, lid, skin):
+    """gaze 0 to 5; lid: open, half, shut, shock. skin: (flesh, dark) as his mood has it."""
+    fl, dk = skin
+    up, lo = (fl if lid in ("half", "shut") else WHITE), (fl if lid == "shut" else (232, 240, 248) if lid == "half" else WHITE)
+    c = [up, lo, INK if lid in ("half", "shut") else WHITE]
+    if lid == "half":
+        gaze = 3 + gaze % 3
+    for k in range(6):
+        off = up if k < 3 else lo
+        on = k == gaze and lid != "shut"
+        c += [(255, 200, 24) if on and lid != "shock" else off, INK if on else off]
+    for q in ((0, 1), (1, 2), (3, 4), (4, 5)):
+        c.append((255, 200, 24) if gaze in q and lid in ("open", "half") else up if q[0] < 3 else lo)
+    return c
+
+
+# ------------------------------------------------------------------------------------- his mouth
+MBOX = (134, 276, 186, 293)
+MOUTHS = ("wry", "smile", "grin", "o", "grit", "puff")
+
+
+def mouths(plate):
+    out = {}
+    x0, y0, x1, y1 = MBOX
+    for n in MOUTHS:
+        A = W.Art(0, 0, 320, 640)
+        A.ix[:] = plate
+        A.at(160, W.HY)
+        W.face(A, mouth=n)
+        out[n] = A.ix[y0:y1, x0:x1].astype(np.uint8)
+    return out
+
+
+def addresses(a, b, x0):
+    """Four pixels an address: how many differ."""
+    m = a != b
+    x = np.arange(x0, x0 + m.shape[1]) // 4
+    return sum(int(m[:, x == q].any(1).sum()) for q in np.unique(x))
+
+
+# ------------------------------------------------------------------------------------- all of it
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    W.paint_sky, W.paint_clouds, W.wind, W.top_life, W.happenings = sky, clouds, lambda *a: None, lambda *a: None, lambda t: None
+    W.TT, ix = W.build(OUT)
+    d = json.load(open(os.path.join(OUT, "eightways.json")))
+    pal = np.frombuffer(base64.b64decode(d["pal"]), np.uint8).reshape(256, 3).astype(int).copy()
+    runs = {r["name"]: r for r in d["runs"] if r.get("zone") != "low"}
+    ix = ix[:H].astype(np.int16).copy()
+    fr = lambda n: [np.frombuffer(base64.b64decode(f), np.uint8).reshape(-1, 3).tolist() for f in runs[n]["frames"]] if isinstance(runs[n]["frames"][0], str) else runs[n]["frames"]      # noqa: E731
+    R, at, left = {}, 131, {}
+    for n, k in (("current", 10), ("sea", 20), ("under", 11)):
+        f = fr(n)
+        to, g = fewer(f, k)
+        a = runs[n]["start"]
+        m = (ix >= a) & (ix < a + runs[n]["n"])
+        left[n] = (m, at + to[np.clip(ix - a, 0, len(to) - 1)])
+        R[n] = dict(at=at, n=k, ms=runs[n]["ms"], frames=g)
+        at += k
+    for m, v in left.values():
+        ix[m] = v[m]
+    eyes = at
+    at += len(EYE)
+    assert at <= 192, at
+    top = 192
+    for n in ("rays", "prop", "pennant", "bulbs", "gulllamp"):
+        a, k = runs[n]["start"], runs[n]["n"]
+        m = (ix[:200] >= a) & (ix[:200] < a + k)
+        left[n] = m, ix[:200] - a + top
+        R[n] = dict(at=top, n=k, ms=runs[n]["ms"], frames=fr(n))
+        top += k
+    for n in ("rays", "prop", "pennant", "bulbs", "gulllamp"):
+        ix[:200][left[n][0]] = left[n][1][left[n][0]]
+    R["skin"] = dict(at=96, n=35, ms=130, frames=fr("skin"))
+    q = d["sprites"]["boy-idle-one"]
+    px = np.frombuffer(base64.b64decode(q["px"]), np.uint8).reshape(q["h"], q["w"])
+    v = ix[q["y"]:q["y"] + q["h"], q["x"]:q["x"] + q["w"]]
+    v[px > 0] = px[px > 0]
+    lab = np.full((H, 320), -1, int)
+    lost = birds(lab)
+    lab[lab >= 0] += top
+    bat, top = top, top + 16
+    flat = W.ramp("skyall")[4]
+    under = set(ix[(lab >= 0)])
+    A = W.Art(0, 0, 320, H)
+    A.ix[:] = ix
+    m = pelican(A)
+    pat = top
+    blab = lab.copy()
+    pel_labels(A, m, lab, pat)
+    assert not ((blab >= 0) & (lab != blab)).any(), "the pelican is in a bird's way"
+    crest = [int(ix[p]) for p in zip(*np.nonzero((lab == pat + PEL.index("cresthi"))))]
+    ix = A.ix
+    top += len(PEL)
+    base = ix.copy()
+    M = mouths(np.concatenate([ix, np.zeros((640 - H, 320), int)]))
+    eye_labels(ix, lab, eyes)
+    ix = np.where(lab >= 0, lab, ix)
+    print("entries: his eyes %d..%d of 191; the birds %d, the pelican %d, to %d of 255" % (eyes, at - 1, bat, pat, top - 1))
+    print("birds' pixels two places want: %d; what lies under them: %s (flat is %d)" % (lost, sorted(int(v) for v in under), flat))
+    ys, xs = np.nonzero((lab >= pat) & (lab < pat + len(PEL)))
+    ub = np.nonzero(A.names["ub"])
+    print("the pelican's moving part: x %d..%d, lines %d..%d; his bill to x %d" % (xs.min(), xs.max(), ys.min(), ys.max(), ub[1].max()))
+    assert top <= 256 and ys.max() < 200
+    x0, y0, x1, y1 = MBOX
+    cost = [addresses(M[a], M[b], x0) for a in M for b in M if a != b]
+    print("a mouth for another: %d addresses in the mean, %d at most: %dk and %dk clocks as they are written now, %dk and %dk as code" % (
+        np.mean(cost), max(cost), *(round(v * c / 1000) for c in (106, 35) for v in (np.mean(cost), max(cost)))))
+    moods = {n: W.skin_frames(n) for n in ("calm", "blush", "white", "hunt", "rings")}
+    f = lambda q: [[int(v) for v in c] for c in q]                                  # noqa: E731
+    J = dict(w=320, h=H, idx=base64.b64encode(np.clip(ix, 0, 255).astype(np.uint8).tobytes()).decode(), pal=pal.tolist(), runs=R, moods={k: [f(q) for q in v] for k, v in moods.items()},
+             birds=dict(at=bat, states=[f(bird_state(p, tuple(pal[flat]))) for p in range(4)], places=places(), off=f([pal[flat]])[0]),
+             pel=dict(at=pat, names=PEL, states={"%d %s" % (p, e): f(pel_state(p, e, tuple(pal[int(np.median(crest))]) if crest else WHITE)) for p in range(4) for e in ("half", "wide", "shock", "shut")}),
+             eyes=dict(at=eyes, names=EYE, states={"%s %d" % (l_, g): [("skin", 1) if c == "S" else [int(v) for v in c] for c in eye_state(g, l_, ("S", "S"))] for l_ in ("open", "half", "shut", "shock") for g in range(6)}),
+             mouths={k: base64.b64encode(v.tobytes()).decode() for k, v in M.items()}, mbox=MBOX, cost={a + ">" + b: addresses(M[a], M[b], x0) for a in M for b in M})
+    J["bag"] = [int(v) for v in (PX, PY)]
+    text = json.dumps(J, separators=(",", ":"))
+    page = open(os.path.join(HERE, "page.src.html")).read().replace("/*DATA*/null", text)
+    open(os.path.join(OUT, "page.html"), "w").write(page)
+    stills(J, ix, pal, M)
+
+
+def picture(J, ix, pal, M, phase=0, pel="0 half", eye="open 1", mood="calm", mouth="wry", k=0):
+    p = pal.copy()
+    for n, r in J["runs"].items():
+        p[r["at"]:r["at"] + r["n"]] = r["frames"][k % len(r["frames"])]
+    s = J["moods"][mood][k % len(J["moods"][mood])]
+    p[96:131] = s
+    p[J["birds"]["at"]:][:16] = J["birds"]["states"][phase]
+    p[J["pel"]["at"]:][:len(PEL)] = J["pel"]["states"][pel]
+    p[J["eyes"]["at"]:][:len(EYE)] = [s[c[1]] if c[0] == "skin" else c for c in J["eyes"]["states"][eye]]
+    q = ix.copy()
+    x0, y0, x1, y1 = MBOX
+    q[y0:y1, x0:x1] = np.where(np.isin(q[y0:y1, x0:x1], range(J["eyes"]["at"], J["eyes"]["at"] + len(EYE))), q[y0:y1, x0:x1], M[mouth])
+    return p[q].astype(np.uint8)
+
+
+def stills(J, ix, pal, M):
+    from PIL import Image
+    im = picture(J, ix, pal, M, 1, "2 wide", "open 0")
+    Image.fromarray(im[:H]).resize((960, H * 3), 0).save(os.path.join(OUT, "whole.png"))
+    a = [picture(J, ix, pal, M, pel=q)[120:204, 0:70] for q in ("0 half", "1 half", "2 wide", "3 wide", "1 shock", "0 shut")]
+    b = [picture(J, ix, pal, M, eye=e, mouth=m, mood=c)[204:296, 100:220] for e, m, c in (("half 4", "wry", "calm"), ("open 0", "smile", "calm"), ("open 2", "smile", "blush"), ("open 4", "grin", "calm"), ("shock 1", "o", "white"), ("shut 0", "grit", "hunt"))]
+    a, b = np.concatenate(a, 1), np.concatenate(b, 1)
+    c = np.concatenate([picture(J, ix, pal, M, p)[92:192, 80:235] for p in range(4)], 1)
+    for n, q, z in (("pelican", a, 4), ("ocho", b, 2), ("birds", c, 3)):
+        Image.fromarray(q).resize((q.shape[1] * z, q.shape[0] * z), 0).save(os.path.join(OUT, n + ".png"))
+
+
+if __name__ == "__main__":
+    main()
