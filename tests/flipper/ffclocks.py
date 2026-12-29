@@ -182,7 +182,7 @@ def over(b):
 
 def say(rs, old, top, span, within=(), of_dear=False, fine=False):
     for r in rs:
-        t, w = parts(r), old and next((o for o in old if (o["card"], o["mode"]) == (r["card"], r["mode"])), None)
+        t, w = parts(r), old and next((o for o in old if (o["card"], o["mode"], o["seed"]) == (r["card"], r["mode"], r["seed"])), None)
         u = w and parts(w)
         print("==== %s, %s (seed %d): %d images of play; %d late" % (r["card"], r["mode"], r["seed"], r["n"], r["miss"]) + (" (%d before)" % w["miss"] if w else ""))
         for n, v in t.items():
@@ -216,7 +216,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("cards", nargs="*", default=["vga", "cga", "herc"])
     ap.add_argument("--images", type=int, default=1200)
-    ap.add_argument("--seed", type=int, default=5)
+    ap.add_argument("--seed", default="5", help="one, or several with commas: each a game of its own")
     ap.add_argument("--mode", default="played,flipping")
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--top", type=int, default=0)
@@ -230,7 +230,7 @@ def main():
     a = ap.parse_args()
     os.chdir(ROOT)
     keep = ROOT / "build/flipper"
-    get = lambda n: [json.loads(p.read_text()) for p in sorted(keep.glob("clocks-%s-*.json" % n)) if p.stem.split("-")[-2] in a.cards and p.stem.split("-")[-1] in a.mode.split(",")]      # noqa: E731
+    get = lambda n: [json.loads(p.read_text()) for p in sorted(keep.glob("clocks-%s-[0-9]*-*.json" % n)) if p.stem.split("-")[-2] in a.cards and p.stem.split("-")[-1] in a.mode.split(",")]      # noqa: E731
     if a.read:
         rs = get(a.read)
     else:
@@ -238,10 +238,10 @@ def main():
         ffo2.build()
         os.environ["FF_NOBUILD"] = "1"
         with mp.get_context("spawn").Pool(a.jobs, maxtasksperchild=1) as p:
-            rs = p.map(replay, [(c, m, a.seed, a.images) for c in a.cards for m in a.mode.split(",")], 1)
+            rs = p.map(replay, [(c, m, int(s), a.images) for c in a.cards for m in a.mode.split(",") for s in a.seed.split(",")], 1)
     keep.mkdir(parents=True, exist_ok=True)
     for r in rs if a.save else ():
-        (keep / ("clocks-%s-%s-%s.json" % (a.save, r["card"], r["mode"]))).write_text(json.dumps(r))
+        (keep / ("clocks-%s-%d-%s-%s.json" % (a.save, r["seed"], r["card"], r["mode"]))).write_text(json.dumps(r))
     say(rs, get(a.against) if a.against else None, a.top, a.span, a.within, a.dear, a.fine)
     return 0
 

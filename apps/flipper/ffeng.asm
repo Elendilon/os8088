@@ -3217,6 +3217,7 @@ FFE_OWSOFT  equ 6               ; ...and no more than these for an image with no
 FFE_SMARGL  equ -1400           ; ...and what may be on time all the same: what an image needs is
                                 ; the dearest of late, and most take less
 FFE_DEARST  equ 3200            ; PIT counts a step takes in an image with the ball at a flipper
+FFE_SURE    equ 2048            ; ...and one that is not struck, at the most (.fits has it as shifts)
 FFE_SMARG   equ 2400            ; PIT counts before the present an image is to be ready
 FFE_ONEM    equ 1200            ; PIT counts before its present every refresh's first image is to be
                                 ; ready, by what its kind needs: or the frame is one image (118.12)
@@ -3363,12 +3364,16 @@ ffe_play:
     sub ax, FFE_SMARG
     mov [ffe_slim], ax
     mov word [ffe_sn], 100h     ; (and [ffe_stu])
-    mov word [ffe_nk], 0
-    mov word [ffe_nc], 0
+    xor bx, bx
+    mov [ffe_nk], bx
+    mov [ffe_nc], bx
+    mov [ffe_sure], bl
     cmp byte [ffe_hot], 0
     je .s
     dec byte [ffe_hot]
 .s:
+    cmp byte [ffe_sure], 0      ; (a look has found room for all that are left: .fits)
+    jne .take
     cmp byte [ffe_sn], 1        ; from the second step on the clock is read, and what
     jb .take                    ; one takes; from the third a step has to fit
     jne .kind
@@ -3555,7 +3560,17 @@ ffe_play:
 .toplace:
     jmp .place
 .fits:
-    pop cx
+    pop cx                      ; ...AND FOR ALL THAT ARE TO COME, at FFE_SURE each: no more looks, which are 600
+    sub ax, [ffe_slim]          ; clocks a step, unless one of them strikes
+    neg ax
+    mov bh, cl
+    shl bh, 1
+    shl bh, 1
+    shl bh, 1
+    xor bl, bl
+    cmp ax, bx
+    jb .take
+    mov byte [ffe_sure], 1
 .take:
     mov al, [ffe_in]
     inc byte [ffe_sn]
@@ -3578,6 +3593,9 @@ ffe_play:
     je .quiet                   ; frame to hand on)
     cmp byte [ffs_ev + 1], FFEV_FLIP
     jne .ev
+    xor al, al
+    xchg al, [ffe_sure]
+    or [ffe_stu], al            ; (what the last took is not known)
     mov word [ffe_nk], 2        ; A FLIPPER STRUCK: an image of the dear kind, and the
     mov byte [ffe_hot], FFE_HOTN ; next few are to have nothing in them that can wait
     cmp byte [ffe_plain], 0
@@ -4736,6 +4754,7 @@ ffe_ans:    db 0                ; the Shifts that went down in this image, and n
 ffe_sd:     dw 0, 0             ; of each Shift's that wait: lines from the ball to the nearest...
 ffe_sn1:    dw 0, 0             ; ...and which
 ffe_mvd:    db 0                ; 1: the last walk had one that had moved
+ffe_sure:   db 0                ; 1: this image's steps are not looked at any more
 ffe_plain:  db 0                ; 1: the plain rule (ffe_homes)
 ffe_vend:   dw 0                ; the view's end, for ffe_poses
             align 2, db 0
