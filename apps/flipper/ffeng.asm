@@ -1910,7 +1910,7 @@ FFE_DHOLD   equ FFE_HOTN + 4    ; late passes running that a flipper at work may
                                 ; holds FFE_HOTN. 0.40 s on a CGA and 0.48 on a Hercules, at
                                 ; either rate of the ball: under 55's half second
 FFE_OWNMIN  equ 900             ; PIT counts worth asking a table's page with
-FFE_OWNWAIT equ 12               ; images without: then it is asked all the same...
+; FFE_OWNWAIT images without ([ffe_ownw]: a table may say fewer): then it is asked all the same...
 ; (...with FFE_OWNLEAST: ffabi.inc)
 
 ; -----------------------------------------------------------------------------
@@ -1955,7 +1955,8 @@ ffe_dlate:
     cmp byte [ffe_hot], 0       ; (not while a flipper is at work: 99)
     jne .r
     inc byte [ffe_dst]
-    cmp byte [ffe_dst], FFE_OWNWAIT
+    mov al, [ffe_dst]
+    cmp al, [ffe_ownw]
     jb .r
 .go0:
     mov byte [ffe_dst], 0
@@ -4650,7 +4651,8 @@ ffe_clip:   db 0                ; THE CLIP SHOWING (FFCL_*; 0FFh: none).
 ffe_clipwant: db 0              ; ...one waiting for the ball to stop (the
                                 ; tilt's; 0FFh: none)
 ffe_robj:   db 0                ; the objective the status page's turn began on
-ffe_dst:    db 0                ; images running a table's own page had no time
+ffe_dst:    db 0                ; images running a table's own page had no time...
+ffe_ownw:   db FFE_OWNWAIT      ; ...and may have none
 ffe_dheld:  db 0                ; no ball moves, as ffe_display last found it
 ffe_dwait:  db 0                ; rows of the displays that wait (FFV_DSHOW's
                                 ; and FFV_DLATE's AH: both displays)

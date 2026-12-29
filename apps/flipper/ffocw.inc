@@ -11,8 +11,11 @@
 %define FFG_VAL ffow_val
 %define FFG_SLOT ffow_slot
 FFG_LONG    equ FFWV_BALL
+%define FFG_PIECES               ; (its words by pieces: a line of large letters is 4,200 counts, and an image has 1,000 to 5,000 left)
 %define FFG_WHOLE ffow_going    ; (a page goes to the glass whole: ZF = 0, one is on its way there)
 FFG_WORDS   equ FFWV_FIN
+FFOW_TURNS  equ 4               ; images
+FFOW_ONE    equ 2600            ; counts: any one piece of a page
 FFOW_LEAST  equ 5300            ; counts: the dearest thing on a page, its large letters
 %include "ffpages.inc"
 
@@ -879,8 +882,29 @@ ffow_draw:                      ; FFTH_PAGE
     dec ax
 .r:
     ret
-.draw:
+.draw:                          ; A PAGE ON ITS WAY goes on with whatever there is, a piece at a time, and has the time for
+    mov al, [ffow_pg]           ; one in every FFOW_TURNS images it had none in: a display cannot be put off for ever
+    cmp al, [ffg_pg]
+    jne .way
+    cmp byte [ffg_st], FFG_LIVE
+    jne .way
+    mov byte [ffe_ownw], FFE_OWNWAIT
     FSW_DRAW ffow_pg, ffow_over, FFOW_LEAST
+.way:
+    mov byte [ffe_ownw], FFOW_TURNS
+    cmp word [ffe_dleft], FFE_OWNLEAST
+    je .given
+    inc byte [ffow_over + 1]
+    cmp byte [ffow_over + 1], FFOW_TURNS
+    jb .on_
+    cmp word [ffe_dleft], FFOW_ONE
+    jae .has
+.given:
+    mov word [ffe_dleft], FFOW_ONE
+.has:
+    mov byte [ffow_over + 1], 0
+.on_:
+    jmp ffg_run
 
 ; -----------------------------------------------------------------------------
 ; ffow_page - AL = the page (oshow.py's which()). Clobbers all but DS
@@ -1268,7 +1292,7 @@ ffow_ends:  db FFWP_NEWHIGH, FFWP_OVER, FFWP_HIGH
 ffow_clips: db 10, 0FFh         ; (FFTH_CLIPS: how many, none waits)
 ffow_h:     db 0, 0, 0          ; the hints there are
     align 2, db 0
-ffow_over:  db 0, 0             ; turns put off for want of time
+ffow_over:  db 0, 0             ; turns put off for want of time; images a page on its way has gone without
 ffow_pts:   dw 0, 0             ; what is being said, its figure
 ffow_arg:   db 0, 0             ; ...and what else
 ffow_blk:   dw 0                ; ffow_sums: a blink's steps...
