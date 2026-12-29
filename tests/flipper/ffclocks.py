@@ -155,7 +155,7 @@ def parts(r):
 
 
 def whole(r):
-    """{an image: its clocks from flip to flip}: what stands behind the flip before it, and its own work up to its own. That is what has to fit 136k."""
+    """{an image: its clocks from flip to flip}: what stands behind the flip before it, and its own work up to its own. That is what has to fit IMAGE."""
     sp = {s["i"]: s for s in r["spans"]}
     own = [k for k in dict.fromkeys(k for s in r["spans"] for k in s) if k not in ("i", "cam", "long") and k not in LATER]
     return {i: {k: (sp[i - 1] if k in TAIL else s).get(k, 0) for k in own} for i, s in sp.items() if i - 1 in sp}
@@ -173,12 +173,13 @@ def pc(v, q):
     return v[min(len(v) - 1, int(len(v) * q))]
 
 
-DEAR = 125000
+IMAGE = dict(vga=136200, cga=159300, herc=187700)       # two refreshes: over it an image is late
+NEAR = [.92, .955, 1]
 
 
-def over(b):
+def over(b, card):
     v = [sum(q.values()) for q in b.values()]
-    return "%d / %d / %d" % tuple(sum(x > n for x in v) for n in (DEAR, 130000, 136000))
+    return "%d / %d / %d" % tuple(sum(x > n * IMAGE[card] for x in v) for n in NEAR)
 
 
 def say(rs, old, top, span, within=(), of_dear=False, fine=False, each=()):
@@ -189,17 +190,17 @@ def say(rs, old, top, span, within=(), of_dear=False, fine=False, each=()):
         for n, v in t.items():
             print("  %-24s mean %6.2fk  95%% %6.1fk%s" % (n, sum(v) / len(v) / 1000, pc(v, .95) / 1000, "   before %6.2fk %6.1fk: %+.2fk" % (
                 sum(u[n]) / len(u[n]) / 1000, pc(u[n], .95) / 1000, (sum(v) / len(v) - sum(u[n]) / len(u[n])) / 1000) if u and n in u else ""))
-        b = whole(r)
+        b, lim = whole(r), " / ".join("%dk" % round(n * IMAGE[r["card"]] / 1000) for n in NEAR)
         if w:                                     # (the dear ones of EITHER, so that chance picks none for one side)
             a = whole(w)
             both = [i for i in a if i in b]
-            dear = [i for i in both if max(sum(a[i].values()), sum(b[i].values())) > DEAR]
+            dear = [i for i in both if max(sum(a[i].values()), sum(b[i].values())) > NEAR[0] * IMAGE[r["card"]]]
             d = [sum(b[i].values()) - sum(a[i].values()) for i in dear]
-            print("  FLIP TO FLIP, over 125k / 130k / 136k: %s, before %s; the %d over 125k in either: %+.2fk" % (over(b), over(a), len(dear), sum(d) / max(1, len(d)) / 1000))
+            print("  FLIP TO FLIP, over %s: %s, before %s; the %d over the first in either: %+.2fk" % (lim, over(b, r["card"]), over(a, r["card"]), len(dear), sum(d) / max(1, len(d)) / 1000))
             print("    " + "; ".join("%s %+.2f" % (k, v / 1000) for k, v in sorted(((k, sum(b[i].get(k, 0) - a[i].get(k, 0) for i in dear) / max(1, len(dear))) for k in t if k in next(iter(b.values()))), key=lambda q: q[1])))
         else:
             v = sorted(sum(q.values()) for q in b.values())
-            print("  FLIP TO FLIP, over 125k / 130k / 136k: %s of %d; mean %.1fk, 95%% %.1fk" % (over(b), len(v), sum(v) / len(v) / 1000, pc(v, .95) / 1000))
+            print("  FLIP TO FLIP, over %s: %s of %d; mean %.1fk, 95%% %.1fk" % (lim, over(b, r["card"]), len(v), sum(v) / len(v) / 1000, pc(v, .95) / 1000))
         c, d = ({}, {})
         if span:
             c, d = (by_routine((q or {}).get("dear" if of_dear else "inside", {}).get(span, {}), fine) for q in (r, w))

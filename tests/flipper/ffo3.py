@@ -205,13 +205,13 @@ def stages(rate):
     go(6, hit("EYE"), whale=1)                                                           # it blows
     go(3, hit("BOOM", 0, (135, 580)))
     go(3, hit("BOOM", 1, (185, 580)))
-    # lost, and not
+    # lost, and not (with no ball more: three thieves are worth one, and none goes)
     go(4.4, floats(40), NEVER, fed=1)
     go(4.4, floats(280), NEVER, fed=2)
     go(4, floats(40), NEVER)
     go(4, floats(280), NEVER)
     go(4, floats(40), NEVER, safe_t=30)
-    go(4, floats(280), NEVER, ball=2, extra=1)
+    go(4, floats(280), NEVER, ball=2)
     go(3, lambda S, f: dict(at(150, 560)(S, f), air=int(3.3 * rate)), NEVER)             # out of breath
     go(8, lambda S, f: dict(at(150, 560)(S, f), air=int(.4 * rate)), NEVER)
     # HANG EIGHT
