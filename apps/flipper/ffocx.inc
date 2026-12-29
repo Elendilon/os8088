@@ -15,7 +15,7 @@
 ;     in its own next turn (ffox_shown)
 ; What is out of the view is told as it comes and costs a flag; a loose thing there is away.
 ; =============================================================================
-FFOX_QUIET  equ 9               ; images: a third of a second, or a little less
+FFOX_QUIET  equ 2               ; images: the one with the stroke, and what it leaves behind its flip
 FFOX_MOST   equ 20              ; images running that had not the time, before one thing goes all the same
 FFOX_STAYS  equ 5               ; askings his small head stays under the board, once it is there
 FFOX_LAMPS  equ 2               ; askings of the rule to a look at the lamps and the mood
