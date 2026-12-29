@@ -2,8 +2,9 @@
 """EIGHT WAYS: every position, once. World pixels and world LINES (320 x 640; a line is 1.2 pixels tall).
 
 The collision map (otable.py), the model (osim.py) and the painter read this file's numbers and nothing else says
-where a thing is. They are ../play/otable.js's, the layout the owner played and approved; MODEL.md section 6 lists
-what the map does with them that the page does not.
+where a thing is. They are ../play/otable.js's, the layout the owner played and approved, but for the pelican, a
+bumper as large as he is drawn, where he lets a ball go, and the gulls' places (2026-12-29: surf/trial/); MODEL.md
+section 6 lists what the map does with them that the page does not.
 
     python3 docs/plans/floppy-flipper/surf/model/olayout.py             # is it still the page's? (needs node)
     python3 docs/plans/floppy-flipper/surf/model/olayout.py --write     # writes ../play/layout.json, for the painter
@@ -39,7 +40,7 @@ def layout():
             ([(118, 606), (214, 606)], 2, "eye"), ([(214, 606), (226, 588), (240, 572), (312, 552)], 2, "boat"),
         ],
         circles=[(168, 82, 12, "gondola", None), (75, 62, 8, "gull", 0), (292, 101, 8, "gull", 1), (160, 198, 8, "gull", 2),
-                 (-50, 100, 9, "thief", None), (34, 164, 17, "pelican", None), (24, 181, 18, "pelican", None),
+                 (-50, 100, 9, "thief", None), (33, 146, 13, "pelican", None), (33, 176, 25, "pelican", None),
                  (242, 142, 15, "boy", None), (296, 538, 10, "moray", None)],
         zones=[("clam", 34, 548, 80, 566)],
         movers=[("diver", 11, 1.5, [(108, 386), (140, 372), (184, 370), (218, 380), (186, 398), (142, 400)])],
@@ -49,11 +50,12 @@ def layout():
               ("left3", "left", (70, 102), 38, 42, 66, 0), ("right3", "right", (266, 82), 38, 138, 66, 0),
               ("left4", "left", (17, 494), 50, -28, 0, 50), ("right4", "right", (305, 494), 50, 208, 0, 50)],
         # the places the rules put a ball
-        wait=(74, 170), launch=(96, 168), gondola_in=(168, 82), gondola_out=(176, 100), pelican_out=(98, 158), boy_out=(200, 144),
+        wait=(74, 170), launch=(70, 158), gondola_in=(168, 82), gondola_out=(176, 100), pelican_out=(70, 154), boy_out=(200, 144),
         gold_out=(258, 556), clam_in=(57, 552), clam_out=(57, 540), rides=((84, 270), (236, 270)),
         # (how a ball is carried from one place to another is osim.py's ways())
         # what goes about
-        gulls=dict(at=(160, 138), rx=112, ry=46, lap=15.0), pier=(284, 128),
+        # (the gulls are in three of twelve places, four apart, and hop all at once: what is seen is colours, surf/trial/trial.py places())
+        gulls=dict(places=[(111, 105), (138, 105), (164, 105), (191, 105), (217, 105), (207, 120), (187, 139), (182, 164), (166, 175), (139, 175), (120, 156), (111, 132)], lap=10.0), pier=(284, 128),
         shoal=dict(y=436, far=180, by=70, sway=13), bottle_y=304, splat_x=158, splat_y=219,
         dunk=(78, 242), breath_y=352,
     )

@@ -946,7 +946,7 @@ FFJ_MAXSPR2 equ 104             ; ...and a CGA or a Hercules, whose lamps are
                                 ; boxes, in a table with 640K's engine
 FFJ_BYTES   equ 3072            ; ...and the most the chunk may be (a video
                                 ; module keeps a copy)...
-FFJ_BYTESV  equ 2448            ; ...and the most of it the VGA's module does: up to
+FFJ_BYTESV  equ 2480            ; ...and the most of it the VGA's module does: up to
                                 ; FFBK_PLAY's bytes, or all (Event Horizon's 1,927,
                                 ; EIGHT WAYS' 2,446;
                                 ; tools/fftable.py refuses more)
@@ -1014,7 +1014,9 @@ FFZB_GRP    equ 12              ; FFZ_NG groups, FFZU_SIZE bytes each; behind th
                                 ; LOOKS, FFZL_SIZE bytes a group each
 FFZU_AT     equ 0               ; bytes: its first entry, its colours (24 at most),
 FFZU_N      equ 1
-FFZU_END    equ 2               ; ...whose it is: FFZ_LOW, FFZ_TOP or 0
+FFZU_END    equ 2               ; ...whose it is: FFZ_LOW, FFZ_TOP or 0; and of a group by the
+FFZU_FIRST  equ 4               ; state, that it goes before the window's queue, and that it
+FFZU_PAIR   equ 8               ; is written in one window with the group before it (126.2)
 FFZU_FR     equ 3               ; ...its frames
 FFZU_SIZE   equ 4
 FFZL_SRC    equ 0               ; word: its first frame's colours in this look...
@@ -1096,7 +1098,8 @@ FFLS_C      equ 2               ; ...word: its place - on the VGA in VRAM, 80 to
 FFLS_S0     equ 4               ; words, the VGA's: two places, in turn, for the
 FFLS_S1     equ 6               ; plate under the thing. ONE PLACE FOR BOTH: the slots share
                                 ; one cell, one of them is asked for in an image, and it
-                                ; holds where a thing was and where it goes (120.18)
+                                ; holds where a thing was and where it goes (120.18). BOTH 0:
+                                ; it stands in one place and keeps nothing (126.3)
 FFLS_SIZE   equ 8
 FFLP_W      equ 0               ; a picture: bytes a line (the VGA: and FFLP_PARTS), lines...
 FFLP_H      equ 1
@@ -1112,6 +1115,7 @@ FFLP_DATA   equ 4               ; word: the VGA, in the ball's chunk: two words,
                                 ; set bit keeps the table), then of picture
 FFLP_SIZE   equ 6
 FFLP_PARTS  equ 080h
+FFLP_THERE  equ 040h            ; (...of one that stands (FFLS_S0 = 0): in the colours' segment)
 FFV_LOOSE   equ 80h             ; FFV_POSE with AH this: AL = a slot, DX = the
                                 ; picture (0FFh: away; FFLX_BALL + n: frame n
                                 ; of the ball), CX = its place's x, world
@@ -1120,7 +1124,7 @@ FFV_LOOSE   equ 80h             ; FFV_POSE with AH this: AL = a slot, DX = the
 FFLX_BALL   equ 0100h
 FFLO_HALF   equ 080h            ; ...the VGA's: AL with this, the first half of it alone; AL
 FFLO_REST   equ 040h            ; with this, the other of the one half made: AL = 0, there is
-                                ; none (ffloose.inc)
+                                ; none; 4, there is more of it, for another asking (ffloose.inc)
 FFBC_SRC    equ 0               ; word: from FFJ_STORE (once in, from 0)
 FFBC_DST    equ 2               ; word: on the glass (VRAM)
 FFBC_W      equ 4               ; byte: addresses a row, FFBC_MAXW at most, and

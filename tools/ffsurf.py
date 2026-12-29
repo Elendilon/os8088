@@ -7,13 +7,14 @@ EIGHT WAYS' DESCRIPTION for tools/fftable.py, which builds the file, on tools/ff
 terms: every name here that fftable.py has too stands in its place (fftable.use).
 
 Where each thing comes from (under docs/plans/floppy-flipper/):
-  the VGA's plate   surf/out/eightways.json: its index picture, its palette, its runs, the
-                    looks, the waves' pictures and the eight flippers' poses
+  the VGA's plate   surf/out/eightways-vga.json (surf/trial/trial.py, FLIPPER-SPEC 126): the
+                    picture with every place a colour moves in, the runs and the waves'
+                    pictures; and of surf/out/eightways.json the looks, the low end's runs
+                    and the eight flippers' poses
   the small cards'  surf/cards/out/: the two plates, the flippers' strips, a CGA's moods
   the model         surf/model/: osim.py build_constants(rate, table), eightways.table.*
   the ball          surf/ball/out/ (BALL below; surf/ball/SBALL.md)
   the show          tools/ffsurfshow.py: what it says and plays, attract, the help pages
-WHAT STANDS IN for a later wave's: the cast is as a game begins with it, on the plate (docs/plans/FLOPPY-FLIPPER-SURF-ENGINE.md 3a).
 """
 import base64
 import json
@@ -45,9 +46,8 @@ RATES = F.RATES
 FINS = [("left", ("a2", "a1", "0", "1", "2")), ("right", ("a2", "a1", "0", "1", "2")), ("left2", ("0", "1", "2")), ("right2", ("0", "1", "2")),
         ("left3", ("0", "1", "2")), ("right3", ("0", "1", "2")), ("left4", ("0", "a1", "a2")), ("right4", ("0", "a1", "a2"))]
 OWN = 2                                            # his own two are always there, and at rest on the plate
-# WHAT STANDS IN ONE PLACE is painted on the VGA's plate as a game begins with it (play.src.html draw(), its order), as the small cards'
-# plates have it: whatever writes its other pictures keeps what differs from these (surf/fit.py exact())
-CAST = ("face-calm", "pouch0", "pelfin", "boy-idle", "clam-open", "moray-out", "wreckfin")
+# WHAT STANDS IN ONE PLACE in the low end is painted on the VGA's plate as a game begins with it, as the small cards' plates have it. In the top end nobody is written: they are colours
+CAST = ("clam-open", "moray-out", "wreckfin")
 CARDPOSE = {5: ("down2", "down1", "rest", "up1", "up2"), "up": ("rest", "up1", "up2", "bare"), "down": ("rest", "down1", "down2", "bare")}
 _P, b64 = {}, base64.b64decode
 
@@ -111,6 +111,10 @@ def model_check():
             bad.append("the region " + n)
     if (t["regions"]["BUMPER1"], t["regions"]["STANDUP1"], t["regions"]["BODY"]) != (A["FFOR_BOAT"], A["FFOR_PELICAN"], A["FFOR_GONDOLA"]):
         bad.append("BUMPER1, STANDUP1 or BODY")
+    if m.THIEVES:
+        bad.append("a gull that is a thief: the port has none of its flight")
+    if [list(p) for p in model()[2].olayout.layout()["gulls"]["places"]] != [list(p) for p in art_()["places"]]:
+        bad.append("the gulls' places, and the painted ones")
     if m.NEED != [2, 2, 2, 1, 1, 1] or m.MANY != A["FFOC_MANY"] or m.SCORE_MAX != A["FFOC_SCOREMAX"]:
         bad.append("NEED, MANY or SCORE_MAX")
     if (t["cols"], t["rows"], t["reg_cols"], t["reg_rows"], t["cell"]) != (160, LINES // 2, 80, LINES // 4, [2, 2]) or t["patches"]:
@@ -149,6 +153,8 @@ def konst_chunk(card):
     k = konst(card)
     assert k["STEPS"] == F.RATES[card] // F.FPS[card] == 4 and k.pop("RATE") == F.RATES[card]
     swing = [f["swing"] * (NPOSE - 1) // (len(p) - 1) for f, (_, p) in zip(t["flippers"], FINS)]     # (what a pose is worked out by: FFQ_SWING4)
+    for n in ("GO", "GO_R", "FLY", "FLY_X", "FLY_A", "FLY_B", "FLY_RA", "FLY_RB", "HOME", "HOME_R", "K_THIEF"):       # (the thief's flight: model_check has it that none goes)
+        k.pop(n)
     ways = k.pop("WAYS")
     at = [sum(map(len, ways[:i])) for i in range(len(ways) + 1)]
     r = runs_by_name()
@@ -192,12 +198,10 @@ def props_chunk():
         fin += at((f["px"], f["py"])) + b"".join(map(w, (
             f["len"], f["rest"], f["dir"], f["rb"], f["rt"], f["taper"], 1 if f["key"] == 1 else 2, f["swing"], f["home"], 0 if f["both"] else f["dir"],
             f["bx0"], f["bx1"], f["by0"], f["by1"], max(0, f["px"] + f["bx0"]) >> 8, (f["px"] + f["bx1"]) >> 8)))
-    g = t["gulls"]
     vals = dict(FIN=fin, FINB=b"".join(d(a) + d(b) + bytes([2 * i, 2 * j]) for (a, b), (i, j) in zip(S.BAND, S.BANDS)), TURN=turn()[1],
                 WET0=d(t["wet0"]), WETH=w(t["wet1"] - t["wet0"]), GONDOLA=at((t["gondola"]["x"], t["gondola"]["y"])), GONDOLA_R=w(t["gondola"]["r"]),
-                MORAY=at((t["moray"]["x"], t["moray"]["y"])), MORAY_R=w(t["moray"]["r"]), GULL_R=w(t["gull_r"]), THIEF_R=w(t["thief_r"]), DIVER_R=w(t["diver"]["r"]),
-                EDGE=at(t["edge"]), DUNK=at(t["dunk"]), BREATH=d(t["breath"]), GULLX=w(g["x"]), GULLY=w(g["y"]), GULLRX=w(g["rx"]), GULLRY=w(g["ry"]),
-                PIER=b"".join(map(w, t["pier"])), OFF=b"".join(map(w, t["off"])), RIDES=at(t["rides"][0]) + at(t["rides"][1]),
+                MORAY=at((t["moray"]["x"], t["moray"]["y"])), MORAY_R=w(t["moray"]["r"]), GULL_R=w(t["gull_r"]), DIVER_R=w(t["diver"]["r"]),
+                EDGE=at(t["edge"]), DUNK=at(t["dunk"]), BREATH=d(t["breath"]), GULLP=b"".join(w(v) for p in t["gulls"] for v in p), RIDES=at(t["rides"][0]) + at(t["rides"][1]),
                 DIVEP=b"".join(w(v) for p in t["diver"]["pts"] for v in p))
     vals.update({n.upper(): at(t[n]) for n in ("wait", "launch", "gondola_in", "gondola_out", "pelican_out", "boy_out", "gold_out", "clam_in", "clam_out")})
     out = bytearray()
@@ -233,34 +237,42 @@ def put_on(pic, s):
 
 
 def art_():
-    """surf/out/eightways.json, unpacked: the plate, the palette, the runs, the looks, the waves."""
+    """The plate, the palette, the runs, the looks, the waves."""
     if "art" not in _P:
         import numpy as np
         d = json.loads((SURF / "out/eightways.json").read_text())
-        i = np.frombuffer(zlib.decompress(b64(d["idx"])), np.uint8).reshape(LINES, 320).copy()
+        v = json.loads((SURF / "out/eightways-vga.json").read_text())
+        i = np.frombuffer(zlib.decompress(b64(v["idx"])), np.uint8).reshape(LINES, 320).copy()
+        for x, y in DISPLAYS:                      # (the preview's words are painted in the glass: dark dots)
+            i[y:y + 48, x:x + 128] = 80
         bare = i.copy()
         for n in CAST:
             put_on(i, d["sprites"][n])
-        for x, y in DISPLAYS:                      # (the preview's words are painted in the glass: dark dots)
-            i[y:y + 48, x:x + 128] = bare[y:y + 48, x:x + 128] = 80
         assert not ((i[200:424] >= 192) | ((i[200:424] >= 48) & (i[200:424] < 64))).any(), "an end's colours are used between the ends"
         assert not ((i >= 64) & (i < 80)).any(), "the ball's colours are used by the plate"
-        pal = np.frombuffer(b64(d["pal"]), np.uint8).reshape(-1, 3)
-        pal = np.concatenate([pal, np.zeros((256 - len(pal), 3), np.uint8)])
-        runs = {r["name"]: dict(r, frames=[b64(f) for f in r["frames"]], **{k: b64(r[k]) for k in ("on", "off") if k in r}) for r in d["runs"]}
-        looks = {s["id"]: dict(art=s["art"] and b64(s["art"]), low=s["art_low"] and b64(s["art_low"]), runs={n: ([b64(f) for f in q["frames"]], q["ms"])
-                                                                                                       for n, q in s["runs"].items()}) for s in d["scenes"]}
-        waves = {}
-        for size in ("small", "big"):
-            q = next(e for e in d["events"] if e["id"] == "wave-" + size)["runs"]
-            assert set(q) == {"sea", "current", "under"} and all(v["ms"] == 100 and len(v["frames"]) == here("FFON_WAVE") for v in q.values())
-            waves[size] = {n: [b64(f) for f in v["frames"]] for n, v in q.items()}
+        pal = np.frombuffer(b64(v["pal"]), np.uint8).reshape(-1, 3)
+        low = {r["name"]: dict(r, frames=[b64(f) for f in r["frames"]], **{k: b64(r[k]) for k in ("on", "off") if k in r}) for r in d["runs"] if r.get("zone") == "low"}
+        # (the runs of both ends and of the top as the trial has them; beside each its looks', a wave's and a splash's pictures with as many entries)
+        zone = dict(prop="top", bulbs="top", gulllamp="top")
+        runs = dict(low, **{n: dict(name=n, start=r["at"], n=r["n"], zone=zone.get(n), ms=r["ms"], frames=[b64(f) for f in r["frames"]], **{k: b64(r[k]) for k in ("on", "off") if k in r})
+                            for n, r in v["runs"].items()})
+        looks = {}
+        for s in d["scenes"]:
+            q = {n: ([b64(f) for f in w["frames"]], w["ms"]) for n, w in s["runs"].items() if n in low or n == "skin"}
+            q.update({n: ([b64(f) for f in m[s["id"]]["frames"]], m[s["id"]]["ms"]) for n, m in v["more"].items() if s["id"] in m})
+            looks[s["id"]] = dict(art=s["art"] and b64(s["art"]), low=s["art_low"] and b64(s["art_low"]), runs=q)
+        waves = {w: {n: [b64(f) for f in m["wave-" + w]["frames"]] for n, m in v["more"].items()} for w in ("small", "big")}
+        assert all(len(f) == here("FFON_WAVE") for q in waves.values() for f in q.values())
         ev = lambda e, n: [b64(f) for f in next(q for q in d["events"] if q["id"] == e)["runs"][n]["frames"]]      # noqa: E731
         N = here("FFON_FEEL")
         feels = [f for e in MOODS for f in ev(e, "skin")[:14:14 // N]]       # (a tenth each: the stripes go by at the page's pace, every second picture)
-        splash = {n: [ev("splash", n)[k] for k in ks] for n, ks in (("current", (0, 2, 5)), ("under", (0, 1, 2)))}
+        splash = {n: [b64(v["more"][n]["splash"]["frames"][k]) for k in ks] for n, ks in (("current", (0, 2, 5)), ("under", (0, 1, 2)))}
         assert here("FFON_SPLASH") == 3 and len(feels) == 3 * N
-        _P["art"] = dict(idx=i, bare=bare, pal=pal, runs=runs, looks=looks, waves=waves, feels=feels, splash=splash, low=b64(d["low_art"])[:48], sprites=d["sprites"])
+        x0, y0, x1, y1 = v["mbox"]
+        assert list(v["mouths"]) == "wry smile grin o grit puff".split()                       # (ffocv.inc FFOVM_*)
+        mouths = {n: np.frombuffer(b64(m), np.uint8).reshape(y1 - y0, x1 - x0) for n, m in v["mouths"].items()}
+        _P["art"] = dict(idx=i, bare=bare, pal=pal, runs=runs, looks=looks, waves=waves, feels=feels, splash=splash, low=b64(d["low_art"])[:48], sprites=d["sprites"], mbox=v["mbox"], mouths=mouths,
+                         states=v["states"], places=v["places"], flat=v["flat"], crest=v["crest"], at=dict(eyes=v["eyes"], birds=v["birds"], pelican=v["pelican"]))
     return _P["art"]
 
 
@@ -284,47 +296,9 @@ def picture():
                 win = np.s_[s["y"]:s["y"] + s["h"], s["x"]:s["x"] + s["w"]]
                 ground[win] = a["idx"][win]
             poses[n] = [on(ground, "%s-%s" % (n, k)) for k in ks] + ([plate] if i >= OWN else [])
-            if n in WORN:
-                poses[n] = worn(n, poses[n], plate)
         assert all((poses[n][2] == plate).all() for n, _ in FINS[:OWN])
         _P["fins"] = plate, poses
     return _P["fins"]
-
-
-WORN = dict(left2=("pouch0", "pelfin"), right2=("boy-idle",))                  # whose place on the glass a fin's bands have a part of, and who stands there without it
-GONE = dict(left2=("pouch0",), right2=("boy-one",))
-
-
-def worn(n, pics, plate):
-    """A FIN THAT IS WON LEAVES THE FEET OF WHO WORE IT, and that place is in part the fin's own bands' (an address is one thing's): so in the poses of the fin that is there, those addresses
-    have the feet without it. Which they are is what its bands cover, and its bands are worked out from its poses: round, until they are the same."""
-    import numpy as np
-    bare = art_()["bare"].copy()
-    for s in GONE[n]:
-        put_on(bare, art_()["sprites"][s])
-    had = np.zeros((LINES, 320), bool)
-    for s in WORN[n] + GONE[n]:
-        q = np.zeros((LINES, 320), np.uint8)
-        put_on(q, art_()["sprites"][s])
-        had |= q != 0
-    mask, out = np.zeros((LINES, 80), bool), pics
-    for _ in range(9):
-        f = N.fin(n, out, plate, MOST)
-        now = mask.copy()
-        for q in [f["clean"]] + f["bands"]:
-            for y0, y1, x0, x1 in q:
-                now[f["y"] + y0:f["y"] + y1, f["x"] + x0:f["x"] + x1] = True
-        if (now == mask).all():
-            return out
-        mask = now
-        m = np.repeat(mask, 4, 1) & had
-        out = []
-        for p in pics[:-1]:
-            a, own = p.copy(), p != plate
-            a[m & ~own] = bare[m & ~own]
-            out.append(a)
-        out.append(plate)
-    raise SystemExit("ffsurf: %s's bands and the feet beside them come to no end" % n)
 
 
 def card_picture(name):
@@ -430,30 +404,45 @@ def turn():
 
 
 def second_ball():
-    """What lies in the VGA's second ball's segment: the colours, then the cast's second block."""
-    b = pal_block() + cast()[1]
-    assert len(b) <= 0xFB00, "the colours and the cast's second block are %d bytes" % len(b)
+    """What lies in the VGA's second ball's segment: the colours, and the pictures of who stands (FFLP_THERE)."""
+    stand()
+    b = pal_block() + SC.loose_block(art_()["sprites"], art_()["pal"], 0, len(pal_block()))[3]
+    assert len(b) <= 0xFB00, "the colours are %d bytes" % len(b)
     return b
 
 
-def cast():
-    """The cast's two blocks (tools/ffcast.py), the second to lie behind the colours; checked, every pose after every other."""
-    if "cast" not in _P:
+def used():
+    """The addresses that are a flipper's or a display's."""
+    import numpy as np
+    m = np.zeros((LINES, 80), bool)
+    for f in sprites("vga"):
+        for q in [f["clean"]] + f["bands"]:
+            for y0, y1, x0, x1 in q:
+                m[f["y"] + y0:f["y"] + y1, f["x"] + x0:f["x"] + x1] = True
+    for x, y in DISPLAYS:
+        m[y:y + 48, x // 4:x // 4 + 32] = True
+    return m
+
+
+def stand():
+    """(his mouth's pictures, the boxes): what stands in one place and is drawn, whole (tools/ffsurfcast.py). A mouth writes the addresses that any two of them have another, and none of an eye's
+    entries, which are colours."""
+    if "stand" not in _P:
         import numpy as np
-        used = np.zeros((LINES, 80), bool)
-        for f in sprites("vga"):
-            for q in [f["clean"]] + f["bands"]:
-                for y0, y1, x0, x1 in q:
-                    used[f["y"] + y0:f["y"] + y1, f["x"] + x0:f["x"] + x1] = True
-        for x, y in DISPLAYS:
-            used[y:y + 48, x // 4:x // 4 + 32] = True
-        a = art_()
-        bare = np.where(a["idx"] != a["bare"], a["bare"], picture()[0])        # (his own two at rest are on it as they are on the plate)
-        _P["boxes"], _P["castcut"] = SC.boxes(picture()[0], bare, a["sprites"], a["pal"], used)
-        at, _P["castsaid"] = len(pal_block()), []
-        _P["cast"] = SC.C.build(_P["boxes"], 0xFB00, (at, 0xFB00 - at), _P["castsaid"].append)
-        SC.C.checked(_P["boxes"], _P["cast"], used, at)
-    return _P["cast"]
+        a, u = art_(), used()
+        x0, y0, x1, y1 = a["mbox"]
+        left = x0 // 4 * 4
+        pad = ((0, 0), (x0 - left, -x1 % 4))
+        m = [np.pad(p, pad) for p in a["mouths"].values()]
+        t = np.stack(m)
+        differs = np.repeat((t != t[0]).any(0).reshape(y1 - y0, -1, 4).any(2), 4, 1)
+        assert not (differs.reshape(y1 - y0, -1, 4).any(2) & u[y0:y1, left // 4:(x1 + 3) // 4]).any(), "his mouth is in a flipper's place"
+        _P["mouth"] = left, y0
+        ground = a["bare"].copy()
+        ground[a["idx"] != a["bare"]] = a["bare"][a["idx"] != a["bare"]]
+        _P["stand"] = [np.where(differs & (p != 0), p, SC.HOLE).astype(np.uint8) for p in m], SC.boxes(ground, a["sprites"], a["pal"], u)
+        SC.pictures(a["sprites"], a["pal"], _P["stand"])
+    return _P["stand"]
 
 
 def place_check():
@@ -468,13 +457,24 @@ def place_check():
             out += [int(v) for v in ln.split(";")[0].split(None, 1)[1].split(",")]
     h = table("ffov_halves")
     a = art_()
+    mouths, boxes = stand()
     pics = SC.pictures(a["sprites"], a["pal"])
-    slots = [(0, 16)] * 3 + [(SC.FIRST["DIVER"], SC.FIRST["SHOAL"]), (SC.FIRST["SHOAL"], SC.FIRST["BOTTLE"]), (SC.FIRST["BOTTLE"], SC.FIRST["PUFF"]), (SC.FIRST["PUFF"], SC.FIRST["PEEK"])]
-    for i, (lo, hi) in enumerate(slots):
-        for k in range(lo, hi):
+    for i, n in enumerate(SC.SLOTS[:5]):
+        for k in range(*SC.SPAN[n]):
             (ph, pw), (_, hx, hy) = SC.drawn(k, a["sprites"], a["pal"]).shape, pics[k]
             if max(hx, pw - hx) + 2 > h[2 * i] or max(hy, ph - hy) > h[2 * i + 1]:
-                raise SystemExit("ffsurf: picture %d is larger than ffocv.inc's ffov_halves has it for slot %d" % (k, i))
+                raise SystemExit("ffsurf: picture %d is larger than ffocv.inc's ffov_halves has it for %s" % (k, n))
+    at, want = SC.FIRST["BOX"], []
+    for _, x, y, p, _ in boxes:
+        want += [x, y, at, y + p[0].shape[0]]
+        at += len(p)
+    if table("ffov_boxat") != want:
+        raise SystemExit("ffsurf: the boxes stand at %s (x, line, first picture, last line and 1) and ffocv.inc has %s" % (want, table("ffov_boxat")))
+    src = (ROOT / "apps/flipper/ffocv.inc").read_text()
+    names = {k: int(v) for k, v in re.findall(r"^(FFOVP_\w+|FFOV_MOUTH[XY])\s+equ (\d+)", src, re.M)}
+    ours = dict({"FFOVP_" + k: v for k, v in SC.FIRST.items()}, FFOV_MOUTHX=_P["mouth"][0], FFOV_MOUTHY=_P["mouth"][1])
+    if names != ours:
+        raise SystemExit("ffsurf: ffocv.inc has its pictures at %s, and they are at %s" % (names, ours))
 
 
 def flip_chunk(card, store):
@@ -515,11 +515,12 @@ def flip_chunk(card, store):
 END = {None: 0, "low": 1, "top": 2}
 ARTS = E.ARTS
 LAMPRUNS = ["finlamps", "air", "bulbs", "gulllamp"]                             # ffocp.inc FFOM_*
-CYCLERUNS = ["kelp", "anemone", "glow", "beam", "wind", "rays", "prop", "pennant"]      # by the module's clock: FFO_WAKE has a bit for each
-STATERUNS = ["skin", "skin2", "current", "sea", "under", "eye"]                 # ffocp.inc FFOS_*
+CYCLERUNS = ["kelp", "anemone", "glow", "prop"]                                 # by the module's clock: FFO_WAKE has a bit for each
+STATERUNS = ["skin", "skin2", "current", "sea", "under", "eye", "birds", "birds2", "pelican", "eyes"]      # ffocp.inc FFOS_*
+FIRST = dict(skin=4, skin2=12, birds=4, birds2=12, pelican=4, eyes=4)             # FFZU_FIRST, FFZU_PAIR: a reaction goes before all that turns by itself, and a thing of two groups in one window
 LOOKS = ["noon", "gold", "deep", "noon", "noon"]                                # ffocp.inc FFOK_*, and two that nobody asks for
 MOODS = ["blush", "white", "hunt"]                                             # ffocc.inc FFOFE_*, from 1
-SPARE = [(254, 2, 1), (255, 1, 2)]                                              # entries of an end no run has: black, so that a bank says all of its own
+SPARE = [(254, 2, 1), (254, 2, 2)]                                              # entries of an end no run has: black, so that a bank says all of its own
 six = E.six
 
 
@@ -529,8 +530,45 @@ def runs_by_name():
         r = dict(art_()["runs"])
         r["skin2"] = dict(r["skin"], start=r["skin"]["start"] + 24, n=11)
         r["skin"] = dict(r["skin"], n=24)
+        at = art_()["at"]                          # (and what of the top end stands by the state: birds of two phases a group, the pelican; his eyes are both ends')
+        for n, a, k, z in (("birds", at["birds"], 14, "top"), ("birds2", at["birds"] + 14, 14, "top"), ("pelican", at["pelican"], 18, "top"), ("eyes", at["eyes"], 19, None)):
+            r[n] = dict(name=n, start=a, n=k, zone=z, ms=0, frames=None)
         _P["runs"] = r
     return _P["runs"]
+
+
+def look_pal(look):
+    s = art_()["looks"][look]
+    return s["art"] or art_()["pal"][:64].tobytes()
+
+
+def by_state(name, look):
+    """The pictures of what stands by the state, in ffocv.inc's order: the birds' (a phase and its wings; the last, none there), the pelican's (a puff and an eye), his eyes' (open and shocked, six
+    places each; then lids of his skin's colour, FFON_LIDS a kind: half shut on the ball's side three, and shut)."""
+    a = art_()
+    pal = look_pal(look)
+    at = lambda e: tuple(pal[3 * e:3 * e + 3])                                      # noqa: E731
+    if name in ("birds", "birds2"):
+        o = 0 if name == "birds" else 2
+        q = a["states"]["birds"]
+        return [painted(q[2 * (p + o) + w][7 * o:][:14], at(a["flat"])) for p in (0, 1) for w in (0, 1)] + [painted(["x"] * 14, at(a["flat"]))]
+    if name == "pelican":
+        return [painted(q, at(a["crest"])) for q in a["states"]["pelican"]]
+    fixed = [painted(q, None) for q in a["states"]["eyes"]]
+    assert len(fixed) == here("FFON_EYES")
+    return fixed + [f for q in frames("skin", look)[::2] for f in lids(q)]
+
+
+def painted(q, x):
+    """A state's colours, with x for those the look, or his mood, has the say of (trial.py game())."""
+    return bytes(v for c in q for v in (x if c == "x" else c))
+
+
+def lids(skin):
+    """His eyes half shut, looking down left, down and down right, and shut, with his skin as `skin` has it."""
+    v = [painted(q, tuple(skin[3:6])) for q in art_()["states"]["lids"]]
+    assert len(v) == here("FFON_LIDS")
+    return v
 
 
 def ms(name, look):
@@ -540,6 +578,8 @@ def ms(name, look):
 
 def frames(name, look):
     """A run's pictures in a look (a half of his skin's cut out of the whole)."""
+    if runs_by_name()[name]["frames"] is None:
+        return by_state(name, look)
     base = name.rstrip("2")
     s = art_()["looks"][look]["runs"].get(base)
     fr = s[0] if s else art_()["runs"][base]["frames"]
@@ -553,6 +593,8 @@ def behind(name):
     if name in ("skin", "skin2"):
         o = r[name]["start"] - r["skin"]["start"]
         return [f[3 * o:][:3 * r[name]["n"]] for f in a["feels"]]
+    if name == "eyes":
+        return [v for f in a["feels"] for v in lids(f)]
     return a["waves"]["small"].get(name, []) + a["waves"]["big"].get(name, []) + a["splash"].get(name, [])
 
 
@@ -589,13 +631,13 @@ def pal_block():
     groups = [(s, n, END[z], 1) for s, n, z in ARTS] + [(64, 16, 0, 1)]
     groups += [(q["start"], q["n"], end(q), 1) if q else (0, 0, 0, 1) for q in lamps]
     groups += [(q["start"], q["n"], end(q), len(q["frames"])) if q else (0, 0, 0, 1) for q in cycles]
-    groups += [(q["start"], q["n"], end(q), 1) if q else (SPARE[i] + (1,) if i < len(SPARE) else (0, 0, 0, 1)) for i, q in
-               zip([0] * len(STATERUNS) + list(range(A["FFZ_NST"])), states)]
+    groups += [(q["start"], q["n"], end(q) | FIRST.get(STATERUNS[i], 0), 1) if q else (SPARE[i] + (1,) if i < len(SPARE) else (0, 0, 0, 1)) for i, q in
+               zip(range(-len(STATERUNS), A["FFZ_NST"]), states)]
     assert len(groups) == A["FFZ_NG"] and all(n <= 24 and f < 128 for _, n, _, f in groups)
     for z in ("low", "top"):                       # an end's groups are its bank, every entry once
-        own = sorted(e for s, n, q, _ in groups if q == END[z] for e in range(s, s + n))
+        own = sorted(e for s, n, q, _ in groups if q & 3 == END[z] for e in range(s, s + n))
         assert own == [*range(48, 64), *range(192, 256)], "the end %s does not say what every entry of its bank is" % z
-    both = [e for s, n, q, _ in groups if not q for e in range(s, s + n)]
+    both = [e for s, n, q, _ in groups if not q & 3 for e in range(s, s + n)]
     assert len(both) == len(set(both)) and max(both) < 192
     head = bytearray(base)
     fl, fms = flare()
@@ -695,7 +737,8 @@ def ball_chunk(card):
         struct.pack_into("<HHH", b, A["FFBV_PAIR"], len(b), NFL * NPOSE ** 2, n)
         b += lists
         b += bytes(len(b) & 1)
-        more, _P["loose"], _ = SC.loose_block(art_()["sprites"], art_()["pal"], len(b))
+        stand()
+        more, _P["loose"], _, _ = SC.loose_block(art_()["sprites"], art_()["pal"], len(b), len(pal_block()))
         b += more
         assert len(b) <= 0xFB00, "the ball's chunk is %d bytes" % len(b)
     return bytes(b)
@@ -732,7 +775,7 @@ def describe():
           sprites=sprites, vga_side_rows=vga_side_rows, flip_store=flip_store, flip_chunk=flip_chunk, cover_bits=lambda card: None, text_chunk=text_chunk, shots=shots,
           **SHOW.use(A),
           ball_chunk=ball_chunk, ball_pixels=ball_pixels, ball_palette=ball_palette, second_ball=second_ball, flip_store6=flip_store6, pose_boxes=pose_boxes, pose_boxes6=pose_boxes6, behind_picture=behind_picture,
-          cast_chunk=lambda: cast()[0], vga_behind=lambda: turn()[0], _ball=lambda: (None, _Poles()), POLE0=tuple(ball_()["start"]))
+          vga_behind=lambda: turn()[0], _ball=lambda: (None, _Poles()), POLE0=tuple(ball_()["start"]))
     return F
 
 
@@ -742,9 +785,11 @@ if __name__ == "__main__":
         f = sprites("vga")
         print("ffsurf: the flippers' store %d of 8,560 addresses, %d beside the compose buffer; the turns' pairs %d and %d" % (
             _P["store"], sum(len(r) for v in _P["side"].values() for r in v) // 4, sum(map(N.size, f[4:6])), sum(map(N.size, f[6:8]))))
-        cast()
-        print("\n".join("ffsurf: the cast:" + v for v in _P["castcut"] + _P["castsaid"]))
-        print("ffsurf: the loose things %d bytes behind the ball's; the ball's chunk %d, the colours' %d" % (len(SC.loose_block(art_()["sprites"], art_()["pal"], 0)[0]), len(ball_chunk("vga")), len(second_ball())))
+        print("ffsurf: what stands and is drawn: a mouth %s addresses; %s" % ("/".join(str(int((p != SC.HOLE).reshape(-1, 4).any(1).sum())) for p in stand()[0]), "; ".join("%s %d by %d, %d%s" % (
+            n.lower(), p[0].shape[1] // 4, p[0].shape[0], (p[0] != SC.HOLE).reshape(-1, 4).any(1).sum(), ", %d cut for a flipper" % cut if cut else "") for n, _, _, p, cut in stand()[1])))
+        clocks = SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0)[2]
+        print("ffsurf: thousand clocks to draw: " + "; ".join("%s %s" % (n.lower(), " ".join("%d" % round(c / 1000) for c in clocks[a:b])) for n, (a, b) in SC.SPAN.items()))
+        print("ffsurf: the loose things %d bytes behind the ball's; the ball's chunk %d, the colours' %d" % (len(SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0)[0]), len(ball_chunk("vga")), len(second_ball())))
         print("ffsurf: the colours %d bytes, the turning pairs %d; a CGA's poses %d, a Hercules's %d" % (
             len(pal_block()), len(turn()[0]), *(sum(map(len, CARD.store(SELF, c)[0].values())) for c in ("cga", "herc"))))
     F.main()

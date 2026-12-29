@@ -1,186 +1,1101 @@
 ; =============================================================================
-; os8088 - apps/flipper/ffocv.inc - EIGHT WAYS' CAST AND LOOSE THINGS ON A VGA (FLIPPER-SPEC
-; 120.17, 120.18): what ffocc.inc says, asked of the module. The boxes are the cast's writer's
-; (ffcastq.inc; tools/ffsurfcast.py parts() has them in this order), written in what an image
-; has left; ONE loose thing is made again in an image, and none in one that has a flipper at
-; work, is long, or has spent its time. tests/flipper/ffo1.py --story holds the glass to it.
+; os8088 - apps/flipper/ffocv.inc - EIGHT WAYS ON A VGA: WHO LOOKS HOW (FLIPPER-SPEC 126). What moves,
+; or must answer at once, is COLOUR: the gulls, the pelican, his eyes and his skin are groups by the
+; state (FFOS_*), told here, and change whole. What is drawn is ONE THING AN IMAGE, whole: his
+; mouth, what goes with the ball, the diver ...(ffloose.inc). Nothing of anybody is ever half done.
+;
+;   ffov_event  an event: it says who has to change, and wakes those whose time that is
+;   ffov_image  once an image. NOTHING IS LOOKED FOR: what goes by a time has it in [ffov_next], the
+;               soonest of them is [ffov_wake], and what is wanted drawn has a bit in [ffov_need]. An
+;               image with nothing to do pays a compare for the one and a test for the other
+;
+; The pictures' numbers are tools/ffsurfcast.py's FIRST, and the places its boxes()'; tools/ffsurf.py
+; refuses others. (The small cards' is ffocx.inc, by ffocc.inc's rule.)
 ; =============================================================================
-CAST_N      equ 8               ; face, pelican, boy, clam, moray, wreck, gondola, what a gull let go
-%macro CAST_SOFT 0              ; NO PIECE IS WRITTEN UNDER WHAT LIES ON IT: with care it is 60k clocks,
-    mov al, 0FEh                ; for the beam is waited for. The birds move on; and the ball is in
-    sub al, [ffov_eyes]         ; the pelican's pouch while he fills it (ffo_where). (0FDh: his face
-%endmacro                       ; before all others)
-%include "ffcastq.inc"
-FFOVP_THIEF equ 12              ; the module's pictures (tools/ffsurfcast.py FIRST): a gull's
-FFOVP_EDGE  equ 15              ; are four a bird; what of the thief is not over the edge;
-FFOVP_DIVER equ 16
-FFOVP_SHOAL equ 28
-FFOVP_LEAD  equ 32              ; the half of a shoal that is out of the rocks, the left's, the
-FFOVP_BOTTLE equ 40             ; right's
-FFOVP_PUFF  equ 42
-FFOVP_PEEK  equ 52
-FFOV_PEEK   equ FFOG_N          ; ...and his head under the board, the last slot
-FFOV_N      equ FFOG_N + 1
+FFOVP_DIVER equ 0
+FFOVP_SHOAL equ 12
+FFOVP_LEAD  equ 16              ; the half of a shoal that is out of the rocks, the left's, the
+FFOVP_BOTTLE equ 24             ; right's
+FFOVP_PUFF  equ 26
+FFOVP_FEATHER equ 36
+FFOVP_PEEK  equ 39              ; ...and his head under the board
+FFOVP_MOUTH equ 47
+FFOVP_BOX   equ 53
+FFOV_MOUTHX equ 132
+FFOV_MOUTHY equ 276
+FFOV_SDIVER equ 0               ; the module's slots: FFOG_* from the diver on, ...
+FFOV_SSHOAL equ 1
+FFOV_SBOTTLE equ 2
+FFOV_SPUFF  equ 3
+FFOV_SPEEK  equ 4               ; ...his head,
+FFOV_SMOUTH equ 5               ; his mouth, which has a cell of its own, and what stands in one place
+FFOV_SBOX   equ 6
+FFOV_N      equ 7
+%if FFOG_DIVER != 3 || FFOG_PUFF - FFOG_DIVER != FFOV_SPUFF
+ %error "ffocv.inc: a slot of the module's is one of ffo_goes' and 3 less"
+%endif
 FFOV_STAYS  equ 18              ; images his head stays under the board, once it is there: half a second
-FFOV_QUIET  equ 12              ; images from a stroke that have nothing of these in them
-; PIT counts to the sync that a piece of work wants, with what comes after it in the image (10,000 to
-; 12,000: the ball composed, the sound, a display's few dots, the frame's end):
-FFOV_AFTER  equ 12200           ; ...the writer, for one ask
-FFOV_LOOK   equ 15000           ; ...who looks how
-FFOV_COLS   equ 17000           ; ...what the colours do: 5k to 6k of them
-FFOV_WHOLE  equ 20500           ; ...a thing's making: all of it; the first half; the other
-FFOV_CELL   equ 13000
-FFOV_REST   equ 16000
-FFOV_DISP   equ 9000            ; ...and as many more while a clip shows or a page is being drawn
+FFOV_EYEY   equ 295             ; units: a ball over this is over his eyes (line 246)
+FFOV_LATE   equ 2               ; images his mouth waits for one with the time, and then no longer
 
-; ffov_init - every box and thing as the plate has them. Clobbers AX, CX, DI, ES
+; --- his mouth, his lids, the pelican's eye, by the pictures' own order (trial.py) ------------------------
+FFOVM_WRY   equ 0
+FFOVM_SMILE equ 1
+FFOVM_GRIN  equ 2
+FFOVM_O     equ 3
+FFOVM_GRIT  equ 4
+FFOVM_PUFF  equ 5
+FFOVL_OPEN  equ 0 << 4
+FFOVL_SHOCK equ 1 << 4
+FFOVL_HALF  equ 2 << 4
+FFOVL_SHUT  equ 3 << 4
+FFOVE_HALF  equ 0
+FFOVE_WIDE  equ 1
+FFOVE_SHOCK equ 2
+FFOVE_SHUT  equ 3
+
+; --- who is woken by a time ([ffov_next], a word each, in the order of ffov_procs) ------------------------
+%assign FFOVW_N 0
+%macro FFOVW 1-*
+ %rep %0
+FFOVW_%1 equ 2 * FFOVW_N
+  %assign FFOVW_N FFOVW_N + 1
+  %rotate 1
+ %endrep
+%endmacro
+    FFOVW WAVE, SKIN, CURRENT, SEA, UNDER, WING, GAZE, LOOK, PELICAN, LAMPS, BOX
+
+; PIT counts to the sync that a piece of work wants, with what comes after it in the image: the
+; display's look, the ball composed, the frame's end
+FFOV_AFTER  equ 6000
+FFOV_DISP   equ 3000            ; ...and as many more while a clip shows or a page is being drawn
+
+%macro FFOV_WAKE 1              ; %1 has its time now. Clobbers AX
+    mov ax, [ffs_t]
+    mov [ffov_next + FFOVW_%1], ax
+    mov [ffov_wake], ax
+%endmacro
+
+; ffov_init - every thing as the plate has it, and everybody's time now. ffov_new - a new game: the
+; times. Clobbers AX, CX, DI, ES
 ffov_init:
-    mov byte [ffe_ahq], 1
-    call cast_init
+    push ds
+    pop es
     mov di, ffov_pic
     mov cx, FFOV_N
     mov al, 0FFh
     rep stosb
-    ret
-
-; -----------------------------------------------------------------------------
-; ffov_boxes - an image of the cast's: the pose of each, asked for if it is another. Clobbers
-; all but DS
-; -----------------------------------------------------------------------------
-ffov_boxes:
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
-    je .vga
-.r:
-    ret
-.vga:
+    mov di, ffov_bshow
+    mov cx, FFOV_NBOX
+    xor al, al
+    rep stosb
+    mov byte [ffov_need], FFOVD_MOUTH ; (asked for once while nothing lies on it: its cell is filled)
+ffov_new:
     push ds
     pop es
-    mov di, ffov_want
-    mov si, ffo_ps
-    mov al, [si + FFOX_FACE]
-    cmp al, FFOX_FACE_NONE      ; (and has them till he is to be seen there)
-    jne .face
-    cmp byte [ffov_pic + FFOV_PEEK], 0FFh
-    jne .face
-    mov al, [cast_p]
-.face:
-    stosb
-    mov al, [si + FFOX_PELICAN] ; (a first puff is no other picture; by five, his fin gone;
-    sub al, 1                   ; and as he rests, a fish on his bill)
-    adc al, 0
-    mov ah, [si + FFOX_PELFIN]
-    mov dx, 10 << 8 | 5
-    jnz .pel
-    test byte [si + FFOX_FED], 1
-    jz .pel
-    mov dl, 1
-    add al, dh
-.pel:
-    or ah, ah
-    jz .pel1
-    add al, dl
-.pel1:
-    stosb
-    mov al, [si + FFOX_BOY]     ; (by four; and with a fish, two of his poses)
-    mov ah, [si + FFOX_BOYFIN]
-    shl ah, 1
-    cmp al, FFOX_BOY_HIT
-    jae .boy
-    test byte [si + FFOX_FED], 2
-    jz .boy
-    add al, 8
-    jmp short .boy1
-.boy:
-    shl ah, 1
-.boy1:
-    add al, ah
-    stosb
-    add si, byte FFOX_CLAM      ; the clam, the moray, the wreck, the gondola, what a gull let go:
-    movsw                       ; as they are called
-    movsw
-    movsb
-    mov si, ffov_want
-    mov di, cast_p
-    lodsb                       ; HIS EYES COME BACK before all else, and in a flip's images too
-    cmp al, FFOX_FACE_NONE
-    mov al, 0
-    je .e
-    cmp byte [di], FFOX_FACE_NONE
-    jne .e1
-    mov byte [ffov_shy], 0
-    inc ax
-.e:
-    mov [ffov_eyes], al
-.e1:
-    dec si
-    mov cx, CAST_N / 2
-    repe cmpsw
-    je .r
-    cmp byte [ffov_busy], 0     ; (told already that an image begins: ffov_wait)
-    jne .told
-    inc byte [ffov_busy]
-    call cast_image
-.told:
-    xor bx, bx
-.p:
-    mov al, [ffov_want + bx]
-    cmp al, [cast_p + bx]
-    je .n
-    push bx
-    mov dl, al
-    mov al, bl
-    call cast_ask
-    pop bx
-.n:
-    inc bx
-    cmp bl, CAST_N
-    jb .p
+    mov di, ffov_next
+    mov cx, FFOVW_N + 1         ; (and [ffov_wake])
+    mov ax, [ffs_t]
+    rep stosw
+    mov word [ffov_lookt], ax
+    mov word [ffov_pelt], ax
+    mov byte [ffov_looks], 0
+    mov byte [ffov_mouth], FFOVM_WRY
+    mov byte [ffov_feather], 0
     ret
-%if FFOX_SPLAT - FFOX_CLAM != 4 || CAST_N != 8 || FFOX_PELICAN_FLINCH != 4 || FFOX_BOY_CHEER != 3
- %error "ffov_boxes: the boxes are not as it goes through them"
-%endif
 
-; ffov_quiet - every image: a Shift that has gone down over a ball in play keeps the next third of
-; a second clear, as a strike does (ffo_event). Clobbers AX
-ffov_quiet:
-    cmp byte [ffe_quiet], 0
-    je .k
-    dec byte [ffe_quiet]
-.k:
-    cmp byte [ffov_seen], FFOV_STAYS
-    adc byte [ffov_seen], 0
-    mov ah, [ffs_keys]
-    mov al, ah
-    xchg al, [ffov_keys]
-    not al
-    and al, ah
-    test al, FFI_LEFT | FFI_RIGHT
-    jz .view
-    cmp byte [ffs_state], FFST_PLAY
-    jne .view
-    mov byte [ffe_quiet], FFOV_QUIET
-    cmp byte [ffo_age], 3       ; (nor do the colours go in its first six)
-    jbe .r
-    mov byte [ffo_age], 3
+FFOVD_MOUTH equ 1               ; [ffov_need]: his mouth is to change
+FFOVD_PUFF  equ 2               ; ...something goes with the ball, or falls, or splashes
+FFOVD_BOX   equ 4               ; ...somebody who stands
+FFOVD_PEEK  equ 8               ; ...his head is on its way under the board, or there
+FFOVD_HALF  equ 16              ; ...what is begun and not on the glass
+FFOVD_SWIM  equ 32              ; ...the diver, the shoal, the bottle: always
+
+; -----------------------------------------------------------------------------
+; ffov_event - AH = an event, AL its argument, its step done. Clobbers all but DS
+; -----------------------------------------------------------------------------
+ffov_event:
+    mov byte [ffov_timed], 1
+    cmp ah, FFEV_GULL
+    jne .looks
+    mov bl, al                  ; FEATHERS where it was hit, and its wings go quicker
+    xor bh, bh
+    shl bx, 1
+    mov cx, [ffs_gx + bx]
+    mov [ffov_fx], cx
+    mov cx, [ffs_gy + bx]
+    mov [ffov_fy], cx
+    mov byte [ffov_feather], 1
+    mov cx, [ffs_t]
+    mov [ffov_ft], cx
+    or byte [ffov_need], FFOVD_PUFF
+    push ax
+    FFOV_WAKE WING
+    pop ax
+.looks:
+    mov si, ffov_faces
+.f:
+    cmp ah, [si]
+    je .face
+    add si, byte 3
+    cmp si, ffov_faces1
+    jb .f
+    jmp short .others
+.face:
+    push ax
+    mov al, [si + 2]            ; HOW HE TAKES IT, and for so many tenths
+    mul byte [ffq + FFQ_TENTH]
+    add ax, [ffs_t]
+    mov [ffov_lookt], ax
+    mov [ffov_next + FFOVW_LOOK], ax
+    mov al, [si + 1]
+    mov ah, al
+    and ax, 0F00Fh
+    mov [ffov_mouth], ax        ; (and [ffov_lid])
+    or byte [ffov_need], FFOVD_MOUTH
+    FFOV_WAKE GAZE
+    pop ax
+.others:
+    cmp ah, FFEV_PELICAN
+    jne .n1
+    mov bx, (4 | FFOVE_SHOCK) | 5 << 8 ; THE PELICAN is hit: his pouch jumps
+    jmp short .pel
+.n1:
+    cmp ah, FFEV_LAUNCH
+    je .throws
+    cmp ah, FFEV_TOSS
+    jne .n2
+    or al, al
+    jnz .n2
+.throws:
+    mov bx, FFOVE_SHOCK | 3 << 8
+.pel:
+    push ax
+    mov [ffov_pel], bl
+    mov al, bh
+    mul byte [ffq + FFQ_TENTH]
+    add ax, [ffs_t]
+    mov [ffov_pelt], ax
+    FFOV_WAKE PELICAN
+    pop ax
+.n2:
+    mov si, ffov_wakes          ; ...AND WHO ELSE IS CONCERNED: what goes with the ball, what stands
+.w:
+    cmp ah, [si]
+    je .wk
+    inc si
+    inc si
+    cmp si, ffov_wakes1
+    jb .w
+    ret
+.wk:
+    mov al, [si + 1]
+    or [ffov_need], al
+    test al, FFOVD_BOX
+    jz .w1
+    FFOV_WAKE BOX
+.w1:
+    FFOV_WAKE WAVE              ; (a splash has its light)
+    FFOV_WAKE LAMPS
+    FFOV_WAKE SKIN
+    ret
+%macro FFOVF 4                  ; an event, his mouth, his lids, tenths
+    db FFEV_%1, FFOVM_%2 | FFOVL_%3, %4
+%endmacro
+ffov_faces:
+    FFOVF GULL, GRIN, OPEN, 9
+    FFOVF PELICAN, SMILE, OPEN, 8
+    FFOVF BOY, SMILE, OPEN, 8
+    FFOVF LAUNCH, SMILE, OPEN, 6
+    FFOVF SCOOP, GRIN, OPEN, 14
+    FFOVF TOSS, GRIN, OPEN, 14
+    FFOVF GONDOLA, SMILE, OPEN, 8
+    FFOVF DIVER, SMILE, OPEN, 8
+    FFOVF BOOM, GRIT, HALF, 6
+    FFOVF BOAT, GRIT, HALF, 8
+    FFOVF MORAY, GRIT, HALF, 8
+    FFOVF PUSH, GRIT, OPEN, 8
+    FFOVF DUNK, PUFF, SHUT, 6
+    FFOVF FIN, SMILE, HALF, 23
+    FFOVF RIDE, GRIN, OPEN, 14
+    FFOVF JACKPOT_, GRIN, OPEN, 14
+    FFOVF SPOUT, GRIN, OPEN, 14
+    FFOVF GOLD, GRIN, OPEN, 14
+    FFOVF PEARL, GRIN, OPEN, 14
+    FFOVF LOST, O, SHOCK, 13
+    FFOVF FLAT, O, SHOCK, 13
+    FFOVF SPLAT, GRIT, HALF, 40
+    FFOVF CLEAN, SMILE, OPEN, 8
+    FFOVF STIR, GRIT, HALF, 20
+ffov_faces1:
+ffov_wakes:
+    db FFEV_SPLASH, FFOVD_PUFF, FFEV_PUSH, FFOVD_PUFF, FFEV_LOST, FFOVD_PUFF, FFEV_FED, FFOVD_PUFF
+    db FFEV_SPOUT, FFOVD_PUFF, FFEV_RIDE, FFOVD_PUFF, FFEV_FLAT, FFOVD_PUFF, FFEV_DROP_, FFOVD_PUFF
+    db FFEV_SPLAT, FFOVD_BOX, FFEV_CLEAN, FFOVD_BOX, FFEV_FIN, FFOVD_BOX, FFEV_GOLD, FFOVD_BOX
+    db FFEV_PEARL, FFOVD_BOX, FFEV_MORAY, FFOVD_BOX, FFEV_GONDOLA, 0, FFEV_ABOARD, FFOVD_BOX
+    db FFEV_HANG, FFOVD_BOX, FFEV_HANGEND, FFOVD_BOX, FFEV_SERVE, FFOVD_BOX, FFEV_SWELL, 0, FFEV_LIT, 0
+ffov_wakes1:
+
+; -----------------------------------------------------------------------------
+; ffov_image - AN IMAGE, [ffo_steps] steps since the last. [ffov_tell] = 1: the module has something
+; new to be told. Clobbers all but DS
+; -----------------------------------------------------------------------------
+ffov_image:
+..@ffo_t_ov0:
+    mov byte [ffov_tell], 0
+    call ffov_fins
+    mov dx, [ffs_t]             ; the steps since the last image
+    mov ax, dx
+    xchg ax, [ffoc_was]
+    sub dx, ax
+    cmp dx, 16
+    jbe .dt
+    mov dx, 16
+.dt:
+    mov [ffoc_dt], dl
+    mov al, [ffoc_tick]         ; TENTHS, for what beats by them (ffo_goes)
+    add al, dl
+    cmp al, [ffq + FFQ_TENTH]
+    jb .t0
+    sub al, [ffq + FFQ_TENTH]
+    inc byte [ffo_ten]
+.t0:
+    mov [ffoc_tick], al
+    cmp byte [ffov_timed], 0    ; WHAT AN EVENT BEGAN (ffoc_event's timers), while any is left
+    je .t1
+    call ffoc_timers
+    mov [ffov_timed], al
+.t1:
+    mov al, [ffs_lap]           ; THE GULLS HAVE HOPPED: in the image they are there
+    cmp al, [ffov_lap]
+    je .hop0
+    call ffov_birds
+.hop0:
+    cmp byte [ffs_state], FFST_WAIT ; THE PELICAN FILLS as the key says, in every image it does
+    jne .pel0
+    call ffov_pelican
+.pel0:
+    mov ax, [ffs_t]             ; WHOEVER'S TIME IT IS
+    sub ax, [ffov_wake]
+    js .under
+    xor bx, bx
+    mov cx, 7FFFh               ; CX = the soonest of the others, steps from now
+.l:
+    mov ax, [ffov_next + bx]
+    sub ax, [ffs_t]
+    jg .soon
+    push cx
+    push bx
+    call [ffov_procs + bx]      ; -> AX = steps to its next time
+    pop bx
+    pop cx
+    mov dx, [ffs_t]
+    add dx, ax
+    mov [ffov_next + bx], dx
+.soon:
+    cmp ax, cx
+    jae .ln
+    mov cx, ax
+.ln:
+    inc bx
+    inc bx
+    cmp bx, byte 2 * FFOVW_N
+    jb .l
+    add cx, [ffs_t]
+    mov [ffov_wake], cx
+.under:
+    cmp byte [ffs_wet], 2       ; HIS HEAD UNDER THE BOARD, while a ball is under water or he is on his
+    je .deep                    ; way
+    mov al, [ffo_peek]
+    or al, [ffo_deep]
+    jz .dry
+.deep:
+    mov ax, [ffe_cam]
+    mov [ffoc_cam], ax
+    call ffoc_under
+    or byte [ffov_need], FFOVD_PEEK
+.dry:
+    mov ax, [ffe_cam]
+    mov [ffoc_cam0], ax
+..@ffo_t_ov1:
+    ; ONE THING DRAWN, whole, in what the image has over
+    test byte [ffov_need], 0FFh
+    jz .r
+    jmp ffov_draws
 .r:
     ret
-.view:                          ; (AND THE IMAGE IN WHICH THE VIEW LEAVES AN END, or goes from one to the other:
-    mov ax, [ffe_cam]           ; the module puts the next one's colours together, 14k clocks)
-    cmp ax, FFZ_LOW0 - 200 + 1
-    sbb ah, ah                  ; AH = 0: the low end; AL is not what it was
-    cmp word [ffe_cam], FFZ_TOP1
-    sbb al, al                  ; AX = 0FFFFh the top end, 0FF00h the gap, 0 the low
-    xchg ax, [ffov_end]
-    cmp ax, [ffov_end]
+
+; -----------------------------------------------------------------------------
+; WHO GOES BY A TIME: each its proc, -> AX = steps to when it is to be asked again (1 up). They may
+; clobber all but DS
+; -----------------------------------------------------------------------------
+    align 2, db 0
+ffov_procs:
+    dw ffov_wave, ffov_skin, ffov_current, ffov_sea, ffov_under, ffov_wing, ffov_gaze, ffov_look
+    dw ffov_pelican, ffov_lamps, ffov_box
+%if ($ - ffov_procs) / 2 != FFOVW_N
+ %error "ffov_procs: a proc for each of FFOVW_*"
+%endif
+
+; ffov_set - state group BX shows picture AL. Clobbers nothing
+ffov_set:
+    cmp [ffo_fr + bx], al
     je .r
-    cmp byte [ffe_quiet], 1
-    adc byte [ffe_quiet], 0
+    mov [ffo_fr + bx], al
+    mov byte [ffov_tell], 1
+.r:
+    ret
+
+; ffov_round - the round at SI (ffo_round's) is a picture on, DX = 1, or back, 0FFFFh -> AL = it, AX in
+; CX: the steps it stands, by the light's own time. Clobbers BX, DX
+ffov_round:
+    mov al, [si]
+    add al, dl
+    jns .up
+    mov al, [si + 1]
+    dec ax
+.up:
+    cmp al, [si + 1]
+    jb .in
+    xor al, al
+.in:
+    mov [si], al
+    push ax
+    mov bl, [ffo_pl + FFPL_LOOK]
+    xor bh, bh
+    shl bx, 1
+    add bx, [si + 2]            ; its words of FFQ_SHOW: 65,536ths of a picture a step
+    add bx, [ffe_l + FFL_KONST]
+    mov cx, [bx]
+    xor ax, ax
+    mov dx, 1
+    div cx
+    mov cx, ax
+    pop ax
+    ret
+ffo_round:                      ; a round: its picture, how many, its words of FFQ_SHOW
+    db 0, FFON_SKIN
+    dw FFQ_SHOW
+    db 0, FFON_CURRENT
+    dw FFQ_SHOW + 6
+    db 0, FFON_SEA
+    dw FFQ_SHOW + 12
+    db 0, FFON_UNDER
+    dw FFQ_SHOW + 18
+
+; the current goes the way the current runs; a wave's pictures, or a splash's, go before the round's
+ffov_current:
+    mov si, ffo_round + 4
+    mov dx, [ffs_side]          ; (1 or -1)
+    mov ax, FFOS_CURRENT | 2 << 8
+    jmp short ffov_water
+ffov_sea:
+    mov si, ffo_round + 8
+    mov ax, FFOS_SEA | 1 << 8
+    jmp short ffov_w1
+ffov_under:
+    mov si, ffo_round + 12
+    mov ax, FFOS_UNDER | 4 << 8
+ffov_w1:
+    mov dx, 1
+ffov_water:
+    push ax
+    call ffov_round
+    pop bx
+    test [ffo_wseen], bh
+    jnz .r
+    xor bh, bh
+    call ffov_set
+.r:
+    xchg ax, cx
+    ret
+
+; HIS SKIN: his mood's pictures, a tenth each, while it lasts; and his lids are his skin
+ffov_skin:
+    mov ax, [ffo_tm + 2 * FFOT_FEEL]
+    or ax, ax
+    jnz .mood
+    mov si, ffo_round
+    mov dx, 1
+    call ffov_round
+    jmp short .put
+.mood:
+    div byte [ffq + FFQ_TENTH]  ; (330 steps at the most)
+    xor ah, ah
+    mov cl, FFON_FEEL
+    div cl
+    mov dh, ah                  ; DH = how far into its round, backwards
+    mov al, [ffo_feel]
+    mul cl
+    xchg ax, dx
+    dec dx
+    sub dl, ah                  ; DL = its picture of the moods'
+    mov al, FFON_LOOKS
+    sub al, [ffo_pl + FFPL_LOOK]
+    mov cl, FFON_SKIN
+    mul cl
+    add al, dl
+    mov cl, [ffq + FFQ_TENTH]
+    xor ch, ch
+.put:
+    xor bx, bx                  ; (FFOS_SKIN)
+    call ffov_set
+    inc bx
+    call ffov_set
+    push cx
+    call ffov_eyes
+    pop ax
+    ret
+%if FFOS_SKIN != 0 || FFOS_SKIN2 != 1
+ %error "ffov_skin: his skin is the first two groups"
+%endif
+
+; ffov_eyes - his eyes as [ffov_eye] has them, 0 to 15: a lid and where he looks, with the lids of the
+; skin that is on. Clobbers AX, BX, CX, DX
+ffov_eyes:
+    mov al, [ffov_eye]
+    cmp al, FFON_EYES           ; (open, or shocked: no lid)
+    jb .set
+    sub al, FFON_EYES
+    mov dl, al                  ; DL = 0 to 3
+    mov al, [ffo_fr + FFOS_SKIN]
+    cmp al, FFON_SKIN
+    jae .mood
+    shr al, 1                   ; (two of his calm round's have one kind of lid)
+    mov cl, FFON_EYES
+    jmp short .at
+.mood:                          ; behind the last look's round, as his skin's are
+    push ax
+    mov al, FFON_LOOKS
+    sub al, [ffo_pl + FFPL_LOOK]
+    mov dh, al
+    mov cl, FFON_SKIN
+    mul cl
+    pop cx
+    sub cl, al
+    mov al, FFON_EYEN
+    mul dh
+    xchg al, cl
+.at:
+    shl al, 1                   ; (FFON_LIDS a kind)
+    shl al, 1
+    add al, cl
+    add al, dl
+.set:
+    mov bx, FFOS_EYES
+    jmp ffov_set
+%if FFON_LIDS != 4
+ %error "ffov_eyes: four lids a kind"
+%endif
+
+; WHERE HE LOOKS: at the ball, by one of six places, five times a second and at once when something
+; happened; his lids half shut when nothing is near, and a blink
+ffov_gaze:
+    inc byte [ffov_looks]
+    mov ax, [ffs_y + 1]         ; (whole units: a line is 1.2)
+    mov dx, [ffs_x + 1]
+    xor bl, bl
+    cmp ax, FFOV_EYEY
+    jl .h
+    mov bl, 3
+.h:
+    cmp dx, 160 - 26
+    jl .v
+    inc bx
+    cmp dx, 160 + 26
+    jle .v
+    inc bx
+.v:                             ; BL = the place
+    mov cx, 28                  ; CX = when he looks again (a fifth of a second)
+    cmp byte [ffov_pic + FFOV_SPEEK], 0FFh ; HIS HEAD IS UNDER THE BOARD: up here his eyes are shut
+    jne .shut
+    cmp byte [ffo_peek], 2
+    jb .up
+    cmp byte [ffo_back], 0
+    je .shut
+.up:
+    mov bh, [ffov_lid]
+    cmp word [ffov_lookt], 0    ; (something has just happened to him)
+    jne .lid
+    mov bh, FFOVL_OPEN
+    sub ax, 300                 ; NEAR HIM: he opens them
+    FP_ABS
+    cmp ax, 75
+    ja .far
+    mov ax, dx
+    sub ax, 160
+    FP_ABS
+    cmp ax, 80
+    jbe .lid
+.far:
+    mov al, [ffov_looks]
+    cmp al, 26
+    jb .nb
+    mov byte [ffov_looks], 0
+    mov cx, 18
+    jmp short .shut
+.nb:
+    test al, 10h                ; (and now and then to follow one that is up there)
+    jz .half
+    cmp bl, 3
+    jb .lid
+.half:
+    mov bh, FFOVL_HALF
+.lid:
+    cmp bh, FFOVL_HALF
+    ja .shut
+    je .down
+    or bh, bh                   ; open or shocked: six places each
+    jz .eye
+    add bl, 6
+    jmp short .eye
+.down:                          ; (half shut he looks down, on its side)
+    cmp bl, 3
+    jb .d1
+    sub bl, 3
+.d1:
+    add bl, FFON_EYES
+    jmp short .eye
+.shut:
+    mov bl, FFON_EYES + 3
+.eye:
+    mov [ffov_eye], bl
+    push cx
+    call ffov_eyes
+    pop ax
+    ret
+
+; how he took it is over
+ffov_look:
+    mov ax, [ffov_lookt]
+    or ax, ax
+    jz .none
+    sub ax, [ffs_t]
+    jg .r
+    mov word [ffov_lookt], 0
+    mov byte [ffov_mouth], FFOVM_WRY
+    or byte [ffov_need], FFOVD_MOUTH
+    mov ax, [ffs_t]
+    mov [ffov_next + FFOVW_GAZE], ax
+.none:
+    mov ax, 2000
+.r:
+    ret
+
+; THE GULLS: three of the twelve places, four apart, have the same colours, so a phase of the four shows
+; all three; and in it wings up or down
+ffov_wing:
+    xor byte [ffov_wings], 1
+    call ffov_birds
+    mov ax, 34                  ; (a quarter of a second)
+    cmp word [ffs_rush], 0
+    je .r
+    mov al, 15
+.r:
+    ret
+; ffov_birds - as [ffs_lap] and [ffov_wings] have them. Clobbers AX, BX, CX
+ffov_birds:
+    mov al, [ffs_lap]
+    mov [ffov_lap], al
+    and al, 3
+    shl al, 1
+    or al, [ffov_wings]
+    mov ah, FFON_NOBIRD
+    cmp al, 4                   ; (two phases a group)
+    jb .a
+    sub al, 4
+    xchg al, ah
+.a:
+    mov bx, FFOS_BIRDS
+    call ffov_set
+    inc bx
+    mov al, ah
+    jmp ffov_set
+%if FFOS_BIRDS2 != FFOS_BIRDS + 1
+ %error "ffov_birds: their two groups are not together"
+%endif
+
+; THE PELICAN: his pouch by the breath, his eye. Four pictures a pouch
+ffov_pelican:
+    mov dx, 28                  ; DX = when he is asked again
+    cmp byte [ffs_state], FFST_WAIT
+    jne .play
+    mov cx, [ffs_charge]
+    jcxz .play
+    mov ax, cx                  ; (thirds of the breath)
+    shl cx, 1
+    add cx, ax
+    mov al, 4 | FFOVE_HALF
+    mov bx, [ffq + FFQ_PULL_MAX]
+    cmp cx, bx
+    jbe .set
+    mov al, 8 | FFOVE_WIDE
+    shl bx, 1
+    cmp cx, bx
+    jbe .set
+    mov al, 12 | FFOVE_WIDE
+    jmp short .set
+.play:
+    mov ax, [ffov_pelt]         ; hit, or he has just thrown one
+    or ax, ax
+    jz .rest
+    sub ax, [ffs_t]
+    jle .over
+    xchg ax, dx
+    mov al, [ffov_pel]
+    jmp short .set
+.over:
+    mov word [ffov_pelt], 0
+.rest:
+    mov al, 8 | FFOVE_HALF      ; a ball he has caught is in his pouch
+    cmp byte [ffs_state], FFST_HOLD
+    jne .blink
+    cmp byte [ffs_hold], FFOH_SCOOP
+    je .set
+.blink:
+    mov al, FFOVE_HALF
+    inc byte [ffov_blinks]
+    cmp byte [ffov_blinks], 24
+    jb .set
+    mov byte [ffov_blinks], 0
+    mov dl, 20
+    mov al, FFOVE_SHUT
+.set:
+    mov bx, FFOS_PELICAN
+    call ffov_set
+    xchg ax, dx
+    ret
+
+; THE LAMPS and the light, eight times a second; and what sleeps in the pit
+ffov_lamps:
+    call ffo_clock
+    call ffo_look
+    cmp al, [ffo_pl + FFPL_LOOK]
+    je .same
+    mov [ffo_pl + FFPL_LOOK], al
+    FFOV_WAKE SKIN              ; (his mood's pictures stand elsewhere behind another look)
+.same:
+    call ffo_lamps
+    call ffo_pit
+    mov byte [ffov_tell], 1
+    mov ax, 17
+    ret
+
+; -----------------------------------------------------------------------------
+; WHO STANDS AND IS DRAWN when he is another: [ffov_bwant], in boxes()' order. Asked now and then,
+; and when something happened to one
+; -----------------------------------------------------------------------------
+FFOV_NBOX   equ 5
+FFOV_BBOAT  equ 0
+FFOV_BMORAY equ 1
+FFOV_BCAR   equ 2
+FFOV_BSPLAT equ 3
+FFOV_BCLAM  equ 4
+ffov_box:
+    push ds
+    pop es
+    mov di, ffov_bwant
+    mov dl, [ffs_got]
+    mov al, 0                   ; the wreck: the duck, or gold
+    test dl, 1 << FFOF_BOAT
+    jz .boat
+    inc ax
+.boat:
+    stosb
+    mov al, 2                   ; the moray: wide-eyed, then two eyes in his hole
+    FFOC_T MHIT
+    jne .mor
+    dec ax
+    FFOC_T MIN
+    jne .mor
+    mov al, 0
+    test dl, 1 << FFOF_MORAY
+    jz .mor
+    mov al, 3
+.mor:
+    stosb
+    mov al, 2                   ; the gondola
+    cmp byte [ffs_state], FFST_HOLD
+    jne .car0
+    cmp byte [ffs_hold], FFOH_GONDOLA
+    je .car
+.car0:
+    dec ax
+    cmp word [ffs_hang_t], 0
+    jne .car
+    dec ax
+.car:
+    stosb
+    call ffoc_splat             ; what a gull let go
+    stosb
+    mov al, 0                   ; the clam: her fin, or a pearl
+    test dl, 1 << FFOF_CLAM
+    jz .clam
+    inc ax
+.clam:
+    stosb
+    mov si, ffov_bwant
+    mov di, ffov_bshow
+    mov cx, FFOV_NBOX
+    repe cmpsb
+    je .r
+    or byte [ffov_need], FFOVD_BOX
+.r:
+    mov ax, 28
+    ret
+
+; -----------------------------------------------------------------------------
+; ffov_draws - ONE THING, by [ffov_need]: what is begun; his mouth, when it has waited; what goes with
+; the ball; his mouth; his head; who stands; the diver, and the shoal and the bottle when none of
+; those has the turn. A thing is whole when the glass gets it. Clobbers all but DS
+; -----------------------------------------------------------------------------
+ffov_draws:
+    call ffov_time              ; DX = the counts there are to the sync
+    mov [ffov_left], dx
+    mov al, [ffov_need]
+    test al, FFOVD_HALF
+    jz .new
+    jmp .half
+.new:
+    test al, FFOVD_MOUTH
+    jz .puff
+    inc byte [ffov_mwait]
+    cmp byte [ffov_mwait], FFOV_LATE + 1
+    jb .puff
+    call ffov_try_mouth         ; (whatever the time)
+    jc .r
+.puff:
+    test byte [ffov_need], FFOVD_PUFF
+    jz .mouth
+    call ffov_try_puff
+    jc .r
+.mouth:
+    test byte [ffov_need], FFOVD_MOUTH
+    jz .peek
+    cmp word [ffov_left], FFOV_CMOUTH
+    jb .peek
+    call ffov_try_mouth
+    jc .r
+.peek:
+    test byte [ffov_need], FFOVD_PEEK
+    jz .box
+    call ffov_try_peek
+    jc .r
+.box:
+    test byte [ffov_need], FFOVD_BOX
+    jz .swim
+    call ffov_try_box
+    jc .r
+.swim:
+    cmp word [ffov_left], FFOV_CSWIM
+    jb .r
+    mov bx, FFOV_SDIVER
+    call ffov_try
+    jc .r
+    xor byte [ffov_turn], 3     ; (1, 2 by turns)
+    mov bl, [ffov_turn]
+    xor bh, bh
+    call ffov_try
+.r:
+    ret
+.half:                          ; THE REST of the one begun, a part an asking
+    cmp dx, FFOV_CPART
+    jb .r
+    mov ax, FFV_LOOSE << 8 | FFLO_REST
+    FFE_VCALL FFV_POSE
+    cmp al, 4
+    je .r
+    and byte [ffov_need], ~FFOVD_HALF
+    or al, al                   ; (0: it was dropped, and what is there is as it was)
+    jz .r
+    mov bl, [ffov_half]
+    xor bh, bh
+    mov [ffov_bshow + bx], bh
+    mov al, [ffov_bnew]
+    mov [ffov_bshow + bx], al
+    ret
+; PIT counts that each wants to have before the sync
+FFOV_CMOUTH equ FFOV_AFTER + 5500
+FFOV_CPUFF  equ FFOV_AFTER + 6500
+FFOV_CSWIM  equ FFOV_AFTER + 6500
+FFOV_CPART  equ FFOV_AFTER + 4000
+
+; ffov_try_mouth - his mouth as [ffov_mouth] has it, whole. CF = 1: it was drawn. Clobbers all but DS
+ffov_try_mouth:
+    mov ax, [ffe_cam]           ; is the view near it, and he up there?
+    cmp ax, FFOV_MOUTHY - 200 - 30
+    jl .no
+    cmp ax, FFOV_MOUTHY + 17 + 30
+    jg .no
+    cmp byte [ffov_eye], FFON_EYES + 3
+    jne .up
+    cmp byte [ffov_pic + FFOV_SPEEK], 0FFh
+    jne .no
+.up:
+    mov dl, [ffov_mouth]
+    add dl, FFOVP_MOUTH
+    and byte [ffov_need], ~FFOVD_MOUTH
+    mov byte [ffov_mwait], 0
+    cmp dl, [ffov_pic + FFOV_SMOUTH]
+    je .no
+    mov [ffov_pic + FFOV_SMOUTH], dl
+    xor dh, dh
+    mov ax, FFV_LOOSE << 8 | FFOV_SMOUTH
+    mov cx, FFOV_MOUTHX
+    mov si, FFOV_MOUTHY
+..@ffo_t_mo0:
+    FFE_VCALL FFV_POSE
+..@ffo_t_mo1:
+    stc
+    ret
+.no:
+    clc
+    ret
+
+; ffov_try_box - the first of those who stand that is to be another: made in its cell in this image, a
+; part of it in each that has the time, and on the glass when it is whole. CF = 1: begun
+ffov_try_box:
+    cmp word [ffov_left], FFOV_CPART
+    jb .no
+    xor bx, bx
+.b:
+    mov al, [ffov_bwant + bx]
+    cmp al, [ffov_bshow + bx]
+    jne .this
+.next:
+    inc bx
+    cmp bl, FFOV_NBOX
+    jb .b
+    and byte [ffov_need], ~FFOVD_BOX
+.no:
+    clc
+    ret
+.this:
+    mov [ffov_bnew], al
+    mov [ffov_half], bl
+    mov si, bx
+    shl si, 1
+    shl si, 1
+    shl si, 1
+    add al, [ffov_boxat + 4 + si]
+    mov dl, al
+    xor dh, dh
+    mov cx, [ffov_boxat + si]
+    mov si, [ffov_boxat + 2 + si]
+    mov ax, FFV_LOOSE << 8 | FFLO_HALF | FFOV_SBOX
+    push bx
+    FFE_VCALL FFV_POSE
+    pop bx
+    cmp al, 1
+    jne .next                   ; (something lies on it: it waits)
+    or byte [ffov_need], FFOVD_HALF
+    stc
+    ret
+
+; ffov_try_puff - what goes with the ball, or falls, or splashes; and a gull's feathers before them.
+; CF = 1: something was asked for. Clobbers all but DS
+ffov_try_puff:
+    mov bx, FFOV_SPUFF
+    cmp byte [ffov_feather], 0
+    je .water
+    mov ax, [ffs_t]             ; three pictures, a tenth each less a little
+    sub ax, [ffov_ft]
+    cmp ax, 3 * 13
+    jae .gone
+    mov cl, 13
+    div cl
+    add al, FFOVP_FEATHER
+    push ax
+    mov cx, [ffov_fx]
+    mov dx, [ffov_fy]
+    call ffo_goes.at
+    pop ax
+    mov ah, FFV_LOOSE
+    jmp short .ask
+.gone:
+    mov byte [ffov_feather], 0
+.water:
+    push bx
+    mov al, FFOG_PUFF
+    call ffo_goes
+    pop bx
+    cmp al, 0FFh
+    je .none
+    add al, FFOVP_PUFF
+.ask:
+    cmp word [ffov_left], FFOV_CPUFF
+    jb .no
+    jmp ffov_asks
+.none:
+    cmp [ffov_pic + bx], al
+    jne .ask1
+    and byte [ffov_need], ~FFOVD_PUFF ; (none, and none there: till something happens)
+.no:
+    clc
+    ret
+.ask1:
+    jmp ffov_asks
+
+; ffov_try_peek - his head under the board. CF = 1: asked for
+ffov_try_peek:
+    mov bx, FFOV_SPEEK
+    mov ah, [ffov_pic + FFOV_SPEEK]
+    cmp ah, 0FFh
+    je .n
+    cmp byte [ffov_seen], FFOV_STAYS
+    jae .n
+    inc byte [ffov_seen]
+.n:
+    mov cx, [ffe_cam]
+    cmp cx, 80
+    jb .away
+    cmp cx, 400
+    ja .away
+    mov al, [ffo_peek]
+    sub al, 1
+    jbe .up
+    cmp byte [ffo_side], 0
+    je .left
+    add al, 4
+.left:
+    add al, FFOVP_PEEK - 1
+    cmp ah, 0FFh                ; (HE COMES ONLY ON THE WAY DOWN: an image that had no time for it may
+    jne .have                   ; have been that of his way back; and seen, he stays half a second)
+    cmp byte [ffo_back], 0
+    jne .away
+    mov byte [ffov_seen], 0
+    jmp short .have
+.up:
+    cmp ah, 0FFh
+    je .done
+    cmp byte [ffov_seen], FFOV_STAYS
+    jae .away
+    mov al, ah
+.have:
+    cmp al, 0FFh
+    je .ask
+    cmp word [ffov_left], FFOV_CPUFF
+    jb .no
+.ask:
+    mov cx, 144
+    mov dx, 322
+    call ffov_asks
+    jnc .no
+    FFOV_WAKE GAZE              ; (and his eyes up here shut, or open again)
+    stc
+    ret
+.away:
+    mov al, 0FFh
+    cmp ah, al
+    jne .ask
+.done:
+    cmp byte [ffo_peek], 0
+    jne .no
+    and byte [ffov_need], ~FFOVD_PEEK
+.no:
+    clc
+    ret
+
+; ffov_try - slot BX, the diver, the shoal or the bottle: where it goes now. CF = 1: it was asked for
+ffov_try:
+    mov si, bx
+    shl si, 1
+    shl si, 1
+    mov ax, [ffe_cam]           ; is the view near its lines?
+    cmp ax, [ffov_view + si]
+    jb .away
+    cmp ax, [ffov_view + si + 2]
+    jbe .near
+.away:                          ; ONE THAT IS LEFT BEHIND GOES
+    mov al, 0FFh
+    cmp [ffov_pic + bx], al
+    jne ffov_asks
+    clc
+    ret
+.near:
+    push bx
+    mov al, bl
+    add al, FFOG_DIVER
+    call ffo_goes
+    pop bx
+    cmp al, 0FFh
+    je ffov_asks
+    cmp bl, FFOV_SSHOAL
+    ja .n5
+    jb ffov_asks                ; (the diver's pictures are the first)
+    mov ah, FFOVP_SHOAL         ; the shoal: whole, or the half of it that is out of the rocks
+    cmp cx, 278
+    jg .left
+    cmp cx, byte 45
+    jge .shoal
+    mov ah, FFOVP_LEAD + 4
+    cmp cx, byte 25
+    jl .away
+    jmp short .shoal
+.left:
+    mov ah, FFOVP_LEAD
+    cmp cx, 300
+    jg .away
+.shoal:
+    add al, ah
+    jmp short ffov_asks
+.n5:
+    add al, FFOVP_BOTTLE
+    ; falls into ffov_asks
+; ffov_asks - slot BX is to show picture AL (0FFh: away) at CX, DX. CF = 1: it was asked for, CF = 0: it
+; does already, or it may not lie there now. Clobbers all but DS
+ffov_asks:
+    mov si, bx
+    shl si, 1
+    mov ah, [ffov_pic + bx]     ; what it shows
+    cmp al, ah
+    jne .ask
+    cmp al, 0FFh
+    je .r1
+    cmp dx, [ffov_y + si]
+    jne .ask
+    mov di, cx
+    sub di, [ffov_x + si]
+    inc di
+    cmp di, byte 2              ; (a pixel to one side is not worth it)
+    jbe .r1
+.ask:
+    push bx
+    push si
+    push ax
+    push cx
+    push dx
+    mov si, dx
+    mov dl, al
+    xor dh, dh
+    mov ah, FFV_LOOSE
+    mov al, bl
+..@ffo_t_lo0:
+    FFE_VCALL FFV_POSE
+..@ffo_t_lo1:
+    cmp al, 2
+    pop dx
+    pop cx
+    pop ax
+    pop si
+    pop bx
+    je .held
+    jb .shown
+    mov al, 0FFh                ; (too far for its cell: away, and there in its next)
+.shown:
+    mov [ffov_pic + bx], al
+    mov [ffov_x + si], cx
+    mov [ffov_y + si], dx
+    stc
+    ret
+.held:                          ; (TWO MEET: this one stays as it is till the other is by)
+.r1:
+    clc
     ret
 
 ; ffov_fins - every image, first: A FLIPPER THAT CHANGES POSE writes its own addresses, and what lies
 ; over them would have holes, and keep a plate that is no more: it goes, in the same image (what is
-; taken away is paid before the flippers), and is back when the images are clear again. Clobbers all
-; but DS
+; taken away is paid before the flippers), and is back with its next asking. Clobbers all but DS
 ffov_fins:
     push ds
     pop es
@@ -200,7 +1115,6 @@ ffov_fins:
     push cx
     mov ax, [si - 2]
     mov [di - 2], ax
-    mov byte [ffov_half], 0FFh  ; (what is half made is dropped)
     mov si, cx                  ; SI = its record, 12 bytes: its box
     shl si, 1
     add si, cx
@@ -211,7 +1125,7 @@ ffov_fins:
 %if FFJF_SIZE != 12 || FFJ_FLIP > 127
  %error "ffov_fins: a flipper's record is not where it reckons"
 %endif
-    mov bx, FFOG_PUFF
+    mov bx, FFOV_SPUFF
 .s:
     cmp byte [ffov_pic + bx], 0FFh
     je .sn
@@ -233,10 +1147,18 @@ ffov_fins:
     sub ax, [ffov_y + di]
     call .in
     jae .sn
-.meet:
-    push si
-    call .gone
+    push si                     ; slot BX's is taken away
+    push bx
+    and byte [ffov_need], ~FFOVD_HALF ; (what is half made is dropped with it)
+    mov byte [ffov_pic + bx], 0FFh
+    mov ax, bx
+    mov ah, FFV_LOOSE
+    mov dx, 0FFh
+    FFE_VCALL FFV_POSE
+    pop bx
     pop si
+    push ds
+    pop es
 .sn:
     dec bx
     jns .s
@@ -256,89 +1178,6 @@ ffov_fins:
     add cx, dx
     add cx, dx
     cmp ax, cx
-    ret
-.gone:                          ; slot BX's is taken away, and nothing else is made in this image: the
-    cmp byte [ffe_quiet], 1     ; cell is wanted for that, and what goes would go before its image
-    adc byte [ffe_quiet], 0
-    push bx
-    mov byte [ffov_half], 0FFh
-    mov byte [ffov_pic + bx], 0FFh
-    mov ax, bx
-    mov ah, FFV_LOOSE
-    mov dx, 0FFh
-    FFE_VCALL FFV_POSE
-    pop bx
-    push ds
-    pop es
-    ret
-
-; ffov_wait - every image, first: while the writer has pieces to come it is told that one begins,
-; till none has. Clobbers all but DS
-ffov_wait:
-    cmp byte [ffov_busy], 0
-    je ffov_boxes.r
-    mov al, [ffe_quiet]         ; (none is written in these, but his eyes)
-    or al, [ffe_long]
-    jz .on
-    cmp byte [ffov_eyes], 0
-    je ffov_boxes.r
-.on:
-    call cast_image
-    mov es, [ffe_l + FFL_VDS]
-    mov bx, [cast_cnt]
-    cmp byte [es:bx], 0         ; (his face is whole)
-    jne .f
-    mov byte [ffov_eyes], 0
-.f:
-    xor ax, ax
-    mov cx, CAST_N
-.c:
-    add al, [es:bx]
-    inc bx
-    loop .c
-    push ds
-    pop es
-    or al, al
-    jnz ffov_boxes.r
-    mov [ffov_busy], al
-    ret
-
-; ffov_write - THE WRITER, in the middle of an image and not in what it leaves alone: what has begun
-; to change is whole in some images more, and nothing else that can wait is done till it is. As
-; long as the image has the time, or till every piece left lies under something. CF = 1: none
-; was written. Clobbers all but DS
-ffov_write:
-..@ffo_t_wr0:
-    mov cx, 9                   ; (asks at the most, three of them that write. A ball at rest has every
-    xor si, si                  ; image begin with the beam at one place: with three asks what stood
-.l:                             ; there was never written, and he had two heads till the ball went)
-    push si
-    push cx
-    call ffov_time
-    sub dx, FFOV_AFTER
-    jbe .e
-    xchg ax, dx                 ; AX = the counts it has, DX = those since the refresh on the
-    cmp dx, [ffe_k + FFK_REFP]  ; glass began
-    jb .b
-    sub dx, [ffe_k + FFK_REFP]
-.b:
-    mov cx, 4
-    FFE_VCALL FFV_HALF
-    jc .e
-    pop cx
-    pop si
-    xor ah, ah
-    add si, ax                  ; (0: the beam is on one)
-    cmp si, byte 3
-    jae .d
-    loop .l
-    jmp short .d
-.e:
-    pop cx
-    pop si
-.d:
-..@ffo_t_wr1:
-    cmp si, 1                   ; (CF = 1: 0)
     ret
 
 ; ffov_time - DX = the PIT counts there are to this frame's sync, 0 if none; AX = those gone since
@@ -365,264 +1204,49 @@ ffov_time:
 .r:
     ret
 
-; -----------------------------------------------------------------------------
-; ffov_loose - an image of the loose things', two in three: ONE IS MADE AGAIN, as the image has
-; the time: whole, or its cell in this one and the rest in the next. His head under the board
-; and what goes with the ball first, the others in turn, and none of whose lines the view is
-; far from. Clobbers all but DS
-; -----------------------------------------------------------------------------
-ffov_loose:
-..@ffo_t_ov2:
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
-    jne .r
-    call ffov_time
-    mov bl, [ffov_half]
-    cmp bl, 0FFh
-    je .new
-    cmp dx, FFOV_REST           ; THE REST of the one begun
-    jb .r
-    mov byte [ffov_half], 0FFh
-    push bx
-    mov ax, FFV_LOOSE << 8 | FFLO_REST
-..@ffo_t_ro0:
-    FFE_VCALL FFV_POSE
-..@ffo_t_ro1:
-    pop bx
-    or al, al
-    jz .r                       ; (it was dropped: what is there is as it was)
-    xor bh, bh
-    mov si, bx
-    shl si, 1
-    mov al, [ffov_next]
-    mov cx, [ffov_next + 2]
-    mov dx, [ffov_next + 4]
-.is:                            ; slot BX, SI = 2 BX, shows picture AL at CX, DX
-    mov [ffov_pic + bx], al
-    mov [ffov_x + si], cx
-    mov [ffov_y + si], dx
-.r:
-    ret
-.new:
-    cmp dx, FFOV_CELL
-    jb .r
-    mov al, 0
-    cmp dx, FFOV_WHOLE
-    jae .try
-    mov al, FFLO_HALF
-.try:
-    mov [ffov_go], al
-    mov bx, FFOV_PEEK
-    call ffov_try
-    jc .r
-    mov bx, FFOG_PUFF
-    call ffov_try
-    jc .r
-    mov cx, FFOG_PUFF
-.next:
-    mov bx, [ffov_turn]
-    inc bx
-    cmp bx, byte FFOG_PUFF
-    jb .t
-    xor bx, bx
-.t:
-    mov [ffov_turn], bx
-    push cx
-    call ffov_try
-    pop cx
-    jc .r
-    loop .next
-    ret
-; ffov_try - slot BX: what it is to show, and CF = 1 if that is not what it does: it was asked for
-ffov_try:
-    mov si, bx
-    shl si, 1
-    shl si, 1
-    mov ax, [ffe_cam]           ; is the view near its lines?
-    cmp ax, [ffov_view + si]
-    jb .out
-    cmp ax, [ffov_view + si + 2]
-    jbe .near
-.out:                           ; ONE THAT IS LEFT BEHIND GOES: it lies on his face, or the pelican, and
-    push bx                     ; what is under it waits for it to be gone; and he would be under the
-    jmp short .away             ; board yet when the view comes back
-.near:
-    cmp bl, FFOV_PEEK
-    jne .go
-    cmp byte [ffov_eyes], 0     ; (he stays under the board till his face above has its eyes)
-    jne .r1
-.go:
-    push bx
-    cmp bl, FFOV_PEEK
-    jne .goes
-    mov ah, [ffov_pic + FFOV_PEEK]
-    mov al, [ffo_ps + FFOX_PEEK]
-    mov cx, 144
-    mov dx, 322
-    add al, FFOVP_PEEK - 1
-    cmp ah, 0FFh                ; (HE COMES ONLY ON THE WAY DOWN: an image that had no time for it may
-    je .comes                   ; have been that of his way back; and seen, he stays half a second)
-    cmp al, FFOVP_PEEK
-    jae .have
-    cmp byte [ffov_seen], FFOV_STAYS
-    jb .stands
-.away:
-    mov al, 0FFh
-    jmp short .have
-.comes:
-    cmp byte [ffo_back], 0
-    jne .away
-    mov byte [ffov_seen], 0
-    cmp al, FFOVP_PEEK
-    jae .have
-    jmp short .away
-.stands:
-    mov al, ah
-    jmp short .have
-.goes:
-    mov al, bl
-    call ffo_goes
-    pop bx
-    push bx
-    cmp al, 0FFh
-    je .have
-    cmp bl, FFOG_DIVER
-    ja .n4
-    je .n3
-    cmp al, FFOG_GULL_THIEF_UP  ; a gull, or the thief
-    jb .bird
-    add al, FFOVP_THIEF - FFOG_GULL_THIEF_UP
-    cmp cx, byte 16             ; (going over the edge: the half of him)
-    jge .have
-    mov al, FFOVP_EDGE
-    jmp short .have
-.bird:
-    shl bl, 1
-    shl bl, 1
-    add al, bl
-    jmp short .have
-.n3:
-    add al, FFOVP_DIVER
-    jmp short .have
-.n4:
-    cmp bl, FFOG_BOTTLE
-    ja .n6
-    je .n5
-    mov ah, FFOVP_SHOAL         ; the shoal: whole, or the half of it that is out of the rocks
-    cmp cx, 278
-    jg .left
-    cmp cx, byte 45
-    jge .shoal
-    mov ah, FFOVP_LEAD + 4
-    cmp cx, byte 25
-    jl .away
-    jmp short .shoal
-.left:
-    mov ah, FFOVP_LEAD
-    cmp cx, 300
-    jg .away
-.shoal:
-    add al, ah
-    jmp short .have
-.n5:
-    add al, FFOVP_BOTTLE
-    jmp short .have
-.n6:
-    add al, FFOVP_PUFF
-.have:                          ; AL = the picture (0FFh: away), CX, DX its place
-    pop bx
-    mov si, bx
-    shl si, 1
-    mov ah, [ffov_pic + bx]     ; what it shows
-    cmp al, ah
-    jne .ask
-    cmp al, 0FFh
-    je .r1
-    cmp dx, [ffov_y + si]
-    jne .ask
-    mov di, cx
-    sub di, [ffov_x + si]
-    inc di
-    cmp di, byte 2              ; (a pixel to one side is not worth it)
-    jbe .r1
-.ask:
-    push bx
-    push si
-    push ax
-    push cx
-    push dx
-    mov si, dx
-    mov dl, al
-    xor dh, dh
-    mov ah, FFV_LOOSE
-    cmp al, 0FFh
-    mov al, bl
-    je .now                     ; (one that goes is one asking)
-    or al, [ffov_go]
-.now:
-..@ffo_t_lo0:
-    FFE_VCALL FFV_POSE
-..@ffo_t_lo1:
-    cmp al, 2
-    pop dx
-    pop cx
-    pop ax
-    pop si
-    pop bx
-    je .held
-    jb .shown
-    mov al, 0FFh                ; (too far for its cell: away, and there in its next)
-.shown:
-    cmp al, 0FFh
-    je .is
-    cmp byte [ffov_go], 0
-    je .is
-    mov [ffov_half], bl
-    mov [ffov_next], al
-    mov [ffov_next + 2], cx
-    mov [ffov_next + 4], dx
-    stc
-    ret
-.is:
-    call ffov_loose.is
-    stc
-    ret
-.held:                          ; TWO MEET: this one stays where it is, till the other is by; its
-    cmp cx, [ffov_x + si]       ; wings do not
-    jne .stay
-    cmp dx, [ffov_y + si]
-    je .r1
-.stay:
-    cmp al, [ffov_pic + bx]
-    je .r1
-    cmp byte [ffov_pic + bx], 0FFh
-    je .r1
-    mov cx, [ffov_x + si]
-    mov dx, [ffov_y + si]
-    jmp short .ask
-.r1:
-    clc
-    ret
-
     align 2, db 0
-ffov_view:                      ; the views a slot's things may be in, or come into: from, to
-    dw 0, 235, 0, 235, 0, 235, 110, 440, 160, 440, 50, 350, 0, 440, 80, 400
+ffov_view:                      ; the views the diver, the shoal, the bottle may be in, or come into: from, to
+    dw 110, 440, 160, 440, 50, 350
 ffov_halves:                    ; ...and as much of a slot's things, from their places, or more
-    db 18, 15, 18, 15, 18, 15, 29, 10, 27, 19, 18, 7, 27, 32
+    db 29, 10, 27, 19, 18, 7, 27, 32, 38, 38
+ffov_boxat:                     ; where who stands stands: x, line, its first picture, its last line and 1
+    dw 240, 559, 53, 595
+    dw 256, 515, 55, 560
+    dw 148, 77, 59, 97
+    dw 144, 211, 62, 246
+    dw 44, 533, 67, 561
 ffov_poses: times 8 dw 0
 ffov_x:     times FFOV_N dw 0   ; where each is, and what it shows
 ffov_y:     times FFOV_N dw 0
-ffov_turn:  dw 0
-ffov_busy:  db 0                ; the writer has pieces to come,
-ffov_eyes:  db 0                ; 1: his face above is to have its eyes back, and has not all of them
-ffov_shy:   db 0                ; ...and is not asked for them for so many images more
-ffov_go:    db 0                ; FFLO_HALF: by halves
-ffov_keys:  db 0
+ffov_next:  times FFOVW_N dw 0  ; when each is to be asked: the model's steps, the low word
+ffov_wake:  dw 0                ; ...and the soonest of them
+ffov_left:  dw 0                ; ffov_draws: the counts there were
+ffov_lookt: dw 0                ; till when he has the face that something gave him; 0: his own
+ffov_pelt:  dw 0                ; ...and the pelican
+ffov_fx:    dw 0                ; the feathers: where, since when
+ffov_fy:    dw 0
+ffov_ft:    dw 0
+ffov_mouth: db 0                ; the mouth he is to have...
+ffov_lid:   db 0                ; ...and his lids (FFOVL_*), with that face
+ffov_eye:   db 0                ; what his eyes do, 0 to 15
+ffov_looks: db 0                ; looks since he blinked
+ffov_blinks: db 0               ; ...and the pelican
+ffov_pel:   db 0                ; his picture while [ffov_pelt] lasts
+ffov_wings: db 0                ; the gulls': 1, down
+ffov_lap:   db 0FFh             ; where they are on the glass
+ffov_feather: db 0
+ffov_mwait: db 0                ; images his mouth has waited
+ffov_need:  db 0                ; FFOVD_*
+ffov_tell:  db 0                ; something of the colours is new
+ffov_timed: db 0                ; a timer of ffo_tm's runs
 ffov_seen:  db 0                ; images since his head came under the board, to FFOV_STAYS
-    align 2, db 0
-ffov_end:   dw 0                ; which end the last image's view was in
-ffov_next:  dw 0, 0, 0          ; what the one half made is to show, and where
-ffov_half:  db 0FFh             ; the slot whose cell is made and not yet shown
-    align 2, db 0
-ffov_want:  times CAST_N db 0   ; the boxes' poses, as the writer numbers them
+ffov_turn:  db 1                ; the shoal's, or the bottle's
+ffov_half:  db 0                ; the box that is begun...
+ffov_bnew:  db 0                ; ...and what it will show
+ffov_bwant: times FFOV_NBOX db 0
+ffov_bshow: times FFOV_NBOX db 0
 ffov_pic:   times FFOV_N db 0FFh
+%if ffov_lid != ffov_mouth + 1
+ %error "ffov_event writes the mouth and the lid as one"
+%endif
     align 2, db 0

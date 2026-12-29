@@ -371,7 +371,6 @@ ffo_ruled:
     FO_RULE BOAT, ffo_r_boat
     FO_RULE EYE, ffo_r_eye
     FO_RULE SHUT, ffo_r_shut
-    FO_RULE CAUGHT, ffo_r_caught
 FFOC_NRULE  equ ($ - ffo_ruled) / 3
 
 ffo_r_flip:                     ; the last to strike was one at the top?
@@ -476,26 +475,6 @@ ffo_thief_pays:
     sub ax, dx
     mov dx, 1000
     mul dx
-    ret
-ffo_r_caught:
-    mov si, ax
-    shl si, 1
-    mov ax, [ffs_thk]
-    call ffo_thief_pays
-    mov [ffo_paid], ax          ; (for the displays)
-    call ffo_pts2
-    mov ax, [ffs_gx + si]
-    mov [ffs_hx], ax
-    mov ax, [ffs_gy + si]
-    mov [ffs_hy], ax
-    call ffo_thome
-    mov bx, ffs_caught
-    call ffo_more
-    cmp word [ffs_caught], 3
-    jne .r
-    mov word [ffs_extra], 1
-    FP_EMIT FFEV_EXTRA
-.r:
     ret
 ; ffo_have - the ball at the place SI, still. Clobbers AX, CX, SI, DI, ES
 ffo_have:
@@ -869,12 +848,12 @@ ffp_tenth:
 .splat:                         ; ...and the big wave has it off him
     mov ax, [ffs_splat_t]
     or ax, ax
-    jz .thief
+    jz .shoal
     dec ax
     mov [ffs_splat_t], ax
-    jz .thief
+    jz .shoal
     cmp ax, [ffq + FFQ_SPLAT_WET]
-    jge .thief
+    jge .shoal
     xor bx, bx
 .w:
     test byte [ffs_wavef + bx], FFOW_BIG
@@ -885,17 +864,9 @@ ffp_tenth:
 .wn:
     xor bl, 2
     jnz .w
-    jmp short .thief
+    jmp short .shoal
 .wash:
     call ffo_clean
-.thief:
-    mov ax, [ffs_th]
-    or ax, [ffs_thief_t]
-    or ax, [ffs_state]          ; (loose: 0)
-    or ax, [ffs_hang_t]
-    or ax, [ffs_sun_t]
-    jnz .shoal
-    call ffp_steal
 .shoal:
     cmp word [ffs_shk], 0
     jne .r

@@ -40,7 +40,7 @@ LS_SIZE     equ 34
 %endif
 FFLO_MAXW   equ 4               ; the small cards: words a line of a picture has
 
-; ffv_linit - the chunk's loose sprites, all away. Clobbers AX, BX, CX, DI
+; ffv_linit - the chunk's loose sprites, all away. Clobbers AX, BX, CX, SI, DI
 %ifmacro FFV_ONCE 0
     FFV_ONCE
 %endif
@@ -48,7 +48,9 @@ ffv_linit:
     mov word [ffv_lot], 0
     mov word [ffv_lfst], 0FFFFh
     mov byte [ffv_lon], 0
-%ifndef FFLO_VGA
+%ifdef FFLO_VGA
+    mov word [ffv_lown1], 0FFFFh
+%else
     mov word [ffv_ll2], 0FFFFh
     mov word [ffv_lnum], 0
 %endif
@@ -63,6 +65,17 @@ ffv_linit:
     mov ax, [bx + FFLO_FIRST]
     mov [ffv_lfst], ax
     mov [ffv_llast], ax
+%ifdef FFLO_VGA
+    mov si, [bx + FFLO_PICS]    ; (its pictures are streams: the cast's writer's tower)
+    test byte [ffv_fj + si + FFLP_W], FFLP_PARTS
+    jz .shapes
+    push es
+    push di
+    call cst_towered
+    pop di
+    pop es
+.shapes:
+%endif
 %ifndef FFLO_VGA
     mov al, [bx + FFLO_NSLOT]
     xor ah, ah
@@ -303,7 +316,7 @@ ffv_lgeo:
 %ifdef FFLO_VGA
     or bl, bl                   ; (IN PARTS: it stands on whole addresses, the nearest)
     jns .plain
-    and bl, ~FFLP_PARTS
+    and bl, ~(FFLP_PARTS | FFLP_THERE)
     inc ax
     inc ax
     and al, ~3
@@ -341,6 +354,12 @@ ffv_lgeo:
 ; slots that share a cell another one's thing lies where this is to be: each keeps the plate under
 ; its own, and what the later of two kept is no plate; 3: it is away, for its cell does not hold where
 ; it was and where it is to be. Clobbers everything but DS
+;
+; WHAT STANDS IN ONE PLACE AND CHANGES (FLIPPER-SPEC 126.3) is a slot that keeps nothing: its two
+; places are 0. Its cell is the table under it with the picture over that, whole, and when the glass
+; has it there is nothing to give back. By halves it is drawn a part an asking, and AL = 4 says that
+; there are more. A slot of these with A CELL OF ITS OWN keeps its picture there, so it needs no
+; copy of the glass and no turn at the others' cell, and what lies over it is made again on it.
 ; -----------------------------------------------------------------------------
 ffv_loose:
     test al, FFLO_REST
@@ -348,6 +367,22 @@ ffv_loose:
     mov [ffv_lhalf], al
     and al, ~FFLO_HALF
     mov byte [ffv_lheld], 0
+    mov bx, [ffv_lown1]         ; (the one of its own cell, owed out of the view: the glass is read
+    cmp bx, byte -1             ; below. It is never asked for in one image with another)
+    je .a
+    cmp byte [ffv_po + bx], 0
+    je .a
+    push ax
+    push cx
+    push dx
+    push si
+    call ffv_lmode
+    call ffv_pone
+    pop si
+    pop dx
+    pop cx
+    pop ax
+.a:
     call .ask
     mov al, [ffv_lheld]
     ret
@@ -357,6 +392,17 @@ ffv_loose:
     mov al, 0
     jz .r1
     call ffv_lmode
+    mov di, [ffv_ltb]
+    cmp word [di + FFLS_S0], 0
+    jne .rest
+    call ffv_lpart              ; (one part of a box)
+    call ffv_ldone              ; (it keeps the flags)
+    mov al, 1
+    jc .r1
+    mov byte [ffv_lhalf], FFLO_REST
+    mov al, 4
+    ret
+.rest:
     call ..@ffv_t_lkeep0
     mov al, 1
 .r1:
@@ -383,6 +429,15 @@ ffv_loose:
 .q:
     jmp ffv_ldone
 .new:
+    mov di, [ffv_ltb]
+    cmp word [di + FFLS_S0], 0
+    jne .cells
+    mov bx, [ffv_lot]           ; (a cell of its own: another than the first slot's)
+    mov ax, [bx + FFLO_SLOTS + FFLS_C]
+    cmp ax, [di + FFLS_C]
+    je .cells
+    jmp .own
+.cells:
     call ffv_lready
     call ffv_lgeo               ; [ffv_ln] = its box now
     mov ax, [ffv_ln + LB_A]     ; (one that is not whole on the table is not there)
@@ -440,9 +495,109 @@ ffv_loose:
 .cell:
 ..@ffv_t_lcell0:
     call ffv_lcell              ; the cell: the table, without ball or thing
+    mov di, [ffv_ltb]
+    cmp word [di + FFLS_S0], 0
+    je .box
     test byte [ffv_lhalf], FFLO_HALF
     jz ..@ffv_t_lkeep0
     or byte [ffv_lhalf], FFLO_REST
+    jmp ffv_ldone
+.box:                           ; ONE THAT KEEPS NOTHING: its parts from the first
+    call ffv_lparts
+    test byte [ffv_lhalf], FFLO_HALF
+    jz .all
+    or byte [ffv_lhalf], FFLO_REST
+    jmp ffv_ldone
+.all:
+    call ffv_lpart
+    jnc .all
+    jmp ffv_ldone
+.own:                           ; ...IN ITS OWN CELL, which has it as the glass will
+    call ffv_lgeo
+    call ffv_lalone
+    call ffv_lmode
+    mov ax, [ffv_lsp]
+    inc ax
+    cmp [ffv_lown1], ax
+    je .own1
+    mov [ffv_lown1], ax         ; (the first time: off the glass, with nothing over it but the ball)
+    call ffv_lcell
+.own1:
+    call ffv_lparts
+.o2:
+    call ffv_lpart
+    jnc .o2
+    mov ax, [ffv_lk]            ; WHAT LIES OVER IT keeps another plate now, and is made again on that: owed
+    mov [ffv_lat1], ax          ; behind it, so it goes down behind it, in the same image
+    mov cx, FFLO_MAX
+.over:
+    push cx
+    mov al, FFLO_MAX
+    sub al, cl
+    mov dl, LS_SIZE
+    mov bl, al
+    mul dl
+    add ax, ffv_ls
+    mov si, ax
+    cmp byte [si + LS_ON], 0
+    je .on
+    call ffv_linter
+    jc .on
+    push ax                     ; (the meeting's first address and line, BX by BP)
+    push dx
+    push bx
+    push bp
+    mov bx, si                  ; (its slot is LS_SIZE bytes a slot in)
+    sub bx, ffv_ls
+%if LS_SIZE != 16
+ %error "ffv_loose .over reckons a slot's number by a shift"
+%endif
+    shr bx, 1
+    shr bx, 1
+    shr bx, 1
+    shr bx, 1
+    xchg ax, bx
+    mov dx, [si + LS_PIC]
+    mov cx, [si + LS_X]
+    mov si, [si + LS_LN]
+    call ffv_lask
+    call ffv_lmode
+    call ffv_lsave              ; AX = its place for the plate
+    pop bp
+    pop bx
+    pop dx
+    pop cx                      ; CX, DX = the meeting's address and line
+    push bx
+    push cx
+    push dx
+    mov si, [ffv_lsl]
+    call ffv_lat                ; AX = where that is in what it keeps...
+    mov di, ax
+    pop dx
+    pop cx
+    mov si, ffv_lb
+    mov ax, [ffv_lat1]
+    push di
+    call ffv_lat                ; ...and in the cell
+    pop di
+    mov si, ax
+    pop bx
+    call ffv_lcopy
+    push word [ffv_lb]          ; (the box all of them are asked of)
+    push word [ffv_lb + 2]
+    push word [ffv_lb + 4]
+    push word [ffv_lb + 6]
+    call .cells
+    pop word [ffv_lb + 6]
+    pop word [ffv_lb + 4]
+    pop word [ffv_lb + 2]
+    pop word [ffv_lb]
+.on:
+    pop cx
+    dec cx
+    jz .o9
+    jmp .over
+.o9:
     jmp ffv_ldone
 ..@ffv_t_lkeep0:
     mov si, [ffv_lsl]
@@ -868,6 +1023,51 @@ ffv_ldraw:
     pop es
     add si, byte 4
     jmp short .part
+
+; ffv_lparts - the parts of the picture asked for are to be drawn into the slot's cell, from the first.
+; Clobbers BX, SI, DI
+ffv_lparts:
+    mov di, [ffv_ltb]
+    mov si, [di + FFLS_C]
+    mov [ffv_lk], si
+    mov si, [ffv_lrec]
+    mov di, [ffv_dseg]
+    test byte [si + FFLP_W], FFLP_THERE
+    jz .ball
+    mov di, [ffv_cseg]
+.ball:
+    mov [ffv_lps], di
+    mov si, [si + FFLP_DATA]
+    mov [ffv_lpt], si
+    ret
+
+; ffv_lpart - the next of them. CF = 1: that was the last, and the cell is owed to the glass. Clobbers
+; everything but DS
+ffv_lpart:
+    call ffv_ldone
+    mov es, [ffv_lps]
+    mov si, [ffv_lpt]
+    mov bp, [es:si]
+    add bp, [ffv_lk]
+    push si
+    mov si, [es:si + 2]
+    call cst_run
+    pop si
+    add si, byte 4
+    mov [ffv_lpt], si
+    mov es, [ffv_lps]
+    cmp word [es:si], byte -1
+    clc
+    jne .r
+    mov si, ffv_lb
+    mov di, [ffv_ltb]
+    mov ax, [di + FFLS_C]
+    mov bx, [ffv_lsp]
+    inc bx
+    call ffv_lowes
+    stc
+.r:
+    ret
 
 ; ffv_lowes - sprite BX is the box at SI, its picture at AX: owed to the glass,
 ; the last of those that are. (An entry of it that is there still, paid, comes
@@ -1808,6 +2008,10 @@ ffv_lb:     dw 0, 0, 0, 0       ; the cell's
 %ifdef FFLO_VGA
 ffv_lin:    dw 0, 0, 0, 0       ; ffv_lcell: the thing's in it, from and past
 ffv_lsr:    dw 0, 0, 0, 0       ; ffv_lstale: the cell, from and past, across and down
+ffv_lpt:    dw 0                ; ffv_lpart: a picture's next part...
+ffv_lps:    dw 0                ; ...in this segment
+ffv_lown1:  dw 0FFFFh           ; the sprite of the slot that has a cell of its own, once that is filled
+ffv_lat1:   dw 0                ; ...and that cell
 %endif
 ffv_ls:     times FFLO_MAX * LS_SIZE db 0
 ffv_lon:    db 0                ; slots with a thing on the table

@@ -57,6 +57,7 @@ ffv_zinit:
     xor al, al
     rep stosb
     pop es
+    mov word [ffv_zfst], 0
     mov si, FFZB_GRP
     mov bx, ffv_zgw
     mov dx, 1                   ; DX = a run's bit
@@ -76,8 +77,9 @@ ffv_zinit:
     add ax, ffv_unrolled + 96
     mov [bx + PG_CODE], ax
     mov ah, [es:si + FFZU_END]
-    xor al, al
-    mov [bx + PG_FL], ax        ; (not queued; and the byte after, whose it is)
+    mov al, ah
+    and ax, 3 << 8 | FFZU_FIRST | FFZU_PAIR
+    mov [bx + PG_FL], ax        ; (not queued, how it goes; and the byte after, whose it is)
     mov ax, [es:si + FFZB_LOOK0 - FFZB_GRP + FFZL_SRC]
     mov [bx + PG_SRC], ax
     cmp bx, FFV_ZGCYC           ; whose runs an end has awake
@@ -131,7 +133,8 @@ ffv_zlk:
     ret
 
 ; ffv_zowe - group BX has other colours: it joins the queue, if they are on the card
-; now (another end's are not). Keeps every register but AH
+; now (another end's are not) - or, FFZU_FIRST, those that go before it. Keeps every register
+; but AH
 ffv_zowe:
     mov ah, [bx + PG_FL + 1]
     or ah, ah
@@ -139,9 +142,84 @@ ffv_zowe:
     cmp ah, [ffv_zcur]
     jne .r
 .q:
+    test byte [bx + PG_FL], FFZU_FIRST
+    jnz .first
     jmp ffv_powe
+.first:
+    or byte [bx + PG_FL], 2
+    push ax
+    push cx
+    mov cx, bx
+    sub cx, ffv_zgw + FFZ_GST * PG_SIZE
+    shr cx, 1
+    shr cx, 1
+    shr cx, 1
+    mov ax, 1
+    shl ax, cl
+    or [ffv_zfst], ax
+    pop cx
+    pop ax
 .r:
     ret
+
+; ffv_zfirst - WHAT GOES BEFORE THE QUEUE (FLIPPER-SPEC 126.2): the state groups [ffv_zfst] has a
+; bit of, the last first; a FFZU_PAIR and the group before it in one window or not at all, for a bird
+; or a skin of two groups is one thing. In ffv_pwin's segments: ES = ours, DS = the colours', DX = 3C8h,
+; CL = the colours there is room for. Keeps DX, DI, ES, DS
+ffv_zfirst:
+    mov ax, [es:ffv_zfst]
+    mov bx, ffv_zgw + (FFZ_GST + 16) * PG_SIZE
+    mov bp, 1
+.l:
+    sub bx, byte PG_SIZE
+    ror bp, 1                   ; BP = its bit
+    shl ax, 1
+    jc .has
+    jnz .l
+    ret
+.has:
+    push ax
+    mov al, [es:bx + PG_COST]
+    test byte [es:bx + PG_FL], FFZU_PAIR
+    jz .one
+    test byte [es:bx + PG_FL - PG_SIZE], 2
+    jz .one
+    add al, [es:bx + PG_COST - PG_SIZE]
+    cmp cl, al
+    jb .no
+    call .put
+    sub bx, byte PG_SIZE
+    ror bp, 1
+    call .put
+    pop ax
+    shl ax, 1
+    jnz .l
+    ret
+.one:
+    cmp cl, al
+    jb .no
+    call .put
+.no:
+    pop ax
+    or ax, ax
+    jnz .l
+    ret
+.put:                           ; group BX to the DAC; it is owed no more
+    sub cl, [es:bx + PG_COST]
+    and byte [es:bx + PG_FL], ~2
+    mov si, bp
+    not si
+    and [es:ffv_zfst], si
+    mov al, [es:bx + PG_AT]
+    out dx, al
+    inc dx
+    mov si, [es:bx + PG_SRC]
+    call [es:bx + PG_CODE]
+    dec dx
+    ret
+%if FFZ_NST > 16 || PG_SIZE != 8
+ %error "ffv_zfirst: a word has a bit a state group, and a record is eight bytes"
+%endif
 
 ; ffv_zruns - WHAT TURNS BY THE CLOCK, as [ffv_zw]'s look, way and times have it: a
 ; group stands where it stood in its round. [ffv_zway] = the way the records have.
@@ -644,6 +722,19 @@ ffv_zend:
     jb .r
     mov cx, [ffv_now]
     mov [ffv_prx], cx           ; (each is looked at)
+    mov bx, ffv_zgw + FFZ_GST * PG_SIZE ; what goes first, less the ends'
+    mov ax, 1
+.f:
+    test [ffv_zfst], ax
+    jz .fn
+    cmp byte [bx + PG_FL + 1], 0
+    je .fn
+    and byte [bx + PG_FL], ~2
+    xor [ffv_zfst], ax
+.fn:
+    add bx, byte PG_SIZE
+    shl ax, 1
+    jnz .f
     mov si, [ffv_pwh]           ; the queue, less the ends'
     mov di, si
 .p:
@@ -898,6 +989,7 @@ ffv_cseg:   dw 0                ; the segment the groups' colours are in (a tabl
 ffv_zsrc:   dw 0                ; the next of the bank's colours there
 ffv_zwl:    dw 0                ; the runs of the low end and both ends', a bit each;
 ffv_zwt:    dw 0                ; ...of the top
+ffv_zfst:   dw 0                ; the state groups that go before the queue, owed: a bit each
 ffv_zcur:   db 0                ; the end whose bank is in, or going in
 ffv_zleft:  db 0                ; the colours of it still to write
 ffv_zrow0:  db 0                ; FFV_BALLC's last answer (FFR_ROW0)
