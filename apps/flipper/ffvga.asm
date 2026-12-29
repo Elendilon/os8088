@@ -1339,6 +1339,18 @@ ffv_dues:
     cmp ax, [ffv_rx0]
     jbe .nx
     mov bp, [ffv_nn]
+    cmp bx, [ffv_lfst]          ; (a loose thing's before the flippers', as the glass gets them: ffv_posew. The plate
+    jb .put                     ; put back where one was went over a flipper's new pose in the ball's box)
+.up:
+    or bp, bp
+    jz .put
+    mov al, [ds:bp + ffv_nl - 1]
+    cmp al, [ffv_nfl]
+    jae .put
+    mov [ds:bp + ffv_nl], al
+    dec bp
+    jmp short .up
+.put:
     mov [ds:bp + ffv_nl], bl
     inc word [ffv_nn]
 .nx:

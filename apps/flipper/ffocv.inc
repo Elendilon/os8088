@@ -747,10 +747,25 @@ ffov_lamps:
     call ffo_look
     cmp al, [ffo_pl + FFPL_LOOK]
     je .same
+    mov ah, [ffo_pl + FFPL_LOOK]
     mov [ffo_pl + FFPL_LOOK], al
     mov byte [ffov_tell], 1
+    sub ah, al                  ; WHAT STANDS BEHIND THE LAST LOOK'S ROUND - a wave's, a splash's, his mood's -
+    mov si, .behind             ; stands elsewhere from another look: so many rounds on, in this same image
+    mov dh, ah
+.b:
+    lodsw                       ; AL = a group, AH = its pictures in a look
+    mov bl, al
+    xor bh, bh
+    mov al, ah
+    cmp [ffo_fr + bx], al
+    jb .bn
+    imul dh
+    add [ffo_fr + bx], al
+.bn:
+    cmp si, .behind1
+    jb .b
     call ffov_paces
-    FFOV_WAKE SKIN              ; (his mood's pictures stand elsewhere behind another look)
 .same:
     push word [ffo_lm]
     push word [ffo_lm + 2]
@@ -766,6 +781,9 @@ ffov_lamps:
 .r:
     mov ax, 17
     ret
+.behind:
+    db FFOS_SKIN, FFON_SKIN, FFOS_SKIN2, FFON_SKIN, FFOS_CURRENT, FFON_CURRENT, FFOS_SEA, FFON_SEA, FFOS_UNDER, FFON_UNDER, FFOS_EYES, FFON_EYEN
+.behind1:
 %if FFOM_GULLS != 3
  %error "ffov_lamps: his lamps are four bytes"
 %endif

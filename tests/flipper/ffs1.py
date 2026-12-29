@@ -322,6 +322,8 @@ def follow(g, pic, n, act=None, shots=None, every=1):
         where = pic.where
         if w:
             w, q = min(pic.either(obs, st, older), pic.either(obs, dict(st, pose=now["pose"]), st))
+        if w and at_end:                           # (an image whose work ends a refresh behind its own flip: the finished frame is its own)
+            w, q = min((w, q), pic.judge(obs, now)[:2])
         if w and g.card != "vga":                  # (...or a box as the beam went by it)
             for a, b in ((older, now), (older, st), (st, now)):
                 if w and a:
