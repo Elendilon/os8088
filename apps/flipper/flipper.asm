@@ -821,6 +821,7 @@ ff_load:
     ; first claims are in the way: EIGHT WAYS' five of 62KB on a Hercules, of 321 free, left
     ; holes of 16 and 61. So all there is, is asked for at once: had or not, it is packed
     sub bx, ax
+    mov [ff_over], bx           ; (what is over: ff_claimp's rider)
     cmp bx, 64                  ; (KB: a claim's worth over)
     jae .claim
     call ff_dropshell
@@ -1092,6 +1093,43 @@ ff_claimb:
     rcr ax, 1
     dec cl
     shr ax, cl
+    cmp byte [ff_card], FFK_CGA
+    jne ff_claimp
+    ; ON A CGA THE FLIPPERS' CODE RIDES (ffpcode.inc, FLIPPER-SPEC 126): behind the first of a launch's claims that
+    ; has the room for it in its 64KB, where the memory is over with the shell's part still there. A
+    ; claim of its own would be the ninth, and the shell's would go for it (ff_ballmore: where it is short)
+    cmp word [ff_link + FFL_FINC], 0
+    jne ff_claimp
+    cmp ax, 0FFEh - FF_FINCR
+    ja ff_claimp
+    cmp word [ff_over], (FF_FINCR >> 6) + FF_SPARE + 1
+    jl ff_claimp
+    push ax
+    add ax, FF_FINCR
+    call .plain                 ; (refused: nothing is given up for it)
+    pop ax
+    jc ff_claimp
+    push dx
+    xor cx, cx
+    mov bl, SEG_SUBC
+    call OSAPI_SEG              ; DX = a segment behind the claim's own
+    jc .alone
+    mov [ff_link + FFL_FINC], dx
+    push es
+    mov es, dx
+    mov word [es:0], FF_FINCR << 4
+    pop es
+.alone:
+    pop dx
+    clc
+    ret
+.plain:
+    push ax
+    mov bl, MEMP_CLAIM
+    call OSAPI_MEM_P
+    pop ax
+    jnc ff_claimp.got
+    ret
 ff_claimp:
     push ax
     mov cx, ax
@@ -3010,18 +3048,23 @@ ff_vgaart:
 ; Clobbers all but DS, ES
 FF_SPARE    equ 8
 FF_FINCC    equ 36 * 64         ; paragraphs: all of EIGHT WAYS', which has the most: a CGA's...
+FF_FINCR    equ 14 * 64         ; (...where it rides: EIGHT WAYS' are 13KB)
 FF_FINCH    equ 51 * 64
 FF_FINCL    equ 6 * 64          ; ...and under this it is not worth it
 FF_BALLP    equ FFB6_READY / 16 ; a shift's roll frames; and a paragraph before them all
 ff_ballmore:
-    xor ax, ax
-    mov [ff_link + FFL_FINC], ax
     cmp byte [ff_card], FFK_VGA
     jne .ring
     ret
 .ring:
+    xor ax, ax
     cmp byte [ff_card], FFK_HERC
-    jne .room
+    je .herc
+    cmp [ff_link + FFL_FINC], ax ; (it rides already: ff_claimb)
+    je .room
+    ret
+.herc:
+    mov [ff_link + FFL_FINC], ax
     mov [ff_link + FFL_BALL1], ax
 .room:
     call .sizes
@@ -3252,6 +3295,7 @@ FFVAR ff_vds, 2                 ; the video module's data segment
 FFVAR ff_ev, 4 * FFE_NVERB      ; the verbs' far vectors
 FFVAR ff_vv, 4 * FFV_NVERB
 FFVAR ff_link, FFL_SIZE         ; the link block (FLIPPER-SPEC 5.7)
+FFVAR ff_over, 2                ; KB there are over what a launch wants
 FFVAR ff_claims, 2 * FF_NCLAIM
 FFVAR ff_scr, 2                 ; the staging buffer: its segment...
 FFVAR ff_scrb, 2                ; ...and bytes
