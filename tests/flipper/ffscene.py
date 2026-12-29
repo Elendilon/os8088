@@ -111,7 +111,9 @@ def moray(job):
     G, S = s.G, s.S
     np, SC = G.np, S.SC
     try:
+        import fftable
         boxes = {n: (x, y, pics) for n, x, y, pics, _ in S.stand()[1]}
+        lines = [(f["y"], f["y"] + f["h"]) for f in fftable.sprites("vga")[:8]]
         for name, got, fin, where in (("MORAY", 31, 7, None), ("CLAM", 15, 6, "SHUT"), ("BOAT", 7, 5, "BOAT")):
             import ffo3
             sim = s.sim
@@ -155,14 +157,16 @@ def moray(job):
                     first.setdefault(shows, t)
                 if won and there is None:
                     there = t
-                twice += bool(won and shows == 0)
+                # (ON THE GLASS: the wreck's is 450 lines over it, never in one view with it, and what the module says of a flipper out of the view may be the scene's before)
+                both = won and shows == 0 and lines[fin][0] < cam + 200 and lines[fin][1] > cam
+                twice += bool(both)
                 still += shows is None
                 if shots and t < 3000 and int(t) // 250 != int(getattr(s, "shot", -1)):
                     s.shot = int(t) // 250
                     import os88marty as M
                     import ffplay as P
                     M.write_png_rgb(str(P.OUT.parent / ("fin-%s-%d.png" % (name, s.shot))), *s.m.fbuf())
-                if shots and (won and shows == 0) and twice == 1:
+                if shots and both and twice == 1:
                     import os88marty as M
                     import ffplay as P
                     M.write_png_rgb(str(P.OUT.parent / ("twice-%s.png" % name)), *s.m.fbuf())
