@@ -187,7 +187,9 @@
 ; =============================================================================
 
 FS_SUB      equ 21845           ; a sub-tick, PIT counts: 54.6 Hz (Bonanza's BZ_SUB)
-FS_FMCAP    equ 8               ; OPL registers a frame, at most
+%ifndef FS_FMCAP
+FS_FMCAP    equ 8               ; OPL registers a frame, at most (an includer may say fewer)
+%endif
 FS_FMBUF    equ FS_FMCAP        ; ...the batch: a patch is written a cap's
                                 ; worth a frame (FSV_HPPOS), so nothing passes it
 %if FS_FMCAP < 4
