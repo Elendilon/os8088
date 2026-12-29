@@ -13,7 +13,6 @@
 FFG_LONG    equ FFWV_BALL
 %define FFG_WHOLE ffow_going    ; (a page goes to the glass whole: ZF = 0, one is on its way there)
 FFG_WORDS   equ FFWV_FIN
-FFOW_TURNS  equ 6               ; images a page on its way to a VGA's glass may be passed over
 FFOW_LEAST  equ 5300            ; counts: the dearest thing on a page, its large letters
 %include "ffpages.inc"
 
@@ -881,24 +880,6 @@ ffow_draw:                      ; FFTH_PAGE
 .r:
     ret
 .draw:
-%ifdef FFT_VGA
-    ; A PAGE ON ITS WAY HAS A TURN IN EVERY FFOW_TURNS IMAGES, whatever they have left (the owner: a display cannot
-    ; put itself off for ever). An image with time, but less than the next thing on the page takes, drew nothing
-    ; and counted nothing: the words were 40 images behind and more
-    mov al, [ffow_pg]
-    cmp al, [ffg_pg]
-    jne .due
-    cmp byte [ffg_st], FFG_LIVE
-    je .stands
-.due:
-    inc byte [ffow_over + 1]
-    cmp byte [ffow_over + 1], FFOW_TURNS
-    jb .may
-    mov word [ffe_dleft], FFE_OWNLEAST
-.stands:
-    mov byte [ffow_over + 1], 0
-.may:
-%endif
     FSW_DRAW ffow_pg, ffow_over, FFOW_LEAST
 
 ; -----------------------------------------------------------------------------
@@ -1287,7 +1268,7 @@ ffow_ends:  db FFWP_NEWHIGH, FFWP_OVER, FFWP_HIGH
 ffow_clips: db 10, 0FFh         ; (FFTH_CLIPS: how many, none waits)
 ffow_h:     db 0, 0, 0          ; the hints there are
     align 2, db 0
-ffow_over:  db 0, 0             ; turns put off for want of time; and images a page has been on its way since its last (a VGA's)
+ffow_over:  db 0, 0             ; turns put off for want of time
 ffow_pts:   dw 0, 0             ; what is being said, its figure
 ffow_arg:   db 0, 0             ; ...and what else
 ffow_blk:   dw 0                ; ffow_sums: a blink's steps...
