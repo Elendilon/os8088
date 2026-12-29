@@ -151,23 +151,28 @@ ffov_event:
     push ax
     FFOV_WAKE WING
     pop ax
-.looks:
-    mov si, ffov_faces
-.f:
-    cmp ah, [si]
+.looks:                         ; (AN EVENT IS FOUND BY REPNE SCASB, 15 clocks a kind that it is not and not 60:
+    push ds                     ; the kinds stand by themselves, what goes with each behind them in their order)
+    pop es
+    xchg al, ah                 ; AL = the event here
+    mov di, ffov_faces
+    mov cx, FFOV_NFACES
+    repne scasb
     je .face
-    add si, byte 3
-    cmp si, ffov_faces1
-    jb .f
+    xchg al, ah
     jmp short .others
 .face:
+    xchg al, ah
+    mov si, di
+    sub si, ffov_faces + 1
+    shl si, 1
     push ax
-    mov al, [si + 2]            ; HOW HE TAKES IT, and for so many tenths
+    mov al, [ffov_facesw + si + 1]            ; HOW HE TAKES IT, and for so many tenths
     mul byte [ffq + FFQ_TENTH]
     add ax, [ffs_t]
     mov [ffov_lookt], ax
     mov [ffov_next + FFOVW_LOOK], ax
-    mov al, [si + 1]
+    mov al, [ffov_facesw + si]
     mov ah, al
     and ax, 0F00Fh
     mov [ffov_mouth], ax        ; (and [ffov_lid])
@@ -250,39 +255,35 @@ ffov_event:
     FFOV_WAKE PELICAN
     pop ax
 .n2:
-    mov si, ffov_lads           ; THE BOY: hit, glad, or something has his line
-.y:
-    cmp ah, [si]
-    je .yes
-    add si, byte 3
-    cmp si, ffov_lads1
-    jb .y
-    jmp short .noy
-.yes:
-    cmp ax, FFEV_FIN << 8 | FFOF_BOY ; (his own fin is nothing to be glad of)
+    push ds                     ; THE BOY: hit, glad, or something has his line
+    pop es
+    xchg al, ah                 ; (to the end: AL = the event)
+    mov di, ffov_lads
+    mov cx, FFOV_NLADS
+    repne scasb
+    jne .noy
+    cmp ax, FFOF_BOY << 8 | FFEV_FIN ; (his own fin is nothing to be glad of)
     je .noy
-    cmp ax, FFEV_FED << 8       ; (the first that is fed is the pelican)
+    cmp ax, FFEV_FED            ; (the first that is fed is the pelican)
     je .noy
     push ax
-    mov al, [si + 1]
+    sub di, ffov_lads + 1
+    shl di, 1
+    mov ax, [ffov_ladsw + di]
     mov [ffov_ladp], al
-    mov al, [si + 2]
+    mov al, ah
     mul byte [ffq + FFQ_TENTH]
     add ax, [ffs_t]
     mov [ffov_ladt], ax
     pop ax
 .noy:
-    mov si, ffov_wakes          ; ...AND WHO ELSE IS CONCERNED: what goes with the ball, what stands
-.w:
-    cmp ah, [si]
+    mov di, ffov_wakes          ; ...AND WHO ELSE IS CONCERNED: what goes with the ball, what stands
+    mov cx, FFOV_NWAKES
+    repne scasb
     je .wk
-    inc si
-    inc si
-    cmp si, ffov_wakes1
-    jb .w
     ret
 .wk:
-    mov al, [si + 1]
+    mov al, [di + FFOV_NWAKES - 1]
     or [ffov_need], al
     test al, FFOVD_BOX
     jz .w1
@@ -292,47 +293,62 @@ ffov_event:
     FFOV_WAKE LAMPS
     FFOV_WAKE SKIN
     ret
-%macro FFOVF 4                  ; an event, his mouth, his lids, tenths
-    db FFEV_%1, FFOVM_%2 | FFOVL_%3, %4
+; an event, his mouth, his lids, tenths
+%macro FFOV_FACES 1
+    %1 GULL, GRIN, OPEN, 9
+    %1 PELICAN, SMILE, OPEN, 8
+    %1 BOY, SMILE, OPEN, 8
+    %1 LAUNCH, SMILE, OPEN, 6
+    %1 SCOOP, GRIN, OPEN, 14
+    %1 TOSS, GRIN, OPEN, 14
+    %1 GONDOLA, SMILE, OPEN, 8
+    %1 DIVER, SMILE, OPEN, 8
+    %1 BOOM, GRIT, HALF, 6
+    %1 BOAT, GRIT, HALF, 8
+    %1 MORAY, GRIT, HALF, 8
+    %1 PUSH, GRIT, OPEN, 8
+    %1 DUNK, PUFF, SHUT, 6
+    %1 FIN, SMILE, HALF, 23
+    %1 RIDE, GRIN, OPEN, 14
+    %1 JACKPOT_, GRIN, OPEN, 14
+    %1 SPOUT, GRIN, OPEN, 14
+    %1 GOLD, GRIN, OPEN, 14
+    %1 PEARL, GRIN, OPEN, 14
+    %1 LOST, O, SHOCK, FFOV_WHITE
+    %1 FLAT, O, SHOCK, 13
+    %1 SPLAT, FLAT, OPEN, 0  ; (at once his own, with that on his head: ffov_look, ffov_gaze)
+    %1 CLEAN, GRIN, OPEN, 16
+    %1 STIR, GRIT, HALF, 20
+%endmacro
+%macro FFOVF_E 4
+    db FFEV_%1
+%endmacro
+%macro FFOVF_W 4
+    db FFOVM_%2 | FFOVL_%3, %4
 %endmacro
 ffov_faces:
-    FFOVF GULL, GRIN, OPEN, 9
-    FFOVF PELICAN, SMILE, OPEN, 8
-    FFOVF BOY, SMILE, OPEN, 8
-    FFOVF LAUNCH, SMILE, OPEN, 6
-    FFOVF SCOOP, GRIN, OPEN, 14
-    FFOVF TOSS, GRIN, OPEN, 14
-    FFOVF GONDOLA, SMILE, OPEN, 8
-    FFOVF DIVER, SMILE, OPEN, 8
-    FFOVF BOOM, GRIT, HALF, 6
-    FFOVF BOAT, GRIT, HALF, 8
-    FFOVF MORAY, GRIT, HALF, 8
-    FFOVF PUSH, GRIT, OPEN, 8
-    FFOVF DUNK, PUFF, SHUT, 6
-    FFOVF FIN, SMILE, HALF, 23
-    FFOVF RIDE, GRIN, OPEN, 14
-    FFOVF JACKPOT_, GRIN, OPEN, 14
-    FFOVF SPOUT, GRIN, OPEN, 14
-    FFOVF GOLD, GRIN, OPEN, 14
-    FFOVF PEARL, GRIN, OPEN, 14
-    FFOVF LOST, O, SHOCK, FFOV_WHITE
-    FFOVF FLAT, O, SHOCK, 13
-    FFOVF SPLAT, FLAT, OPEN, 0  ; (at once his own, with that on his head: ffov_look, ffov_gaze)
-    FFOVF CLEAN, GRIN, OPEN, 16
-    FFOVF STIR, GRIT, HALF, 20
-ffov_faces1:
-ffov_lads:                      ; an event, his picture, its tenths
-    db FFEV_BOY, 1, 8, FFEV_FIN, 2, 16, FFEV_JACKPOT_, 2, 14, FFEV_RIDE, 2, 14, FFEV_GOLD, 2, 14
-    db FFEV_SCOOP, 2, 14, FFEV_FED, 3, 14
-ffov_lads1:
-ffov_wakes:
-    db FFEV_SPLASH, FFOVD_PUFF, FFEV_PUSH, FFOVD_PUFF, FFEV_LOST, FFOVD_PUFF, FFEV_FED, FFOVD_PUFF | FFOVD_BOX
-    db FFEV_SPOUT, FFOVD_PUFF, FFEV_RIDE, FFOVD_PUFF | FFOVD_BOX, FFEV_FLAT, FFOVD_PUFF, FFEV_DROP_, FFOVD_PUFF
-    db FFEV_SPLAT, FFOVD_BOX, FFEV_CLEAN, FFOVD_BOX, FFEV_FIN, FFOVD_BOX | FFOVD_RUSH, FFEV_GOLD, FFOVD_BOX
-    db FFEV_BOY, FFOVD_BOX | FFOVD_RUSH, FFEV_SHUT, FFOVD_BOX | FFOVD_RUSH, FFEV_SCOOP, FFOVD_BOX, FFEV_JACKPOT_, FFOVD_BOX
-    db FFEV_PEARL, FFOVD_BOX, FFEV_MORAY, FFOVD_BOX | FFOVD_RUSH, FFEV_GONDOLA, 0, FFEV_ABOARD, FFOVD_BOX
-    db FFEV_HANG, FFOVD_BOX, FFEV_HANGEND, FFOVD_BOX, FFEV_SERVE, FFOVD_BOX, FFEV_SWELL, 0, FFEV_LIT, 0
-ffov_wakes1:
+    FFOV_FACES FFOVF_E
+FFOV_NFACES equ $ - ffov_faces
+ffov_facesw:
+    FFOV_FACES FFOVF_W
+ffov_lads:                      ; an event; his picture, its tenths
+    db FFEV_BOY, FFEV_FIN, FFEV_JACKPOT_, FFEV_RIDE, FFEV_GOLD, FFEV_SCOOP, FFEV_FED
+FFOV_NLADS  equ $ - ffov_lads
+ffov_ladsw:
+    db 1, 8, 2, 16, 2, 14, 2, 14, 2, 14, 2, 14, 3, 14
+ffov_wakes:                     ; an event; what it asks for
+    db FFEV_SPLASH, FFEV_PUSH, FFEV_LOST, FFEV_FED, FFEV_SPOUT, FFEV_RIDE, FFEV_FLAT, FFEV_DROP_
+    db FFEV_SPLAT, FFEV_CLEAN, FFEV_FIN, FFEV_GOLD, FFEV_BOY, FFEV_SHUT, FFEV_SCOOP, FFEV_JACKPOT_
+    db FFEV_PEARL, FFEV_MORAY, FFEV_GONDOLA, FFEV_ABOARD, FFEV_HANG, FFEV_HANGEND, FFEV_SERVE
+    db FFEV_SWELL, FFEV_LIT
+FFOV_NWAKES equ $ - ffov_wakes
+    db FFOVD_PUFF, FFOVD_PUFF, FFOVD_PUFF, FFOVD_PUFF | FFOVD_BOX, FFOVD_PUFF, FFOVD_PUFF | FFOVD_BOX
+    db FFOVD_PUFF, FFOVD_PUFF, FFOVD_BOX, FFOVD_BOX, FFOVD_BOX | FFOVD_RUSH, FFOVD_BOX
+    db FFOVD_BOX | FFOVD_RUSH, FFOVD_BOX | FFOVD_RUSH, FFOVD_BOX, FFOVD_BOX, FFOVD_BOX
+    db FFOVD_BOX | FFOVD_RUSH, 0, FFOVD_BOX, FFOVD_BOX, FFOVD_BOX, FFOVD_BOX, 0, 0
+%if $ - ffov_wakes != 2 * FFOV_NWAKES
+ %error "ffov_wakes: what each event asks for stands FFOV_NWAKES behind it"
+%endif
 
 ; -----------------------------------------------------------------------------
 ; ffov_image - AN IMAGE, [ffo_steps] steps since the last. [ffov_tell] = 1: the module has something
