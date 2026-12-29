@@ -56,7 +56,8 @@ ffv_dcur:   db 0FFh             ; the display fd_point was last told (0FFh: none
 ffv_dnone:  db 1                ; no display is in the view
 ffv_dpri:   db 0                ; the view is nearly at the other display
 %ifdef FD_LATCH
-ffv_dcage:  db 0                ; calls the display shown has waited for the time to be copied
+ffv_dpart:  db 0                ; the other has part of a page
+ffv_drest:  db 0                ; the one shown came into the view so
 %endif
 ffv_dmode:  db 0                ; FDM_*
     align 2, db 0
@@ -244,6 +245,11 @@ ffv_dpick:
     push bx
     call fd_swap
     pop bx
+%ifdef FD_LATCH
+    mov al, [ffv_dpart]         ; (THE VIEW IS AT A PAGE THAT IS HALF WRITTEN: the rest of it now, FFV_DSHOW)
+    mov [ffv_drest], al
+    mov byte [ffv_dpart], 0
+%endif
 .point:
     call ffv_daddr              ; AX, DX = its first byte
     FV_DVIS
@@ -361,6 +367,12 @@ ffv_dlate:
     push bx
     call fd_write2
     pop bx
+%ifdef FD_LATCH
+    pushf
+    mov al, [fd_nd2]
+    mov [ffv_dpart], al
+    popf
+%endif
 %ifdef FD_WHOLE2
     pushf
     shr word [fd_bl], 1
@@ -381,11 +393,11 @@ ffv_dlate:
 ; ffv_dcopy - WHAT THE DISPLAY SHOWN OWES, OFF THE OTHER ONE, ALL OF IT IN ONE IMAGE OR NONE (FLIPPER-SPEC 126.8;
 ; the owner: "once they start changing they need to finish changing"). Both have the same words, two views apart, and
 ; an address moved by the latches is four pixels, a third of what drawing them takes. AX = the budget, fd_write's
-; units; no ball lies on the display shown. Nothing goes while the other owes a row itself. One that is dearer than
-; what there is waits FFV_DCWAIT calls and no more. A row of the other's that a loose thing lies on is drawn and not
-; copied. ZF = 0: it was done. Keeps BX, DS
+; units; no ball lies on the display shown. Nothing goes while the other owes a row itself, nor when it is dearer than
+; what there is: FFV_DSHOW gives it whatever it takes when the engine's own wait is over, and FFV_DLATE never does, for
+; nothing may run over behind an image's work (a view stood an image too long). A row of the other's that a loose thing
+; lies on is drawn and not copied. ZF = 0: it was done. Keeps BX, DS
 ; -----------------------------------------------------------------------------
-FFV_DCWAIT  equ 4
 ffv_dcopy:
     cmp byte [fd_nd], 0
     je .none
@@ -399,7 +411,7 @@ ffv_dcopy:
     push es
     mov si, fd_span
     mov cx, FD_ROWS
-    xor dx, dx                  ; DX = what it takes: a row two units and half its bytes
+    mov dx, 4                   ; DX = what it takes: a row three units and half its bytes
     xor bh, bh
 .c:
     mov bx, [si]
@@ -417,13 +429,9 @@ ffv_dcopy:
     loop .c
     cmp dx, ax
     jbe .go
-    inc byte [ffv_dcage]
-    cmp byte [ffv_dcage], FFV_DCWAIT
-    jae .go
     xor cx, cx
     jmp .out
 .go:
-    mov byte [ffv_dcage], 0
     call ffv_dunder             ; AX, DX = the rows x 2 from and past which things lie on the other
     push ax
     push dx
