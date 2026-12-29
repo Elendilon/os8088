@@ -128,5 +128,7 @@ clocks went into finding the next piece. ESCAPEMENT's mice are not drawn at all:
 - **One great thing an image, small ones in what is over, and no hunting**: who wants something says so, and one look tells that nobody does, as Bounce Bonanza's wakes do (branch `bounce-bonanza`, the EARLIEST WAKE of its own specification).
 - **The pelican is a bumper**: nothing of him that changes lies where the ball can be.
 
-**The trial art** is `surf/trial/trial.py`, a page to play with: birds in twelve places round a cloud (16 colours), a compact pelican with his pouch over his own chest (18), Ocho's eyes (19) and his skin as it was; his mouth is drawn, 154 addresses at
-the most. The lighthouse's beam and the wind gave their colours; the sea, the line and the light under it have 41 for 59. Its clocks are sums and none is measured. The boy, the diver, the clam, the moray and the small cards are not in it.
+**The trial art** is `surf/trial/trial.py`, a page to play with: birds in twelve places round a cloud, two flaps in each (28 colours), a compact pelican with his pouch over his own chest (18), Ocho's eyes (19) and his skin as it was; his mouth is drawn, 154 addresses at
+the most. The lighthouse's beam and the wind gave their colours, and the sun's rays and the pennant stand still; the sea, the line and the light under it have 41 for 59. Its clocks are sums and none is measured. The boy, the diver, the clam, the moray and the small cards are not in it.
+
+**The owner on it** (2026-12-29): "basic idea seems good". The birds go slower, or they block the middle of the sky as they did before they moved: a lap of ten seconds in the trial, of fifteen in the model as it was. Ocho's head is not solid, and never was.

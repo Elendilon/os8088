@@ -34,15 +34,15 @@ ul{margin:12px 0 0;padding:0;list-style:none;display:grid;gap:4px}li{display:gri
   <h1>Eight Ways trial art</h1>
   <p>Nothing here is redrawn but the ball, Ocho's mouth and a puff of feathers. Everything else is a colour change, so it lands whole. Tap the picture to throw the ball there.</p>
   <fieldset><legend>Pelican</legend><div class="row"><button id="puff" class="go">Hold to fill, let go to throw</button><button id="bop">Bop him</button></div></fieldset>
-  <fieldset><legend>Gulls</legend><div class="row"><button id="hit">Hit one</button><button id="slow" aria-pressed="false">Slower</button></div></fieldset>
+  <fieldset><legend>Gulls</legend><div class="row"><button id="hit">Hit one</button><button id="lap0" aria-pressed="false">Quicker</button><button id="lap1" aria-pressed="true">10 second lap</button><button id="lap2" aria-pressed="false">15 second lap</button></div></fieldset>
   <fieldset><legend>Ocho</legend><div class="row" id="moods"></div></fieldset>
   <fieldset><legend>View</legend><div class="row"><button id="all" aria-pressed="false">Whole table</button><button id="auto" aria-pressed="true">Ball in play</button><button id="stop" aria-pressed="false">Pause</button></div></fieldset>
  </div>
 </main>
 <div class="deep"><section>
  <div><h2>What each frame costs</h2><p>Estimated, in thousands of processor clocks. The line is the 44k a typical frame has to spare. The sea and light were already paid for, so the blue is counted twice, to be safe. <span class="now" id="now"></span></p><canvas id="cost"></canvas></div>
- <div><h2>The 256 colours</h2><p>The lighthouse beam and the wind streaks gave up theirs. The sea and light rays run on slightly fewer.</p><div class="pal" id="pal" aria-hidden="true"></div>
- <ul><li><b>16</b>three gulls, twelve places round the cloud</li><li><b>18</b>pelican: pouch, eye, crest</li><li id="ne"></li><li><b>35</b>Ocho's skin, as before: his moods</li></ul></div>
+ <div><h2>The 256 colours</h2><p>The lighthouse beam and the wind gave up theirs, and the sun's rays and the flag now stand still. The sea and light run on slightly fewer.</p><div class="pal" id="pal" aria-hidden="true"></div>
+ <ul><li><b>28</b>three gulls: twelve places round the cloud, two flaps in each</li><li><b>18</b>pelican: pouch, eye, crest</li><li id="ne"></li><li><b>35</b>Ocho's skin, as before: his moods</li></ul></div>
 </section></div>
 <script>{
 const D=/*DATA*/null;
@@ -53,18 +53,18 @@ const [mx0,my0,mx1,my1]=D.mbox;
 const cv=$('view'),cx=cv.getContext('2d');
 const FEATH=['...W....W...|..WgW..WgW..|...W.WW.W...|.W..WggW..W.|WgW.WWWW.WgW|.W...WW...W.','W....W.....W|.W..gW...Wg.|............|gW........Wg|W....W......|....Wg...W..','W..........W|............|.....g......|............|g.........W.|.....W......'].map(s=>s.split('|'));
 // ---- the state of things: what a rule would say, and what the glass has
-const S={t:0,phase:0,ph:0,rate:1,puff:0,peye:'half',lid:'half',gaze:4,mouth:'wry',mood:'calm'},Z={mouth:'wry'};
-let T={pel:0,crest:0,look:0,mood:0,mouth:0,fast:0,blink:3},feather=null,hold=0,held=false,cam=60,auto=true,paused=matchMedia('(prefers-reduced-motion:reduce)').matches,whole=false,slow=false,force=null,frame=0;
+const S={t:0,phase:0,ph:0,wing:0,rate:1,puff:0,peye:'half',lid:'half',gaze:4,mouth:'wry',mood:'calm'},Z={mouth:'wry'};
+let T={pel:0,crest:0,look:0,mood:0,mouth:0,fast:0,blink:3},feather=null,hold=0,held=false,cam=60,auto=true,paused=matchMedia('(prefers-reduced-motion:reduce)').matches,whole=false,pace=10/12,force=null,frame=0;
 const hist=[];
 const ball={x:120,y:90,vx:40,vy:-60,on:true,a:0};
-const PEL=[[33,146,13],[33,176,25]],HEAD=[160,250,53],BOY=[242,142,14],R=9;
+const PEL=[[33,146,13],[33,176,25]],BOY=[242,142,14],R=9;
 // ---- colours: only entries whose value changes are written
 function put(at,list){let n=0;for(let i=0;i<list.length;i++){const p=pal[at+i],c=list[i];if(p[0]!==c[0]||p[1]!==c[1]||p[2]!==c[2]){pal[at+i]=c;n++}}return n}
 function colours(){
  let n=0;const ms=S.t*1000;
  for(const k in D.runs){const r=D.runs[k];if(k!=='skin')n+=put(r.at,r.frames[Math.floor(ms/r.ms)%r.frames.length])}
  const M=D.moods[S.mood],sk=M[Math.floor(ms/(S.mood==='calm'?130:60))%M.length];n+=put(96,sk);
- n+=put(D.birds.at,D.birds.states[S.phase]);
+ n+=put(D.birds.at,D.birds.states[S.phase][S.wing]);
  n+=put(D.pel.at,D.pel.states[S.puff+' '+S.peye]);
  n+=put(eyeA,D.eyes.states[S.lid+' '+S.gaze].map(c=>c[0]==='skin'?sk[c[1]]:c));
  return n}
@@ -73,13 +73,13 @@ function drawMouth(m){const w=mx1-mx0,s=mouths[m];for(let y=my0;y<my1;y++)for(le
 function birdAt(i){return D.birds.places[(i*4+S.phase)%12]}
 function hitBird(x,y){feather={x:Math.round(x),y:Math.round(y),k:0,t:S.t};T.fast=S.t+1.6;look('grin','open',.9)}
 function hitPel(){S.peye='shock';T.pel=S.t+.45;if(!held)S.puff=1;look('smile','open',.8)}
-function hitHead(){look('grit','shut',.28);T.after=S.t+.28}
 function look(m,l,s){if(force)return;S.mouth=m;S.lid=l;T.look=S.t+s}
 function throwIt(){const p=Math.min(3,Math.floor(hold/.3));held=false;S.puff=0;S.peye='shock';T.pel=S.t+.3;Object.assign(ball,{on:true,x:66,y:160,vx:80+p*34,vy:-150-p*42});look('smile','open',.6);hold=0}
 // ---- a very small table: enough to see who reacts
 function step(dt){
  S.t+=dt;
- const rate=(S.t<T.fast?.085:.15)*(slow?1.7:1);S.ph+=dt;if(S.ph>rate){S.ph=0;S.phase=(S.phase+1)%4}
+ const fast=S.t<T.fast,rate=fast?.32:pace;S.ph+=dt;if(S.ph>rate){S.ph=0;S.phase=(S.phase+1)%4}
+ S.wing=Math.floor(S.t/(fast?.11:.24))&1;
  if(held){hold+=dt;S.puff=Math.min(3,Math.floor(hold/.3));S.peye=S.puff>1?'wide':'half';if(S.puff===3&&hold>2.2)throwIt()}
  else if(T.pel&&S.t>T.pel){T.pel=0;S.puff=0;S.peye='half'}
  else if(!T.pel){const b=S.t%4.7;S.peye=b<.14?'shut':'half'}
@@ -90,13 +90,11 @@ function step(dt){
   const hit=(c,k,min)=>{const dx=ball.x-c[0],dy=(ball.y-c[1])*1.2,d=Math.hypot(dx,dy),r=c[2]+R;if(d>=r||!d)return false;const nx=dx/d,ny=dy/d,v=ball.vx*nx+ball.vy*ny;ball.x=c[0]+nx*r;ball.y=c[1]+ny*r/1.2;if(v>=0)return false;const j=Math.max(-v*(1+k),min);ball.vx+=nx*j;ball.vy+=ny*j;return -v>25};
   for(const c of PEL)if(hit(c,.8,150))hitPel();
   if(hit(BOY,.7,90)){}
-  if(hit(HEAD,.55,190)){hitHead();ball.vx+=(Math.random()-.5)*150}
   if(!feather)for(let i=0;i<3;i++){const b=birdAt(i);if(hit([b[0],b[1],7],.5,110)){hitBird(b[0],b[1]);break}}
-  if(ball.y>300){ball.y=300;const right=ball.x>160;ball.vy=-300-Math.random()*60;ball.vx=(right?-1:1)*(20+Math.random()*110);look('smile','open',.5)}
+  if(ball.y>300){ball.y=300;const right=ball.x>160;ball.vy=-300-Math.random()*60;ball.vx=(right?-1:1)*(20+Math.random()*110);look(Math.random()<.3?'grit':'smile','open',.5)}
  }
  if(feather){feather.k=Math.floor((S.t-feather.t)/.09);if(feather.k>2)feather=null}
  // his eyes: on the ball, a few looks a second
- if(T.after&&S.t>T.after){T.after=0;look('o','open',.35)}
  if(!force){
   if(S.t>T.look&&T.look){T.look=0;S.mouth='wry';S.lid='half'}
   const dx=ball.x-160,g=(dx<-26?0:dx>26?2:1)+(ball.y<246?0:3);
@@ -137,7 +135,7 @@ P.addEventListener('pointerdown',down);addEventListener('pointerup',up);addEvent
 P.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter')down(e)});P.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();up()}});
 $('bop').onclick=()=>{hitPel();cam=Math.min(cam,90);kick()};
 $('hit').onclick=()=>{const b=birdAt(Math.floor(Math.random()*3));hitBird(b[0],b[1]);kick()};
-$('slow').onclick=e=>{slow=!slow;press(e.target,slow)};
+[6,10,15].forEach((s,i)=>$('lap'+i).onclick=()=>{pace=s/12;for(const j of[0,1,2])press($('lap'+j),i===j)});
 $('all').onclick=e=>{whole=!whole;press(e.target,whole);image()};
 $('auto').onclick=e=>{auto=!auto;press(e.target,auto)};
 $('stop').onclick=e=>{paused=!paused;press(e.target,paused)};
