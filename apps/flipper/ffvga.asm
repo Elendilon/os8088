@@ -154,6 +154,8 @@ ffv_v_init:
     mov [ffv_dseg], ax
     mov ax, [es:di + FFL_BALL1]
     mov [ffv_b2seg], ax
+    mov ax, [es:di + FFL_MAP1]
+    mov [ffv_mseg], ax
     mov bx, [es:di + FFL_DESC]  ; the table's cover (FLIPPER-SPEC 60): its
     push es                     ; block rides the ball's chunk, FFP_COV says
     mov es, [es:di + FFL_EDS]   ; where; it is unpacked last (ffv_covered)
@@ -1339,6 +1341,18 @@ ffv_dues:
     cmp ax, [ffv_rx0]
     jbe .nx
     mov bp, [ffv_nn]
+    cmp bx, [ffv_lfst]          ; (a loose thing's before the flippers', as the glass gets them: ffv_posew. The plate
+    jb .put                     ; put back where one was went over a flipper's new pose in the ball's box)
+.up:
+    or bp, bp
+    jz .put
+    mov al, [ds:bp + ffv_nl - 1]
+    cmp al, [ffv_nfl]
+    jae .put
+    mov [ds:bp + ffv_nl], al
+    dec bp
+    jmp short .up
+.put:
     mov [ds:bp + ffv_nl], bl
     inc word [ffv_nn]
 .nx:
@@ -2370,6 +2384,10 @@ ffv_posereq:
     je .b1                      ; pose it showed
     mov byte [ffv_shown + bx], 0FFh
 .b1:
+    test byte [ffv_lhalf], FFLO_REST ; (a cell that is half made has it as it was: dropped)
+    jz .b2
+    call ffv_ldrop
+.b2:
     mov byte [ffv_anyo], 1
     mov si, [ffv_fj + FFJ_FLIP + si + FFJF_ROWS]
     add si, ffv_fj              ; SI = its poses' lines
@@ -3422,6 +3440,7 @@ ffv_cur:    dw 0FFFFh           ; ...and showing
 ffv_o:      times B_SIZE db 0   ; the box on the glass
 ffv_vseg:   dw 0
 ffv_bseg:   dw 0                ; the ball's frames...
+ffv_mseg:   dw 0                ; ...the pictures' of who stands (FFLP_THERE)...
 ffv_b2seg:  dw 0                ; ...the second ball's (0: there is none)...
 ffv_dseg:   dw 0                ; ...and what else rides the first ball's chunk
 ffv_n:      times B_SIZE db 0

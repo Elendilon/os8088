@@ -1,8 +1,9 @@
 ; =============================================================================
 ; os8088 - apps/flipper/ffocc.inc - EIGHT WAYS' CAST (FLIPPER-SPEC 120.16): who looks how, and
-; what goes about where. surf/ocast.py's rule, on every card, held to it by
-; tests/flipper/ffo6.py; what a card draws of it is ffocv.inc's (the VGA) and the small
-; cards'. The names below are that file's, in its order: tools/ffsurf.py refuses another.
+; what goes about where. surf/ocast.py's rule, held to it by tests/flipper/ffo6.py; what a
+; card draws of it is ffocx.inc's. (A VGA's is ffocv.inc's own: it takes from here the timers an
+; event starts, where a loose thing is, his head under the board and the lift.) The names
+; below are that file's, in its order: tools/ffsurf.py refuses another.
 ;
 ;   ffo_cast    once an image, after its steps and the view's move
 ;   [ffo_ps + FFOX_*]  a box's pose, FFOX_FACE_CALM ..; [ffo_tm + 2 * FFOT_FEEL] steps that
@@ -273,17 +274,7 @@ ffo_cast:
     mov dx, ax
     mov si, ffo_tm              ; WHAT EVENTS BEGAN
     mov cx, FFOT_N
-.t:
-    lodsw
-    or ax, ax
-    jz .tn
-    sub ax, dx
-    ja .t1
-    xor ax, ax
-.t1:
-    mov [si - 2], ax
-.tn:
-    loop .t
+    call ffoc_timers
     mov al, [ffoc_tick]         ; WHAT TURNS BY ITSELF, by tenths
     add al, dl
 .c:
@@ -394,6 +385,26 @@ ffo_cast:
     dw 1 << FFOX_CLAM_SHUT
     dw 1 << FFOX_MORAY_HIT
     dw 0, 0, 0, 0, 0
+
+; ffoc_timers - CX of ffo_tm's from SI on, DX steps less each -> AL = 0: none of them is left. Clobbers
+; AX, BL, CX, SI
+ffoc_timers:
+    xor bl, bl
+.t:
+    lodsw
+    or ax, ax
+    jz .n
+    sub ax, dx
+    ja .t1
+    xor ax, ax
+.t1:
+    mov [si - 2], ax
+    or bl, ah
+    or bl, al
+.n:
+    loop .t
+    mov al, bl
+    ret
 
 ; -----------------------------------------------------------------------------
 ; ffoc_under - HIS HEAD UNDER THE BOARD (ocast.py under()): [ffo_peek], 0 to FFOC_PEEKS steps
@@ -722,25 +733,10 @@ ffoc_others:
     mov al, FFOX_CAR_SHUT
 .car:
     stosb
-    mov al, FFOX_SPLAT_NONE     ; WHAT A GULL LET GO: it lands, sits, and runs down
-    mov bx, [ffs_splat_t]
-    or bx, bx
-    jz .spl
-    mov cl, [ffo_peek]
-    or cl, cl
-    jnz .spl
-    mov cx, [ffq + FFQ_SPLAT_T]
-    sub cx, bx                  ; CX = how long it has been there, tenths
-    inc ax
-    cmp cx, byte 4
-    jb .spl
-    inc ax
-    cmp cx, byte 30
-    jb .spl
-    inc ax
-    cmp cx, byte 80
-    jb .spl
-    inc ax
+    mov al, FFOX_SPLAT_NONE     ; WHAT A GULL LET GO
+    cmp [ffo_peek], al
+    jne .spl
+    call ffoc_splat
 .spl:
     stosb
     mov al, [ffo_peek]          ; HIS HEAD UNDER THE BOARD
@@ -757,6 +753,28 @@ ffoc_others:
     mov al, [ffs_fed]           ; WHO IS FED
     and al, 3
     stosb
+    ret
+
+; ffoc_splat - AL = how what a gull let go lies there, FFOX_SPLAT_*: it lands, sits, and runs down.
+; Clobbers AH, BX, CX
+ffoc_splat:
+    mov al, FFOX_SPLAT_NONE
+    mov bx, [ffs_splat_t]
+    or bx, bx
+    jz .r
+    mov cx, [ffq + FFQ_SPLAT_T]
+    sub cx, bx                  ; CX = how long it has been there, tenths
+    inc ax
+    cmp cx, byte 4
+    jb .r
+    inc ax
+    cmp cx, byte 30
+    jb .r
+    inc ax
+    cmp cx, byte 80
+    jb .r
+    inc ax
+.r:
     ret
 
 ; =============================================================================

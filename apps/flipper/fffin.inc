@@ -817,6 +817,9 @@ fin_hit:
 ; -----------------------------------------------------------------------------
 fin_show:
     mov al, [fin_on]
+%ifdef FIN_LATE                 ; (the table's: a bit that is 0 is one that is won and not to be seen yet)
+    and al, [FIN_LATE]
+%endif
     cmp al, [fin_onp]
     jne .go
     cmp byte [ffe_posed], 0     ; (one on its way home when it was lost was just asked for)

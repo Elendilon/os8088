@@ -3,7 +3,7 @@
 
 docs/plans/floppy-flipper/surf/model/osim.py is the specification and apps/flipper/ffoc*.inc its port; this is
 tests/flipper/ffs2.py for that table. One input script goes through both, and EVERY value of the model's snapshot
-(osim.FIELDS, 113 with the step count) and the step's own events must be the same after EVERY step. No tolerance.
+(osim.FIELDS, 114 with the step count) and the step's own events must be the same after EVERY step. No tolerance.
 
 The scripts are otrace.py's own: 60,000 steps at 140 a second (VGA), 40,000 at 120 (CGA) and at 100 (Hercules),
 games one after another. BETWEEN THEM they must meet every one of the 58 events, every state, hold and way a ball is
@@ -174,8 +174,9 @@ def trace(card, steps, spoil=None):
         o = otrace()
         lost = o.missing(seen)
         kinds = sum(m[0] == "event" for m in seen if isinstance(m, tuple))
-        if lost or kinds != len(OSIM.EV):
-            print("REFUSED: the three cards' scripts do not meet everything between them (%d of %d events): %s" % (kinds, len(OSIM.EV), ", ".join(lost)))
+        want = sum(m[0] == "event" for m in o.wanted() if isinstance(m, tuple))          # (all there are, but the thief's while osim.THIEVES is 0)
+        if lost or kinds != want:
+            print("REFUSED: the three cards' scripts do not meet everything between them (%d of %d events): %s" % (kinds, want, ", ".join(lost)))
             return False
         print("the three cards' scripts between them meet all %d events and all %d things otrace.py asks for" % (kinds, len(o.wanted())))
     games, met = record(card, steps)

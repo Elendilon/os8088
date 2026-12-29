@@ -6,7 +6,10 @@
 
 docs/plans/floppy-flipper/surf/ocast.py is the rule, over surf/model/osim.py. The same keys and stages go through both, and the rule is told the guest's own view, which decides
 when his head comes up. An image the guest calls long asks nothing of the cast, and the rule is then not asked either. At every image, exactly: each box's pose; each loose thing's
-picture and place; the lines the waves lift the view by; the mood and what is left of it; the lamps. What of it is on the GLASS is ffo1.py --story's. FF_NOBUILD=1: build/fftest is there already.
+picture and place; the lines the waves lift the view by; the mood and what is left of it; the lamps. What of it is on the GLASS is ffo1.py --story's.
+
+A VGA has a rule of its own (FLIPPER-SPEC 126, apps/flipper/ffocv.inc), and play_vga() has it, from the model's words: where the gulls are, at once; the pelican's pouch by the breath; who stands and how,
+within a third of a second; and his mood after a blow, a loss, a scare. FF_NOBUILD=1: build/fftest is there already.
 """
 import argparse
 import struct
@@ -136,14 +139,97 @@ def play(card, images=0, broken=None):
     return not parted and not bad and (images or len(miss) <= (2 if card == "vga" else 10))      # (which way he swims as he is struck is another on each card; and a small one asks in fewer images: 124.6)
 
 
+BOX = dict(boat=3, moray=4, car=3, splat=5, clam=3, lad=4, line=2, bill=3, pit=2)             # (ffocv.inc ffov_box: each one's pictures)
+
+
+def stands(S):
+    """{who stands: the pictures the model lets him have}; the boy's are events', and the splat's its timer's."""
+    fin = lambda f: S.got >> f & 1                 # noqa: E731
+    held = lambda *w: S.state == o.ST_HOLD and S.hold in w            # noqa: E731
+    return dict(boat={1, 2} if fin(o.BOAT) else {0}, moray={1, 2, 3} if fin(o.MORAY) else {0, 1, 2}, car={2} if held(o.H_GONDOLA) else {1} if S.hang_t else {0}, splat={0} if not S.splat_t else {0, 1, 2, 3, 4},
+                clam={2} if held(o.H_SHUT) else {fin(o.CLAM)}, lad={0, 1, 2, 3}, line={S.fed >> 1 & 1}, bill={2} if S.fed & 1 else {fin(o.PELICAN)},
+                pit={0, 1} if held(o.H_SPOUT) else {1} if S.state == o.ST_CARRY and S.path in (o.P_SPOUTL, o.P_SPOUTR) else {0})
+
+
+def play_vga(images=0, broken=None):
+    script, r = ffo3.story("vga"), ffo3.Rule("vga")
+    script = script[:images or len(script)]
+    met, bad, parted, was, mood = {}, {}, 0, [], None
+    with ffo2.boot("vga") as ui:
+        q = ffo3.Rig(ui, "vga")
+        m, g = q.m, q.g
+        if broken == "gull":                       # a phase out: they are told where they were
+            a = g.eat("ffov_birds")
+            m.write(a + m.read(a, 12).index(b"\x24\3") + 1, b"\1")
+        elif broken == "feel":                     # no mood at all
+            a = g.eat("ffov_skin")
+            m.write(a + m.read(a, 12).index(b"\x75"), b"\x90\x90")
+        elif broken == "face":                     # the clam never shuts
+            a = g.eat("ffov_box")
+            b = m.read(a, 260)
+            m.write(a + b.index(b"\xB0\2\x80\x3E", 100) + 1, b"\0")
+        q.put("ffe_tin", bytes([script[0][0]] * 2)); q.put("ffe_tgo", b"\3")
+        m.bp_exec(q.heard); m.run()
+        assert m.wait_stop(60) == "breakpoint"
+        for i, (keys, f) in enumerate(script):
+            if f:
+                r.stage(f)
+                q.stage(f)
+                was, mood = [], None               # (what the staging changed has its time too)
+            for _ in range(ffo3.PER):
+                r.S.step(keys)
+                for e in r.S.ev:
+                    n, v = o.EV_NAMES[e >> 8], e & 255
+                    if n in ("FIN", "STIR", "FLAT") or n == "LOST" and v < 2:
+                        mood = i, dict(FIN="blush", STIR="hunt").get(n, "white")
+            q.image(keys)
+            if q.state() != ffo3.kept(r.S):
+                parted = i + 1
+                print("     THE GAMES PART at image %d (staged: %s)" % (i, f is not None))
+                break
+            if m.read(g.eat("ffe_long"), 1)[0]:
+                continue
+            fr = m.read(g.eat("ffo_fr"), 10)
+            p = r.S.lap & 3
+            if (fr[6], fr[7]) not in [(2 * p + w, 4) if p < 2 else (4, 2 * p - 4 + w) for w in (0, 1)]:
+                bad.setdefault("the gulls", []).append((i, p, tuple(fr[6:8])))
+            met["gulls", p] = 1
+            if r.S.state == o.ST_WAIT and r.S.charge:
+                k = 1 + (3 * r.S.charge > r.S.K["PULL_MAX"]) + (3 * r.S.charge > 2 * r.S.K["PULL_MAX"])
+                met["pouch", k] = 1
+                if fr[8] >> 2 != k:
+                    bad.setdefault("the pelican's pouch", []).append((i, k, fr[8] >> 2))
+            was = (was + [stands(r.S)])[-12:]
+            has = dict(zip(BOX, m.read(g.eat("ffov_bwant"), len(BOX))))
+            for n, v in has.items():
+                met[n, v] = 1
+                if len(was) == 12 and not any(v in w[n] for w in was):
+                    bad.setdefault(n, []).append((i, was[-1][n], v))
+            if mood and 3 <= i - mood[0] <= 20 and r.S.state != o.ST_WAIT:      # (nine tenths of a second at the least, and not while the next is thrown)
+                k = OC.FEELS.index(mood[1])
+                first = 14 * (3 - m.read(g.eat("ffo_pl") + ffsurf.A["FFPL_LOOK"], 1)[0]) + 7 * (k - 1)      # (behind the last look's round)
+                met["mood", mood[1]] = 1
+                if not first <= fr[0] < first + 7:
+                    bad.setdefault("his mood", []).append((i, mood[1], fr[0]))
+            if broken and bad:
+                break
+        m.bp_exec()
+    want = {(n, v) for n, k in BOX.items() for v in range(k)} | {("gulls", p) for p in range(4)} | {("pouch", k) for k in (1, 2, 3)} | {("mood", k) for k in ("blush", "white", "hunt")}
+    miss = sorted("%s %s" % w for w in want - set(met) - {("moray", 2)})           # (he stares when he is hit once more, which this game does not)
+    print("==== vga: %d images of one game; %d of %d met%s" % (len(script), len(want & set(met)), len(want), "; not: " + ", ".join(miss) if miss else ""))
+    for n, v in bad.items():
+        print("     %s: %d images not the rule's (image, the rule's, the guest's): %s" % (n, len(v), v[:4]))
+    return not parted and not bad and (images or not miss)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("cards", nargs="*", default=["vga", "cga", "herc"])
     ap.add_argument("--images", type=int, default=0)
-    ap.add_argument("--break", dest="broken", choices=("face", "gull", "peek", "feel"))
+    ap.add_argument("--break", dest="broken", choices=("face", "gull", "peek", "feel"))      # (peek: the small cards')
     a = ap.parse_args()
     ffo2.build()
-    ok = all([play(c, a.images, a.broken) for c in a.cards])
+    ok = all([play_vga(a.images, a.broken) if c == "vga" else play(c, a.images, a.broken) for c in a.cards])
     print("ok" if ok else "FAILED")
     return 0 if ok else 1
 
