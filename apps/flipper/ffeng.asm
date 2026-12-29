@@ -340,7 +340,17 @@ ffe_v_frame:
     cmp byte [ffe_field], 0     ; (once a frame: its clock is the frame's)
     jne ..@ffe_t_comp
     cmp byte [ffe_long], 0      ; (a long image: the display's 3k of looking
-    je .disp                    ; for a line to write waits an image too -
+    jne .long                   ; for a line to write waits an image too -
+    test byte [ffe_frames], 1   ; ...and a table's own pages, that owe nothing with a ball on the move, are looked at
+    jz .disp                    ; in every second image: what they are to draw is ffe_dlate's, in each)
+    mov al, [ffe_dwait]
+    or al, [ffe_dheld]
+    jnz .disp
+    cmp word [ffe_clipq], 0FFFFh ; (and [ffe_clip])
+    jne .disp
+    cmp byte [ffe_dsig + 1], 6
+    jne .disp
+.long:
     cmp byte [ffe_dhalf], 0     ; not while a page stands half new, 126.4 -
     jne .disp
     test byte [ffe_k + FFK_FLAGS], FFKF_PRE ; where its rows go straight to
@@ -3926,6 +3936,8 @@ ffe_tlogcam:
     mov ax, FFE_TCAM
     mul word [ffe_ti]
     mov bx, ax
+    cmp ax, FFE_TBATCH * FFE_TSNAPM - FFE_TCAM ; (WHAT THE LOG HAS NO ROOM FOR IS NOT LOGGED: 64 images of a replay went 224
+    ja .full                    ; bytes over it, into the table's code)
     mov ax, [ffe_cam]
     mov [ffe_tlog + bx], ax
     mov ax, [ffe_bmy]
@@ -3965,6 +3977,7 @@ ffe_tlogcam:
     mov [ffe_tlog + bx + 6], al
     mov ax, [ffe_tct]
     mov [ffe_tlog + bx + 8], ax
+.full:
     mov bx, [ffe_ti]
     inc bx
     cmp bx, [ffe_tn]
