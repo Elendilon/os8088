@@ -75,7 +75,7 @@ FFE_TABP    equ FFM_VERB + 2 * FFE_NVERB ; the engine's header: word, the
                                 ; offset of the FFE_TABSZ bytes it keeps for a
                                 ; table's code and head (FLIPPER-SPEC 85), the
                                 ; last of its segment
-FFE_TABSZ   equ 35840           ; (the whole head is read there first; 34,816 + 1,024: FLIPPER-SPEC 118, 123.9)
+FFE_TABSZ   equ 37888           ; (the whole head is read there first; 34,816 + 1,024: FLIPPER-SPEC 118, 123.9; + 2,048: 126)
 FFE_KMAPP   equ FFE_TABP + 2    ; ...and of the 16 bytes OSAPI_KEY_MAP fills
                                 ; before every FFE_FRAME
 FFE_SCOREP  equ FFE_KMAPP + 2   ; ...and two words: where the score is, and the
@@ -946,7 +946,7 @@ FFJ_MAXSPR2 equ 104             ; ...and a CGA or a Hercules, whose lamps are
                                 ; boxes, in a table with 640K's engine
 FFJ_BYTES   equ 3072            ; ...and the most the chunk may be (a video
                                 ; module keeps a copy)...
-FFJ_BYTESV  equ 2448            ; ...and the most of it the VGA's module does: up to
+FFJ_BYTESV  equ 2560            ; ...and the most of it the VGA's module does: up to
                                 ; FFBK_PLAY's bytes, or all (Event Horizon's 1,927,
                                 ; EIGHT WAYS' 2,446;
                                 ; tools/fftable.py refuses more)
@@ -1014,7 +1014,9 @@ FFZB_GRP    equ 12              ; FFZ_NG groups, FFZU_SIZE bytes each; behind th
                                 ; LOOKS, FFZL_SIZE bytes a group each
 FFZU_AT     equ 0               ; bytes: its first entry, its colours (24 at most),
 FFZU_N      equ 1
-FFZU_END    equ 2               ; ...whose it is: FFZ_LOW, FFZ_TOP or 0
+FFZU_END    equ 2               ; ...whose it is: FFZ_LOW, FFZ_TOP or 0; and of a group by the
+FFZU_FIRST  equ 4               ; state, that it goes before the window's queue, and that it
+FFZU_PAIR   equ 8               ; is written in one window with the group before it (126.2)
 FFZU_FR     equ 3               ; ...its frames
 FFZU_SIZE   equ 4
 FFZL_SRC    equ 0               ; word: its first frame's colours in this look...
@@ -1046,6 +1048,8 @@ FFPL_NRUN   equ 1               ; ...the runs, their times
 FFPL_NLAMP  equ 2               ; ...the lamps
 FFPL_BUSY   equ 4               ; ...and this image has much to do: no run steps in
                                 ; it, and one group of the rest is made
+FFPL_SOME   equ 64              ; ...and, there: nothing is new but the states' frames that FFPL_MASK
+                                ; has a bit of, group 0's the lowest (126.2)
 FFPL_MARCH  equ 16              ; ...and, there: runs that go by the engine (FFPL_MF)
 FFPL_NCHS   equ 32              ; ...the lamps FFPL_QCH to FFPL_QCH + FFPL_NCH alone (640K's two lines of
 FFPL_QCH    equ 24              ; lights that chase: FLIPPER-SPEC 118.3). With FFPL_NLAMP: all, as before
@@ -1056,6 +1060,7 @@ FFPL_Q      equ 20              ; 98 bytes: entries 158 up, how lit: 0 to
 FFPL_LIT    equ 16              ; ...this; more: halfway to white
 FFPL_SIZE   equ FFPL_Q + 98
 ; ...and to a table with ends, whose looks and runs are FFZ_*'s:
+FFPL_MASK   equ FFPL_MUL + FFZ_NCYC ; word: with FFPL_SOME
 FFPL_BACK   equ FFPL_HEAT       ; byte: 1, what turns turns the other way
 FFPL_FR     equ FFPL_Q          ; FFZ_NST bytes: the frame each group by state shows
 FFPL_ON     equ FFPL_FR + FFZ_NST ; a byte a group of lamps, a bit each: lit...
@@ -1096,7 +1101,8 @@ FFLS_C      equ 2               ; ...word: its place - on the VGA in VRAM, 80 to
 FFLS_S0     equ 4               ; words, the VGA's: two places, in turn, for the
 FFLS_S1     equ 6               ; plate under the thing. ONE PLACE FOR BOTH: the slots share
                                 ; one cell, one of them is asked for in an image, and it
-                                ; holds where a thing was and where it goes (120.18)
+                                ; holds where a thing was and where it goes (120.18). BOTH 0:
+                                ; it stands in one place and keeps nothing (126.3)
 FFLS_SIZE   equ 8
 FFLP_W      equ 0               ; a picture: bytes a line (the VGA: and FFLP_PARTS), lines...
 FFLP_H      equ 1
@@ -1106,12 +1112,16 @@ FFLP_DATA   equ 4               ; word: the VGA, in the ball's chunk: two words,
                                 ; its shape and its pixels, as ffv_planes reads
                                 ; a frame of the ball's (89); with FFLP_PARTS a
                                 ; pair of words a part - where in the picture it
-                                ; begins, its stream (ffcast.inc's: a table with a
-                                ; cast) - and 0FFFFh. The others, in
+                                ; begins, ITS CODE - and 0FFFFh: DS:DI = the
+                                ; part's first address, DX = 3C5h, and it ends in
+                                ; a far return (FLIPPER-SPEC 126.5). The others, in
                                 ; the pose store's segment: W x H of mask (a
                                 ; set bit keeps the table), then of picture
 FFLP_SIZE   equ 6
 FFLP_PARTS  equ 080h
+FFLP_THERE  equ 040h            ; (...in FFL_MAP1's segment, behind what is there)
+FFLP_LIT    equ 020h            ; (...in that of the split palette's colours)
+FFLP_CLIPS  equ FFLP_THERE | FFLP_LIT ; (...in FFL_CLIPS', behind the clips and the pages)
 FFV_LOOSE   equ 80h             ; FFV_POSE with AH this: AL = a slot, DX = the
                                 ; picture (0FFh: away; FFLX_BALL + n: frame n
                                 ; of the ball), CX = its place's x, world
@@ -1120,7 +1130,7 @@ FFV_LOOSE   equ 80h             ; FFV_POSE with AH this: AL = a slot, DX = the
 FFLX_BALL   equ 0100h
 FFLO_HALF   equ 080h            ; ...the VGA's: AL with this, the first half of it alone; AL
 FFLO_REST   equ 040h            ; with this, the other of the one half made: AL = 0, there is
-                                ; none (ffloose.inc)
+                                ; none; 4, there is more of it, for another asking (ffloose.inc)
 FFBC_SRC    equ 0               ; word: from FFJ_STORE (once in, from 0)
 FFBC_DST    equ 2               ; word: on the glass (VRAM)
 FFBC_W      equ 4               ; byte: addresses a row, FFBC_MAXW at most, and

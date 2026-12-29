@@ -23,7 +23,7 @@ import osim  # noqa: E402
 import ffsim  # noqa: E402
 
 PATH = os.path.join(tempfile.gettempdir(), "eightways-otrace.json")
-RUNS = ((60000, 140, 6), (40000, 120, 2), (40000, 100, 63))           # steps, rate, seed
+RUNS = ((60000, 140, 5), (40000, 120, 3), (40000, 100, 14))           # steps, rate, seed
 WAYS = ["a wave in both slots", "a ball pinched", "a fin that let it by"]
 
 
@@ -73,6 +73,8 @@ def wanted():
     w |= {("LETTER", n) for n in range(5)} | {("LOST", n) for n in range(3)} | {("SAVED", n) for n in range(3)} | {("SCOOP", n) for n in range(2)}
     w |= {("FED", n) for n in range(4)} | {("FIN", n) for n in range(6)} | {("FLIP", n) for n in range(8)} | {("side", 1), ("side", -1)}
     w |= {(e, n) for e in ("TOSS", "PUSH", "BOOM", "RIDE", "WAVE") for n in (0, 1)} | {("thief", n) for n in range(4)} | set(WAYS)
+    if not osim.THIEVES:                                  # (no gull goes: nothing of the thief's, nor of the extra ball that three of them are)
+        w -= {("event", osim.EV[n]) for n in ("STEAL", "AWAY", "CAUGHT", "EXTRA", "BALL")} | {("thief", n) for n in range(1, 4)}
     return w
 
 

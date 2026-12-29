@@ -29,12 +29,13 @@ ffs_wavef:  dw 0, 0             ; FFOW_*
 ffs_bump0:  dw 0                ; what was bumped in this tenth, the last, the one
 ffs_bump1:  dw 0                ; before
 ffs_bump2:  dw 0
-ffs_beat:   dw 0                ; which gull moves next (0 to 2)
-ffs_lap:    dw 0                ; how far round the first is, 65,536 a lap
+ffs_beat:   dw 0                ; images to the gulls' next hop
+ffs_lap:    dw 0                ; the first one's place, 0 to 11
+ffs_rush:   dw 0                ; images they go quicker for
 ffs_gx:     dw 0, 0, 0          ; where they are, 64ths
 ffs_gy:     dw 0, 0, 0
-ffs_th:     dw 0                ; the thief (FFOT_*), which gull, its moves so far,
-ffs_thn:    dw 0                ; where it set out from (or a move of the way)
+ffs_th:     dw 0                ; the thief (FFOT_*; none goes in this build: 0), which gull, its
+ffs_thn:    dw 0                ; moves so far, where it set out from
 ffs_thk:    dw 0
 ffs_hx:     dw 0
 ffs_hy:     dw 0

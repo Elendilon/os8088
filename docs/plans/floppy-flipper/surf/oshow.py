@@ -468,7 +468,7 @@ def selfcheck(quick=False):
     import osim as o
     import otrace
     snd = sounds()
-    jobs = [(st, ra, s, False) for st, ra, s in otrace.RUNS] + ([] if quick else [(60000, ra, s, True) for ra, s in ((140, 7), (120, 9), (100, 12), (100, 17))])
+    jobs = [(st, ra, s, False) for st, ra, s in otrace.RUNS] + ([] if quick else [(60000, ra, s, True) for ra, s in ((140, 7), (120, 9), (100, 12), (100, 17), (140, 23))])
     res = [run(jobs[0])] if quick else list(ochecks.spread(run, jobs))
     met, bad = set(), []
     for m, b, f in res:
@@ -480,6 +480,8 @@ def selfcheck(quick=False):
     want = {("event", n) for n in o.EV} | {("clip", c) for c in FRAMES} | {("effect", e) for e in snd[1]} | {("sting", s) for s in STINGS.values() if s}
     want |= {("song", s, d) for s in (TABLE, HANG, SUN) for d in (0, 1)}
     want |= {("page", p["name"]) for p in words["pages"] if p["name"] not in ATTRACT or p["name"] in ("open2", "open3", "high")}
+    if not o.THIEVES:                                                      # (no gull goes for an ice cream: nothing of it, nor of the ball that three thieves are worth)
+        want -= {(k, n) for k, ns in dict(event="STEAL AWAY CAUGHT EXTRA BALL", effect="steal away caught extra", page="thief away caught caught4 extra xball").items() for n in ns.split()}
     miss = sorted(" ".join(map(str, w)) for w in want - met)
     print("met: %d of %d things: every event, clip, effect, sting, song in each dress, and page" % (len(want & met), len(want)))
     if miss and not quick:

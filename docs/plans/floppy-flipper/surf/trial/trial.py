@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """EIGHT WAYS, the trial art: what moves is COLOUR, and what is drawn is one small whole picture.
 
-    python3 docs/plans/floppy-flipper/surf/trial/trial.py       # -> trial/out/page.html, stills beside it
+    python3 docs/plans/floppy-flipper/surf/trial/trial.py       # -> trial/out/page.html, stills beside it; and out/eightways-vga.json, which tools/ffsurf.py reads
 
 eightways.py's own plate, with three of its players made again so that no pixel of them is ever written:
   the birds   twelve places round a cloud, four phases; three birds, a place each fourth, and wings up or down in each. Off, a place is the flat sky it lies on
@@ -290,7 +290,16 @@ def eye_state(gaze, lid, skin):
 
 # ------------------------------------------------------------------------------------- his mouth
 MBOX = (134, 276, 186, 293)
-MOUTHS = ("wry", "smile", "grin", "o", "grit", "puff")
+MOUTHS = ("wry", "smile", "grin", "o", "grit", "puff", "flat")
+
+
+def unmoved(A):
+    """The seventh, for what a gull let go: a line from side to side that stands for all he has to say of it."""
+    y = 25.2
+    A.put(W.strand([(-17, y), (-8, y - 0.2), (8, y - 0.2), (17, y)], 1.8, 1.8), "ink", 0)
+    for g in (-1, 1):
+        A.put(W.cap([(16.6 * g, y - 1.8), (19.2 * g, y + 1.8)], 1.1), "ink", 0)
+    A.put(W.strand([(-6, y + 6.4), (0, y + 5.6), (6, y + 6.4)], 0.8, 0.8), "ocho", 0.0)
 
 
 def mouths(plate):
@@ -300,7 +309,9 @@ def mouths(plate):
         A = W.Art(0, 0, 320, 640)
         A.ix[:] = plate
         A.at(160, W.HY)
-        W.face(A, mouth=n)
+        W.face(A, mouth=None if n == "flat" else n)
+        if n == "flat":
+            unmoved(A)
         out[n] = A.ix[y0:y1, x0:x1].astype(np.uint8)
     return out
 
@@ -313,26 +324,54 @@ def addresses(a, b, x0):
 
 
 # ------------------------------------------------------------------------------------- all of it
-def main():
+def lamps(ix, base):
+    """The gulls' three, on the rim of the gondola: any view of the top end has them."""
+    x, y, _ = W.circle("gondola")
+    for k in range(3):
+        cx = int(x) - 8 + 8 * k
+        ix[int(y) - 9:int(y) - 5, cx - 2:cx + 3] = W.ramp("ink")[0]
+        ix[int(y) - 8:int(y) - 6, cx - 1:cx + 2] = base + k
+
+
+def fewer_all(sets, n):
+    """fewer() by all the pictures a run has - its own round, and the waves' and the splash's as much again - for each of `sets` (lists of f x k x 3) -> the sets with n entries."""
+    a = [np.array(q, float) for q in sets]
+    ref = np.concatenate([a[0]] + [q * (0.7 * len(a[0]) / len(q)) ** 0.5 for q in a[1:]])
+    to, _ = fewer(ref.tolist(), n)
+    return to, [np.stack([q[:, to == k].mean(1) for k in range(n)], 1).round().astype(int).tolist() for q in a]
+
+
+def table():
+    """The whole of it, all 640 lines: the index picture with every label in it and what the game and the page want to know of them."""
     os.makedirs(OUT, exist_ok=True)
     W.paint_sky, W.paint_clouds, W.wind, W.top_life, W.happenings = sky, clouds, lambda *a: None, lambda *a: None, lambda t: None
-    W.TT, ix = W.build(OUT)
+    W.TT, whole = W.build(OUT)
     d = json.load(open(os.path.join(OUT, "eightways.json")))
     pal = np.frombuffer(base64.b64decode(d["pal"]), np.uint8).reshape(256, 3).astype(int).copy()
     runs = {r["name"]: r for r in d["runs"] if r.get("zone") != "low"}
-    ix = ix[:H].astype(np.int16).copy()
-    fr = lambda n: [np.frombuffer(base64.b64decode(f), np.uint8).reshape(-1, 3).tolist() for f in runs[n]["frames"]] if isinstance(runs[n]["frames"][0], str) else runs[n]["frames"]      # noqa: E731
-    R, at, left = {}, 131, {}
+    whole = whole.astype(np.int16).copy()
+    un = lambda fs: [np.frombuffer(base64.b64decode(f), np.uint8).reshape(-1, 3).tolist() for f in fs]      # noqa: E731
+    fr = lambda n: un(runs[n]["frames"])                                             # noqa: E731
+    R, at, left, more = {}, 131, {}, {}
+    scenes = {s["id"]: s["runs"] for s in d["scenes"]}
+    painted = json.load(open(os.path.join(os.path.dirname(HERE), "out", "eightways.json")))     # (the one-shots are eightways.py's own, and want the runs they were made for)
+    events = {e["id"]: e["runs"] for e in painted["events"]}
+    assert all(q["frames"] == runs[q["name"]]["frames"] for q in painted["runs"] if q["name"] in ("skin", "current", "sea", "under")), "out/eightways.json is not of this eightways.py"
     for n, k in (("current", 10), ("sea", 20), ("under", 11)):
-        f = fr(n)
-        to, g = fewer(f, k)
+        sets = [("calm", fr(n), runs[n]["ms"])]
+        sets += [(w, un(events[w][n]["frames"]), 100) for w in ("wave-small", "wave-big")]
+        sets += [("splash", un(events["splash"][n]["frames"]), events["splash"][n]["ms"])] if n in events["splash"] else []
+        sets += [(s, un(q[n]["frames"]), q[n]["ms"]) for s, q in scenes.items() if n in q]
+        to, g = fewer_all([q for _, q, _ in sets], k)
         a = runs[n]["start"]
-        m = (ix >= a) & (ix < a + runs[n]["n"])
-        left[n] = (m, at + to[np.clip(ix - a, 0, len(to) - 1)])
-        R[n] = dict(at=at, n=k, ms=runs[n]["ms"], frames=g)
+        m = (whole >= a) & (whole < a + runs[n]["n"])
+        left[n] = (m, at + to[np.clip(whole - a, 0, len(to) - 1)])
+        R[n] = dict(at=at, n=k, ms=runs[n]["ms"], frames=g[0])
+        more[n] = {name: dict(ms=ms, frames=v) for (name, _, ms), v in zip(sets[1:], g[1:])}
         at += k
     for m, v in left.values():
-        ix[m] = v[m]
+        whole[m] = v[m]
+    ix = whole[:H].copy()
     eyes = at
     at += len(EYE)
     assert at <= 192, at
@@ -344,13 +383,15 @@ def main():
         a, k = runs[n]["start"], runs[n]["n"]
         m = (ix[:200] >= a) & (ix[:200] < a + k)
         left[n] = m, ix[:200] - a + top
-        R[n] = dict(at=top, n=k, ms=runs[n]["ms"], frames=fr(n))
+        R[n] = dict(at=top, n=k, ms=runs[n]["ms"], frames=fr(n), **{q: un([runs[n][q]])[0] for q in ("on", "off") if q in runs[n]})
         top += k
     for n in ("prop", "bulbs", "gulllamp"):
         ix[:200][left[n][0]] = left[n][1][left[n][0]]
     for n in ("rays", "pennant"):
         ix[:200][left[n][0]] = left[n][1]
+    lamps(ix, R["gulllamp"]["at"])
     R["skin"] = dict(at=96, n=35, ms=130, frames=fr("skin"))
+    clean = ix.copy()
     q = d["sprites"]["boy-idle-one"]
     px = np.frombuffer(base64.b64decode(q["px"]), np.uint8).reshape(q["h"], q["w"])
     v = ix[q["y"]:q["y"] + q["h"], q["x"]:q["x"] + q["w"]]
@@ -371,7 +412,6 @@ def main():
     crest = [int(ix[p]) for p in zip(*np.nonzero((lab == pat + PEL.index("cresthi"))))]
     ix = A.ix
     top += len(PEL)
-    base = ix.copy()
     M = mouths(np.concatenate([ix, np.zeros((640 - H, 320), int)]))
     eye_labels(ix, lab, eyes)
     ix = np.where(lab >= 0, lab, ix)
@@ -381,15 +421,97 @@ def main():
     ub = np.nonzero(A.names["ub"])
     print("the pelican's moving part: x %d..%d, lines %d..%d; his bill to x %d" % (xs.min(), xs.max(), ys.min(), ys.max(), ub[1].max()))
     assert top <= 256 and ys.max() < 200
+    whole[:H] = ix
+    return dict(d=d, ix=whole, pal=pal, runs=R, more=more, eyes=eyes, bat=bat, pat=pat, top=top, flat=int(flat), crest=int(np.median(crest)) if crest else None, mouths=M, lads=lads(clean, blab))
+
+
+GAME = os.path.join(os.path.dirname(HERE), "out", "eightways-vga.json")
+
+
+def game(t):
+    """What tools/ffsurf.py makes a VGA's picture of: the plate as a game begins on it, the entries, and every state's colours as (an entry of the art) or (r, g, b). In the tree, for this takes a
+    quarter of a minute and numpy's own rounding is not everywhere the same."""
+    import zlib
+    b = lambda q: base64.b64encode(np.array(q, np.uint8).tobytes()).decode()           # noqa: E731
+    ix = t["ix"].astype(np.uint8)
+    x0, y0, x1, y1 = MBOX
+    eye = (ix[y0:y1, x0:x1] >= t["eyes"]) & (ix[y0:y1, x0:x1] < t["eyes"] + len(EYE))
+    ix[y0:y1, x0:x1] = np.where(eye, ix[y0:y1, x0:x1], t["mouths"]["wry"])
+    m = {k: b(np.where(eye, 0, v)) for k, v in t["mouths"].items()}                    # (0: an eye's, and nobody's to write)
+    X = "x"                                                                            # (a colour that the look, or his mood, has the say of)
+    f = lambda q: [c if c == X else [int(v) for v in c] for c in q]                    # noqa: E731
+    states = dict(birds=[f(bird_state(p, w, X)) for p in range(4) for w in (0, 1)], pelican=[f(pel_state(p, e, X)) for p in range(4) for e in ("half", "wide", "shock", "shut")],
+                  eyes=[f(eye_state(g, l_, (X, X))) for l_ in ("open", "shock") for g in range(6)], lids=[f(eye_state(g, l_, (X, X))) for l_, g in (("half", 3), ("half", 4), ("half", 5), ("shut", 4))])
+    J = dict(states=states, idx=base64.b64encode(zlib.compress(ix.tobytes(), 9)).decode(), pal=b(t["pal"]), mbox=MBOX, mouths=m, places=places(), eyes=t["eyes"], birds=t["bat"], pelican=t["pat"],
+             flat=t["flat"], crest=t["crest"], ladbox=BOY, lads={k: b(v) for k, v in t["lads"].items()},
+             runs={n: dict(at=r["at"], n=r["n"], ms=r["ms"], frames=[b(f) for f in r["frames"]], **{q: b(r[q]) for q in ("on", "off") if q in r}) for n, r in t["runs"].items()},
+             more={n: {k: dict(ms=v["ms"], frames=[b(f) for f in v["frames"]]) for k, v in q.items()} for n, q in t["more"].items()})
+    open(GAME, "w").write(json.dumps(J, separators=(",", ":")) + "\n")
+
+
+# ------------------------------------------------------------------------------------- the boy, in a box of 64 by 46
+BOY = (200, 113, 264, 159)             # a cell's worth of him: his hat, his face, his arms, and the rod they hold
+LADS = ("hit", "cheer", "tug")
+
+
+def lad(A, pose):
+    """The boy as eightways.py draws him, with all of what he does in that box: the rod goes no farther than it is, but for its tip, and his hat stays by his head."""
+    hx, hy = W.HIP
+    A.at(hx, hy)
+    lean = 3 if pose == "hit" else 0
+    A.put(W.blob((-10, -6), (-2, -8.4), (8, -8), (10, 1), (3, 3.4), (-9, 5.4), (-13, 1)), "suit", 0.62, 1.2, lit=0.28, fall=5, name="bs")
+    A.put(W.cap([(-11, 3.4), (-9, -5)], 0.7), "wall", 0.75, clip="bs")
+    A.put(W.blob((-7 + lean, -19), (3 + lean, -20), (8.6, -12), (8.6, -4), (-5.6, -4), (-8.4, -12)), "bill", 0.72, 1.2, lit=0.30, fall=5, name="tee")
+    A.put(W.box(-14, -15.4, 14, -12.8) | W.box(-14, -9.6, 14, -7), "vest", lambda X, Y: 0.64 - 0.02 * X, clip="tee")
+    tip = (-42, -19 if pose == "tug" else -22)
+    rod = W.curve([(4, -7), (-16, -13), (-32, -22 if pose == "tug" else -19), tip], 5, False)
+    A.put(W.cap(rod, 0.75), "wood", 0.9, 0.8)
+    A.put(W.cap(rod[:5], 1.3), "wood", 0.35, 0.8)
+    A.put(W.cap([(tip[0] + 0.5, tip[1]), (tip[0] + 0.5, 1)], 0.5), "wall", 0.9)
+    if pose == "cheer":
+        A.put(W.strand([(-5, -16), (-9, -8), (-17, -13)], 2.8, 2.1), "flesh", 0.76, 1.1, lit=0.25)
+        A.put(W.ell(-17, -13, 2.8, 2.7), "flesh", 0.82, 1.0, lit=0.2)
+        A.put(W.taper((-5, -16.6), (-7, -12), 4.0, 3.7), "bill", 0.76, 1.1, lit=0.3)
+        A.put(W.strand([(5, -17), (14, -25), (12, -42)], 2.9, 2.3), "flesh", 0.66, 1.1, lit=0.25)      # the other fist up
+        A.put(W.taper((5, -17.6), (12, -23), 4.0, 3.9), "bill", 0.70, 1.1, lit=0.3)
+        A.put(W.ell(12, -44, 3.2, 3.3), "flesh", 0.82, 1.0, lit=0.2)
+    else:
+        for a, b, c, v in (((3 + lean, -15), (1, -7), (-10, -10.6), 0.55), ((-5 + lean, -16), (-9, -8), (-17, -13), 0.76)):
+            A.put(W.strand([a, b, c], 2.8, 2.1), "flesh", v, 1.1, lit=0.25)
+            A.put(W.ell(c[0], c[1], 2.8, 2.7), "flesh", min(1, v + 0.06), 1.0, lit=0.2)
+            A.put(W.taper((a[0], a[1] - 0.6), ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), 4.0, 3.7), "bill", v, 1.1, lit=0.3)
+    dx, dy, r = dict(hit=(-1, -27.5, 8), cheer=(-6, -27.5, -9), tug=(-6, -28, -6)).get(pose, (-5, -28, 0))
+    W.boyface(A, hx + dx, hy + dy / 1.2, dict(tug="hit").get(pose, pose), 1.0, r, True)
+    A.at(0, 0)
+
+
+def lads(clean, lab):
+    """The box's pictures over the plate without him: his own legs are the plate's; and a bird's pixels, whose colours come and go, are a bird's in each."""
+    x0, y0, x1, y1 = BOY
+    out = {}
+    for pose in LADS:
+        A = W.Art(0, 0, 320, H)
+        A.ix[:] = clean
+        lad(A, pose)
+        out[pose] = np.where(lab >= 0, lab, A.ix)[y0:y1, x0:x1].astype(np.uint8)
+    return out
+
+
+# ------------------------------------------------------------------------------------- the page to play with
+def main():
+    t = table()
+    game(t)
+    ix, pal, R, M, eyes, bat, pat, flat, crest = t["ix"][:H], t["pal"], t["runs"], t["mouths"], t["eyes"], t["bat"], t["pat"], t["flat"], t["crest"]
     x0, y0, x1, y1 = MBOX
     cost = [addresses(M[a], M[b], x0) for a in M for b in M if a != b]
     print("a mouth for another: %d addresses in the mean, %d at most: %dk and %dk clocks as they are written now, %dk and %dk as code" % (
         np.mean(cost), max(cost), *(round(v * c / 1000) for c in (106, 35) for v in (np.mean(cost), max(cost)))))
     moods = {n: W.skin_frames(n) for n in ("calm", "blush", "white", "hunt", "rings")}
     f = lambda q: [[int(v) for v in c] for c in q]                                  # noqa: E731
-    J = dict(w=320, h=H, idx=base64.b64encode(np.clip(ix, 0, 255).astype(np.uint8).tobytes()).decode(), pal=pal.tolist(), runs=R, moods={k: [f(q) for q in v] for k, v in moods.items()},
+    J = dict(w=320, h=H, idx=base64.b64encode(np.clip(ix, 0, 255).astype(np.uint8).tobytes()).decode(), pal=pal.tolist(), runs={n: {k: r[k] for k in ("at", "n", "ms", "frames")} for n, r in R.items()},
+             moods={k: [f(q) for q in v] for k, v in moods.items()},
              birds=dict(at=bat, states=[[f(bird_state(p, w, tuple(pal[flat]))) for w in (0, 1)] for p in range(4)], places=places(), off=f([pal[flat]])[0]),
-             pel=dict(at=pat, names=PEL, states={"%d %s" % (p, e): f(pel_state(p, e, tuple(pal[int(np.median(crest))]) if crest else WHITE)) for p in range(4) for e in ("half", "wide", "shock", "shut")}),
+             pel=dict(at=pat, names=PEL, states={"%d %s" % (p, e): f(pel_state(p, e, tuple(pal[crest]) if crest is not None else WHITE)) for p in range(4) for e in ("half", "wide", "shock", "shut")}),
              eyes=dict(at=eyes, names=EYE, states={"%s %d" % (l_, g): [("skin", 1) if c == "S" else [int(v) for v in c] for c in eye_state(g, l_, ("S", "S"))] for l_ in ("open", "half", "shut", "shock") for g in range(6)}),
              mouths={k: base64.b64encode(v.tobytes()).decode() for k, v in M.items()}, mbox=MBOX, cost={a + ">" + b: addresses(M[a], M[b], x0) for a in M for b in M})
     J["bag"] = [int(v) for v in (PX, PY)]
