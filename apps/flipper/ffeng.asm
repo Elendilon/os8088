@@ -3582,6 +3582,8 @@ ffe_play:
     jmp .place
 .fits:
     pop cx                      ; ...AND FOR ALL THAT ARE TO COME, at FFE_SURE each: no more looks, which are 600
+    cmp byte [ffe_nk], 0        ; (one has struck, and the next may again, at twice that)
+    jne .take
     sub ax, [ffe_slim]          ; clocks a step, unless one of them strikes
     neg ax
     mov bh, cl
