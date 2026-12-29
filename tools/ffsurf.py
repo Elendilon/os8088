@@ -271,7 +271,7 @@ def art_():
         splash = {n: [b64(v["more"][n]["splash"]["frames"][k]) for k in ks] for n, ks in (("current", (0, 2, 5)), ("under", (0, 1, 2)))}
         assert here("FFON_SPLASH") == 3 and len(feels) == 3 * N
         x0, y0, x1, y1 = v["mbox"]
-        assert list(v["mouths"]) == "wry smile grin o grit puff".split()                       # (ffocv.inc FFOVM_*)
+        assert list(v["mouths"]) == "wry smile grin o grit puff flat".split()                       # (ffocv.inc FFOVM_*)
         mouths = {n: np.frombuffer(b64(m), np.uint8).reshape(y1 - y0, x1 - x0) for n, m in v["mouths"].items()}
         _P["art"] = dict(idx=i, bare=bare, pal=pal, runs=runs, looks=looks, waves=waves, feels=feels, splash=splash, low=b64(d["low_art"])[:48], sprites=d["sprites"], mbox=v["mbox"], mouths=mouths,
                          states=v["states"], places=v["places"], flat=v["flat"], crest=v["crest"], at=dict(eyes=v["eyes"], birds=v["birds"], pelican=v["pelican"]))
