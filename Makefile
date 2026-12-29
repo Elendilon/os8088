@@ -23747,11 +23747,13 @@ flipperpage-check:
 	python3 docs/plans/floppy-flipper/web/mkpage.py --check
 FF_MODS := ffeng ffvga ffcga ffherc ffshell
 FF_TABLES := ffeh ffk640 ffesc ffoc
+FF_VTABLES := ffocvga
 FF_BINS := $(addprefix $(BUILD)/,$(addsuffix .bin,$(FF_MODS)))
 FF_TBINS := $(addprefix $(BUILD)/,$(addsuffix .bin,$(FF_TABLES)))
+FF_VTBINS := $(addprefix $(BUILD)/,$(addsuffix .bin,$(FF_VTABLES)))
 FF_INC := $(wildcard apps/flipper/*.inc)
 FF_TABLESRC := $(wildcard docs/plans/floppy-flipper/sim/ffsim.py docs/plans/floppy-flipper/sim/eh.table.json docs/plans/floppy-flipper/sim/eh.table.bin docs/plans/floppy-flipper/sim/fftable.py docs/plans/floppy-flipper/sim/attract.json docs/plans/floppy-flipper/sim/help.json docs/plans/floppy-flipper/art/eh-vga-plate.png docs/plans/floppy-flipper/art/eh-cga-plate.png docs/plans/floppy-flipper/art/eh-herc-plate.png docs/plans/floppy-flipper/ehart.py docs/plans/floppy-flipper/ehlayout.py docs/plans/floppy-flipper/ball/ffball.py docs/plans/floppy-flipper/art/props/* docs/plans/floppy-flipper/art/eh-cover*)
-flipper: $(BUILD)/flipper.o88 $(FF_TBINS)
+flipper: $(BUILD)/flipper.o88 $(FF_TBINS) $(FF_VTBINS)
 	python3 tools/ffsize.py --build $(BUILD) --tables
 $(FF_BINS): $(BUILD)/%.bin: apps/flipper/%.asm $(FF_INC) | $(BUILD)
 	$(NASM) -f bin -w+error $(if $(FFTEST),-DFF_TEST) -I apps/ -I apps/flipper/ -I $(BUILD)/ --before "[map symbols $(BUILD)/$*.map]" -o $@ $<
@@ -23763,6 +23765,9 @@ $(BUILD)/ffsums.inc: $(FF_BINS) tools/ffsize.py
 	python3 tools/ffsize.py --build $(BUILD) --sums $@
 $(FF_TBINS): $(BUILD)/%.bin: apps/flipper/%.asm $(FF_INC) $(BUILD)/ffexpt.inc
 	python3 tools/fftlink.py --code $< -I $(BUILD) $(if $(FFTEST),-D FF_TEST) -o $@ --map $(BUILD)/$*.map
+# ...and a table's code for a VGA alone, where it has one (EIGHT WAYS: its cast there and on the other cards are two; tools/fftable.py code_names)
+$(FF_VTBINS): $(BUILD)/%vga.bin: apps/flipper/%.asm $(FF_INC) $(BUILD)/ffexpt.inc
+	python3 tools/fftlink.py --code $< -I $(BUILD) -D FFT_VGA $(if $(FFTEST),-D FF_TEST) -o $@ --map $(BUILD)/$*vga.map
 # SHELL: the desktop window (FLIPPER-SPEC 57). ffshell.bin is its part: the
 # shared controls and the font tools/ffshart.py writes from tools/ffdmd.py's
 # drawing.
@@ -23770,7 +23775,7 @@ $(BUILD)/ffshell.bin: apps/os88api.inc apps/os88ui.inc $(BUILD)/ffshart.inc
 $(BUILD)/ffshart.inc: tools/ffshart.py tools/ffdmd.py tools/ffpack.py docs/plans/floppy-flipper/art/eh-vga.png | $(BUILD)
 	python3 tools/ffshart.py --selfcheck --inc $@
 $(BUILD)/flipper.bin: apps/flipper/flipper.asm $(FF_INC) drivers/sound/sndpkg.inc apps/os88api.inc apps/os88parts.inc apps/os88partsbody.inc apps/os88fsxw.inc apps/os88data.inc | $(BUILD)
-	$(NASM) -f bin -w+error -I apps/ -I apps/flipper/ -I $(BUILD)/ --before "[map symbols $(BUILD)/flipper.map]" -l $(BUILD)/flipper.lst -o $@ $<
+	$(NASM) -f bin -w+error $(if $(FFTEST),-DFF_TEST) -I apps/ -I apps/flipper/ -I $(BUILD)/ --before "[map symbols $(BUILD)/flipper.map]" -l $(BUILD)/flipper.lst -o $@ $<
 $(BUILD)/flipper.o88: $(BUILD)/flipper.bin $(FF_BINS) tools/os88pkg.py tools/ffpack.py tools/ffsize.py apps/flipper/ffdup.txt $(PKGZSTAMP)
 	python3 tools/ffsize.py --build $(BUILD)
 	$(OS88PKG) $< -o $@ $(addprefix --part ,$(FF_BINS)) --part-packer tools/ffpack.py
@@ -23813,7 +23818,7 @@ FF_SURFSRC := tools/ffsurf.py tools/ffsurfc.py tools/ffsurfcast.py tools/ffcast.
 $(BUILD)/eightvga/EIGHTWAY.FFT: FF_CARDS := vga
 $(BUILD)/eightcga/EIGHTWAY.FFT: FF_CARDS := cga,herc
 $(BUILD)/EIGHTWAY.FFT: FF_CARDS := vga,cga,herc
-$(BUILD)/EIGHTWAY.FFT $(BUILD)/eightvga/EIGHTWAY.FFT $(BUILD)/eightcga/EIGHTWAY.FFT: $(FF_FFT) $(FF_SURFSRC) $(BUILD)/ffoc.bin
+$(BUILD)/EIGHTWAY.FFT $(BUILD)/eightvga/EIGHTWAY.FFT $(BUILD)/eightcga/EIGHTWAY.FFT: $(FF_FFT) $(FF_SURFSRC) $(BUILD)/ffoc.bin $(BUILD)/ffocvga.bin
 	@mkdir -p $(@D)
 	python3 tools/ffsurf.py --build $(BUILD) -o $@ --cards $(FF_CARDS) --report
 # ...and what a disk says of itself wherever else it is put in: its label, and a line to read
