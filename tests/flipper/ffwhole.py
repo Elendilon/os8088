@@ -301,11 +301,22 @@ def report(r):
     sec = [((rec[min(i + 70, len(rec) - 1)]["t"] - rec[i]["t"]) & 0xFFFF) / 140 / max(1e-9, (rec[min(i + 70, len(rec) - 1)]["c"] - rec[i]["c"]) / HZ) for i in range(0, len(rec) - 71, 7)]
     print("  late %d of %d images (%.1f of 100), %.1f images a second; the model's clock %.3f, its worst second %.2f" % (late, fr, 100 * late / max(1, fr), len(play_) / dt,
           ((rec[-1]["t"] - rec[0]["t"]) & 0xFFFF) / 140 / dt, min(sec)))
-    runs, k = [0], 0
+    # A PAGE WITH PART OF ANOTHER: from the first row of a new one that the glass gets to the last (the module's rows still to go, [fd_nd], after the engine has sent it: [ffg_st] is FFG_LIVE again)
+    runs, k, was, new = [], 0, 0, False
     for s in rec:
-        k = k + 1 if s["pg"] == 2 or s["nd"] else 0
-        runs.append(k)
-    print("  the display: at most %d ms with some of a page not sent" % (max(runs) * 1000 / 70))
+        if was == 2 and s["pg"] == 0:
+            new, k = True, 0
+        was = s["pg"]
+        if new:
+            k += 1
+            if not s["nd"]:
+                runs.append(k * 1000 / 70)
+                new = False
+            elif s["pg"]:
+                runs.append(k * 1000 / 70)
+                new = False
+    runs.sort()
+    print("  the display: %d new pages; from all of one being ready to all of it on the glass %d ms in the middle and %d at the worst" % (len(runs), runs[len(runs) // 2] if runs else 0, runs[-1] if runs else 0))
     return not r["parts"]
 
 

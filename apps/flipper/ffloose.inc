@@ -1026,6 +1026,27 @@ ffv_ldraw:
     add si, byte 4
     jmp short .part
 
+; ffv_ldrop - sprite BX is to change and a thing's cell is half made: where the two meet the cell has it as it
+; was, beside the thing too, and would put that back. The half is dropped (FFLO_REST: AL = 0). Clobbers
+; AX, BP
+ffv_ldrop:
+    push bx
+    push dx
+    push si
+    shl bx, 1
+    mov si, [ffv_recp + bx]
+%if FFJF_X != LB_A || FFJF_Y != LB_Y || FFJF_W != LB_W || FFJF_H != LB_H
+ %error "ffv_ldrop reads a sprite's record as a box"
+%endif
+    call ffv_linter
+    jc .r
+    mov byte [ffv_lhalf], 0
+.r:
+    pop si
+    pop dx
+    pop bx
+    ret
+
 ; ffv_lparts - the parts of the picture asked for are to be drawn into the slot's cell, from the first.
 ; Clobbers BX, SI, DI
 ffv_lparts:

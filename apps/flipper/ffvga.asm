@@ -2313,6 +2313,10 @@ ffv_posereq:
     je .b1                      ; pose it showed
     mov byte [ffv_shown + bx], 0FFh
 .b1:
+    test byte [ffv_lhalf], FFLO_REST ; (a cell that is half made has it as it was: dropped)
+    jz .b2
+    call ffv_ldrop
+.b2:
     mov byte [ffv_anyo], 1
     mov si, [ffv_fj + FFJ_FLIP + si + FFJF_ROWS]
     add si, ffv_fj              ; SI = its poses' lines

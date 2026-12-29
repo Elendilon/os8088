@@ -1287,13 +1287,10 @@ ffov_fins:
     or byte [ffov_chg], 80h
 .n:
     loop .f
-    mov ax, [ffov_pic]          ; (the four that may lie by one, and nothing half made: none is there)
+    mov ax, [ffov_pic]          ; (the four that may lie by one: none is there)
     and ax, [ffov_pic + 2]
     inc ax
-    jnz .there
-    test byte [ffov_need], FFOVD_HALF
     jz .r
-.there:
     mov bx, FFOV_SPUFF
 .s:
     cmp byte [ffov_pic + bx], 0FFh
@@ -1315,19 +1312,7 @@ ffov_fins:
 .sn:
     dec bx
     jns .s
-    test byte [ffov_need], FFOVD_HALF ; WHAT IS HALF MADE over one has it as it was
-    jz .r
-    mov bl, [ffov_half]
-    or bl, bl
-    jns .drop                   ; (one who stands: with any of them)
-    and bx, 7Fh
-    mov cx, [ffov_nx]
-    mov dx, [ffov_ny]
-    call ffov_meets
-    jnc .r
-.drop:
-    and byte [ffov_need], ~FFOVD_HALF
-.r:
+.r:                             ; (what is half made over one the module drops: ffv_ldrop)
     ret
 
 ; ffov_meets - CF = 1: a thing of slot BX at CX, DX lies by a flipper of [ffov_chg]. Clobbers AX, SI, DI

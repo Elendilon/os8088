@@ -84,6 +84,12 @@ ffg_run:
     mov word [ffe_dleft], 0
 .r:
     mov al, [ffg_more]
+%ifdef FFG_WHOLE
+    cmp byte [ffg_st], FFG_SEND ; (2: A PART OF IT IS WITH THE MODULE, and none of that is for a VGA's glass till all
+    jne .r1                     ; of it is there)
+    inc ax
+.r1:
+%endif
     ret
 .live:                          ; THE PAGE STANDS: what has changed of it. (The clock was
     cmp word [ffe_dleft], FFG_CLOOK ; read a dozen counts ago: not again, 560 clocks)
