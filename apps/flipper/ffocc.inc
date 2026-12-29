@@ -272,7 +272,9 @@ ffo_cast:
 .dt:
     mov [ffoc_dt], al
     mov dx, ax
-    call ffoc_timers            ; WHAT EVENTS BEGAN
+    mov si, ffo_tm              ; WHAT EVENTS BEGAN
+    mov cx, FFOT_N
+    call ffoc_timers
     mov al, [ffoc_tick]         ; WHAT TURNS BY ITSELF, by tenths
     add al, dl
 .c:
@@ -384,10 +386,9 @@ ffo_cast:
     dw 1 << FFOX_MORAY_HIT
     dw 0, 0, 0, 0, 0
 
-; ffoc_timers - DX = steps: ffo_tm's, so many less -> AL = 0: none is left. Clobbers AX, BL, CX, SI
+; ffoc_timers - CX of ffo_tm's from SI on, DX steps less each -> AL = 0: none of them is left. Clobbers
+; AX, BL, CX, SI
 ffoc_timers:
-    mov si, ffo_tm
-    mov cx, FFOT_N
     xor bl, bl
 .t:
     lodsw

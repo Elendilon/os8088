@@ -61,6 +61,7 @@ def boxes(bare, sprites, pal, used):
         t = np.stack(pics)
         any_ = (t != t[0]).any(0).reshape(-1, 80, 4).any(2)
         cut, any_ = int((any_ & used).sum()), any_ & ~used
+        used = used | any_                                          # (nor one that another of them does)
         ys, xs = np.nonzero(any_)
         y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
         whole = np.repeat(any_, 4, 1)
