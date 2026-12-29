@@ -32,7 +32,7 @@ from ffsim import COS, K_LEFT, K_PLUNGE, K_RIGHT, SIN, ST_OVER, ST_PLAY, m32, r8
 ST_WAIT, ST_CARRY, ST_HOLD = 1, 2, 5
 (H_NONE, H_GONDOLA, H_HANG, H_SUNSET, H_SPOUT, H_GOLD, H_PEARL, H_SCOOP, H_HOOK, H_FLAT, H_GAMEOVER, H_SHUT) = range(12)
 CLIP_NAMES = ["", "gondola", "hang", "sunset", "spout", "gold", "pearl", "scoop", "hook", "flat", "gameover"]
-CLIP_S = dict(gondola=3.0, hang=2.0, sunset=1.5, spout=1.5, gold=1.25, pearl=16 / 12.0, scoop=1.0, hook=1.0, flat=29 / 12.0, gameover=22 / 12.0)
+CLIP_S = dict(gondola=3.0, hang=2.0 + 1 / 3.0, sunset=1.5 + 1 / 3.0, spout=1.5 + 1 / 3.0, gold=1.25, pearl=16 / 12.0, scoop=1.0, hook=1.0, flat=29 / 12.0, gameover=22 / 12.0)
 
 LEFT, RIGHT, LEFT2, RIGHT2, LEFT3, RIGHT3, LEFT4, RIGHT4 = range(8)    # the fins; fin 2 + f is won as "fin f"
 PELICAN, BOY, DIVER, BOAT, CLAM, MORAY = range(6)                      # whose fin f is

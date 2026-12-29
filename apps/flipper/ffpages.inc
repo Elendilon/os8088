@@ -54,6 +54,10 @@ ffg_run:
     jc .r                       ; (past a word since the present: nothing has the time)
     cmp al, [ffg_pg]
     je .same
+%ifdef FFG_WHOLE
+    cmp byte [ffg_st], FFG_SEND ; (a page of which the module has a part goes to it whole, whatever is said by
+    je .send                    ; now: half of it under half of another was on the glass)
+%endif
     push ax
     mov bx, FFG_CNEW
     call ffg_time
@@ -79,6 +83,10 @@ ffg_run:
     mov [ffg_op], si            ; (this one again)
     jmp short .done
 .drawn:
+%ifdef FFG_WHOLE
+    call FFG_WHOLE              ; (...and none goes while the glass has part of the one before)
+    jnz .done
+%endif
     mov byte [ffg_st], FFG_SEND
     mov byte [ffg_y], 0
 .send:

@@ -66,15 +66,6 @@ ffv_linit:
     mov [ffv_lfst], ax
     mov [ffv_llast], ax
 %ifdef FFLO_VGA
-    mov si, [bx + FFLO_PICS]    ; (its pictures are streams: the cast's writer's tower)
-    test byte [ffv_fj + si + FFLP_W], FFLP_PARTS
-    jz .shapes
-    push es
-    push di
-    call cst_towered
-    pop di
-    pop es
-.shapes:
 %endif
 %ifndef FFLO_VGA
     mov al, [bx + FFLO_NSLOT]
@@ -316,7 +307,7 @@ ffv_lgeo:
 %ifdef FFLO_VGA
     or bl, bl                   ; (IN PARTS: it stands on whole addresses, the nearest)
     jns .plain
-    and bl, ~(FFLP_PARTS | FFLP_THERE)
+    and bl, ~(FFLP_PARTS | FFLP_THERE | FFLP_LIT)
     inc ax
     inc ax
     and al, ~3
@@ -1007,10 +998,10 @@ ffv_ldraw:
     jmp ffv_planes
 .pic:
     push word [ffv_bseg]
-    mov es, [ffv_dseg]
-    mov [ffv_bseg], es
     mov si, [ffv_lrec]
+    call ffv_lseg
     mov bx, si
+    mov [ffv_bseg], es
     mov si, [si + FFLP_DATA]
     test byte [bx + FFLP_W], FFLP_PARTS
     jnz .parts
@@ -1024,21 +1015,51 @@ ffv_ldraw:
 .drawn:
     pop word [ffv_bseg]
     ret
-.parts:                         ; ITS PARTS, one over the other, as the cast's writer has them
-    call ffv_ldone              ; (ffcast.inc's tower: an address that is whole is one byte to all
-.part:                          ; four planes. 11k clocks a gull, where the shapes were 18k)
+.parts:                         ; ITS PARTS, one over the other
+    call ffv_ldone              ; (what is code is 5k clocks a diver, a stream was 14k)
+.part:
     mov bp, [es:si]
     cmp bp, byte -1
     je .drawn
     add bp, [ffv_lk]
     push es
     push si
-    mov si, [es:si + 2]
-    call cst_run
+    call ffv_lrun
     pop si
     pop es
     add si, byte 4
     jmp short .part
+
+; ffv_lseg - ES = the segment the picture of record SI has its parts in. Preserves the rest
+ffv_lseg:
+    mov es, [ffv_dseg]
+    test byte [si + FFLP_W], FFLP_THERE | FFLP_LIT
+    jz .r
+    mov es, [ffv_mseg]
+    test byte [si + FFLP_W], FFLP_LIT
+    jz .r
+    mov es, [ffv_cseg]
+.r:
+    ret
+
+; ffv_lrun - the part of a picture whose entry is at ES:SI, to BP: code of its own, which takes two clocks for
+; a stream's five. Clobbers everything but DS
+ffv_lrun:
+    mov di, bp
+    mov dx, 3C5h                ; (the sequencer stands at its map mask)
+    push ds
+    push cs
+    mov ax, .back
+    push ax
+    push es
+    push word [es:si + 2]
+    mov ds, [ffv_vseg]
+    retf                        ; STKBALANCE-OK: into the part's code, whose own far return comes to .back
+.back:
+    pop ds
+    mov al, 0Fh
+    out dx, al
+    ret
 
 ; ffv_ldrop - sprite BX is to change and a thing's cell is half made: where the two meet the cell has it as it
 ; was, beside the thing too, and would put that back. The half is dropped (FFLO_REST: AL = 0). Clobbers
@@ -1068,12 +1089,8 @@ ffv_lparts:
     mov si, [di + FFLS_C]
     mov [ffv_lk], si
     mov si, [ffv_lrec]
-    mov di, [ffv_dseg]
-    test byte [si + FFLP_W], FFLP_THERE
-    jz .ball
-    mov di, [ffv_cseg]
-.ball:
-    mov [ffv_lps], di
+    call ffv_lseg
+    mov [ffv_lps], es
     mov si, [si + FFLP_DATA]
     mov [ffv_lpt], si
     ret
@@ -1087,8 +1104,7 @@ ffv_lpart:
     mov bp, [es:si]
     add bp, [ffv_lk]
     push si
-    mov si, [es:si + 2]
-    call cst_run
+    call ffv_lrun
     pop si
     add si, byte 4
     mov [ffv_lpt], si

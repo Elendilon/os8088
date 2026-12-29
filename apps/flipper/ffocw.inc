@@ -11,7 +11,7 @@
 %define FFG_VAL ffow_val
 %define FFG_SLOT ffow_slot
 FFG_LONG    equ FFWV_BALL
-%define FFG_WHOLE
+%define FFG_WHOLE ffow_going    ; (a page goes to the glass whole: ZF = 0, one is on its way there)
 FFG_WORDS   equ FFWV_FIN
 FFOW_LEAST  equ 5300            ; counts: the dearest thing on a page, its large letters
 %include "ffpages.inc"
@@ -407,6 +407,11 @@ ffow_clipq:
     call ffow_clip
     dec al
     js .end
+    mov byte [ffow_end], 0
+    cmp byte [ffe_dheld], 2     ; (one that plays over a ball that sinks: its rows go as a page's that was begun)
+    jne .n2
+    mov byte [ffe_dhalf], 1
+.n2:
     cmp al, [ffe_clip]
     je .same
     mov [ffe_clip], al          ; (one hold ran into another)
@@ -421,8 +426,109 @@ ffow_clipq:
     mov [ffe_clipt0], ax
     cmp al, al                  ; (ZF = 1, CF = 0)
     ret
-.end:
+.end:                           ; IT IS OVER. On a VGA its last picture is on the glass whole, and stands a
+    test byte [ffe_k + FFK_FLAGS], FFKF_PRE ; third of a second, and what is to come after it is ready behind it
+    jz .over                    ; (FLIPPER-SPEC 126.4). The game goes on meanwhile
+    mov al, [ffs_state]         ; (a ball moves: ffo_held has said that none does)
+    or al, al
+    jz .moves
+    cmp al, FFST_CARRY
+    jne .still
+.moves:
+    mov byte [ffe_dheld], 0
+.still:
+    mov ax, [ffs_t]
+    cmp byte [ffow_end], 0
+    jne .e1
+    inc byte [ffow_end]
+    mov [ffow_et], ax
+    mov [ffow_ew], ax
+.e1:
+    mov dx, ax
+    sub dx, [ffow_et]
+    cmp dx, FFOW_ENDMAX         ; (no longer than that: the display may be out of the view, or a ball lie on it)
+    jae .over
+    cmp byte [ffow_end], 1
+    jne .e2
+    mov dx, [ffe_clipk]         ; all of it there? (as the last image had it)
+    cmp dx, [ffe_clipn]
+    jb .came
+    cmp byte [ffe_dwait], 0
+    jne .came
+    inc byte [ffow_end]
+.came:
+    mov [ffow_ew], ax
+.e2:
+    mov dx, ax
+    sub dx, [ffow_ew]
+    cmp dx, FFOW_ENDS
+    jb .stays
+    mov dl, [ffow_pg]
+    cmp dl, [ffg_pg]
+    jne .stays
+    cmp byte [ffg_st], FFG_LIVE
+    je .over
+.stays:
+    sub ax, 2047                ; (past its last frame, however many it has)
+    mov [ffe_clipt0], ax
+    cmp al, al
+    ret
+.over:
+    mov byte [ffow_end], 0
+    mov byte [ffe_dhalf], 1     ; (and the page goes on as one that was begun: no row of it waits long)
     stc
+    ret
+FFOW_ENDS   equ 48              ; steps the last picture of a clip stands (a third of a second)...
+FFOW_ENDMAX equ 168             ; ...and from its end to the page behind it at the most
+ffow_end:   db 0                ; 0: no clip is ending; 1: its last picture is on its way; 2: it stands
+    align 2, db 0
+ffow_et:    dw 0                ; since when, ...
+ffow_ew:    dw 0                ; ...and since when whole
+
+; ffow_going - ZF = 0: ...and it is waited for: so many looks and no more, for a ball may lie on it. Clobbers
+; nothing
+ffow_going:
+    call ffow_halved
+    jz .no
+    inc byte [ffow_gone]
+    cmp byte [ffow_gone], FFOW_GOING
+    jb .r
+.no:
+    mov byte [ffow_gone], 0
+    cmp al, al
+.r:
+    ret
+FFOW_GOING  equ 8
+ffow_gone:  db 0
+
+; ffow_halved - ZF = 0: a display that is in the view has a page half new. Clobbers nothing
+ffow_halved:
+    cmp byte [ffe_dhalf], 0
+    je .r
+    push ax
+    push bx
+    push cx
+    push dx
+    mov bx, [ffe_l + FFL_DESC]
+    mov ax, [ffe_cam]
+    mov cx, [bx + FFP_DISP + 2] ; (the upper one's last line, the lower one's first)
+    add cx, [bx + FFP_DLINES]
+    mov dx, [bx + FFP_DISP + 6]
+    sub dx, [bx + FFP_VIEW]
+    cmp ax, cx
+    jl .in
+    cmp ax, dx
+    jg .in
+    cmp al, al
+    jmp short .out
+.in:
+    or sp, sp                   ; (ZF = 0)
+.out:
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+.r:
     ret
 
 ; =============================================================================
@@ -459,6 +565,13 @@ ffow_dline:
 ffow_clippl:
     cmp word [ffs_clip], 0
     jne .go
+    cmp byte [ffs_state], FFST_WAIT ; (the last picture of the one before a ball that is served now: it stands)
+    jne .none
+    cmp word [ffs_charge], 0
+    jne .none
+    cmp byte [ffe_clip], 0FFh
+    jne .go
+.none:
     stc
     ret
 .go:
@@ -690,6 +803,15 @@ ffow_pageq:
     ret
 
 ffow_draw:                      ; FFTH_PAGE
+    call .draw                  ; (behind a clip no page is on its way to the glass: the rows that go are
+    cmp al, 2                   ; the clip's)
+    jne .r
+    cmp byte [ffe_clip], 0FFh
+    je .r
+    dec ax
+.r:
+    ret
+.draw:
     FSW_DRAW ffow_pg, ffow_over, FFOW_LEAST
 
 ; -----------------------------------------------------------------------------

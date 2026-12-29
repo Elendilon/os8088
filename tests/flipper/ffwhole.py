@@ -4,12 +4,14 @@
     python3 tests/flipper/ffwhole.py [--busy] [--secs 40] [--seed 1,2] [--machine os8088_xt_vga_sb_pvga1a] [--both] [--shots]
     --busy    over ffplay.py's player a Shift every third of a second or so, whatever the ball does
     --both    the two of them, side by side
+    --floats  the ball lies on the water: it is put back in the middle of the surface whenever the current has it near an edge, and smacked under now and then
 
 Told, of the shipped disk (build/eightvga360.img), which is only read:
   how soon    from the step in which the ball meets somebody, or the key goes down, to the first finished picture with the whole of what answers it: ms, the middle one and the worst
   parts       refreshes in which a gull, the pelican, his eyes, his skin or his mouth is in the view and shows part of one picture and part of another. NONE MAY
   late        images that stood longer than their two refreshes, of a hundred; the model's clock over the real one, and its worst second
   the display how long at the most a page stood there with some of its rows not sent
+  the diver   images in which the model has him in the view and the glass has not got him; how far behind he is, and the longest he stood while he should have moved
 Exit 1 when anybody is seen in parts.
 """
 import argparse
@@ -88,7 +90,7 @@ class Glass:
         self.art = {0: base, **{k: six(ffsurf.look_pal(look))[:48] for k, look in enumerate(ffsurf.LOOKS[:3])}}
         still = np.argwhere((self.idx < 24) & (np.arange(640)[:, None] % 7 == 3) & (np.arange(320) % 5 == 2))
         self.still = still
-        self.lastcam = 0
+        self.lastcam, self.swim = 0, {}
 
     def near(self, x, y):
         np = self.np
@@ -111,6 +113,22 @@ class Glass:
         if best[0] < .8:
             return None
         return cam
+
+    def swims(self, at, cam, over):
+        """Whether the picture `at` (number, x, line) of a loose thing is on the glass: of its pixels in the view with no ball by them, nearly all; None: too few to say."""
+        np = self.np
+        if at[0] not in self.swim:
+            p = self.S.SC.drawn(at[0], self.a["sprites"], self.a["pal"])
+            q = np.argwhere(p < 48)
+            self.swim[at[0]] = q, p[q[:, 0], q[:, 1]], self.S.SC.pictures(self.a["sprites"], self.a["pal"])[at[0]][1:]
+        q, v, (hx, hy) = self.swim[at[0]]
+        y, x = q[:, 0] + at[2] - hy, q[:, 1] + (at[1] - hx + 2 & ~3)      # (it stands on the nearest whole address)
+        k = (y >= cam + 1) & (y < cam + 199) & (x >= 0) & (x < 320)
+        for x0, y0, x1, y1 in over:
+            k &= ~((x >= x0) & (x < x1) & (y >= y0) & (y < y1))
+        if k.sum() < .4 * len(v):
+            return None
+        return bool((self.o[y[k] - cam, x[k]] == self.art[self.k][v[k]]).all(1).mean() > .9)
 
     def clear(self, pix, cam, over):
         """The pixels of a thing that are in the view and have no ball or loose thing on them; None: too few to say."""
@@ -141,7 +159,7 @@ class Glass:
 
 
 def play(job):
-    busy, secs, seed, machine, shots = job
+    busy, secs, seed, machine, shots, floats = job
     import ffplay as P
     import os88marty as M
     rig = P.Rig("ways", "vga", machine, False)
@@ -161,15 +179,15 @@ def play(job):
         bot, b = P.Bot("ways", rig.fl, seed), Busy(seed)
         c0 = last = m.status()["cycles"]
         lay = [("cam", "ffe_cam", "H"), ("bx", "ffe_bcx", "H"), ("by", "ffe_bcy", "H"), ("hide", "ffe_hide", "B"), ("frames", "ffe_frames", "H"), ("miss", "ffe_miss", "H"), ("t", "ffs_t", "H"), ("state", "ffs_state", "H"),
-               ("pg", "ffg_st", "B"), ("clip", "ffe_clip", "B"), ("half", "ffe_dhalf", "B"), ("wait", "ffe_dage", "B"), ("attr", "ffe_attr", "B")]
+               ("dvx", "ffs_dvx", "h"), ("dvy", "ffs_dvy", "h"), ("wet", "ffs_wet", "H"), ("pg", "ffg_st", "B"), ("clip", "ffe_clip", "B"), ("half", "ffe_dhalf", "B"), ("wait", "ffe_dage", "B"), ("attr", "ffe_attr", "B")]
         slots = len(S.SC.SLOTS) - 2
         pics = [S.SC.drawn(k, G.a["sprites"], G.a["pal"]).shape for k in range(S.SC.FIRST["MOUTH"])]
         hots = [(hx, hy) for _, hx, hy in S.SC.pictures(G.a["sprites"], G.a["pal"])]
         rec, events, over_, parts, seen, press = [], [], [], [], {}, []
-        cams, n = [0], 0
+        cams, n, balls, divers, put = [0], 0, [], [], 0
         while last - c0 < secs * HZ:
             c = m.advance(frames=1)["cycles"]
-            s = {k: struct.unpack("<" + f, m.read(g.eat(w), 1 + (f == "H")))[0] for k, w, f in lay}
+            s = {k: struct.unpack("<" + f, m.read(g.eat(w), 1 + (f in "Hh")))[0] for k, w, f in lay}
             s["c"], s["nd"], s["cur"] = c, m.read(g.vat("fd_nd"), 1)[0], g.word(g.vat("ffv_cur"))
             s["disp"] = S.DISPLAYS[m.read(g.vat("ffv_dcur"), 1)[0] & 1][1]
             r = m.cmd(cmd="bplog")
@@ -189,9 +207,17 @@ def play(job):
                 if q:
                     (ph, pw), (hx, hy) = pics[q[0]], hots[q[0]]
                     now.append((q[1] - hx - 4, q[2] - hy - 1, q[1] - hx + pw + 4, q[2] - hy + ph + 1))
-            over_ = (over_ + [now])[-4:]                   # (the glass is an image or two behind the engine's words)
+            balls, divers = (balls + [now[:1] if not s["hide"] else []])[-6:], (divers + [s["loose"][0]])[-4:]
+            over_ = (over_ + [now])[-6:]                   # (the glass is an image or two behind the engine's words)
             over = [q for v in over_ for q in v]
             who = {}
+            s["diver"] = None                              # (where he should be, where he is: only what the glass has)
+            if cam is not None and not s["attr"]:
+                at = (s["dvx"] + 32 >> 6, (s["dvy"] * 54613 >> 16) + 32 >> 6)
+                if cam + 10 <= at[1] < cam + 190:
+                    ball = [q for v in balls for q in v] + [(q[1] - 34, q[2] - 34, q[1] + 34, q[2] + 34) for q in s["loose"][1:5] if q]
+                    got = [G.swims(q, cam, ball) for q in dict.fromkeys(reversed(divers)) if q] if any(divers) else []
+                    s["diver"] = (at, next((q[1:] for q, z in zip([q for q in dict.fromkeys(reversed(divers)) if q], got) if z), None), None in got)
             if cam is not None and not s["attr"]:
                 for name in ("pelican", "eyes"):
                     st, raw = G.state(name, cam, over)
@@ -240,8 +266,18 @@ def play(job):
             n += 1
             if s["state"] == A["FFST_OVER"]:
                 break
+            if floats and s["state"] == A["FFST_PLAY"]:   # (twelve seconds of fifteen on the surface, and the rest of them where a smack sends it)
+                m.write(g.eat("ffs_safe_t"), struct.pack("<H", 600))
+                if (c - c0) // HZ % 15 < 12 and c > put and (s["wet"] != 1 or not 90 < s["bx"] < 230):
+                    put = c + HZ // 2
+                    T = S.sim("vga").T
+                    m.write(g.eat("ffs_x"), struct.pack("<iihh", (130 + seed * 17 % 60) * 256, (T["wet0"] + T["wet1"]) // 2, 0, 0))
+                    m.write(g.eat("ffs_wet"), struct.pack("<H", 1))
+                    m.write(g.eat("ffs_reg"), b"\0\0")
             q = rig.look()
             ks = bot.keys((c - last) / HZ, q)
+            if floats and q["state"] == A["FFST_PLAY"] and (c - c0) // HZ % 15 < 12:
+                ks = set()
             last = c
             ks = set(ks) | (b.keys((c - c0) / HZ, q["state"] == 0) if busy else set())
             if q["state"] == A["FFST_WAIT"] and ks - rig.down and not any(k in rig.down for k in ("Space", "ShiftLeft", "ShiftRight")):
@@ -250,7 +286,7 @@ def play(job):
         m.breakpoints([])
     finally:
         rig.close()
-    return dict(busy=busy, rec=rec, events=events, parts=parts, seen=seen, press=press, machine=machine, c0=c0)
+    return dict(busy=busy, rec=rec, events=events, parts=parts, seen=seen, press=press, machine=machine, c0=c0, floats=floats)
 
 
 def answers(r):
@@ -304,7 +340,7 @@ def answers(r):
 def report(r):
     rec = r["rec"]
     dt = (rec[-1]["c"] - rec[0]["c"]) / HZ
-    print("==== %s, %s: %.0f s, %d finished pictures" % ("BUSY" if r["busy"] else "PLAYED", r["machine"], dt, len(rec)))
+    print("==== %s, %s: %.0f s, %d finished pictures" % ("AFLOAT" if r["floats"] else "BUSY" if r["busy"] else "PLAYED", r["machine"], dt, len(rec)))
     print("  in parts: %d of %d looks (%s)%s" % (len(r["parts"]), sum(r["seen"].values()), ", ".join("%s %d" % q for q in r["seen"].items()), ": " + str(r["parts"][:12]) if r["parts"] else ""))
     play_ = [i for i in range(1, len(rec)) if rec[i]["frames"] != rec[i - 1]["frames"]]
     fr = (rec[-1]["frames"] - rec[0]["frames"]) & 0xFFFF
@@ -328,6 +364,26 @@ def report(r):
                 runs.append(k * 1000 / 70)
                 new = False
     runs = sorted(v for v in runs if v)
+    d = [s for s in rec if s["diver"] and not s["diver"][2]]
+    if d:
+        out = [s for s in d if not s["diver"][1]]
+        far = sorted(max(abs(a[0] - b[0]), abs(a[1] - b[1])) for a, b, _ in (s["diver"] for s in d) if b)
+        gone = stood = 0
+        since = off = None
+        for s in rec:                                      # (how long: not there; there, and where he was, while the model had him elsewhere)
+            v = s["diver"]
+            if not v or v[2]:
+                off, since = None, since if v else None
+                continue
+            off = (off or s["c"]) if not v[1] else None
+            gone = max(gone, s["c"] - off if off else 0)
+            if v[1] and (since is None or since[0] != v[1]):
+                since = v[1], s["c"]
+            elif v[1] and max(abs(v[0][0] - v[1][0]), abs(v[0][1] - v[1][1])) > 2:
+                stood = max(stood, s["c"] - since[1])
+        moves = sum(1 for a, b in zip(d, d[1:]) if a["diver"][1] and b["diver"][1] and a["diver"][1] != b["diver"][1])
+        print("  the diver: %d looks with him in the view, not there in %d (%.1f of 100), the longest %d ms; %.1f moves a second, the longest he stood %d ms; behind by %d pixels in the middle, %d at the 95th, %d at the worst" % (
+              len(d), len(out), 100 * len(out) / len(d), gone * 1000 / HZ, moves * 70 / len(d), stood * 1000 / HZ, far[len(far) // 2] if far else 0, far[len(far) * 95 // 100] if far else 0, far[-1] if far else 0))
     print("  the display: %d new pages in the view; from its first rows on the glass to its last %d ms in the middle and %d at the worst" % (len(runs), runs[len(runs) // 2] if runs else 0, runs[-1] if runs else 0))
     return not r["parts"]
 
@@ -348,13 +404,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--busy", action="store_true")
     ap.add_argument("--both", action="store_true")
+    ap.add_argument("--floats", action="store_true")
     ap.add_argument("--shots", action="store_true")
     ap.add_argument("--secs", type=float, default=40)
     ap.add_argument("--seed", default="1", help="or several, with commas")
     ap.add_argument("--machine", default="os8088_xt_vga_sb_pvga1a")
     a = ap.parse_args()
     os.chdir(ROOT)
-    jobs = [(b, a.secs, int(z), a.machine, a.shots) for z in a.seed.split(",") for b in ((False, True) if a.both else (a.busy,))]
+    jobs = [(b, a.secs, int(z), a.machine, a.shots, a.floats) for z in a.seed.split(",") for b in ((False, True) if a.both else (a.busy,))]
     if len(jobs) > 1:
         with mp.get_context("spawn").Pool(3) as p:
             got = p.map(play, jobs, 1)

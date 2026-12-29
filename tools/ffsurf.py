@@ -404,11 +404,19 @@ def turn():
 
 
 def second_ball():
-    """What lies in the VGA's second ball's segment: the colours, and the pictures of who stands (FFLP_THERE)."""
+    """What lies in the VGA's second ball's segment: the colours, and some of the loose things' pictures (FFLP_LIT)."""
     stand()
-    b = pal_block() + SC.loose_block(art_()["sprites"], art_()["pal"], 0, len(pal_block()))[3]
+    b = pal_block()
+    b += SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0, len(b))[4]
     assert len(b) <= 0xFB00, "the colours are %d bytes" % len(b)
     return b
+
+
+def behind_regions():
+    """What a VGA has behind the regions grid, in its claim: the turning pairs' runs, and the pictures of who stands (FFLP_THERE)."""
+    stand()
+    b, at = turn()[0], 80 * (LINES // 4)
+    return b + SC.loose_block(art_()["sprites"], art_()["pal"], 0, at + len(b), 0)[3]
 
 
 def used():
@@ -738,7 +746,7 @@ def ball_chunk(card):
         b += lists
         b += bytes(len(b) & 1)
         stand()
-        more, _P["loose"], _, _ = SC.loose_block(art_()["sprites"], art_()["pal"], len(b), len(pal_block()))
+        more, _P["loose"], *_ = SC.loose_block(art_()["sprites"], art_()["pal"], len(b), 80 * (LINES // 4) + len(turn()[0]), len(pal_block()))
         b += more
         assert len(b) <= 0xFB00, "the ball's chunk is %d bytes" % len(b)
     return bytes(b)
@@ -775,7 +783,7 @@ def describe():
           sprites=sprites, vga_side_rows=vga_side_rows, flip_store=flip_store, flip_chunk=flip_chunk, cover_bits=lambda card: None, text_chunk=text_chunk, shots=shots,
           **SHOW.use(A),
           ball_chunk=ball_chunk, ball_pixels=ball_pixels, ball_palette=ball_palette, second_ball=second_ball, flip_store6=flip_store6, pose_boxes=pose_boxes, pose_boxes6=pose_boxes6, behind_picture=behind_picture,
-          vga_behind=lambda: turn()[0], _ball=lambda: (None, _Poles()), POLE0=tuple(ball_()["start"]))
+          vga_behind=behind_regions, _ball=lambda: (None, _Poles()), POLE0=tuple(ball_()["start"]))
     return F
 
 
@@ -787,9 +795,9 @@ if __name__ == "__main__":
             _P["store"], sum(len(r) for v in _P["side"].values() for r in v) // 4, sum(map(N.size, f[4:6])), sum(map(N.size, f[6:8]))))
         print("ffsurf: what stands and is drawn: a mouth %s addresses; %s" % ("/".join(str(int((p != SC.HOLE).reshape(-1, 4).any(1).sum())) for p in stand()[0]), "; ".join("%s %d by %d, %d%s" % (
             n.lower(), p[0].shape[1] // 4, p[0].shape[0], (p[0] != SC.HOLE).reshape(-1, 4).any(1).sum(), ", %d cut for a flipper" % cut if cut else "") for n, _, _, p, cut in stand()[1])))
-        clocks = SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0)[2]
+        clocks = SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0, 0)[2]
         print("ffsurf: thousand clocks to draw: " + "; ".join("%s %s" % (n.lower(), " ".join("%d" % round(c / 1000) for c in clocks[a:b])) for n, (a, b) in SC.SPAN.items()))
-        print("ffsurf: the loose things %d bytes behind the ball's; the ball's chunk %d, the colours' %d" % (len(SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0)[0]), len(ball_chunk("vga")), len(second_ball())))
+        print("ffsurf: the loose things %d bytes behind the ball's; the ball's chunk %d, the colours' %d, behind the regions %d" % (len(SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0, 0)[0]), len(ball_chunk("vga")), len(second_ball()), len(behind_regions())))
         print("ffsurf: the colours %d bytes, the turning pairs %d; a CGA's poses %d, a Hercules's %d" % (
             len(pal_block()), len(turn()[0]), *(sum(map(len, CARD.store(SELF, c)[0].values())) for c in ("cga", "herc"))))
     F.main()

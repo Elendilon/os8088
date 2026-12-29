@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""EIGHT WAYS ON A VGA: TWO THINGS THAT HAVE TO COME IN THEIR ORDER (FLIPPER-SPEC 126), read off the finished picture of every refresh.
+
+    python3 tests/flipper/ffscene.py [lost] [moray] [--machine os8088_xt_vga_sb_pvga1a] [--shots]
+
+  lost    three balls are lost, and the next is thrown after 0.4, 1 and 2 seconds: how long he is white, wide-eyed and open-mouthed after each, and whether he still is when he is next in the view
+  moray   the moray is hit and loses its fin, as is the clam and the wreck's duck: no picture may have the fin of any of them twice - with who had it, and won - and how soon he is in his hole, and the
+          fin there
+
+Exit 1 when he is startled with the next ball in play, or a fin is there twice.
+"""
+import argparse
+import multiprocessing as mp
+import os
+import struct
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+os.environ.setdefault("OS88_BOOTCACHE", "0")
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests" / "flipper")]
+HZ = 4772727
+
+
+class Stage:
+    def __init__(self, machine):
+        import ffplay as P
+        import ffwhole as W
+        self.rig = P.Rig("ways", "vga", machine, False)
+        self.g, self.m, self.G = self.rig.g, self.rig.m, W.Glass()
+        self.S = self.G.S
+        self.sim = self.S.sim("vga")
+        self.m.pause()
+        for _ in range(40):
+            self.m.advance(cycles=P.TICK * 20, exact=True)
+            if not self.m.read(self.g.eat("ffe_attr"), 1)[0]:
+                break
+            self.m.key("Enter")
+        self.cams = [0]
+        self.throw()
+
+    def w(self, n, *v):
+        self.m.write(self.g.eat("ffs_" + n), struct.pack("<%dH" % len(v), *(q & 0xFFFF for q in v)))
+
+    def go(self, secs, keys=()):
+        self.rig.hold(set(keys))
+        self.m.advance(cycles=int(secs * HZ), exact=True)
+
+    def throw(self):
+        self.go(.5, ["ShiftLeft"])
+        self.go(.4)
+
+    def ball(self, x, y, vx=0, vy=0):
+        self.m.write(self.g.eat("ffs_x"), struct.pack("<iihh", int(x), int(y), vx, vy))
+        self.w("wet", self.sim.depth(int(y)))
+        self.w("reg", 0)
+
+    def look(self):
+        """A refresh: the view's line on it, None when that cannot be said."""
+        self.c = self.m.advance(frames=1)["cycles"]
+        self.cams = (self.cams + [self.g.word(self.g.vat("ffv_cur"))])[-4:]
+        b = None if self.m.read(self.g.eat("ffe_hide"), 1)[0] else (self.g.word(self.g.eat("ffe_bcx")), self.g.word(self.g.eat("ffe_bcy")))
+        self.balls = (getattr(self, "balls", []) + [b])[-4:]
+        self.over = [(x - 18, y - 15, x + 19, y + 16) for x, y in filter(None, self.balls)]
+        return self.G.look(self.m, self.cams[::-1])
+
+
+def lost(job):
+    machine, shots = job
+    s, out = Stage(machine), []
+    G = s.G
+    try:
+        for wait in (.4, 1.0, 2.0):
+            s.w("safe_t", 0), s.w("extra", 0), s.w("fed", 0), s.w("ball", 1)
+            s.ball(40 * 256, 94600)
+            c0 = None
+            up, last, seen, thrown = set(), {}, [], None
+            for _ in range(70 * 9):
+                cam = s.look()
+                st = s.g.word(s.g.eat("ffs_state"))
+                if c0 is None and st == 1:
+                    c0 = s.c
+                if c0 is None:
+                    continue
+                t = (s.c - c0) / HZ
+                s.rig.hold({"ShiftLeft"} if wait <= t < wait + .5 else set())
+                if thrown is None and t > wait and st == 0:
+                    thrown = t
+                if cam is None:
+                    continue
+                skin, eyes = G.state("skin", cam, s.over, .5)[0], G.state("eyes", cam, s.over)[0]
+                if skin:
+                    seen.append(t)
+                    if any(k == 3 and i // 7 == 1 for k, i in skin):
+                        last["white"] = t
+                if eyes and any(k < 3 and 6 <= i < 12 for k, i in eyes):
+                    last["wide-eyed"] = t
+                if thrown and t > thrown + 1.6:
+                    break
+            back = next((t for t in seen if t > wait + .4), None)
+            out.append(("lost", wait, thrown, last, back))
+            s.throw()
+    finally:
+        s.rig.close()
+    return out
+
+
+def moray(job):
+    machine, shots = job
+    s, out = Stage(machine), []
+    G, S = s.G, s.S
+    np, SC = G.np, S.SC
+    try:
+        boxes = {n: (x, y, pics) for n, x, y, pics, _ in S.stand()[1]}
+        for name, got, fin, where in (("MORAY", 31, 7, None), ("CLAM", 15, 6, "SHUT"), ("BOAT", 7, 5, "BOAT")):
+            import ffo3
+            sim = s.sim
+            sim.reset(11)
+            sim.kept = None
+            f = ffo3.shoot(sim, dict(ffo3.CALM, air=sim.K["AIR"], got=got), where or name)
+            for n, v in f.items():
+                if n not in ("loose", "turn", "hint"):
+                    s.m.write(s.g.eat({"waves": "ffs_wave", "wavef": "ffs_wavef"}.get(n, "ffs_" + n)), b"".join(struct.pack("<H", q & 0xFFFF) for q in (v if isinstance(v, list) else [v])))
+            s.m.write(s.g.eat("fin_on"), bytes([3 | got << 2])), s.m.write(s.g.eat("fin_new"), b"\xff")
+            x, y, vx, vy = f["loose"]
+            s.w("state", 0), s.w("clip", 0), s.w("hold", 0)
+            s.w("got", got)
+            s.ball(160 * 256, 560 * 307)                    # (the view comes there first, and the box is as it should be)
+            for _ in range(60):
+                s.ball(160 * 256, 560 * 307)
+                s.look()
+            s.ball(x, y, vx, vy)
+            bx, by, pics = boxes[name]
+            c0, twice, still, there, first = None, 0, 0, None, {}
+            for _ in range(70 * 6):
+                cam = s.look()
+                if c0 is None and s.g.word(s.g.eat("ffs_got")) != got:
+                    c0 = s.c
+                if c0 is None or cam is None:
+                    continue
+                shows = None
+                for k, p in enumerate(pics):
+                    q = np.argwhere(p != SC.HOLE)
+                    v = p[q[:, 0], q[:, 1]]
+                    z = q + (by, bx)
+                    ok = (z[:, 0] >= cam) & (z[:, 0] < cam + 200) & (v < 48)
+                    for x0, y0, x1, y1 in s.over:
+                        ok &= ~((z[:, 1] >= x0) & (z[:, 1] < x1) & (z[:, 0] >= y0) & (z[:, 0] < y1))
+                    if ok.sum() > .5 * len(q) and (G.o[z[ok, 0] - cam, z[ok, 1]] == G.art[G.k][v[ok]]).all():
+                        shows = k
+                t = (s.c - c0) * 1000 / HZ
+                pose = s.m.read(s.g.vat("ffv_shown") + fin, 1)[0]
+                won = pose != s.S.A.get("FIN_AWAY", 3)
+                if shows is not None:
+                    first.setdefault(shows, t)
+                if won and there is None:
+                    there = t
+                twice += bool(won and shows == 0)
+                still += shows is None
+                if shots and t < 3000 and int(t) // 250 != int(getattr(s, "shot", -1)):
+                    s.shot = int(t) // 250
+                    import os88marty as M
+                    import ffplay as P
+                    M.write_png_rgb(str(P.OUT.parent / ("fin-%s-%d.png" % (name, s.shot))), *s.m.fbuf())
+                if shots and (won and shows == 0) and twice == 1:
+                    import os88marty as M
+                    import ffplay as P
+                    M.write_png_rgb(str(P.OUT.parent / ("twice-%s.png" % name)), *s.m.fbuf())
+                if t > 3500:
+                    break
+            out.append(("fin", name, twice, there, first))
+            s.w("state", 0), s.w("clip", 0), s.w("hold", 0)
+    finally:
+        s.rig.close()
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("what", nargs="*", default=["lost", "moray"])
+    ap.add_argument("--machine", default="os8088_xt_vga_sb_pvga1a")
+    ap.add_argument("--shots", action="store_true")
+    a = ap.parse_args()
+    os.chdir(ROOT)
+    with mp.get_context("spawn").Pool(2) as p:
+        rs = [p.apply_async(globals()[w], ((a.machine, a.shots),)) for w in a.what]
+        got = [q for r in rs for q in r.get()]
+    ok = True
+    for q in got:
+        if q[0] == "lost":
+            _, wait, thrown, last, back = q
+            bad = [k for k, t in last.items() if thrown and t > thrown]
+            print("a ball lost, the next key %.1f s on, thrown at %s: white till %s, wide-eyed till %s; he is in the view again at %s%s" % (
+                wait, thrown and "%.2f" % thrown, *("%.2f" % last[k] if k in last else "-" for k in ("white", "wide-eyed")), back and "%.2f" % back, "   STILL " + ", ".join(bad) if bad else ""))
+            ok &= not bad
+        else:
+            _, name, twice, there, first = q
+            print("%s loses its fin: on the glass twice in %d refreshes; the fin is there at %s ms; its pictures at %s" % (name, twice, there and int(there), {k: int(v) for k, v in sorted(first.items(), key=lambda z: z[1])}))
+            ok &= not twice
+    print("ok" if ok else "FAILED")
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
