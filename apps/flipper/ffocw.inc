@@ -92,9 +92,11 @@ ffow_event:
     FFOW_EV PEARL, .pearl
     FFOW_EV STIR, .stir
     FFOW_EV SPOUT, .spout
+%ifdef FFO_THIEF                ; (NONE GOES: osim.py THIEVES. What only one brings about, and the ball three are worth)
     FFOW_EV AWAY, .away
     FFOW_EV CAUGHT, .caught
     FFOW_EV EXTRA, .extra
+%endif
     FFOW_EV SHOAL, .shoal
     FFOW_EV FED, .fed
     FFOW_EV SCOOP, .scoop
@@ -105,7 +107,9 @@ ffow_event:
     FFOW_EV CLEAN, .clean
     FFOW_EV FLAT, .flat
     FFOW_EV LOST, .lost
+%ifdef FFO_THIEF
     FFOW_EV BALL, .ball
+%endif
  %if ffow_f == 0
     dw .none
  %endif
@@ -140,16 +144,18 @@ ffow_event:
     FFOW_SAY LOOKOUT, 2, 2
 .splat:
     FFOW_SAY SPLAT, 4, 3
+%ifdef FFO_THIEF
 .away:
     FFOW_SAY AWAY, 3, 3
 .extra:
     FFOW_SAY EXTRA, 5, 8
+.ball:
+    FFOW_SAY XBALL, 4, 9
+%endif
 .bottle:
     FFOW_SAY BOTTLE, 4, 2
 .stir:
     FFOW_SAY STIR, 4, 4
-.ball:
-    FFOW_SAY XBALL, 4, 9
 .throw:
     FFOW_PAID 5000, 1
     FFOW_SAY THROW, 3, 4
@@ -204,6 +210,7 @@ ffow_event:
     FFOW_SAY LIT, 3, 3
 .r:
     ret
+%ifdef FFO_THIEF
 .caught:                        ; three make a ball: EXTRA says that
     mov al, 3
     sub al, [ffs_caught]
@@ -217,6 +224,7 @@ ffow_event:
     FFOW_SAY CAUGHT, 4, 6
 .cau4:
     FFOW_SAY CAUGHT4, 3, 6
+%endif
 .swell:
     cmp al, 2
     jne .r
@@ -943,11 +951,13 @@ ffow_page:
 .nsun:
     or cl, cl
     jnz .down
+%ifdef FFO_THIEF
     mov al, FFWP_THIEF
     cmp word [ffs_th], FFOT_FLIES
     ja .up
     cmp word [ffs_th], FFOT_NONE
     jne .r2
+%endif
 .up:                            ; THE BLIMP'S: what to do four seconds of ten, how it stands
     mov bl, [ffs_got]           ; three, and a hint, another each time
     not bl
@@ -1062,11 +1072,14 @@ ffow_val:
     mov dx, [ffe_hi + 2]
     ret
 .points:
+%ifdef FFO_THIEF
     cmp byte [ffow_pg], FFWP_THIEF
     je .thief
+%endif
     mov ax, [ffow_m + FFOW_PTS]
     mov dx, [ffow_m + FFOW_PTS + 2]
     ret
+%ifdef FFO_THIEF
 .thief:                         ; what it would pay now
     xor ax, ax
     cmp word [ffs_th], FFOT_FLIES
@@ -1074,6 +1087,7 @@ ffow_val:
     mov ax, [ffs_thk]
 .th1:
     jmp ffo_thief_pays
+%endif
 .ball:
     mov ax, [ffs_ball]          ; (a game that is over has gone one past)
     cmp ax, [ffe_balls]
