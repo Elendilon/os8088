@@ -394,11 +394,11 @@ ffe_display:
     shl cx, 1
     add cx, dx
     shl cx, 1                   ; (x 6 against three seconds of images: half
-    cmp byte [ffe_dhalf], 0     ; (A PAGE THAT STANDS HALF NEW on a VGA's glass goes on in every second image,
+    cmp byte [ffe_dhalf], 0     ; (A PAGE THAT STANDS HALF NEW on a VGA's glass goes on in every third image,
     je .s0                      ; whatever that has: FLIPPER-SPEC 126.4)
     cmp byte [ffe_dpend], 2
     je .s0
-    cmp byte [ffe_dage], 2
+    cmp byte [ffe_dage], 3
     jae .s1b
 .s0:
     cmp cx, [ffe_msgf]          ; a second)

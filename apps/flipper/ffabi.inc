@@ -75,7 +75,7 @@ FFE_TABP    equ FFM_VERB + 2 * FFE_NVERB ; the engine's header: word, the
                                 ; offset of the FFE_TABSZ bytes it keeps for a
                                 ; table's code and head (FLIPPER-SPEC 85), the
                                 ; last of its segment
-FFE_TABSZ   equ 36864           ; (the whole head is read there first; 34,816 + 1,024: FLIPPER-SPEC 118, 123.9; + 1,024: 126)
+FFE_TABSZ   equ 37888           ; (the whole head is read there first; 34,816 + 1,024: FLIPPER-SPEC 118, 123.9; + 2,048: 126)
 FFE_KMAPP   equ FFE_TABP + 2    ; ...and of the 16 bytes OSAPI_KEY_MAP fills
                                 ; before every FFE_FRAME
 FFE_SCOREP  equ FFE_KMAPP + 2   ; ...and two words: where the score is, and the
@@ -1112,13 +1112,15 @@ FFLP_DATA   equ 4               ; word: the VGA, in the ball's chunk: two words,
                                 ; its shape and its pixels, as ffv_planes reads
                                 ; a frame of the ball's (89); with FFLP_PARTS a
                                 ; pair of words a part - where in the picture it
-                                ; begins, its stream (ffcast.inc's: a table with a
-                                ; cast) - and 0FFFFh. The others, in
+                                ; begins, ITS CODE - and 0FFFFh: DS:DI = the
+                                ; part's first address, DX = 3C5h, and it ends in
+                                ; a far return (FLIPPER-SPEC 126.5). The others, in
                                 ; the pose store's segment: W x H of mask (a
                                 ; set bit keeps the table), then of picture
 FFLP_SIZE   equ 6
 FFLP_PARTS  equ 080h
-FFLP_THERE  equ 040h            ; (...of one that stands (FFLS_S0 = 0): in the colours' segment)
+FFLP_THERE  equ 040h            ; (...in FFL_MAP1's segment, behind what is there)
+FFLP_LIT    equ 020h            ; (...in that of the split palette's colours)
 FFV_LOOSE   equ 80h             ; FFV_POSE with AH this: AL = a slot, DX = the
                                 ; picture (0FFh: away; FFLX_BALL + n: frame n
                                 ; of the ball), CX = its place's x, world

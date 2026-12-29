@@ -214,7 +214,7 @@ def pictures(sprites, pal, more=None):
         n, at, out_ = (p != HOLE).reshape(p.shape[0], -1, 4).any(2).sum(1), 0, []
         while at < len(p):
             e = at + 1
-            while e < len(p) and n[at:e + 1].sum() <= 110:
+            while e < len(p) and n[at:e + 1].sum() <= 230:
                 e += 1
             q = np.full_like(p, HOLE)
             q[at:e] = p[at:e]
@@ -240,74 +240,132 @@ def drawn(k, sprites, pal):
     return a
 
 
-def stream(p):
-    """A part as the cast's writer runs one (tools/ffcast.py stream()), with holes: every address that is whole its commonest colour on all four planes, then a plane at a time what is
-    another, and what stands by itself in an address that has a hole. Reckoned from the part's first line and its left edge. -> (bytes, clocks)"""
-    A = F.A
-    full, com, rest = [], {}, [{} for _ in range(4)]
+PLACES = dict(BOX="FFLP_THERE", SHOAL="FFLP_LIT", BOTTLE="FFLP_LIT", PEEK="FFLP_LIT")       # whose pictures are in FFL_MAP1's segment, whose in the colours'; the others' are in the ball's chunk
+
+
+def code(p):
+    """A part as 8086 code of its own, with holes: DS:DI = its first address, 80 to a line, DX = the map mask's port. Every address that is whole its commonest colour on all four planes, then a
+    plane at a time what is another, and what stands by itself in an address that has a hole; what is the same is stored from AX. -> (bytes, clocks)"""
+    com, rest = {}, [{} for _ in range(4)]
     for y in range(p.shape[0]):
         for x in range(p.shape[1] // 4):
             v, a = [int(q) for q in p[y, 4 * x:4 * x + 4]], 80 * y + x
             if HOLE not in v:
                 com[a] = C.Counter(v).most_common(1)[0][0]
-                full.append(a)
             for k, q in enumerate(v):
                 if q != HOLE and q != com.get(a):
                     rest[k][a] = q
-    out, t = bytearray(), C.T_ALL
+    out, t = bytearray(), 0
+    FETCH, STORE = 4, 6                                          # clocks a byte of code, and one to a card that holds the bus two
+
+    def put(op, reg, a, imm=b""):                                # op [di + a], reg or imm
+        nonlocal t
+        out.extend(bytes((op, reg << 3 | 0x45, a)) if a < 128 else bytes((op, reg << 3 | 0x85, a & 255, a >> 8)))
+        out.extend(imm)
+        t += FETCH * ((3 if a < 128 else 4) + len(imm)) + STORE * (1 + (op & 1))
     for mask, d in [(15, com)] + [(1 << k, r) for k, r in enumerate(rest)]:
-        if d:
-            r = C.runs(sorted(d))
-            way = [C.items(0, r, d)]
-            one, many = [q for q in r if q[1] == 1], [q for q in r if q[1] > 1]
-            head = bytes((mask, A["FFCE_PASS"]))
-            best = head + way[0][0], C.T_PASS + way[0][1]
-            if len(one) > 2 and many:
-                q, z = C.items(0, one, d), C.items(0, many, d)
-                two = head + q[0] + head + z[0], 2 * C.T_PASS + q[1] + z[1]
-                best = min(best, two, key=lambda w: w[1] + 4 * len(w[0]))
-            out += best[0]
-            t += best[1]
-    return bytes(out + bytes((0, A["FFCE_END"]))), t
+        if not d:
+            continue
+        out.extend((0xB0, mask, 0xEE))                           # mov al, mask / out dx, al
+        t += 3 * FETCH + 8
+        words, ones, ads, i = {}, {}, sorted(d), 0
+        while i < len(ads):
+            a, two = ads[i], i + 1 < len(ads) and ads[i + 1] == ads[i] + 1
+            (words if two else ones).setdefault(d[a] | d[a + 1] << 8 if two else d[a], []).append(a)
+            i += 1 + two
+        for v, at in sorted(words.items(), key=lambda q: (-len(q[1]), q[0])):
+            lo, hi = v & 255, v >> 8
+            if len(at) == 1 and not (lo == hi and lo in ones):
+                put(0xC7, 0, at[0], bytes((lo, hi)))
+                continue
+            out.extend((0xB8, lo, hi))                           # mov ax, v; and what stands by itself of either
+            t += 3 * FETCH
+            for a in at:
+                put(0x89, 0, a)
+            for a in ones.pop(lo, []):
+                put(0x88, 0, a)
+            for a in ones.pop(hi, []):
+                put(0x88, 4, a)
+        for v, at in sorted(ones.items()):
+            if len(at) > 2:
+                out.extend((0xB0, v))
+                t += 2 * FETCH
+            for a in at:
+                put(0x88, 0, a) if len(at) > 2 else put(0xC6, 0, a, bytes((v,)))
+    out.append(0xCB)                                             # retf
+    return bytes(out), t + 60
 
 
-def loose_block(sprites, pal, base, base2):
+def ran(s, org, glass):
+    """The 8088, on the host, as much of it as code() writes: onto glass (addresses x 4)."""
+    at, al, ah, mask = 0, 0, 0, 0
+    while True:
+        op = s[at]
+        if op == 0xCB:
+            return
+        if op == 0xEE:
+            mask, at = al, at + 1
+        elif op == 0xB0:
+            al, at = s[at + 1], at + 2
+        elif op == 0xB8:
+            al, ah, at = s[at + 1], s[at + 2], at + 3
+        else:
+            m, a, at = s[at + 1], s[at + 2], at + 3
+            if m & 0xC0 == 0x80:
+                a, at = a | s[at] << 8, at + 1
+            assert m & 7 == 5 and (m & 0x80 or a < 128)
+            if op in (0xC6, 0xC7):
+                v, at = s[at:at + op - 0xC5], at + op - 0xC5
+            else:
+                v = {0x89: bytes((al, ah)), 0x88: bytes((ah if m >> 3 & 7 else al,))}[op]
+            for k, q in enumerate(v):
+                for p in range(4):
+                    if mask >> p & 1:
+                        glass[org + a + k, p] = q
+
+
+def loose_block(sprites, pal, base, base2, base3):
     """The pictures as the VGA's module reads them, to lie at `base` of the ball's chunk, and the boxes' at `base2` of the colours' -> (bytes, FFLP_SIZE bytes a picture, each one's clocks,
-    the boxes' bytes). A picture is a list: where a part begins in it (addresses), its stream; and 0FFFFh."""
-    A, n = F.A, FIRST["BOX"]
-    b, recs, clocks = some_loose(sprites, pal, 0, n, base, A["FFLP_PARTS"])
-    b2, recs2, clocks2 = some_loose(sprites, pal, n, NPIC, base2, A["FFLP_PARTS"] | A["FFLP_THERE"])
-    return b, recs + recs2, clocks + clocks2, b2
+    the bytes that lie at `base2` of FFL_MAP1's, and those at `base3` of the colours'). A picture is a list: where a part begins in it (addresses), its stream; and 0FFFFh."""
+    A = F.A
+    out, them = [], {}
+    for at, place in ((base, None), (base2, "FFLP_THERE"), (base3, "FFLP_LIT")):
+        b, some = some_loose(sprites, pal, [k for n, (lo, hi) in SPAN.items() for k in range(lo, hi) if PLACES.get(n) == place], at, A["FFLP_PARTS"] | (A[place] if place else 0))
+        out.append(b)
+        them.update(some)
+    return out[0], b"".join(them[k][0] for k in range(NPIC)), [them[k][1] for k in range(NPIC)], out[1], out[2]
 
 
-def some_loose(sprites, pal, first, past, base, flags):
+def some_loose(sprites, pal, which, base, flags):
+    """Those pictures' parts, to lie at `base`. -> (bytes, {a picture: (its record, its clocks)})"""
     import numpy as np
-    A, pics = F.A, pictures(sprites, pal)[first:past]
-    lists, datas, recs, clocks = bytearray(), bytearray(), bytearray(), []
-    size = sum(4 * len(parts) + 2 for parts, _, _ in pics)
-    for k, (parts, hx, hy) in enumerate(pics, first):
-        a, t = drawn(k, sprites, pal), 0
-        recs += struct.pack("<BBbbH", a.shape[1] // 4 | flags, a.shape[0], hx, hy, base + len(lists))
+    A, pics = F.A, pictures(sprites, pal)
+    lists, datas, out = bytearray(), bytearray(), {}                  # (a part is code: 48 clocks an address for a stream's 125, and 1.7 bytes for one)
+    size = sum(4 * len(pics[k][0]) + 2 for k in which)
+    for k in which:
+        (parts, hx, hy), a, t = pics[k], drawn(k, sprites, pal), 0
+        assert a.shape[1] // 4 < A["FFLP_LIT"]
+        rec = struct.pack("<BBbbH", a.shape[1] // 4 | flags, a.shape[0], hx, hy, base + len(lists))
         glass = np.full((80 * 80, 4), HOLE, np.uint8)
         for p, x in parts:
             y = int((p != HOLE).any(1).argmax())                    # (from its own first line: a part of two pictures may stand higher in the one)
-            d, c = stream(p[y:])
+            d, c = code(p[y:])
             t += c
             if datas.find(d) < 0:
                 datas += d
             assert x % 4 == 0
             lists += struct.pack("<HH", 80 * y + x // 4, base + size + datas.find(d))
-            C.played(d, 0, 80 * y + x // 4, glass)
+            ran(d, 80 * y + x // 4, glass)
         lists += b"\xff\xff"
-        clocks.append(t)
+        out[k] = rec, t
         assert (glass.reshape(80, 320)[:a.shape[0], :a.shape[1]] == a).all() and (glass != HOLE).sum() == (a != HOLE).sum(), "picture %d's streams do not draw it" % k
     assert len(lists) == size
-    for n_, (lo, hi) in ((q, v) for q, v in SPAN.items() if first <= v[0] < past):   # (every picture of a slot has room in its place)
+    for n_, (lo, hi) in ((q, v) for q, v in SPAN.items() if v[0] in which):   # (every picture of a slot has room in its place)
         w, h = SAVE.get(n_, CELL)[2:]
         for k in range(lo, hi):
             a = drawn(k, sprites, pal)
             assert a.shape[1] // 4 <= w and a.shape[0] <= h, "picture %d is %s, over %s's place" % (k, a.shape, n_)
-    return bytes(lists + datas), bytes(recs), clocks
+    return bytes(lists + datas), out
 
 
 def loose_records(first, side_y, recs):

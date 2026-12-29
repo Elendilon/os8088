@@ -23,7 +23,7 @@ import osim  # noqa: E402
 import ffsim  # noqa: E402
 
 PATH = os.path.join(tempfile.gettempdir(), "eightways-otrace.json")
-RUNS = ((60000, 140, 1), (40000, 120, 3), (40000, 100, 26))           # steps, rate, seed
+RUNS = ((60000, 140, 5), (40000, 120, 3), (40000, 100, 14))           # steps, rate, seed
 WAYS = ["a wave in both slots", "a ball pinched", "a fin that let it by"]
 
 

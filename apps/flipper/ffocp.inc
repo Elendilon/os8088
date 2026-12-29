@@ -80,15 +80,22 @@ ffo_hidden: db 0, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1 ; by FFOH_*
 ffo_held:
     xor cx, cx
     cmp byte [ffs_state], FFST_PLAY
-    je .r
+    je .last
     inc cx
     cmp byte [ffs_state], FFST_CARRY
     jne .r
     dec cx
     cmp word [ffs_clip], 0
-    je .r
+    je .last
     mov cl, 2
 .r:
+    ret
+.last:                          ; (A CLIP THAT IS OVER HAS ITS LAST PICTURE STAND, whatever the ball does by
+    cmp byte [ffe_clip], 0FFh   ; then: the display asks ffow_clipq, and that says for how long)
+    je .r
+    test byte [ffe_k + FFK_FLAGS], FFKF_PRE
+    jz .r
+    inc cx
     ret
 
 ; ffo_ride - FFTH_RIDE: nothing is drawn under the ball
