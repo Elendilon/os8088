@@ -1039,6 +1039,9 @@ ffv_lseg:
     test byte [si + FFLP_W], FFLP_LIT
     jz .r
     mov es, [ffv_cseg]
+    test byte [si + FFLP_W], FFLP_THERE
+    jz .r
+    mov es, [fd_blob + 2]
 .r:
     ret
 
@@ -1097,8 +1100,12 @@ ffv_lparts:
 
 ; ffv_lpart - the next of them. CF = 1: that was the last, and the cell is owed to the glass. Clobbers
 ; everything but DS
+FFLO_PARTS  equ 3
 ffv_lpart:
     call ffv_ldone
+    mov cx, FFLO_PARTS          ; (so many of them, nine lines each)
+.p:
+    push cx
     mov es, [ffv_lps]
     mov si, [ffv_lpt]
     mov bp, [es:si]
@@ -1109,9 +1116,13 @@ ffv_lpart:
     add si, byte 4
     mov [ffv_lpt], si
     mov es, [ffv_lps]
+    pop cx
     cmp word [es:si], byte -1
+    je .last
+    loop .p
     clc
-    jne .r
+    ret
+.last:
     mov si, ffv_lb
     mov di, [ffv_ltb]
     mov ax, [di + FFLS_C]

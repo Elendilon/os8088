@@ -380,6 +380,7 @@ def table():
         ix[:200][left[n][0]] = left[n][1]
     lamps(ix, R["gulllamp"]["at"])
     R["skin"] = dict(at=96, n=35, ms=130, frames=fr("skin"))
+    clean = ix.copy()
     q = d["sprites"]["boy-idle-one"]
     px = np.frombuffer(base64.b64decode(q["px"]), np.uint8).reshape(q["h"], q["w"])
     v = ix[q["y"]:q["y"] + q["h"], q["x"]:q["x"] + q["w"]]
@@ -410,7 +411,7 @@ def table():
     print("the pelican's moving part: x %d..%d, lines %d..%d; his bill to x %d" % (xs.min(), xs.max(), ys.min(), ys.max(), ub[1].max()))
     assert top <= 256 and ys.max() < 200
     whole[:H] = ix
-    return dict(d=d, ix=whole, pal=pal, runs=R, more=more, eyes=eyes, bat=bat, pat=pat, top=top, flat=int(flat), crest=int(np.median(crest)) if crest else None, mouths=M)
+    return dict(d=d, ix=whole, pal=pal, runs=R, more=more, eyes=eyes, bat=bat, pat=pat, top=top, flat=int(flat), crest=int(np.median(crest)) if crest else None, mouths=M, lads=lads(clean, blab))
 
 
 GAME = os.path.join(os.path.dirname(HERE), "out", "eightways-vga.json")
@@ -431,10 +432,58 @@ def game(t):
     states = dict(birds=[f(bird_state(p, w, X)) for p in range(4) for w in (0, 1)], pelican=[f(pel_state(p, e, X)) for p in range(4) for e in ("half", "wide", "shock", "shut")],
                   eyes=[f(eye_state(g, l_, (X, X))) for l_ in ("open", "shock") for g in range(6)], lids=[f(eye_state(g, l_, (X, X))) for l_, g in (("half", 3), ("half", 4), ("half", 5), ("shut", 4))])
     J = dict(states=states, idx=base64.b64encode(zlib.compress(ix.tobytes(), 9)).decode(), pal=b(t["pal"]), mbox=MBOX, mouths=m, places=places(), eyes=t["eyes"], birds=t["bat"], pelican=t["pat"],
-             flat=t["flat"], crest=t["crest"],
+             flat=t["flat"], crest=t["crest"], ladbox=BOY, lads={k: b(v) for k, v in t["lads"].items()},
              runs={n: dict(at=r["at"], n=r["n"], ms=r["ms"], frames=[b(f) for f in r["frames"]], **{q: b(r[q]) for q in ("on", "off") if q in r}) for n, r in t["runs"].items()},
              more={n: {k: dict(ms=v["ms"], frames=[b(f) for f in v["frames"]]) for k, v in q.items()} for n, q in t["more"].items()})
     open(GAME, "w").write(json.dumps(J, separators=(",", ":")) + "\n")
+
+
+# ------------------------------------------------------------------------------------- the boy, in a box of 64 by 46
+BOY = (200, 113, 264, 159)             # a cell's worth of him: his hat, his face, his arms, and the rod they hold
+LADS = ("hit", "cheer", "tug")
+
+
+def lad(A, pose):
+    """The boy as eightways.py draws him, with all of what he does in that box: the rod goes no farther than it is, but for its tip, and his hat stays by his head."""
+    hx, hy = W.HIP
+    A.at(hx, hy)
+    lean = 3 if pose == "hit" else 0
+    A.put(W.blob((-10, -6), (-2, -8.4), (8, -8), (10, 1), (3, 3.4), (-9, 5.4), (-13, 1)), "suit", 0.62, 1.2, lit=0.28, fall=5, name="bs")
+    A.put(W.cap([(-11, 3.4), (-9, -5)], 0.7), "wall", 0.75, clip="bs")
+    A.put(W.blob((-7 + lean, -19), (3 + lean, -20), (8.6, -12), (8.6, -4), (-5.6, -4), (-8.4, -12)), "bill", 0.72, 1.2, lit=0.30, fall=5, name="tee")
+    A.put(W.box(-14, -15.4, 14, -12.8) | W.box(-14, -9.6, 14, -7), "vest", lambda X, Y: 0.64 - 0.02 * X, clip="tee")
+    tip = (-42, -19 if pose == "tug" else -22)
+    rod = W.curve([(4, -7), (-16, -13), (-32, -22 if pose == "tug" else -19), tip], 5, False)
+    A.put(W.cap(rod, 0.75), "wood", 0.9, 0.8)
+    A.put(W.cap(rod[:5], 1.3), "wood", 0.35, 0.8)
+    A.put(W.cap([(tip[0] + 0.5, tip[1]), (tip[0] + 0.5, 1)], 0.5), "wall", 0.9)
+    if pose == "cheer":
+        A.put(W.strand([(-5, -16), (-9, -8), (-17, -13)], 2.8, 2.1), "flesh", 0.76, 1.1, lit=0.25)
+        A.put(W.ell(-17, -13, 2.8, 2.7), "flesh", 0.82, 1.0, lit=0.2)
+        A.put(W.taper((-5, -16.6), (-7, -12), 4.0, 3.7), "bill", 0.76, 1.1, lit=0.3)
+        A.put(W.strand([(5, -17), (14, -25), (12, -42)], 2.9, 2.3), "flesh", 0.66, 1.1, lit=0.25)      # the other fist up
+        A.put(W.taper((5, -17.6), (12, -23), 4.0, 3.9), "bill", 0.70, 1.1, lit=0.3)
+        A.put(W.ell(12, -44, 3.2, 3.3), "flesh", 0.82, 1.0, lit=0.2)
+    else:
+        for a, b, c, v in (((3 + lean, -15), (1, -7), (-10, -10.6), 0.55), ((-5 + lean, -16), (-9, -8), (-17, -13), 0.76)):
+            A.put(W.strand([a, b, c], 2.8, 2.1), "flesh", v, 1.1, lit=0.25)
+            A.put(W.ell(c[0], c[1], 2.8, 2.7), "flesh", min(1, v + 0.06), 1.0, lit=0.2)
+            A.put(W.taper((a[0], a[1] - 0.6), ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), 4.0, 3.7), "bill", v, 1.1, lit=0.3)
+    dx, dy, r = dict(hit=(-1, -27.5, 8), cheer=(-6, -27.5, -9), tug=(-6, -28, -6)).get(pose, (-5, -28, 0))
+    W.boyface(A, hx + dx, hy + dy / 1.2, dict(tug="hit").get(pose, pose), 1.0, r, True)
+    A.at(0, 0)
+
+
+def lads(clean, lab):
+    """The box's pictures over the plate without him: his own legs are the plate's; and a bird's pixels, whose colours come and go, are a bird's in each."""
+    x0, y0, x1, y1 = BOY
+    out = {}
+    for pose in LADS:
+        A = W.Art(0, 0, 320, H)
+        A.ix[:] = clean
+        lad(A, pose)
+        out[pose] = np.where(lab >= 0, lab, A.ix)[y0:y1, x0:x1].astype(np.uint8)
+    return out
 
 
 # ------------------------------------------------------------------------------------- the page to play with

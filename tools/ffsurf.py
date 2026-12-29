@@ -47,7 +47,7 @@ FINS = [("left", ("a2", "a1", "0", "1", "2")), ("right", ("a2", "a1", "0", "1", 
         ("left3", ("0", "1", "2")), ("right3", ("0", "1", "2")), ("left4", ("0", "a1", "a2")), ("right4", ("0", "a1", "a2"))]
 OWN = 2                                            # his own two are always there, and at rest on the plate
 # WHAT STANDS IN ONE PLACE in the low end is painted on the VGA's plate as a game begins with it, as the small cards' plates have it. In the top end nobody is written: they are colours
-CAST = ("clam-open", "moray-out", "wreckfin")
+CAST = ("clam-open", "moray-out", "wreckfin", "bill-fin")
 CARDPOSE = {5: ("down2", "down1", "rest", "up1", "up2"), "up": ("rest", "up1", "up2", "bare"), "down": ("rest", "down1", "down2", "bare")}
 _P, b64 = {}, base64.b64decode
 
@@ -230,7 +230,7 @@ def put_on(pic, s):
     """A sprite of the picture's laid on a whole one, where it is painted."""
     import numpy as np
     x, y = max(0, s["x"]), max(0, s["y"])
-    px = np.frombuffer(b64(s["px"]), np.uint8).reshape(s["h"], s["w"])[y - s["y"]:, x - s["x"]:]
+    px = np.frombuffer(s.get("raw") or b64(s["px"]), np.uint8).reshape(s["h"], s["w"])[y - s["y"]:, x - s["x"]:]
     win = pic[y:y + px.shape[0], x:x + px.shape[1]]
     px = px[:win.shape[0], :win.shape[1]]
     win[px != 0] = px[px != 0]
@@ -246,8 +246,10 @@ def art_():
         for x, y in DISPLAYS:                      # (the preview's words are painted in the glass: dark dots)
             i[y:y + 48, x:x + 128] = 80
         bare = i.copy()
+        x0, y0, x1, y1 = v["ladbox"]               # (the boy's own pictures are the trial's)
+        d["sprites"].update({"lad-" + n: dict(x=x0, y=y0, w=x1 - x0, h=y1 - y0, raw=b64(p)) for n, p in v["lads"].items()})
         for n in CAST:
-            put_on(i, d["sprites"][n])
+            put_on(i, dict(d["sprites"], **SC.held(d["sprites"]))[n])
         assert not ((i[200:424] >= 192) | ((i[200:424] >= 48) & (i[200:424] < 64))).any(), "an end's colours are used between the ends"
         assert not ((i >= 64) & (i < 80)).any(), "the ball's colours are used by the plate"
         pal = np.frombuffer(b64(v["pal"]), np.uint8).reshape(-1, 3)
@@ -407,7 +409,7 @@ def second_ball():
     """What lies in the VGA's second ball's segment: the colours, and some of the loose things' pictures (FFLP_LIT)."""
     stand()
     b = pal_block()
-    b += SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0, len(b))[4]
+    b += SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0, len(b), 0)[4]
     assert len(b) <= 0xFB00, "the colours are %d bytes" % len(b)
     return b
 
@@ -416,7 +418,17 @@ def behind_regions():
     """What a VGA has behind the regions grid, in its claim: the turning pairs' runs, and the pictures of who stands (FFLP_THERE)."""
     stand()
     b, at = turn()[0], 80 * (LINES // 4)
-    return b + SC.loose_block(art_()["sprites"], art_()["pal"], 0, at + len(b), 0)[3]
+    return b + SC.loose_block(art_()["sprites"], art_()["pal"], 0, at + len(b), 0, 0)[3]
+
+
+def clips_len():
+    return len(SHOW.clip_blob())
+
+
+def behind_clips():
+    """...and what it has behind the clips (FFLP_CLIPS)."""
+    stand()
+    return SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0, 0, clips_len())[5]
 
 
 def used():
@@ -746,7 +758,7 @@ def ball_chunk(card):
         b += lists
         b += bytes(len(b) & 1)
         stand()
-        more, _P["loose"], *_ = SC.loose_block(art_()["sprites"], art_()["pal"], len(b), 80 * (LINES // 4) + len(turn()[0]), len(pal_block()))
+        more, _P["loose"], *_ = SC.loose_block(art_()["sprites"], art_()["pal"], len(b), 80 * (LINES // 4) + len(turn()[0]), len(pal_block()), clips_len())
         b += more
         assert len(b) <= 0xFB00, "the ball's chunk is %d bytes" % len(b)
     return bytes(b)
@@ -777,13 +789,13 @@ def shots():
 def describe():
     """This table into fftable: from here fftable.build() is EIGHT WAYS'."""
     K.NPOSE = NPOSE
-    F.use(A=A, TABLE=dict(name=b"EIGHT WAYS", code="ffoc", notilt=True), NEEDKB=dict(vga=331, cga=316, herc=361), LINES=LINES, HROWS=HROWS,
+    F.use(A=A, TABLE=dict(name=b"EIGHT WAYS", code="ffoc", notilt=True), NEEDKB=dict(vga=358, cga=316, herc=361), LINES=LINES, HROWS=HROWS,
           SIDE_Y=LINES, FLIP_STORE=LINES + F.SIDE_H, NPOSE=NPOSE, DISPLAYS=DISPLAYS, CYCLES=[], with_changes=lambda c: c,
           simmods=lambda: (model()[0].ffsim, model()[1]), sim=sim, model_check=model_check, konst_chunk=konst_chunk, props_chunk=props_chunk, coll_chunks=coll_chunks, art=art,
           sprites=sprites, vga_side_rows=vga_side_rows, flip_store=flip_store, flip_chunk=flip_chunk, cover_bits=lambda card: None, text_chunk=text_chunk, shots=shots,
           **SHOW.use(A),
           ball_chunk=ball_chunk, ball_pixels=ball_pixels, ball_palette=ball_palette, second_ball=second_ball, flip_store6=flip_store6, pose_boxes=pose_boxes, pose_boxes6=pose_boxes6, behind_picture=behind_picture,
-          vga_behind=behind_regions, _ball=lambda: (None, _Poles()), POLE0=tuple(ball_()["start"]))
+          vga_behind=behind_regions, vga_clips=behind_clips, _ball=lambda: (None, _Poles()), POLE0=tuple(ball_()["start"]))
     return F
 
 
@@ -795,9 +807,9 @@ if __name__ == "__main__":
             _P["store"], sum(len(r) for v in _P["side"].values() for r in v) // 4, sum(map(N.size, f[4:6])), sum(map(N.size, f[6:8]))))
         print("ffsurf: what stands and is drawn: a mouth %s addresses; %s" % ("/".join(str(int((p != SC.HOLE).reshape(-1, 4).any(1).sum())) for p in stand()[0]), "; ".join("%s %d by %d, %d%s" % (
             n.lower(), p[0].shape[1] // 4, p[0].shape[0], (p[0] != SC.HOLE).reshape(-1, 4).any(1).sum(), ", %d cut for a flipper" % cut if cut else "") for n, _, _, p, cut in stand()[1])))
-        clocks = SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0, 0)[2]
+        clocks = SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0, 0, 0)[2]
         print("ffsurf: thousand clocks to draw: " + "; ".join("%s %s" % (n.lower(), " ".join("%d" % round(c / 1000) for c in clocks[a:b])) for n, (a, b) in SC.SPAN.items()))
-        print("ffsurf: the loose things %d bytes behind the ball's; the ball's chunk %d, the colours' %d, behind the regions %d" % (len(SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0, 0)[0]), len(ball_chunk("vga")), len(second_ball()), len(behind_regions())))
+        print("ffsurf: the loose things %d bytes behind the ball's; the ball's chunk %d, the colours' %d, behind the regions %d, the clips %d" % (len(SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0, 0, 0)[0]), len(ball_chunk("vga")), len(second_ball()), len(behind_regions()), clips_len() + len(behind_clips())))
         print("ffsurf: the colours %d bytes, the turning pairs %d; a CGA's poses %d, a Hercules's %d" % (
             len(pal_block()), len(turn()[0]), *(sum(map(len, CARD.store(SELF, c)[0].values())) for c in ("cga", "herc"))))
     F.main()

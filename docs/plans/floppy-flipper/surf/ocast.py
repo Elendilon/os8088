@@ -377,6 +377,9 @@ def selfcheck(quick=False):
             moved[k] = [max(a, b) for a, b in zip(moved.get(k, [0, 0]), v)]
         print("%3d a second: %d games, %d images" % (f["rate"], f["games"], f["images"]))
     want = {(b, p) for b, ps in POSES.items() for p in ps} | {(b, p) for b in SLOTS for p in GOES[b]} | {("feel", f) for f in FEELS} | {("lift", v) for v in (-1, 0, 1)}
+    import osim
+    if not osim.THIEVES:                                                   # (no gull goes for an ice cream, and none lets one go)
+        want -= {w for w in want if "thief" in str(w[1])} | {("PUFF", "cone")}
     miss = sorted(" ".join(map(str, w)) for w in want - met)
     print("met: %d of %d poses, pictures and moods" % (len(want & met), len(want)))
     if miss:

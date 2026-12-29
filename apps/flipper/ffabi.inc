@@ -946,7 +946,7 @@ FFJ_MAXSPR2 equ 104             ; ...and a CGA or a Hercules, whose lamps are
                                 ; boxes, in a table with 640K's engine
 FFJ_BYTES   equ 3072            ; ...and the most the chunk may be (a video
                                 ; module keeps a copy)...
-FFJ_BYTESV  equ 2480            ; ...and the most of it the VGA's module does: up to
+FFJ_BYTESV  equ 2560            ; ...and the most of it the VGA's module does: up to
                                 ; FFBK_PLAY's bytes, or all (Event Horizon's 1,927,
                                 ; EIGHT WAYS' 2,446;
                                 ; tools/fftable.py refuses more)
@@ -1121,6 +1121,7 @@ FFLP_SIZE   equ 6
 FFLP_PARTS  equ 080h
 FFLP_THERE  equ 040h            ; (...in FFL_MAP1's segment, behind what is there)
 FFLP_LIT    equ 020h            ; (...in that of the split palette's colours)
+FFLP_CLIPS  equ FFLP_THERE | FFLP_LIT ; (...in FFL_CLIPS', behind the clips and the pages)
 FFV_LOOSE   equ 80h             ; FFV_POSE with AH this: AL = a slot, DX = the
                                 ; picture (0FFh: away; FFLX_BALL + n: frame n
                                 ; of the ball), CX = its place's x, world

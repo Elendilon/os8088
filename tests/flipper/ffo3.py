@@ -219,7 +219,7 @@ def stages(rate):
     go(3.5, at(160, 60), got=63, hang_t=300, turn=5.2)
     go(3, at(130, 560), got=63, hang_t=300, turn=2.2)
     go(6, hit("GONDOLA"), got=63, hang_t=200, pot=5)
-    go(6, at(160, 60), got=63, hang_t=28, safe_t=28)
+    go(6, at(160, 60), got=63, hang_t=12, safe_t=28)
     # the end
     go(17, floats(280), NEVER, ball=3, score=268150)
     return out
@@ -301,6 +301,9 @@ class Rule:
             self.memo[key] = [pack(ffpages.draw(self.blob, SH.PAGE_ORDER.index(page), val.get, lit)) for lit in (True, False)]
         return self.memo[key]
 
+    def clip_end(self, name):
+        return pack_(self.clips[name][-1])
+
     def stage(self, f):
         put(self.S, f)
         w = self.show
@@ -364,7 +367,11 @@ def wanted(r):
     q = r.osh
     w = {("event", n) for n in o.EV} | {("page", p) for p in SH.PAGE_ORDER if p not in ELSEWHERE} | {("clip", c) for c in SH.CLIPS}
     w |= {("effect", e) for e in r.show.sounds[1]} | {("sting", s) for s in q.STINGS.values() if s}
-    return w | {("song", s, d) for s in (q.TABLE, q.HANG, q.SUN) for d in (0, 1)}
+    w |= {("song", s, d) for s in (q.TABLE, q.HANG, q.SUN) for d in (0, 1)}
+    return w if o.THIEVES else {v for v in w if v[1].lower() not in THIEFS}
+
+
+THIEFS = set("steal away caught caught4 thief extra xball ball".split())       # (what only a gull with an ice cream brings about, and the ball that three of them are worth: none goes, osim.THIEVES)
 
 
 # --------------------------------------------------------------------------
@@ -466,7 +473,7 @@ def play(card, broken=None):
     longs = running = most_ = 0
     im = None
     last_cam, cut_at = None, -9
-    parted, song_now, dresses, seenmsg, shot, before = 0, "eightfeet", set(), 0, {}, None
+    parted, song_now, dresses, seenmsg, shot, before, tail = 0, "eightfeet", set(), 0, {}, None, 0
     with ffo2.boot(card) as ui:
         q = Rig(ui, card)
         g, m = q.g, q.m
@@ -537,7 +544,14 @@ def play(card, broken=None):
                 p = hist[-1 - n_]["page"]
                 pages[p] = pages.get(p, 0) + 1
             # --- the clip: which, how far, and over what
-            if im["clip"] or clip != 0xFF:
+            ends = card == "vga" and not im["clip"] and clip != 0xFF and m.read(g.eat("ffow_end"), 1)[0]
+            if ends:                               # (A VGA HAS THE LAST PICTURE OF A CLIP STAND, whatever the ball does by then: ffocw.inc ffow_clipq. That one, and for so long)
+                tail += 1
+                if tail > 44 or over != r.clip_end(SH.CLIPS[clip]):
+                    bad["clip"].append((i, "the end of " + SH.CLIPS[clip], tail))
+            else:
+                tail = 0
+            if (im["clip"] or clip != 0xFF) and not ends:
                 if clip != 0xFF and not (S.state == o.ST_HOLD and S.hold != o.H_SHUT or S.state == o.ST_OVER or S.state == o.ST_CARRY and S.path == o.P_FLAT):
                     if not (hist[-2:-1] and hist[-2]["clip"]):               # (its last image may be the one the ball was let go in: the VGA's long image)
                         bad["loose"].append((i, SH.CLIPS[clip]))
@@ -628,6 +642,7 @@ def play(card, broken=None):
     say("the sound", "sound")
     print("     %d effects of %d heard, %s; the songs' dresses %s" % (len(fx_met), len(fxn), mus_met, sorted(dresses)))
     miss = sorted(set(names) - set(pages) - ELSEWHERE) + sorted(set(fxn) - set(fx_met)) + sorted(set(SH.CLIPS) - set(clips))
+    miss = [v for v in miss if o.THIEVES or v not in THIEFS]
     print("     never met: %s" % (", ".join(miss) or "nothing"))
     return (not parted and longs * 4 <= n and most_ <= 8 and not any(bad[z] for z in ("said", "loose", "view", "breath", "sound")) and len(bad["clip"]) <= 8 and not glass[1] and glass[0] > 100 and glass[2] * 50 <= glass[0] and len(bad["words"]) <= n // 150 and never <= 2
             and not miss and len(dresses) == 6)
