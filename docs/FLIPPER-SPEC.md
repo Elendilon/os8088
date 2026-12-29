@@ -10387,6 +10387,8 @@ the view. `ffsurf.py cast_check()` refuses when the two have another name, timer
 
 ### 120.17 The cast on a VGA (`ffocv.inc`, `tools/ffsurfcast.py`)
 
+**Section 126 took its place** (2026-12-29): the owner played it, and everybody changed in strips. What is said here and in 120.18 of the VGA's writer is how it was.
+
 Eight boxes of section 121's writer: his face (16 poses; none is one), the pelican (12: with his fin, without, fed), the boy (12), the clam, the moray, the boat with the gold, the gondola, and what a gull let go. 60,800 bytes are the launch's claim,
 18,884 lie behind the colours; both ship packed, 50KB. What a flipper's place has of a box is cut from it, and **the fins' own poses have the feet of whoever wore them, bare** (`worn()`): there a won fin leaves them.
 
@@ -10504,6 +10506,8 @@ The five are 104 pieces in 55,468 and 13,318 bytes.
 split from it, which code cannot be; and on kern_mega it needs a code selector.
 
 ### 121.3 When a piece is written, and what is seen between
+
+**No shipped table uses it** (126): a picture written piece by piece is seen in pieces. It is kept for its test table.
 
 `ffe_ahead` gives what a frame has left, less `FFE_AHMARG`, and calls until there is none. In a call: the boxes in the view first and top down, then
 those out of it; of a box, its pieces top down; three pieces at most, and none that the counts left do not hold (`FFCP_COST`).
@@ -10999,3 +11003,54 @@ says the pictures are there (`--break words`) and when Play does not look again 
 |---|---|---|---|
 | `EIGHTWAY.FFT` | 196,608 | 147,456 | 281,600 |
 | clusters, with the game and the line to read | 281 of 354 | 233 of 354 | 363 of 713 |
+
+## 126. EIGHT WAYS on a VGA: colours, and one whole picture an image (2026-12-29)
+
+The owner on the cast of 120.17: *"delayed - or chopped up - rather than feeling like anything close to an animation"*. ESCAPEMENT's mice were never so, for they are colours. **This is the way for a new table**: 126.1 first, then its art.
+
+### 126.1 The rules
+
+1. **What moves, or must answer at once, is COLOUR**: a group of palette entries by a state (`FFOS_*`), told in one blank. Here the gulls (28 entries: twelve places, two wings), the pelican's pouch and eye (18), Ocho's eyes and lids (19), his skin.
+2. **What is drawn is ONE picture, WHOLE, in one image.** One that has not the time is made in cells nobody sees over two images or more, and the glass gets it in one. Nobody is ever seen half done but a display's page.
+3. **Who goes first** (the owner's): the colours, never late; the ball; the flippers, which may slip an image and are never left out; what the ball has just met; what moves all the time; the displays, higher while a page stands half new; the air of the
+   place. None is put off for ever: each has its longest wait.
+4. **Nobody looks for work.** An event sets a bit in `[ffov_need]`; what goes by a time has it in `[ffov_next]`, and `[ffov_wake]` is the soonest of them. An image with nothing to do pays two compares.
+5. **Nothing that changes lies where the ball can be**, or the ball is kept off: the pelican is a bumper with the ball in his keeping at the serve.
+
+### 126.2 The colours
+
+`ffocv.inc` says which row of a group is up; `ffv_zfirst` (`ffvsplit.inc`) puts those that answer something before the queue of the rest. The groups' colours are `surf/trial/trial.py`'s, by way of `tools/ffsurf.py` STATERUNS. Of the late things only the lamps may wait
+for a flipper; the sea, the skin and the sky keep their beat.
+
+### 126.3 What is drawn
+
+Loose things (`ffloose.inc`): the diver, the shoal, the bottle, what goes with the ball, his head under the board; and two slots that keep nothing under them, his mouth (seven) and who stands in one place (`tools/ffsurfcast.py` BOXES: the wreck, the moray, the gondola, a dropping,
+the clam, the boy and his line, the pelican's bill, the whale's spout), each at most 64 x 46. Their pictures are straight-line code: about 45 clocks an address by the sum against 125, for 1.5 times the bytes. Who loses a fin goes first, and the fin is there behind him.
+
+### 126.4 The displays
+
+A page goes to the glass when the module has all of it, and once it stands half new it gets time in every third image at the least. **A clip has its end**: its last picture stands whole for a third of a second and the page behind it is ready by then
+(`ffow_clipq`; at most 168 steps). A hold that begins meanwhile starts its clip anew, the same clip or another. While one stands the pictures of those who swim wait.
+
+### 126.5 What a picture asks for
+
+`FFOV_C*` are the PIT counts to the retrace that each wants, measured on a card that holds the bus as a PVGA1A does.
+
+### 126.6 As played, and the checks
+
+MartyPC, 4.77 MHz, PVGA1A waits, a Sound Blaster, games of 60 s, four in all (`ffwhole.py --both --seed 21,22`), 2026-12-29:
+
+| | played | a Shift every third of a second or so |
+|---|---|---|
+| seen in parts | 0 | 0 |
+| images a second; late of 100 | 34.4, 34.1; 3.6, 5.5 | 32.2, 32.3; 16.6, 15.9 |
+| the model's clock | 0.999, 0.993 | 0.963, 0.958 |
+| the diver stood at the longest | 0.53, 0.67 s | 0.63, 0.39 s |
+| a page, first row to last: middle, worst | 85, 328 ms | 114, 457 ms |
+
+A launch takes 318KB of the 327 there are at 454KB free; 73KB are over in play. Most late images with somebody flipping have nothing drawn in them.
+
+`ffwhole.py` (whole, how soon, late; `--floats` the ball on the water), `ffclips.py` (`--twice`: a clip behind a clip), `ffscene.py` (a ball lost; a fin won), and the rows `flipper-ways-*-vga`.
+
+**Not there**: the thief; the light of the lighthouse, the wind, the turning sun. **A CGA and a Hercules have 124's cast still**, which does nothing for a third of a second behind a flip. Their trial art is `docs/plans/floppy-flipper/surf/trial-small/`, and the
+measured room for it is in the plan.
