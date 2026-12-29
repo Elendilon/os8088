@@ -2340,7 +2340,7 @@ def grouped(big, headlen):
     code = [c for c in out if c[0] == A["FFC_CODE"]]
     loose = [c for c in out if c[0] in (A["FFC_HELP"], A["FFC_SHOT"])]
     common = [c for c in out if c[1] == A["FFK_ALL"] and c not in loose and c not in code]
-    own = {c: [x for x in out if x[1] == K[c] and x not in loose] for c in HAS}
+    own = {c: [x for x in out if x[1] == K[c] and x not in loose and x not in code] for c in HAS}
     # a card with its own of what every card has (640K's second map, the
     # Hercules's): then the others have a copy each, and it is small
     for x in list(common):
@@ -2579,16 +2579,24 @@ def build():
     big = [x for x in big if x[1] != A["FFK_ALL"] or not all(any(y[0] == x[0] and y[2] == x[2] and y[1] == K[c] for y in big) for c in HAS)]
     # the table's own code, first, and the head's inline chunks behind it in the one
     # stream (FLIPPER-SPEC 102.1): a launch's first read takes it with the directory
-    code = (BUILD / (TABLE["code"] + ".bin")).read_bytes()
-    code += bytes(len(code) & 1)
+    # A TABLE MAY HAVE ANOTHER CODE FOR A CARD (EIGHT WAYS: the VGA's cast and the others' are two, and a launch wants one; FLIPPER-SPEC 126):
+    # TABLE["code"] is then a name for each card, and a card's own stands before every card's, for the first that fits is taken (ffl_v_find)
+    named = code_names()
     small = b"".join(x[5] + bytes(len(x[5]) & 1) for x in inline)
-    big.insert(0, (A["FFC_CODE"], A["FFK_ALL"], 0, len(code), 0, code + small))
+    codes = {}
+    for i, q in enumerate(dict.fromkeys(named[c] for c in HAS)):
+        code = (BUILD / (q + ".bin")).read_bytes()
+        codes[q] = code + bytes(len(code) & 1)
+        theirs = [c for c in HAS if named[c] == q]
+        last = i == len({named[c] for c in HAS}) - 1
+        assert last or len(theirs) == 1, "a code of its own is one card's: the others' is every card's, and stands behind it"
+        big.insert(i, (A["FFC_CODE"], A["FFK_ALL"] if last else K[theirs[0]], 0, len(codes[q]), 0, codes[q] + small))
     n = len(inline) + len(big)
     for x in big:                                 # (a card's own of what every card has, the Hercules's second map: a copy for each of the others)
-        if x[1] == A["FFK_ALL"]:
+        if x[1] == A["FFK_ALL"] and x[0] != A["FFC_CODE"]:
             theirs = sum(any((y[0], y[1], y[2]) == (x[0], K[c], x[2]) for y in big) for c in HAS)
             n += len(HAS) - theirs - 1 if theirs else 0
-    table_room(code, inline, n)
+    table_room(codes, inline, n)
     groups = grouped(big, A["FFT_DIR"] + n * A["FFD_SIZE"])
     assert n == len(inline) + sum(len(g) for g in groups)
     headlen = A["FFT_DIR"] + n * A["FFD_SIZE"] + sum(len(x[5]) + (len(x[5]) & 1) for x in inline)
@@ -2617,7 +2625,7 @@ def build():
             report.append((cid, card, seq, len(z), len(data), ("packed" if flags & A["FFDF_PACKED"] else "raw") + ", group %d" % i
                            + (", by columns" if flags & A["FFDF_LIST"] else "")))
             off += len(z)
-            if cid == A["FFC_CODE"]:               # (a launch's first read takes it with the head)
+            if cid == A["FFC_CODE"] and not head[A["FFT_NEED"] + 3]:    # (a launch's first read takes it with the head: the first, where there are two)
                 first = -(-off // ALIGN) * ALIGN
                 assert len(report) == len(inline) + 1 and first <= A["FFE_TABSZ"], "the code stands behind the head"
                 head[A["FFT_NEED"] + 3] = first // 1024 | (A["FFT_NOTILT"] if TABLE.get("notilt") else 0)
@@ -2642,25 +2650,31 @@ def build():
     return bytes(out), report, worst, headlen
 
 
-def table_room(code, inline, n):
+def code_names():
+    """{a card: the name of its code}: TABLE["code"], one for all of them or a dict."""
+    q = TABLE["code"]
+    return {c: q if isinstance(q, str) else q[c] for c in CARDS}
+
+
+def table_room(codes, inline, n):
     """THE TABLE'S ROOM IN THE ENGINE (FLIPPER-SPEC 85.3): its code, the zeros behind that and what a card
     reads of the head lie in `ffe_tab`'s FFE_TABSZ bytes, and a launch refuses a table that does not
     (ffload.inc ffl_v_head, ffl_v_link: FFTH_LEN + FFTH_BSS under the head; FFERR_TVER). Without this the
     file BUILT and the game would not start. Prints what each card has left; over it on any, the build stops."""
-    ln, bss = struct.unpack_from("<HH", code, 4)          # (fftab.inc FFTH_LEN, FFTH_BSS)
-    left = {}
+    left, size, named = {}, {}, code_names()
     for c in HAS:
+        ln, bss = size[c] = struct.unpack_from("<HH", codes[named[c]], 4)          # (fftab.inc FFTH_LEN, FFTH_BSS)
         head = A["FFT_DIR"] + n * A["FFD_SIZE"] + sum(len(x[5]) + (len(x[5]) & 1) for x in inline
                                                       if x[1] in (A["FFK_ALL"], A["FFK_" + c.upper()]))
         left[c] = (A["FFE_TABSZ"] - ln - bss - head, head)
-    print("fftable: %s in the engine's %d bytes: its code %d, zeros %d, and a card's head; left: %s"
-          % (TABLE["code"], A["FFE_TABSZ"], ln, bss,
-             ", ".join("%s %d (head %d)" % (c, left[c][0], left[c][1]) for c in HAS)))
+    print("fftable: %s in the engine's %d bytes: its code, zeros, and a card's head; left: %s"
+          % (" and ".join(codes), A["FFE_TABSZ"], ", ".join("%s %d (code %d, zeros %d, head %d)" % (c, left[c][0], *size[c], left[c][1]) for c in HAS)))
     over = [c for c in HAS if left[c][0] < 0]
     if over:
+        ln, bss = size[over[0]]
         raise SystemExit("fftable: %s's code and zeros (%d bytes) and the %s head (%d) are %d bytes MORE than "
                          "the engine keeps for a table (FFE_TABSZ %d): the game would refuse it at the launch"
-                         % (TABLE["code"], ln + bss, over[0], left[over[0]][1], -left[over[0]][0], A["FFE_TABSZ"]))
+                         % (named[over[0]], ln + bss, over[0], left[over[0]][1], -left[over[0]][0], A["FFE_TABSZ"]))
 
 
 def words(b):

@@ -256,7 +256,7 @@ class Rig:
         a = g.eat("..@ffe_t_pose")
         assert m.read(a, 1) == b"\xe8", "the poses' call is not where it was"
         import ffe1
-        used = max(ffe1.syms(ffe1.Game.TABLE).values()) + 512      # (the table's code and zeros end by there; its head is at the far end: the link block's
+        used = max(ffe1.syms(ffe1.code(ffe1.Game.TABLE, g.card)).values()) + 512      # (the table's code and zeros end by there; its head is at the far end: the link block's
         ends = struct.unpack("<%dH" % (self.A["FFL_SIZE"] // 2), m.read(g.eat("ffe_l"), self.A["FFL_SIZE"]))      # words say where)
         head = min(v for v in ends if used < v < g.e["ffe_end"])
         assert head - used > 64, "no room for the delay"

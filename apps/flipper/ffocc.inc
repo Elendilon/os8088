@@ -270,6 +270,7 @@ ffoc_ball:
     pop ax
     ret
 
+%ifndef FFT_VGA                 ; (a VGA's cast is ffocv.inc's)
 ; =============================================================================
 ; ffo_cast - AN IMAGE. Clobbers all but DS
 ; =============================================================================
@@ -398,6 +399,8 @@ ffo_cast:
     dw 1 << FFOX_CLAM_SHUT
     dw 1 << FFOX_MORAY_HIT
     dw 0, 0, 0, 0, 0
+
+%endif
 
 ; ffoc_timers - CX of ffo_tm's from SI on, DX steps less each -> AL = 0: none of them is left. Clobbers
 ; AX, BL, CX, SI
@@ -562,6 +565,7 @@ ffoc_under:
     mov cl, 170
     jmp short .x
 
+%ifndef FFT_VGA
 ; -----------------------------------------------------------------------------
 ; ffoc_face - AL = his face (ocast.py face()). Clobbers AH, BX, CX, DX, SI
 ; -----------------------------------------------------------------------------
@@ -767,6 +771,8 @@ ffoc_others:
     and al, 3
     stosb
     ret
+
+%endif
 
 ; ffoc_splat - AL = how what a gull let go lies there, FFOX_SPLAT_*: it lands, sits, and runs down.
 ; Clobbers AH, BX, CX

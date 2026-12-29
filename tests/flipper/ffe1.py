@@ -49,6 +49,11 @@ def syms(name):
     return out
 
 
+def code(table, card):
+    """The name of a table's code for a card: EIGHT WAYS has two (apps/flipper/ffoc.asm)."""
+    return table + "vga" if table == "ffoc" and card == "vga" else table
+
+
 class Game:
     """A booted machine with the game's window open, and its symbols."""
 
@@ -63,7 +68,7 @@ class Game:
         self.wini = w.i
         self.rebase()
         self.s = syms("flipper")
-        self.e = {**syms("ffeng"), **syms(self.TABLE)}   # (one segment: FLIPPER-SPEC 85)
+        self.e = {**syms("ffeng"), **syms(code(self.TABLE, card))}   # (one segment: FLIPPER-SPEC 85)
         self.v = syms(MODULE[card])
         self.ebase = self.vbase = None
 
