@@ -108,14 +108,21 @@ ffoc_new:
 ffoc_event:
     push si
     push ax
-    mov si, .sets
-    mov cl, [ffq + FFQ_TENTH]
-.s:
+    push ds                     ; (found by REPNE SCASB, 15 clocks a kind that it is not; an event's own stand
+    pop es                      ; together)
     mov dx, ax                  ; (AL = the argument, AH = the event)
-    lodsb
-    cmp al, ah
-    jne .no
-    lodsw                       ; AL = a timer, AH = its tenths
+    mov al, ah
+    mov di, .sets
+    mov cx, FFOC_NSETS
+    repne scasb
+    mov cl, [ffq + FFQ_TENTH]
+    mov ax, dx
+    jne .set1
+.s:
+    mov si, di
+    sub si, .sets + 1
+    shl si, 1
+    mov ax, [.setsw + si]       ; AL = a timer, AH = its tenths
     mov bl, al
     and bx, byte 7Fh
     or al, al
@@ -126,14 +133,11 @@ ffoc_event:
     mov al, ah
     mul cl
     mov [ffo_tm + bx], ax
-    jmp short .sn
-.no:
-    inc si
-    inc si
-.sn:
     mov ax, dx
-    cmp si, .sets1
-    jb .s
+    inc di
+    cmp ah, [di - 1]
+    je .s
+.set1:
     ; HOW HE FEELS
     mov bx, FFOFE_BLUSH | 31 << 8
     cmp ah, FFEV_FIN
@@ -202,41 +206,50 @@ ffoc_event:
     pop ax
     pop si
     ret
-%macro FFOC_SET 3               ; an event, a timer, its tenths
-    db FFEV_%1, %2, %3
-%endmacro
 %define FFOC_A 80h              ; (...the timer so many on, the event's argument)
+%macro FFOC_SETS 1              ; an event, a timer, its tenths
+    %1 PELICAN, FFOT_T_FLINCH, 8
+    %1 PELICAN, FFOT_T_GRIT, 8
+    %1 BOY, FFOT_T_BOY, 8
+    %1 BOY, FFOT_T_GRIT, 8
+    %1 MORAY, FFOT_T_MHIT, 8
+    %1 MORAY, FFOT_T_MIN, 22
+    %1 MORAY, FFOT_T_GRIT, 8
+    %1 BOAT, FFOT_T_GRIT, 8
+    %1 DIVER, FFOT_T_DIVER, 8
+    %1 GULL, FFOT_T_GULL0 | FFOC_A, 8
+    %1 CAUGHT, FFOT_T_GULL0 | FFOC_A, 8
+    %1 CAUGHT, FFOT_T_GRIN, 14
+    %1 SHUT, FFOT_T_SHUT, 13
+    %1 LAUNCH, FFOT_T_THROW, 7
+    %1 FIN, FFOT_T_BLUSH, 14
+    %1 FIN, FFOT_T_GRIN, 23
+    %1 RIDE, FFOT_T_GRIN, 14
+    %1 JACKPOT_, FFOT_T_GRIN, 14
+    %1 SPOUT, FFOT_T_GRIN, 14
+    %1 GOLD, FFOT_T_GRIN, 14
+    %1 PEARL, FFOT_T_GRIN, 14
+    %1 SCOOP, FFOT_T_THROW | FFOC_A, 7
+    %1 SCOOP, FFOT_T_GRIN, 14
+    %1 TOSS, FFOT_T_THROW | FFOC_A, 7
+    %1 LOST, FFOT_T_FRIGHT, 13
+    %1 FLAT, FFOT_T_FRIGHT, 13
+    %1 SPLAT, FFOT_T_FRIGHT, 0
+    %1 DUNK, FFOT_T_DUNK, 6
+    %1 PUSH, FFOT_T_GRIT, 8
+%endmacro
+%macro FFOC_SET_E 3
+    db FFEV_%1
+%endmacro
+%macro FFOC_SET_W 3
+    db %2, %3
+%endmacro
 .sets:
-    FFOC_SET PELICAN, FFOT_T_FLINCH, 8
-    FFOC_SET PELICAN, FFOT_T_GRIT, 8
-    FFOC_SET BOY, FFOT_T_BOY, 8
-    FFOC_SET BOY, FFOT_T_GRIT, 8
-    FFOC_SET MORAY, FFOT_T_MHIT, 8
-    FFOC_SET MORAY, FFOT_T_MIN, 22
-    FFOC_SET MORAY, FFOT_T_GRIT, 8
-    FFOC_SET BOAT, FFOT_T_GRIT, 8
-    FFOC_SET DIVER, FFOT_T_DIVER, 8
-    FFOC_SET GULL, FFOT_T_GULL0 | FFOC_A, 8
-    FFOC_SET CAUGHT, FFOT_T_GULL0 | FFOC_A, 8
-    FFOC_SET CAUGHT, FFOT_T_GRIN, 14
-    FFOC_SET SHUT, FFOT_T_SHUT, 13
-    FFOC_SET LAUNCH, FFOT_T_THROW, 7
-    FFOC_SET FIN, FFOT_T_BLUSH, 14
-    FFOC_SET FIN, FFOT_T_GRIN, 23
-    FFOC_SET RIDE, FFOT_T_GRIN, 14
-    FFOC_SET JACKPOT_, FFOT_T_GRIN, 14
-    FFOC_SET SPOUT, FFOT_T_GRIN, 14
-    FFOC_SET GOLD, FFOT_T_GRIN, 14
-    FFOC_SET PEARL, FFOT_T_GRIN, 14
-    FFOC_SET SCOOP, FFOT_T_THROW | FFOC_A, 7
-    FFOC_SET SCOOP, FFOT_T_GRIN, 14
-    FFOC_SET TOSS, FFOT_T_THROW | FFOC_A, 7
-    FFOC_SET LOST, FFOT_T_FRIGHT, 13
-    FFOC_SET FLAT, FFOT_T_FRIGHT, 13
-    FFOC_SET SPLAT, FFOT_T_FRIGHT, 0
-    FFOC_SET DUNK, FFOT_T_DUNK, 6
-    FFOC_SET PUSH, FFOT_T_GRIT, 8
-.sets1:
+    FFOC_SETS FFOC_SET_E
+FFOC_NSETS  equ $ - .sets
+    db 0                        ; (no event)
+.setsw:
+    FFOC_SETS FFOC_SET_W
 
 ; ffoc_splash - water at CX, BX (64ths). Clobbers AX
 ffoc_splash:
