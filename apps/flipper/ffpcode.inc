@@ -1,6 +1,6 @@
 ; =============================================================================
 ; os8088 - apps/flipper/ffpcode.inc - A FLIPPER'S CHANGE OF POSE AS CODE, on the ring cards
-; (FLIPPER-SPEC 126). Included by ff6845.inc.
+; (FLIPPER-SPEC 126.7). Included by ff6845.inc.
 ;
 ; By spans of eight lines (ffv_bands, 90) a change is 10k clocks on a CGA and 14k on a Hercules, and an image
 ; of a flip has two to four of them: each span is as wide as the widest of its lines, and each

@@ -141,3 +141,5 @@ about 110 minutes on three emulators. A cycle on the VGA is `-k 'flipper-ways-*-
 **The small cards' trial art** is `surf/trial-small/` (`small.py`, a page to play with). Measured with nobody moving (`tests/flipper/ffspare.py`, 16 games): a CGA has 30 images a second of 159k clocks, 70k to 78k over in the middle one and 46k to 52k with somebody
 flipping all the time; a Hercules 25 of 188k, 94k to 96k and 65k to 75k. **The third of a second behind a flip is not short of time**; an image whose view flies is. A byte on the glass is 28 to 37 clocks copied, 21 to 27 as straight code, 77 to 86 by a cell with a mask, which is
 how a gull goes now. The budget: 16k and 20k an answer, 26k and 32k a great picture, 10k and 14k a move of who moves all the time, and **who moves does it over flat ground**. Nothing of it is in the engine, and the owner has not said yet.
+
+**The bookkeeping and the memory that was over** (2026-12-29; FLIPPER-SPEC 126.7): fewer late images with somebody flipping on every card, none fewer in calm play on a VGA; a flipper on a CGA and a Hercules drawn for half the clocks. Six AdLib registers a frame for eight waits for the owner.
