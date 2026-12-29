@@ -37,8 +37,13 @@ FFOV_N      equ 7
 FFOV_STAYS  equ 18              ; images his head stays under the board, once it is there: half a second
 FFOV_EYEY   equ 295             ; units: a ball over this is over his eyes (line 246)
 FFOV_BEAT   equ 28              ; steps from one of a swimmer's pictures to his next, a fifth of a second...
-FFOV_BEATL  equ 56              ; ...and as many more as he waits for an image with the time, and then no longer
-FFOV_LATED  equ 10              ; (...images for the rest of a picture that is begun)
+FFOV_AHEAD  equ 4               ; ...or so many before that, in an image that has all the time...
+FFOV_EASE   equ 160             ; ...PIT counts less that he asks for, for each step he waits...
+FFOV_BEATL  equ 40              ; ...and as many more as he waits for an image with the time, and then no longer
+%if FFOV_BEATL * FFOV_EASE > 7200
+ %error "ffov_draws: the diver asks for less than nothing"
+%endif
+FFOV_LATED  equ 6               ; (...images for the rest of a picture that is begun)
 FFOV_LOST   equ 4200            ; PIT counts to the sync: AN IMAGE THAT HAS NO MORE when it comes to who is drawn is
                                 ; late whatever is done, and stands a refresh longer: it has all that time
 FFOV_CALM   equ 100             ; steps with no splash, and the next is one again (what bobs makes one)
@@ -1124,7 +1129,9 @@ ffov_draws:
     test byte [ffov_need], FFOVD_RUSH ; (nor waits he whom the ball has just met: his fin waits for him)
     jnz .half2
     call ffow_halved
-    jne .r
+    je .half2
+    and byte [ffov_need], ~FFOVD_HALF ; (IT IS LEFT, to be begun again: it stood in the diver's way for as long as the
+    jmp short .late             ; page took, with a ball on that a second and more)
 .half2:
     jmp .half
 .late:
@@ -1162,10 +1169,23 @@ ffov_draws:
     call ffov_try_mouth
     jc .r
 .peek:
-    mov ax, [ffs_t]             ; THE DIVER in his turn
-    sub ax, [ffov_dnext]
-    js .page
-    cmp word [ffov_left], FFOV_CHALF
+    mov ax, [ffs_t]             ; THE DIVER in his turn: the longer it is past, the less he asks for; and ahead of
+    sub ax, [ffov_dnext]        ; it in an image that has the time for the whole of him, for lean ones may come
+    mov cx, FFOV_CWHOLE
+    cmp ax, -FFOV_AHEAD
+    jl .page
+    or ax, ax
+    js .when
+    cmp ax, FFOV_BEATL
+    jbe .past
+    mov ax, FFOV_BEATL
+.past:
+    mov cx, FFOV_EASE
+    mul cx
+    mov cx, FFOV_CHALF
+    sub cx, ax
+.when:
+    cmp [ffov_left], cx
     jb .page
     xor bx, bx
     call ffov_try
@@ -1203,7 +1223,16 @@ ffov_draws:
     ret
 .half:                          ; THE REST of the one begun, or a part of who stands: when the image has the
     mov dx, [ffov_left]         ; time; or, of what goes with the ball and of who stands, whatever the time in
-    mov ax, FFOV_CREST          ; the third
+    mov al, [ffov_hwait]        ; the third (and the diver asks for less in each)
+    mov ah, 700 / 256
+    mul ah
+    mov ah, al
+    xor al, al
+    neg ax
+    add ax, FFOV_CREST
+    cmp byte [ffov_half], 80h | FFOV_SDIVER
+    je .want
+    mov ax, FFOV_CREST
     cmp byte [ffov_half], 80h
     jae .want
     mov ax, FFOV_CPART
@@ -1229,6 +1258,9 @@ ffov_draws:
 .cold:
     test byte [ffov_need], FFOVD_PUFF
     jz .wait
+    mov al, FFOV_LATE + 1       ; (but his own rest goes first: dropped for every splash, he was begun four times)
+    cmp byte [ffov_half], 80h | FFOV_SDIVER
+    je .wait
     mov byte [ffov_hwait], 0
     and byte [ffov_need], ~FFOVD_HALF
     jmp .puff
