@@ -540,6 +540,8 @@ FFOC_BOT0   equ 88781           ; ...and 15 lines either side of the bottle's (o
 FFOC_BOT1   equ 97997
 ffp_clocks:
 ..@ffo_t_clk0:
+    cmp byte [ffo_calm], 0      ; (nothing of what follows can say anything: a tenth's count alone)
+    jne .ten
     cmp word [ffs_dropy], 0
     je .nd
     mov ax, [ffs_dropv]
@@ -634,8 +636,18 @@ ffp_clocks:
 .shallow:
     mov ax, [ffs_air]
     cmp ax, [ffq + FFQ_AIR]
-    je .bot
+    je .whole
     call .in
+    jmp short .bot
+.whole:
+    cmp byte [ffs_wet], 0       ; over the sea with all its breath
+    jne .bot
+    mov ax, [ffs_dropy]
+    or ax, [ffs_botx]
+    or ax, [ffs_nip]
+    jnz .bot
+    inc byte [ffo_calm]
+    jmp .ten
 .bot:
     cmp word [ffs_botx], 0
     je .nip
@@ -756,6 +768,7 @@ ffp_tenth:
     dec bx
 .bp:
     mov [ffs_botx], cx
+    mov byte [ffo_calm], 0
     FP_EMIT FFEV_BOTTLE, bl
     mov ax, [ffs_botn]
 .bn:
@@ -841,6 +854,7 @@ ffp_tenth:
     shl ax, 1
     add ax, 2048
     mov [ffs_dropy], ax
+    mov byte [ffo_calm], 0
     mov ax, [ffq + FFQ_DROP_V]
     mov [ffs_dropv], ax
     mov ax, si

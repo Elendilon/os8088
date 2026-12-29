@@ -102,6 +102,13 @@ ffo_setup:
     add di, FFOC_DRAGSZ
     cmp di, ffo_dair + 4 * FFOC_DRAGSZ
     jb .d
+    mov ax, [ffq + FFQ_VMAX]
+    cmp ax, [ffq + FFQ_SUB_V]
+    jb .v
+    mov ax, [ffq + FFQ_SUB_V]
+.v:
+    sub ax, FFOC_EASYV
+    mov [ffo_slow], ax
     ret
 %if FFQ_D_TOP - FFQ_D_AIR != 6 || FFQ_D_SEA - FFQ_D_TOP != 6 || FFQ_BOB - FFQ_D_SEA != 6
  %error "ffo_setup reads the four drags in a row"
@@ -178,6 +185,7 @@ ffo_loose:
     mov [ffs_vx], ax
     mov [ffs_vy], dx
     xor ax, ax
+    mov [ffo_easy], ax          ; (and [ffo_calm])
     mov [ffs_state], ax
 %if FFST_PLAY != 0 || FFOH_NONE != 0
  %error "ffo_loose stores one 0"
@@ -642,6 +650,7 @@ ffp_wave_meets:
     test cl, FFOW_HIT
     jnz .n
     or byte [ffs_wavef + bx], FFOW_HIT
+    mov byte [ffo_easy], 0
     test cl, FFOW_BIG
     jnz .big
     mov ax, [ffq + FFQ_TOSS_V]
@@ -925,6 +934,15 @@ ffp_disc_hit:
     ret
 ffo_softq:  db 0
     align 2, db 0
+; WHAT NEED NOT BE ASKED in every step, because nothing can have changed it since it was
+ffo_easy:   db 0                ; steps, 1 up, in which it cannot get as fast as VMAX, or as what goes in two halves;
+ffo_calm:   db 0                ; ...and 1: it is loose over the sea, with its breath whole, and nothing falls or floats (ffp_clocks).
+                                ; Whoever gives it another speed, or begins one of those, writes 0
+ffo_slow:   dw 0                ; the speed under which there are FFOC_EASY steps till then
+ffo_glo:    dw 0                ; the lines round the ball that no gull is in
+ffo_ghi:    dw 0
+FFOC_EASY   equ 7               ; (seven and the step itself...
+FFOC_EASYV  equ 256             ; ...each adding under 32, weight and current together at any of the three rates)
 
 ; =============================================================================
 ; ffp_ball_step - OSim.ball_step(keys)
@@ -1068,10 +1086,18 @@ ffp_ball_step:
 .forced:
     mov [ffs_vx], si
     mov [ffs_vy], di
+    dec byte [ffo_easy]         ; (HOW FAST IT GOES is not measured again while it cannot have got near a
+    jns .mvq                    ; limit: ffo_eased)
     FP_SIZE
+    cmp ax, [ffo_slow]
+    jbe .eased
     cmp ax, [ffq + FFQ_VMAX]
     ja .clampv
     FS_GO
+    jmp short .fl
+.eased:
+    mov byte [ffo_easy], FFOC_EASY
+    jmp .mvq
 .fl:
     mov bp, [ffs_y + 1]
     ; --- 4. the flippers of the band the ball is in. BP = its line, whole units -------
@@ -1123,6 +1149,11 @@ ffp_ball_step:
 .sky:                           ; THE GULLS, by whole lines ([ffo_gline], which only their own
 ..@ffo_t_sky:                   ; moves change); then as the model has it
     mov ax, [ffs_y + 1]
+    cmp ax, [ffo_ghi]           ; (the lines round it that no gull is in, from one's end to the next one's
+    jae .birds                  ; beginning: ffo_noone)
+    cmp ax, [ffo_glo]
+    jae .done
+.birds:
     mov cx, FFOC_GLINES
 %assign ffo_n_ 0
 %rep 3
@@ -1133,9 +1164,11 @@ ffp_ball_step:
 .gn%[ffo_n_]:
  %assign ffo_n_ ffo_n_ + 2
 %endrep
+    call ffo_noone
 .done:
     cmp byte [ffp_vdirty], 0
     je .c1
+    mov byte [ffo_easy], 0
     call ffp_clampq             ; a flipper or a gull may have passed the limit
 .c1:
     cmp byte [ffp_clean], 0
@@ -1199,6 +1232,7 @@ ffp_ball_step:
 ; ffo_change - BX = where the ball is now, [ffs_wet] another: the crossing's event, and
 ; what a splash takes. SI = its speed across, changed. Clobbers AX, BX, CX, DX
 ffo_change:
+    mov byte [ffo_calm], 0
     mov ax, bx
     xchg ax, [ffs_wet]          ; AX = where it was
     cmp bl, 2
@@ -1241,6 +1275,45 @@ ffo_gulls_line:
     mov cl, 6
     sar ax, cl
     mov [ffo_gline + si], ax
+    mov word [ffo_ghi], 0       ; (asked again)
+    ret
+
+; ffo_noone - AX = the ball's line, whole units, in no gull's: [ffo_glo] = the first line round it that
+; is in none, [ffo_ghi] = the first past it that is in one. In one's: nothing. Keeps AX
+ffo_noone:
+    push cx
+    mov ax, [ffs_y + 1]
+    mov di, 7FFFh               ; DI, BP = the two as they are found
+    mov bp, -7FFFh
+    mov si, ffo_gline
+    mov cx, 3
+.g:
+    mov bx, [si]
+    inc si
+    inc si
+    cmp ax, bx
+    jl .over                    ; (it is over this one)
+    add bx, FFOC_GLINES
+    cmp ax, bx
+    jl .in
+    cmp bx, bp
+    jle .n
+    mov bp, bx
+    jmp short .n
+.over:
+    cmp bx, di
+    jge .n
+    mov di, bx
+.n:
+    loop .g
+    or bp, bp
+    jns .put
+    xor bp, bp
+.put:
+    mov [ffo_glo], bp
+    mov [ffo_ghi], di
+.in:
+    pop cx
     ret
 
 ; ffp_gull_near - OSim.gull_near(n) and the two tests before it: SI = 2 n, the ball in its lines
@@ -1454,6 +1527,7 @@ ffp_step:
     jz .fins
     cmp byte [ffs_state], FFST_PLAY
     jne .fins
+    mov word [ffo_easy], 0      ; (and [ffo_calm])
     call ffp_pressed
     mov al, [ffs_keys]
 .fins:
@@ -1486,6 +1560,7 @@ ffp_step:
 .rules:
     cmp word [ffs_nev], 0
     je .clk
+    mov word [ffo_easy], 0      ; (and [ffo_calm]: whatever begins says so)
     call ffp_rules
 .clk:
     cmp byte [ffo_still], 0
@@ -1500,6 +1575,7 @@ ffp_step:
 %if FFST_PLAY != 0
  %error "ffp_step tests the state against 0"
 %endif
+    mov word [ffo_easy], 0      ; (and [ffo_calm])
     cmp bl, FFST_CARRY
     jb .wait
     je .carry
@@ -1525,6 +1601,9 @@ ffo_reset:
     mov ax, [ffo_seed]
     mov [ffs_seed], ax
     mov word [ffs_hitdrop], -1
+    xor ax, ax
+    mov [ffo_easy], ax          ; (and [ffo_calm])
+    mov [ffo_ghi], ax
     mov ax, 1
     mov [ffs_ball], ax
     mov [ffs_side], ax
