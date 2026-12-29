@@ -84,7 +84,7 @@ FFOVW_SOON  equ 2 * FFOVW_N     ; (from here on they may wait an image: one of t
 FFOV_AFTER  equ 7200
 FFOV_DISP   equ 4500            ; ...and as many more while a clip shows or a page is being drawn
 
-; WHEN: THE WHEEL (Bounce Bonanza's bz queue, SPEC.md 148). A bit for each of them, in one of 32 words: the word
+; WHEN: THE WHEEL (Bounce Bonanza has its like). A bit for each of them, in one of 32 words: the word
 ; of the four steps its time is in, or the next ones. An image takes the words of the steps that have gone since
 ; the last and looks at who has a bit there, and at nobody else; it was all eleven in every image one was due
 ; in, and one was in two of three. Their times are kept beside ([ffov_next]), for who is asked for earlier than
