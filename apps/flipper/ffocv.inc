@@ -76,7 +76,6 @@ FFOV_DISP   equ 3000            ; ...and as many more while a clip shows or a pa
     mov ax, [ffs_t]
     mov [ffov_next + FFOVW_%1], ax
     mov [ffov_wake], ax
-    mov byte [ffov_urgent], 1
 %endmacro
 
 ; ffov_init - every thing as the plate has it, and everybody's time now. ffov_new - a new game: the
@@ -257,20 +256,6 @@ ffov_image:
     jne .pel0
     call ffov_pelican
 .pel0:
-    ; WITH A FLIPPER ON ITS WAY, or an image that is long or owes steps, what turns by itself may stand AN
-    ; IMAGE longer, or two and no more; never what something that happened has woken
-    mov al, [ffe_posed]
-    or al, [ffe_long]
-    or al, [ffe_owe]
-    jz .turns
-    cmp byte [ffov_urgent], 0
-    jne .turns
-    inc byte [ffov_held]
-    cmp byte [ffov_held], 3
-    jae .turns
-    jmp .drawn
-.turns:
-    mov word [ffov_urgent], 0   ; (and [ffov_held])
     mov dx, [ffs_t]             ; the steps since the last image
     mov ax, dx
     xchg ax, [ffoc_was]
@@ -370,7 +355,6 @@ ffov_image:
 .dry:
     mov ax, [ffe_cam]
     mov [ffoc_cam0], ax
-.drawn:
 ..@ffo_t_ov1:
     ; ONE THING DRAWN, whole, in what the image has over
     test byte [ffov_need], 0FFh
@@ -867,6 +851,8 @@ ffov_draws:
     call ffov_try_mouth         ; (whatever the time)
     jc .r
 .begun:
+    cmp byte [ffov_went], 0
+    jne .r
     mov al, [ffov_need]
     test al, FFOVD_HALF
     jz .puff
@@ -879,6 +865,11 @@ ffov_draws:
     and byte [ffov_need], ~FFOVD_HALF
     jmp short .puff
 .half1:
+    cmp byte [ffov_half], 80h | FFOV_SPUFF
+    je .half2
+    cmp byte [ffe_dhalf], 0     ; (while a page of the display is half new nobody who swims or stands is drawn)
+    jne .r
+.half2:
     jmp .half
 .puff:
     test byte [ffov_need], FFOVD_PUFF
@@ -893,6 +884,8 @@ ffov_draws:
     call ffov_try_mouth
     jc .r
 .peek:
+    cmp byte [ffe_dhalf], 0
+    jne .r
     test byte [ffov_need], FFOVD_PEEK
     jz .box
     call ffov_try_peek
@@ -1213,17 +1206,6 @@ ffov_asks:
     cmp di, byte 2              ; (a pixel to one side is not worth it)
     jbe .r1
 .ask:
-    cmp al, 0FFh
-    je .over
-    cmp byte [ffov_chg], 0      ; (a flipper under it is on its way: the glass has it as it was)
-    je .over
-    push ax
-    push si
-    call ffov_meets
-    pop si
-    pop ax
-    jc .r1
-.over:
     push bx
     push si
     push ax
@@ -1272,18 +1254,18 @@ ffov_asks:
     or byte [ffov_need], FFOVD_HALF
     stc
     ret
-.held:                          ; (TWO MEET: this one stays as it is till the other is by)
+.held:                          ; (TWO MEET, or a flipper under it is on its way: it stays as it is)
 .r1:
     clc
     ret
 
 ; ffov_fins - every image, first: A FLIPPER THAT CHANGES POSE writes its own addresses, and what lies
 ; over them would have holes, and keep a plate that is no more: it goes, in the same image (what is
-; taken away is paid before the flippers), and is back with its next asking. [ffov_chg] = those that do,
-; a bit each: nothing is made over one in this image, for the glass has it as it was (ffov_asks).
-; Clobbers all but DS
+; taken away is paid before the flippers), and is back with its next asking. (Nothing is made over one
+; in the image it changes in: the module sees to that, and drops what is half made over one.) Clobbers
+; all but DS
 ffov_fins:
-    mov byte [ffov_chg], 0
+    mov byte [ffov_went], 0
     cmp byte [ffe_posed], 0     ; (none has since the display last asked)
     je .r
     push ds
@@ -1291,8 +1273,17 @@ ffov_fins:
     mov si, ffe_pose
     mov di, ffov_poses
     mov cx, 8
+    mov ax, [ffov_pic]          ; (the four that may lie by one: none is there)
+    and ax, [ffov_pic + 2]
+    inc ax
+    jnz .there
+    rep movsw
+.r:
+    ret
+.there:
     repe cmpsw
     je .r
+    mov byte [ffov_chg], 0
     mov si, ffe_pose
     mov di, ffov_poses
     mov cx, 8
@@ -1305,10 +1296,6 @@ ffov_fins:
     or byte [ffov_chg], 80h
 .n:
     loop .f
-    mov ax, [ffov_pic]          ; (the four that may lie by one: none is there)
-    and ax, [ffov_pic + 2]
-    inc ax
-    jz .r
     mov bx, FFOV_SPUFF
 .s:
     cmp byte [ffov_pic + bx], 0FFh
@@ -1321,7 +1308,8 @@ ffov_fins:
     jnc .sn
     push bx                     ; slot BX's is taken away
     mov byte [ffov_pic + bx], 0FFh
-    mov ax, bx
+    inc byte [ffov_went]        ; (nothing else is asked for in this image: what goes is owed, and another
+    mov ax, bx                  ; asking pays it at once, behind the back of a ball that lies on it)
     mov ah, FFV_LOOSE
     mov dx, 0FFh
     and byte [ffov_need], ~FFOVD_HALF ; (another asking: what is half made is dropped)
@@ -1330,7 +1318,6 @@ ffov_fins:
 .sn:
     dec bx
     jns .s
-.r:                             ; (what is half made over one the module drops: ffv_ldrop)
     ret
 
 ; ffov_meets - CF = 1: a thing of slot BX at CX, DX lies by a flipper of [ffov_chg]. Clobbers AX, SI, DI
@@ -1448,11 +1435,9 @@ ffov_mwait: db 0                ; images his mouth has waited,
 ffov_hwait: db 0                ; ...the rest of what is begun,
 ffov_pwait: db 0                ; ...what goes with the ball
 ffov_need:  db 0                ; FFOVD_*
-ffov_chg:   db 0                ; the flippers that change pose in this image, a bit each
+ffov_went:  db 0                ; ...and that a thing was taken away for one
+ffov_chg:   db 0                ; ffov_fins: the flippers that change pose in this image, a bit each
 ffov_one:   db 0                ; one of those that may wait has gone in this image, or none may
-    align 2, db 0
-ffov_urgent: db 0               ; something happened to one who goes by a time...
-ffov_held:  db 0                ; ...and the images that have let them stand (these two together)
 ffov_tell:  db 0                ; the lamps or the light are new: the module is to compare all of it
 ffov_timed: db 0                ; a timer of ffo_tm's runs
 ffov_seen:  db 0                ; images since his head came under the board, to FFOV_STAYS

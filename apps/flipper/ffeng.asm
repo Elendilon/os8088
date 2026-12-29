@@ -341,6 +341,8 @@ ffe_v_frame:
     jne ..@ffe_t_comp
     cmp byte [ffe_long], 0      ; (a long image: the display's 3k of looking
     je .disp                    ; for a line to write waits an image too -
+    cmp byte [ffe_dhalf], 0     ; not while a page stands half new, 126.4 -
+    jne .disp
     test byte [ffe_k + FFK_FLAGS], FFKF_PRE ; where its rows go straight to
     jnz ..@ffe_t_comp           ; the glass. On the ring cards the display is
 .disp:                          ; also what points at the one the view gains)
@@ -1980,7 +1982,7 @@ ffe_dlate:
     call [ffth + FFTH_PAGEQ]    ; (which it is; asked twice of an image, the second
     mov [ffe_dsig], ax          ; finds no time gone by)
     call [ffth + FFTH_PAGE]
-    mov [ffe_dpend], al
+    call ffe_dpart
     mov byte [ffe_dwait], 1
     test byte [ffe_k + FFK_FLAGS], FFKF_PRE ; (a page of which the module has a part: ffe_display's .s2)
     jz .write
@@ -2048,6 +2050,7 @@ ffe_dlate:
 .w2d:
     FFE_VCALL FFV_DLATE         ; AL: 1 rows owed to the glass, 2 rows written,
     mov [ffe_dwait], ah         ; 4 of the display shown; AH = rows waiting
+    call ffe_dwhole
     test al, 2
     jz .w2b
     mov byte [ffe_dlw], 1
@@ -4622,6 +4625,7 @@ ffe_posed:  db 0                ; a flipper's pose changed since the display
     align 2, db 0
 ffe_dleft:  dw 0                ; PIT counts the frame has left for the display
 ffe_dpend:  db 0                ; lines to send: 1 the score, 2 and 4 the text
+ffe_dhalf:  db 0                ; a page is on its way to a VGA's glass (FFG_WHOLE)
     align 2, db 0
 ffe_attr:   db 0                ; ATTRACT is on (the table's: ffattr.inc)
 ffe_msg:    db 0                ; the message showing (0FFh: none)

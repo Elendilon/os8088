@@ -544,7 +544,7 @@ ffv_zst:
 %if PG_SIZE != 8 || FFZL_SIZE != 4
  %error "ffv_zst steps the groups by shifts"
 %endif
-    call ffv_zlk
+    mov si, [ffv_zlkat]         ; (ffv_zlk's: another look asks it before it asks this)
     add si, di
     mov al, [bx + PG_COST]
     sub al, FFV_PGC

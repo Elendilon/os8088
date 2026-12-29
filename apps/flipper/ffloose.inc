@@ -467,6 +467,7 @@ ffv_loose:
     je .mn
     call ffv_linter
     jc .mn
+.held:
     mov byte [ffv_lheld], 2
     mov byte [ffv_lhalf], 0
     jmp ffv_ldone
@@ -474,6 +475,19 @@ ffv_loose:
     add si, LS_SIZE
     cmp si, ffv_ls + FFLO_MAX * LS_SIZE
     jb .m
+    mov bx, [ffv_nfl]           ; NOR OVER A FLIPPER THAT IS TO CHANGE: the glass has it as it was, and that is
+.fl:                            ; what it would keep
+    dec bx
+    js .free
+    cmp byte [ffv_po + bx], 0
+    je .fl
+    push bx
+    shl bx, 1
+    mov si, [ffv_recp + bx]     ; (its record begins as a box does: ffv_ldrop)
+    call ffv_linter
+    pop bx
+    jc .fl
+    jmp short .held
 .free:
     call ffv_lunion
     mov si, [ffv_lsl]
