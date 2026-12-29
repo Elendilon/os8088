@@ -10969,7 +10969,8 @@ The owner on the cast of 120.17: *"delayed - or chopped up - rather than feeling
 2. **What is drawn is ONE picture, WHOLE, in one image.** One that has not the time is made in cells nobody sees over two images or more, and the glass gets it in one. Nobody is ever seen half done but a display's page.
 3. **Who goes first** (the owner's): the colours, never late; the ball; the flippers, which may slip an image and are never left out; what the ball has just met; what moves all the time; the displays, higher while a page stands half new; the air of the
    place. None is put off for ever: each has its longest wait.
-4. **Nobody looks for work.** An event sets a bit in `[ffov_need]`; what goes by a time has it in `[ffov_next]`, and `[ffov_wake]` is the soonest of them. An image with nothing to do pays two compares.
+4. **Nobody looks for work.** An event sets a bit in `[ffov_need]`; what goes by a time has a bit in `[ffov_wheel]`, 32 words of four steps each, at the word
+   his time (`[ffov_next]`) is in; `[ffov_due]` has those asked at once. An image takes the words of the steps that have gone, looks at who has a bit there and at nobody else. An event's kinds are found by `REPNE SCASB`.
 5. **Nothing that changes lies where the ball can be**, or the ball is kept off: the pelican is a bumper with the ball in his keeping at the serve.
 
 ### 126.2 The colours
@@ -10980,7 +10981,7 @@ for a flipper; the sea, the skin and the sky keep their beat.
 ### 126.3 What is drawn
 
 Loose things (`ffloose.inc`): the diver, the shoal, the bottle, what goes with the ball, his head under the board; and two slots that keep nothing under them, his mouth (seven) and who stands in one place (`tools/ffsurfcast.py` BOXES: the wreck, the moray, the gondola, a dropping,
-the clam, the boy and his line, the pelican's bill, the whale's spout), each at most 64 x 46. Their pictures are straight-line code: about 45 clocks an address by the sum against 125, for 1.5 times the bytes. Who loses a fin goes first, and the fin is there behind him.
+the clam, the boy and his line, the pelican's bill, the whale's spout), each at most 64 x 46. Their pictures are straight-line code, run by their claim's CODE selector (`OSAPI_SEG` `SEG_SUBC`, `[ffv_cstep]`: on kern_mega a data selector is not to be run; that is by reading, not run there): about 45 clocks an address by the sum against 125, for 1.5 times the bytes. Who loses a fin goes first, and the fin is there behind him.
 
 ### 126.4 The displays
 
@@ -10993,19 +10994,53 @@ A page goes to the glass when the module has all of it, and once it stands half 
 
 ### 126.6 As played, and the checks
 
-MartyPC, 4.77 MHz, PVGA1A waits, a Sound Blaster, games of 60 s, four in all (`ffwhole.py --both --seed 21,22`), 2026-12-29:
+MartyPC, 4.77 MHz, PVGA1A waits, a Sound Blaster, games of 60 s, four in all (`ffwhole.py --both --seed 21,22`), 2026-12-29, behind 126.7:
 
 | | played | a Shift every third of a second or so |
 |---|---|---|
 | seen in parts | 0 | 0 |
-| images a second; late of 100 | 34.4, 34.1; 3.6, 5.5 | 32.2, 32.3; 16.6, 15.9 |
-| the model's clock | 0.999, 0.993 | 0.963, 0.958 |
-| the diver stood at the longest | 0.53, 0.67 s | 0.63, 0.39 s |
-| a page, first row to last: middle, worst | 85, 328 ms | 114, 457 ms |
+| images a second; late of 100 | 34.3, 34.0; 4.3, 5.7 | 32.8, 33.0; 13.1, 11.8 |
+| ...before 126.7 | 3.6, 5.5 | 16.6, 15.9 |
+| the model's clock | 0.996, 0.990 | 0.969, 0.980 |
+| the diver stood at the longest | 0.54, 0.53 s | 0.61, 0.64 s |
+| a page, first row to last: middle, worst | 42 and 71, 471 ms | 57 and 71, 400 ms |
+
+The same seed on the same code has been 3.6 and 5.7, 16.6 and 13.8: a game played is another game each time, and two of a hundred are nothing.
 
 A launch takes 318KB of the 327 there are at 454KB free; 73KB are over in play. Most late images with somebody flipping have nothing drawn in them.
 
 `ffwhole.py` (whole, how soon, late; `--floats` the ball on the water), `ffclips.py` (`--twice`: a clip behind a clip), `ffscene.py` (a ball lost; a fin won), and the rows `flipper-ways-*-vga`.
 
-**Not there**: the thief; the light of the lighthouse, the wind, the turning sun. **A CGA and a Hercules have 124's cast still**, which does nothing for a third of a second behind a flip. Their trial art is `docs/plans/floppy-flipper/surf/trial-small/`, and the
+**Not there**: the thief; the light of the lighthouse, the wind, the turning sun. **A CGA and a Hercules have 124's cast still**, which waits two images behind a flip (it was nine, a third of a second, and there was time in them). Their trial art is `docs/plans/floppy-flipper/surf/trial-small/`, and the
 measured room for it is in the plan.
+
+### 126.7 What an image no longer pays for (2026-12-29)
+
+Every table has the first four; the rest is EIGHT WAYS'.
+
+- **On the ring cards a flipper's change of pose is CODE** (`ffpcode.inc`; its head has the claim's shape). By spans of eight lines a change was 10.4k clocks on a CGA and 14.5k on a Hercules; each line's own first and last byte that differ, `MOVSW` after `MOVSW`, are 4.5k and 7.0k by the
+  instruction table. A pair of neighbouring poses has one code for both ways. It is made at the launch from the poses, 13KB and up to 16KB for EIGHT WAYS, and nothing of it is on the disk: 0.4 to 1.0 s more of a launch. `FFL_FINC` is its claim, 0 for none, and a pair without goes by its
+  spans. On a CGA with the memory for both it rides behind one of the launch's claims (`ff_claimb`) and the window's part stays; else `ff_ballmore` makes one claim of it and a Hercules's roll frames. At 454KB free the window's part is given up, as it was, and the way back is a read of 1.9 s,
+  which asks for the disk where it is not in the drive.
+- **Looks at the clock end** once there is room for every step an image has left at `FFE_SURE`, 3,072 counts each: 600 clocks a step. A flipper that strikes begins them again. At 2,048 it gained nothing in a game as played.
+- **A key asks the fins that are there and not held**, and a stroke those that move (`[fin_mv]`, a bit each).
+- A table may have **a code for a card** (`FFT_VGA`, `tools/fftable.py` `code_names()`): EIGHT WAYS' VGA cast and the others' have only their events in common. 2.2KB of the table's room are free on a VGA and 6.4KB on the others.
+- **The step asks once what nothing can have changed**: `[ffo_easy]`, how many steps the ball cannot reach a limit of its speed in; `[ffo_calm]`, nothing falls, floats or drowns; `[ffo_glo]` and `[ffo_ghi]`, the lines round it no gull is in. Whoever changes one of them writes 0, and **a test that puts the
+  ball somewhere writes 0 to the four bytes from `ffo_easy` on**.
+
+The same games key for key, four steps an image (`tests/flipper/ffclocks.py`, seeds 5, 11, 31, 51; two runs of the new code). *Over* is more work than the card's two refreshes, 136k, 159k and 188k clocks:
+
+| | late before | late now | over before | over now |
+|---|---|---|---|---|
+| VGA, played (3,455 images) | 167 | 118, 120 | 105 | 70, 79 |
+| VGA, flipping (3,792) | 501 | 340, 329 | 346 | 225, 220 |
+| CGA, played (3,769) | 55 | 48, 49 | 25 | 21, 25 |
+| CGA, flipping (3,906) | 125 | 75, 71 | 72 | 41, 41 |
+| Hercules, played (4,034) | 71 | 52, 53 | 48 | 27, 28 |
+| Hercules, flipping (4,011) | 116 | 74, 77 | 73 | 40, 38 |
+
+The replay flatters: on a VGA as it is played the gain is with somebody flipping, 14.5 to 11 of 100 over four games, and none in calm play.
+
+**Tried and left**: only the lamps that changed (50 clocks); runs of equal words in the view's rows (7% by the sum); a map of the step's clearances (14 to 34% of steps); a shadow of the AdLib's registers (6% of writes). **For the owner**: six registers of an AdLib a frame for eight, 639 late
+images of all six replays for 703, a full row's last two 28 ms later; it is made, and taken out (branch history, "A8"). **Next to try**: whom the ball has just met waiting an image for time on a VGA; a loose thing's picture as code on the small cards, 3.9k to 2.3k on a CGA and 6.1k to 4.0k on a
+Hercules for 1.7 to 1.9 times the bytes, with their new art.
