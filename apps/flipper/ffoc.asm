@@ -51,6 +51,12 @@ ffo_ev:                         ; AN EVENT: what the displays say, what the musi
     call ffow_event             ; cast takes it, what the colours do
     call ffos_event
     call ffoc_event
+    cmp word [ffe_k + FFK_KIND], FFK_VGA
+    jne .small
+    push ax
+    call ffov_event
+    pop ax
+.small:
     jmp ffo_event
 
 %include "ffoc.inc"             ; the model: the step, the sea, what holds a ball
@@ -60,7 +66,7 @@ ffo_ev:                         ; AN EVENT: what the displays say, what the musi
 %include "ffocp.inc"            ; its half of the frame
 %include "ffocc.inc"            ; ...who looks how, and what goes about where
 %include "ffocx.inc"            ; ...the cast on the small cards
-%include "ffocv.inc"            ; ...and what of that a VGA shows
+%include "ffocv.inc"            ; ...and who looks how on a VGA
 %include "ffturn.inc"           ; ...two pairs in one place of the store
 %include "ffocw.inc"            ; ...what its displays show
 %include "ffocs.inc"            ; ...what is heard

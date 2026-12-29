@@ -71,8 +71,16 @@ ffv_cst_here:
     add [cst_nb], al
 .one:
     mov byte [cst_on], 1
-    cmp word [cst_go], 0        ; (once: the tower to a page's beginning, for a stream
-    jne .r                      ; has the low bytes of its entries)
+    or byte [ffv_hdr + FFM_CARD + FFK_FLAGS], FFKF_AHD
+    jmp short cst_towered
+.r:
+    ret
+
+; cst_towered - once: the tower to a page's beginning, for a stream has the low bytes of its entries.
+; (For a table with a cast, and one whose loose things are streams.) Clobbers CX, SI, DI, ES
+cst_towered:
+    cmp word [cst_go], 0
+    jne .r
     push ds
     pop es
     mov si, cst_tower + FFCE_SIZE - 1
@@ -84,7 +92,6 @@ ffv_cst_here:
     std
     rep movsb
     cld
-    or byte [ffv_hdr + FFM_CARD + FFK_FLAGS], FFKF_AHD
 .r:
     ret
 

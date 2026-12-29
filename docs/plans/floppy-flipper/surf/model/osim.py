@@ -43,6 +43,7 @@ P_URCHIN, P_CRAB, P_TOSSL, P_TOSSR, P_SPOUTL, P_SPOUTR, P_HOLE, P_FLAT, P_RIDE =
 (B_GONDOLA, B_GULL, B_THIEF, B_PELICAN, B_BOY, B_BOOM, B_EYE, B_BOAT, B_MORAY, B_DIVER) = [1 << n for n in (0, 1, 4, 5, 6, 7, 8, 9, 10, 11)]
 W_BIG, W_RIGHT, W_HIT = 1, 2, 4                                        # a wave
 TH_NONE, TH_GOES, TH_FLIES, TH_HOME = range(4)                         # the thief: after its ice cream, off with it, finding its place again
+THIEVES = 0                                                            # 0: NONE GOES. The gulls share their colours on a VGA, and one cannot leave the others (surf/trial)
 
 # Events. Five have ffsim's numbers; this table's own begin at 41. The inherited move says EV_BUMPER and EV_STANDUP of a thing in the map that
 # was hit: emit() keeps those for hit_map(), which says the thing's own, and they are never in S.ev.
@@ -124,8 +125,8 @@ def build_constants(rate=140, table=None):
         RIDE_VX=ups(70), RIDE_VY=ups(430), RIDE_Y=int(round(272 * 1.2 * 64)), RIDE_LEAST=40 * 64,
         # ---- breath, the edges: steps
         AIR=8 * rate, AIR_IN=rate // 20, NIP=tim(0.5),
-        # ---- the gulls: how far round in four steps; the thief, in moves of its own
-        LAP=rot(1 / 15.0, 4), THIRD=21845, GO=go, GO_R=int(round(65536.0 / go)), FLY=fly, FLY_X=int(round(330 * 64.0 / fly)),
+        # ---- the gulls, in images of four steps: to the next place, a lap of ten seconds in twelve; quicker, and for so long, when one was hit; the thief, in moves of its own
+        HOP=int(round(10 / 12.0 * rate / 4)), HOP_Q=int(round(0.32 * rate / 4)), RUSH=int(round(1.6 * rate / 4)), GO=go, GO_R=int(round(65536.0 / go)), FLY=fly, FLY_X=int(round(330 * 64.0 / fly)),
         FLY_A=int(round(65536 * 3.2 / (2 * math.pi) / fly)), FLY_B=rot(2.2 / (2 * math.pi), 12), FLY_RA=48 * 64, FLY_RB=int(round(10.8 * 64)),
         FLY_PAY=int(round(15 * 65536.0 / fly)), HOME=home, HOME_R=int(round(32768.0 / home)),
         # ---- the shoal and the diver, in moves
@@ -266,8 +267,9 @@ class OSim(ffsim.Sim):
         self.wavef = [0, 0]                              # W_*
         self.bump0 = self.bump1 = self.bump2 = 0         # what was bumped in this tenth, the last, the one before
         # what goes about: places in 64ths
-        self.beat = 0                                    # which gull moves next
-        self.lap = 0                                     # how far round the first gull is, 65,536 a lap
+        self.beat = K["HOP"]                             # images to the gulls' next hop
+        self.lap = 0                                     # the first gull's place, 0 to 11
+        self.rush = 0                                    # images they go quicker for: one was hit
         self.gx = [0, 0, 0]
         self.gy = [0, 0, 0]
         self.th = TH_NONE
@@ -528,19 +530,29 @@ class OSim(ffsim.Sim):
         return 1 if vn <= -self.K["KICK_MIN"] else 0
 
     def gull_place(self, n):
-        """Where gull n's place in the round is now. Two multiplies."""
-        g = self.T["gulls"]
-        a = ((self.lap + n * self.K["THIRD"]) & 0xFFFF) >> 6
-        self.gx[n] = g["x"] + r14(COS[a] * g["rx"])
-        self.gy[n] = g["y"] + r14(SIN[a] * g["ry"])
+        """Where gull n is: a third of the twelve places behind the last. There is nothing between two places."""
+        self.gx[n], self.gy[n] = self.T["gulls"][(self.lap + 4 * n) % 12]
 
-    def gull_moves(self, n):
-        """Gull n's turn: every twelfth step."""
+    def gulls_hop(self):
+        """An image of the gulls': all three to their next places, when it is time."""
+        K = self.K
+        if self.rush:
+            self.rush -= 1
+            if self.beat > K["HOP_Q"]:
+                self.beat = K["HOP_Q"]
+        self.beat -= 1
+        if self.beat > 0:
+            return
+        self.beat = K["HOP"]
+        self.lap = self.lap + 1 if self.lap < 11 else 0
+        for n in range(3):
+            if self.th == TH_NONE or n != self.thn:
+                self.gull_place(n)
+
+    def thief_moves(self, n):
+        """The thief's turn, gull n: every twelfth step."""
         K = self.K
         T = self.T
-        if self.th == TH_NONE or n != self.thn:
-            self.gull_place(n)
-            return
         if self.held_clip():                             # the thief's clock stands with the rest
             return
         self.thk += 1
@@ -1011,6 +1023,7 @@ class OSim(ffsim.Sim):
             if self.th == TH_FLIES and self.disc_hit(x, y, self.T["thief_r"], K["E_RUBBER"], K["K_THIEF"], 0) and self.bumped(B_THIEF):
                 self.emit(EV_CAUGHT, n)
         elif self.disc_hit(x, y, self.T["gull_r"], K["E_RUBBER"], K["K_GULL"], 0) and self.bumped(B_GULL << n):
+            self.rush = K["RUSH"]
             self.emit(EV_GULL, n)
 
     # ------------------------------------------------------------ a step --
@@ -1039,12 +1052,11 @@ class OSim(ffsim.Sim):
             self.held()
         else:
             self.waiting(keys)
-        # an image is four steps: one gull moves in it; and the diver or the shoal
+        # an image is four steps: the gulls hop when it is time; and the diver or the shoal
         if self.t & 3 == 0:
-            self.lap = (self.lap + K["LAP"]) & 0xFFFF
-            n = self.beat
-            self.beat = n + 1 if n < 2 else 0
-            self.gull_moves(n)
+            self.gulls_hop()
+            if self.th and self.t % 12 == 0:
+                self.thief_moves(self.thn)
             if self.t & 4:
                 self.diver_moves()
             elif self.shk and not still:
@@ -1093,7 +1105,7 @@ class OSim(ffsim.Sim):
         return [self.x, self.y, self.vx, self.vy, self.fx, self.fy, self.state, self.timer, self.hold, self.clip, self.clipon] + self.fp + [
             s, self.fdown, self.fon, self.band, self.reg, self.wet, self.charge, self.path, self.leg, self.legn, self.tx, self.ty, self.dx, self.dy,
             self.dunk_n, self.air, self.nip] + self.waves + self.wavef + [
-            self.bump0, self.bump1, self.bump2, self.beat, self.lap] + self.gx + self.gy + [
+            self.bump0, self.bump1, self.bump2, self.beat, self.lap, self.rush] + self.gx + self.gy + [
             self.th, self.thn, self.thk, self.hx, self.hy, self.divek, self.divel, self.dvx, self.dvy, self.shk, self.shd, self.shx, self.shy, self.botx,
             self.dirt, self.dropx, self.dropy, self.dropv, self.seed, self.tenth, self.score, self.ball, self.got] + self.blows + [
             self.gulls, self.sunlap, self.suns, self.rides, self.pearls, self.golds, self.spouts, self.whale, self.pot, self.top, self.fed, self.caught,
@@ -1103,7 +1115,7 @@ class OSim(ffsim.Sim):
 
 
 FIELDS = ("x y vx vy fx fy state timer hold clip clipon fp0 fp1 fp2 fp3 fp4 fp5 fp6 fp7 fside fdown fon band reg wet charge path leg legn tx ty dx dy "
-          "dunk_n air nip wave0 wave1 wavef0 wavef1 bump0 bump1 bump2 beat lap gx0 gx1 gx2 gy0 gy1 gy2 th thn thk hx hy divek divel dvx dvy shk shd shx "
+          "dunk_n air nip wave0 wave1 wavef0 wavef1 bump0 bump1 bump2 beat lap rush gx0 gx1 gx2 gy0 gy1 gy2 th thn thk hx hy divek divel dvx dvy shk shd shx "
           "shy botx dirt dropx dropy dropv seed tenth score ball got blows0 blows1 blows2 gulls sunlap suns rides pearls golds spouts whale pot top fed "
           "caught extra first lit saved setn side safe_t hang_t sun_t turn_t push_t smack_t boat_t dive_t dirt_t splat_t toss_t0 toss_t1 set_t shoal_t "
           "thief_t shoals letters botn").split()
@@ -1489,7 +1501,7 @@ def tenth(S):
                 if S.wavef[i] & W_BIG and S.waves[i] > K["COME"]:
                     clean(S)
                     break
-    if S.th == TH_NONE and S.thief_t == 0 and S.state == ST_PLAY and S.hang_t == 0 and S.sun_t == 0:
+    if THIEVES and S.th == TH_NONE and S.thief_t == 0 and S.state == ST_PLAY and S.hang_t == 0 and S.sun_t == 0:
         S.steal()
     if S.shk == 0:
         if S.shoal_t:

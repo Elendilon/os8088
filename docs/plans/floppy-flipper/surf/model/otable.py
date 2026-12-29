@@ -218,7 +218,7 @@ def compile_table(L=None):
         edge=[f8(v) for v in L["edge"]], breath=f8(L["breath_y"] * ASPECT), dunk=[f8(v) for v in L["dunk"]],
         gondola=body("gondola"), moray=body("moray"), gull_r=f8(disc["gull", 0][2] + BALL_R), thief_r=f8(disc["thief", None][2] + BALL_R),
         diver=dict(r=f8(L["movers"][0][1] + BALL_R), pts=[p6(p) for p in L["movers"][0][3]]),
-        gulls=dict(x=L["gulls"]["at"][0] * 64, y=p6(L["gulls"]["at"])[1], rx=L["gulls"]["rx"] * 64, ry=int(round(L["gulls"]["ry"] * ASPECT * 64))),
+        gulls=[p6(p) for p in L["gulls"]["places"]],
         pier=p6(L["pier"]), off=p6((-40, 110)),
         wait=pt(L["wait"]), launch=pt(L["launch"]), gondola_in=pt(L["gondola_in"]), gondola_out=pt(L["gondola_out"]),
         pelican_out=pt(L["pelican_out"]), boy_out=pt(L["boy_out"]), gold_out=pt(L["gold_out"]), clam_in=pt(L["clam_in"]),

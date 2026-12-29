@@ -1,13 +1,11 @@
 ; =============================================================================
 ; os8088 - apps/flipper/ffocm.inc - WHAT GOES ABOUT ON EIGHT WAYS by itself: osim.py's
-; gulls and their thief, the diver, the shoal, the bottle (FLIPPER-SPEC 120.4). Places in
+; gulls, the diver, the shoal, the bottle (FLIPPER-SPEC 120.4, 126). NO GULL IS A THIEF: they share
+; their colours on a VGA and one cannot leave the others (osim.py THIEVES). Places in
 ; 64ths of a unit, words. Included by ffoc.asm.
 ; =============================================================================
 
-; ffo_sin - r14(SIN[a >> 6] CX): AX = a, 65,536 a turn -> DX. ffo_cos: the cosine. Clobbers
-; AX, BX, CL not CX
-ffo_cos:
-    add ah, 40h                 ; (a quarter of a turn on)
+; ffo_sin - r14(SIN[a >> 6] CX): AX = a, 65,536 a turn -> DX. Clobbers AX, BX
 ffo_sin:
     mov bl, ah                  ; the entry: a >> 6, a word each
     mov bh, 0
@@ -24,49 +22,61 @@ ffo_sin:
     FP_R14D
     ret
 
-; ffp_gull_place - OSim.gull_place(n): SI = 2 n: where its place in the round is now.
-; Clobbers AX, BX, CX, DX, DI
+; ffp_gull_place - OSim.gull_place(n), of all three: each a third of the twelve places behind the
+; last. Clobbers AX, BX, CL, SI
 ffp_gull_place:
-    mov ax, [ffs_lap]
-    or si, si
-    jz .a
-    add ax, [ffq + FFQ_THIRD]
-    cmp si, 2
-    je .a
-    add ax, [ffq + FFQ_THIRD]
-.a:
-    mov di, ax
-    mov cx, [ffo + FFO_GULLRX]
-    call ffo_cos
-    add dx, [ffo + FFO_GULLX]
-    mov [ffs_gx + si], dx
-    mov ax, di
-    mov cx, [ffo + FFO_GULLRY]
-    call ffo_sin
-    add dx, [ffo + FFO_GULLY]
-    mov [ffs_gy + si], dx
+    mov bx, [ffs_lap]
+    xor si, si
+.g:
+    push bx
+    shl bx, 1                   ; (a place is two words of FFO_GULLP, read where the chunk is)
+    shl bx, 1
+    add bx, [ffe_l + FFL_PROPS]
+    mov ax, [bx + FFO_GULLP]
+    mov [ffs_gx + si], ax
+    mov ax, [bx + FFO_GULLP + 2]
+    mov [ffs_gy + si], ax
+    call ffo_gulls_line
+    pop bx
+    add bx, byte 4
+    cmp bx, byte 12
+    jb .n
+    sub bx, byte 12
+.n:
+    inc si
+    inc si
+    cmp si, byte 6
+    jb .g
     ret
 
 ; -----------------------------------------------------------------------------
-; ffo_about - an image's: one gull moves, and the diver or the shoal (every eighth step
-; each); and the bottle. Clobbers all but DS
+; ffo_about - an image's: the gulls hop when it is time (OSim.gulls_hop), the diver or the shoal
+; moves (every eighth step each); and the bottle. Clobbers all but DS
 ; -----------------------------------------------------------------------------
 ffo_about:
 ..@ffo_t_about0:
-    mov ax, [ffq + FFQ_LAP]
-    add [ffs_lap], ax
-    mov si, [ffs_beat]
-    lea ax, [si + 1]
-    cmp al, 3
-    jb .b
-    xor ax, ax
-.b:
+    mov ax, [ffs_beat]
+    cmp word [ffs_rush], 0      ; (one was hit: they go quicker)
+    je .beat
+    dec word [ffs_rush]
+    cmp ax, [ffq + FFQ_HOP_Q]
+    jbe .beat
+    mov ax, [ffq + FFQ_HOP_Q]
+.beat:
+    dec ax
     mov [ffs_beat], ax
-    push si
-    call ffp_gull_moves
-    pop si
-    shl si, 1
-    call ffo_gulls_line
+    jnz .hopped
+    mov ax, [ffq + FFQ_HOP]
+    mov [ffs_beat], ax
+    mov ax, [ffs_lap]
+    inc ax
+    cmp al, 12
+    jb .lap
+    xor ax, ax
+.lap:
+    mov [ffs_lap], ax
+    call ffp_gull_place
+.hopped:
     test byte [ffs_t], 4
     jz .fish
     call ffp_diver_moves
@@ -99,150 +109,6 @@ ffo_about:
     mov [ffs_botx], ax
 .r:
 ..@ffo_t_about1:
-    ret
-
-; -----------------------------------------------------------------------------
-; ffp_gull_moves - OSim.gull_moves(n): SI = n. Clobbers all but DS
-; -----------------------------------------------------------------------------
-ffp_gull_moves:
-    mov bx, [ffs_th]
-    or bx, bx
-    jz .place
-    cmp si, [ffs_thn]
-    je .thief
-.place:
-    shl si, 1
-    jmp ffp_gull_place
-.thief:
-    cmp word [ffs_state], FFST_HOLD ; (its clock stands with the rest: as the state is NOW)
-    jne .go
-    cmp word [ffs_hold], FFOH_SHUT
-    je .go
-    ret
-.go:
-    shl si, 1
-    inc word [ffs_thk]
-    mov cx, [ffs_thk]           ; CX = its moves so far
-    cmp bl, FFOT_FLIES
-    je .flies
-    ja .home
-    cmp cx, [ffq + FFQ_GO]
-    jae .there
-    mov ax, [ffs_hx]
-    add [ffs_gx + si], ax
-    mov ax, [ffs_hy]
-    add [ffs_gy + si], ax
-    ret
-.there:
-    mov ax, [ffo + FFO_PIER]
-    mov [ffs_gx + si], ax
-    mov ax, [ffo + FFO_PIER + 2]
-    mov [ffs_gy + si], ax
-    mov word [ffs_th], FFOT_FLIES
-    mov word [ffs_thk], 0
-    ret
-.flies:
-    cmp cx, [ffq + FFQ_FLY]
-    ja .away
-    mov ax, cx
-    mul word [ffq + FFQ_FLY_X]
-    neg ax
-    add ax, [ffo + FFO_PIER]
-    mov [ffs_gx + si], ax
-    mov ax, cx
-    mul word [ffq + FFQ_FLY_B]
-    push cx
-    mov cx, [ffq + FFQ_FLY_RB]
-    call ffo_sin
-    pop ax
-    mov di, dx
-    mul word [ffq + FFQ_FLY_A]
-    mov cx, [ffq + FFQ_FLY_RA]
-    call ffo_sin
-    sub di, dx
-    add di, [ffo + FFO_PIER + 2]
-    mov [ffs_gy + si], di
-    ret
-.away:
-    mov ax, [ffo + FFO_OFF]
-    mov [ffs_hx], ax
-    mov [ffs_gx + si], ax
-    mov ax, [ffo + FFO_OFF + 2]
-    mov [ffs_hy], ax
-    mov [ffs_gy + si], ax
-    FP_EMIT FFEV_AWAY
-; ffo_thome - it goes home; and when the next is. Clobbers AX
-ffo_thome:
-    mov word [ffs_th], FFOT_HOME
-    mov word [ffs_thk], 0
-    mov ax, [ffq + FFQ_THIEF_T]
-    mov [ffs_thief_t], ax
-    ret
-ffp_gull_moves.home:            ; so much of the way to where it should be
-    push cx
-    call ffp_gull_place
-    pop ax
-    cmp ax, [ffq + FFQ_HOME]
-    jb .on
-    mov word [ffs_th], FFOT_NONE
-    ret
-.on:
-    mul word [ffq + FFQ_HOME_R]
-    mov cx, ax                  ; CX = f, 32,768 the whole
-    lea bx, [ffs_gx + si]
-    mov di, [ffs_hx]
-    call .part
-    lea bx, [ffs_gy + si]
-    mov di, [ffs_hy]
-.part:
-    mov ax, [bx]
-    sub ax, di
-    imul cx
-    shl ax, 1
-    rcl dx, 1
-    add dx, di
-    mov [bx], dx
-    ret
-
-; ffp_steal - OSim.steal(): the gull nearest the pier goes for an ice cream. Clobbers all
-; but DS
-ffp_steal:
-    mov cx, 7FFFh
-    xor si, si
-.g:
-    mov ax, [ffs_gx + si]
-    sub ax, [ffo + FFO_PIER]
-    FP_ABS
-    mov bx, ax
-    mov ax, [ffs_gy + si]
-    sub ax, [ffo + FFO_PIER + 2]
-    FP_ABS
-    add ax, bx
-    cmp ax, cx
-    jge .n
-    mov cx, ax
-    mov di, si
-.n:
-    inc si
-    inc si
-    cmp si, 6
-    jb .g
-    mov ax, [ffo + FFO_PIER]    ; (a move of the way there, until it is there)
-    sub ax, [ffs_gx + di]
-    imul word [ffq + FFQ_GO_R]
-    FO_R16
-    mov [ffs_hx], ax
-    mov ax, [ffo + FFO_PIER + 2]
-    sub ax, [ffs_gy + di]
-    imul word [ffq + FFQ_GO_R]
-    FO_R16
-    mov [ffs_hy], ax
-    shr di, 1
-    mov [ffs_thn], di
-    mov word [ffs_th], FFOT_GOES
-    mov word [ffs_thk], 0
-    mov ax, di
-    FP_EMIT FFEV_STEAL, al
     ret
 
 ; ffp_diver_moves - OSim.diver_moves(). Clobbers AX, BX, SI

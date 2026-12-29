@@ -858,6 +858,8 @@ ffv_pwin:
     jne .some
     cmp byte [ffv_pbo], 0
     jne .some
+    cmp word [ffv_zfst], 0
+    jne .some
 .r:
     ret
 .late:
@@ -877,6 +879,10 @@ ffv_pwin:
     pop es
     push ds
     mov ds, [ffv_cseg]          ; DS = the colours', ES = ours
+    cmp word [es:ffv_zfst], 0
+    je .nfst
+    call ffv_zfirst
+.nfst:
     cmp byte [es:ffv_pbo], 0
     je .g
     cmp cl, 16 + FFV_PGC
