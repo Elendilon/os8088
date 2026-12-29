@@ -1057,7 +1057,7 @@ ff_claimall:
     mov cl, 4
     shr ax, cl
     xor cx, cx
-    mov bl, SEG_SUB
+    mov bl, SEG_SUBC            ; (with a code half: EIGHT WAYS' pictures on a VGA are code)
     call OSAPI_SEG
     mov bx, dx
     pop cx

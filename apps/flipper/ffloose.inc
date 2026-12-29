@@ -1054,7 +1054,9 @@ ffv_lrun:
     push cs
     mov ax, .back
     push ax
-    push es
+    mov ax, es                  ; (code by its claim's code selector: on kern_mega the data's is not to be run)
+    add ax, [ffv_cstep]
+    push ax
     push word [es:si + 2]
     mov ds, [ffv_vseg]
     retf                        ; STKBALANCE-OK: into the part's code, whose own far return comes to .back
@@ -1063,6 +1065,8 @@ ffv_lrun:
     mov al, 0Fh
     out dx, al
     ret
+
+ffv_cstep:  dw 0                ; from a claim's data selector to its code's (0 in real mode)
 
 ; ffv_ldrop - sprite BX is to change and a thing's cell is half made: where the two meet the cell has it as it
 ; was, beside the thing too, and would put that back. The half is dropped (FFLO_REST: AL = 0). Clobbers
