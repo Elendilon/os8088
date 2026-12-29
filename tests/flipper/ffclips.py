@@ -7,6 +7,7 @@ picture of every refresh and held against the clip's own pictures and the page b
 Told, a clip:
   its last    how long its last picture stood there, whole; it is to be a third of a second
   after it    from the first refresh without it to the first with the whole of the page that is up then, and how long the display had part of one picture and part of another meanwhile
+    ... --twice                            # a hold behind a hold, which begins so many tenths after the one before it is over: the same clip, and another. How many pictures of the second are seen, whole
 Only a display that is all in the view, with no ball by it, is judged. Exit 1 when a last picture never stood whole, or for less than 0.3 s while its display was in the view.
 """
 import argparse
@@ -22,6 +23,62 @@ sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests" / "flipper")]
 HZ = 4772727
 #            where the ball is (units; or the model's own place for it), and which display
 AT = dict(gondola=("gondola_out", 0), hang=((120, 210), 0), sunset=((120, 210), 0), spout=((160, 742), 1), gold=("gold_out", 1), pearl=("clam_out", 1), scoop=("pelican_out", 0), hook=("boy_out", 0))
+
+
+GAPS = (.1, .5, 1.0, 1.5, 3.0)
+PAIRS = (("gondola", "gondola"), ("gondola", "scoop"), ("gold", "gold"), ("scoop", "hook"))
+
+
+def twice(job):
+    """(the first's name, the second's), a machine -> [(gap, the second's pictures seen whole, the soonest, the last of them stood)]"""
+    (one, two), machine = job
+    import ffscene as X
+    import ffdmd
+    import ffsurfshow as SH
+    s, out = X.Stage(machine), []
+    try:
+        g, m, G, S, sim = s.g, s.m, s.G, s.S, s.sim
+        np, A = G.np, S.A
+        dac = np.array([(4, 2, 0), (20, 13, 3), (40, 26, 6), (63, 42, 10)])
+        see = lambda b: (np.frombuffer(bytes(b), np.uint8)[:, None] >> np.array([6, 4, 2, 0]) & 3).reshape(24, 64)      # noqa: E731
+
+        def hold(name, left=None):
+            at, on = AT[name]
+            why = SH.CLIPS.index(name) + 1
+            s.ball(*sim.T[at])
+            s.w("safe_t", 600), s.w("timer", left or sim.K["HOLD"][why]), s.w("hold", why), s.w("clipon", on), s.w("clip", why), s.w("state", A["FFST_HOLD"])
+        fr = [see(b) for b in ffdmd.load(SH.DIR / "clips" / (two + ".json"))[1]]
+        for gap in GAPS:
+            hold(one, 70)                                  # (half a second of it left)
+            for _ in range(200):
+                m.advance(frames=1)
+                if g.word(g.eat("ffs_state")) != A["FFST_HOLD"]:
+                    break
+            m.advance(cycles=int(gap * HZ), exact=True)
+            hold(two)
+            c0, seen, firsts, stood = m.status()["cycles"], [], None, 0
+            while True:
+                cam = s.look()
+                t = (s.c - c0) / HZ
+                x, y = S.DISPLAYS[AT[two][1]]
+                if cam is not None and cam <= y and y + 48 <= cam + 200 and not any(abs(by + 16 - y - 24) < 42 for _, by, _, _ in s.over):
+                    d = np.abs(G.o[y - cam:y - cam + 48:2, x:x + 128:2][:, :, None, :] - dac).sum(-1).argmin(-1)
+                    k = next((k for k, f in enumerate(fr) if (f == d).all() and k >= (seen[-1] if seen else 0)), None)
+                    if k is not None:
+                        late = t * 12 - k
+                        if k < len(fr) - 1 and -2 < late < 8 and (not seen or k > seen[-1]):      # (its own, in its time: not what stood there)
+                            seen.append(k)
+                            firsts = firsts or t
+                    stood += bool((fr[-1] == d).all()) and t * 12 > len(fr) - 1
+                if t > len(fr) / 12 + .8:
+                    break
+            out.append((gap, len(seen), len({f.tobytes() for f in fr[:-1]}), firsts, stood * 1000 / 70))
+            s.w("clip", 0), s.w("state", 0), s.w("hold", 0)
+            s.ball(160 * 256, 40000)
+            s.go(1.6)
+    finally:
+        s.rig.close()
+    return one, two, out
 
 
 def play(job):
@@ -159,8 +216,20 @@ def main():
     ap.add_argument("clips", nargs="*")
     ap.add_argument("--machine", default="os8088_xt_vga_sb_pvga1a")
     ap.add_argument("--shots", action="store_true")
+    ap.add_argument("--twice", action="store_true")
     a = ap.parse_args()
     os.chdir(ROOT)
+    if a.twice:
+        with mp.get_context("spawn").Pool(3) as p:
+            got = p.map(twice, [(q, a.machine) for q in PAIRS], 1)
+        ok = True
+        for one, two, v in got:
+            for gap, n, of, first, stood in v:
+                good = n >= of // 3 and stood >= 250
+                ok &= good
+                print("%-8s %.1f s behind %-8s %2d of its %2d pictures seen whole, the first after %s ms; its last stood %4d ms%s" % (two, gap, one, n, of, first and int(first * 1000), stood, "" if good else "   NOT PLAYED"))
+        print("ok" if ok else "FAILED")
+        return 0 if ok else 1
     names = [n for n in SH.CLIPS if not a.clips or n in a.clips]
     jobs = [(q, a.machine, a.shots) for q in (names[0::3], names[1::3], names[2::3]) if q]
     with mp.get_context("spawn").Pool(3) as p:

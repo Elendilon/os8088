@@ -398,6 +398,9 @@ ffow_start:
     dec al
     js .r
     mov [ffe_clipq], al
+    mov ax, [ffs_t]
+    sub ax, dx
+    mov [ffow_t0], ax
 .r:
     ret
 
@@ -412,18 +415,21 @@ ffow_clipq:
     jne .n2
     mov byte [ffe_dhalf], 1
 .n2:
+    mov bx, [ffs_t]
+    sub bx, dx                  ; BX = the step it began in
+    mov [ffe_clipt0], bx
+    cmp bx, [ffow_t0]
+    jne .anew
     cmp al, [ffe_clip]
     je .same
-    mov [ffe_clip], al          ; (one hold ran into another)
-    push dx
+.anew:                          ; ANOTHER HOLD'S, with this one's last picture still there: from its first, whatever
+    mov [ffow_t0], bx           ; clip it is. (The same one's did not: the module stood at its end)
+    mov [ffe_clip], al
     xor ah, ah
     FFE_VCALL FFV_DCLIP
     mov [ffe_clipn], ax
-    pop dx
+    mov word [ffe_clipkd], 0
 .same:
-    mov ax, [ffs_t]
-    sub ax, dx
-    mov [ffe_clipt0], ax
     cmp al, al                  ; (ZF = 1, CF = 0)
     ret
 .end:                           ; IT IS OVER. On a VGA its last picture is on the glass whole, and stands a
@@ -482,6 +488,7 @@ FFOW_ENDS   equ 48              ; steps the last picture of a clip stands (a thi
 FFOW_ENDMAX equ 168             ; ...and from its end to the page behind it at the most
 ffow_end:   db 0                ; 0: no clip is ending; 1: its last picture is on its way; 2: it stands
     align 2, db 0
+ffow_t0:    dw 0                ; the step the clip that shows began in
 ffow_et:    dw 0                ; since when, ...
 ffow_ew:    dw 0                ; ...and since when whole
 
