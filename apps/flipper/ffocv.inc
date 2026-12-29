@@ -190,8 +190,10 @@ ffov_event:
     mul byte [ffq + FFQ_TENTH]
     add ax, [ffs_t]
     mov [ffov_lookt], ax
+    push si
     mov si, FFOVW_LOOK
     call ffov_sched
+    pop si
     mov al, [ffov_facesw + si]
     mov ah, al
     and ax, 0F00Fh
