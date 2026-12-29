@@ -3019,46 +3019,127 @@ ff_vgaart:
 .r:
     ret
 
-; ff_ballmore - A HERCULES'S ROLL FRAMES AT THEIR SHIFTS, as many of the three as there is
-; memory for with FF_SPARE KB left over (FLIPPER-SPEC 122.3): a launch does without them,
-; and lays such a frame 2k to 3k clocks slower. Clobbers all but DS, ES
+; ff_ballmore - WHAT THERE IS MEMORY FOR AND A LAUNCH DOES WITHOUT, on the ring cards, with FF_SPARE KB
+; left over, in ONE claim, for on either card it is the launch's eighth:
+;   a Hercules's roll frames at their shifts, as many of the three as there is room for
+;       (FLIPPER-SPEC 122.3): such a frame is laid 2k to 3k clocks slower without
+;   before them, as much as there is room for, the flippers' changes of pose as code (ffpcode.inc,
+;       FLIPPER-SPEC 126): 5k to 7k clocks a flipper. First in the claim, for the claim is what has
+;       a code selector
+; Clobbers all but DS, ES
 FF_SPARE    equ 8
+FF_FINCC    equ 36 * 64         ; paragraphs: all of EIGHT WAYS', which has the most: a CGA's...
+FF_FINCH    equ 51 * 64
+FF_FINCL    equ 6 * 64          ; ...and under this it is not worth it
+FF_BALLP    equ FFB6_READY / 16 ; a shift's roll frames; and a paragraph before them all
 ff_ballmore:
+    xor ax, ax
+    mov [ff_link + FFL_FINC], ax
+    cmp byte [ff_card], FFK_VGA
+    jne .ring
+    ret
+.ring:
     cmp byte [ff_card], FFK_HERC
-    jne .r
-    mov word [ff_link + FFL_BALL1], 0
+    jne .room
+    mov [ff_link + FFL_BALL1], ax
+.room:
+    call .sizes
+    or ax, bx
+    jz .r
+    call ff_dropshell           ; (a CGA's: a Hercules's has gone)
+    call .sizes                 ; AX = the code's paragraphs, BX = how many shifts, CX = theirs
+    push ax
+    push bx
+    add ax, cx
+    jz .none
+    mov bl, MEMP_CLAIM
+    call OSAPI_MEM_P
+    jc .none
+    call ff_addclaim
+    pop bx
+    pop ax
+    push es
+    or ax, ax
+    jz .balls
+    mov [ff_link + FFL_FINC], dx
+    mov es, dx
+    push ax
+    mov cl, 4
+    shl ax, cl
+    mov [es:0], ax
+    pop ax
+.balls:
+    or bx, bx
+    jz .done
+    push bx
+    or ax, ax
+    jz .front
+    xor cx, cx
+    mov bl, SEG_SUB
+    call OSAPI_SEG              ; DX = a segment over what is behind the code
+.front:
+    pop bx
+    jc .done
+    mov es, dx
+    mov [es:0], bx
+    mov [ff_link + FFL_BALL1], dx
+.done:
+    pop es
+.r:
+    ret
+.none:
+    pop bx
+    pop ax
+    ret
+.sizes:                         ; -> AX = the code's paragraphs, BX = the shifts, CX = theirs
     mov bl, MEMP_AVAIL
     call OSAPI_MEM_P            ; AX = the longest run, BX = all of it, paragraphs
     sub bx, FF_SPARE * 64
-    jbe .r
+    jbe .s0
+    cmp byte [ff_shin], 0       ; (with the shell still there the runs are not what they will be)
+    jne .all
     cmp ax, bx
-    jbe .l
+    jb .s1
+.all:
     mov ax, bx
-.l:
-    xor dx, dx
-    dec ax
-    mov cx, FFB6_READY / 16
-    div cx                      ; AX = how many
-    or ax, ax
-    jz .r
-    cmp ax, 3
-    jbe .n
-    mov ax, 3
-.n:
-    push ax
-    mul cx
-    inc ax
-    mov bl, MEMP_CLAIM
-    call OSAPI_MEM_P
-    pop ax
-    jc .r
-    push es
-    mov es, dx
-    mov [es:0], ax
-    pop es
-    mov [ff_link + FFL_BALL1], dx
-    call ff_addclaim
-.r:
+.s1:
+    cmp ax, 0FFEh               ; (one claim)
+    jbe .s2
+    mov ax, 0FFEh
+.s2:
+    xor bx, bx
+    xor cx, cx
+    mov dx, FF_FINCC
+    cmp byte [ff_card], FFK_HERC
+    jne .code
+    mov dx, FF_FINCH
+.b:
+    cmp bl, 3
+    jae .b1
+    add cx, FF_BALLP
+    inc bx
+    cmp cx, ax
+    jb .b
+    dec bx
+    sub cx, FF_BALLP
+.b1:
+    or bx, bx
+    jz .code
+    inc cx
+.code:
+    sub ax, cx
+    cmp ax, dx
+    jbe .c1
+    mov ax, dx
+.c1:
+    cmp ax, FF_FINCL
+    jae .r
+    xor ax, ax
+    ret
+.s0:
+    xor ax, ax
+    xor bx, bx
+    xor cx, cx
     ret
 
 ; ff_castin - WHAT STANDS IN ONE PLACE AND CHANGES ITS PICTURE (FFC_CAST, the VGA's:

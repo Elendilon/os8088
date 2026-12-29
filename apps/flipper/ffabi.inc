@@ -362,7 +362,9 @@ FFL_SND     equ FFL_EGA + 2     ; THE SPINE'S SOUND, ITS OUTPUT (FLIPPER-SPEC 11
                                 ; FFL_SDS as the key sampler is. The engine calls it once a
                                 ; frame that has the ball at every refresh, behind the
                                 ; frame's first image. Clobbers all but DS, ES, SS:SP
-FFL_SIZE    equ FFL_SND + 4
+FFL_FINC    equ FFL_SND + 4     ; the ring cards': a claim for the flippers' changes of pose as
+                                ; code, its bytes in its first word (ffpcode.inc; 0: none)
+FFL_SIZE    equ FFL_FINC + 2
 
 ; --- settings (FLIPPER-SPEC 8.3) ------------------------------------------------
 FFS_RATE2   equ 1               ; the ball drawn every refresh (else half)

@@ -91,6 +91,10 @@ def sprites(S, card):
         for rid in order(S):
             out.append(dict(K.boxed(card, posed(S, card, rid), plate), drv=("EVENT", 0), cls=CLASS.get(rid, "SLOW"), name=rid))
         per = K.PERB[card]
+        for f in out[:S.NFL]:                      # (A FLIPPER'S BOX BEGINS WHERE A ROW OF THE RING DOES, so that a pose's own rows do: ffpcode.inc
+            d = f["y"] % {"cga": 2, "herc": 4}[card]                        # runs whole rows of them)
+            more = [bytes(v) for v in plate[f["y"] - d:f["y"], f["x"] * per:(f["x"] + f["w"]) * per]]
+            f.update(y=f["y"] - d, h=f["h"] + d, data=[more + list(q) for q in f["data"]], rows=[(a + d, b + d) if b > a else (a, b) for a, b in f["rows"]])
         for i, f in enumerate(out):
             f["plate"] = [bytes(v) for v in plate[f["y"]:f["y"] + f["h"], f["x"] * per:(f["x"] + f["w"]) * per]]
             f["own"] = own(f, f["plate"], i < S.NFL)
