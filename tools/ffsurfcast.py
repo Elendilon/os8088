@@ -42,18 +42,24 @@ def boxes(bare, sprites, pal, used):
     """-> [(name, x, y, [a picture, HOLE where the plate is let be])]: of each box the addresses that any two of its pictures have another, whole; none that a flipper or a display writes."""
     import numpy as np
     import base64
-    extra = {"gold0": gold(pal, 0), "gold1": gold(pal, 1)}
+    extra = {"gold0": gold(pal, 0)}
     out = []
+
+    def lay(pic, q):
+        n, dy = q if isinstance(q, tuple) else (q, 0)
+        s = extra.get(n) or sprites[n]
+        px = np.frombuffer(s.get("raw") or base64.b64decode(s["px"]), np.uint8).reshape(s["h"], s["w"])
+        win = pic[s["y"] + dy:s["y"] + dy + s["h"], s["x"]:s["x"] + s["w"]]
+        win[px[:, :win.shape[1]] != 0] = px[:, :win.shape[1]][px[:, :win.shape[1]] != 0]
+    order = ["CLAM", "MORAY", "BOAT", "CAR", "SPLAT"]               # (as ffsurf.py CAST paints them on the plate: where two meet by a pixel each has the other as a game begins)
     for name, poses in BOXES:
         pics = []
         for q in poses:
             pic = bare.copy()
-            if q:
-                n, dy = q if isinstance(q, tuple) else (q, 0)
-                s = extra.get(n) or sprites[n]
-                px = np.frombuffer(s.get("raw") or base64.b64decode(s["px"]), np.uint8).reshape(s["h"], s["w"])
-                win = pic[s["y"] + dy:s["y"] + dy + s["h"], s["x"]:s["x"] + s["w"]]
-                win[px[:, :win.shape[1]] != 0] = px[:, :win.shape[1]][px[:, :win.shape[1]] != 0]
+            for n in order:
+                z = q if n == name else dict(BOXES)[n][0]
+                if z:
+                    lay(pic, z)
             mid = pic[200:424]                                      # (between the ends no colour is an end's: a view of the other end has it another)
             for e in [e for e in np.unique(mid) if 48 <= e < 64 or e >= 192]:
                 mid[mid == e] = near(pal, *(int(v) for v in pal[e]))

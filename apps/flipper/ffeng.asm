@@ -1982,6 +1982,10 @@ ffe_dlate:
     call [ffth + FFTH_PAGE]
     mov [ffe_dpend], al
     mov byte [ffe_dwait], 1
+    test byte [ffe_k + FFK_FLAGS], FFKF_PRE ; (a page of which the module has a part: ffe_display's .s2)
+    jz .write
+    cmp al, 2
+    je .r
 .write:
     cmp byte [ffe_dwait], 0
     je .r
@@ -4819,7 +4823,7 @@ ffe_dline:  times FFW_COLS + 2 db 0
 ffe_z1:
     align 2, db 0
 %ifdef FF_TEST
-FFE_TBATCH  equ 15              ; (ffe2.py and ffk2.py have it too; ffstage.py reads it here)
+FFE_TBATCH  equ 14              ; (ffe2.py and ffk2.py have it too; ffstage.py reads it here)
 FFE_TSNAPM  equ 104             ; (a step's log, at most: 640K's 102. The test engine is a
                                 ; segment, all but some 1,500 bytes: FLIPPER-SPEC 95.6)
 ffe_tlist:  dw 0                ; the table's (its FFTH_INIT)

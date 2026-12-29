@@ -107,7 +107,7 @@ def shoot(S, f, ev, arg=None, at=None):
 
 
 CALM = dict(hang_t=0, sun_t=0, safe_t=0, push_t=0, smack_t=0, boat_t=0, dive_t=0, dirt_t=0, thief_t=600, toss_t=[0, 0], turn_t=0, splat_t=0, set_t=600, shoal_t=600, shk=0, botx=0, th=0, thk=0,
-            dirt=0, dropy=0, waves=[0, 0], wavef=[0, 0], extra=0, fed=0, gulls=0, whale=0, first=0, top=0, setn=0, nip=0, blows=[0, 0, 0], bump0=0, bump1=0, bump2=0, dunk_n=0, sunlap=0, suns=0,
+            dirt=0, dropy=0, rush=0, waves=[0, 0], wavef=[0, 0], extra=0, fed=0, gulls=0, whale=0, first=0, top=0, setn=0, nip=0, blows=[0, 0, 0], bump0=0, bump1=0, bump2=0, dunk_n=0, sunlap=0, suns=0,
             pot=2, got=0, ball=1, turn=0, hint=0)
 
 
@@ -140,16 +140,6 @@ def stages(rate):
     def diver(S, f):
         return shoot(S, f, "DIVER", at=(S.dvx / 64, S.dvy / 64))
 
-    def thief(k):
-        """The first gull off with an ice cream, k of its moves on; and the ball for it, or in the sky."""
-        def make(S, f):
-            c = twin(S)
-            put(c, dict(f, th=o.TH_FLIES, thn=0, thk=k - 1))
-            c.gull_moves(0)
-            f = dict(f, th=o.TH_FLIES, thn=0, thk=k, gx=c.gx, gy=c.gy, beat=1)
-            return shoot(S, f, "CAUGHT", 0, (c.gx[0] / 64, c.gy[0] / 64)) if k < 60 else dict(f, loose=(160 * 256, 60 * 307, 0, 0))
-        return make
-
     def shoal(S, f):
         """In the middle of it, right of the television."""
         c = twin(S)
@@ -160,7 +150,7 @@ def stages(rate):
     def drops(S, f):
         """The first gull over his head, with something to let go."""
         c = twin(S)
-        c.lap = 0xC000
+        c.lap = 9                                         # (line 175, a little to the left of the middle: osim.py's places)
         for n in range(3):
             c.gull_place(n)
         return at(130, 400)(S, dict(f, lap=c.lap, gx=c.gx, gy=c.gy))
@@ -193,10 +183,7 @@ def stages(rate):
     go(2, hit("BOY"), got=10)
     go(4, drops, NEVER, dirt=1, dirt_t=700)
     go(2, at(130, 560), splat_t=100)                                                     # washed off
-    go(2, at(160, 60), thief_t=1)                                                        # stop thief
-    for n in range(4):
-        go(2.6, thief(24), caught=n)
-    go(2, lambda S, f: thief(S.K["FLY"] - 1)(S, f))                                      # over the cliff
+    assert not o.THIEVES                                                                 # (no gull goes for an ice cream: a stage of it, when one does)
     # the sea
     go(1, floats(160), L)                                                                # its own fin has it: no push
     go(1, floats(70), R)

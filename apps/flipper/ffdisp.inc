@@ -182,7 +182,11 @@ ffe_display:
     ; looked at in what the frame turns out to have, before its sync (ffe_dlate)
     cmp byte [ffe_dsig + 1], 6
     jne .txt1
-    mov byte [ffe_dpend], 1
+    or byte [ffe_dpend], 1
+    cmp byte [ffe_dpend], 3     ; (2 stays: part of a page is with the module, below)
+    jne .own2
+    dec byte [ffe_dpend]
+.own2:
     mov al, [ffe_dheld]
     or al, [ffe_note]           ; (attract's pages too: a view that pans)
     or al, [ffn_on]             ; (and what the engine puts up in its place: 95)
@@ -398,6 +402,14 @@ ffe_display:
 .s3:
     mov byte [ffe_dage], 0
 .s2:
+    cmp byte [ffe_dpend], 2     ; (PART OF A PAGE is with the module, and a VGA's module has its rows on the glass
+    jne .s5                     ; as it writes them: none till it has all of it. FFG_WHOLE, FLIPPER-SPEC 126.4)
+    cmp byte [ffe_dsig + 1], 6
+    jne .s5
+    test byte [ffe_k + FFK_FLAGS], FFKF_PRE
+    jz .s5
+    xor ax, ax
+.s5:
     mov [ffe_dbud], ax
     mov cx, [ffe_clipk]         ; (the clip's frame: the engine's reckoning)
     FFE_VCALL FFV_DSHOW

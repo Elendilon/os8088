@@ -11,6 +11,7 @@
 %define FFG_VAL ffow_val
 %define FFG_SLOT ffow_slot
 FFG_LONG    equ FFWV_BALL
+%define FFG_WHOLE
 FFG_WORDS   equ FFWV_FIN
 FFOW_LEAST  equ 5300            ; counts: the dearest thing on a page, its large letters
 %include "ffpages.inc"
