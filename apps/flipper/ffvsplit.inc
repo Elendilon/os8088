@@ -324,6 +324,10 @@ ffv_zset:
     mov [ffv_zw + FFPL_NEW], al
     test al, FFPL_SAME
     jnz .hit
+    test al, FFPL_SOME
+    jz .all
+    jmp ffv_zset.some
+.all:
     mov [ffv_peng], es
     mov di, ffv_zw + FFPL_FR    ; THE STATES' FRAMES
     push ds
@@ -424,6 +428,30 @@ ffv_zset:
     jmp short ffv_zmarch
 .r:
     ret
+
+ffv_zset.some:                  ; WHAT HAS ANOTHER FRAME, and says so
+    mov dx, [es:si + FFPL_MASK]
+    push si
+    mov bx, si
+    xor si, si
+.sl:
+    shr dx, 1
+    jnc .sn
+    mov al, [es:bx + si + FFPL_FR]
+    mov [ffv_zw + FFPL_FR + si], al
+    push bx
+    push dx
+    push si
+    call ffv_zst
+    pop si
+    pop dx
+    pop bx
+.sn:
+    inc si
+    or dx, dx
+    jnz .sl
+    pop si
+    jmp ffv_zset.hit
 
 ; ffv_zmarch - THE RUNS THE ENGINE HAS IN STEP with its music: ES:SI's FFPL_MF, a frame and 1
 ; each. Where one is let go again the clock has it from there (RN_LEFT). Runs that turn the
