@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """EIGHT WAYS ON A VGA: IS EVERYBODY WHOLE, AND HOW SOON (FLIPPER-SPEC 126.6)? A game played, and what is said of it is read off the finished picture of every refresh, not off what the game means to show.
 
-    python3 tests/flipper/ffwhole.py [--busy] [--secs 40] [--seed 1] [--machine os8088_xt_vga_sb_pvga1a] [--both] [--shots]
+    python3 tests/flipper/ffwhole.py [--busy] [--secs 40] [--seed 1,2] [--machine os8088_xt_vga_sb_pvga1a] [--both] [--shots]
     --busy    over ffplay.py's player a Shift every third of a second or so, whatever the ball does
     --both    the two of them, side by side
 
@@ -301,10 +301,6 @@ def report(r):
     rec = r["rec"]
     dt = (rec[-1]["c"] - rec[0]["c"]) / HZ
     print("==== %s, %s: %.0f s, %d finished pictures" % ("BUSY" if r["busy"] else "PLAYED", r["machine"], dt, len(rec)))
-    print("  how soon the whole of an answer is on the glass, ms:")
-    for (e, who), v in sorted(answers(r).items()):
-        ok = sorted(q for q in v if q is not None)
-        print("    %-9s %-9s %s" % (e.lower(), who, "%3d of %3d; middle %4d, worst %4d" % (len(ok), len(v), ok[len(ok) // 2], ok[-1]) if ok else "none of %d" % len(v)))
     print("  in parts: %d of %d looks (%s)%s" % (len(r["parts"]), sum(r["seen"].values()), ", ".join("%s %d" % q for q in r["seen"].items()), ": " + str(r["parts"][:12]) if r["parts"] else ""))
     play_ = [i for i in range(1, len(rec)) if rec[i]["frames"] != rec[i - 1]["frames"]]
     fr = (rec[-1]["frames"] - rec[0]["frames"]) & 0xFFFF
@@ -331,23 +327,38 @@ def report(r):
     return not r["parts"]
 
 
+def soon(rs):
+    """How soon, over all the games that were asked for."""
+    print("  how soon the whole of an answer is on the glass, ms:")
+    all_ = {}
+    for r in rs:
+        for k, v in answers(r).items():
+            all_.setdefault(k, []).extend(v)
+    for (e, who), v in sorted(all_.items(), key=lambda q: (q[0][1], q[0][0])):
+        ok = sorted(q for q in v if q is not None)
+        print("    %-9s at %-9s %s" % (who, e.lower(), "%3d of %3d; middle %4d, worst %4d" % (len(ok), len(v), ok[len(ok) // 2], ok[-1]) if ok else "none of %d" % len(v)))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--busy", action="store_true")
     ap.add_argument("--both", action="store_true")
     ap.add_argument("--shots", action="store_true")
     ap.add_argument("--secs", type=float, default=40)
-    ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--seed", default="1", help="or several, with commas")
     ap.add_argument("--machine", default="os8088_xt_vga_sb_pvga1a")
     a = ap.parse_args()
     os.chdir(ROOT)
-    jobs = [(b, a.secs, a.seed, a.machine, a.shots) for b in ((False, True) if a.both else (a.busy,))]
+    jobs = [(b, a.secs, int(z), a.machine, a.shots) for z in a.seed.split(",") for b in ((False, True) if a.both else (a.busy,))]
     if len(jobs) > 1:
-        with mp.get_context("spawn").Pool(2) as p:
-            got = p.map(play, jobs)
+        with mp.get_context("spawn").Pool(3) as p:
+            got = p.map(play, jobs, 1)
     else:
         got = [play(jobs[0])]
     ok = [report(r) for r in got]
+    for busy in sorted({r["busy"] for r in got}):
+        print("==== %s" % ("BUSY" if busy else "PLAYED"))
+        soon([r for r in got if r["busy"] == busy])
     return 0 if all(ok) else 1
 
 
