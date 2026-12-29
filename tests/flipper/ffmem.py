@@ -10,6 +10,7 @@ FF_NOBUILD=1: build/ is there already.
 """
 import argparse
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -26,6 +27,7 @@ import ffe1                # noqa: E402
 A = ffe1.T.A
 CODE = {"eh": "ffeh", "k640": "ffk640", "esc": "ffesc", "ways": "ffoc"}
 IMG = {"eh": "event360.img", "k640": "640k-360.img", "esc": "escape-t720.img", "ways": None}
+RIDER = 64 * int(re.search(r"^FF_FINCR +equ +(\d+) \* 64", (ROOT / "apps/flipper/flipper.asm").read_text(), re.M).group(1))
 MACHINE = {"vga": "os8088_xt_vga_720b", "cga": "os8088_5150_cga_720b_gla", "herc": "os8088_5150_herc_720_gla"}
 
 
@@ -84,7 +86,8 @@ def run(card, table, kb, refuse):
             def mine():
                 """What the game holds, but the shell and what "Reload tables" keeps: a launch may take those back, and counts them free."""
                 shell = g.word(g.at("ff_wds")) if m.read(g.at("ff_shin"), 1)[0] else 0
-                return sum(c.para for c in claims(m) if c.seg and g.seg in (c.own, c.seg) and c.seg != shell) - g.word(g.at("ff_kpar"))
+                rider = RIDER if card == "cga" and g.word(g.at("ff_link") + A["FFL_FINC"]) else 0      # (the flippers' code, behind another claim where the memory is over)
+                return sum(c.para for c in claims(m) if c.seg and g.seg in (c.own, c.seg) and c.seg != shell) - g.word(g.at("ff_kpar")) - rider
             began, most = mine(), 0
             if refuse:
                 m.bp_exec(g.at("ff_load"))

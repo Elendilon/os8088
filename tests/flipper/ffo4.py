@@ -63,7 +63,7 @@ class Rule(ffe10.Rule):
 
     def enter(self, cam, lit):
         super().enter(cam, lit)
-        self.leg, self.end = 0, True
+        self.leg, self.end = 0, cam in (self.top, self.bottom)       # (it is asked in the image attract begins in: a view that begins a line from an end comes to it in the next)
 
     def image(self):
         super().image()
