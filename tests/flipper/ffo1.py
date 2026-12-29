@@ -45,16 +45,15 @@ class Game(ffo2.Game):
             st["left"], st["cur"] = self.m.read(self.vat("ffv_zleft"), 1)[0], self.m.read(self.vat("ffv_zcur"), 1)[0]
             b = self.m.read(self.eat("ffo_pl"), A["FFPL_ZSIZE"])
             st["show"] = b[0], bytes(b[A["FFPL_FR"]:A["FFPL_ON"]]), bytes(b[A["FFPL_ON"]:A["FFPL_WHITE"] + 2])
-            if not hasattr(self, "ncast"):
-                self.ncast = self.v["cst_want"] - self.v["cst_shown"]
-            st["cast"] = tuple(self.m.read(self.vat("cst_shown"), self.ncast))
+            v = self.m.read(self.eat("ffov_pic") + ffsurf.SC.SLOTS.index("MOUTH"), 1)[0]         # his mouth, and who stands (ffocv.inc): a picture each, whole
+            st["cast"] = (0 if v == 0xFF else v - ffsurf.SC.FIRST["MOUTH"],) + tuple(self.m.read(self.eat("ffov_bshow"), len(ffsurf.SC.BOXES)))
             b = self.m.read(self.vat("ffv_ls"), A["FFLO_MAX"] * 16)            # ffloose.inc LS_*: a loose thing's picture, its place and line
-            st["loose"] = tuple(struct.unpack_from("<Hhh", b, 16 * i + 10) if b[16 * i + 8] else None for i in range(len(ffsurf.SC.SLOTS)))
+            st["loose"] = tuple(struct.unpack_from("<Hhh", b, 16 * i + 10) if b[16 * i + 8] else None for i in range(len(ffsurf.SC.SLOTS) - 2))
             if os.environ.get("FF_LOG"):           # (what the last images were, said with the first that is wrong)
                 lf = self.word(self.vat("ffv_lfst"))
                 R = lambda n, k: self.m.read(self.eat(n) if n in self.e else self.vat(n), k).hex()     # noqa: E731
                 self.log = getattr(self, "log", [])[-40:] + ["%d ask %d cam %d per %d %s po %s pic %s half %s lh %s quiet %s long %s on %s y %s" % (
-                    st["frames"], st["ask"], st["cam"], st["per"], st["loose"][:7], self.m.read(self.vat("ffv_po") + lf, 16).hex(), R("ffov_pic", 8), R("ffov_half", 1), R("ffv_lhalf", 1), R("ffe_quiet", 1), R("ffe_long", 1), R("ffv_lon", 1), R("ffov_y", 12))]
+                    st["frames"], st["ask"], st["cam"], st["per"], st["loose"][:7], self.m.read(self.vat("ffv_po") + lf, 16).hex(), R("ffov_pic", 7), R("ffov_need", 1), R("ffv_lhalf", 1), R("ffe_quiet", 1), R("ffe_long", 1), R("ffv_lon", 1), R("ffov_y", 12))]
         return st
 
 
@@ -65,26 +64,27 @@ class Picture(ffs1.Picture):
     def __init__(self, card):
         super().__init__(card)
         self.casts = []
-        self.most, self.blind, self.gone, self.story = 20, [], 0, None
+        self.most, self.story = 20, None
         self.met, self.told_of, self.shot, self.last = {}, set(), set(), set()              # what of the cast and the loose things a judged view had
         if card != "vga":
             return
-        np, C = self.np, ffsurf.SC.C
-        blocks = ffsurf.cast()
-        read = C.Reader(blocks, (0, len(ffsurf.pal_block())))
-        self.plate, self.pieces = self.art.copy(), []
-        for i, (k, ids) in enumerate(read.box):         # a piece: its box, its addresses, its pictures; and which of them each pose of the box has
-            for j in range(len(ids[0])):
-                pics, ads = [], None
-                for q in range(max(v[j] for v in ids) + 1):
-                    g = np.zeros((640 * 80, 4), np.uint8)
-                    ads = sorted(read.write(k + j, q, g))
-                    pics.append(g[ads])
-                self.pieces.append((i, np.array(ads), pics))
-        self.poses, n, self.cast = [], 0, (None, None)
-        for b, (k, ids) in zip(ffsurf._P["boxes"], read.box):
-            self.poses.append((b.name, [(name, tuple(v)) for name, v in zip(b.names, ids)], n))
-            n += len(ids[0])
+        np = self.np
+        mouths, boxes = ffsurf.stand()
+        x, y = ffsurf._P["mouth"]
+        self.plate, self.pieces, self.poses = self.art.copy(), [], []
+        for i, (name, x, y, pics, names) in enumerate([("mouth", x, y, mouths, list(ffsurf.art_()["mouths"]))] + [
+                (n.lower(), x, y, pics, ["%s" % (q[0] if isinstance(q, tuple) else q) for q in dict(ffsurf.SC.BOXES)[n]]) for n, x, y, pics, _ in boxes]):
+            ads, them = None, []                        # who stands: his box, its addresses, and each picture of it with the plate where that writes nothing
+            for p in pics:
+                g, m = self.plate.copy(), np.zeros((640, 320), bool)
+                win = np.s_[y:y + p.shape[0], x:x + p.shape[1]]
+                g[win] = np.where(p != ffsurf.SC.HOLE, p, g[win])
+                m[win] = p != ffsurf.SC.HOLE
+                ads = np.nonzero(m.reshape(-1, 4).any(1))[0]
+                them.append(g.reshape(-1, 4)[ads])
+            self.pieces.append((i, ads, them))
+            self.poses.append((name, [(q, (k,)) for k, q in enumerate(names)], i))
+        self.cast = None, None
         self.fins = []                                  # what of a flipper's box is a flipper's: where any of its poses writes
         for f in T.sprites(card):
             b = np.zeros((f["h"], 4 * f["w"]), bool)
@@ -148,12 +148,6 @@ class Picture(ffs1.Picture):
                 for pose, ids in poses:
                     if now == ids:
                         new.add((name, pose))
-        # HIS EYES ARE BACK BEFORE THE VIEW IS: how many images in a row a view had where they are, and they were not, and he was not under the board either
-        calm, none = (dict(self.poses[0][1])[k] for k in ("calm", "none"))
-        eyes = [self.pieces[j][1] // 80 for j, (a, b) in enumerate(zip(calm, none)) if a != b and st["cast"][j] == b]
-        self.gone = 0 if not any(y.min() < min(hi, 276) and y.max() >= lo for y in eyes) or st["loose"][-1] or self.story and self.story.age < 24 else self.gone + 1
-        if self.gone:
-            self.blind.append((st["frames"], lo, st["by"], self.gone))
         for name, q in zip(ffsurf.SC.SLOTS, st["loose"]):
             if q and lo <= q[2] - self.hots[q[0]][1] and q[2] - self.hots[q[0]][1] + self.things[q[0]].shape[0] <= hi:
                 new.add(("loose", q[0]))
@@ -204,10 +198,9 @@ GLIDE = 80                                          # every so many images the b
 SPEEDS = (8, 14, 24)                                # ...so many lines an image
 
 
-MUST = {"the pelican's flinch": ["pelican flinch"], "the boy": ["boy hit"], "the moray's stare": ["moray hit"], "his cave": ["moray in"], "the clam": ["clam shut"], "the gondola's door": ["car open"],
-        "a gull": ["loose 3", "loose 7", "loose 11"], "the diver": ["loose 20", "loose 21", "loose 26", "loose 27"], "his one fin": ["loose %d" % k for k in range(22, 28)], "the thief": ["loose 12", "loose 13", "loose 14"],
-        "a splash": ["loose 42", "loose 43", "loose 44"], "a crest": ["loose 47", "loose 48"], "what a gull lets go": ["loose 50"], "that on his head": ["splat land", "splat sit", "splat run", "splat drip"],
-        "his not being amused": ["face sour", "face sourer"], "a blush": ["face blush"], "a fright": ["face fright"], "a blow felt": ["face grit"], "under the board": ["loose %d" % k for k in range(54, 60)]}
+MUST = {"the moray's stare": ["moray moray-hit"], "his cave": ["moray moray-in"], "the gondola's door": ["car car-open"], "the gold": ["boat gold0"], "the pearl": ["clam clam-pearl"], "the diver": ["loose %d" % k for k in range(12)],
+        "a splash": ["loose %d" % k for k in (26, 27, 28)], "a crest": ["loose 31", "loose 32"], "what a gull lets go": ["loose 34"], "feathers": ["loose 36", "loose 37", "loose 38"],
+        "that on his head": ["splat splat%d" % k for k in range(4)], "under the board": ["loose %d" % k for k in range(39, 47)], **{"his %s" % n: ["mouth " + n] for n in "wry smile grin o grit puff".split()}}
 
 
 class Story:
@@ -501,19 +494,17 @@ def run(card, images, broken=None, story=None):
         m.run(); m.key("Escape"); m.advance(frames=60)
     if card == "vga":
         names = {n: [q for q, _ in p] for n, p, _ in pic.poses}
-        want_ = {(n, q) for n, p in names.items() for q in p} | {("loose", k) for k in range(ffsurf.SC.NPIC)}
+        want_ = {(n, q) for n, p in names.items() for q in p} | {("loose", k) for k in range(ffsurf.SC.FIRST["MOUTH"])}
         miss = sorted("%s %s" % q for q in want_ - set(pic.met))
         print("  of the cast's %d poses and the %d loose pictures %d were in a view, whole%s" % (
-            len(want_) - ffsurf.SC.NPIC, ffsurf.SC.NPIC, len(want_ & set(pic.met)), "; not: " + ", ".join(miss) if 0 < len(miss) < 40 else ""))
-        print("  a view of his head without eyes, and he not under the board: %d images, %d together at the most: %s" % (len(pic.blind), max([q[3] for q in pic.blind] + [0]), pic.blind[-12:]))
+            len(want_) - ffsurf.SC.FIRST["MOUTH"], ffsurf.SC.FIRST["MOUTH"], len(want_ & set(pic.met)), "; not: " + ", ".join(miss) if 0 < len(miss) < 40 else ""))
         if story and images >= len(story.script) and not broken:
             # (which of them a game has whole in a view is the game's; but of every one who feels something, that he is seen to)
             seen_ = {("%s %s" % q).replace(" gone", "").replace(" fed", "") for q in pic.met}
             no = [who for who, some in MUST.items() if not set(some) & seen_]
             print("  never whole in a view, of what is felt or falls: %s" % (", ".join(no) or "none of it"))
             assert len(no) <= 3, "too many of them"
-            assert len(want_ & set(pic.met)) >= 75, "the game showed too few of them"
-        assert not story or max([q[3] for q in pic.blind] + [0]) <= 3, "he had no eyes, and nobody could see why"
+            assert len(want_ & set(pic.met)) >= 45, "the game showed too few of them"
     assert max(runs_) < TURNS_MOST or broken and broken != "store", "a whole store in one image"
     if images >= FULL and not broken and not story:
         # (the picture in the middle of his own two's stroke, on a small card: an image has four steps there, and may go past it)

@@ -501,12 +501,14 @@ ffv_loose:
     test byte [ffv_lhalf], FFLO_HALF
     jz ..@ffv_t_lkeep0
     or byte [ffv_lhalf], FFLO_REST
+    mov byte [ffv_lheld], 1
     jmp ffv_ldone
 .box:                           ; ONE THAT KEEPS NOTHING: its parts from the first
     call ffv_lparts
     test byte [ffv_lhalf], FFLO_HALF
     jz .all
     or byte [ffv_lhalf], FFLO_REST
+    mov byte [ffv_lheld], 1
     jmp ffv_ldone
 .all:
     call ffv_lpart

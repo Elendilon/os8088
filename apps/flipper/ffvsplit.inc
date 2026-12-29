@@ -124,12 +124,21 @@ ffv_zinit:
     ret
     FFV_STAY
 
-; ffv_zlk - SI = the place in the block of look [ffv_zw + FFPL_LOOK]. Clobbers AX
+; ffv_zlk - SI = the place in the block of look [ffv_zw + FFPL_LOOK], worked out when it is another.
+; Clobbers AX
 ffv_zlk:
-    mov al, FFZ_NG * FFZL_SIZE
-    mul byte [ffv_zw + FFPL_LOOK]
+    mov al, [ffv_zw + FFPL_LOOK]
+    mov si, [ffv_zlkat]
+    cmp al, [ffv_zlkof]
+    jne .new
+    ret
+.new:
+    mov [ffv_zlkof], al
+    mov ah, FFZ_NG * FFZL_SIZE
+    mul ah
     add ax, FFZB_LOOK0
     mov si, ax
+    mov [ffv_zlkat], ax
     ret
 
 ; ffv_zowe - group BX has other colours: it joins the queue, if they are on the card
@@ -186,11 +195,16 @@ ffv_zfirst:
     jz .one
     add al, [es:bx + PG_COST - PG_SIZE]
     cmp cl, al
-    jb .no
+    jb .neither
     call .put
     sub bx, byte PG_SIZE
     ror bp, 1
     call .put
+    jmp short .both
+.neither:                       ; (and not the one before it by itself)
+    sub bx, byte PG_SIZE
+    ror bp, 1
+.both:
     pop ax
     shl ax, 1
     jnz .l
@@ -506,8 +520,9 @@ ffv_zst:
     add si, di
     mov al, [bx + PG_COST]
     sub al, FFV_PGC
-    mov ah, 3
-    mul ah
+    mov ah, al                  ; (three bytes a colour: 72 at most)
+    add al, al
+    add al, ah
     mul cl
     push es
     mov es, [ffv_cseg]
@@ -989,6 +1004,8 @@ ffv_cseg:   dw 0                ; the segment the groups' colours are in (a tabl
 ffv_zsrc:   dw 0                ; the next of the bank's colours there
 ffv_zwl:    dw 0                ; the runs of the low end and both ends', a bit each;
 ffv_zwt:    dw 0                ; ...of the top
+ffv_zlkat:  dw FFZB_LOOK0       ; ffv_zlk's answer...
+ffv_zlkof:  db 0, 0             ; ...and the look it is of
 ffv_zfst:   dw 0                ; the state groups that go before the queue, owed: a bit each
 ffv_zcur:   db 0                ; the end whose bank is in, or going in
 ffv_zleft:  db 0                ; the colours of it still to write
