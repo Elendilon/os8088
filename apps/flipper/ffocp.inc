@@ -57,11 +57,13 @@ ffo_where:
     je .h
     cmp byte [ffs_state], FFST_WAIT
     jne .n
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
-    je .h
+%ifdef FFT_VGA
+    jmp short .h
+%else
     cmp word [ffs_charge], 1
     cmc
     adc al, 0
+%endif
 .n:
     cmp byte [ffs_state], FFST_HOLD
     jne .s
@@ -107,8 +109,7 @@ ffo_ride:
     ; ...and THE WAVES MOVE THE VIEW, on a VGA, whose picture is all there (a ring card would
     ; draw the rows): by as much more or less than an image ago; the camera's rule goes on from
     ; there. Not while a display is what is looked at
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
-    jne .r
+%ifdef FFT_VGA
     call ffo_lift
     mov dx, ax
     xchg dx, [ffo_lifted]
@@ -130,6 +131,9 @@ ffo_ride:
 .r:
     ret
 ffo_lifted: dw 0                ; the lines it was
+%else
+    ret
+%endif
 
 ; ffo_event - FFTH_EVENT: event AH in the step it happens. What strikes the ball has it
 ; flare; and what sleeps opens its eye
@@ -148,7 +152,9 @@ ffo_event:
     loop .s
     ret
 .hit:
+%ifndef FFT_VGA
     call ffox_strike
+%endif
     cmp word [ffo_hitt], 0      ; (struck again at once, it goes on as it was)
     jne .r
     inc byte [ffo_pl + FFPL_HIT]
@@ -180,7 +186,11 @@ ffo_vnew:
     rep stosw
     mov ax, [ffs_t]
     mov [ffo_was], ax
+%ifdef FFT_VGA
     jmp ffov_new
+%else
+    ret
+%endif
 
 ; -----------------------------------------------------------------------------
 ; ffo_props - FFTH_PROPS: an image. The flippers that are not there, the two pairs that take
@@ -189,7 +199,9 @@ ffo_vnew:
 ffo_props:
 ..@ffo_t_props0:
     call fin_show
+%ifdef FFT_VGA
     call turn_image
+%endif
 ..@ffo_t_turn1:
     mov ax, [ffs_t]             ; the steps since the last image's
     mov dx, ax
@@ -200,10 +212,9 @@ ffo_props:
     mov ax, [ffq + FFQ_STEPS]
 .dt:
     add [ffo_steps], ax
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
-    je .vga
+%ifndef FFT_VGA
     jmp ffox_props              ; (a CGA's and a Hercules's way: ffocx.inc)
-.vga:
+%else
     mov ah, FFPL_SAME
     cmp byte [ffe_field], 0     ; (the frame's second image, at every refresh)
     jne .tell
@@ -229,6 +240,7 @@ ffo_props:
     FFE_VCALL FFV_PAL
 ..@ffo_t_props1:
     ret
+%endif
 
 ; ffo_clock - [ffo_steps] have gone since the last look: the timers and the blinks; and
 ; [ffo_dt] = them. Clobbers AX, BX, CX, DX
@@ -291,6 +303,7 @@ ffo_look:
 .r:
     ret
 
+%ifndef FFT_VGA
 ; ffo_mood - AL = a CGA's pair of registers. Clobbers AH, BX
 ffo_mood:
     mov al, 5                   ; (the game over: while the sun sets, and then as it was. The
@@ -332,7 +345,9 @@ ffo_mood:
     dec ax
     cmp ax, [ffq + FFQ_HERE]
     ret
+%endif
 
+%ifdef FFT_VGA
 ; -----------------------------------------------------------------------------
 ; ffov_wave - A WAVE'S PICTURES, on a VGA (ffocv.inc asks): the sea has them from the horizon on, the
 ; current and the light under it from 0.15 s before it is here; the one that set out first before the
@@ -435,6 +450,7 @@ ffo_pit:
 .e:
     mov bx, FFOS_EYE
     jmp ffov_set
+%endif
 
 ; -----------------------------------------------------------------------------
 ; ffo_lamps - [ffo_lm], a byte a group. Clobbers all but DS

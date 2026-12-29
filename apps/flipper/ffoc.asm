@@ -2,6 +2,10 @@
 ; os8088 - apps/flipper/ffoc.asm - EIGHT WAYS'S OWN CODE (FLIPPER-SPEC 85, 120):
 ; what its table file carries. Not in the package. (ffoc: Ocho, whose table it is.)
 ; =============================================================================
+;
+; TWO CODES, one source: FFT_VGA (the Makefile's: build/ffocvga.bin) is a VGA's, without it a CGA's and
+; a Hercules's (build/ffoc.bin). What the cast does there and here has nothing in common but its events,
+; and a launch wants one of them: 4k each way (FLIPPER-SPEC 126; tools/fftable.py code_names).
     cpu 8086
 %define FF_TABINC "ffoca.inc"
 %include "fftbegin.inc"
@@ -15,10 +19,12 @@ FFT_NTSZ    equ 0               ; (their faces are square to their lines: no nor
 %define FIN_AWAY 3              ; the pose of one that is not there: the plate
 FIN_POSES   equ 5
 %define FIN_OWN 2               ; his own two
-%define FIN_LATE ffov_fin       ; (a VGA's: one that is won waits for who had it: ffocv.inc)
+%ifdef FFT_VGA
+%define FIN_LATE ffov_fin       ; (one that is won waits for who had it: ffocv.inc)
 TURN_PL     equ FIN_AWAY
 %define TURN_TIME ffov_time
 %define TURN_SEG FFL_MAP1       ; (the turning pairs' runs: behind the regions grid)
+%endif
 %define FFT_Z0 ffo_z0
 %define FFT_Z1 ffo_z1
 %define FFT_HOOKS ffo_init, ffo_setup, ffo_reset, ffp_step, ffo_cell, ffo_none, ffo_none, \
@@ -33,9 +39,12 @@ ffo_init:
 %endif
     mov word [ffe_camh], ffow_view
     mov byte [ffo_mooded], 0FFh
+%ifdef FFT_VGA
     call turn_init
-    call ffox_init
     call ffov_init
+%else
+    call ffox_init
+%endif
 ffo_newgame:                    ; a new game: the props', the displays'
     call ffo_vnew
     call ffoc_new
@@ -52,12 +61,11 @@ ffo_ev:                         ; AN EVENT: what the displays say, what the musi
     call ffow_event             ; cast takes it, what the colours do
     call ffos_event
     call ffoc_event
-    cmp word [ffe_k + FFK_KIND], FFK_VGA
-    jne .small
+%ifdef FFT_VGA
     push ax
     call ffov_event
     pop ax
-.small:
+%endif
     jmp ffo_event
 
 %include "ffoc.inc"             ; the model: the step, the sea, what holds a ball
@@ -66,9 +74,12 @@ ffo_ev:                         ; AN EVENT: what the displays say, what the musi
 %include "fffin.inc"            ; ...its flippers
 %include "ffocp.inc"            ; its half of the frame
 %include "ffocc.inc"            ; ...who looks how, and what goes about where
-%include "ffocx.inc"            ; ...the cast on the small cards
-%include "ffocv.inc"            ; ...and who looks how on a VGA
+%ifdef FFT_VGA
+%include "ffocv.inc"            ; ...who looks how on a VGA
 %include "ffturn.inc"           ; ...two pairs in one place of the store
+%else
+%include "ffocx.inc"            ; ...the cast on the small cards
+%endif
 %include "ffocw.inc"            ; ...what its displays show
 %include "ffocs.inc"            ; ...what is heard
 %include "ffocq.inc"            ; ...its attract
