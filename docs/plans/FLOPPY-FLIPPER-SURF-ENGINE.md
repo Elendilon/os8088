@@ -132,3 +132,6 @@ clocks went into finding the next piece. ESCAPEMENT's mice are not drawn at all:
 the most. The lighthouse's beam and the wind gave their colours, and the sun's rays and the pennant stand still; the sea, the line and the light under it have 41 for 59. Its clocks are sums and none is measured. The boy, the diver, the clam, the moray and the small cards are not in it.
 
 **The owner on it** (2026-12-29): "basic idea seems good". The birds go slower, or they block the middle of the sky as they did before they moved: a lap of ten seconds in the trial, of fifteen in the model as it was. Ocho's head is not solid, and never was.
+
+**Tests while it is being built** (the owner, 2026-12-29): a cycle's checks take **under 20 minutes by the clock**, all together, and the full set runs only when several cycles are done and the work is ready to go in. The whole flipper set is 282 rows and
+about 110 minutes on three emulators. A cycle on the VGA is `-k 'flipper-ways-*-vga'` with the other tables' `trace-vga` rows, 37 and 4 minutes of rows, some 15 on three; less when the change reaches less. A row whose answer cannot have changed is not run again.
