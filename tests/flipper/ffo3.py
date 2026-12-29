@@ -422,7 +422,7 @@ class Rig:
         self.put("ffow_m", b"\xff"); self.put("ffow_then", b"\xff")
         self.put("fin_on", bytes([3 | f["got"] << 2 & 0xFF])); self.put("fin_new", b"\xff")
         x, y, vx, vy = f["loose"]                      # (OSim.loose's)
-        self.put("ffs_x", struct.pack("<iihh", x, y, vx, vy))
+        self.put("ffs_x", struct.pack("<iihh", x, y, vx, vy)), self.put("ffo_easy", bytes(4))
         for n in ("fx", "fy", "state", "clip", "hold", "reg"):
             self.put("ffs_" + n, b"\0\0")
         self.put("ffs_wet", struct.pack("<H", ffsurf.sim(self.g.card).depth(y)))

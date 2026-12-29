@@ -263,12 +263,12 @@ class Stage:
         v = SPEEDS[n // 2 % 3]
         if (n % 4 > 1 or n == 1) and j * v <= 540:  # (the first time with six of them not there yet)
             y = 30 + j * v if n & 1 else 570 - j * v
-            m.write(g.eat("ffs_x"), struct.pack("<iihhHH", 160 * 256 if 340 > y > 60 else 118 * 256, y * 307, 0, (v if n & 1 else -v) * 307 // 4, 0, 0))
+            m.write(g.eat("ffs_x"), struct.pack("<iihhHH", 160 * 256 if 340 > y > 60 else 118 * 256, y * 307, 0, (v if n & 1 else -v) * 307 // 4, 0, 0)), m.write(g.eat("ffo_easy"), bytes(4))
             m.write(g.eat("ffp_rkey"), struct.pack("<H", 0xFFFE))
             poke(g, ffs_reg=0, ffs_hold=0, ffs_clip=0, ffs_air=900, ffs_wet=ffo2.OSIM.OSim.depth(ffsurf.sim("vga"), y * 307))
         elif i == 1250:                             # out of breath: the deep's light, till it has sunk
             poke(g, ffs_state=0, ffs_air=2, ffs_wet=2)
-            m.write(g.eat("ffs_x"), struct.pack("<ii", 150 * 256, 400 * 307))
+            m.write(g.eat("ffs_x"), struct.pack("<ii", 150 * 256, 400 * 307)), m.write(g.eat("ffo_easy"), bytes(4))
 
 
 TURNS_MOST = 28                                    # runs of ffturn.inc's in an image: two pictures are 24 (a pair has 37, and all of them were 86 ms)
