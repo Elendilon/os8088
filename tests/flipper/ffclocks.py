@@ -142,7 +142,8 @@ def replay(q):
         most = sorted(spans, key=lambda s: -s.get(what, 0))[:N // 10]
         dear[what] = {k: v / len(most) for k, v in sum((got.get((what, s["i"]), collections.Counter()) for s in most), collections.Counter()).items()}
     miss = (out[-1]["peek"][1] - out[0]["peek"][1]) & 0xFFFF
-    return dict(card=card, mode=mode, seed=seed, n=N, miss=miss, spans=spans, inside={w: {k: v / N for k, v in c.items()} for w, c in inside.items()}, dear=dear)
+    return dict(card=card, mode=mode, seed=seed, n=N, miss=miss, spans=spans, inside={w: {k: v / N for k, v in c.items()} for w, c in inside.items()}, dear=dear,
+                each={"%d %s" % (i, w): c for (w, i), c in got.items() if sum(c.values()) > 25000 and w not in LATER})
 
 
 def parts(r):
@@ -180,7 +181,7 @@ def over(b):
     return "%d / %d / %d" % tuple(sum(x > n for x in v) for n in (DEAR, 130000, 136000))
 
 
-def say(rs, old, top, span, within=(), of_dear=False, fine=False):
+def say(rs, old, top, span, within=(), of_dear=False, fine=False, each=()):
     for r in rs:
         t, w = parts(r), old and next((o for o in old if (o["card"], o["mode"], o["seed"]) == (r["card"], r["mode"], r["seed"])), None)
         u = w and parts(w)
@@ -207,6 +208,9 @@ def say(rs, old, top, span, within=(), of_dear=False, fine=False):
         if top:
             print("  " + "; ".join("%s %d%s" % (k, v, " (%+d)" % (v - d.get(k, 0)) if w else "") for k, v in sorted(c.items(), key=lambda q: -q[1])[:top]))
 
+        for k in each:                            # ("display 832": one image's)
+            q, i = k.rsplit(" ", 1)
+            print("  %s, image %s: %s" % (q, i, "; ".join("%s %d" % (n, v) for n, v in sorted(r["each"].get("%s %s" % (i, q), {}).items(), key=lambda q: -q[1])[:28])))
         for q in within:                          # (a routine by its own local labels)
             c, d = ({k: v for k, v in sum((collections.Counter(v) for v in (o or {}).get("inside", {}).values()), collections.Counter()).items() if k.split(":")[-1].split(".")[0] == q} for o in (r, w))
             print("  %s: " % q + "; ".join("%s %d%s" % (k.split(":")[-1][len(q):] or "(its head)", v, " (%+d)" % (v - d.get(k, 0)) if w else "") for k, v in sorted(c.items(), key=lambda q: -q[1])[:30]))
@@ -221,6 +225,7 @@ def main():
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--top", type=int, default=0)
     ap.add_argument("--span")
+    ap.add_argument("--each", action="append", default=[], metavar="PART IMAGE", help="what one image did in a part it was more than 25k clocks in")
     ap.add_argument("--fine", action="store_true", help="by the routines' own local labels")
     ap.add_argument("--dear", action="store_true", help="--span's routines, in the tenth of the images it takes longest in")
     ap.add_argument("--within", action="append", default=[], metavar="ROUTINE")
@@ -242,7 +247,7 @@ def main():
     keep.mkdir(parents=True, exist_ok=True)
     for r in rs if a.save else ():
         (keep / ("clocks-%s-%d-%s-%s.json" % (a.save, r["seed"], r["card"], r["mode"]))).write_text(json.dumps(r))
-    say(rs, get(a.against) if a.against else None, a.top, a.span, a.within, a.dear, a.fine)
+    say(rs, get(a.against) if a.against else None, a.top, a.span, a.within, a.dear, a.fine, a.each)
     return 0
 
 

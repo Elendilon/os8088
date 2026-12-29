@@ -274,7 +274,7 @@ def pages(card):
 
         def still(x, y):                           # a ball held somewhere
             m.pause()
-            m.write(g.eat("ffs_x"), struct.pack("<iihh", x * 256, y * 307, 0, 0))
+            m.write(g.eat("ffs_x"), struct.pack("<iihh", x * 256, y * 307, 0, 0)), m.write(g.eat("ffo_easy"), bytes(4))
             for n, v in (("state", A["FFST_HOLD"]), ("hold", A["FFOH_SHUT"]), ("clip", 0), ("timer", 30000)):
                 m.write(g.eat("ffs_" + n), struct.pack("<H", v))
             images(60)

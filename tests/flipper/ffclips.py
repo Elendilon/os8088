@@ -118,22 +118,22 @@ def play(job):
                 at, on = AT[name]
                 x, y = (v / 256 for v in sim.T[at]) if isinstance(at, str) else at
                 x, y = int(x), int(y)
-                m.write(g.eat("ffs_x"), struct.pack("<iihh", x * 256, y * 256, 40, 40))
+                m.write(g.eat("ffs_x"), struct.pack("<iihh", x * 256, y * 256, 40, 40)), m.write(g.eat("ffo_easy"), bytes(4))
                 w("wet", sim.depth(y * 256)), w("reg", 0)
                 w("state", A["FFST_PLAY"]), w("safe_t", 600)
                 m.advance(cycles=HZ // 3, exact=True)
-                m.write(g.eat("ffs_x"), struct.pack("<iihh", x * 256, y * 256, 40, 40))
+                m.write(g.eat("ffs_x"), struct.pack("<iihh", x * 256, y * 256, 40, 40)), m.write(g.eat("ffo_easy"), bytes(4))
                 w("wet", sim.depth(y * 256))
                 w("timer", sim.K["HOLD"][why]), w("hold", why), w("clipon", on), w("clip", why), w("state", A["FFST_HOLD"])
             elif name == "flat":
                 on = 1
                 w("safe_t", 0), w("ball", 1)
-                m.write(g.eat("ffs_x"), struct.pack("<iihh", 150 * 256, 560 * 307, 0, 0))
+                m.write(g.eat("ffs_x"), struct.pack("<iihh", 150 * 256, 560 * 307, 0, 0)), m.write(g.eat("ffo_easy"), bytes(4))
                 w("wet", 2), w("reg", 0), w("state", A["FFST_PLAY"]), w("clip", 0), w("air", 40)
             else:
                 on = 0
                 w("safe_t", 0), w("ball", 3), w("extra", 0), w("fed", 0)
-                m.write(g.eat("ffs_x"), struct.pack("<iihh", 40 * 256, 94600, 0, 0))
+                m.write(g.eat("ffs_x"), struct.pack("<iihh", 40 * 256, 94600, 0, 0)), m.write(g.eat("ffo_easy"), bytes(4))
                 w("wet", 1), w("reg", 0), w("state", A["FFST_PLAY"]), w("clip", 0)
             c0 = last = m.status()["cycles"]
             ended, balls, cams = None, [], []

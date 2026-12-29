@@ -51,7 +51,7 @@ class Stage:
         self.go(.4)
 
     def ball(self, x, y, vx=0, vy=0):
-        self.m.write(self.g.eat("ffs_x"), struct.pack("<iihh", int(x), int(y), vx, vy))
+        self.m.write(self.g.eat("ffs_x"), struct.pack("<iihh", int(x), int(y), vx, vy)), self.m.write(self.g.eat("ffo_easy"), bytes(4))
         self.w("wet", self.sim.depth(int(y)))
         self.w("reg", 0)
 

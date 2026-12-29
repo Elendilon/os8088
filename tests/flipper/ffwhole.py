@@ -271,7 +271,7 @@ def play(job):
                 if (c - c0) // HZ % 15 < 12 and c > put and (s["wet"] != 1 or not 90 < s["bx"] < 230):
                     put = c + HZ // 2
                     T = S.sim("vga").T
-                    m.write(g.eat("ffs_x"), struct.pack("<iihh", (130 + seed * 17 % 60) * 256, (T["wet0"] + T["wet1"]) // 2, 0, 0))
+                    m.write(g.eat("ffs_x"), struct.pack("<iihh", (130 + seed * 17 % 60) * 256, (T["wet0"] + T["wet1"]) // 2, 0, 0)), m.write(g.eat("ffo_easy"), bytes(4))
                     m.write(g.eat("ffs_wet"), struct.pack("<H", 1))
                     m.write(g.eat("ffs_reg"), b"\0\0")
             q = rig.look()

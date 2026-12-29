@@ -938,9 +938,9 @@ ffo_softq:  db 0
 ffo_easy:   db 0                ; steps, 1 up, in which it cannot get as fast as VMAX, or as what goes in two halves;
 ffo_calm:   db 0                ; ...and 1: it is loose over the sea, with its breath whole, and nothing falls or floats (ffp_clocks).
                                 ; Whoever gives it another speed, or begins one of those, writes 0
+ffo_ghi:    dw 0                ; the lines round the ball that no gull is in: the end, 0 not known...
+ffo_glo:    dw 0                ; ...and the first. (A host that puts the ball somewhere writes 0 to the four bytes from ffo_easy on)
 ffo_slow:   dw 0                ; the speed under which there are FFOC_EASY steps till then
-ffo_glo:    dw 0                ; the lines round the ball that no gull is in
-ffo_ghi:    dw 0
 FFOC_EASY   equ 7               ; (seven and the step itself...
 FFOC_EASYV  equ 256             ; ...each adding under 32, weight and current together at any of the three rates)
 
