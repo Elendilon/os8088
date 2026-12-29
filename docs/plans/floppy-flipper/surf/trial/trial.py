@@ -4,11 +4,11 @@
     python3 docs/plans/floppy-flipper/surf/trial/trial.py       # -> trial/out/page.html, stills beside it
 
 eightways.py's own plate, with three of its players made again so that no pixel of them is ever written:
-  the birds   twelve places round a cloud, four phases; three birds, a place each fourth. Off, a place is the flat sky it lies on
+  the birds   twelve places round a cloud, four phases; three birds, a place each fourth, and wings up or down in each. Off, a place is the flat sky it lies on
   the pelican compact, his pouch over his own white chest in four sizes, an eye, a crest. Nothing of it is outside what the ball bounces off
   Ocho        his eyes: six places to look, a lid, shut, small pupils. His mouth is DRAWN: one box, whole, in one image
 A LABEL MAP says which entry a pixel has; a state is a list of colours for the entries. check() holds it to the entries there are:
-the lighthouse's beam and the wind are gone for it, and the sea, the line and the light under it have fewer steps.
+the lighthouse's beam and the wind are gone for it, the sun's rays and the pennant stand still, and the sea, the line and the light under it have fewer steps.
 """
 import base64
 import json
@@ -119,23 +119,32 @@ def places(n=12):
     return [(int(round(np.interp(q, d, p[:, 0]))), int(round(np.interp(q, d, p[:, 1])))) for q in np.arange(n) * d[-1] / n]
 
 
+KINDS = ("K", "W", "o", "upK", "upW", "dnK", "dnW")                   # a phase's entries: what both flaps have; what only wings up have, and only wings down
+
+
 def birds(lab):
-    """-> 16 entries: a phase's ink, white, grey, orange. lab gets 0 to 15 where a bird can be."""
+    """-> how many pixels two places want. lab gets 0 to 27 where a bird can be: he flaps where he is, and hops when his phase comes."""
     lost = 0
+    up, dn = (BIRD[k].split() for k in (0, 2))
     for i, (x, y) in enumerate(places()):
-        rows = BIRD[FLAP[i % 4]].split()
-        for j, r in enumerate(rows):
-            for k, c in enumerate(r):
-                if c != ".":
-                    q = (y - BH // 2 + j, x - BW // 2 + k)
-                    lost += lab[q] >= 0
-                    lab[q] = 4 * (i % 4) + "KWgo".index(c)
+        for j in range(BH):
+            for k in range(BW):
+                a, b = (("W" if q == "g" else q) for q in (up[j][k], dn[j][k]))
+                if a == b == ".":
+                    continue
+                n = a if a == b else "dn" + b.upper() if a == "." else "up" + a.upper() if b == "." else "K"
+                q = (y - BH // 2 + j, x - BW // 2 + k)
+                lost += lab[q] >= 0
+                lab[q] = 7 * (i % 4) + KINDS.index(n)
     return lost
 
 
-def bird_state(phase, off):
-    on = [INK, WHITE, rgb("wall", 2), (255, 150, 40)]
-    return [c for p in range(4) for c in (on if p == phase else [off] * 4)]
+def bird_state(phase, down, off):
+    ink, w, on = INK, WHITE, []
+    for p in range(4):
+        v = p == phase
+        on += [ink if v else off, w if v else off, (255, 150, 40) if v else off] + [c if v and not down else off for c in (ink, w)] + [c if v and down else off for c in (ink, w)]
+    return on
 
 
 # ------------------------------------------------------------------------------------- the pelican
@@ -328,14 +337,19 @@ def main():
     at += len(EYE)
     assert at <= 192, at
     top = 192
-    for n in ("rays", "prop", "pennant", "bulbs", "gulllamp"):
+    for n, c in (("rays", rgb("fin", 2)), ("pennant", rgb("fin", 1))):                  # these stand still now
+        m = (ix[:200] >= runs[n]["start"]) & (ix[:200] < runs[n]["start"] + runs[n]["n"])
+        left[n] = m, [i for i in range(48) if tuple(pal[i]) == c][0]
+    for n in ("prop", "bulbs", "gulllamp"):
         a, k = runs[n]["start"], runs[n]["n"]
         m = (ix[:200] >= a) & (ix[:200] < a + k)
         left[n] = m, ix[:200] - a + top
         R[n] = dict(at=top, n=k, ms=runs[n]["ms"], frames=fr(n))
         top += k
-    for n in ("rays", "prop", "pennant", "bulbs", "gulllamp"):
+    for n in ("prop", "bulbs", "gulllamp"):
         ix[:200][left[n][0]] = left[n][1][left[n][0]]
+    for n in ("rays", "pennant"):
+        ix[:200][left[n][0]] = left[n][1]
     R["skin"] = dict(at=96, n=35, ms=130, frames=fr("skin"))
     q = d["sprites"]["boy-idle-one"]
     px = np.frombuffer(base64.b64decode(q["px"]), np.uint8).reshape(q["h"], q["w"])
@@ -344,7 +358,7 @@ def main():
     lab = np.full((H, 320), -1, int)
     lost = birds(lab)
     lab[lab >= 0] += top
-    bat, top = top, top + 16
+    bat, top = top, top + 28
     flat = W.ramp("skyall")[4]
     under = set(ix[(lab >= 0)])
     A = W.Art(0, 0, 320, H)
@@ -374,7 +388,7 @@ def main():
     moods = {n: W.skin_frames(n) for n in ("calm", "blush", "white", "hunt", "rings")}
     f = lambda q: [[int(v) for v in c] for c in q]                                  # noqa: E731
     J = dict(w=320, h=H, idx=base64.b64encode(np.clip(ix, 0, 255).astype(np.uint8).tobytes()).decode(), pal=pal.tolist(), runs=R, moods={k: [f(q) for q in v] for k, v in moods.items()},
-             birds=dict(at=bat, states=[f(bird_state(p, tuple(pal[flat]))) for p in range(4)], places=places(), off=f([pal[flat]])[0]),
+             birds=dict(at=bat, states=[[f(bird_state(p, w, tuple(pal[flat]))) for w in (0, 1)] for p in range(4)], places=places(), off=f([pal[flat]])[0]),
              pel=dict(at=pat, names=PEL, states={"%d %s" % (p, e): f(pel_state(p, e, tuple(pal[int(np.median(crest))]) if crest else WHITE)) for p in range(4) for e in ("half", "wide", "shock", "shut")}),
              eyes=dict(at=eyes, names=EYE, states={"%s %d" % (l_, g): [("skin", 1) if c == "S" else [int(v) for v in c] for c in eye_state(g, l_, ("S", "S"))] for l_ in ("open", "half", "shut", "shock") for g in range(6)}),
              mouths={k: base64.b64encode(v.tobytes()).decode() for k, v in M.items()}, mbox=MBOX, cost={a + ">" + b: addresses(M[a], M[b], x0) for a in M for b in M})
@@ -391,7 +405,7 @@ def picture(J, ix, pal, M, phase=0, pel="0 half", eye="open 1", mood="calm", mou
         p[r["at"]:r["at"] + r["n"]] = r["frames"][k % len(r["frames"])]
     s = J["moods"][mood][k % len(J["moods"][mood])]
     p[96:131] = s
-    p[J["birds"]["at"]:][:16] = J["birds"]["states"][phase]
+    p[J["birds"]["at"]:][:28] = J["birds"]["states"][phase][phase & 1]
     p[J["pel"]["at"]:][:len(PEL)] = J["pel"]["states"][pel]
     p[J["eyes"]["at"]:][:len(EYE)] = [s[c[1]] if c[0] == "skin" else c for c in J["eyes"]["states"][eye]]
     q = ix.copy()
