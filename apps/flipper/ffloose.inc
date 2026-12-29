@@ -820,6 +820,59 @@ ffv_lstale:
 .r:
     ret
 
+%ifdef FD_LATCH
+; ffv_dunder - the other display's rows that a loose thing's box lies on: AX = the first x 2, DX = the last x 2, and
+; 2; none, AX = 0FFFFh. Clobbers BX, CX, SI, DI
+ffv_dunder:
+    mov ax, 0FFFFh
+    xor dx, dx
+    cmp byte [ffv_lon], 0
+    je .r
+    mov bl, [ffv_dcur]
+    xor bl, 1
+    xor bh, bh
+    shl bx, 1
+    shl bx, 1
+    mov si, ffv_ls
+.s:
+    cmp byte [si + LS_ON], 0
+    je .n
+    mov cx, [si + LB_A]         ; (by its addresses it is beside it)
+    mov di, [ffv_dxy + bx]
+    add di, 32
+    cmp cx, di
+    jae .n
+    add cx, [si + LB_W]
+    cmp cx, [ffv_dxy + bx]
+    jbe .n
+    mov cx, [si + LB_Y]
+    mov di, cx
+    add di, [si + LB_H]         ; CX, DI = its lines, from and past, on the display
+    sub di, [ffv_dxy + bx + 2]
+    jbe .n
+    sub cx, [ffv_dxy + bx + 2]
+    jns .y
+    xor cx, cx
+.y:
+    cmp cx, FV_DLINES
+    jae .n
+    and cl, ~1
+    inc di
+    cmp cx, ax                  ; (a dot row is two lines)
+    jae .a
+    mov ax, cx
+.a:
+    cmp di, dx
+    jbe .n
+    mov dx, di
+.n:
+    add si, LS_SIZE
+    cmp si, ffv_ls + FFLO_MAX * LS_SIZE
+    jb .s
+.r:
+    ret
+%endif
+
 ; ffv_ldone - write mode 0 again, all four planes
 ffv_ldone:
     mov dx, 3CEh
