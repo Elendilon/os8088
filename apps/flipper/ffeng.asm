@@ -3238,7 +3238,8 @@ FFE_OWSOFT  equ 6               ; ...and no more than these for an image with no
 FFE_SMARGL  equ -1400           ; ...and what may be on time all the same: what an image needs is
                                 ; the dearest of late, and most take less
 FFE_DEARST  equ 3200            ; PIT counts a step takes in an image with the ball at a flipper
-FFE_SURE    equ 2048            ; ...and one that is not struck, at the most (.fits has it as shifts)
+FFE_SURE    equ 3072            ; ...and one that is not struck, at the most: 2,300 in the mean (.fits has it as
+                                ; three, shifted)
 FFE_SMARG   equ 2400            ; PIT counts before the present an image is to be ready
 FFE_ONEM    equ 1200            ; PIT counts before its present every refresh's first image is to be
                                 ; ready, by what its kind needs: or the frame is one image (118.12)
@@ -3587,7 +3588,8 @@ ffe_play:
     sub ax, [ffe_slim]          ; clocks a step, unless one of them strikes
     neg ax
     mov bh, cl
-    shl bh, 1
+    add bh, cl
+    add bh, cl
     shl bh, 1
     shl bh, 1
     xor bl, bl
