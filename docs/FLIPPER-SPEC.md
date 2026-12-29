@@ -3170,7 +3170,7 @@ them:
   `ffvdisp.inc`). The module has two sets of dirty rows: the display shown,
   and THE OTHER, which always holds the text layer, has its rows marked by
   every text call and is written a row at a time by the card's own writer
-  (`fd_write2`) - VRAM on the VGA, the picture on the others, where nothing
+  (`fd_write2`) - VRAM on the VGA (which since 126.8 writes it first, and copies the display shown off it), the picture on the others, where nothing
   of it is owed to any glass. When the view changes display the two change
   places with their dirty rows (`fd_swap`) and NOTHING IS REPAINTED. When the
   other display is within two images of the camera's top speed of the view
@@ -11030,7 +11030,7 @@ the clam, the boy and his line, the pelican's bill, the whale's spout), each at 
 
 ### 126.4 The displays
 
-A page goes to the glass when the module has all of it, and once it stands half new it gets time in every third image at the least. **A clip has its end**: its last picture stands whole for a third of a second and the page behind it is ready by then
+A page goes to the glass when the module has all of it, **and all of it in one image** (126.8). **A clip has its end**: its last picture stands whole for a third of a second and the page behind it is ready by then
 (`ffow_clipq`; at most 168 steps). A hold that begins meanwhile starts its clip anew, the same clip or another. While one stands the pictures of those who swim wait.
 
 ### 126.5 What a picture asks for
@@ -11090,6 +11090,32 @@ The replay flatters: on a VGA as it is played the gain is with somebody flipping
 images of all six replays for 703, a full row's last two 28 ms later; it is made, and taken out (branch history, "A8"). **Next to try**: whom the ball has just met waiting an image for time on a VGA; a loose thing's picture as code on the small cards, 3.9k to 2.3k on a CGA and 6.1k to 4.0k on a
 Hercules for 1.7 to 1.9 times the bytes, with their new art.
 
-**Open.** *A page's words come late on a VGA*: of the show's 8,165 images (`ffo3.py vga`) some 30 have words over half a second behind what is said, on the code before 126.7 as on this, 20 to 40 images at the worst and once 53, at which `flipper-ways-show-vga` is red. It is the page being made in the
-module's own time, before a row of it goes to the glass, so `ffwhole.py` does not see it. A turn for a page on its way in every sixth image gained nothing (31, 31 and 11 images) and was taken out: where the time goes is still to be found. *A lamp of 640K caught between two of its
+**Open.** *A lamp of 640K caught between two of its
 pictures*, two dots of one arrow in one image of 1,200: once in 21 games on a Hercules, in none of 20 on the code before; once in 13 on a CGA.
+
+### 126.8 The words: sooner, and a page changes all at once (2026-12-29)
+
+The owner: *"what we can't have is a display get a letter or two then just stay that way ... Once they start changing they need to finish changing else it just looks like a bug."* **On a VGA no display ever shows parts of two pages**, on any table:
+
+- **The display out of the view is written first, and the one shown has it from there** (`FD_LATCH`; `ffv_dcopy`, `ffvdisp.inc`). A table's two displays say the same and are never in one view, so what is written of the hidden one, over as many images as it takes, nobody sees. When it owes no row, every row the shown one
+  owes goes over by the latches in ONE image, four pixels an address: a third of what drawing them takes, so the whole costs no more than it did. **A table's displays must stand 248 lines apart or more, first line to first line** (they are 290, 358, 432 and 420).
+- It goes when the image has the time for all of it, or when it has waited four looks (`FFV_DCWAIT`). That one is forced in `FFV_DSHOW` alone, before the image's work: nothing may run over in `FFV_DLATE`. With a ball on the display it waits for the ball to pass.
+- A view that comes to a display while that is half written has the rest at once (`[ffv_drest]`). A row of the hidden one that a loose thing lies on is drawn, not copied (`ffv_dunder`).
+- A clip's pictures are written as they were.
+
+**The words themselves come sooner** in EIGHT WAYS (`FFG_PIECES`, `ffpages.inc`; the canvas is in RAM, and nothing of this is seen). An image has 1,000 to 5,000 counts left and a line of large letters was one thing of 4,200, passed over in most. It is drawn three letters a time, small ones by five, a bar by four cells; the
+large ones on a dark canvas for 1,440 clocks each and not 1,950; and a page on its way has a turn in every four images that had no time (`[ffe_ownw]`). Before, a turn that was forced could be put off three times more, each behind twelve images.
+
+Games of 45 s on a PVGA1A, the same keys (`ffwhole.py --both --seed 21,11`), before and now:
+
+| | before | now |
+|---|---|---|
+| a display in the view was parts of two pages: how often, the longest | 23, 18, 22 and 5 times, 514 ms | 1, 3, 0 and 4 times, 28 ms (a refresh is 14: the beam goes by as it is copied) |
+| late of 100, played | 5.1, 4.5 | 3.7, 3.2 |
+| late of 100, flipping | 14.3, 10.8 | 14.3, 12.5 |
+| a page asked for till the module has it, nine of ten, 60 s games (`ffwords.py --both --seed 21,22`) | 0.87, 0.57, 1.29, 1.01 s | 0.50, 0.61, 0.77, 0.90 s; one that nothing took the place of on its way 0.31, 0.33, 0.51, 0.66 s |
+| of the show's 8,165 images, words over half a second behind | 12 to 46 | 0 to 6 |
+
+**A CGA and a Hercules** have the words by pieces and nothing else of this: whether a page of theirs is seen in parts has not been looked at.
+
+`ffwords.py` says of every page what it waited for, image by image, and with `--cost` what each piece takes; `ffwhole.py` holds the display in the view against every canvas of late.
