@@ -94,6 +94,7 @@ FFE_HSLEN   equ 21              ; a dword and three letters each, the best first
                                 ; name's
 FFEN_DISK   equ 1               ; help is not on the disk in the drive
 FFEN_MEM    equ 2               ; no memory for it
+FFE_OWNWAIT equ 12               ; images a table's own page may go without time (FLIPPER-SPEC 86)
 FFE_OWNLEAST equ 8200           ; PIT counts [ffe_dleft] has when a table's page has its
                                 ; turn whether there is time or not (FLIPPER-SPEC 86)
 FFE_HEADSZ  equ 21504           ; the most a head takes, unpacked
