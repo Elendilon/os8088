@@ -2,8 +2,7 @@
 
 **Status: for choosing (2026-12-29).** The owner asked for a thunderstorm table called Supercell: one large turning supercell in the middle of
 a fairly open table, lightning and rain that an event turns on, each by itself; the look of a classic pinball table and not a place one is *in* (as EIGHT WAYS
-is); new or forgotten pinball mechanics; the art of Event Horizon, 640K, ESCAPEMENT and EIGHT WAYS, made with the palette. **The owner's first word on the look (2026-12-29): a "photo" style, and not 1990s computer graphics; pictures to go by are to
-come.** So the designs below stand for their play, and the art of the first pass is only their layouts. Nothing here is decided, no layout
+is); new or forgotten pinball mechanics; the art of Event Horizon, 640K, ESCAPEMENT and EIGHT WAYS, made with the palette. **The look has changed since these were written: section 0.** Nothing here is decided, no layout
 has been played and no engine work has started. The table is SUPERCELL whichever is chosen; the names below are the designs'.
 
 | | in one line | what is new in the *play* | the old mechanism in it | how one sees the storm |
@@ -14,6 +13,22 @@ has been played and no engine work has started. The table is SUPERCELL whichever
 | **HIGH WATER** | it will not stop raining | the drain floods: a lost ball floats back, and everything under the water plays differently | two pairs of flippers, a bank that builds instead of falls | from the side, green, on a curtain of rain |
 | **TOUCHDOWN** | the bumper walks | a tornado crosses the table and throws the ball up or down by which side it is hit on | zipper flippers, drop targets | from the side, at sunset, with a funnel under it |
 | **THE VAULT** | there is a second table inside it | in the storm "down" is outward, and the same two keys kick the ball in | the lower playfield, a mini table of its own | from below; and inside, on radar |
+
+## 0. The look: photographic (2026-12-29)
+
+The owner: a "photo" style, not 1990s computer graphics; **a supercell and not a tornado**; a flattish bottom, a slowly turning middle, a wide top with the small overshooting one if it fits; perspective is fine; a
+little wider than the table if need be, and posed to impose. [floppy-flipper/storm/photo](floppy-flipper/storm/photo/README.md) is that, tried on one table, MOTHERSHIP's: the storm a rendered volume, the hardware modelled and lit, all of it in 256 colours at the
+game's size with the storm, the lamps, rain, lightning and four lights done by the palette. The plate packs to 71,588 bytes (ESCAPEMENT's is about 76KB); 25 to 56 colour writes a 35 Hz frame on average, of about 98. The owner has not yet passed judgement on it.
+
+**What it changes in the six:**
+
+- **TOUCHDOWN is out as it is written**: its hook is a tornado. In its place, **GUST FRONT**: the storm breathes *out*. Every half minute a line of wind leaves its foot and crosses the table to the flippers, and one sees it come in the wheat.
+  Struck as it passes, a ball going *with* it goes twice as far, and one going against it hangs in the air. The town, the shutters (Bally's zipper flippers) and the siren stay: board up the six buildings before it reaches them.
+- **CLEAR SLOT and THE VAULT showed the storm from below.** They want its side now: CLEAR SLOT's stations stand in a ring round its foot, in perspective, the near ones low; THE VAULT is the drum itself, which goes to radar colours when the ball is in it.
+  CLEAR SLOT's 1964 printing goes.
+- MOTHERSHIP, FLASH TO BANG and HIGH WATER stand. Section 2's figures are the first pass's.
+
+The first pass's layouts are `floppy-flipper/storm/*.py`, stopped half painted, and kept for their numbers.
 
 ## 1. What they were held to
 
