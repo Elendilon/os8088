@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Supercell photo look</title>
-<meta name="claude:search" content="A look test for Supercell, a thunderstorm pinball table in the Floppy Flipper game. One classic pinball table with photographic hardware and a large, slowly rotating supercell storm in the middle plays live in 256 VGA colours. Switches turn rain and lightning on separately and change the light between dusk, night, green sky and afternoon.">
+<meta name="claude:search" content="A look test for Supercell, a thunderstorm pinball table in the Floppy Flipper game. One classic pinball table with photographic hardware, a large, slowly rotating supercell storm in the middle and a Kansas wheat field with an old wooden house below it plays live in 256 VGA colours. Switches turn rain and lightning on separately and change the light between dusk, night, green sky and afternoon.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -23,7 +23,7 @@ button:focus-visible,canvas:focus-visible{outline:3px solid #f6ecdf;outline-offs
 </style></head><body><main>
 <canvas id="whole" width="320" height="640" aria-label="The whole table. Click to move the camera."></canvas>
 <div><h1>Supercell, photo look</h1>
-<p>The storm is a rendered volume of cloud, lit by the sun or from inside. The table over it is modelled and lit as a real machine. What you see is the game's own format: 320 by 640 in 256 colours, with everything but the ball, flippers and displays moving by palette.</p>
+<p>A Kansas wheat field, one old wooden house, and rain that falls from the storm to the flippers. This is the game's own format: 320 by 640 in 256 colours, with everything but the ball, flippers and displays moving by palette.</p>
 <canvas id="view" width="320" height="200" tabindex="0" aria-label="What the player sees. Drag it, or use the up and down keys, to move the camera. Left and right keys work the flippers."></canvas>
 <div class="row" id="sky"><button id="rain" aria-pressed="false">Rain</button><button id="light" aria-pressed="false">Lightning</button></div>
 <div class="row" id="moods" role="group" aria-label="Light"></div>
@@ -39,12 +39,13 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let mood,rain=false,light=false,cam=180,clock=0,last=0,follow=true,frozen=calm,dirty=1,drag=null,held={},pose={};const spin={};
 const vc=$('view').getContext('2d'),wc=$('whole').getContext('2d'),wi=new ImageData(W,H),wo=new Uint32Array(wi.data.buffer),vi=new ImageData(W,200),vo=new Uint32Array(vi.data.buffer),buf=new Uint8Array(W*H);
 const mix=(p,i,q,j,n,g)=>{for(let k=0;k<n;k++)p[i+k]=p[i+k]*(1-g)+q[j+k]*g};
-// the 256 colours for one end of the table: the light, then what moves, then the weather, and a stroke mixed over all of it
-function colours(zone){const p=new Float32Array(768),t=clock*1000,s=mood;p.set(D.pal);p.set(s.art);if(zone=='low')p.set(s.art_low,144);
-let F=null,g=0;if(light){const q=D.flash.seq[mod(Math.floor(t/D.flash.ms),D.flash.seq.length)];if(q){F=D.flash.state[s.id][q[0]];g=calm?q[1]*.35:q[1]}}
-if(F){mix(p,0,F.art,0,192,g);if(zone=='low')for(let k=0;k<48;k++)p[144+k]=s.art_low[k]*(1-g)+F.art_low[k]*g}
-for(const r of D.runs){if(r.zone&&r.zone!=zone)continue;let q=s.runs[r.name];const wet=rain&&D.rain[s.id][r.name];if(wet)q=wet;if(light&&D.bolts[s.id][r.name])q=D.bolts[s.id][r.name];
-const i=mod(Math.floor(t/q.ms),q.frames.length);p.set(q.frames[i],r.start*3);if(F){const z=(wet?F.wet:F.runs)[r.name];if(z)mix(p,r.start*3,z[i%z.length],0,r.n*3,g)}}
+// the 256 colours for one end of the table: the light and the weather, then what moves, and a stroke mixed over all of it
+function colours(zone){const p=new Float32Array(768),t=clock*1000,s=D.states[mood][+rain];let k=0,g=0;
+if(light){const q=D.seq[mod(Math.floor(t/D.seqms),D.seq.length)];if(q){k=q[0]=='A'?1:2;g=calm?q[1]*.35:q[1]}}
+p.set(D.pal);p.set(s.art[0]);if(zone=='low')p.set(s.low[0],144);
+if(k){mix(p,0,s.art[k],0,192,g);if(zone=='low')for(let i=0;i<48;i++)p[144+i]=s.low[0][i]*(1-g)+s.low[k][i]*g}
+for(const r of D.runs){if(r.zone&&r.zone!=zone)continue;const o=light&&s.bolts[r.name];if(o){p.set(o[mod(Math.floor(t/D.seqms),o.length)],r.start*3);continue}
+const f=s.runs[r.name],i=mod(Math.floor(t/r.ms),f[0].length);p.set(f[0][i],r.start*3);if(k)mix(p,r.start*3,f[k][i],0,r.n*3,g)}
 const l=new Uint32Array(256);for(let i=0;i<256;i++)l[i]=0xff000000|p[i*3+2]<<16|p[i*3+1]<<8|p[i*3];return l}
 function stamp(x,y,w,h,px){for(let j=0;j<h;j++)for(let i=0;i<w;i++){const c=px[j*w+i];if(c&&x+i>=0&&x+i<W&&y+j>=0&&y+j<H)buf[(y+j)*W+x+i]=c}}
 const mul=(A,B)=>[0,1,2].map(i=>[0,1,2].map(j=>A[i][0]*B[0][j]+A[i][1]*B[1][j]+A[i][2]*B[2][j]));
@@ -64,12 +65,10 @@ for(let i=0;i<buf.length;i++)wo[i]=(i<312*W?A:B)[buf[i]];wc.putImageData(wi,0,0)
 for(let i=0,j=top*W;i<64000;i++,j++)vo[i]=V[buf[j]];vc.putImageData(vi,0,0)}
 function tick(now){requestAnimationFrame(tick);if(now-last<28)return;const dt=frozen?0:Math.min(.1,(now-last)/1000);last=now;if(dt||dirty){draw(dt);dirty=0}}
 const press=(e,v)=>e.setAttribute('aria-pressed',v);
-(async()=>{const fr=q=>q.frames=q.frames.map(b64);D.idx=await inflate(D.idx);D.pal=b64(D.pal);D.ball_map=b64(D.ball_map);
-for(const s of D.scenes){s.art=b64(s.art);s.art_low=b64(s.art_low);Object.values(s.runs).forEach(fr)}
-for(const o of[D.rain,D.bolts])for(const m of Object.values(o))Object.values(m).forEach(fr);
-for(const m of Object.values(D.flash.state))for(const q of Object.values(m)){q.art=b64(q.art);q.art_low=b64(q.art_low);for(const o of[q.runs,q.wet])for(const k in o)o[k]=o[k].map(b64)}
+(async()=>{D.idx=await inflate(D.idx);D.pal=b64(D.pal);D.ball_map=b64(D.ball_map);
+for(const m of Object.values(D.states))for(const q of m){q.art=q.art.map(b64);q.low=q.low.map(b64);for(const o in q.runs)q.runs[o]=q.runs[o].map(x=>x.map(b64));for(const o in q.bolts)q.bolts[o]=q.bolts[o].map(b64)}
 for(const l of D.leds)l.frames=await Promise.all(l.frames.map(inflate));for(const q of D.flippers)for(const p of q.poses)p.px=b64(p.px);
-mood=D.scenes[0];D.scenes.forEach((s,i)=>{const b=document.createElement('button');b.type='button';b.textContent=s.label;press(b,!i);b.onclick=()=>{mood=s;for(const x of $('moods').children)press(x,x==b);dirty=1};$('moods').append(b)});requestAnimationFrame(tick)})();
+mood=D.moods[0][0];D.moods.forEach(([id,label],i)=>{const b=document.createElement('button');b.type='button';b.textContent=label;press(b,!i);b.onclick=()=>{mood=id;for(const x of $('moods').children)press(x,x==b);dirty=1};$('moods').append(b)});requestAnimationFrame(tick)})();
 $('rain').onclick=()=>{rain=!rain;press($('rain'),rain);dirty=1};$('light').onclick=()=>{light=!light;press($('light'),light);dirty=1};
 const setF=v=>{follow=v;press($('follow'),v)};$('follow').onclick=()=>setF(!follow);press($('still'),frozen);$('still').onclick=()=>{frozen=!frozen;press($('still'),frozen)};
 for(const[i,k]of[['fl','left'],['fr','right']]){const b=$(i);b.onpointerdown=()=>held[k]=1;b.onpointerup=b.onpointerleave=b.onpointercancel=b.onkeyup=()=>held[k]=0;b.onkeydown=e=>{if(e.key==' '||e.key=='Enter')held[k]=1}}

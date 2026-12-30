@@ -5,25 +5,18 @@ P=os.environ.get('STORM_WORK', os.path.join(os.path.dirname(os.path.abspath(__fi
 D=json.load(open(P+'supercell.json')); B=lambda s:np.frombuffer(base64.b64decode(s),np.uint8).reshape(-1,3).astype(float)
 IDX=np.frombuffer(zlib.decompress(base64.b64decode(D['idx'])),np.uint8).reshape(640,320)
 def pal(zone,mood,t,rain,light):
-    p=B(D['pal']).copy(); s=next(q for q in D['scenes'] if q['id']==mood); p[:64]=B(s['art'])
-    if zone=='low': p[48:64]=B(s['art_low'])
-    k=None; g=0
+    s=D['states'][mood][int(rain)]; p=B(D['pal']).copy(); k,g=0,0
     if light:
-        q=D['flash']['seq'][int(t*1000/D['flash']['ms'])%len(D['flash']['seq'])]
-        if q: k,g=q
-    F=D['flash']['state'][mood].get(k) if k else None
-    if F:
-        p[:64]=p[:64]*(1-g)+B(F['art'])*g
-        if zone=='low': p[48:64]=B(s['art_low'])*(1-g)+B(F['art_low'])*g
+        q=D['seq'][int(t*1000/D['seqms'])%len(D['seq'])]
+        if q: k,g=' AB'.index(q[0]),q[1]
+    m=lambda v:B(v[0])*(1-g)+B(v[k])*g
+    p[:64]=m(s['art'])
+    if zone=='low': p[48:64]=m(s['low'])
     for r in D['runs']:
         if r['zone'] and r['zone']!=zone: continue
-        n=r['name']; q=s['runs'][n]; wet=rain and n in D['rain'][mood]
-        if wet: q=D['rain'][mood][n]
-        if light and n in D['bolts'][mood]: q=D['bolts'][mood][n]
-        i=int(t*1000/q['ms'])%len(q['frames']); c=B(q['frames'][i])
-        if F:
-            z=(F['wet'] if wet else F['runs']).get(n)
-            if z: c=c*(1-g)+B(z[i%len(z)])*g
+        n=r['name']
+        if light and n in s['bolts']: c=B(s['bolts'][n][int(t*1000/D['seqms'])%120])
+        else: f=s['runs'][n]; i=int(t*1000/r['ms'])%len(f[0]); c=m([f[0][i],f[1][i],f[2][i]])
         p[r['start']:r['start']+r['n']]=c
     return p
 def pic(mood,t=0.0,rain=False,light=False,flips=True):

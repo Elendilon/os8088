@@ -18,7 +18,7 @@ has been played and no engine work has started. The table is SUPERCELL whichever
 
 The owner: a "photo" style, not 1990s computer graphics; **a supercell and not a tornado**; a flattish bottom, a slowly turning middle, a wide top with the small overshooting one if it fits; perspective is fine; a
 little wider than the table if need be, and posed to impose. [floppy-flipper/storm/photo](floppy-flipper/storm/photo/README.md) is that, tried on one table, MOTHERSHIP's: the storm a rendered volume, the hardware modelled and lit, all of it in 256 colours at the
-game's size with the storm, the lamps, rain, lightning and four lights done by the palette. The plate packs to 71,588 bytes (ESCAPEMENT's is about 76KB); 25 to 56 colour writes a 35 Hz frame on average, of about 98. The owner has not yet passed judgement on it.
+game's size with the storm, the lamps, rain, lightning and four lights done by the palette. The plate packs to 77,874 bytes (ESCAPEMENT's is about 76KB); 24 to 60 colour writes a 35 Hz frame on average, of about 98, but a stroke of lightning changes some 200 at once. **The owner likes it (2026-12-30).** It has a Kansas field and one old wooden house now. Next: a layout from the best of the six, then the art to fit it.
 
 **What it changes in the six:**
 
