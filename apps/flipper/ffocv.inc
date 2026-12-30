@@ -378,6 +378,15 @@ FFOV_NWAKES equ $ - ffov_wakes
 ; -----------------------------------------------------------------------------
 ffov_image:
 ..@ffo_t_ov0:
+    mov word [ffe_spf], 0       ; (spout-study)
+    cmp byte [ffs_state], FFST_CARRY
+    jne .nosp
+    cmp byte [ffs_path], FFOP_SPOUTL
+    jb .nosp
+    cmp byte [ffs_path], FFOP_SPOUTR
+    ja .nosp
+    mov word [ffe_spf], FFG_SPOUT
+.nosp:
     mov byte [ffov_tell], 0
     mov word [ffo_pl + FFPL_MASK], 0
     call ffov_fins
@@ -1168,6 +1177,10 @@ ffov_box:
 ; those has the turn. A thing is whole when the glass gets it. Clobbers all but DS
 ; -----------------------------------------------------------------------------
 ffov_draws:
+    cmp word [ffe_spf], 0       ; (spout-study: nobody else is drawn meanwhile)
+    je .others
+    ret
+.others:
     call ffov_time              ; DX = the counts there are to the sync
     cmp dx, FFOV_LOST
     jae .left

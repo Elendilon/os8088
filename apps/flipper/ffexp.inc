@@ -43,7 +43,7 @@
     FFX ffe_camst, ffe_heard
     FFX ffp_flipper_hiti
     FFX ffe_dtime
-    FFX ffe_hot, ffe_quiet, ffe_owe, ffe_ahq, ffe_dhalf, ffe_owns
+    FFX ffe_hot, ffe_quiet, ffe_owe, ffe_ahq, ffe_dhalf, ffe_owns, ffe_spf
     FFX ffe_hold, ffe_nr, ffe_wpo, ffe_step, ffe_clipkd
 ; --- the test build's (FF_TEST), numbered behind all of the others
     FFXT ffe_tlist, ffe_bmy
