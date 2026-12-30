@@ -22,6 +22,8 @@
 ;
 ; NEW: no ancestor (the played page's column, surf/play/play.src.html, is what it is like).
 ; =============================================================================
+SP_MOUTHX   equ 168             ; the pit's mouth, where it comes out of the foam (tools/ffsurfcast.py blows()): the middle
+SP_MOUTHY   equ 600             ; of its foot, and the line under that, the foam's first
 SP_CELLS    equ 5               ; addresses a row: 16 pixels from any one on
 SP_WIDE     equ 16              ; its pixels across
 SP_LINE0    equ 50              ; the line that has the first row of the places for the plate (the pit's lines
@@ -141,10 +143,8 @@ ffv_sp:
     call ffv_spposes
     call ffv_spzones
     mov byte [sp_up], 1
-    mov ax, [sp_x]
-    mov [sp_ax], ax
-    mov ax, [sp_y]
-    add ax, 7
+    mov word [sp_ax], SP_MOUTHX
+    mov ax, SP_MOUTHY
     mov [sp_t], ax
     mov [sp_b], ax
     mov [sp_pit], ax
