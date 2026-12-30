@@ -11116,6 +11116,27 @@ Games of 45 s on a PVGA1A, the same keys (`ffwhole.py --both --seed 21,11`), bef
 | a page asked for till the module has it, nine of ten, 60 s games (`ffwords.py --both --seed 21,22`) | 0.87, 0.57, 1.29, 1.01 s | 0.50, 0.61, 0.77, 0.90 s; one that nothing took the place of on its way 0.31, 0.33, 0.51, 0.66 s |
 | of the show's 8,165 images, words over half a second behind | 12 to 46 | 0 to 6 |
 
-**A CGA and a Hercules** have the words by pieces and nothing else of this: whether a page of theirs is seen in parts has not been looked at.
+**A CGA and a Hercules** are 126.9's.
 
 `ffwords.py` says of every page what it waited for, image by image, and with `--cost` what each piece takes; `ffwhole.py` holds the display in the view against every canvas of late.
+
+### 126.9 A page on a CGA and a Hercules (2026-12-30)
+
+The owner: *"OK for them to write in two frames, or even 3 or 4 ... as long as they get themselves updated soonish once they start and don't put off starting forever."* 115.6 kept a page back in the picture and paid it at once, but for eight images, and for none where the view moved; and what it waited for was a block of five to seven
+rows, written all or not at all (48): images with 100 units over wrote nothing for ten running, for a block takes 175. In EIGHT WAYS a display was parts of two pages for up to 9 images on a CGA and 5 on a Hercules, and a page the module had waited up to 0.59 s.
+
+- **A page goes into the picture by the row** (`FD_KEPT`, `[fd_byrow]`), in whatever an image has over, and nobody sees it: it is paid when no row waits. **Only where ALL of the display is in the view in this image and the last** (`[ffv_dfull]`): a display that comes in or leaves has its rows from the picture, and goes by whole lines as 48 and 105.5 have it. A
+  page that is half written as the view leaves it is finished there and then.
+- **A view that moves no longer ends it**, and the late pass writes a page whatever the view does.
+- **It is made in time**: rows of a page have `FV_DTIME` images, 8, `FV_DFREE` of them, 3, at the images' leisure; then each image has its share. A display the view comes to has three.
+- **A page alone, and no clip.** A figure that turns on a page that stands goes by whole lines when there is time for one, as before; by the row every turn of it was drawn and paid, and ESCAPEMENT's clock always turns. A line that is behind the others of its page waits a quarter of a second at the most, not a half.
+- **The late pass is charged for the call**, `FD_CALL` units, and stops at the first row it has no time for: a look at all 24 was 6k clocks in images that had 6k.
+
+| EIGHT WAYS, `ffparts.py`, four games of 45 s a card | before | now |
+|---|---|---|
+| CGA: parts of two pages, images at the worst; from the module's having a page to all of it on the glass, at the worst | 9; 0.59 s | 4, one line behind the rest; 0.27 s |
+| Hercules | 5; 0.36 s | 2, and once 11, one line behind the rest of a page that was whole; 0.28 s |
+
+Late a minute as played (`ffplay.py`, three games of 40 s, before / now): a CGA 25 / 25 in EIGHT WAYS, 31 / 41 in ESCAPEMENT, 23 / 14 in 640K; a Hercules 16 / 24, 40 / 41, 20 / 20. All six: 155 / 165, and one build's figures differ by a third from run to run.
+
+**What it found**: a word of the engine that has a value in the source has 0 in a game, for the launch zeroes them. `[ffe_ownw]` had 12 so; every image without time then had a page forced into it on the two tables that do not write it, and a CGA had two or three times the late images. What is not 0 is written by who needs it.
