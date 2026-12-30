@@ -47,7 +47,7 @@ FINS = [("left", ("a2", "a1", "0", "1", "2")), ("right", ("a2", "a1", "0", "1", 
         ("left3", ("0", "1", "2")), ("right3", ("0", "1", "2")), ("left4", ("0", "a1", "a2")), ("right4", ("0", "a1", "a2"))]
 OWN = 2                                            # his own two are always there, and at rest on the plate
 # WHAT STANDS IN ONE PLACE in the low end is painted on the VGA's plate as a game begins with it, as the small cards' plates have it. In the top end nobody is written: they are colours
-CAST = ("clam-open", "moray-out", "wreckfin", "bill-fin")
+CAST = ("clam-open", "moray-out", "wreckfin", "bill-fin", "boy-fin")
 CARDPOSE = {5: ("down2", "down1", "rest", "up1", "up2"), "up": ("rest", "up1", "up2", "bare"), "down": ("rest", "down1", "down2", "bare")}
 _P, b64 = {}, base64.b64decode
 
@@ -248,6 +248,9 @@ def art_():
         bare = i.copy()
         x0, y0, x1, y1 = v["ladbox"]               # (the boy's own pictures are the trial's)
         d["sprites"].update({"lad-" + n: dict(x=x0, y=y0, w=x1 - x0, h=y1 - y0, raw=b64(p)) for n, p in v["lads"].items()})
+        x0, y0, x1, y1 = v["footbox"]              # (and his second fin, for the plate has him with one)
+        d["sprites"]["boy-fin"] = dict(x=x0, y=y0, w=x1 - x0, h=y1 - y0, raw=b64(v["foot"]))
+        assert not np.isin(i, list(SC.FRY)).any(), "the plate is painted in the shoal's colours"
         for n in CAST:
             put_on(i, dict(d["sprites"], **SC.held(d["sprites"]))[n])
         assert not ((i[200:424] >= 192) | ((i[200:424] >= 48) & (i[200:424] < 64))).any(), "an end's colours are used between the ends"
@@ -536,8 +539,8 @@ END = {None: 0, "low": 1, "top": 2}
 ARTS = E.ARTS
 LAMPRUNS = ["finlamps", "air", "bulbs", "gulllamp"]                             # ffocp.inc FFOM_*
 CYCLERUNS = ["kelp", "anemone", "glow", "prop"]                                 # by the module's clock: FFO_WAKE has a bit for each
-STATERUNS = ["skin", "skin2", "current", "sea", "under", "eye", "birds", "birds2", "pelican", "eyes"]      # ffocp.inc FFOS_*
-FIRST = dict(skin=4, skin2=12, birds=4, birds2=12, pelican=4, eyes=4)             # FFZU_FIRST, FFZU_PAIR: a reaction goes before all that turns by itself, and a thing of two groups in one window
+STATERUNS = ["skin", "skin2", "current", "sea", "under", "eye", "birds", "birds2", "pelican", "eyes", "fish", "fish2"]      # ffocp.inc FFOS_*
+FIRST = dict(skin=4, skin2=12, birds=4, birds2=12, pelican=4, eyes=4, fish=4, fish2=12)             # FFZU_FIRST, FFZU_PAIR: a reaction goes before all that turns by itself, and a thing of two groups in one window
 LOOKS = ["noon", "gold", "deep", "noon", "noon"]                                # ffocp.inc FFOK_*, and two that nobody asks for
 MOODS = ["blush", "white", "hunt"]                                             # ffocc.inc FFOFE_*, from 1
 SPARE = [(254, 2, 1), (254, 2, 2)]                                              # entries of an end no run has: black, so that a bank says all of its own
@@ -553,6 +556,8 @@ def runs_by_name():
         at = art_()["at"]                          # (and what of the top end stands by the state: birds of two phases a group, the pelican; his eyes are both ends')
         for n, a, k, z in (("birds", at["birds"], 14, "top"), ("birds2", at["birds"] + 14, 14, "top"), ("pelican", at["pelican"], 18, "top"), ("eyes", at["eyes"], 19, None)):
             r[n] = dict(name=n, start=a, n=k, zone=z, ms=0, frames=None)
+        for n, a in zip(("fish", "fish2"), SC.FRY):  # (two of the art's 48 that nothing is painted in)
+            r[n] = dict(name=n, start=a, n=1, zone=None, ms=0, frames=None)
         _P["runs"] = r
     return _P["runs"]
 
@@ -574,9 +579,23 @@ def by_state(name, look):
         return [painted(q[2 * (p + o) + w][7 * o:][:14], at(a["flat"])) for p in (0, 1) for w in (0, 1)] + [painted(["x"] * 14, at(a["flat"]))]
     if name == "pelican":
         return [painted(q, at(a["crest"])) for q in a["states"]["pelican"]]
+    if name in ("fish", "fish2"):                  # as it swims; struck; and to the water's colour
+        e, water, hit = runs_by_name()[name]["start"], at(FISHWATER), [FISHHIT[k][name == "fish2"] for k in (0, 1, 0, 1, 1)]
+        hit.append(FISHHIT[2][name == "fish2"])   # (by way of a light water, or gold to blue is mud between them)
+        return [fishcalm(pal, e)] + [bytes(c) for c in hit] + [bytes(round(u + (v - u) * k / 4) for u, v in zip(hit[-1], water)) for k in range(1, 5)]
     fixed = [painted(q, None) for q in a["states"]["eyes"]]
     assert len(fixed) == here("FFON_EYES")
     return fixed + [f for q in frames("skin", look)[::2] for f in lids(q)]
+
+
+FISHWATER = 37                                      # (the deep water's entry)
+FISHHIT = ((255, 255, 255), (255, 240, 170)), ((255, 214, 64), (240, 142, 24)), ((170, 238, 240), (92, 190, 216))
+
+
+def fishcalm(pal, e):
+    """What one of the shoal's entries is while it swims: between the two of the art it stands for."""
+    q = [pal[3 * k:3 * k + 3] for k in SC.FRY[e]]
+    return bytes((u + v + 1) // 2 for u, v in zip(*q))
 
 
 def painted(q, x):
@@ -621,7 +640,10 @@ def behind(name):
 def look_art(look):
     """The 80 colours of a look's art: its 64, then its sixteen of the low end."""
     s = art_()["looks"][look]
-    return (s["art"][:192] if s["art"] else art_()["pal"][:64].tobytes()) + (s["low"][:48] if s["low"] else art_()["low"])
+    top = bytearray(s["art"][:192] if s["art"] else art_()["pal"][:64].tobytes())
+    for e in SC.FRY:
+        top[3 * e:3 * e + 3] = fishcalm(top, e)
+    return bytes(top) + (s["low"][:48] if s["low"] else art_()["low"])
 
 
 def pal_block():
@@ -658,7 +680,7 @@ def pal_block():
         own = sorted(e for s, n, q, _ in groups if q & 3 == END[z] for e in range(s, s + n))
         assert own == [*range(48, 64), *range(192, 256)], "the end %s does not say what every entry of its bank is" % z
     both = [e for s, n, q, _ in groups if not q & 3 for e in range(s, s + n)]
-    assert len(both) == len(set(both)) and max(both) < 192
+    assert sorted(both) == sorted([*set(both), *SC.FRY]) and max(both) < 192   # (the shoal's two are the art's as well, which has them as it swims)
     head = bytearray(base)
     fl, fms = flare()
     ball = bytes(v << 2 for v in ball_palette())
@@ -795,7 +817,7 @@ def shots():
 def describe():
     """This table into fftable: from here fftable.build() is EIGHT WAYS'."""
     K.NPOSE = NPOSE
-    F.use(A=A, TABLE=dict(name=b"EIGHT WAYS", code=dict(vga="ffocvga", cga="ffoc", herc="ffoc"), notilt=True), NEEDKB=dict(vga=358, cga=316, herc=361), LINES=LINES, HROWS=HROWS,
+    F.use(A=A, TABLE=dict(name=b"EIGHT WAYS", code=dict(vga="ffocvga", cga="ffoc", herc="ffoc"), notilt=True), NEEDKB=dict(vga=360, cga=316, herc=361), LINES=LINES, HROWS=HROWS,
           SIDE_Y=LINES, FLIP_STORE=LINES + F.SIDE_H, NPOSE=NPOSE, DISPLAYS=DISPLAYS, CYCLES=[], with_changes=lambda c: c,
           simmods=lambda: (model()[0].ffsim, model()[1]), sim=sim, model_check=model_check, konst_chunk=konst_chunk, props_chunk=props_chunk, coll_chunks=coll_chunks, art=art,
           sprites=sprites, vga_side_rows=vga_side_rows, flip_store=flip_store, flip_chunk=flip_chunk, cover_bits=lambda card: None, text_chunk=text_chunk, shots=shots,

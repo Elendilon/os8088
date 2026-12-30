@@ -139,7 +139,7 @@ def play(card, images=0, broken=None):
     return not parted and not bad and (images or len(miss) <= (2 if card == "vga" else 10))      # (which way he swims as he is struck is another on each card; and a small one asks in fewer images: 124.6)
 
 
-BOX = dict(boat=3, moray=4, car=3, splat=5, clam=3, lad=4, line=2, bill=3, pit=2)             # (ffocv.inc ffov_box: each one's pictures)
+BOX = dict(boat=3, moray=4, car=3, splat=5, clam=3, foot=2, lad=4, line=2, bill=3, pit=2)             # (ffocv.inc ffov_box: each one's pictures)
 
 
 def stands(S):
@@ -148,7 +148,7 @@ def stands(S):
     held = lambda *w: S.state == o.ST_HOLD and S.hold in w            # noqa: E731
     return dict(boat={1, 2} if fin(o.BOAT) else {0}, moray={1, 2, 3} if fin(o.MORAY) else {0, 1, 2}, car={2} if held(o.H_GONDOLA) else {1} if S.hang_t else {0}, splat={0} if not S.splat_t else {0, 1, 2, 3, 4},
                 clam={2} if held(o.H_SHUT) else {fin(o.CLAM)}, lad={0, 1, 2, 3}, line={S.fed >> 1 & 1}, bill={2} if S.fed & 1 else {fin(o.PELICAN)},
-                pit={0, 1} if held(o.H_SPOUT) else {1} if S.state == o.ST_CARRY and S.path in (o.P_SPOUTL, o.P_SPOUTR) else {0})
+                pit={0, 1} if held(o.H_SPOUT) else {1} if S.state == o.ST_CARRY and S.path in (o.P_SPOUTL, o.P_SPOUTR) else {0}, foot={fin(o.BOY)})
 
 
 def play_vga(images=0, broken=None):

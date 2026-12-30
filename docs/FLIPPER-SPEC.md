@@ -11146,3 +11146,12 @@ Late a minute as played (`ffplay.py`, three games of 40 s, before / now): a CGA 
 - **Attract takes no step**, so nobody went anywhere: gulls beat their wings and the diver swam where a reset had put them, and no event ever told Ocho a thing. `ffoq_image` (`ffocq.inc`) now asks `ffo_about` once an image, the model's own rule for who goes about; he looks after the first gull or the diver by turns (`[ffs_x]`, `[ffs_y]` are
   theirs, for no ball is drawn); every 90 images one of `ffoq_turns` happens to him, and a leg's new fin makes him glad and blush: events for the cast alone (`ffoq_happens`), with no word and no sound. As the view leaves for a game all is reset, as before.
 - **The window's picture was painted with the plate's own palette**, in which entries that a state sets are nobody's: his eyes were blue, and gulls of all twelve places hung there in colours. `tools/ffsurf.py` `shots()` sets `eyes`, `birds` and `birds2` first. A table whose moving things are colours has to.
+
+### 126.12 The boy has both his fins, and the shoal is struck (2026-12-30)
+
+- **The boy was barefoot from the first ball**: on a VGA he is the trial's plate, which has him with one fin. His second is a box now, `FOOT` (`FFOV_BFOOT`), on him till it is won; and Ocho's upper right waits for it, as for the others' (`ffov_given`). Where `eightways.py` lets that fin hang the upper right comes by as it goes up, 41
+  addresses of it, so he swings that foot, toes up (`trial.py` `foot()`; `boxes()` says "cut" when a box is in a flipper's way). 86 addresses, 1.3 KB.
+- **The shoal that is met stays where it was, is struck and goes out**: nothing of it is drawn meanwhile. Its light and its shade are entries 7 and 11 (`ffsurfcast.py` `FRY`), two of the art's 48 that nothing was painted in; `FFOS_FISH` and `FFOS_FISH2` show white, gold, white, gold, gold, a light water and four steps to the deep's colour, `FFOV_FRYT` steps each,
+  and then it is taken away. The splash that stood for it is a small card's still. The art has the two entries as it swims, in each look, so the plate may not be painted in them: `art_()` refuses.
+
+`ffscene.py fish` and `moray` hold both on the glass.

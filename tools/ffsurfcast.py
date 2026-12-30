@@ -21,7 +21,7 @@ SPLATS = {"land": ("splat0", 0), "sit": ("splat1", 0), "run": ("splat2", 0), "dr
 # what the plate has. (A clam that shuts is 959 addresses, and no cell holds her: what shuts is her inside)
 BOXES = [("BOAT", ["wreckfin", "gold0", "gold1"]), ("MORAY", ["moray-out", "moray-in", "moray-hit", "moray-bare"]), ("CAR", [None, "car-open", "car-in"]),
          ("SPLAT", [None] + list(SPLATS.values())), ("CLAM", ["clam-open", "clam-pearl", "clam-lid"]),
-         ("LAD", [None, "lad-hit", "lad-cheer", "lad-tug"]), ("LINE", [None, "line-fish"]), ("BILL", ["bill-fin", None, "bill-fish"]), ("PIT", [None, "blows"])]
+         ("FOOT", ["boy-fin", None]), ("LAD", [None, "lad-hit", "lad-cheer", "lad-tug"]), ("LINE", [None, "line-fish"]), ("BILL", ["bill-fin", None, "bill-fish"]), ("PIT", [None, "blows"])]
 BILLFIN = ("..KKKKK.......KKKKKK....", ".KYYYYYKKKKKKKLLLLLLKK..", "KYYYYYYYYKLLLLLBBBBBBBK.", "KYKKKYYYYKLBBBBBBBBBBBBK", "KYKKKKYYYKSSSSSSBBBBBBK.", "KYYYYYYYyKBBBBBBSSSSSSK.",
            ".KyyyyyyyKBBBBBBBBBBBBBK", "..KKKKyyyKSSSSBBBBBBBBK.", "......KKKKDDDDSSSSBBDK..", "..........KKKDDDDDSSSSK.", ".............KKKKDDDDDK.", ".................KKKKK..")
 
@@ -107,7 +107,7 @@ def boxes(bare, sprites, pal, used):
         px = np.frombuffer(s.get("raw") or base64.b64decode(s["px"]), np.uint8).reshape(s["h"], s["w"])
         win = pic[s["y"] + dy:s["y"] + dy + s["h"], s["x"]:s["x"] + s["w"]]
         win[px[:, :win.shape[1]] != 0] = px[:, :win.shape[1]][px[:, :win.shape[1]] != 0]
-    order = ["CLAM", "MORAY", "BOAT", "BILL", "LAD", "LINE", "PIT", "CAR", "SPLAT"]               # (as ffsurf.py CAST paints them on the plate: where two meet by a pixel each has the other as a game begins)
+    order = ["CLAM", "MORAY", "BOAT", "BILL", "LAD", "LINE", "PIT", "CAR", "SPLAT", "FOOT"]               # (as ffsurf.py CAST paints them on the plate: where two meet by a pixel each has the other as a game begins)
     for name, poses in BOXES:
         pics = []
         for q in poses:
@@ -144,6 +144,7 @@ SPAN = dict(DIVER=(0, 12), SHOAL=(12, 24), BOTTLE=(24, 26), PUFF=(26, 39), PEEK=
 # it in the 64 addresses beside the compose buffer; what is left of those is the flippers' (strips())
 CELL = (16, 0, 16, 46)
 SAVE = dict(DIVER=(32, 0, 11, 21), SHOAL=(43, 0, 11, 25), PUFF=(54, 0, 12, 27), PEEK=(66, 0, 9, 33), BOTTLE=(16, 46, 7, 14), MOUTH=(32, 27, 14, 17))
+FRY = {7: (42, 6), 11: (4, 3)}                                   # the shoal's own entries, that nothing else is painted in: which of the art's colours each has the place of
 HOLE = 255
 _M = {}
 
@@ -213,6 +214,13 @@ def pictures(sprites, pal, more=None):
         d = np.where(a != b, b, HOLE)
         assert not ((a != b) & (b == HOLE)).any(), "a part would have to take something away"
         return d
+    def fry(n):
+        """The shoal, in two entries of its own (FRY): what is light, and what is not."""
+        p, s = px("fry" + n)
+        for a, b in FRY.items():
+            for e in b:
+                p[p == e] = a
+        return p, s
     out = []
     # the diver: his front half, his legs, and what is behind them, with both his fins or with one; all on one ground, so that the same half is the same bytes
     for one in ("", "-one"):
@@ -226,11 +234,11 @@ def pictures(sprites, pal, more=None):
             q = q[r[0]:r[-1] + 1]
             out.append(([(q[:, :c], 0), (q[:, c:], c)], 160 - x0, 384 - y0 - int(r[0])))
     for n in ("l0", "l1", "r0", "r1"):
-        p, s = px("fry" + n)
+        p, s = fry(n)
         out.append(([(whole(p)[:, :20], 0), (whole(p)[:, 20:], 20)], 60 - s["x"], 33 - s["y"]))
     for left in (True, False):                                      # ...the half of them that is out of the rocks: on the right side the left one
         for n in ("l0", "l1", "r0", "r1"):
-            p, s = px("fry" + n)
+            p, s = fry(n)
             p = whole(p)
             out.append(([p[:, :20] if left else p[:, 20:]], 60 - s["x"] - (0 if left else 20), 33 - s["y"]))
     for n in ("bottle0", "bottle2"):

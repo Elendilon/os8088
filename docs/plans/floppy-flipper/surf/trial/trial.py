@@ -422,7 +422,7 @@ def table():
     print("the pelican's moving part: x %d..%d, lines %d..%d; his bill to x %d" % (xs.min(), xs.max(), ys.min(), ys.max(), ub[1].max()))
     assert top <= 256 and ys.max() < 200
     whole[:H] = ix
-    return dict(d=d, ix=whole, pal=pal, runs=R, more=more, eyes=eyes, bat=bat, pat=pat, top=top, flat=int(flat), crest=int(np.median(crest)) if crest else None, mouths=M, lads=lads(clean, blab))
+    return dict(d=d, ix=whole, pal=pal, runs=R, more=more, eyes=eyes, bat=bat, pat=pat, top=top, flat=int(flat), crest=int(np.median(crest)) if crest else None, mouths=M, lads=lads(clean, blab), foot=foot(clean))
 
 
 GAME = os.path.join(os.path.dirname(HERE), "out", "eightways-vga.json")
@@ -443,7 +443,7 @@ def game(t):
     states = dict(birds=[f(bird_state(p, w, X)) for p in range(4) for w in (0, 1)], pelican=[f(pel_state(p, e, X)) for p in range(4) for e in ("half", "wide", "shock", "shut")],
                   eyes=[f(eye_state(g, l_, (X, X))) for l_ in ("open", "shock") for g in range(6)], lids=[f(eye_state(g, l_, (X, X))) for l_, g in (("half", 3), ("half", 4), ("half", 5), ("shut", 4))])
     J = dict(states=states, idx=base64.b64encode(zlib.compress(ix.tobytes(), 9)).decode(), pal=b(t["pal"]), mbox=MBOX, mouths=m, places=places(), eyes=t["eyes"], birds=t["bat"], pelican=t["pat"],
-             flat=t["flat"], crest=t["crest"], ladbox=BOY, lads={k: b(v) for k, v in t["lads"].items()},
+             flat=t["flat"], crest=t["crest"], ladbox=BOY, lads={k: b(v) for k, v in t["lads"].items()}, footbox=FOOT, foot=b(t["foot"]),
              runs={n: dict(at=r["at"], n=r["n"], ms=r["ms"], frames=[b(f) for f in r["frames"]], **{q: b(r[q]) for q in ("on", "off") if q in r}) for n, r in t["runs"].items()},
              more={n: {k: dict(ms=v["ms"], frames=[b(f) for f in v["frames"]]) for k, v in q.items()} for n, q in t["more"].items()})
     open(GAME, "w").write(json.dumps(J, separators=(",", ":")) + "\n")
@@ -495,6 +495,27 @@ def lads(clean, lab):
         lad(A, pose)
         out[pose] = np.where(lab >= 0, lab, A.ix)[y0:y1, x0:x1].astype(np.uint8)
     return out
+
+
+FOOT = (212, 160, 244, 185)
+
+
+def foot(clean):
+    """His second fin, on him till it is won: the plate has him with one. He swings that foot, toes up, for Ocho's upper right comes by where eightways.py lets it hang. -> FOOT's pixels, 0 where the plate is right"""
+    x0, y0, x1, y1 = FOOT
+    A, one, real = W.Art(0, 0, 320, H), W.Art(0, 0, 320, H), W.finart
+    W.boy(one, "idle", 1)
+    A.ix[:] = clean
+    bare = one.ix != 0                                                                 # (the foot that is bare: the flat sky is behind it)
+    bare[:, 239:] = bare[:162] = bare[182:] = False
+    A.ix[bare] = W.ramp("skyall")[4]
+    W.finart = lambda a, look, x, line, ang, sc, grip, **k: real(a, look, x, line, ang, sc, grip, **k) if ang != 116 else real(a, look, x + 3, line - 1, 163, 0.62, grip, **dict(k, L=34))
+    try:
+        W.boy(A, "idle", 2)
+    finally:
+        W.finart = real
+    two = A.ix[y0:y1, x0:x1]
+    return np.where(two != clean[y0:y1, x0:x1], two, 0).astype(np.uint8)
 
 
 # ------------------------------------------------------------------------------------- the page to play with
