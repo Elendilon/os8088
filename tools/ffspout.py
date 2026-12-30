@@ -21,7 +21,7 @@ CELLS, WIDE, ROWS, TWIDE, FIN0, NFIN, NPOSE = (of(n) for n in ("SP_CELLS", "SP_W
 NCHG = of("SPF_NCHG")
 NRING, T0, MOUTHX, MOUTHY = of("SP_NRING"), of("SP_T0"), of("SP_MOUTHX"), of("SP_MOUTHY")
 ENTRIES = 191, 254, 255                                          # the three that take turns: nobody else's, at either end
-AWRY = 5                                                         # pixels a row of it may stand off the way the ball is carried (an image's straight piece of a bend)
+AWRY = 4                                                         # pixels a row of it may stand off the way the ball is carried (an image's straight piece of a bend)
 LAG = 3, 0, 6, 4, 1, 7, 2, 5, 8, 3, 0, 4                         # how far each of twelve pixels across is ahead
 
 
@@ -54,8 +54,9 @@ def band(ways):
     for p in ways:
         for (x0, y0), (x1, y1) in zip(p, p[1:]):
             for y in range(int(y1), int(y0) + 1):
-                x = x0 + (x1 - x0) * (y0 - y) / max(1, y0 - y1)
-                out.setdefault(y, []).append((int(x) - WIDE // 2 - AWRY, int(x) + WIDE // 2 + AWRY))
+                x = x0 + (x1 - x0) * min(1, max(0, (y0 - y) / max(1, y0 - y1)))
+                off = AWRY if abs(x1 - x0) >= 1 else 3           # (upright it is on the nearest address)
+                out.setdefault(y, []).append((int(x) - WIDE // 2 - off, int(x) + WIDE // 2 + off))
     return out
 
 
@@ -98,7 +99,7 @@ def fins(plate, poses, ways, wrote):
                 nib = [sum((not w[y, 4 * c + p]) << p for p in range(4)) for c in range(n)] + [15] * 5
                 d += bytes(nib[2 * k] | nib[2 * k + 1] << 4 for k in range(s))
             rec.append((y0, h, s, d))
-        assert n <= 8 and all(0 <= y - lo < 256 and k < 256 for y, k, _ in lines.values())
+        assert n <= 8 and all(0 <= y - lo < 256 and k < 256 for y, k, _ in lines.values()), (i, a0, n, lo, [(k, v[:2]) for k, v in lines.items()])
         out.append((a0, n, rec, lo, lines))
     return out
 
