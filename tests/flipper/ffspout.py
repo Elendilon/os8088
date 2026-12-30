@@ -8,6 +8,7 @@ the finished picture of every refresh; each is played once more with no spout dr
 What makes it fail:
   the gap     a line with no water between the ball and the column's foot for two refreshes in a row; or for one, in more than --gaps refreshes a throw (.5; with --shift 3): an image that came
               late has its new rows behind the beam
+  aside       going up, the ball is more than 7 pixels beside the way the water has
   broken      let go, the column is not one piece for two refreshes in a row (for one the beam may meet its foot at work), or is not gone in 1.4 s (with --shift 2.2)
   in parts    the pelican, his eyes, his skin or a gull shows part of one picture and part of another
   the flipper where the column passes behind one, its pixels are its pose's, whatever stands behind; and under the column's foot the plate round it is the plate: not so for three refreshes in a row
@@ -111,8 +112,11 @@ class Look:
         return out
 
 
-def stage(s, got, rnd):
-    """The ball by the pit's mouth and the whale ready to have it, and the table at rest."""
+FALLS = (128, 203, 161, 145, 180)                                       # (where in the pit it falls, a throw: the whale has it from 124 to 207)
+
+
+def stage(s, got, rnd, x=161):
+    """The ball by the pit's mouth, at x, and the whale ready to have it, and the table at rest."""
     import ffo3
     sim, g, m = s.sim, s.g, s.m
     sim.reset(11)
@@ -125,7 +129,7 @@ def stage(s, got, rnd):
     for k, v in f.items():
         if k not in ("loose", "turn", "hint"):
             m.write(g.eat({"waves": "ffs_wave", "wavef": "ffs_wavef"}.get(k, "ffs_" + k)), b"".join(struct.pack("<H", q & 0xFFFF) for q in (v if isinstance(v, list) else [v])))
-    s.ball(*f["loose"])
+    s.ball(x * 256, 555 * 307, 0, 300)
 
 
 def loose(s):
@@ -231,7 +235,7 @@ def play(job):
             m.write(g.eat("ffov_spout"), b"\xc3")
         for t in range(n):
             for _ in range(3):                             # (the ball may miss the pit: it is thrown again)
-                stage(s, FINS[side][t % 5], rnd)
+                stage(s, FINS[side][t % 5], rnd, FALLS[t % 5])
                 for _ in range(400):
                     if g.word(g.eat("ffs_state")) == 2:
                         break
@@ -242,7 +246,7 @@ def play(job):
             else:
                 raise SystemExit("ffspout: throw %d on the %s: no spout" % (t, side))
             miss = lambda: g.word(g.eat("ffe_miss"))      # noqa: E731
-            r = dict(side=side, ghosts=[], gone=0, away=[], gaps=[], broken=[], parts=[], none=0, looks=0, late=0, after=0, foot=[])
+            r = dict(side=side, aside=[], ghosts=[], gone=0, away=[], gaps=[], broken=[], parts=[], none=0, looks=0, late=0, after=0, foot=[])
             m0, let, c0, nxt, down = miss(), None, s.c, .15, False
             frames, lates = (lambda: g.word(g.eat("ffe_frames"))), [(0, miss())]      # noqa: E731
             box, at, now, overs, ghost = None, None, None, [], []
@@ -284,6 +288,11 @@ def play(job):
                     a, b = G.state(a, cam, over, .9)[0], G.state(b, cam, over, .9)[0]
                     if a is not None and b is not None and not (a and b if who == "gulls" else a & b):
                         r["parts"].append((r["looks"], cam, who))
+                if let is None and state == 2:
+                    y = min(g.word(g.eat("ffe_bcy")), 617)
+                    x = next(x0 + (x1 - x0) * (y0 - y) / ((y0 - y1) or 1) for (x0, y0), (x1, y1) in zip(L.ways[side], L.ways[side][1:] + [(L.ways[side][-1][0], -99)]) if y0 >= y >= y1)
+                    if abs(g.word(g.eat("ffe_bcx")) - x) > 7:
+                        r["aside"].append((r["looks"], y, g.word(g.eat("ffe_bcx")), round(x)))
                 if let is None and r["looks"] > 4 and at:
                     if abs(L.ball(at, cam)) > 4:
                         r["away"].append((r["looks"], cam, at[1]))      # (an image that came late: the view has gone on and the ball has not. It is so without a spout)
@@ -396,10 +405,11 @@ def main():
         ghosts = sum(len(q["ghosts"]) for q in r)
         run, parts = max(q["run"] for q in r), sum(len(q["parts"]) for q in r)
         two = sum(v[0] - u[0] == 1 for q in r for u, v in zip(q["gaps"], q["gaps"][1:]))
-        fail = [k for k, v in (("the gap", gaps > a.gaps * n or two), ("broken", sum(v[0] - u[0] == 1 for q in r for u, v in zip(q["broken"], q["broken"][1:]))), ("in parts", parts), ("the flipper", ghosts), ("the plate", any(off)), ("late", late + after > were + a.late * n or run > a.run)) if v]
+        aside = sum(len(q["aside"]) for q in r)
+        fail = [k for k, v in (("aside", aside), ("the gap", gaps > a.gaps * n or two), ("broken", sum(v[0] - u[0] == 1 for q in r for u, v in zip(q["broken"], q["broken"][1:]))), ("in parts", parts), ("the flipper", ghosts), ("the plate", any(off)), ("late", late + after > were + a.late * n or run > a.run)) if v]
         bad += bool(fail)
-        print("%-5s %d throws, %d refreshes: a gap in %d of them%s, broken in %d, somebody in parts in %d (without it %d), a flipper or what is round it wrong in %d; pixels of the plate that are not as without it: %s; late images %d going up "
-              "and %d after, %d in a row at most (without it %d and %d)%s" % (side, n, sum(q["looks"] for q in r), gaps, ", %d two in a row" % two if two else "", broken, parts, sum(len(q["parts"]) for q in plain), ghosts, off, late, after,
+        print("%-5s %d throws, %d refreshes: the ball beside the water in %d of them, a gap in %d%s, broken in %d, somebody in parts in %d (without it %d), a flipper or what is round it wrong in %d; pixels of the plate that are not as without it: %s; late images %d going up "
+              "and %d after, %d in a row at most (without it %d and %d)%s" % (side, n, sum(q["looks"] for q in r), aside, gaps, ", %d two in a row" % two if two else "", broken, parts, sum(len(q["parts"]) for q in plain), ghosts, off, late, after,
                                                                          run, sum(q["late"] for q in plain), sum(q["after"] for q in plain), "   FAIL: " + ", ".join(fail) if fail else ""))
         if a.why:
             for q in r:

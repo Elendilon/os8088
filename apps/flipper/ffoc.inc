@@ -413,8 +413,32 @@ ffp_carried:
 ; -----------------------------------------------------------------------------
 ; ffp_held - OSim.held(): a step of a ball in somebody's keeping. Clobbers all but DS
 ; -----------------------------------------------------------------------------
-FFOC_PITY   equ 618 * 307       ; where the spout has it: line 618 (osim.py's own)
+FFOC_PITX   equ 161 * 256       ; where the whale has it as it blows (osim.py's PIT)
+FFOC_PITY   equ 618 * 307
+; ffo_suck - the place at BX, 256ths, a 32nd of the way nearer to DX:AX. Clobbers AX, CX, DX
+ffo_suck:
+    sub ax, [bx]
+    sbb dx, [bx + 2]
+    mov cx, 5
+.s:
+    sar dx, 1
+    rcr ax, 1
+    loop .s
+    add [bx], ax
+    adc [bx + 2], dx
+    ret
 ffp_held:
+    cmp word [ffs_hold], FFOH_SPOUT ; IT DRAWS ITS BREATH, and the ball to the middle of the pit
+    jne .t
+    mov bx, ffs_x
+    mov ax, FFOC_PITX
+    xor dx, dx
+    call ffo_suck
+    mov bx, ffs_y
+    mov ax, FFOC_PITY & 0FFFFh
+    mov dx, FFOC_PITY >> 16
+    call ffo_suck
+.t:
     dec word [ffs_timer]
     jle .go
     ret
@@ -450,6 +474,8 @@ ffo_heldt:  dw .gondola, .on, .on, .spout, .gold, .clam, .scoop, .hook, .hook, .
     pop word [ffs_wet]
     ret
 .spout:
+    mov word [ffs_x], FFOC_PITX
+    mov word [ffs_x + 2], 0
     mov word [ffs_y], FFOC_PITY & 0FFFFh
     mov word [ffs_y + 2], FFOC_PITY >> 16
     mov al, [ffs_got]           ; up to a top fin that is won, if one is; both, by turns

@@ -32,6 +32,7 @@ from ffsim import COS, K_LEFT, K_PLUNGE, K_RIGHT, SIN, ST_OVER, ST_PLAY, m32, r8
 ST_WAIT, ST_CARRY, ST_HOLD = 1, 2, 5
 (H_NONE, H_GONDOLA, H_HANG, H_SUNSET, H_SPOUT, H_GOLD, H_PEARL, H_SCOOP, H_HOOK, H_FLAT, H_GAMEOVER, H_SHUT) = range(12)
 CLIP_NAMES = ["", "gondola", "hang", "sunset", "spout", "gold", "pearl", "scoop", "hook", "flat", "gameover"]
+PIT = (161 * 256, 618 * 307)                                              # where the whale has the ball as it blows: the ways' own first place
 CLIP_S = dict(gondola=3.0, hang=2.0 + 1 / 3.0, sunset=1.5 + 1 / 3.0, spout=1.5 + 1 / 3.0, gold=1.25, pearl=16 / 12.0, scoop=1.0, hook=1.0, flat=29 / 12.0, gameover=22 / 12.0)
 
 LEFT, RIGHT, LEFT2, RIGHT2, LEFT3, RIGHT3, LEFT4, RIGHT4 = range(8)    # the fins; fin 2 + f is won as "fin f"
@@ -742,6 +743,9 @@ class OSim(ffsim.Sim):
 
     def held(self):
         """A step of a ball in somebody's keeping; and what comes of it."""
+        if self.hold == H_SPOUT:                         # the whale draws its breath, and the ball to the middle of the pit
+            self.x += (PIT[0] - self.x) >> 5
+            self.y += (PIT[1] - self.y) >> 5
         self.timer -= 1
         if self.timer > 0:
             return
@@ -758,7 +762,7 @@ class OSim(ffsim.Sim):
             self.loose((self.x, self.y), self.vx, self.vy)
             self.wet = w
         elif why == H_SPOUT:
-            self.y = 618 * 307
+            self.x, self.y = PIT
             red = self.got >> 2 & 1                      # up to a top fin that is won, if one is; both, by turns
             self.carry(P_SPOUTL if red and (not self.got >> 3 & 1 or self.spouts & 1) else P_SPOUTR)
         elif why == H_GOLD:
