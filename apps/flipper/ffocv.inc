@@ -540,6 +540,11 @@ ffov_spout:
 .ask:
     push ax
     call ffov_time
+    cmp byte [ffe_dhalf], 0     ; (a page that is on its way to the display takes all there is)
+    je .left
+    xor dx, dx
+.left:
+    mov [ffov_left], dx
     pop ax
     mov ah, FFV_SPOUT
     mov cx, [ffs_x + 1]
@@ -547,10 +552,15 @@ ffov_spout:
     FFE_VCALL FFV_POSE
     mov [ffov_jet], al
     or al, al
-    jz .r
+    jnz .stands
+    mov [ffov_swept], al
+    ret
+.stands:
     mov ax, [ffe_cam]           ; (not while the view goes from one end to the other: that end's two are written with
     sub ax, 188                 ; its bank, as they were when that was put together, and the third by itself)
     cmp ax, 48
+    jb .r
+    cmp word [ffov_left], 7200 + 3500 ; (nor in an image that is short of time)
     jb .r
     mov al, [ffov_flow]         ; every second image
     inc ax
@@ -575,6 +585,8 @@ ffov_spout:
 ; is back when the column takes it down); his mouth is far from it. Clobbers all but DS
 ffov_wet:
     and byte [ffov_need], ~FFOVD_HALF ; (what was begun is begun again)
+    cmp byte [ffov_swept], 0
+    jne .clear
     mov bx, FFOV_SPEEK
 .s:
     cmp byte [ffov_pic + bx], 0FFh
@@ -598,10 +610,13 @@ ffov_wet:
 .n:
     dec bx
     jns .s
+    inc byte [ffov_swept]
+.clear:
+    cmp byte [ffs_state], FFST_CARRY ; (nor his mouth while it grows, for want of time)
+    je .r
     test byte [ffov_need], FFOVD_MOUTH
     jz .r
-    call ffov_time
-    cmp dx, FFOV_CMOUTH + FFOV_CJET
+    cmp word [ffov_left], FFOV_CMOUTH + 2000
     jb .r
     jmp ffov_try_mouth
 .goes:
@@ -2071,6 +2086,7 @@ ffov_one:   db 0                ; one of those that may wait has gone in this im
 ffov_tell:  db 0                ; the lamps or the light are new: the module is to compare all of it
 ffov_timed: db 0                ; a timer of ffo_tm's runs
 ffov_jet:   db 0                ; the whale's column stands...
+ffov_swept: db 0                ; ...nobody is left where it comes by...
 ffov_flow:  db 0                ; ...and which of its three colours is where
 ffov_seen:  db 0                ; images since his head came under the board, to FFOV_STAYS
 ffov_turn:  db 1                ; the shoal's, or the bottle's

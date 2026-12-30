@@ -31,12 +31,16 @@ SP_MOST     equ 24              ; rows that go in one image...
 SP_FEW      equ 8               ; ...and by a flipper, whose rows cost three; and by the ball, whose cost six
 SP_LEAST    equ 3
 SP_FOOT     equ 7               ; lines from the ball's middle to where the column stands under it
-SP_BELOW    equ 24              ; lines under the view that it is kept for, as the view may come back
+SP_BELOW    equ 24              ; lines under the view that it is kept for when the ball is let go, as the view may come back
+SP_AHEAD    equ 16              ; rows over the ball whose plate is kept in an image that has the time...
+SP_TOP      equ 64              ; ...none over this line
 SP_RISE     equ 11              ; lines a refresh its foot comes up, let go
-SP_WAIT     equ 36              ; rows under the view that may wait for an image with the time
-SP_TIME     equ 13500           ; ...PIT counts to the sync
-SP_TROWS    equ 9               ; its tile: rows, and addresses across: the left edge by where
-SP_TWIDE    equ 11              ; in an address it begins, three of water, the right edge by the same
+SP_TIME     equ 14500           ; what may wait goes in an image that has the time: PIT counts to the sync for the one
+SP_COST     equ 3000            ; thing or the other, and as many more for both
+SP_TROWS    equ 9               ; its tile: rows, and addresses across: the left edge by where in an address a
+SP_TWIDE    equ 11              ; row begins, 1 2 3 0; two of water; the right edge of 0; water; the right edge of
+                                ; 1 2 3. So a row from an address's first pixel on is the four from SP_T0
+SP_T0       equ 3
 SP_FIN0     equ 2               ; the flippers it can meet are 2 to 6
 SP_NFIN     equ 5
 
@@ -86,8 +90,38 @@ ffv_sp:
     jmp ffv_sptile              ; (the hold: a piece of its tile)
 .up:
     mov [sp_left], dx
-    mov [sp_x], cx
     mov [sp_y], si
+    ; WHERE THE BALL GOES STRAIGHT UP the column stands on whole addresses, where a row is four copies and nothing else, and
+    ; stays there while the ball is over it: the ways lean by six pixels from the sea bed to the sky
+    mov dx, cx
+    xchg dx, [sp_xwas]
+    cmp al, [sp_on]
+    jne .plumb                  ; (as it begins)
+    sub dx, cx
+    inc dx
+    cmp dx, 2
+    ja .lean
+    mov dx, [sp_ax]
+    test dl, 3
+    jnz .plumb
+    mov bx, dx
+    sub bx, cx
+    add bx, byte 5
+    cmp bx, 10
+    jbe .stay
+.plumb:
+    mov dx, cx                  ; (the nearest, or on the right the one that is farther out)
+    sub dx, 6
+    cmp al, FFSPV_UP
+    jne .near
+    inc dx
+.near:
+    and dl, ~3
+    add dx, byte SP_WIDE / 2
+.stay:
+    mov cx, dx
+.lean:
+    mov [sp_x], cx
     cmp al, [sp_on]
     je .on
     mov [sp_on], al
@@ -123,6 +157,8 @@ ffv_sp:
     mov [sp_t], ax
     mov [sp_b], ax
     mov [sp_pit], ax
+    mov [sp_h], ax
+    mov [sp_h1], ax
     jmp short .on
 .let:                           ; LET GO: its foot begins to come up
     mov ax, [ffv_now]
@@ -131,13 +167,20 @@ ffv_sp:
 .on:
     cmp byte [sp_up], 0
     je .r
-    call ffv_spdry
     cmp byte [sp_on], 0
-    je .r
+    je .dry
+    call .grow
+    call ffv_spahead
+.dry:
+    call ffv_spdry
+.r:
+    mov al, [sp_up]
+    ret
+.grow:
     ; WHAT THE BALL'S BOX, AS IT IS ON THE GLASS, HAS ALL OF grows into what that keeps, so that the box's one copy
     ; has it with the ball. Else - it leans, in the bend - it comes behind the sync, under the box
     cmp byte [ffv_old], 0
-    je .r
+    je .i9
     mov ax, [sp_y]              ; (to the ball's middle, but not over the box)
     cmp ax, [ffv_o + B_Y]
     jae .g1
@@ -145,21 +188,20 @@ ffv_sp:
 .g1:
     mov bx, [sp_t]
     cmp ax, bx
-    jae .r
+    jae .i9
     mov dx, [ffv_o + B_Y]
     add dx, [ffv_o + B_H]
     cmp bx, dx
-    ja .r
+    ja .i9
     mov dx, [sp_x]
     call .in
-    jne .r
+    jne .i9
     mov dx, [sp_ax]
     call .in
-    jne .r
-    call ffv_spgrow
-.r:
-    mov al, [sp_up]
-    ret
+    jne .i9
+    call ffv_spup
+    jnc .i9
+    jmp ffv_spgrow
 .in:                            ; ZF = 1: a row about DX has all its cells in the box. Clobbers DX
     sub dx, SP_WIDE / 2
     mov bx, dx
@@ -176,6 +218,133 @@ ffv_sp:
     jl .i9
     cmp dl, dl
 .i9:
+    ret
+
+; ffv_spup - STRAIGHT UP, as it is for most of the way: ffv_spgrow to line AX for rows that stand under each other, in the
+; ball's box all of them, by no flipper, and in one piece in the tables and the places for the plate - which
+; is to be known by a dozen compares. CF = 1: they are not (AX is kept). Clobbers everything else but DS
+ffv_spup:
+    mov dx, [sp_x]
+    cmp dx, [sp_ax]
+    jne .no1
+    test dl, 3                  ; (SP_WIDE / 2 is two addresses)
+    jnz .no1
+    mov cx, [sp_t]
+    sub cx, ax                  ; CX = the rows
+    mov bl, al
+    xor bh, bh
+    add bx, cx
+    cmp bx, SP_N
+    ja .no1
+    call ffv_spfree
+    jc .no1
+    mov [sp_k], cx
+    mov [sp_r], ax
+    push ax
+    push cx
+    push dx
+    call ffv_spring             ; DI = the first's place for its plate
+    mov ax, cx
+    pop dx
+    pop cx
+    cmp ax, cx
+    pop ax
+    jb .no1
+    mov [sp_g], di
+    mov [sp_t], ax
+    sub dx, SP_WIDE / 2
+    mov bl, al                  ; where each stands
+    xor bh, bh
+    shl bx, 1
+    lea di, [bx + sp_px]
+    push ds
+    pop es
+    push cx
+    push ax
+    mov ax, dx
+    rep stosw
+    pop ax
+    pop cx
+    push cx
+    push bx
+    call ffv_mul80
+    pop bx
+    mov bp, dx                  ; BP = the first's place on the glass
+    shr bp, 1
+    shr bp, 1
+    mov si, bp                  ; (SI = its address across)
+    add bp, ax
+    lea di, [bx + sp_at]
+    mov ax, bp
+    mov bx, FFV_STRIDE
+.a:
+    stosw
+    add ax, bx
+    loop .a
+    pop cx
+    mov word [sp_s], 0
+    add bp, [ffv_sold]          ; ...and in what the box keeps
+    sub bp, [ffv_og]
+    mov word [ffv_ofr], 0FFFFh  ; (the ball is made again, whether or not it moves)
+    push si
+    push cx
+    call ffv_lmode
+    mov ax, [sp_r]
+    call ffv_spline
+    pop cx
+    pop si
+    mov ax, [sp_r]              ; is their plate kept?
+    cmp si, [sp_hl]
+    jne .keep
+    cmp ax, [sp_h]
+    jb .keep
+    add ax, cx
+    cmp ax, [sp_h1]
+    jbe .kept
+.keep:
+    mov si, bp
+    mov di, [sp_g]
+    push bp
+    mov bx, SP_CELLS - 1
+    mov bp, cx
+    call ffv_lcopy
+    pop bp
+.kept:
+    mov di, bp
+    mov bp, [sp_k]
+    mov es, [ffv_vseg]
+    call ffv_spstrip.di
+    call ffv_spmode0
+    clc
+    ret
+.no1:
+    stc
+    ret
+
+; ffv_spfree - CF = 0: rows AX on, CX of them, are by no flipper that is there. Clobbers BX, SI
+ffv_spfree:
+    push dx
+    mov dx, ax
+    add dx, cx
+    mov si, sp_zone
+.z:
+    mov bx, [si]
+    or bx, bx
+    js .free
+    cmp bx, dx
+    jae .n
+    cmp ax, [si + 2]
+    jae .n
+    mov bx, [si + 4]
+    cmp byte [sp_pose + bx], SPF_NPOSE
+    jb .r                       ; (CF = 1)
+.n:
+    add si, byte 6
+    jmp short .z
+.free:
+    clc
+.r:
+    pop dx
     ret
 
 ; ffv_spafter - behind the ball's copies: the water behind the flippers that have changed; and the rows from
@@ -195,14 +364,100 @@ ffv_spafter:
 .r:
     ret
 
+; ffv_spahead - THE PLATE OF THE ROWS TO COME, over the ball, is kept in an image that has the time ([sp_h] to [sp_h1], where the
+; column stands across now: [sp_hl]); a row that turns out to stand elsewhere is kept as it grows. Not where a flipper's
+; pixels are, for its pose may be another by then. Clobbers everything but DS
+ffv_spahead:
+    cmp word [sp_left], SP_TIME
+    jb .r
+    cmp byte [ffv_old], 0
+    je .r
+    mov dx, [sp_ax]
+    cmp dx, [sp_x]              ; (it leans: where is not known)
+    jne .r
+    test dl, 3
+    jnz .r
+    sub dx, SP_WIDE / 2
+    shr dx, 1
+    shr dx, 1
+    mov ax, [sp_h]
+    cmp ax, [ffv_o + B_Y]       ; (the ball has come past them: from over its box)
+    jae .new
+    cmp dx, [sp_hl]
+    je .go
+.new:
+    mov [sp_hl], dx
+    mov ax, [ffv_o + B_Y]
+    mov [sp_h], ax
+    mov [sp_h1], ax
+.go:
+    mov dx, ax                  ; AX, DX = the rows
+    sub ax, SP_AHEAD
+    cmp ax, SP_TOP
+    jb .r
+    mov cx, [sp_b]              ; (there is to be a place for each)
+    sub cx, ax
+    cmp cx, [sp_ring]
+    ja .r
+    mov cx, SP_AHEAD
+    call ffv_spfree
+    jc .r
+    sub word [sp_left], SP_COST
+    mov [sp_h], ax
+    mov bp, SP_AHEAD
+    push ax
+    call ffv_lmode
+    pop ax
+    push ax
+    call ffv_mul80
+    add ax, [sp_hl]
+    mov si, ax                  ; SI = on the glass
+    pop ax
+.p:
+    push ax
+    push si
+    call ffv_spring             ; DI = in its place, CX = as many as go there
+    pop si
+    pop ax
+    cmp cx, bp
+    jbe .n
+    mov cx, bp
+.n:
+    push ax
+    push bp
+    push cx
+    push si
+    mov bx, SP_CELLS - 1
+    mov bp, cx
+    call ffv_lcopy
+    pop si
+    pop cx
+    pop bp
+    pop ax
+    add ax, cx
+    mov dx, cx                  ; (80 x)
+    shl dx, 1
+    shl dx, 1
+    add dx, cx
+    push cx
+    mov cl, 4
+    shl dx, cl
+    pop cx
+    add si, dx
+    sub bp, cx
+    jnz .p
+    jmp ffv_spmode0
+.r:
+    ret
+
 ; ffv_spdry - ITS FOOT: what the view has left behind goes, and, when the ball is let go, what the
 ; time has it. Clobbers everything but DS
 ffv_spdry:
     mov ax, [ffv_line]
-    add ax, 200 + SP_BELOW
-    mov bx, SP_WAIT
+    add ax, 200 + 8
     cmp byte [sp_on], 0
     jne .have
+    add ax, SP_BELOW - 8
     mov cx, [ffv_now]
     sub cx, [sp_t0]
     cmp cx, 100
@@ -238,10 +493,8 @@ ffv_spdry:
     jmp short .now
 .room:
     jcxz .end
-    cmp cx, bx
-    ja .now
-    xor byte [sp_turn], 1       ; (it can wait: the ball, the flippers and the colours cannot; and it goes in every
-    jz .r                       ; second image, so many more rows at a time, its colours in the others)
+    cmp cx, SP_FEW              ; (it can wait: the ball, the flippers and the colours cannot)
+    jb .r
     cmp word [sp_left], SP_TIME
     jb .r
 .now:
@@ -251,6 +504,13 @@ ffv_spdry:
 .few:
     mov ax, [sp_b]
     sub ax, cx
+    cmp byte [sp_on], 0         ; (carried, the ball is far over it)
+    je .slow
+    call ffv_spfree
+    jc .slow
+    call ffv_spfoot
+    jnc .end
+.slow:
     call ffv_spbox              ; (where a flipper is, or the ball, a row costs four)
     mov bx, SP_LEAST
     cmp byte [sp_boxed], 0
@@ -276,6 +536,51 @@ ffv_spdry:
     mov byte [sp_up], 0
     mov byte [sp_redo], 0
 .r:
+    ret
+
+; ffv_spfoot - THE SHORT WAY for the CX rows from AX on that are the column's last: on the glass, under each other, by no
+; flipper, their plate in one piece; and [sp_b] is AX. CF = 1: they are not so. Keeps AX, CX then; clobbers everything
+; else but DS
+ffv_spfoot:
+    mov bl, al
+    xor bh, bh
+    mov si, bx
+    add si, cx
+    cmp si, SP_N
+    ja .no
+    shl bx, 1
+    shl si, 1
+    mov dx, [bx + sp_px]
+    cmp dx, [si + sp_px - 2]
+    jne .no
+    mov si, [bx + sp_at]
+    push ax
+    push cx
+    push dx
+    push si
+    call ffv_spring
+    pop si
+    pop dx
+    mov bp, cx
+    pop cx
+    pop ax
+    cmp bp, cx
+    jb .no
+    mov [sp_b], ax
+    mov bp, cx
+    mov bx, SP_CELLS
+    test dl, 3
+    jnz .five
+    dec bx
+.five:
+    call ffv_lmode
+    xchg si, di
+    call ffv_lcopy
+    call ffv_spmode0
+    clc
+    ret
+.no:
+    stc
     ret
 
 ; ffv_spgrow - up to line AX, that included: straight from where its top row stands to under the ball. Clobbers
@@ -382,8 +687,11 @@ ffv_spwet:
 .g:
     call ffv_spseg              ; those that go in one go...
     jc .row
+    call .kept
+    jc .wet
     mov byte [sp_op], SPO_KEEP
     call ffv_spmove
+.wet:
     call ffv_spdraws
     jmp short .next
 .row:                           ; ...or a row that is in the ball's box in part
@@ -393,6 +701,35 @@ ffv_spwet:
 .next:
     call ffv_spgo
     ja .g
+    jmp short ffv_spmode0
+.kept:                          ; CF = 1: ffv_spahead has kept these
+    mov ax, [sp_r]
+    cmp ax, [sp_h]
+    jb .k0
+    mov bl, al
+    add ax, [sp_k]
+    cmp [sp_h1], ax
+    jb .k0
+    dec ax
+    xor ah, ah
+    mov si, ax
+    shl si, 1
+    xor bh, bh
+    shl bx, 1
+    mov ax, [bx + sp_px]
+    cmp ax, [si + sp_px]
+    jne .k0
+    test al, 3
+    jnz .k0
+    shr ax, 1
+    shr ax, 1
+    cmp ax, [sp_hl]
+    jne .k0
+    stc
+    ret
+.k0:
+    clc
+    ret
 ffv_spmode0:
     mov dx, 3CEh
     mov ax, 4005h
@@ -605,32 +942,46 @@ ffv_spmove:
     mov bl, [sp_r]
     xor bh, bh
     shl bx, 1
+    push di
     mov si, [bx + sp_at]
     mov dx, si
     mov ax, [bx + sp_px]        ; (one that begins at an address's first pixel has four)
     and al, 3
     mov [sp_four], al
     push cx
+    mov di, bx                  ; (most stand one under the other from the first to the last)
+    shr di, 1
+    add di, cx
+    dec di
+    and di, SP_N - 1
+    shl di, 1
+    mov ax, [di + sp_px]
+    cmp ax, [bx + sp_px]
+    mov ax, 0
+    je .all
+    mov al, [sp_four]
 .l:                             ; as many as stand under each other, and are as wide
     dec cx
-    jz .all
+    jz .some
     add dx, byte FFV_STRIDE
     inc bx
     inc bx
     cmp dx, [bx + sp_at]
-    jne .all
+    jne .some
     mov ah, [bx + sp_px]
     and ah, 3
     cmp al, ah
     je .l
     or al, al
-    jz .all
+    jz .some
     or ah, ah
     jnz .l
-.all:
+.some:
     mov ax, cx
+.all:
     pop cx
     sub cx, ax                  ; CX = them
+    pop di
     push cx
     push bp
     add si, bp
@@ -913,10 +1264,10 @@ sp_em:      db 0Fh, 0Fh, 0Fh, 0Fh, 0
             db 0Eh, 0Fh, 0Fh, 0Fh, 1
             db 0Ch, 0Fh, 0Fh, 0Fh, 3
             db 08h, 0Fh, 0Fh, 0Fh, 7
-sp_to:      db 0, 4, 5, 7, 7
-            db 1, 4, 5, 6, 8
-            db 2, 4, 5, 6, 9
-            db 3, 4, 5, 6, 10
+sp_to:      db SP_T0, SP_T0 + 1, SP_T0 + 2, SP_T0 + 3, 0
+            db 0, 4, 5, 7, 8
+            db 1, 4, 5, 7, 9
+            db 2, 4, 5, 7, 10
 
 ; ffv_spbox - rows AX on, CX of them, are at hand: [sp_r], [sp_n]; [sp_boxed]: some are in the lines of the ball's box, as it is on
 ; the glass ([sp_by0], [sp_by1], [sp_save]); [sp_f]: some are in those of a flipper's pose, [sp_fin]. Keeps AX, CX
@@ -1073,38 +1424,79 @@ ffv_spdraws:                    ; its left edge, its middle, its right edge; [sp
     mov dx, 3C5h
     cmp byte [sp_f], 0
     jne .mixed
-    mov si, cx                  ; (all at one place across, as most are)
-    shl si, 1
-    mov ax, [bx + si + sp_px - 2]
-    cmp ax, [bx + sp_px]
-    jne .row
-    jmp ffv_spstrip
+.some:                          ; those that stand at one place across, as most do, in strips
+    push cx
+    mov ax, [bx + sp_px]
+    lea di, [bx + sp_px]
+    mov si, cx
+    push ds
+    pop es
+    repe scasw
+    je .same
+    inc cx
+.same:
+    mov es, [ffv_vseg]
+    sub si, cx
+    pop cx
+    cmp si, 4
+    jb .lean
+    sub cx, si
+    push cx
+    push bx
+    mov ax, [sp_k]
+    push ax
+    mov [sp_k], si
+    mov cx, si
+    call ffv_spstrip
+    pop ax
+    mov cx, [sp_k]
+    mov [sp_k], ax
+    pop bx
+    add bx, cx
+    add bx, cx
+    pop cx
+    mov dx, 3C5h
+    jcxz .done
+    jmp short .some
+.done:
+    ret
+.lean:                          ; ...or one by one
 .row:
-    mov si, [bx + sp_px]
-    and si, byte 3
-    mov al, [si + sp_ml]
-    mov ah, [si + sp_mr]
     mov di, [bx + sp_at]
     add di, bp
+    mov si, [bx + sp_px]
+    and si, byte 3
+    jz .four
+    mov al, [si + sp_ml]
+    mov ah, [si + sp_mr]
     out dx, al
     add si, [sp_line]
+    dec si
     es movsb
     mov al, 0Fh
     out dx, al
     push si
     mov si, [sp_line]
     add si, byte 4
-    es movsw
-    cmp ah, al
-    je .four
+    es movsb
+    es movsb
+    inc si
     es movsb
     pop si
     mov al, ah
     out dx, al
-    add si, byte 6
+    add si, byte 7
     es movsb
     mov al, 0Fh
     out dx, al
+    jmp short .next
+.four:
+    mov si, [sp_line]
+    add si, byte SP_T0
+    es movsb
+    es movsb
+    es movsb
+    es movsb
 .next:
     inc bx
     inc bx
@@ -1119,11 +1511,6 @@ ffv_spdraws:                    ; its left edge, its middle, its right edge; [sp
     sub word [sp_line], SP_TROWS * FFV_STRIDE
     loop .row
     ret
-.four:                          ; (from an address's first on: its right edge is in the fourth)
-    inc si
-    es movsb
-    pop si
-    jmp short .next
 .mixed:                         ; A FLIPPER IS BY THEM: a row of its lines goes a cell at a time
     push cx
     mov ax, [sp_r]
@@ -1160,6 +1547,10 @@ ffv_spstrip:
     mov bx, [bx + sp_px]
     and bx, byte 3
     mov [sp_s], bx
+    call .di
+    pop bp
+    ret
+.di:                            ; (BP rows onto DI, [sp_s] and [sp_k] said)
     mov si, [sp_line]
     mov cx, SP_TROWS
     sub cx, [sp_lof]
@@ -1168,48 +1559,46 @@ ffv_spstrip:
     jbe .p1
     mov cx, bp
 .p1:
-    mov bx, [sp_s]
-    mov dx, 3C5h
+    push cx
+    push bp
     push si
     push di
-    mov al, [sp_ml + bx]
-    out dx, al
-    add si, bx
-    call .strip
-    mov al, 0Fh
-    out dx, al
+    mov bx, [sp_s]
+    or bx, bx
+    jnz .edges
+    add si, byte SP_T0          ; FROM AN ADDRESS'S FIRST PIXEL ON, as it stands but where it leans: four whole ones
+    mov bp, cx
+    mov bl, 4
+    call ffv_lcopy
+    jmp short .p2
+.edges:
+    mov al, [bx + sp_ml]
+    lea si, [bx + si - 1]
+    call .mask
     pop di
     pop si
     push si
     push di
     inc di
     add si, byte 4
-    push cx
-    mov ax, FFV_STRIDE - 3
-    or bx, bx
-    jz .four
-.m:
-    es movsb
-    es movsb
-    es movsb
-    add si, ax
-    add di, ax
-    loop .m
-    pop cx
-    pop di
-    pop si
-    push si
-    push di
-    mov al, [sp_mr + bx]
-    out dx, al
-    lea si, [bx + si + 7]
-    add di, byte 4
-    call .strip
-    mov al, 0Fh
-    out dx, al
+    call .whole
+    inc di
+    inc si
+    call .whole
+    inc di
+    inc si
+    inc si
+    call .whole
+    inc di
+    mov bx, [sp_s]
+    mov al, [bx + sp_mr]
+    add si, bx
+    call .mask
 .p2:
     pop di
     pop si
+    pop bp
+    pop cx
     sub bp, cx
     jz .r
     mov ax, cx                  ; the rest from the tile's first line
@@ -1222,56 +1611,42 @@ ffv_spstrip:
     mov si, [sp_tile]
     mov cx, SP_TROWS
     jmp short .piece
-.four:                          ; (from an address's first on: its right edge is in the fourth)
-    es movsb
-    es movsb
-    inc si
-    es movsb
-    add si, byte FFV_STRIDE - 4
-    add di, ax
-    loop .four
-    pop cx
-    jmp short .p2
-.strip:                         ; a cell a row, CX rows
+.r:
+    jmp ffv_spline1
+.whole:
+    mov al, 0Fh
+.mask:                          ; an address a row, CX of them, the pixels AL. Keeps SI, DI, CX
+    mov es, [ffv_vseg]
+    mov dx, 3C5h
+    out dx, al
     push cx
+    push si
+    push di
     mov ax, FFV_STRIDE - 1
 .s:
     es movsb
     add si, ax
     add di, ax
     loop .s
+    pop di
+    pop si
     pop cx
+    mov al, 0Fh
+    out dx, al
     ret
-.r:
-    pop bp
-    jmp ffv_spline1
 
 ; ffv_spedge - cell BL of a row that begins SI pixels into an address, AL = its pixels: AL = those the column is
 ; on, SI = its place in the tile. Clobbers AH, BX
 ffv_spedge:
     xor bh, bh
-    or bl, bl
-    jnz .n0
-    and al, [si + sp_ml]
-    jmp short .at
-.n0:
-    mov ah, 3
-    or si, si
-    jz .n1
-    inc ah
-.n1:
-    cmp bl, ah
-    ja .none
-    je .last
-    lea si, [bx + 3]
-    jmp short .at
-.none:                          ; (it has no fifth)
-    mov al, 0
-    jmp short .at
-.last:
-    and al, [si + sp_mr]
-    add si, byte 7
-.at:
+    add bx, si
+    shl si, 1
+    shl si, 1
+    add bx, si                  ; (5 x that and it)
+    and al, [bx + sp_em]
+    mov bl, [bx + sp_to]
+    xor bh, bh
+    mov si, bx
     add si, [sp_line]
     ret
 
@@ -1607,7 +1982,11 @@ sp_n:       dw 0
 sp_k:       dw 0                ; those of a go
 sp_s:       dw 0                ; where in an address a row begins
 sp_g:       dw 0                ; its place for the plate
+sp_xwas:    dw 0                ; the ball's x an image ago
 sp_run:     dw 0                ; the rows from the last one to under the ball
+sp_h:       dw 0                ; the rows whose plate is kept ahead, from this one to under that,
+sp_h1:      dw 0
+sp_hl:      dw 0                ; ...and the address across they are kept from
 sp_gn:      dw 0                ; ...and how many have theirs under it
 sp_tp:      dw 0                ; ffv_spmend: which addresses a change has written
 sp_fl:      dw 0                ; ...the pose's line
@@ -1617,11 +1996,10 @@ sp_save:    dw 0
 sp_zone:    times 3 * SP_NFIN + 1 dw 0
 sp_fin:     times SPX_SIZE db 0 ; the flipper at hand
 sp_fold:    times SPX_SIZE db 0 ; ...and in the pose it had
-sp_ml:      db 0Fh, 0Eh, 0Ch, 08h ; the pixels of a row's first cell, by where in an address it begins...
-sp_mr:      db 0Fh, 1, 3, 7     ; ...and of its last: its fifth, or, from an address's first pixel on, its fourth
+sp_ml:      db 0, 0Eh, 0Ch, 08h ; the pixels of a row's first cell, by where in an address it begins...
+sp_mr:      db 0, 1, 3, 7       ; ...and of its fifth
 sp_boxed:   db 0                ; some of a go are in the box; and, behind it,
 sp_f:       db 0                ; some are by a flipper
-sp_turn:    db 0
 sp_op:      db 0                ; SPO_*
 sp_told:    db 0                ; [sp_tp] says it
 sp_four:    db 0                ; 0: the rows at hand have four cells
