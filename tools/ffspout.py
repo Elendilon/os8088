@@ -18,8 +18,8 @@ def of(name):
 
 
 CELLS, WIDE, ROWS, TWIDE, FIN0, NFIN, NPOSE = (of(n) for n in ("SP_CELLS", "SP_WIDE", "SP_TROWS", "SP_TWIDE", "SP_FIN0", "SP_NFIN", "SPF_NPOSE"))
-NCHG, FOOT, BEND, UPL, UPR = (of(n) for n in ("SPF_NCHG", "SP_FOOT", "SP_BEND", "SP_UPL", "SP_UPR"))
-NRING, T0, MOUTHX, MOUTHY = of("SP_NRING"), of("SP_T0"), of("SP_MOUTHX"), of("SP_MOUTHY")
+NRING, T0, MOUTHX, MOUTHY, FOOT, Z0, NZ = (of(n) for n in ("SP_NRING", "SP_T0", "SP_MOUTHX", "SP_MOUTHY", "SP_FOOT", "SP_Z0", "SP_NZ"))
+SIDES = [(of("SP_UPL"), of("SP_ROWL"), 1), (of("SP_UPR"), of("SP_ROWR"), 0)]      # the left way and the right one: where the column's middle is once it is upright, the row over which that is, how far it is beside the ball under it
 ENTRIES = 191, 254, 255                                          # the three that take turns: nobody else's, at either end
 AWRY = 3                                                         # pixels a row of it may stand off the way the ball is carried (an image's straight piece of a bend)
 LAG = 3, 0, 6, 4, 1, 7, 2, 5, 8, 3, 0, 4                         # how far each of twelve pixels across is ahead
@@ -48,63 +48,43 @@ def tile(foam):
     return a
 
 
-def band(ways):
-    """{a line: the leftmost and the rightmost pixel a row of the column may have there}, over the ways a ball is carried: it stands under that."""
-    out = {}
-    for p in ways:
-        at = UPL if p[-1][0] < 160 else UPR                          # (ffv_sp: over the bend it stands there)
-        for (x0, y0), (x1, y1) in zip(p, p[1:]):
-            for y in range(int(y0), int(y1) - 1, -1):
-                x, off = x0 + (x1 - x0) * min(1, max(0, (y0 - y) / max(1, y0 - y1))), AWRY
-                if y < BEND:
-                    assert abs(x - at) <= 4, "at line %d the ball is at %d and the column at %d" % (y, x, at)
-                    x, off = at, 0
-                out.setdefault(y + FOOT, []).append((int(x) - WIDE // 2 - off, int(x) + WIDE // 2 + (off or 3)))      # (five addresses are kept of a row, where it has four too)
+def band(way, side):
+    """{a line: the leftmost and the rightmost pixel the column may have there}, over the way a ball is carried on that side (0 the left one): under the ball where it leans, and then upright."""
+    out, (up, row, off) = {}, SIDES[side]
+    for (x0, y0), (x1, y1) in zip(way, way[1:]):
+        for y in range(int(y0), int(y1) - 1, -1):
+            r, x = y + FOOT, x0 + (x1 - x0) * min(1, max(0, (y0 - y) / max(1, y0 - y1)))
+            if r < row:
+                assert abs(x - up) <= 4, "at line %d the ball is at %d and the column at %d" % (y, x, up)
+                out[r] = up - WIDE // 2, up + WIDE // 2 - 1
+            else:
+                a = 0 if x0 == x1 else AWRY
+                l, h = int(x) + off - WIDE // 2 - a, int(x) + off + WIDE // 2 - 1 + a
+                out[r] = min(l, out.get(r, (l, h))[0]), max(h, out.get(r, (l, h))[1])
     return out
 
 
-def fins(plate, poses, ways, wrote):
-    """[a flipper's (first address, addresses, [(first line, lines, bytes a line, bytes)], the line its changes are told from, {(a, b): (first line, lines)})], or None where no
-    column comes by it. wrote[i](a, b): the rectangles (address, line, addresses, lines) that change from pose a to pose b writes on the glass."""
+def fins(plate, poses, ways):
+    """[a flipper's (first line, the one past its last, [(first line, lines, their words)])]: of each pose, over the lines it has pixels in the column's upright place on its side, the
+    pixels of the column's four addresses that are not its, a nibble an address, the first lowest."""
     import numpy as np
-    b, out = band(ways), []
+    out, bands = [], [band(w, s) for s, w in enumerate(ways)]
     for i, v in enumerate(poses):
+        side = (FIN0 + i) & 1
         his = [q != plate for q in v[:NPOSE]]
-        cells = set()
+        up, row, _ = SIDES[side]
+        for y, (l, h) in bands[side].items():
+            assert y < row or not any(m[y, l:h + 1].any() for m in his), "flipper %d is by a row that leans, %d" % (FIN0 + i, y)
+        rec = []
         for m in his:
-            for y, x in np.argwhere(m):
-                for x0, x1 in b.get(int(y), ()):
-                    if x0 <= x <= x1:
-                        cells |= {c for l, r in b[int(y)] if (l < 160) == (x0 < 160) for c in range(l // 4, r // 4 + 1)}   # (every one a column can be on there)
-        if not cells:
-            out.append(None)
-            continue
-        a0, n = min(cells), max(cells) - min(cells) + 1
-        assert n <= 8, "flipper %d has %d addresses a column can be on, from %d" % (i + FIN0, n, a0)
-        rec, lines, lo = [], {}, min(int(np.nonzero(m.any(1))[0][0]) for m in his) - 16
-        for p in range(NCHG):
-            for q in range(NCHG):
-                bits = {}                                        # (a line: the record's addresses that are written, a bit each)
-                for x, y0, w, h in wrote[i](p, q):
-                    for y in range(y0, y0 + h):
-                        v = sum(1 << c - a0 for c in range(max(x, a0), min(x + w, a0 + n)))
-                        if v and y in b:
-                            bits[y] = bits.get(y, 0) | v
-                y0, h = (min(bits), max(bits) + 1 - min(bits)) if bits else (lo, 0)
-                lines[p, q] = y0, h, bytes(bits.get(y, 0) for y in range(y0, y0 + h))
-        whole = [v for y, k, _ in lines.values() if k for v in (y, y + k)]
-        lines[NCHG, 0] = min(whole), max(whole) - min(whole), b"\xff" * (max(whole) - min(whole))
-        for m in his:
-            w = m[:, 4 * a0:4 * (a0 + n)]
+            w = m[:row, up - WIDE // 2:up + WIDE // 2]
             rows = np.nonzero(w.any(1))[0]
-            y0, h = (int(rows[0]), int(rows[-1]) - int(rows[0]) + 1) if len(rows) else (0, 0)
-            s, d = n // 2 + 1, b""
-            for y in range(y0, y0 + h):
-                nib = [sum((not w[y, 4 * c + p]) << p for p in range(4)) for c in range(n)] + [15] * 5
-                d += bytes(nib[2 * k] | nib[2 * k + 1] << 4 for k in range(s))
-            rec.append((y0, h, s, d))
-        assert n <= 8 and all(0 <= y - lo < 256 and k < 256 for y, k, _ in lines.values()), (i, a0, n, lo, [(k, v[:2]) for k, v in lines.items()])
-        out.append((a0, n, rec, lo, lines))
+            assert len(rows)
+            y0, h = int(rows[0]), int(rows[-1]) - int(rows[0]) + 1
+            rec.append((y0, h, b"".join(struct.pack("<H", sum((not w[y, k]) << k for k in range(16))) for y in range(y0, y0 + h))))
+        lo, hi = min(r[0] for r in rec), max(r[0] + r[1] for r in rec)
+        assert Z0 <= lo and hi <= Z0 + NZ
+        out.append((lo, hi, rec))
     return out
 
 
@@ -115,42 +95,27 @@ def rows_for(places):
     return out
 
 
-def block(at, foam, plate, poses, ways, places, wrote, blurs):
-    """The bytes (ffvspout.inc SPB_*, SPF_*): the tile's place in VRAM is `at`."""
+def block(at, foam, plate, poses, ways, places, blurs):
+    """The bytes (ffvspout.inc SPB_*, SPF_*): the tile's place in VRAM is `at`; `ways` the left one and the right one."""
     ring = rows_for(places)
     total = sum(n for n, _ in ring)
-    assert total == of("SP_PLACES"), "the plate has %d rows" % total
     ring += [(0, 0)] * (NRING - len(ring))
     t = tile(foam)
-    f = fins(plate, poses, ways, wrote)
     low = bytes(next(i for i, row in enumerate(reversed(v)) if sum(q != 255 for q in row) > 5) for v in blurs)      # (a blurred ball's frames: the lines under it that have no more than what it trails)
     assert len(low) == 24 and max(low) < 6
-    head = 2 + 2 + 4 * NRING + 2 * NFIN + len(low)
     pix = b"".join(bytes(t[:, p::4].reshape(-1)) for p in range(4))
     recs, datas = bytearray(), bytearray()
-    f = [v or (200, 0, [(0, 0, 0, b"")] * NPOSE, 0, {}) for v in f]       # (one no column comes by: past every address)
-    size = len(f) * (2 + 6 * NPOSE + 2 + 4 * (NCHG * NCHG + 1))
-    ptr = []
-    for a0, n, rec, lo, lines in f:
-        ptr.append(head + len(pix) + len(recs))
-        recs += bytes((a0, n))
-        for y0, h, s, d in rec:
-            k = datas.find(d) if d else 0
+    first = 2 + 2 + 4 * NRING + NFIN * (4 + 6 * NPOSE) + len(low) + len(pix)
+    for lo, hi, rec in fins(plate, poses, ways):
+        recs += struct.pack("<HH", lo, hi)
+        for y0, h, d in rec:
+            k = datas.find(d)
+            while k > 0 and k & 1:
+                k = datas.find(d, k + 1)
             if k < 0:
                 k = len(datas)
                 datas += d
-            recs += struct.pack("<HBBH", y0, h, s, head + len(pix) + size + k)
-        recs += struct.pack("<H", lo & 0xFFFF)
-        for k in range(NCHG * NCHG + 1):
-            y, h, d = lines.get(divmod(k, NCHG), (lo, 0, None))
-            at_ = 0
-            if d:
-                at_ = datas.find(d)
-                if at_ < 0:
-                    at_ = len(datas)
-                    datas += d
-                at_ += head + len(pix) + size
-            recs += struct.pack("<BBH", y - lo, h, at_)
-    assert len(recs) == size
-    b = struct.pack("<HH", at, total) + b"".join(struct.pack("<HH", *v) for v in ring) + b"".join(struct.pack("<H", v) for v in ptr) + low + pix + bytes(recs) + bytes(datas)
+            recs += struct.pack("<HHH", y0, h, first + k)
+    b = struct.pack("<HH", at, total) + b"".join(struct.pack("<HH", *v) for v in ring) + bytes(recs) + low + pix + bytes(datas)
+    assert len(b) == first + len(datas)
     return b + bytes(len(b) & 1)

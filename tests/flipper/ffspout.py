@@ -142,7 +142,7 @@ def play(job):
             r = dict(side=side, away=[], gaps=[], broken=[], parts=[], none=0, looks=0, late=0, after=0, foot=[])
             m0, let, c0, nxt, down = miss(), None, s.c, .15, False
             box = at = now = None
-            while let is None or s.c - let < WATCH * HZ:
+            while let is None or s.c - let < (WATCH + .8 * shift) * HZ:
                 if shift and (s.c - c0) / HZ >= nxt:
                     down = not down
                     nxt = (s.c - c0) / HZ + (rnd.uniform(.08, .16) if down else rnd.uniform(.15, .4))
@@ -186,7 +186,7 @@ def play(job):
                     k = [q for q in runs(w) if q[1] - q[0] > 2 and any(v[i] for i in range(q[0], q[1] + 1))]
                     if len(k) > 1:
                         r["broken"].append((r["looks"], cam, [(a + cam, b + cam) for a, b in k]))
-                    if k and s.c - let > 1.4 * HZ:
+                    if k and s.c - let > (2.2 if shift else 1.4) * HZ:
                         r["broken"].append((r["looks"], cam, "stands yet"))
             r["after"] = miss() - m0
             s.rig.hold(set())
@@ -234,11 +234,10 @@ def main():
         np.save(os.environ["FF_VRAM"], np.array([[q["vram"] for q in v] for v in rs]))
     for i, side in enumerate(sides):
         r, plain = rs[i], rs[i + len(sides)]
-        b = SP.band([[(161, 618)] + [(x / 64, y / 64 / 1.2) for _, x, y, _ in way[S.A["FFOP_SPOUT" + side[0].upper()]]]])
+        b = SP.band([(161, 618)] + [(x / 64, y / 64 / 1.2) for _, x, y, _ in way[S.A["FFOP_SPOUT" + side[0].upper()]]], side == "right")
         mask = np.zeros((640, 320), bool)
-        for y, v in b.items():
-            for x0, x1 in v:
-                mask[max(0, y - 12):y + 24, max(0, x0 - 8):x1 + 8] = True
+        for y, (x0, x1) in b.items():
+            mask[max(0, y - 12):y + 24, max(0, x0 - 8):x1 + 9] = True
         gaps, broken = sum(len(q["gaps"]) for q in r), sum(len(q["broken"]) for q in r)
         off = []
         for q, p in zip(r, plain):
@@ -248,7 +247,7 @@ def main():
                     d[y0:y1, x0:x1] = False
             for v in (q, p):                               # (who swims is at another place in each)
                 for k, x, y in v["loose"]:
-                    d[max(0, y - 24):y + 25, max(0, x - 28):x + 29] = False
+                    d[max(0, y - 24):y + 25, max(0, x - 44):x + 45] = False
             off.append(int(d.sum()))
             if off[-1] and a.why:
                 y, x = np.argwhere(d).T

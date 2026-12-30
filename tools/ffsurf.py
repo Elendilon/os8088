@@ -428,13 +428,6 @@ def clips_len():
     return len(SHOW.clip_blob())
 
 
-def writes(i):
-    """(a, b) -> the rectangles, (address, line, addresses, lines) of the table, that flipper i's change from pose a to pose b writes."""
-    f = sprites("vga")[i]
-    c = N.changes(f, _P["at"][i])
-    return lambda a, b: [(f["x"] + x, f["y"] + y, w, h) for x, y, w, h, *_ in c.get((a, b), ())]
-
-
 def behind_clips():
     """...and what it has behind the clips (FFLP_CLIPS), and the spout's block (ffspout.py) behind that."""
     stand()
@@ -447,7 +440,7 @@ def behind_clips():
     lines = lambda p: [(161, 618)] + [(x / 64, y / 64 / 1.2) for _, x, y, _ in way[p]]                       # noqa: E731    (64ths of a square unit)
     names = [n for n, _ in FINS][SP.FIN0:SP.FIN0 + SP.NFIN]
     return b + SP.block((LINES + r) * 80 + c, SC.near(art_()["pal"], 255, 255, 255), plate, [poses[n] for n in names], [lines(A["FFOP_SPOUTL"]), lines(A["FFOP_SPOUTR"])],
-                        [((LINES + r) * 80 + c, w, h) for c, r, w, h in (SC.CELL, SC.SAVE["PEEK"], SC.SAVE["PUFF"])], [writes(i) for i in range(SP.FIN0, SP.FIN0 + SP.NFIN)], ball_pixels("vga")[1])
+                        [((LINES + r) * 80 + c, w, h) for c, r, w, h in (SC.CELL, SC.SAVE["PEEK"], SC.SAVE["PUFF"])], ball_pixels("vga")[1])
 
 
 def used():
