@@ -775,7 +775,13 @@ def shots():
     """The desktop window's pictures (ffk640.shots, of this table): him, and what he lies on."""
     import ffshart
     from PIL import Image
-    im = Image.fromarray(art_()["pal"][picture()[0]])
+    import numpy as np
+    a = art_()
+    pal = a["pal"].copy()                          # (what moves is colours, and the plate's own are nobody's: his eyes were water)
+    for name, k in (("eyes", 4), ("birds", 0), ("birds2", here("FFON_NOBIRD"))):      # (he looks out of the picture, and three gulls)
+        v = np.frombuffer(by_state(name, LOOKS[0])[k], np.uint8).reshape(-1, 3)
+        pal[runs_by_name()[name]["start"]:][:len(v)] = v
+    im = Image.fromarray(pal[picture()[0]])
     keep = ffshart._source, ffshart.PIC
     full, hole = (68, 158, 252, 382), (72, 186, 248, 362)
     try:
