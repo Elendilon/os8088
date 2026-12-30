@@ -367,7 +367,7 @@ def kelp(P):
     """The kelp from line 466 down, where the shoal does not come; the coral and the anemones as they were."""
     def put(sh, *a, **k):
         b = sh.box
-        if b[2] < 62 and b[1] / A < 464:
+        if P.o[:2] == (0, 0) and b[2] < 62 and b[1] / A < 464:      # (an anemone is drawn about its own place)
             return P
         return Pen.put(P, sh, *a, **k)
     P.put = put
@@ -381,7 +381,7 @@ KELP = C.kelp
 def telly(P):
     """Its two aerials end at line 416, under the diver's lane."""
     def put(sh, *a, **k):
-        return P if sh.box[3] / A < TELLYCUT else Pen.put(P, sh, *a, **k)
+        return P if P.o[:2] == (0, 0) and sh.box[3] / A < TELLYCUT else Pen.put(P, sh, *a, **k)
     P.put = put
     TELLY(P)
     del P.put

@@ -28374,8 +28374,8 @@ SOAK += (
           "EIGHT WAYS' cast on the small cards' glass (FLIPPER-SPEC 124.5): "
           "every pose of his face, the pelican, the boy, the clam, the moray, "
           "the gondola's door, the lamps and the waves, and every loose thing, "
-          "staged forty images each: each refresh pixel by pixel. And his eyes "
-          "are there in every image in which the view goes up to him. Red with "
+          "staged forty images each: each refresh pixel by pixel. And his face "
+          "is told no more while his head is under the board. Red with "
           "--break own, eyes, left",
           (("cga", 330), ("herc", 340)))
     + _ff("ways-stage", ("ffo1.py", "--story"), _FF_WAYS,
