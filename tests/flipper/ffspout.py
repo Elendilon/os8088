@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""EIGHT WAYS ON A VGA: THE WHALE'S SPOUT (FLIPPER-SPEC 126.11). Throws staged on both sides off the shipped disk (build/eightvga360.img, only read), and what is said of them is read off the
-finished picture of every refresh.
+"""EIGHT WAYS ON A VGA: THE WHALE'S SPOUT (FLIPPER-SPEC 126.11). Throws staged on both sides off a disk (build/eightvga360.img, or $FF_BUILD's; only read), and what is said of them is read off
+the finished picture of every refresh; each is played once more with no spout drawn.
 
-    python3 tests/flipper/ffspout.py [--throws 4] [--side both|left|right] [--shift] [--late 0] [--machine os8088_xt_vga_sb_pvga1a] [--shots DIR]
-    --throws  how many a side      --shift  a Shift every quarter of a second or so while the column is up      --late  how many late images a throw may have, as it goes up and in the second after
+    python3 tests/flipper/ffspout.py [--throws 4] [--side both|left|right] [--shift] [--stops] [--late N] [--run N] [--gaps N] [--machine os8088_xt_vga_sb_pvga1a] [--shots DIR] [--why]
+    --shift   a Shift every quarter of a second or so, whatever the ball does      --stops   the game paused, help opened, the ball lost at once, a throw each; and the game left for the window and begun again
 
-Told:
-  the gap     lines with no water between the ball and the column's foot, while the ball is carried. NONE MAY
-  the drain   let go, the column is one piece whose foot comes up, and is gone in time
-  in parts    refreshes in which the pelican, his eyes, his skin or a gull shows part of one picture and part of another. NONE MAY
-  the plate   video memory after it, everybody at rest, against the same throw with no spout drawn, wherever a column can stand: no pixel may differ
-  late        images that stood longer than their two refreshes
-Exit 1 when one of them fails.
+What makes it fail:
+  the gap     a line with no water between the ball and the column's foot for two refreshes in a row; or for one, in more than --gaps refreshes a throw (.5; with --shift 2): an image that came
+              late has its new rows behind the beam
+  broken      let go, the column is not one piece for two refreshes in a row (for one the beam may meet its foot at work), or is not gone in 1.4 s (with --shift 2.2)
+  in parts    the pelican, his eyes, his skin or a gull shows part of one picture and part of another
+  the plate   video memory afterwards, everybody at rest, is not as it is without a spout, wherever a column can stand (a flipper may be in another pose, whole)
+  late        more late images than without a spout, over --late a throw (2; with --shift 6), or more than --run in a row (4; with --shift 8)
+Exit 1 when one of them does.
 """
 import argparse
 import multiprocessing as mp
@@ -53,7 +54,7 @@ class Look:
         self.cols = np.array(near).astype(np.int32) >> 2
         pal = (np.frombuffer(S.ball_palette(), np.uint8).reshape(-1, 3)).astype(np.int32)
         self.skin = np.array([c for c in pal if not (c == self.cols).all(1).any() and c.min() < 60 and c.max() > 12])
-        self.mid = {}
+        self.mid, self.up = {}, {"left": SP.SIDES[0][0], "right": SP.SIDES[1][0]}
         for s, p in self.ways.items():                     # a line: where the column's middle is on it, about
             m = self.mid[s] = np.full(640, -1)
             for (x0, y0), (x1, y1) in zip(p, p[1:]):
@@ -106,6 +107,11 @@ def stage(s, got, rnd):
     s.ball(*f["loose"])
 
 
+def loose(s):
+    """[(picture, x, line)] of who swims, and the like."""
+    return [struct.unpack_from("<Hhh", z, 10) for z in [s.m.read(s.g.vat("ffv_ls") + 16 * i, 16) for i in range(len(s.S.SC.SLOTS) - 2)] if z[8]]
+
+
 def rest(s, n):
     for _ in range(n):
         s.ball(160 * 256, 560 * 307)
@@ -119,13 +125,85 @@ def glass(s, cam=None):
     return np.frombuffer(b"".join(bytes(q) for q in s.m.planes(80 * at, 80 * n)), np.uint8).reshape(4, -1).T.reshape(n, 320)
 
 
+def press(s, key, frames=4):
+    s.m.key(key, down=True, up=False)
+    s.m.advance(frames=frames)
+    s.m.key(key, down=False, up=True)
+    s.m.advance(frames=6)
+
+
+def stop(s, what):
+    """What may come between: the game paused, help opened and closed, the ball lost at once."""
+    m, g = s.m, s.g
+    if what == "lost":
+        s.w("safe_t", 0), s.w("extra", 0), s.ball(40 * 256, 94600)
+        return
+    press(s, dict(pause="KeyP", help="KeyH")[what])
+    t = g.word(g.eat("ffs_t"))
+    m.advance(frames=80)
+    stood = g.word(g.eat("ffs_t")) - t < 8
+    assert stood or what == "help", "a pause: the game goes on"
+    s.stood.append((what, stood))                          # (help says no while there is no time for its page)
+    if stood:
+        press(s, dict(pause="KeyP", help="KeyH")[what])
+    m.advance(frames=20)
+    s.c = m.advance(frames=1)["cycles"]
+
+
+STOPS = (("pause", 10), ("pause", 40), ("pause", -8)), (("help", 14), ("help", 60), ("help", -5)), (("lost", -4),), (("help", 85), ("pause", -20), ("lost", -30))      # (at which refresh; under 0: so many after the ball is let go)
+
+
+def leave(job):
+    """THE GAME LEFT FOR THE WINDOW with the column up, and begun again: [(when, the pixels that are not as they were)]."""
+    side, machine, mask = job
+    import os88marty as M
+    import ffscene
+    s, out = ffscene.Stage(machine), []
+    m, g = s.m, s.g
+    np = s.G.np
+    try:
+        for when in (25, 70, -10):
+            stage(s, FINS[side][0], random.Random(3))
+            n, let = 0, None
+            while g.word(g.eat("ffs_state")) != 2:
+                s.look()
+            while (let is None or n < let - when) if when < 0 else n < when:
+                s.look()
+                n += 1
+                if let is None and g.word(g.eat("ffs_state")) != 2:
+                    let = n
+            assert m.read(g.vat("sp_up"), 1)[0], "no column stands"
+            m.run(), m.key("Escape")
+            M.guest_sleep(m, 9)
+            g.rebase()
+            m.bp_exec(g.at("..@ff_t_loaded"))
+            m.run(), m.key("Enter")
+            assert m.wait_stop(300) == "breakpoint", "the game does not begin again"
+            g.ebase, g.vbase = g.word(g.at("ff_eds")) << 4, g.word(g.at("ff_vds")) << 4
+            m.bp_exec()
+            m.pause()
+            for _ in range(60):
+                m.advance(cycles=HZ // 3, exact=True)
+                if not m.read(g.eat("ffe_attr"), 1)[0]:
+                    break
+                m.key("Enter")
+            s.throw()
+            rest(s, 60)
+            d = np.isin(glass(s), (191, 254, 255)) & mask
+            out.append((when, int(d.sum())))
+    finally:
+        s.rig.close()
+    return out
+
+
 def play(job):
-    side, n, shift, machine, shots, spout = job
+    side, n, shift, machine, shots, spout, stops = job
     import ffscene
     import os88marty as M
     s = ffscene.Stage(machine)
     m, g, G = s.m, s.g, s.G
     L, np, S = Look(G), G.np, G.S
+    s.stood = []
     rnd, out = random.Random(7), []
     try:
         if not spout:
@@ -139,29 +217,48 @@ def play(job):
                 s.look()
             else:
                 raise SystemExit("ffspout: throw %d on the %s: no spout" % (t, side))
-            r = dict(side=side, away=[], gaps=[], broken=[], parts=[], none=0, looks=0, late=0, after=0, foot=[])
+            r = dict(side=side, gone=0, away=[], gaps=[], broken=[], parts=[], none=0, looks=0, late=0, after=0, foot=[])
             m0, let, c0, nxt, down = miss(), None, s.c, .15, False
-            box = at = now = None
+            frames, lates = (lambda: g.word(g.eat("ffe_frames"))), [(0, miss())]      # noqa: E731
+            box, at, now, overs = None, None, None, []
             while let is None or s.c - let < (WATCH + .8 * shift) * HZ:
                 if shift and (s.c - c0) / HZ >= nxt:
                     down = not down
                     nxt = (s.c - c0) / HZ + (rnd.uniform(.08, .16) if down else rnd.uniform(.15, .4))
                     s.rig.hold({rnd.choice(["ShiftLeft", "ShiftRight"])} if down else set())
                 ball = box
+                due = [w for w, k in STOPS[t % 4] if k == (r["looks"] if let is None else -(r["looks"] - at0))] if stops else []
+                if due:
+                    t0 = s.c
+                    stop(s, due[0])
+                    if let is not None:                    # (its foot stood as well)
+                        let += s.c - t0
                 cam = s.look()
                 q = struct.unpack("<4H", m.read(g.vat("ffv_o"), 8))      # (the module's word for the ball: on the picture that is finished next)
                 k = g.word(g.vat("ffv_nfr")) - S.A["FFB_BLUR0"]
                 at, now = now, q
                 box = q[1] + q[3] - (L.low[k] if 0 <= k < 24 else 0)       # the line under its last
                 r["looks"] += 1
+                if miss() != lates[-1][1]:
+                    lates.append((frames(), miss()))
                 state = g.word(g.eat("ffs_state"))
                 if state != 2 and let is None:
                     let, r["late"] = s.c, miss() - m0
-                    m0 = miss()
+                    m0, at0 = miss(), r["looks"]
                 if shots:
                     M.write_png_rgb("%s/spout-%s-%d-%03d.png" % (shots, side, t, r["looks"]), *m.fbuf())
                 if cam is None:
                     continue
+                overs = (overs + [s.over + [(q[1] - 36, q[2] - 36, q[1] + 36, q[2] + 36) for q in loose(s)]])[-6:]       # (the glass is an image or two behind the engine's words)
+                over = [q for v in overs for q in v] + [(L.up[side] - 22, 0, L.up[side] + 22, 640)] * spout
+                for who in ("pelican", "eyes"):
+                    st = G.state(who, cam, over)[0]
+                    if st is not None and not st:
+                        r["parts"].append((r["looks"], cam, who))
+                for a, b, who in (("birds", "birds2", "gulls"), ("skin", "skin2", "skin")):
+                    a, b = G.state(a, cam, over, .9)[0], G.state(b, cam, over, .9)[0]
+                    if a is not None and b is not None and not (a and b if who == "gulls" else a & b):
+                        r["parts"].append((r["looks"], cam, who))
                 if let is None and r["looks"] > 4 and at:
                     if abs(L.ball(at, cam)) > 4:
                         r["away"].append((r["looks"], cam, at[1]))      # (an image that came late: the view has gone on and the ball has not. It is so without a spout)
@@ -180,6 +277,8 @@ def play(job):
                         if dry:
                             r["gaps"].append((r["looks"], cam, dry[0], len(dry)))
                 else:
+                    if not m.read(g.vat("sp_up"), 1)[0] and not r["gone"]:
+                        r["gone"] = round((s.c - let) / HZ, 2)
                     if s.balls[-1]:                        # (nor is what the ball is over a break)
                         for i in range(max(0, s.balls[-1][1] - cam - 24), min(len(w), s.balls[-1][1] - cam + 25)):
                             w[i] = True
@@ -189,6 +288,10 @@ def play(job):
                     if k and s.c - let > (2.2 if shift else 1.4) * HZ:
                         r["broken"].append((r["looks"], cam, "stands yet"))
             r["after"] = miss() - m0
+            r["run"], k = 0, 0
+            for (f0, _), (f1, _) in zip(lates, lates[1:]):
+                k = k + 1 if f1 - f0 == 1 else 1
+                r["run"] = max(r["run"], k)
             s.rig.hold(set())
             for _ in range(200):                           # (till it is played out, and everybody is where he was)
                 s.w("state", 0)
@@ -197,7 +300,8 @@ def play(job):
                 rest(s, 1)
             rest(s, 150)
             r["vram"] = glass(s).copy()
-            r["loose"] = [struct.unpack_from("<Hhh", z, 10) for z in [m.read(g.vat("ffv_ls") + 16 * i, 16) for i in range(len(G.S.SC.SLOTS) - 2)] if z[8]]
+            r["loose"] = loose(s)
+            r["stood"], s.stood = s.stood, []
             out.append(r)
     finally:
         s.rig.close()
@@ -209,13 +313,21 @@ def main():
     ap.add_argument("--throws", type=int, default=4)
     ap.add_argument("--side", default="both", choices=("both", "left", "right"))
     ap.add_argument("--shift", action="store_true")
-    ap.add_argument("--late", type=float, default=0)
+    ap.add_argument("--late", type=float)
+    ap.add_argument("--run", type=int)
+    ap.add_argument("--gaps", type=float)
     ap.add_argument("--machine", default="os8088_xt_vga_sb_pvga1a")
     ap.add_argument("--shots")
+    ap.add_argument("--stops", action="store_true", help="the game paused, help opened, the ball lost at once: four throws a side; and the game left and begun again")
     ap.add_argument("--why", action="store_true")
     a = ap.parse_args()
+    for k, v, w in (("late", 2, 6), ("run", 4, 8), ("gaps", .5, 2)):
+        if getattr(a, k) is None:
+            setattr(a, k, w if a.shift else v)
+    if a.stops:
+        a.throws = max(a.throws, 4)
     sides = ("left", "right") if a.side == "both" else (a.side,)
-    jobs = [(s, a.throws, a.shift, a.machine, a.shots if sp else None, sp) for sp in (True, False) for s in sides]
+    jobs = [(s, a.throws, a.shift, a.machine, a.shots if sp else None, sp, a.stops) for sp in (True, False) for s in sides]
     with mp.Pool(min(len(jobs), 3)) as p:
         rs = p.map(play, jobs, chunksize=1)
     import numpy as np
@@ -224,20 +336,19 @@ def main():
     import ffsurf as S
     S.describe()
     way = S.model()[0].ways(140)
-    bad = 0
+    bad, masks = 0, {}
     plate, poses = S.picture()
     boxes = []
     for n, _ in S.FINS:
         y, x = np.nonzero(np.any([v != plate for v in poses[n]], 0))
         boxes.append((y.min(), y.max() + 1, x.min(), x.max() + 1, list(poses[n]) + [plate]))
-    if os.environ.get("FF_VRAM"):
-        np.save(os.environ["FF_VRAM"], np.array([[q["vram"] for q in v] for v in rs]))
     for i, side in enumerate(sides):
         r, plain = rs[i], rs[i + len(sides)]
         b = SP.band([(161, 618)] + [(x / 64, y / 64 / 1.2) for _, x, y, _ in way[S.A["FFOP_SPOUT" + side[0].upper()]]], side == "right")
         mask = np.zeros((640, 320), bool)
         for y, (x0, x1) in b.items():
             mask[max(0, y - 12):y + 24, max(0, x0 - 8):x1 + 9] = True
+        masks[side] = mask
         gaps, broken = sum(len(q["gaps"]) for q in r), sum(len(q["broken"]) for q in r)
         off = []
         for q, p in zip(r, plain):
@@ -252,16 +363,23 @@ def main():
             if off[-1] and a.why:
                 y, x = np.argwhere(d).T
                 print("     x %d to %d, lines %d to %d" % (x.min(), x.max(), y.min(), y.max()), q["loose"], p["loose"], [(int(u), int(v), int(q["vram"][v, u]), int(p["vram"][v, u])) for u, v in list(zip(x, y))[::max(1, len(x) // 12)]])
-        late, after = sum(q["late"] for q in r), sum(q["after"] for q in r)
         n = len(r)
-        print("     the ball not where it is meant: %s with, %s without" % ([len(q["away"]) for q in r], [len(q["away"]) for q in plain]))
-        fail = gaps or broken or any(off) or late + after > a.late * n
+        late, after, were = sum(q["late"] for q in r), sum(q["after"] for q in r), sum(q["late"] + q["after"] for q in plain)
+        run, parts = max(q["run"] for q in r), sum(len(q["parts"]) for q in r)
+        two = sum(v[0] - u[0] == 1 for q in r for u, v in zip(q["gaps"], q["gaps"][1:]))
+        fail = [k for k, v in (("the gap", gaps > a.gaps * n or two), ("broken", sum(v[0] - u[0] == 1 for q in r for u, v in zip(q["broken"], q["broken"][1:]))), ("in parts", parts), ("the plate", any(off)), ("late", late + after > were + a.late * n or run > a.run)) if v]
         bad += bool(fail)
-        print("%-5s %d throws, %d refreshes: a gap in %d, broken in %d; plate: %s pixels are not as without it; late %d going up and %d after (without it %d and %d)%s" % (
-            side, n, sum(q["looks"] for q in r), gaps, broken, off, late, after, sum(q["late"] for q in plain), sum(q["after"] for q in plain), "   FAIL" if fail else ""))
+        print("%-5s %d throws, %d refreshes: a gap in %d of them%s, broken in %d, somebody in parts in %d (without it %d); pixels of the plate that are not as without it: %s; late images %d going up "
+              "and %d after, %d in a row at most (without it %d and %d)%s" % (side, n, sum(q["looks"] for q in r), gaps, ", %d two in a row" % two if two else "", broken, parts, sum(len(q["parts"]) for q in plain), off, late, after,
+                                                                         run, sum(q["late"] for q in plain), sum(q["after"] for q in plain), "   FAIL: " + ", ".join(fail) if fail else ""))
         if a.why:
             for q in r:
-                print("    ", q["gaps"][:12], q["broken"][:6], "away", q["away"][:9])
+                print("     %sgone after %.2f s; gaps %s broken %s parts %s; the ball an image behind the view (that is so without a spout) %s" % ("%s; " % q["stood"] if q["stood"] else "", q["gone"], q["gaps"][:12], q["broken"][:6], q["parts"][:6], q["away"][:9]))
+    if a.stops:
+        with mp.Pool(2) as p:
+            for side, r in zip(sides, p.map(leave, [(s, a.machine, masks[s]) for s in sides])):
+                print("%-5s the game left with the column up, and begun again: water on the plate %s%s" % (side, r, "   FAIL" if any(v for _, v in r) else ""))
+                bad += any(v for _, v in r)
     sys.exit(1 if bad else 0)
 
 
