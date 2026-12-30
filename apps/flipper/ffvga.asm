@@ -2166,11 +2166,9 @@ ffv_v_dshow:
     jb .fit
     cmp byte [sp_on], 0         ; (while the whale's column leans a page waits for an image that has the time: its rows
     je .all                     ; there cost four times those that stand upright)
-    mov ax, [sp_x]
-    cmp ax, [sp_ax]
-    jne .fit
-    test al, 3
-    jnz .fit
+    mov ax, [sp_t]
+    cmp ax, [sp_row]
+    ja .fit
 .all:
     mov ax, FD_ALL
 .fit:
