@@ -513,6 +513,7 @@ ffv_v_ballc:
     mov [ffv_pdue], bl
     mov [ffv_nn], bx
     mov [ffv_nfr], cx
+    mov [ffv_spf], si
     test si, FFG_HIDE
     jnz .placed
     mov es, [ffv_bseg]
@@ -1903,6 +1904,8 @@ ffv_shw:
     FFV_STAY
 
 ; -----------------------------------------------------------------------------
+; (spout-study)
+%include "ffvspout.inc"
 ; FFV_BALLW - the listed copies, onto the glass (FLIPPER-SPEC 5.5)
 ; -----------------------------------------------------------------------------
 ffv_v_ballw:
@@ -1967,6 +1970,7 @@ ffv_v_ballw:
     out dx, ax
     mov byte [ffv_nw], 0
 .out:
+    call ffv_spgo
 ..@ffv_t_boxw1:
     FF_VERB_OUT
 .boxes:                         ; the CX listed copies

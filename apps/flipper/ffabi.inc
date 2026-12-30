@@ -255,6 +255,7 @@ FFG_FLOOR   equ 4               ; ...bit 2: the ball is ON THE FLOOR, under
                                 ; (FLIPPER-SPEC 60). Clear on the ramp - and
                                 ; in a long image, which has no room for it
 FFG_HALF    equ 8               ; ...bit 3: clip to FFV_HALF's view
+FFG_SPOUT   equ 32              ; (spout-study) the ball is spouted up
 FFG_BOX2    equ 16              ; ...bit 4: compose the SECOND box: the first
                                 ; stays FFV_BALLW's, this one is FFV_HALF's
 FFR_ROW0    equ 1               ; FFV_BALLC's AL bit 0: the box is near the
