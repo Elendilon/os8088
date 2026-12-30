@@ -12076,6 +12076,16 @@ SOAK = [
         "8s is 7.2 measured.",
         needs=("86box",),
         wants=("build/os8088.img", "build/apps.img", "build/kernel.map")),
+    Row("xt286boot", "soak", py("tests/xt286boot.py"), 8.0,
+        "SPEC.md 41.12.1, docs/FIELD-NOTES.md 78: a 286 CPU card in an IBM XT. "
+        "The XT's 11/08/82 ROM refuses INT 15h AH=88h with RETF 2, IF clear, "
+        "and only a 286 or better is asked it. 86Box's ibmxt with a 286 "
+        "(patch 10), one drive fitted and two claimed, so the drive B: probe "
+        "waits on the timer: check the ROM's return, tier 1, the probe run, a "
+        "live desktop and advancing ticks. Red on the image before xm_sniff's "
+        "sti (IF = 0 in fdd_wait), passed with its map",
+        needs=("86box",),
+        wants=("build/os8088-360.img", "build/kernel.map")),
     Row("kbd4f", "soak", py("tests/kbd4f.py"), 8.0,
         "THE SCANCODE COMES FROM THE ROM'S int 15h AH=4Fh, NOT A PEEK (SPEC.md "
         "9.7.2). kbm_isr used to read port 60h ahead of the ROM whenever the "

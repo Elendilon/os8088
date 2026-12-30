@@ -664,7 +664,8 @@ ri_p_rom:
     mov ah, 0xC0
     stc
     int 0x15
-    pop ds
+    sti                             ; an XT's ROM refuses with `retf 2`, IF = 0
+    pop ds                          ; (SPEC.md 41.12.1); CF is kept
     jc .none
     or ah, ah
     jnz .none

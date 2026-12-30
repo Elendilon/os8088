@@ -5,7 +5,7 @@
     python3 tools/os88bootrec.py names OUT.json 017B 0060:72AC 179B:0166
     python3 tools/os88bootrec.py report OUT.json BOOTLOG.TXT
 
-SPEC.md 127.7 is the contract, tools/bootrec/bootrec.asm the recorder.
+SPEC.md 127.6 is the contract, tools/bootrec/bootrec.asm the recorder.
 
 For a machine that FREEZES DURING BOOT, in the hands of a user with a camera.
 The kernel on the disk is the shipped KERNEL.SYS, byte for byte: only the boot

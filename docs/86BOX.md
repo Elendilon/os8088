@@ -122,6 +122,11 @@ rows on 86Box*, below), and each is inert until something asks for it:
   freeze report needs to say whether IRQ0 is masked, stuck in service or
   never raised: `snapshot` (*Playing on Windows*, below) records it.
 
+- **`10-xt-286.patch`** - the IBM XT (`ibmxt`) takes a 286, which is a CPU
+  card in an XT: an XT's ROM, one 8259, no 8042, no CMOS, and a CPU the
+  kernel detects as tier 1. `tests/xt286boot.py` is its row
+  (docs/FIELD-NOTES.md 78). It has none of such a card's cache or timing.
+
 `build.sh` records the hash of the patches it applied in `86Box.patches`
 beside the binary, and the backend refuses a binary whose record does not
 match this tree's `tools/86box/patches/` (or that has none), naming the

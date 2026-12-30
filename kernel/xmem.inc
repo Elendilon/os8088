@@ -177,6 +177,11 @@ xm_sniff:
                                 ; no A20 line and nothing above 0x0FFFFF
     mov ah, 0x88
     int 0x15                    ; AX = KB above 1MB
+    sti                         ; ...and IF BACK (SPEC.md 41.12.1): the IBM XT
+                                ; ROM refuses with `retf 2`, which leaves the
+                                ; INT's IF = 0, and a 286 card in an XT then
+                                ; ran the boot with no timer until fdd_wait
+                                ; waited on one. CF is kept
     jc .out                     ; no such service
     or ax, ax
     jz .out                     ; a 1MB AT

@@ -343,7 +343,8 @@ rl_inventory:
     push ds
     push es
     int 0x15
-    pop es
+    sti                             ; an XT's ROM refuses with `retf 2`, IF = 0
+    pop es                          ; (SPEC.md 41.12.1); CF is kept
     pop ds
     jc .noext
     mov [rl_extkb], ax

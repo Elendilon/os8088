@@ -1,0 +1,13 @@
+diff --git a/src/machine/machine_table.c b/src/machine/machine_table.c
+index 8037530..73d984b 100644
+--- a/src/machine/machine_table.c
++++ b/src/machine/machine_table.c
+@@ -413,7 +413,7 @@ const machine_t machines[] = {
+         .available_flag    = MACHINE_AVAILABLE,
+         .gpio_acpi_handler = NULL,
+         .cpu               = {
+-            .package     = CPU_PKG_8088,
++            .package     = CPU_PKG_8088 | CPU_PKG_286,
+             .block       = CPU_BLOCK_NONE,
+             .min_bus     = 0,
+             .max_bus     = 0,
