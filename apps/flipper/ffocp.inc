@@ -24,8 +24,8 @@ FFOS_BIRDS  equ 6               ; the gulls: phases 0 and 1 of their places, 2 a
 FFOS_BIRDS2 equ 7
 FFOS_PELICAN equ 8              ; the pelican: 4 x a pouch + an eye
 FFOS_EYES   equ 9               ; his eyes
-FFOS_JET    equ 10              ; the whale's column: three colours that take turns, entry 191 and two that are
-FFOS_JETL   equ 11              ; each end's
+FFOS_JETL   equ 10              ; the whale's column: three colours that take turns, two that are each end's and entry
+FFOS_JET    equ 11              ; 191 between them, for it goes with either's in one window (FFZU_PAIR)
 FFOS_JETT   equ 12
 FFOS_N      equ 13
 FFON_NOBIRD equ 4               ; the frames of a group of gulls: two phases, wings up and down; none

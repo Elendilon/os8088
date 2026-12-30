@@ -240,9 +240,6 @@ FFHV_TICK   equ 4               ; the next retrace waited for, and the
 FFHV_CAST   equ 5               ; (no page of help: the spine's word to the VGA's) DX =
                                 ; the claim that has the table's cast (FFC_CAST), from
                                 ; now on; 0: it has gone (FLIPPER-SPEC 121)
-FFHV_WET    equ 6               ; (nor is this, the VGA's: before the room is read into) a column of water
-                                ; that stands goes down, for its plate is in the room. SHUT and MEND
-                                ; have it there again (FLIPPER-SPEC 126.11)
 FFV_NVERB   equ 18
 FFH_GLYB    equ 95 * 8
 FFH_TAIL    equ 1024            ; the room's end: the glyphs, the module's notes
