@@ -487,6 +487,8 @@ ffov_image:
     or di, di
     jnz .l
 .under:
+    cmp byte [ffov_jet], 0      ; (nor is he asked while the whale's column stands)
+    jne .dry
     cmp byte [ffs_wet], 2       ; HIS HEAD UNDER THE BOARD, while a ball is under water or he is on his
     je .deep                    ; way
     mov al, [ffo_peek]
@@ -550,13 +552,15 @@ ffov_spout:
     sub ax, 188                 ; its bank, as they were when that was put together, and the third by itself)
     cmp ax, 48
     jb .r
-    mov al, [ffov_flow]
+    mov al, [ffov_flow]         ; every second image
     inc ax
-    cmp al, 3
+    cmp al, 6
     jb .f
     mov al, 0
 .f:
     mov [ffov_flow], al
+    shr al, 1
+    jc .r
     mov bx, FFOS_JETL
 .g:
     call ffov_set
@@ -597,7 +601,7 @@ ffov_wet:
     test byte [ffov_need], FFOVD_MOUTH
     jz .r
     call ffov_time
-    cmp dx, FFOV_CMOUTH
+    cmp dx, FFOV_CMOUTH + FFOV_CJET
     jb .r
     jmp ffov_try_mouth
 .goes:
@@ -613,6 +617,7 @@ ffov_wet:
     cmp cx, ax
 .r:
     ret
+FFOV_CJET   equ 5000            ; PIT counts a piece of it may take that image
 FFOV_JETL   equ 71              ; where it stands over the pit's lines, left and right, and half of it with what it leans
 FFOV_JETR   equ 252
 FFOV_JETW   equ 14
@@ -1983,6 +1988,17 @@ ffov_time:
     sub dx, FFOV_DISP
 .all:
     sub dx, ax
+    jae .r
+    xor dx, dx
+.r:
+    ret
+
+; ffov_turns - ffturn.inc's: the same, less what the whale's column is still to take of the image
+ffov_turns:
+    call ffov_time
+    cmp byte [ffov_jet], 0
+    je .r
+    sub dx, FFOV_CJET
     jae .r
     xor dx, dx
 .r:
