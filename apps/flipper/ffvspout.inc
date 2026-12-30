@@ -2317,7 +2317,6 @@ ffv_spnotes:
     mov al, [sp_was + bx]       ; the lines that change writes any of the column's addresses in
     mov ah, [sp_pose + bx]
     mov [sp_was + bx], ah
-    mov [sp_from], al
     mov si, [sp_block]
     mov es, [fd_blob + 2]
     shl bx, 1
@@ -2375,154 +2374,36 @@ ffv_spnotes:
     mov [sp_hi + di], dx
 .has:
     mov byte [sp_pend + bx], 1
-    mov [sp_nf], bx
-    mov byte [sp_fold + SPX_W], 0 ; (not looked up yet)
     mov bx, ax
 .l:                             ; BX = the row
-    cmp bx, [sp_oy]
+    mov al, [es:si]
+    mov di, bx
+    and di, SP_N - 1
+    or [di + sp_bare], al
+    cmp bx, [sp_oy]             ; A ROW THE BALL IS OR WAS ON: what its box keeps was given the new pose by the flipper's bands, which are
     jb .new1
     cmp bx, [sp_oe]
     jb .ball
 .new1:
     cmp bx, [ffv_o + B_Y]
-    jb .clear
+    jb .ln
     mov ax, bx
     sub ax, [ffv_o + B_Y]
     cmp ax, [ffv_o + B_H]
     jb .ball
-.clear:
-    mov al, [es:si]
-    mov di, bx
-    and di, SP_N - 1
-    or [di + sp_bare], al
 .ln:
     inc si
     inc bx
     loop .l
     ret
-.ball:
-    push bx
-    push cx
-    push si
-    push es
-    call ffv_spball
-    pop es
-    pop si
-    pop cx
-    pop bx
+.ball:                          ; more than its change, so the others may have lost their water. It is put down there too, and no plate kept
+    mov al, [di + sp_bare]
+    not al
+    mov [di + sp_thin], al
     jmp short .ln
 .new:
     mov [sp_lo + di], ax
     jmp short .last
-
-; ffv_spball - A ROW THAT THE BALL IS OR WAS ON, BX, of flipper [sp_nf]'s, that has been in pose [sp_from]. What the ball's box keeps was
-; given the new pose by its bands and the glass by its change, and neither need have all the addresses of the other: some have water
-; yet, and which is not known. But what the flipper has bared is plate in either. So that is kept now, and all of the row's water
-; is to be put down again ([sp_thin]), nothing kept. Those noted before are whole and stay so. Clobbers everything but DS
-ffv_spball:
-    mov [sp_r], bx
-    cmp byte [sp_fold + SPX_W], 0
-    jne .has
-    mov bx, [sp_nf]
-    mov al, [sp_from]
-    mov di, sp_fold
-    call ffv_sppose
-    mov bx, [sp_nf]
-    mov al, [sp_pose + bx]
-    mov di, sp_fin
-    call ffv_sppose
-.has:
-    mov di, sp_fold
-    mov si, sp_fmo
-    call ffv_spfm
-    mov di, sp_fin
-    mov si, sp_fm
-    call ffv_spfm
-    mov bl, [sp_r]
-    xor bh, bh
-    mov ch, [bx + sp_bare]
-    mov al, ch
-    not al
-    mov [bx + sp_thin], al
-    shl bx, 1
-    mov dx, [bx + sp_px]
-    shr dx, 1
-    shr dx, 1
-    mov cl, dl
-    sub cl, [sp_fin + SPX_X]
-    shr ch, cl                  ; CH = those that are noted
-    mov si, SP_CELLS
-    test byte [bx + sp_px], 3
-    jnz .n5
-    dec si
-.n5:
-    xor di, di                  ; DI = the cell, DX = its address across
-    xor ah, ah
-.c:
-    mov al, [di + sp_fmo]
-    not al
-    and al, [di + sp_fm]
-    shr ch, 1
-    jnc .c1
-    xor al, al
-.c1:
-    mov [di + sp_fm], al        ; (what is bared, and was not noted)
-    or ah, al
-    inc di
-    cmp di, si
-    jb .c
-    or ah, ah
-    jz .r
-    push si
-    push bx
-    push dx
-    call ffv_lmode
-    mov ax, [sp_r]
-    call ffv_spring
-    mov [sp_g], di
-    pop dx
-    pop bx
-    pop cx
-    mov si, [bx + sp_at]
-    mov es, [ffv_vseg]
-    xor bx, bx
-    mov ax, [sp_r]              ; (is it in the box's lines, as that is now?)
-    sub ax, [ffv_o + B_Y]
-    cmp ax, [ffv_o + B_H]
-    sbb bp, bp                  ; BP = -1: it is
-.k:
-    mov al, [bx + sp_fm]
-    or al, al
-    jz .kn
-    push si
-    or bp, bp
-    jz .glass
-    mov di, dx
-    sub di, [ffv_o + B_A]
-    cmp di, [ffv_o + B_W]
-    jae .glass
-    add si, [ffv_sold]
-    sub si, [ffv_og]
-.glass:
-    push dx
-    mov dx, 3C5h
-    out dx, al
-    pop dx
-    mov di, [sp_g]
-    add di, bx
-    es movsb
-    pop si
-.kn:
-    inc si
-    inc dx
-    inc bx
-    loop .k
-    mov dx, 3C5h
-    mov al, 0Fh
-    out dx, al
-    jmp ffv_spmode0
-.r:
-    ret
 
 ; ffv_spredo - flipper BX's (from SP_FIN0), CX rows at the most. [sp_pend] = 0: that was all. Clobbers everything but DS
 ffv_spredo:
@@ -3048,12 +2929,8 @@ sp_was:     times SP_NFIN db 0  ; ...and those the column stands behind
 sp_bare:    times SP_N db 0     ; rows of the column that a flipper has written in: its record's addresses, a bit each
 sp_thin:    times SP_N db 0     ; ...or whose water is to be put down again, their plate being kept
 sp_bits:    dw 0                ; which of the two is at hand
-sp_nf:      dw 0                ; the flipper that has moved, and the pose it was in
-sp_from:    db 0
 sp_oy:      dw 0                ; the ball's lines before this image
 sp_oe:      dw 0
-sp_fold:    times SPX_SIZE db 0 ; ...in the pose it was in
-sp_fmo:     times SP_CELLS db 0
 sp_lo:      times SP_NFIN dw 0  ; from and to where there are any, a flipper...
 sp_hi:      times SP_NFIN dw 0
 sp_back:    dw 0                ; the rows that may go yet in this image
