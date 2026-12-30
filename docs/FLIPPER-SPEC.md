@@ -11175,3 +11175,17 @@ missing for one refresh, a few lines.
 - **The moray breathes and blinks, and the crab snaps** (`ffov_idle`): `CRAB`, and `LID` and `JAW`, which lie over the moray's box and have only the addresses that differ, 18 to 75 for his 430. Of those two 0 is "as he was drawn", and he sets them so when he is drawn. Asked only when in the view, and only of an image that has the time.
 
 `ffscene.py fish`, `moray`, `flat` and `duck` hold these on the glass.
+
+### 126.13 EIGHT WAYS pays less (2026-12-30)
+
+The owner reached 9,999,999, the most there is: *"it was like 1.75m for a whale during hang eight, and I can almost infinitely get blimps during hang eight"*. The model's players said the same: two fifths of a game's points were the gondola in HANG EIGHT, some 390,000 a time, and a fifth was rides, each 10,000 more than the last without end.
+
+| | before | now |
+|---|---|---|
+| the gondola, for each step of what is behind the door | 25,000; to 99 steps | 10,000; to 5. Again in the same HANG EIGHT it begins at one step, not two |
+| the whale | 25,000 more each time | 15,000 more each time, to 75,000 |
+| a ride | 10,000 more each time | 5,000 more each time, to 25,000 |
+| gold, a pearl | 3,000 more each time | the same, to 15,000 |
+
+`FFOC_MANY` (`osim.py` `MANY`) is 5 for all of them; HANG EIGHT is five times still. Which side the whale throws to, with both top fins won, is drawn by lot, for a count that stops has no turns. A game's points, 24 games of the model each, 10th / 50th / 90th of a hundred: who aims and misses 15%, 2.4M / 9.9M / 14.5M before (with no
+limit) and 1.4M / 3.7M / 4.9M now; misses 30%, 2.4M / 7.0M / 11.2M and 0.9M / 3.1M / 4.2M; who aims at nothing, 0.3M / 2.5M / 6.5M and 0.2M / 1.1M / 2.3M. The help pages say the new numbers and are held to them (`ohelp.py` `facts()`). Best scores of before stay in who has them.

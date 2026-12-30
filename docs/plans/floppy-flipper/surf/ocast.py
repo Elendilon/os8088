@@ -360,7 +360,7 @@ def run(job):
     return met, bad, short, moved, dict(rate=rate, images=images, games=begun)
 
 
-REACTS = {("PELICAN", "flinch"): .4, ("PELICAN", "throw"): .25, ("BOY", "hit"): .2, ("MORAY", "hit"): .4, ("CLAM", "shut"): 1.0,  ("CAR", "open"): .5}      # seconds each stands, at the least, whatever comes of it
+REACTS = {("PELICAN", "flinch"): .4, ("PELICAN", "throw"): .25, ("BOY", "hit"): .2, ("MORAY", "hit"): .4, ("CLAM", "shut"): 1.0,  ("CAR", "open"): .3}      # seconds each stands, at the least, whatever comes of it
 
 
 def selfcheck(quick=False):

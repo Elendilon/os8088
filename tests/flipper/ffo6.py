@@ -139,6 +139,7 @@ def play(card, images=0, broken=None):
     return not parted and not bad and (images or len(miss) <= (2 if card == "vga" else 10))      # (which way he swims as he is struck is another on each card; and a small one asks in fewer images: 124.6)
 
 
+IDLE = ("crab", "lid", "jaw")                       # (what goes by the clock alone, which this replay sets as it likes: ffscene.py idle has them)
 BOX = dict(boat=3, moray=4, car=3, splat=5, clam=3, foot=2, lad=4, line=2, bill=3, pit=2, crab=3, lid=5, jaw=5)             # (ffocv.inc ffov_box: each one's pictures)
 
 
@@ -214,7 +215,7 @@ def play_vga(images=0, broken=None):
             if broken and bad:
                 break
         m.bp_exec()
-    want = {(n, v) for n, k in BOX.items() for v in range(k)} | {("gulls", p) for p in range(4)} | {("pouch", k) for k in (1, 2, 3)} | {("mood", k) for k in ("blush", "white", "hunt")}
+    want = {(n, v) for n, k in BOX.items() if n not in IDLE for v in range(k)} | {("gulls", p) for p in range(4)} | {("pouch", k) for k in (1, 2, 3)} | {("mood", k) for k in ("blush", "white", "hunt")}
     miss = sorted("%s %s" % w for w in want - set(met) - {("moray", 2)})           # (he stares when he is hit once more, which this game does not)
     print("==== vga: %d images of one game; %d of %d met%s" % (len(script), len(want & set(met)), len(want), "; not: " + ", ".join(miss) if miss else ""))
     for n, v in bad.items():

@@ -153,9 +153,8 @@ class Picture(ffs1.Picture):
         """ffs1's, but where the whale's column stands, or stood an image ago."""
         r = super().judge(obs, st)
         if r[0] and st.get("jet"):
-            for y, x in st["jet"].items():
-                if 0 <= y - st["cam"] < 200:
-                    self.bad[y - st["cam"], x:x + 20] = False
+            xs, c = [*st["jet"].values(), st["bx"], 171], st["cam"]         # (the strip that it, the ball on it and its foam are in: ffspout.py reads that at every refresh)
+            self.bad[max(0, min(*st["jet"], st["by"] - 30) - c):max(0, 610 - c), max(0, min(xs) - 26):max(xs) + 30] = False
             n = int(self.bad.sum())
             r = (n, min(n, r[1]), *r[2:])
         return r
