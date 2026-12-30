@@ -18,7 +18,7 @@ has been played and no engine work has started. The table is SUPERCELL whichever
 
 The owner: a "photo" style, not 1990s computer graphics; **a supercell and not a tornado**; a flattish bottom, a slowly turning middle, a wide top with the small overshooting one if it fits; perspective is fine; a
 little wider than the table if need be, and posed to impose. [floppy-flipper/storm/photo](floppy-flipper/storm/photo/README.md) is that, tried on one table, MOTHERSHIP's: the storm a rendered volume, the hardware modelled and lit, all of it in 256 colours at the
-game's size with the storm, the lamps, rain, lightning and four lights done by the palette. The plate packs to 71,588 bytes (ESCAPEMENT's is about 76KB); 25 to 56 colour writes a 35 Hz frame on average, of about 98. The owner has not yet passed judgement on it.
+game's size with the storm, the lamps, rain, lightning and four lights done by the palette. The plate packs to 77,874 bytes (ESCAPEMENT's is about 76KB); 24 to 60 colour writes a 35 Hz frame on average, of about 98, but a stroke of lightning changes some 200 at once. **The owner likes it (2026-12-30).** It has a Kansas field and one old wooden house now. Next: a layout from the best of the six, then the art to fit it.
 
 **What it changes in the six:**
 
@@ -29,6 +29,65 @@ game's size with the storm, the lamps, rain, lightning and four lights done by t
 - MOTHERSHIP, FLASH TO BANG and HIGH WATER stand. Section 2's figures are the first pass's.
 
 The first pass's layouts are `floppy-flipper/storm/*.py`, stopped half painted, and kept for their numbers.
+
+## 0.2 COUNTY ROAD, second version (2026-12-30)
+
+The owner on the four of 0.1: ROUND THE STORM is "almost exactly, with a few minor changes, event horizon"; CROSSWIND "probably too open, though I like the two flippers on the sides"; ABOVE THE WEATHER "I like the idea of the second top, though not much to do"; COUNTY ROAD has "more unique ideas": the road, "the center knockdowns/grabber at the end"; not the house, "but that might just be the white line"; its right flipper "has no reason to exist".
+And: "ok to use small actual drawing things if we need to - we just need to keep them small and not always all needing to animate".
+
+`floppy-flipper/storm/play/county.js` is the layout and the rules, `county.src.html` the page (`mksite.sh DIR`), `jobs.js` plays every job by hand, `../photo/things.py` renders the small things.
+
+**The table.**
+- **The road** goes into the picture. How far is how hard it was hit. A flipper key changes rut and the ball takes what it meets: a chasers' truck (every third lights lightning), a can of petrol (further), a cow (back you come). Three things lie on it at a time, in four places and two ruts. The horizon is the storm: a ride, and out upstairs.
+- **The house is solid by its own outline** (`house.py`, the geometry of `../photo/field.py`), with no rail. In at the back, through the rooms, out at the front door; each trip leaves a window lit, all five save the ball.
+- **Upstairs**, the top third, is a small table: three bumpers, S U N, a row of targets on each side of the lane, a pass over the top of it, and CROSSWIND's two flippers on the walls. What falls between them is only downstairs.
+- **The lane in the middle**: E Y E in line, and the eye at the end grabs. Played from below or from the walls.
+- MAIL on the right wall, a culvert that comes out upstairs, three stars, a tumbleweed.
+- **Five jobs, ROAD EYE HOME JET MAIL**, light a row; all five is INTERCEPT, thirty seconds when all pays three times. Flash to bang and the flooded ditches as in 0.1.
+
+By script, 48 games, 160 minutes: nothing touched for over 1.5 s 24 of 100 (ESCAPEMENT 30, 640K 47, the four of 0.1 31 to 45); waits over 3 s 30; a ball 46 to 54 s in the middle; nothing stuck, looped or got out.
+Round the back is about 5 degrees wide from the right flipper, the road 9 from the left. The script aims at nothing, so it made the eye almost never.
+
+**What is drawn, against 126.1.** All that turns, lights or rains is colour. Beside the ball, the flippers and the displays:
+
+| | pixels | when |
+|---|---|---|
+| a thing on the road | 13 to 287, by how far off | when the ball takes it, or it moves: the ball is then on the road, small, and nowhere else |
+| the ball on the road, or the storm | 13 to 200 | instead of the ball |
+| the tumbleweed | some 104, four pictures | about once in twenty seconds for some five; **the one thing that changes where the ball can be** (rule 5), so the first to go |
+
+The house's windows, the mile lamps and the jobs are lamps. The sixteen pictures share the table's palette and have four colours of their own. Not priced on the 8088.
+
+## 0.1 Four layouts to play (2026-12-30)
+
+The owner: keep the Kansas field; "a somewhat open table; but still lots of things to interact with. Not as dense in 'big things to hit' as escapement"; "interesting new ideas and a layout different from anything else we have".
+`floppy-flipper/storm/play/` has four, playable: `stables.js` is the layouts and rules, `sengine.js` what they need over `retro/play/engine.js`. **One source is what the ball meets and what is drawn**: `export.js` writes `layouts.json` for the renderer.
+
+| | the new idea, on every ball | shape | the art |
+|---|---|---|---|
+| **ROUND THE STORM** | the ball rides up round the storm and you choose when, and to which side, it is let go | two orbits, a flipper hung on the end of the right one, over the storm | as it is |
+| **COUNTY ROAD** | the road runs INTO the picture: the ball gets smaller as it goes, and how far is how hard it was hit | lopsided: the house is solid and has a yard behind it; a flipper on the right wall; a lane of three in-line targets | the road swung to the right, the house a little smaller, the lower display to the left |
+| **CROSSWIND** | the wind across the field bends every shot, and what is hit against it pays double | no shooter's lane: wall to wall; six targets in a bow with the bumpers behind; a second pair on the walls | as it is |
+| **ABOVE THE WEATHER** | a small table on top of the cloud; what falls between its flippers goes through the storm, seen only by the light where it is, and is steered | two storeys, the storm between | the sky above the anvil wants to be painted as cloud tops in sun |
+
+All have **flash to bang** (a flash picks one of four shots and the display counts to the thunder, a second less each time) and **rain that floods the ditches** (an outlane gives the ball back).
+
+**Where a flipper sends a ball** decides where a shot can be (`sfan.js`): of this model's stroke 25 to 30 degrees off upright is the wide window, 8 to 15 the next, and about 20 is a gap a pixel wide. The strong one meets the far wall at line 350 to 370. The first drawings had their orbits at 21 degrees and no main flipper could make them.
+
+By script (`scheck.js`; it aims at nothing), beside two tables that ship, by their own first models:
+
+| | nothing touched for over 1.5 s, of 100 | waits for a flipper over 3 s | a ball, median |
+|---|---|---|---|
+| 640K | 47 | 48 | 189 s |
+| ESCAPEMENT | 30 | 34 | - (it saves them) |
+| ROUND THE STORM | 45 | 44 | 37 s |
+| COUNTY ROAD | 31 | 32 | 37 s |
+| CROSSWIND | 39 | 49 | 57 s |
+| ABOVE THE WEATHER | 31 | 28 | 45 s |
+
+Nothing stuck, looped or got out in these runs. **What the engine asks of a table now** (FLIPPER-SPEC 126): what moves is colour; two displays 248 lines apart or more, first line to first (here 419), so that a page is written on the one out of the view and copied whole. What is new for the engine: a ball drawn at some five sizes (COUNTY ROAD); a force
+across that changes with time (CROSSWIND, as 640K's wind); the ride and the cloud are carried balls. None has been priced on the 8088.
+Each table is in 256 colours: plates of 76,560 to 77,637 bytes packed, 19 to 53 colour writes a 35 Hz frame on average, and the colours of the middle all but full (92 to 96 of 96), so a lamp more there is a colour less for the storm.
 
 ## 1. What they were held to
 

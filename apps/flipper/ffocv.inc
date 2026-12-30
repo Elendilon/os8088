@@ -75,7 +75,7 @@ FFOVW_%1 equ 2 * FFOVW_N
   %rotate 1
  %endrep
 %endmacro
-    FFOVW WAVE, SKIN, CURRENT, SEA, UNDER, WING, GAZE, LOOK, PELICAN
+    FFOVW WAVE, SKIN, CURRENT, SEA, UNDER, WING, GAZE, LOOK, PELICAN, FISH
 FFOVW_SOON  equ 2 * FFOVW_N     ; (from here on they may wait an image: one of them in an image, and none for
     FFOVW LAMPS, BOX            ; three while a flipper is at work or it is long)
 
@@ -135,6 +135,7 @@ ffov_new:
     mov byte [ffov_looks], 0
     mov byte [ffov_mouth], FFOVM_WRY
     mov byte [ffov_feather], 0
+    mov byte [ffov_fry], 0
     mov byte [ffov_fin], 0FFh
     mov [ffov_dnext], ax
     mov [ffov_dnext + 2], ax
@@ -170,7 +171,15 @@ ffov_event:
     push ax
     FFOV_WAKE WING
     pop ax
-.looks:                         ; (AN EVENT IS FOUND BY REPNE SCASB, 15 clocks a kind that it is not and not 60:
+    jmp short .looks0
+.looks:
+    cmp ah, FFEV_FED            ; THE SHOAL FLASHES where it was met, and goes out
+    jne .looks0
+    push ax
+    mov byte [ffov_fry], 1
+    FFOV_WAKE FISH
+    pop ax
+.looks0:                        ; (AN EVENT IS FOUND BY REPNE SCASB, 15 clocks a kind that it is not and not 60:
     push ds                     ; the kinds stand by themselves, what goes with each behind them in their order)
     pop es
     xchg al, ah                 ; AL = the event here
@@ -227,8 +236,11 @@ ffov_event:
     jne .o2
     cmp al, FFOF_BOAT
     jae .o4
-    or al, al                   ; (or the pelican's, that is across his bill)
-    jnz .o2
+    cmp al, FFOF_DIVER          ; (or the pelican's, that is across his bill, or the boy's; the diver swims without
+    jae .o2                     ; it at once)
+%if FFOF_PELICAN != 0 || FFOF_BOY != 1 || FFOF_DIVER != 2
+ %error "ffov_heard: who holds his fin is not the first two and from the boat on"
+%endif
 .o4:
     mov cl, al
     mov ch, ~(1 << 2)           ; (fin f is flipper f + 2)
@@ -364,7 +376,7 @@ ffov_wakes:                     ; an event; what it asks for
     db FFEV_PEARL, FFEV_MORAY, FFEV_GONDOLA, FFEV_ABOARD, FFEV_HANG, FFEV_HANGEND, FFEV_SERVE
     db FFEV_SWELL, FFEV_LIT
 FFOV_NWAKES equ $ - ffov_wakes
-    db FFOVD_PUFF, FFOVD_PUFF, FFOVD_PUFF, FFOVD_PUFF | FFOVD_BOX, FFOVD_PUFF, FFOVD_PUFF | FFOVD_BOX
+    db FFOVD_PUFF, FFOVD_PUFF, FFOVD_PUFF, FFOVD_BOX, FFOVD_PUFF, FFOVD_PUFF | FFOVD_BOX
     db FFOVD_PUFF, FFOVD_PUFF, FFOVD_BOX, FFOVD_BOX, FFOVD_BOX | FFOVD_RUSH, FFOVD_BOX
     db FFOVD_BOX | FFOVD_RUSH, FFOVD_BOX | FFOVD_RUSH, FFOVD_BOX, FFOVD_BOX, FFOVD_BOX
     db FFOVD_BOX | FFOVD_RUSH, 0, FFOVD_BOX, FFOVD_BOX, FFOVD_BOX, FFOVD_BOX, 0, 0
@@ -654,7 +666,7 @@ ffov_wet:
 .r:
     ret
 FFOV_CJET   equ 5000            ; PIT counts a piece of it may take that image
-FFOV_JETL   equ 71              ; where it stands over the pit's lines, left and right, and half of it with what it leans
+FFOV_JETL   equ 76              ; where it stands over the pit's lines, left and right, and half of it with what it leans
 FFOV_JETR   equ 252
 FFOV_JETW   equ 14
 
@@ -690,10 +702,36 @@ ffov_sched:
     align 2, db 0
 ffov_procs:
     dw ffov_wave, ffov_skin, ffov_current, ffov_sea, ffov_under, ffov_wing, ffov_gaze, ffov_look
-    dw ffov_pelican, ffov_lamps, ffov_box
+    dw ffov_pelican, ffov_fish, ffov_lamps, ffov_box
 %if ($ - ffov_procs) / 2 != FFOVW_N
  %error "ffov_procs: a proc for each of FFOVW_*"
 %endif
+
+; ffov_fish - THE SHOAL THAT WAS MET stays where it was and nothing of it is drawn: two colours are struck and
+; go to the water's, and then it is taken away. [ffov_fry] = the frame that is next, 0: none was met
+ffov_fish:
+    mov al, [ffov_fry]
+    cmp al, FFON_FRY
+    jb .show
+    cmp byte [ffov_pic + FFOV_SSHOAL], 0FFh ; (till it is away its colours are the water's)
+    jne .soon
+    mov al, 0
+    mov [ffov_fry], al
+.show:
+    mov bx, FFOS_FISH
+    call ffov_set
+    inc bx
+    call ffov_set
+    or al, al
+    jz .none
+    inc byte [ffov_fry]
+.soon:
+    mov ax, FFOV_FRYT
+    ret
+.none:
+    mov ax, FFOVW_NEVER
+    ret
+FFOV_FRYT   equ 7               ; steps a frame of it stands
 
 ; ffov_calm - the next is about to be thrown: he is over the one that was lost. Clobbers AX
 ffov_calm:
@@ -724,6 +762,9 @@ ffov_given:
     jz .box
     mov bl, FFOV_BBOAT
     test al, 1 << (FFOF_BOAT + 2)
+    jz .box
+    mov bl, FFOV_BFOOT
+    test al, 1 << (FFOF_BOY + 2)
     jz .box
     mov bl, FFOV_BBILL
 .box:
@@ -1178,16 +1219,17 @@ ffov_lamps:
 ; WHO STANDS AND IS DRAWN when he is another: [ffov_bwant], in boxes()' order. Asked now and then,
 ; and when something happened to one
 ; -----------------------------------------------------------------------------
-FFOV_NBOX   equ 9
+FFOV_NBOX   equ 10
 FFOV_BBOAT  equ 0
 FFOV_BMORAY equ 1
 FFOV_BCAR   equ 2
 FFOV_BSPLAT equ 3
 FFOV_BCLAM  equ 4
-FFOV_BLAD   equ 5               ; ...the boy, what is on his line, what the pelican has across his bill
-FFOV_BLINE  equ 6
-FFOV_BBILL  equ 7
-FFOV_BPIT   equ 8               ; ...and the foam in the pit, before the whale's spout and at its foot
+FFOV_BFOOT  equ 5               ; ...the boy's foot: his second fin on it, till it is won; ahead of him, for the flipper waits for it
+FFOV_BLAD   equ 6               ; ...the boy, what is on his line, what the pelican has across his bill
+FFOV_BLINE  equ 7
+FFOV_BBILL  equ 8
+FFOV_BPIT   equ 9               ; ...and the foam in the pit, before the whale's spout and at its foot
 ffov_box:
     push ds
     pop es
@@ -1248,6 +1290,12 @@ ffov_box:
     jz .clam
     inc ax
 .clam:
+    stosb
+    mov al, 0
+    test dl, 1 << FFOF_BOY
+    jz .foot
+    inc ax
+.foot:
     stosb
     mov cx, [ffov_ladt]         ; the boy, while what he does lasts
     mov al, 0
@@ -1729,9 +1777,17 @@ ffov_try:
     mov al, 0FFh
     cmp [ffov_pic + bx], al
     jne ffov_asks
+.stays:
     clc
     ret
 .near:
+    cmp bl, FFOV_SSHOAL
+    jne .goes
+    mov al, [ffov_fry]          ; (met: it stays, till its colours are the water's)
+    dec ax
+    cmp al, FFON_FRY - 1
+    jb .stays
+.goes:
     push bx
     mov al, bl
     add al, FFOG_DIVER
@@ -2071,10 +2127,11 @@ ffov_boxat:                     ; where who stands stands: x, line, its first pi
     dw 148, 77, 59, 97
     dw 144, 211, 62, 246
     dw 28, 532, 67, 578
-    dw 204, 113, 70, 155
-    dw 196, 163, 74, 191
-    dw 56, 166, 76, 183
-    dw 136, 593, 79, 621
+    dw 216, 167, 70, 184
+    dw 204, 113, 72, 155
+    dw 196, 163, 76, 191
+    dw 56, 166, 78, 183
+    dw 136, 593, 81, 621
 ffov_poses: times 8 dw 0
 ffov_x:     times FFOV_N dw 0   ; where each is, and what it shows
 ffov_y:     times FFOV_N dw 0
@@ -2125,6 +2182,7 @@ ffov_went:  db 0                ; ...and that a thing was taken away for one
 ffov_chg:   db 0                ; ffov_fins: the flippers that change pose in this image, a bit each
 ffov_one:   db 0                ; one of those that may wait has gone in this image, or none may
 ffov_tell:  db 0                ; the lamps or the light are new: the module is to compare all of it
+ffov_fry:   db 0                ; ffov_fish
 ffov_timed: db 0                ; a timer of ffo_tm's runs
 ffov_jet:   db 0                ; the whale's column stands...
 %ifndef FFV_STEADY

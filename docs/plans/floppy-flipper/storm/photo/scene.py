@@ -1,6 +1,5 @@
 """The printed picture on the playfield: sky, the storm, far rain, prairie and a road, in one of the looks. 960 x 2304 (3 a world pixel, square)."""
-import os
-import math, sys
+import math, os, sys
 import numpy as np
 from numba import njit, prange
 from PIL import Image
@@ -89,43 +88,61 @@ def grounds():
         _g, _a = ground(W, H, HOR, K), air(W, H, HOR)
     return _g, _a
 
-def art(look, fr, glow=0.0, which='ga', glow2=0.0):
-    """Display-referred rgb 0..1. fr: a loaded frame of turns.py."""
-    g, a = grounds()
+# the suns of the field: low, high, back (the storm's own light), the sky's, and the house's windows
+FIELD = dict(dusk=((1.42, 0.93, 0.56), 0, 0, (0.18, 0.20, 0.30), 3.2), day=(0, (1.25, 1.17, 1.02), 0, (0.30, 0.35, 0.44), 0.4),
+             night=(0, (0.075, 0.090, 0.140), 0, (0.030, 0.038, 0.066), 1.5), green=(0, (0.10, 0.12, 0.09), (0.16, 0.20, 0.15), (0.17, 0.235, 0.19), 1.6))
+TOPL = 326
+_f = None
+def field():
+    global _f
+    if _f is None:
+        import OpenEXR
+        _f = {}
+        for k in ('low', 'high', 'back', 'sky', 'win'):
+            c = OpenEXR.File(P + __import__('layout').FIELDNAME + '_%s.exr' % k).channels(); v = np.asarray(c[[x for x in c if x.startswith('RGB')][0]].pixels, np.float32)
+            y0 = int(round(TOPL * 1.2 * K)); _f['y0'] = y0
+            _f[k] = np.stack([np.asarray(Image.fromarray(v[..., q]).resize((W, H - y0), Image.BICUBIC)) for q in range(4)], -1)
+    return _f
+
+def art(look, fr, glow=0.0, which='ga', glow2=0.0, rain=0.0):
+    """Display-referred rgb 0..1. fr: a loaded frame of turns.py. rain: 1 is a curtain from the whole of the storm's foot, and wet ground."""
+    a = grounds()[1]
     top, low, gr, haze, ex = [np.array(c) if isinstance(c, tuple) else c for c in LOOK[look]]
+    if rain: low, haze = low * (1 - .30 * rain), haze * (1 - .28 * rain)
     t = np.clip(np.arange(H) / HOR, 0, 1)[:, None, None]
     sky = top * (1 - t ** 1.7) + low * t ** 1.7
     cir = a[..., :1] * (0.30 if look != 'day' else 0.42) * (1 - 0.4 * t)
     lit = low * 1.05 + 0.10 * np.max(top) if look != 'night' else np.array((0.05, 0.055, 0.09))
     sky = sky * (1 - cir) + lit * cir
-    if look == 'night':
-        sky += a[..., 2:3] * np.array((0.5, 0.55, 0.7)) * (1 - t) * (1 - cir)
+    if look == 'night': sky += a[..., 2:3] * np.array((0.5, 0.55, 0.7)) * (1 - t) * (1 - cir) * (1 - rain)
     st = np.concatenate([(fr[look] + glow * fr['ga'] + glow2 * fr['gb']).astype(np.float32), fr['a'][..., None].astype(np.float32)], -1)
-    s = place(st)
-    fl = (glow + glow2)
+    s = place(st); fl = glow + glow2
     sky = sky + fl * np.array((0.030, 0.030, 0.050)) * (0.5 + a[..., :1])
     rgb = sky * (1 - s[..., 3:]) + s[..., :3]
-    # rain under the right half, down to the ground
     yy = np.arange(H)[:, None] / K / 1.2; xx = np.arange(W)[None] / K
-    sh = np.exp(-(((xx - 250 + (yy - 350) * 0.5) / 60) ** 4)) * np.clip((yy - 345) / 8, 0, 1) * (yy < 375)
+    grey = low * (0.34 if look != 'day' else 0.42) + np.array((0.02, 0.025, 0.035))
+    if rain and look != 'night': grey = grey * .55 + np.array((.085, .092, .115) if look != 'day' else (.15, .165, .19))
+    grey = grey + fl * np.array((.10, .10, .14))
+    # the core, always there, at the right
+    sh = np.exp(-(((xx - 250 + (yy - 350) * 0.5) / 60) ** 4)) * np.clip((yy - 345) / 8, 0, 1)
     w = np.clip(0.55 + 1.5 * (a[..., 1] - 0.45), 0.15, 1) * sh * 0.96
-    col = low * 0.30 + np.array((0.02, 0.025, 0.035)) + fl * 0.10
-    rgb = rgb * (1 - w[..., None]) + col * w[..., None]
-    # under the base the sky is bright at the horizon, and hazy
-    hz = np.exp(-np.abs(yy - 372) / 5.0)[..., None] * 0.35
-    rgb = rgb * (1 - hz * (yy < 372)[..., None]) + haze * 1.3 * hz * (yy < 372)[..., None]
-    # the ground
-    m = np.arange(H) > HOR
-    G = g[m]
-    wheat = np.array((0.46, 0.32, 0.16)); grass = np.array((0.13, 0.20, 0.075)); road = np.array((0.36, 0.29, 0.235))
-    alb = wheat * (1 - G[..., 1:2]) + grass * G[..., 1:2]
-    alb = alb * (1 - G[..., 2:3]) + road * G[..., 2:3]
-    d = G[..., 3:]
-    v = (np.arange(H)[m] - HOR)[:, None, None] / (H - HOR)
-    shade = 0.85 - 0.42 * np.clip(v * 1.5, 0, 1)                      # the storm's shadow lies far off
-    q = alb * G[..., :1] * gr * shade * 1.75 + fl * alb * G[..., :1] * np.array((0.5, 0.5, 0.7))
-    f = 1 - np.exp(-d / 34)
-    rgb[m] = q * (1 - f) + haze * 0.8 * f
+    if rain:                                                          # and, when it rains, from wall to wall: it begins inside the cloud's foot, so that nothing parts them
+        c = np.clip((yy - 318) / 34, 0, 1) ** 1.3 * np.clip(0.80 + 1.3 * (a[..., 1] - 0.47), 0.55, 1.0) * (0.86 + 0.14 * np.exp(-((xx - 150) / 90) ** 2))
+        w = np.maximum(w, rain * 0.93 * c)
+    rgb = rgb * (1 - w[..., None]) + grey * w[..., None]
+    hz = np.exp(-np.abs(yy - 372) / 5.0)[..., None] * 0.35 * (1 - .6 * rain)
+    rgb = rgb * (1 - hz) + haze * 1.3 * hz
+    # the field, and the house
+    F = field(); y0 = F['y0']; c1, c2, c3, c4, win = FIELD[look]; win = 0 if os.environ.get('TABLE') == 'county' else win; n = lambda v: np.array(v, np.float32) if v else 0.0       # noqa: E731
+    dim = 1 - .55 * rain
+    q = F['low'][..., :3] * (n(c1) * dim) + F['high'][..., :3] * (n(c2) * dim) + F['back'][..., :3] * (n(c3) * dim + fl * np.array((.50, .52, .78))) + F['sky'][..., :3] * (n(c4) * (1 - .15 * rain) + fl * np.array((.05, .05, .08))) + F['win'][..., :3] * win
+    al = F['sky'][..., 3:]
+    v = (np.arange(y0, H) / K / 1.2 - 372)[:, None, None]
+    q = q * (1 - 0.34 * np.clip(v / 180, 0, 1)) * (1 - .10 * rain)
+    f = np.clip(1 - np.exp(-(3.6 * 285 / np.maximum(v * 1.2, .3)) / 1100), 0, .75) * (v > 0)
+    f = np.where((xx[..., None] > 20) & (xx[..., None] < 106) & (v > 0), np.minimum(f, .06), f)            # the house stands before it
+    q = q * (1 - f) + haze * 0.8 * f * al
+    rgb[y0:] = rgb[y0:] * (1 - al) + q
     return tone(rgb, 1.25 * ex)
 
 def load(f):

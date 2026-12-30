@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """EIGHT WAYS ON A VGA: TWO THINGS THAT HAVE TO COME IN THEIR ORDER (FLIPPER-SPEC 126), read off the finished picture of every refresh.
 
-    python3 tests/flipper/ffscene.py [lost] [moray] [--machine os8088_xt_vga_sb_pvga1a] [--shots]
+    python3 tests/flipper/ffscene.py [lost] [moray] [fish] [--machine os8088_xt_vga_sb_pvga1a] [--shots]
 
   lost    three balls are lost, and the next is thrown after 0.4, 1 and 2 seconds: how long he is white, wide-eyed and open-mouthed after each, and whether he still is when he is next in the view
-  moray   the moray is hit and loses its fin, as is the clam and the wreck's duck: no picture may have the fin of any of them twice - with who had it, and won - and how soon he is in his hole, and the
+  moray   the moray is hit and loses its fin, as is the clam, the wreck's duck and the boy: no picture may have the fin of any of them twice - with who had it, and won - and how soon he is in his hole, and the
           fin there
+  fish    the shoal is met: how soon it is struck (its colours, on the glass, where it is), and that it is gone from the glass, and not swimming again, within a second
 
-Exit 1 when he is startled with the next ball in play, or a fin is there twice.
+Exit 1 when he is startled with the next ball in play, a fin is there twice, or the shoal is not struck in 6 refreshes or not gone in 80.
 """
 import argparse
 import multiprocessing as mp
@@ -114,7 +115,7 @@ def moray(job):
         import fftable
         boxes = {n: (x, y, pics) for n, x, y, pics, _ in S.stand()[1]}
         lines = [(f["y"], f["y"] + f["h"]) for f in fftable.sprites("vga")[:8]]
-        for name, got, fin, where in (("MORAY", 31, 7, None), ("CLAM", 15, 6, "SHUT"), ("BOAT", 7, 5, "BOAT")):
+        for name, got, fin, where, wait in (("MORAY", 31, 7, None, 560), ("CLAM", 15, 6, "SHUT", 560), ("BOAT", 7, 5, "BOAT", 560), ("FOOT", 1, 3, "BOY", 100)):
             import ffo3
             sim = s.sim
             sim.reset(11)
@@ -127,9 +128,9 @@ def moray(job):
             x, y, vx, vy = f["loose"]
             s.w("state", 0), s.w("clip", 0), s.w("hold", 0)
             s.w("got", got)
-            s.ball(160 * 256, 560 * 307)                    # (the view comes there first, and the box is as it should be)
+            s.ball(160 * 256, wait * 307)                   # (the view comes there first, and the box is as it should be)
             for _ in range(60):
-                s.ball(160 * 256, 560 * 307)
+                s.ball(160 * 256, wait * 307)
                 s.look()
             s.ball(x, y, vx, vy)
             bx, by, pics = boxes[name]
@@ -179,9 +180,47 @@ def moray(job):
     return out
 
 
+def fish(job):
+    import numpy as np
+    machine, _ = job
+    s = Stage(machine)
+    m, g = s.m, s.g
+    word = lambda n: struct.unpack("<h", m.read(g.eat("ffs_" + n), 2))[0]                # noqa: E731
+
+    def box():
+        m.pause()
+        w, h, rgb = m.fbuf()
+        a = np.frombuffer(rgb, np.uint8).reshape(h, w, 3)[::h // 200, ::w // 320].astype(int)
+        y = int(line) - word_cam()
+        return a[y - 10:y + 12, int(x) - 18:int(x) + 18]
+    word_cam = lambda: struct.unpack("<h", m.read(g.eat("ffe_cam"), 2))[0]               # noqa: E731
+    try:
+        s.w("shoal_t", 0)
+        for _ in range(70):
+            s.ball(160 * 256, 400 * 307)
+            m.advance(frames=6)
+            if word("shk") > 100:
+                break
+        x, line = word("shx") / 64, word("shy") / 64 / 1.2
+        was = box()
+        s.ball(word("shx") * 4, word("shy") * 4)
+        struck = gone = None
+        for k in range(1, 100):
+            m.advance(frames=1)
+            if struck is None and (np.abs(box() - was).max(2) > 20).sum() > 330:         # (the ball alone is 200 of them)
+                struck = k
+            if gone is None and word("shk") == 0 and m.read(g.eat("ffov_pic"), 2)[1] == 0xFF:
+                gone = k
+            if gone and struck:
+                break
+    finally:
+        s.rig.close()
+    return [("fish", struck, gone)]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("what", nargs="*", default=["lost", "moray"])
+    ap.add_argument("what", nargs="*", default=["lost", "moray", "fish"])
     ap.add_argument("--machine", default="os8088_xt_vga_sb_pvga1a")
     ap.add_argument("--shots", action="store_true")
     a = ap.parse_args()
@@ -197,6 +236,9 @@ def main():
             print("a ball lost, the next key %.1f s on, thrown at %s: white till %s, wide-eyed till %s; he is in the view again at %s%s" % (
                 wait, thrown and "%.2f" % thrown, *("%.2f" % last[k] if k in last else "-" for k in ("white", "wide-eyed")), back and "%.2f" % back, "   STILL " + ", ".join(bad) if bad else ""))
             ok &= not bad
+        elif q[0] == "fish":
+            print("the shoal is struck %s refreshes after the ball met it, and away after %s" % q[1:])
+            ok &= q[1] is not None and q[1] <= 6 and q[2] is not None and q[2] <= 80
         else:
             _, name, twice, there, first = q
             print("%s loses its fin: on the glass twice in %d refreshes; the fin is there at %s ms; its pictures at %s" % (name, twice, there and int(there), {k: int(v) for k, v in sorted(first.items(), key=lambda z: z[1])}))
