@@ -56,8 +56,11 @@ def boxes(card, ground):
 
 def loose(card):
     """{id: {picture: (pixels with HOLEs, whole bytes across; its left edge from its place, world pixels; its first line from it, card lines)}}"""
-    out, b = {}, PERB[card.name]
+    import cast
+    out, b = cast.solid(card), PERB[card.name]
     for pid, fn, names, _, _ in M.loose():
+        if pid in out:                                     # (a stamp: no holes, and no mask)
+            continue
         ps = {}
         for q in names:
             for dx in (0, 1, -1, 2, -2):                   # (moved a pixel or two, if that makes it a byte narrower)
@@ -113,10 +116,12 @@ def fits(card, bx, ls, room, own):
     gone, todo = [], list(M.DROP)
     while True:
         a = sum(priced(card, bx[k], q, own) for k, q in keep.items())
-        b = sum(2 * ls[k][q][0].shape[0] * ls[k][q][0].shape[1] // PERB[card.name] for k, v in lkeep.items() for q in v)
+        b = sum((1 + (HOLE in ls[k][q][0])) * ls[k][q][0].shape[0] * ls[k][q][0].shape[1] // PERB[card.name] for k, v in lkeep.items() for q in v)
         if a + b <= room or not todo:
             return keep, lkeep, a, b, gone
         k, q = todo.pop(0)
+        if k not in keep and k not in lkeep and k not in ("eyes", "breath"):
+            continue
         for n in (["eye_l", "eye_r"] if k == "eyes" else ["breath%d" % j for j in range(8)] if k == "breath" else [k]):
             o = lkeep if n in lkeep else keep
             if q is None:
@@ -202,10 +207,10 @@ def scene(card, ground, bx, ls, poses=(), things=(), balls=()):
 
 VIEWS = dict(cga=(192, (0, 118, 262, 448)), herc=(200, (0, 118, 262, 440)))
 PLAY = [  # the four views, each a moment of a game: (poses, loose things, balls)
-    (dict(eye_l="upright", eye_r="upright", mouth="smile", pelican="throw", boy="nod", fin_left3="up1", fin_right3="rest", gull0="on", sun="r1"), [("gull", "g0", 78, 66), ("gull", "hit", 232, 76), ("gull", "g2", 160, 186)], [(214, 96)]),
-    (dict(eye_l="downleft", eye_r="downleft", mouth="smile", pelican="puff2", boy="idle", fin_left="up2", fin_left2="rest", surf_l="b", legs="twob"), [("gull", "g1", 196, 142), ("bottle", "b0", 214, 303)], [(120, 270)]),
-    (dict(eye_l="none", eye_r="none", mouth="none", peek="l", fin_right="down1", push="on", breath7="off", finlamp0="on", finlamp1="on", fin_left4="rest"), [("diver", "l0", 196, 392)], [(112, 380)]),
-    (dict(clam="pearl", fin_left4="down1", fin_right4="rest", moray="hit", boatfin="gold", eye="e1", breath7="off", breath6="off", breath5="off", finlamp0="on", finlamp1="on", finlamp4="on"), [("shoal", "r0", 60, 452)], [(196, 566)])]
+    (dict(eye_l="upright", eye_r="upright", mouth="smile", pelican="throw", boy="nod", fin_left3="up1", fin_right3="rest", gull0="on", sun="r1"), [("gull", "upr", 124, 98), ("gull", "hitr", 192, 98), ("gull", "downl", 164, 168)], [(214, 96)]),
+    (dict(eye_l="downleft", eye_r="downleft", mouth="smile", pelican="puff2", boy="idle", fin_left="up2", fin_left2="rest", surf_l="b", legs="twob"), [("gull", "levelr", 152, 168), ("bottle", "b0", 214, 303)], [(120, 270)]),
+    (dict(peek="l", fin_right="down1", push="on", breath7="off", finlamp0="on", finlamp1="on", fin_left4="rest"), [("diver", "l0", 196, 392)], [(112, 380)]),
+    (dict(clam="pearl", fin_left4="down1", fin_right4="rest", moray="hit", boatfin="gold", eye="e1", breath7="off", breath6="off", breath5="off", finlamp0="on", finlamp1="on", finlamp4="on", shoal_l="a"), [], [(196, 566)])]
 
 
 def views(card, ground, bx, ls, path, z=2, mood=0, play=PLAY, cols=2):
@@ -233,6 +238,7 @@ def world(bx):
 
 def write(data):
     """data: {card: (ground, boxes, loose)}. out/ew-<card>-plate.png, out/ew-props.json, out/props/<id>-<card>.png."""
+    import cast
     os.makedirs(PR, exist_ok=True)
     for f in os.listdir(PR):
         os.remove(os.path.join(PR, f))
@@ -268,7 +274,8 @@ def write(data):
                 x += p.shape[1]
             save_hole(sh, C.pal(card), os.path.join(PR, "%s-%s.png" % (pid, cn)))
             o["strip"][cn], o["origin"][cn] = cells, {q: [-hx, -hy] for q, (_, hx, hy) in ps.items()}
-            o["bytes"][cn] = sum(2 * p.shape[0] * p.shape[1] // PERB[cn] for p, _, _ in ps.values())
+            o["solid"] = not any(HOLE in p for p, _, _ in ps.values())
+            o["bytes"][cn] = sum((2 - o["solid"]) * p.shape[0] * p.shape[1] // PERB[cn] for p, _, _ in ps.values())
         recs.append(o)
     sets = {}
     for name, cn, room, own in ROOMS:
@@ -277,7 +284,7 @@ def write(data):
     doc = dict(about="EIGHT WAYS' small cards: ../CARDS.md. A box's `box` is [x, y, w, h] in world pixels and lines; `cut` is [x0, y0, x1, y1] in the card's own pixels: what the poses change, whole bytes across and whole "
                      "scroll rows. `strip` says where each picture is in props/<id>-<card>.png. The first pose is the plate. A loose thing has a hole's colour, 4 on the CGA and 2 on the Hercules; its `origin` is from the picture's left "
                      "edge to its place in world pixels, always a whole byte, and from its first line to it in card lines. `sets`: what is kept in how much room.",
-               herc_lines=HH, herc_scale=HY, meet={}, cga_sets=[dict(name=a, mode_3D8=b, colour_3D9=c, colours=list(d)) for a, b, c, d in C.SETS], sets=sets, props=recs)
+               herc_lines=HH, herc_scale=HY, meet={}, cga_sets=[dict(name=a, mode_3D8=b, colour_3D9=c, colours=list(d)) for a, b, c, d in C.SETS], sets=sets, perches={cn: cast.perches(CARDS[cn]) for cn in data}, props=recs)
     with open(os.path.join(C.OUT, "ew-props.json"), "w") as f:
         f.write(json.dumps(doc, separators=(",", ":")).replace('{"id"', '\n{"id"') + "\n")
     return doc
@@ -321,7 +328,7 @@ def sheets(data):
         o.paste(im, (k * 326, 0))
     o.convert("P", palette=Image.ADAPTIVE, colors=32).save(os.path.join(C.OUT, "ew-cga-sets.png"), optimize=True)
     # him, in both: the faces the page asks for
-    fs = [("calm", "wry"), ("left", "wry"), ("upright", "smile"), ("downleft", "smile"), ("glad", "grin"), ("wide", "o"), ("cross", "grit"), ("sour", "grit"), ("shut", "smile"), ("none", "none")]
+    fs = [("calm", "wry"), ("left", "wry"), ("upright", "smile"), ("downleft", "smile"), ("glad", "grin"), ("wide", "o"), ("cross", "grit"), ("sour", "flat"), ("shut", "smile"), ("up", "grin")]
     o = Image.new("RGB", (5 * 236 - 6, 4 * 170), (70, 70, 80))
     for c, (cn, (g, bx, ls)) in enumerate(data.items()):
         card = CARDS[cn]
@@ -358,6 +365,7 @@ def table(data, doc):
 
 
 def everything():
+    import cast
     data = {}
     for cn, card in CARDS.items():
         g = C.plate(card)
@@ -365,6 +373,7 @@ def everything():
         m = meetings(bx)
         assert not m, "boxes that meet on %s: %r" % (cn, m)
         data[cn] = (g, bx, loose(card))
+        cast.flat(card, g, data[cn][2])
         C.save(g, C.pal(card), os.path.join(C.OUT, "ew-%s-plate.png" % cn))
         print("%-4s plate %d x %d: %d bytes; zlib-9 %d; LZ4 as a table packs it %d" % ((cn, card.w, card.h) + plate_sizes(card, g)))
     doc = write(data)

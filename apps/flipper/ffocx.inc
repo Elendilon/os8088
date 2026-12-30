@@ -45,6 +45,7 @@ ffox_init:
     xor ax, ax
     rep stosw
     mov [ffox_wait], al
+    mov [ffox_fc], al
     ret
 
 ; -----------------------------------------------------------------------------
@@ -255,20 +256,37 @@ ffox_face:
     mov bl, [ffo_ps + FFOX_FACE]
     cmp bl, FFOX_FACE_NONE      ; HIS FACE STAYS as it is while his small head hangs under the
     je .same                    ; board, as it does on a VGA: nobody sees him without his eyes
-    cmp bl, [ffox_ps + FFOX_FACE]
+    cmp bl, FFOX_FACE_GRIN      ; ONE WHO ONLY LOOKS winks when the diver is met, and blinks
+    jae .feels
+    cmp word [ffo_tm + 2 * FFOT_T_DIVER], 0
+    je .open
+    mov bl, FFOX_WINK
+    jmp short .feels
+.open:
+    mov al, [ffo_n + FFON_SEVEN]
+    sub al, FFOX_BLINKS
+    cmp al, 2
+    jae .feels
+    mov bl, FFOX_BLINK
+.feels:
+    cmp bl, [ffox_fc]
     je .same
     push bx                     ; (where the ball is, out of the view, is not told him: ffox_due)
     mov di, FFXB_EYE_L
     call ffe_inview
     pop bx
     jnc .same
-    mov [ffox_ps + FFOX_FACE], bl
+    mov [ffox_fc], bl
     xor bh, bh
     mov si, bx
     mov al, [ffox_eyes + si]
     mov di, FFXB_EYE_L
     call ffox_set
     mov al, [ffox_eyes + si]
+    cmp si, FFOX_WINK
+    jne .two
+    mov al, 2                   ; (his right one looks on)
+.two:
     mov di, FFXB_EYE_R
     call ffox_set
     mov al, [ffox_mouths + si]
@@ -332,18 +350,6 @@ ffox_boxes:
     mov di, ffox_ps
     mov cx, FFOX_N
     rep movsb
-    mov al, 6                   ; the pelican: fed, when nothing else is with him
-    mov bl, [ffo_ps + FFOX_PELICAN]
-    xor bh, bh
-    or bl, bl
-    jnz .pel
-    test byte [ffo_ps + FFOX_FED], 1
-    jnz .pel1
-.pel:
-    mov al, [ffox_pelicans + bx]
-.pel1:
-    mov di, FFXB_PELICAN
-    call ffox_due
     mov al, 4                   ; the boy
     mov bl, [ffo_ps + FFOX_BOY]
     xor bh, bh
@@ -389,6 +395,25 @@ ffox_boxes:
     call ffox_due
     jmp short .b
 .same:
+    mov al, 7                   ; the pelican: fed, when nothing else is with him; and he blinks
+    mov bl, [ffo_ps + FFOX_PELICAN]
+    xor bh, bh
+    or bl, bl
+    jnz .pel
+    test byte [ffo_ps + FFOX_FED], 1
+    jnz .pel1
+    mov al, [ffo_n + FFON_NOD]
+    sub al, FFOX_BLINKS
+    cmp al, 2
+    mov al, 1
+    jb .pel1
+.pel:
+    mov al, [ffox_pelicans + bx]
+.pel1:
+    mov di, FFXB_PELICAN
+    call ffox_due
+    call ffox_fish
+    call ffox_spout
     call ffox_head
     mov bl, [ffox_turn]
     inc byte [ffox_turn]
@@ -396,6 +421,73 @@ ffox_boxes:
     shl bx, 1
     mov byte [ffox_amb], 1
     jmp [ffox_turns + bx]       ; STKBALANCE-OK: one of the four below
+
+; ffox_fish - THE SHOAL, out from behind the rock at its side and back (its slot among the loose
+; things has nothing). Clobbers all but DS
+ffox_fish:
+    xor dx, dx                  ; DL = the left's pose, DH the right's
+    mov ax, [ffs_shk]
+    or ax, ax
+    jz .put
+    mov bx, [ffq + FFQ_STAY]    ; how far it is from either end of its stay
+    sub bx, ax
+    cmp bx, ax
+    jae .q
+    mov ax, bx
+.q:
+    mov bx, [ffq + FFQ_REACH]
+    shr bx, 1
+    inc dx                      ; half of them...
+    cmp ax, bx
+    jb .side
+    mov dl, [ffo_ten]           ; ...all, that close up and open
+    shr dl, 1
+    shr dl, 1
+    and dx, byte 1
+    inc dx
+    inc dx
+.side:
+    cmp byte [ffs_shd], 0
+    je .put
+    xchg dl, dh
+.put:
+    push dx
+    mov al, dl
+    mov di, FFXB_SHOAL_L
+    call ffox_due
+    pop ax
+    mov al, ah
+    mov di, FFXB_SHOAL_R
+    jmp ffox_due
+
+; ffox_spout - THE WHALE'S: a dome while he draws his breath, the fountain, drops. Clobbers all but DS
+ffox_spout:
+    mov al, 1
+    cmp word [ffo_stirt], 0
+    jne .put
+    dec ax
+    mov dx, [ffo_spoutt]        ; (16 tenths of it are left as the ball goes)
+    or dx, dx
+    jz .put
+    cmp byte [ffs_state], FFST_HOLD
+    je .dome
+    mov al, 6
+    mul byte [ffq + FFQ_TENTH]
+    cmp dx, ax
+    mov al, 0
+    jb .put
+    mov al, 10
+    mul byte [ffq + FFQ_TENTH]
+    cmp dx, ax
+    mov al, 3
+    jb .put
+    dec ax
+    jmp short .put
+.dome:
+    mov al, 1
+.put:
+    mov di, FFXB_SPOUT
+    jmp ffox_due
 
 ; ffox_head - his small head under the board: IT COMES ONLY WHILE THE RULE HAS IT ON ITS WAY DOWN
 ; (a turn that had no time may have been put off till he goes back), and once there it stays FFOX_STAYS
@@ -605,6 +697,11 @@ ffox_loose:
     shl di, 1
     cmp al, 0FFh
     je .away
+    cmp bl, FFOG_DIVER
+    jae .else
+    call ffox_perch
+    jmp short .has
+.else:
     mov bl, [ffox_kinds + bx]   ; the picture's number here
     add bl, al
     mov al, [ffox_pics + bx]
@@ -625,6 +722,7 @@ ffox_loose:
     xchg ax, dx
     add cx, byte 2              ; (a whole byte: four pixels)
     and cl, 0FCh
+.has:
     mov ax, cx                  ; (NOT CLIPPED ON THESE CARDS: one that is partly off the
     sub ax, 12                  ; table's side is not there yet - a picture is 24 across, what
     cmp ax, 320 - 24            ; goes with the ball 32)
@@ -644,6 +742,8 @@ ffox_loose:
     jne .tell
     cmp cx, [ffox_lx + di]
     jne .tell
+    cmp byte [ffox_slot], FFOG_DIVER ; (he goes up or down with a kick or a move, not for a line)
+    je .not
     cmp si, [ffox_ll + di]
     je .not
 .tell:
@@ -754,14 +854,75 @@ ffox_loose:
     pop bx
     ret
 
+; ffox_perch - gull BX (AL = its picture, FFOG_GULL_*) at its place of the twelve: a whole byte, a line
+; with the sky's tone in step, flat sky round it. DX = its picture's number here, CX = x, SI = the card's
+; line. Keeps DI. Clobbers AX, BX
+ffox_perch:
+    xor ah, ah
+    xchg ax, dx
+    shl bx, 1
+    shl bx, 1
+    add bx, [ffs_lap]           ; (each a third of them behind the last)
+    cmp bx, byte 12
+    jb .n
+    sub bx, byte 12
+.n:
+    shl bx, 1
+    shl bx, 1
+    mov cl, [ffox_perches + bx]
+    cmp dl, FFOG_GULL_THIEF_UP  ; (NO GULL IS A THIEF any more, osim.py THIEVES: one would be a gull)
+    jb .g
+    sub dl, FFOG_GULL_THIEF_UP
+.g:
+    shl cl, 1                   ; the pictures that go left are behind those that go right
+    jnc .right
+    add dx, byte 4
+.right:
+    xor ch, ch
+    shl cx, 1
+    mov al, [ffox_perches + bx + 1]
+    xor ah, ah
+    cmp word [ffe_k + FFK_KIND], FFK_HERC
+    jne .cga
+    mov ax, [ffox_perches + bx + 2]
+.cga:
+    mov si, ax
+    ret
+%if FFXK_GULL != 0
+ %error "ffox_perch: a gull's picture is its number"
+%endif
+
 ffox_turns: dw ffox_fins, ffox_air, ffox_sea, ffox_sky
 ; the words' poses as these cards have them: surf/cards/CARDS.md, by FFOX_*'s order. His face
 ; CALM, LEFT, RIGHT, UP, UPLEFT, UPRIGHT, DOWNLEFT, DOWNRIGHT, GRIN, SOUR, SOURER, BLUSH, FRIGHT, GRIT, DUNK, NONE:
-; eyes calm left right up upleft upright downleft downright shut wide cross sour glad none, and
-; mouths wry smile grin o grit none
-ffox_eyes:  db 0, 1, 2, 3, 4, 5, 6, 7, 12, 11, 11, 12, 9, 10, 8, 13
-ffox_mouths: db 0, 0, 0, 0, 1, 1, 1, 1, 2, 0, 4, 1, 3, 4, 3, 5
-ffox_pelicans: db 0, 1, 2, 3, 5, 4 ; idle puff1 puff2 puff3 throw flinch fed
+; eyes calm left right up upleft upright downleft downright shut wide cross sour glad, and
+; mouths wry smile grin o grit flat
+ffox_eyes:  db 0, 1, 2, 3, 4, 5, 6, 7, 12, 11, 11, 3, 9, 10, 8, 0, 8, 8
+ffox_mouths: db 0, 0, 0, 0, 1, 1, 0, 0, 2, 5, 5, 2, 3, 4, 3, 0, 0, 2
+FFOX_BLINK  equ 16              ; (two that the rule has not)
+FFOX_WINK   equ 17
+FFOX_BLINKS equ 33              ; the tenth of its round in which who blinks does
+ffox_pelicans: db 0, 2, 3, 4, 6, 5 ; idle (blink) puff1 puff2 puff3 throw flinch (fed)
+; the gulls' twelve: x of the middle / 4, 80h: it goes left; the CGA's line; the Hercules's. (tools/ffsurfc.py
+; holds them to surf/cards/cast.py's)
+%macro FFOXP 4
+    db (%1) / 4 | %2
+    db %3
+    dw %4
+%endmacro
+ffox_perches:
+    FFOXP 124, 0, 106, 164
+    FFOXP 140, 0, 106, 164
+    FFOXP 164, 0, 106, 164
+    FFOXP 192, 0, 106, 164
+    FFOXP 212, 128, 106, 164
+    FFOXP 208, 128, 120, 188
+    FFOXP 188, 128, 140, 216
+    FFOXP 180, 128, 164, 256
+    FFOXP 164, 128, 176, 274
+    FFOXP 140, 128, 176, 274
+    FFOXP 120, 0, 156, 244
+    FFOXP 124, 0, 132, 206
 ffox_clams: db 0, 2, 4          ; fin bare pearl half shut
 ffox_same:  db 0, 1, 2, 3       ; (as the word has it)
 ffox_splats: db 0, 1, 2, 3, 3   ; none land sit run
@@ -780,14 +941,15 @@ ffox_map:
     db 0
 ; the slots' pictures (FFOG_*) as FFXK_*: where each slot's begin, and they
 ffox_kinds: db 0, 0, 0, 7, 19, 23, 25
-ffox_pics:
-    db FFXK_GULL, FFXK_GULL + 1, FFXK_GULL + 2, FFXK_GULL + 3, FFXK_THIEF, FFXK_THIEF + 1, FFXK_THIEF + 2
+ffox_pics:                      ; (a gull's: ffox_perch. The shoal is a box, and the spout: nothing here)
+    db 0, 0, 0, 0, 0, 0, 0
     db FFXK_DIVER, FFXK_DIVER + 1, FFXK_DIVER + 4, FFXK_DIVER + 5, FFXK_DIVER + 8, FFXK_DIVER + 9
     db FFXK_DIVER + 2, FFXK_DIVER + 3, FFXK_DIVER + 6, FFXK_DIVER + 7, FFXK_DIVER + 8, FFXK_DIVER + 9
-    db FFXK_SHOAL, FFXK_SHOAL + 1, FFXK_SHOAL + 2, FFXK_SHOAL + 3
+    db 0FFh, 0FFh, 0FFh, 0FFh
     db FFXK_BOTTLE, FFXK_BOTTLE + 1
-    db FFXK_SPRAY, FFXK_SPRAY + 1, FFXK_SPRAY + 1, FFXK_JET, FFXK_JET + 1, FFXK_CREST, FFXK_CREST + 1, FFXK_FLAT, FFXK_DROP, FFXK_CONE
+    db FFXK_SPRAY, FFXK_SPRAY + 1, FFXK_SPRAY + 1, 0FFh, 0FFh, FFXK_CREST, FFXK_CREST + 1, FFXK_FLAT, FFXK_DROP, 0FFh ; (nor has one a cone)
 ffox_wait:  db 0
+ffox_fc:    db 0                ; his face as it was last told
 ffox_held:  db 0                ; askings since his small head came, to FFOX_STAYS
 ffox_odd:   db 0
 ffox_dv:    db 0                ; card lines the view goes in this image

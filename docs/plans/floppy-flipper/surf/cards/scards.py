@@ -601,6 +601,8 @@ def save(a, colours, path):
 
 
 def main():
+    import cast
+    cast.records()
     os.makedirs(OUT, exist_ok=True)
     if sys.argv[1:] == ["plate"]:
         for cn, card in CARDS.items():

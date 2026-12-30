@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The cast of EIGHT WAYS' small cards for the trial: who is drawn again, and every pose of him. small.py runs it. The rest is ../cards/sprops.py's as it is.
+"""The cast of EIGHT WAYS' small cards: who is drawn again over sprops.py, and every pose of him (docs/FLIPPER-SPEC.md 126.14). scards.py runs it for the game, ../trial-small/small.py for its page.
 
 Everybody who changes is a BOX that stands in one place, or a STAMP: a whole picture with its own flat ground round it (the sky's one tone, the deep's black), that covers where it was a move ago. Neither needs
 a mask, nor to keep what is under it. So the plate has flat sky where the gulls go and black water where the diver swims."""
@@ -7,7 +7,7 @@ import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path[:0] = [os.path.join(os.path.dirname(HERE), "cards")]
+sys.path[:0] = [HERE]
 import scards as C                     # noqa: E402
 import sprops as M                     # noqa: E402
 from spen import *                     # noqa: E402,F401,F403
@@ -43,8 +43,8 @@ def water(P):
 # ------------------------------------------------------------------------------------- the pelican: the VGA's, compact, for the ball bounces off him
 PX, PY = 33, 197
 BODY = [(-22, -12), (-25, -28), (-18, -46), (-4, -56), (12, -54), (22, -40), (24, -22), (19, -7), (4, -2), (-12, -4)]
-BAGS = ([(3, -62), (12, -50), (20, -36), (24, -26), (18, -28), (9, -38), (1, -50)], [(3, -62), (12, -50), (20, -36), (24, -26), (17, -20), (4, -27), (-3, -45)],
-        [(3, -62), (12, -50), (20, -36), (24, -26), (19, -12), (0, -14), (-9, -32), (-6, -50)], [(3, -62), (12, -50), (20, -36), (24, -26), (21, -8), (4, -4), (-13, -12), (-17, -32), (-9, -52)])
+BAGS = ([(3, -62), (12, -50), (16, -40), (16.6, -34), (14.6, -30), (9, -38), (1, -50)], [(3, -62), (12, -50), (16, -40), (16.6, -30), (13, -21), (4, -27), (-3, -45)],
+        [(3, -62), (12, -50), (15.4, -38), (16.4, -24), (13, -12.6), (0, -14), (-9, -32), (-6, -50)], [(3, -62), (12, -50), (15.4, -38), (16.4, -22), (13, -8), (3, -4), (-13, -12), (-17, -32), (-9, -52)])
 PEL = dict(idle=(0, "half"), blink=(0, "shut"), puff1=(1, "ball"), puff2=(2, "ball"), puff3=(3, "wide"), throw=(1, "wide"), flinch=(1, "shock"), fed=(1, "glad"))
 
 
@@ -71,9 +71,10 @@ def pelican(P, q="idle"):
         P.put(taper((-8, -70), (-15, -67), 2.6, 0.8), 3, 1, 1.1)
     P.put(ell(-1, -66, 8.8, 8.2), 3, 1)
     if q == "flinch":                                      # ...and what it did to his pouch: a dent
-        bag = blob((3, -62), (12, -50), (20, -36), (24, -26), (20, -14), (8, -12), (8, -24), (-3, -28), (-9, -38), (-5, -52))
+        bag = blob((3, -62), (12, -50), (15.4, -38), (16.4, -26), (14.4, -13), (7, -12), (7, -24), (-3, -28), (-9, -38), (-5, -52))
     else:
         bag = blob(*BAGS[k])
+    bag = bag.where(lambda X, Y: X < 17.4)                  # (not beside the tip of his bill: the box of the second fin on the left begins there)
     P.put(bag, 2, 0.5, 1.4, name="bag")
     if k >= 2:
         P.put(ell(-1 - 1.5 * (k - 2), -36, 2.6 + 0.6 * k, 3.4 + 0.8 * k, 20), 3, 1, clip="bag")
@@ -82,7 +83,7 @@ def pelican(P, q="idle"):
         for u in (0.34, 0.62):
             P.put(cap([(2 + 20 * u, -56 + 28 * u), (-3 + 19 * u, -46 + 24 * u)], 0.7), 0, 0, clip="bag")
     if q == "fed":                                         # somebody's tail
-        P.put(poly([(8, -58), (5, -70), (12, -66), (19, -70), (14, -54)]), 1, 0.5, 1.3)
+        P.put(poly([(8, -58), (5, -70), (12, -66), (17, -70), (14, -54)]), 1, 0.5, 1.3)
     P.put(blob((2, -70), (10, -66), (20, -48), (29, -28), (28, -22), (22, -24), (12, -42), (2, -58)), ("chk", 3, 2), 1, 1.4, name="ub")
     P.put(cap([(6, -62), (15, -46), (24, -28)], 0.7), 0, 0, clip="ub")
     P.put(ell(26.6, -25.2, 3.6, 3.6), 2, 0, clip="ub")
@@ -392,9 +393,96 @@ def telly(P):
 TELLY, TELLYCUT = C.telly, 426
 
 
+# ------------------------------------------------------------------------------------- what goes about, as the game has it
+SOLID = {"gull": [q + d for d in "rl" for q in ("up", "level", "down", "hit")], "diver": ["l0", "l1", "l0x", "l1x", "r0", "r1", "r0x", "r1x", "hitl", "hitr"]}
+
+
+def divers(card):
+    """-> ({picture: pixels, black round him where he comes from}, {l, r: the left edge from his place, card pixels}, his first line from it)"""
+    raw = {}
+    for q in SOLID["diver"]:
+        p = Pen(card)
+        diver(p, q)
+        raw[q] = p.buf
+    ys = np.nonzero(np.any([v != HOLE for v in raw.values()], 0))[0]
+    y0, y1, m, ox, out = int(ys.min()) - ROWL[card.name], int(ys.max()) + 1 + ROWL[card.name], 4 * card.sx, {}, {}
+    for d in "lr":                                         # black round him only where he comes from
+        q = {k: v for k, v in raw.items() if d in k.replace("hit", "")}
+        xs = np.nonzero(np.any([v != HOLE for v in q.values()], 0))[1]
+        x0, x1 = int(xs.min()) // m * m, -(-(int(xs.max()) + 1) // m) * m
+        x0, x1 = (x0, x1 + m) if d == "l" else (x0 - m, x1)
+        ox[d] = x0 - 64 * card.sx
+        out.update({k: np.where(v == HOLE, 0, v)[y0:y1, x0:x1] for k, v in q.items()})
+    return out, ox, y0 - card.line(64)
+
+
+STAMPY = -7                                                # a stamp's first line from a gull's place
+HALF = dict(cga=8, herc=12)
+
+
+def places(card):
+    """The model's twelve places round the cloud, where the card can have them, a stamp's corner: a whole byte, a line with the sky's tone in step; clear of every box and off no tone but the sky's."""
+    pts = C.L["gulls"]["places"]
+
+    def at(x, y):                                          # (x, y: where a stamp begins, world pixels; not over what the top pair of fins can write)
+        x = min(200 if y < 100 else 196, max(112 if y < 128 else 0, int(round(x / 4)) * 4))
+        return x * card.sx, card.line(y) // 2 * 2
+    P = [at(x - 12, y + STAMPY) for x, y in pts]
+    mid = [at((ax + bx) / 2 - 12, (ay + by) / 2 + STAMPY) for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1])]
+    return P, mid
+
+
+def perches(card):
+    """...as the game has them (ffocx.inc ffox_perches): [(x of the middle, 1: it goes left, the line of the middle)]"""
+    P = places(card)[0]
+    return [(x // card.sx + 12, int(P[(k + 1) % 12][0] < x), y + HALF[card.name]) for k, (x, y) in enumerate(P)]
+
+
+def solid(card):
+    """THE STAMPS: {id: {picture: (pixels, its left edge from its place in world pixels, its first line from it)}}. A gull's place is the middle of its picture."""
+    ps, ox, oy = divers(card)
+    out = {"gull": {q: (gull(card, q[:-1], q[-1] == "l"), -12, -HALF[card.name]) for q in SOLID["gull"]}}
+    out["diver"] = {q: (ps[q], ox["r" if "r" in q else "l"] // card.sx, oy) for q in SOLID["diver"]}
+    return out
+
+
+def lane(card):
+    """Every place the model has the diver in, as the game tells it: [(x, line, l or r)]"""
+    pts = [m for m in C.L["movers"] if m[0] == "diver"][0][3]
+    n = 22
+    return [(int(ax + (bx - ax) * k / n + 2) // 4 * 4, card.line(ay + (by - ay) * k / n), "r" if bx > ax else "l") for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1]) for k in range(n + 1)]
+
+
+def flat(card, g, ls):
+    """Nothing stands where a stamp may be: the plate g has the sky's tone round every gull and black round the diver."""
+    ink = 1 if card.name == "cga" else pattern("stag", *np.meshgrid(np.arange(24 * card.sx), np.arange(26)))
+    for x, _, y in perches(card):
+        for p, hx, hy in ls["gull"].values():
+            h, w = p.shape
+            a = g[y + hy:y + hy + h, (x + hx) * card.sx:(x + hx) * card.sx + w]
+            assert (a == ink).all(), "%s: the sky is not flat at %d, %d" % (card.name, x, y)
+    for x, y, d in lane(card):
+        for q, (p, hx, hy) in ls["diver"].items():
+            if q in (d + "0", d + "1", "hit" + d):
+                for m in (-1, 0, 1):
+                    a = g[y + m + hy:y + m + hy + p.shape[0], (x + hx) * card.sx:(x + hx) * card.sx + p.shape[1]]
+                    assert not a.any(), "%s: the lane is not black at %d, %d" % (card.name, x, y)
+
+
+def loose():
+    """[(id, fn, pictures, what moves it, how often)], the stamps first."""
+    had = {r[0]: r for r in LOOSE()}
+    return [("gull", None, SOLID["gull"], "the three of them; EV GULL", "one of the three an image, in turn"),
+            ("diver", None, SOLID["diver"], "the diver; x: he has one fin left", "5 moves a second")] + [had[k] for k in ("bottle", "crest", "spray", "drop", "flat")]
+
+
+LOOSE = M.loose
+
+
 # ------------------------------------------------------------------------------------- the records
 def records():
     M.PROPS.clear()
+    M.loose = loose
     M.EYES.update(EYES)
     C.clouds, C.water, C.kelp, C.telly = clouds, water, kelp, telly
     M.STATIC[:] = [("pelican", pelican_body), ("moray", M.cave)]

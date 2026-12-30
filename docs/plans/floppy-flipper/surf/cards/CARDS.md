@@ -83,12 +83,12 @@ Budgets by [FLIPPER-MEMORY-2026-12-27](../../../../reports/FLIPPER-MEMORY-2026-1
 <!-- sets: scards.py writes it -->
 | what it is in | room | kept | boxes, loose | what goes, in this order |
 |---|---|---|---|---|
-| `cga`: CGA, each pose its own | 65535 | **59446** | 53402, 6044 | **nothing: the full set** |
-| `cga-whole`: CGA, whole boxes | 65535 | **65218** | 59174, 6044 | sun (all), clam half, swell in1, fin_left4 down1, fin_right4 down1, fin_left3 up1, fin_right3 up1, pelican puff2, boatfin glint, splat land, peek b, eyes downleft |
-| `herc`: Hercules, each pose its own | 102400 | **95528** | 86056, 9472 | **nothing: the full set** |
-| `herc-whole`: Hercules, whole boxes | 102400 | **102400** | 92928, 9472 | sun (all), clam half, swell in1, fin_left4 down1, fin_right4 down1, fin_left3 up1, fin_right3 up1, pelican puff2, boatfin glint, splat land, peek b, eyes downleft, eyes downright |
-| `herc33`: Hercules, each pose its own | 33792 | **33528** | 32304, 1224 | sun (all), clam half, swell in1, fin_left4 down1, fin_right4 down1, fin_left3 up1, fin_right3 up1, pelican puff2, boatfin glint, splat land, peek b, eyes downleft, eyes downright, fin_left2 up1, fin_right2 up1, eye e1, eyes sour, shoal l1, shoal r1, boy fed, thief thief1, pelican fed, crab (all), legs twob, legs oneb, surf_l b, surf_r b, eyes cross, bulbs_top (all), bulbs_foot (all), spray s1, jet j1, bottle b1, crest (all), mouth grit, eyes upleft, eyes upright, swell in2, fin_left up1, fin_right up1, fin_left down1, fin_right down1, pelican puff1, moray in, splat run, clam pearl, swell (all), eye (all), splat (all), drop (all), cone (all), boy nod, peek a, diver l1x, diver r1x, diver l1, diver r1, mouth o, eyes shut, jet (all), surf_m (all), thief thief2, gull g1, legs (all), shoal (all), peek (all), eyes wide, pelican puff3, spray (all), surf_l (all), surf_r (all), boy cheer, bottle (all), thief (all), clam bare, boatfin (all), mouth (all), pelican throw, eyes (all), clam (all), diver (all), moray (all), boy (all) |
-| `herc33-whole`: Hercules, whole boxes | 33792 | **34504** | 34324, 180 | sun (all), clam half, swell in1, fin_left4 down1, fin_right4 down1, fin_left3 up1, fin_right3 up1, pelican puff2, boatfin glint, splat land, peek b, eyes downleft, eyes downright, fin_left2 up1, fin_right2 up1, eye e1, eyes sour, shoal l1, shoal r1, boy fed, thief thief1, pelican fed, crab (all), legs twob, legs oneb, surf_l b, surf_r b, eyes cross, bulbs_top (all), bulbs_foot (all), spray s1, jet j1, bottle b1, crest (all), mouth grit, eyes upleft, eyes upright, swell in2, fin_left up1, fin_right up1, fin_left down1, fin_right down1, pelican puff1, moray in, splat run, clam pearl, swell (all), eye (all), splat (all), drop (all), cone (all), boy nod, peek a, diver l1x, diver r1x, diver l1, diver r1, mouth o, eyes shut, jet (all), surf_m (all), thief thief2, gull g1, legs (all), shoal (all), peek (all), eyes wide, pelican puff3, spray (all), surf_l (all), surf_r (all), boy cheer, bottle (all), thief (all), clam bare, boatfin (all), mouth (all), pelican throw, eyes (all), clam (all), diver (all), moray (all), boy (all), pelican (all), gull (all), breath (all), push (all) |
+| `cga`: CGA, each pose its own | 65535 | **58314** | 54034, 4280 | **nothing: the full set** |
+| `cga-whole`: CGA, whole boxes | 65535 | **65302** | 61022, 4280 | sun (all), clam half, swell in1, fin_left4 down1, fin_right4 down1, fin_left3 up1, fin_right3 up1, pelican puff2, boatfin glint, splat land, peek b, eyes downleft, eyes downright |
+| `herc`: Hercules, each pose its own | 102400 | **94960** | 88088, 6872 | **nothing: the full set** |
+| `herc-whole`: Hercules, whole boxes | 102400 | **102036** | 95164, 6872 | sun (all), clam half, swell in1, fin_left4 down1, fin_right4 down1, fin_left3 up1, fin_right3 up1, pelican puff2, boatfin glint, splat land, peek b, eyes downleft, eyes downright, fin_left2 up1, fin_right2 up1 |
+| `herc33`: Hercules, each pose its own | 33792 | **34244** | 34064, 180 | sun (all), clam half, swell in1, fin_left4 down1, fin_right4 down1, fin_left3 up1, fin_right3 up1, pelican puff2, boatfin glint, splat land, peek b, eyes downleft, eyes downright, fin_left2 up1, fin_right2 up1, eye e1, eyes sour, boy fed, pelican fed, crab (all), legs twob, legs oneb, surf_l b, surf_r b, eyes cross, bulbs_top (all), bulbs_foot (all), spray s1, bottle b1, crest (all), mouth grit, eyes upleft, eyes upright, swell in2, fin_left up1, fin_right up1, fin_left down1, fin_right down1, pelican puff1, moray in, splat run, clam pearl, swell (all), eye (all), splat (all), drop (all), boy nod, peek a, diver l1x, diver r1x, diver l1, diver r1, mouth o, eyes shut, surf_m (all), gull g1, legs (all), peek (all), eyes wide, pelican puff3, spray (all), surf_l (all), surf_r (all), boy cheer, bottle (all), clam bare, boatfin (all), mouth (all), pelican throw, eyes (all), clam (all), diver (all), moray (all), boy (all), pelican (all), gull (all), breath (all), push (all) |
+| `herc33-whole`: Hercules, whole boxes | 33792 | **40904** | 40724, 180 | sun (all), clam half, swell in1, fin_left4 down1, fin_right4 down1, fin_left3 up1, fin_right3 up1, pelican puff2, boatfin glint, splat land, peek b, eyes downleft, eyes downright, fin_left2 up1, fin_right2 up1, eye e1, eyes sour, boy fed, pelican fed, crab (all), legs twob, legs oneb, surf_l b, surf_r b, eyes cross, bulbs_top (all), bulbs_foot (all), spray s1, bottle b1, crest (all), mouth grit, eyes upleft, eyes upright, swell in2, fin_left up1, fin_right up1, fin_left down1, fin_right down1, pelican puff1, moray in, splat run, clam pearl, swell (all), eye (all), splat (all), drop (all), boy nod, peek a, diver l1x, diver r1x, diver l1, diver r1, mouth o, eyes shut, surf_m (all), gull g1, legs (all), peek (all), eyes wide, pelican puff3, spray (all), surf_l (all), surf_r (all), boy cheer, bottle (all), clam bare, boatfin (all), mouth (all), pelican throw, eyes (all), clam (all), diver (all), moray (all), boy (all), pelican (all), gull (all), breath (all), push (all) |
 <!-- end of the sets -->
 
 **"Each pose its own" is one change to the engine, and it is what lets every state in.** A box's first pose is kept whole, and of every other only the scroll rows it changes; the engine has a pose's first and last line already
@@ -111,14 +111,14 @@ Budgets by [FLIPPER-MEMORY-2026-12-27](../../../../reports/FLIPPER-MEMORY-2026-1
 | `fin_right3` | the fin's place, the nearest; bare till it is won | bare rest up1 up2 | 224, 61: 52 x 50 | 2392 | 3952 | every stroke |
 | `fin_left4` | the fin's place, the nearest; bare till it is won | bare rest down1 down2 | 8, 466: 60 x 52 | 2880 | 4800 | every stroke |
 | `fin_right4` | the fin's place, the nearest; bare till it is won | bare rest down1 down2 | 252, 469: 64 x 47 | 2816 | 4608 | every stroke |
-| `eye_l` | where the ball is; how he takes it | calm left right up upleft upright downleft downright shut wide cross sour glad none | 116, 243: 40 x 32 | 4200 | 6720 | a look when the ball is somewhere else: 1 to 4 a second |
-| `eye_r` | where the ball is; how he takes it | calm left right up upleft upright downleft downright shut wide cross sour glad none | 164, 243: 40 x 32 | 4200 | 6720 | a look when the ball is somewhere else: 1 to 4 a second |
-| `mouth` | with his eyes | wry smile grin o grit none | 140, 276: 40 x 14 | 840 | 1200 | with a feeling |
-| `pelican` | EV PELICAN, the pull, LAUNCH | idle puff1 puff2 puff3 throw flinch fed | 20, 130: 80 x 50 | 7000 | 10640 | a serve; when he is hit |
+| `eye_l` | where the ball is; how he takes it | calm left right up upleft upright downleft downright shut wide cross sour glad | 116, 243: 40 x 32 | 3900 | 6240 | a look when the ball is somewhere else: 1 to 4 a second |
+| `eye_r` | where the ball is; how he takes it | calm left right up upleft upright downleft downright shut wide cross sour glad | 164, 243: 40 x 32 | 3900 | 6240 | a look when the ball is somewhere else: 1 to 4 a second |
+| `mouth` | with his eyes | wry smile grin o grit flat | 140, 276: 40 x 14 | 840 | 1200 | with a feeling |
+| `pelican` | EV PELICAN, the pull, LAUNCH | idle blink puff1 puff2 puff3 throw flinch fed | 12, 125: 40 x 71 | 5600 | 8640 | a serve; when he is hit |
 | `pelfin` | his fin is won | on off | 12, 194: 28 x 30 | 364 | 616 | once a round |
-| `boy` | EV BOY; HANG EIGHT | idle nod hit cheer fed | 208, 112: 64 x 46 | 3680 | 5100 | nods every 9 s; when he is hit |
+| `boy` | EV BOY; HANG EIGHT | idle nod hit cheer fed | 208, 112: 64 x 46 | 3680 | 5440 | nods every 9 s; when he is hit |
 | `legs` | his fin is won; he swings them | two twob one oneb | 224, 156: 36 x 24 | 792 | 1296 | every second or so |
-| `clam` | EV SHUT; the fin is won; the pearl is there | fin bare pearl half shut | 12, 522: 88 x 43 | 4620 | 7040 | when something falls in |
+| `clam` | EV SHUT; the fin is won; the pearl is there | fin bare pearl half shut | 12, 520: 88 x 50 | 4600 | 8360 | when something falls in |
 | `moray` | EV MORAY; the paddle is won | out in hit bare | 252, 517: 68 x 45 | 2856 | 4624 | ducks every 7 s; when he is hit |
 | `boatfin` | the duck fin is won; gold | fin gold glint none | 244, 566: 32 x 32 | 840 | 1536 | now and then |
 | `finlamp0` | fin 2 is won | off on | 112, 484: 16 x 11 | 80 | 128 | now and then |
@@ -140,7 +140,7 @@ Budgets by [FLIPPER-MEMORY-2026-12-27](../../../../reports/FLIPPER-MEMORY-2026-1
 | `gull2` | gull 2 is lit | off on | 240, 41: 16 x 11 | 80 | 128 | when one is hit |
 | `push` | the push is ready | off on | 148, 494: 24 x 12 | 96 | 192 | when it is used and when it is back |
 | `peek` | the ball is deep | none a b l r | 144, 323: 32 x 34 | 1200 | 2080 | a step every other image |
-| `splat` | a gull let go | none land sit run | 140, 210: 36 x 34 | 1024 | 1872 | once in 80 s at most |
+| `splat` | a gull let go | none land sit run | 140, 210: 40 x 34 | 1360 | 2080 | once in 80 s at most |
 | `swell` | a wave: how far it has come | calm in1 in2 in3 | 12, 269: 52 x 34 | 1664 | 2704 | three steps in 2.6 s, every 25 s |
 | `surf_l` | always; a wave is here | a b white | 44, 302: 20 x 11 | 96 | 240 | 1 a second |
 | `surf_m` | always; a wave is here | a white | 144, 305: 32 x 8 | 96 | 192 | 1 a second |
@@ -151,18 +151,17 @@ Budgets by [FLIPPER-MEMORY-2026-12-27](../../../../reports/FLIPPER-MEMORY-2026-1
 | `car` | HANG EIGHT; the ball is in it | shut open in | 148, 74: 40 x 24 | 660 | 1080 | a mode |
 | `crab` | the ball is at his edge | c0 c1 | 272, 282: 36 x 8 | 128 | 216 | now and then |
 | `eye` | EV KNOCK; the spout | e0 e1 e2 | 132, 598: 68 x 28 | 1428 | 2040 | when it is knocked |
-| `gull` | the three of them; EV GULL | g0 g1 g2 hit | loose, 24 x 23 | 876 | 1332 | one of the three an image, in turn |
-| `thief` | one of the three, in a mask | thief0 thief1 thief2 | loose, 24 x 22 | 744 | 1188 | the same |
-| `diver` | the diver; x: he has one fin left | l0 l1 l0x l1x r0 r1 r0x r1x hitl hitr | loose, 24 x 18 | 1632 | 2616 | 4 kicks a second, 17 moves |
-| `shoal` | the shoal, when there is no diver in the lane | l0 l1 r0 r1 | loose, 24 x 21 | 960 | 1512 | the same |
+| `shoal_l` | the shoal | none half a b | 16, 423: 44 x 27 | 1144 | 1760 |  |
+| `shoal_r` | the shoal | none half a b | 260, 423: 44 x 27 | 1144 | 1760 |  |
+| `spout` | EV SPOUT | none up full drops | 148, 548: 36 x 52 | 1728 | 2880 | a mode |
+| `gull` | the three of them; EV GULL | upr levelr downr hitr upl levell downl hitl | loose, 24 x 16 | 768 | 1248 | one of the three an image, in turn |
+| `diver` | the diver; x: he has one fin left | l0 l1 l0x l1x r0 r1 r0x r1x hitl hitr | loose, 40 x 22 | 2200 | 3600 | 5 moves a second |
 | `bottle` | a message | b0 b1 | loose, 24 x 13 | 288 | 420 | as it drifts |
 | `crest` | under a ridden ball | r l | loose, 32 x 14 | 448 | 704 | a ride |
 | `spray` | SPLASH, SURFACE, DUNK | s0 s1 | loose, 32 x 14 | 384 | 608 | 0.2 s as the ball goes through |
-| `jet` | the spout | j0 j1 | loose, 16 x 26 | 408 | 624 | half a second |
-| `cone` | stop thief: dropped | cone | loose, 16 x 14 | 112 | 176 | once |
 | `drop` | let go | drop | loose, 16 x 9 | 72 | 112 | once |
 | `flat` | out of breath | flat | loose, 24 x 10 | 120 | 180 | all the way down |
-| **all, boxes whole** | | | | **73688** | **116796** | |
+| **all, boxes whole** | | | | **74256** | **119504** | |
 <!-- end of the table -->
 
 ## What stands for the palette
