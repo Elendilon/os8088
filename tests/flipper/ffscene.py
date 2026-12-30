@@ -224,7 +224,7 @@ def flat(job):
     s = Stage(machine)
     byte = lambda n, o=0: s.m.read(s.g.eat(n) + o, 1)[0]                                 # noqa: E731
     word = lambda n: struct.unpack("<h", s.m.read(s.g.eat("ffs_" + n), 2))[0]            # noqa: E731
-    flatpic = s.S.SC.FIRST["PUFF"] + 7
+    flatpic = s.S.SC.FIRST["FEATHER"] - 3                                                   # (ffocc.inc FFOG_PUFF_FLAT)
     both = there = first = 0
     try:
         for _ in range(90):
