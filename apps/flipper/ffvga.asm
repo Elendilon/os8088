@@ -2151,7 +2151,12 @@ ffv_v_dshow:
     jnz .out
     cmp bp, 7 * 24              ; (the engine's FFE_DLCHUNK: it has the time, or has waited for as long as it may)
     jae .all
-    cmp byte [ffv_dcage], FFV_DCWAIT
+    mov cl, FFV_DCWAIT
+    cmp byte [sp_on], 0         ; (while the whale's column grows a page waits longer for an image that has the time:
+    je .wait                    ; the ball goes before it)
+    mov cl, FFV_DCWAIT + SP_PAGE
+.wait:
+    cmp [ffv_dcage], cl
     jb .fit
 .all:
     mov ax, FD_ALL
