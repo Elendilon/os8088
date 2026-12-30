@@ -429,10 +429,21 @@ ffov_image:
  %error "ffov_image: the timers it asks do not stand together"
 %endif
 .t1:
+    cmp byte [ffov_jet], 0      ; (they hold still while the whale's column stands, and are asked behind it, one an image: -DFFV_STEADY,
+    je .all                     ; ffvspout.inc; without it behind a flipper that moves, which takes what they do)
 %ifdef FFV_STEADY
-    cmp byte [ffov_jet], 0      ; (they hold still while the whale's column stands, and are asked behind it, one an image)
-    jne .under
+    jmp short .under
+%else
+    cmp byte [ffe_posed], 0
+    je .calm
+    mov byte [ffov_calms], FFOV_CALMS
+.calm:
+    cmp byte [ffov_calms], 0
+    je .all
+    dec byte [ffov_calms]
+    jmp short .under
 %endif
+.all:
     mov dx, [ffs_t]             ; WHOEVER'S TIME IT IS: DI = a bit each
     mov bx, dx
     shr bx, 1
@@ -2020,6 +2031,7 @@ ffov_time:
 
 ; ffov_turns - ffturn.inc's: the same, less what the whale's column is still to take of the image
 FFOV_TURNS  equ 208
+FFOV_CALMS  equ 10
 ffov_turns:
     call ffov_time
     cmp byte [ffov_jet], 0
@@ -2115,6 +2127,9 @@ ffov_one:   db 0                ; one of those that may wait has gone in this im
 ffov_tell:  db 0                ; the lamps or the light are new: the module is to compare all of it
 ffov_timed: db 0                ; a timer of ffo_tm's runs
 ffov_jet:   db 0                ; the whale's column stands...
+%ifndef FFV_STEADY
+ffov_calms: db 0                ; images that nobody moves in yet, for a flipper has
+%endif
 ffov_turned: db 0               ; ...the turning pairs' runs have begun where they are wanted first...
 ffov_swept: db 0                ; ...nobody is left where it comes by...
 ffov_flow:  db 0                ; ...and which of its three colours is where

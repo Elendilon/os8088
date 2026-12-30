@@ -62,7 +62,7 @@ class Look:
                         m[y + SP.FOOT] = x0 + (x1 - x0) * (y0 - y) / ((y0 - y1) or 1)
         plate, poses = S.picture()
         fin = np.any([q != plate for v in poses.values() for q in v[:3]], 0)
-        self.fin = {s: np.array([m[y] > 0 and fin[y, max(0, m[y] - 9):m[y] + 10].any() for y in range(640)]) for s, m in self.mid.items()}      # (lines on which a flipper may be before it)
+        self.fin = {s: np.array([m[y] > 0 and fin[max(0, y - 2):y + 3, max(0, m[y] - 16):m[y] + 17].any() for y in range(640)]) for s, m in self.mid.items()}      # (lines on which a flipper may be before it)
         self.low = [next(i for i, row in enumerate(reversed(v)) if sum(q != 255 for q in row) > 5) for v in S.ball_pixels("vga")[1]]
         base = (np.frombuffer(G.a["pal"].tobytes(), np.uint8).reshape(-1, 3) >> 2).astype(np.int32)
         self.still = np.where(G.idx[..., None] < 48, base[G.idx], -1)
@@ -76,14 +76,16 @@ class Look:
         n = np.convolve(w.sum(1), np.ones(13), "same")
         return int(np.argmax(n)) + a - y0 if n.max() > 25 else 0
 
-    def wet(self, side, cam):
+    def wet(self, side, cam, r=None, least=5, vram=None):
         """[whether the line has water], over the view: some of its three colours that are not the plate's there."""
         np, o = self.np, self.G.o
         w = (o[:, :, None] == self.cols[None, None]).all(3).any(2) & (o != self.still[cam:cam + 200]).any(2)
+        if vram is not None:
+            w &= np.isin(vram, self.SP.ENTRIES)
         out = []
         for y in range(200):
             x = self.mid[side][cam + y]
-            out.append(x > 0 and int(w[y, max(0, int(x) - (22 if cam + y > 500 else 12)):int(x) + (23 if cam + y > 500 else 13)].sum()) >= 5 or bool(self.fin[side][cam + y]))
+            out.append(x > 0 and int(w[y, max(0, int(x) - (r or (22 if cam + y > 500 else 12))):int(x) + (r or (22 if cam + y > 500 else 12)) + 1].sum()) >= least or bool(self.fin[side][cam + y]))
         return out
 
 
@@ -110,9 +112,11 @@ def rest(s, n):
         s.look()
 
 
-def glass(s):
+def glass(s, cam=None):
+    """Video memory: the table, or the view at line `cam`."""
     np = s.G.np
-    return np.frombuffer(b"".join(bytes(q) for q in s.m.planes(0, 51200)), np.uint8).reshape(4, -1).T.reshape(640, 320)
+    at, n = (0, 640) if cam is None else (cam, 200)
+    return np.frombuffer(b"".join(bytes(q) for q in s.m.planes(80 * at, 80 * n)), np.uint8).reshape(4, -1).T.reshape(n, 320)
 
 
 def play(job):
@@ -164,7 +168,7 @@ def play(job):
                         continue
                 if not spout:
                     continue
-                w = L.wet(side, cam)
+                w = L.wet(side, cam) if let is None else L.wet(side, cam, 9, 9, glass(s, cam))
                 w = [w[i] for i in range(200) if cam + i < L.SP.MOUTHY - 2]        # (under that it is foam)
                 v = [q and not L.fin[side][cam + i] for i, q in enumerate(w)]
                 if let is None:                            # from the ball's lowest line, wherever of the last images' it is on the glass, to the foot

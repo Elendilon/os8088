@@ -18,7 +18,7 @@ def of(name):
 
 
 CELLS, WIDE, ROWS, TWIDE, FIN0, NFIN, NPOSE = (of(n) for n in ("SP_CELLS", "SP_WIDE", "SP_TROWS", "SP_TWIDE", "SP_FIN0", "SP_NFIN", "SPF_NPOSE"))
-NCHG, FOOT = of("SPF_NCHG"), of("SP_FOOT")
+NCHG, FOOT, BEND, UPL, UPR = (of(n) for n in ("SPF_NCHG", "SP_FOOT", "SP_BEND", "SP_UPL", "SP_UPR"))
 NRING, T0, MOUTHX, MOUTHY = of("SP_NRING"), of("SP_T0"), of("SP_MOUTHX"), of("SP_MOUTHY")
 ENTRIES = 191, 254, 255                                          # the three that take turns: nobody else's, at either end
 AWRY = 3                                                         # pixels a row of it may stand off the way the ball is carried (an image's straight piece of a bend)
@@ -52,18 +52,13 @@ def band(ways):
     """{a line: the leftmost and the rightmost pixel a row of the column may have there}, over the ways a ball is carried: it stands under that."""
     out = {}
     for p in ways:
-        snap = lambda x: (int(x) - 6 + (p[-1][0] > 160) & ~3) + WIDE // 2      # noqa: B023, E731    (ffv_sp: upright it is on whole addresses, and stays on them till the ball is six pixels off)
-        ax = None
+        at = UPL if p[-1][0] < 160 else UPR                          # (ffv_sp: over the bend it stands there)
         for (x0, y0), (x1, y1) in zip(p, p[1:]):
-            up = abs(x1 - x0) * 8 < y0 - y1
-            x0 = x0 if up or ax is None else ax                      # (out of where it stood)
             for y in range(int(y0), int(y1) - 1, -1):
-                x = x0 + (x1 - x0) * min(1, max(0, (y0 - y) / max(1, y0 - y1)))
-                if up:
-                    ax = snap(x) if ax is None or abs(int(x) - ax) > 5 else ax
-                    x, off = ax, 0
-                else:
-                    ax, off = None, AWRY
+                x, off = x0 + (x1 - x0) * min(1, max(0, (y0 - y) / max(1, y0 - y1))), AWRY
+                if y < BEND:
+                    assert abs(x - at) <= 4, "at line %d the ball is at %d and the column at %d" % (y, x, at)
+                    x, off = at, 0
                 out.setdefault(y + FOOT, []).append((int(x) - WIDE // 2 - off, int(x) + WIDE // 2 + (off or 3)))      # (five addresses are kept of a row, where it has four too)
     return out
 

@@ -567,12 +567,17 @@ ffv_v_ballc:
     mov [ffv_under], bl
     mov [ffv_pdue], bl
     mov [ffv_nn], bx
-%ifdef FFV_STEADY
-    cmp [sp_on], bl             ; (carried up by the whale's column it does not turn, nor is it blurred: a box a third smaller)
-    je .turns
-    mov cx, [sp_frame]
+    cmp cx, FFB_BLUR0           ; (carried up by the whale's column there are images in which it does not turn, nor is it blurred:
+    jae .turns                  ; its box is a third smaller. The picture it has then is the last that was none of a blur)
+    cmp [sp_still], bl
+    jne .stays
+    mov [sp_frame], cx
 .turns:
-%endif
+    cmp [sp_still], bl
+    je .turned
+.stays:
+    mov cx, [sp_frame]
+.turned:
     mov [ffv_nfr], cx
     test si, FFG_HIDE
     jnz .placed
