@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """EIGHT WAYS ON A VGA: TWO THINGS THAT HAVE TO COME IN THEIR ORDER (FLIPPER-SPEC 126), read off the finished picture of every refresh.
 
-    python3 tests/flipper/ffscene.py [lost] [moray] [fish] [flat] [duck] [idle] [--machine os8088_xt_vga_sb_pvga1a] [--shots]
+    python3 tests/flipper/ffscene.py [lost] [moray] [fish] [flat] [duck] [idle] [breath] [--machine os8088_xt_vga_sb_pvga1a] [--shots]
 
   lost    three balls are lost, and the next is thrown after 0.4, 1 and 2 seconds: how long he is white, wide-eyed and open-mouthed after each, and whether he still is when he is next in the view
   moray   the moray is hit and loses its fin, as is the clam, the wreck's duck and the boy: no picture may have the fin of any of them twice - with who had it, and won - and how soon he is in his hole, and the
@@ -10,6 +10,7 @@
   flat    a ball is out of breath: once the flat one is there the round one is not drawn, all the way down, and the next one is
   duck    the ball goes down and comes up again, slowly and fast: his head is under the board in no view that has his eyes above
   idle    the ball by the crab, then by the moray, who has his paddle and then has not, a few seconds each: how often the glass has them otherwise there
+  breath  the moray without his paddle, whose breaths and blinks are over before they are drawn: what lies over him then is of him as he is, and never of him with the paddle
 
 Exit 1 when he is startled with the next ball in play, a fin is there twice, or the shoal is not struck in 6 refreshes or not gone in 80.
 """
@@ -307,9 +308,38 @@ def idle(job):
     return out
 
 
+def breath(job):
+    machine, _ = job
+    s = Stage(machine)
+    m, g = s.m, s.g
+    try:
+        a = g.eat("ffov_idles")
+        n = (g.eat("ffov_idn") - a) // 2
+        m.write(a, bytes(v for k in range(n) for v in ((2, 4), (0, 40), (1, 4), (0, 33))[k % 4]))
+        s.w("got", 32)
+        drawn, wrong, last = 0, 0, (0, 0, 0)
+        for k in range(700):
+            if k % 5 == 0:
+                for q in ("state", "clip", "hold"):
+                    s.w(q, 0)
+                s.w("air", 900)
+                s.ball(160 * 256, 520 * 307)
+            m.advance(frames=1)
+            m.pause()
+            b = m.read(g.eat("ffov_bshow"), 13)
+            now = b[1], b[11], b[12]                 # (him; his lids: 0, or the pair 1 and 2; his jaw: 0, or 3 and 4)
+            if now[0] == 3 and last[0] == 3:
+                drawn += now != last and (now[1] == 2 or now[2] == 4)
+                wrong += any(v == 0 != u for v, u in zip(now[1:], last[1:]))
+            last = now
+    finally:
+        s.rig.close()
+    return [("breath", drawn, wrong)]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("what", nargs="*", default=["lost", "moray", "fish", "flat", "duck", "idle"])
+    ap.add_argument("what", nargs="*", default=["lost", "moray", "fish", "flat", "duck", "idle", "breath"])
     ap.add_argument("--machine", default="os8088_xt_vga_sb_pvga1a")
     ap.add_argument("--shots", action="store_true")
     a = ap.parse_args()
@@ -331,6 +361,9 @@ def main():
         elif q[0] == "idle":
             print("%s is seen otherwise %d times in seven seconds" % q[1:])
             ok &= q[2] >= 2
+        elif q[0] == "breath":
+            print("the moray's short breaths and blinks: %d were drawn, and %d times he was put back with the paddle" % q[1:])
+            ok &= q[1] >= 5 and not q[2]
         elif q[0] == "duck":
             print("down in %.1f s and up in %.1f: his head is under the board in %d views, and his eyes above are in %d of them" % q[1:])
             ok &= not q[4]

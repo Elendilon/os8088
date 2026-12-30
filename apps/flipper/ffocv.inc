@@ -1632,6 +1632,15 @@ ffov_draws:
     or bl, bl
     js .loose
     mov [ffov_bshow + bx], al
+    cmp bl, FFOV_BLID           ; (WHAT LIES OVER HIM, and he shut his mouth again before it was whole: 0 was asked for,
+    jb .his                     ; for nothing lay there yet, and 0's picture is not of him as he is now. The one of this
+    cmp byte [ffov_bwant + bx], 0 ; pair in which he is as he was drawn)
+    jne .r1
+    dec ax
+    or al, 1
+    mov [ffov_bwant + bx], al
+    ret
+.his:
     cmp bl, FFOV_BMORAY         ; (he is drawn anew, and what lay over him is not there)
     jne .r1
     xor ax, ax
