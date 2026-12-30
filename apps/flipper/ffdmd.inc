@@ -1683,6 +1683,9 @@ fd_write:
     jne .wait
     mov al, [fd_gfps]           ; it does not fit. Waited half a second, and
     shr al, 1                   ; nothing written yet in this call? Then it
+%ifdef FD_KEPT
+    shr al, 1                   ; (a quarter: a line that is behind the others of its page is seen, 126.9)
+%endif
     cmp [fd_starve], al         ; goes all the same
     jb .wait
     mov al, [fd_nd]
