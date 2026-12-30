@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """EIGHT WAYS ON A VGA: TWO THINGS THAT HAVE TO COME IN THEIR ORDER (FLIPPER-SPEC 126), read off the finished picture of every refresh.
 
-    python3 tests/flipper/ffscene.py [lost] [moray] [fish] [--machine os8088_xt_vga_sb_pvga1a] [--shots]
+    python3 tests/flipper/ffscene.py [lost] [moray] [fish] [flat] [--machine os8088_xt_vga_sb_pvga1a] [--shots]
 
   lost    three balls are lost, and the next is thrown after 0.4, 1 and 2 seconds: how long he is white, wide-eyed and open-mouthed after each, and whether he still is when he is next in the view
   moray   the moray is hit and loses its fin, as is the clam, the wreck's duck and the boy: no picture may have the fin of any of them twice - with who had it, and won - and how soon he is in his hole, and the
           fin there
   fish    the shoal is met: how soon it is struck (its colours, on the glass, where it is), and that it is gone from the glass, and not swimming again, within a second
+  flat    a ball is out of breath: once the flat one is there the round one is not drawn, all the way down, and the next one is
 
 Exit 1 when he is startled with the next ball in play, a fin is there twice, or the shoal is not struck in 6 refreshes or not gone in 80.
 """
@@ -218,9 +219,35 @@ def fish(job):
     return [("fish", struck, gone)]
 
 
+def flat(job):
+    machine, _ = job
+    s = Stage(machine)
+    byte = lambda n, o=0: s.m.read(s.g.eat(n) + o, 1)[0]                                 # noqa: E731
+    word = lambda n: struct.unpack("<h", s.m.read(s.g.eat("ffs_" + n), 2))[0]            # noqa: E731
+    flatpic = s.S.SC.FIRST["PUFF"] + 7
+    both = there = first = 0
+    try:
+        for _ in range(90):
+            s.ball(255 * 256, 470 * 307)
+            s.look()
+        s.w("safe_t", 0), s.w("extra", 0), s.w("ball", 1), s.w("air", 3)
+        for k in range(330):
+            s.m.advance(frames=1)
+            if word("state") == 2 and byte("ffov_pic", 3) == flatpic:
+                first = first or k
+                there += 1
+                both += k > first + 3 and not byte("ffe_hide")                          # (an image is two or three refreshes)
+        s.go(.5, ["ShiftLeft"])
+        s.go(.5)
+        again = word("state") == 0 and not byte("ffe_hide")
+    finally:
+        s.rig.close()
+    return [("flat", first, there, both, again)]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("what", nargs="*", default=["lost", "moray", "fish"])
+    ap.add_argument("what", nargs="*", default=["lost", "moray", "fish", "flat"])
     ap.add_argument("--machine", default="os8088_xt_vga_sb_pvga1a")
     ap.add_argument("--shots", action="store_true")
     a = ap.parse_args()
@@ -236,6 +263,9 @@ def main():
             print("a ball lost, the next key %.1f s on, thrown at %s: white till %s, wide-eyed till %s; he is in the view again at %s%s" % (
                 wait, thrown and "%.2f" % thrown, *("%.2f" % last[k] if k in last else "-" for k in ("white", "wide-eyed")), back and "%.2f" % back, "   STILL " + ", ".join(bad) if bad else ""))
             ok &= not bad
+        elif q[0] == "flat":
+            print("a ball goes flat: seen so after %d refreshes and for %d, the round one with it in %d of them; the next one is %sdrawn" % (*q[1:4], "" if q[4] else "NOT "))
+            ok &= q[2] > 100 and not q[3] and q[4]
         elif q[0] == "fish":
             print("the shoal is struck %s refreshes after the ball met it, and away after %s" % q[1:])
             ok &= q[1] is not None and q[1] <= 6 and q[2] is not None and q[2] <= 80
