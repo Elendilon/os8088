@@ -1668,6 +1668,17 @@ fd_write:
     pop bx
     cmp dx, bp
     jae .fits
+%ifdef FD_KEPT
+    cmp byte [fd_byrow], 0      ; (by the row: what is left is less than one, and no look at the others - all 24 were
+    je .ng                      ; 6k clocks, in images that had 6k)
+    mov [fd_min], bp
+    mov ax, bx
+    shr ax, 1
+    mov [fd_skip], al
+    xor bx, bx
+    jmp .stop
+.ng:
+%endif
     cmp byte [fd_nof], 0        ; (a call that may not run over forces nothing)
     jne .wait
     mov al, [fd_gfps]           ; it does not fit. Waited half a second, and
