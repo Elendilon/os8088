@@ -2,7 +2,7 @@
 
 `python3 scards.py` paints and cuts everything (about 50 s; the same bytes each time) and writes this file's tables; `python3 scards.py plate` is the two plates alone (7 s);
 `python3 sfit.py` prices it. Positions are `../model/olayout.py`'s, and how his arms run is `../eightways.py`'s `ARMS`, read from there: if either changes, run it again.
-**Nothing here has run in the engine or been timed.** Stills only, at a tube's shape.
+It is what the game shows (`../../../../FLIPPER-SPEC.md` 124, 126.14).
 
 ![the CGA](out/ew-cga-play.png)
 ![the Hercules](out/ew-herc-play.png)
@@ -12,6 +12,7 @@
 | `spen.py` | the pens: shapes as distances, one fill for each card |
 | `scards.py` | what stands still, the palettes; runs the rest |
 | `sprops.py` | all that changes: the poses, the loose things, and `DROP`, what goes first |
+| `cast.py` | who is drawn again over that, as the owner's trial had him (`../trial-small/`, which plays with this file's pictures): his faces, the pelican, the boy, the clam, the shoal and the spout as boxes; gulls and diver as STAMPS, a whole picture with its flat ground round it; and the sky and the water that give way to them |
 | `sbuild.py` | cuts, checks, packs, writes, prices; the sheets |
 | `out/ew-cga-plate.png`, `ew-herc-plate.png` | 320 x 640 in four colours, 640 x 1000 in one bit: every prop in its first pose, the displays blank |
 | `out/ew-props.json`, `out/props/<id>-<card>.png` | a record a prop and its strip, `tools/ffesc.py` `card_prop`'s form; loose things as `tools/ffk640.py` `loose_pics` wants them (a hole is 4 on the CGA, 2 on the Hercules), but for `origin`, which says a picture's two offsets outright. `props/CONTACT-<card>.png` is all of them |

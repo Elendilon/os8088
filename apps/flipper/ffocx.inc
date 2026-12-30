@@ -11,6 +11,8 @@
 ;     rule, his face and the boxes; in the others A MOVE OF ONE loose thing
 ;   - boxes wait in the engine's queue for what an image has over (ffe_due), and that queue stands
 ;     still through the busy ones
+;   - gulls and diver are STAMPS (FLIPPER-SPEC 126.14): flat ground round them, no mask, no cell. A gull
+;     is at one of twelve places where the sky is flat
 ;   - a thing that lies on a box or a thing that changed is laid again as it is, and has its cell made
 ;     in its own next turn (ffox_shown)
 ; What is out of the view is told as it comes and costs a flag; a loose thing there is away.
@@ -30,7 +32,7 @@ FFOX_HELD   equ 120             ; ...and one that is there beside it is left til
 ; (the ball composed, the rows ahead)
 FFOX_RULE   equ 12000           ; the rule and the boxes, a CGA; a Hercules has a third more
 FFOX_DISP   equ 9000            ; (what a display that is being drawn takes, behind this)
-FFOX_MOVE   equ 15500           ; a loose thing's move
+FFOX_MOVE   equ 11500           ; a loose thing's move: 15 to 24 thousand clocks a stamp's
 
 ; ffox_init - a launch: nothing loose is there. Clobbers AX, CX, DI, ES
 ffox_init:
