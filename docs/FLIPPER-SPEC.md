@@ -11126,9 +11126,9 @@ missing for one refresh, a few lines.
 - **A ball out of breath is flat, and no longer round as well**: a VGA drew the flat one as a loose thing and the round one over it all the way down (a small card had `[ffe_hide]` from `ffox_props`). `[ffo_flat]` is set in the image the flat one is there, and hides the other till the way down is over.
 
 - **He ducks only when his eyes above are out of the view** (`FFOC_HIDES`, 276; `ocast.py` `HIDES`), on every card: a head under the board with his face over it in one view was two of him.
-- **The moray breathes and blinks, and the crab snaps** (`ffov_idle`): `CRAB`, and `LID` and `JAW`, which lie over the moray's box and have only the addresses that differ, 18 to 75 for his 430. Of those two 0 is "as he was drawn", and he sets them so when he is drawn. Asked only when in the view, and only of an image that has the time.
+- **The moray breathes and blinks, and the crab snaps** (`ffov_idle`): `CRAB`, and `LID` and `JAW`, which lie over the moray's box and have only the addresses that differ, 18 to 75 for his 430. Of those two 0 is "as he was drawn", and he sets them so when he is drawn. **A breath that is over before it is drawn** asked for 0 still, whose picture is of him with the paddle: without it he had a dark slab on his chin till the next breath (one run of three of `ffo1.py`). What is asked for behind it is now the pair's own "as he was drawn" (`ffscene.py breath`). Asked only when in the view, and only of an image that has the time.
 
-`ffscene.py fish`, `moray`, `flat` and `duck` hold these on the glass.
+`ffscene.py fish`, `moray`, `flat`, `duck`, `idle` and `breath` hold these on the glass.
 
 ### 126.13 EIGHT WAYS pays less (2026-12-30)
 
