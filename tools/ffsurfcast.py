@@ -136,14 +136,15 @@ def boxes(bare, sprites, pal, used):
 # --------------------------------------------------------------------------
 # A slot's pictures stand together, in ocast.GOES' order: the shoal's, and the half of it that is out of the rocks; what goes with the ball, and the feathers of a gull that was hit; his head under the
 # board. Then the two that KEEP NOTHING under them (their place for the plate is 0): his mouth, in a cell of its own, and the boxes
-FIRST = dict(DIVER=0, SHOAL=12, LEAD=16, BOTTLE=24, PUFF=26, FEATHER=36, PEEK=39, MOUTH=47, BOX=54)
-NPIC = 54 + sum(len(v) for _, v in BOXES)
+FIRST = dict(DIVER=0, SHOAL=12, LEAD=16, BOTTLE=24, PUFF=26, FEATHER=34, PEEK=37, MOUTH=45, BOX=52)
+NPIC = 52 + sum(len(v) for _, v in BOXES)
 SLOTS = ("DIVER", "SHOAL", "BOTTLE", "PUFF", "PEEK", "MOUTH", "BOX")
-SPAN = dict(DIVER=(0, 12), SHOAL=(12, 24), BOTTLE=(24, 26), PUFF=(26, 39), PEEK=(39, 47), MOUTH=(47, 53), BOX=(53, NPIC))
+SPAN = dict(DIVER=(0, 12), SHOAL=(12, 24), BOTTLE=(24, 26), PUFF=(26, 37), PEEK=(37, 45), MOUTH=(45, 52), BOX=(52, NPIC))
 # ONE CELL FOR THE FIVE AND THE BOXES, for one of them is made in an image: (column, line, addresses, lines); and beside it a place each for the plate under it. All of
 # it in the 64 addresses beside the compose buffer; what is left of those is the flippers' (strips())
 CELL = (16, 0, 16, 46)
-SAVE = dict(DIVER=(32, 0, 11, 21), SHOAL=(43, 0, 11, 25), PUFF=(54, 0, 12, 27), PEEK=(66, 0, 9, 33), BOTTLE=(16, 46, 7, 14), MOUTH=(32, 27, 14, 17))
+SAVE = dict(DIVER=(32, 0, 11, 21), SHOAL=(43, 0, 11, 25), PUFF=(54, 0, 12, 24), PEEK=(66, 0, 9, 33), BOTTLE=(16, 46, 7, 14), MOUTH=(32, 27, 14, 17))
+TILE = (69, 33, 11, 9)                                           # ...and what the whale's column is copied from (tools/ffspout.py)
 HOLE = 255
 _M = {}
 
@@ -151,7 +152,7 @@ _M = {}
 def strips():
     """[(column, line, addresses)]: what the cells leave, line by line."""
     used = [bytearray(80) for _ in range(F.SIDE_H)]
-    for c, r, w, h in [CELL] + list(SAVE.values()):
+    for c, r, w, h in [CELL, TILE] + list(SAVE.values()):
         assert 16 <= c and c + w <= 80 and r + h <= F.SIDE_H
         for j in range(r, r + h):
             assert not any(used[j][c:c + w]), "a cell lies over another's"
@@ -167,21 +168,6 @@ def strips():
                 out.append((c, r, e - c))
             c = max(e, c + 1)
     return out
-
-
-def spray(pal, k):
-    """The column of water under a ball that is blown up from the pit: sixteen by twenty-seven, two of them."""
-    import numpy as np
-    foam, spray_, wet = near(pal, 255, 255, 255), near(pal, 150, 220, 240), near(pal, 12, 104, 160)
-    a = np.zeros((27, 16), np.uint8)
-    for y in range(27):
-        w = 3 + y * 5 // 26
-        for x in range(-w, w):
-            q, e = (x * 7 + y * 5 + k * 4) % 9, abs(x + .5) / w
-            if e > .75 and (q % 2 or y > 23):
-                continue
-            a[y, 8 + x] = foam if e > .8 or q < 3 else spray_ if q < 6 else wet
-    return a
 
 
 CONE = ("..PPP..", ".PPPPP.", ".PPPPP.", "..CCC..", "..CCC..", "...C...")
@@ -239,9 +225,6 @@ def pictures(sprites, pal, more=None):
     for n in ("spray0", "spray1", "spray2"):
         p, s = px(n)
         out.append(([whole(p)], 160 - s["x"], 306 - s["y"]))
-    for k in (0, 1):
-        a = spray(pal, k)
-        out.append(([np.where(a == 0, HOLE, a)], 8, -5))
     for n, x, y in (("curl1", 160, 301), ("curl-l", 160, 301), ("flat", 160, 308)):
         p, s = px(n)
         out.append(([whole(p)], x - s["x"], y - s["y"]))
@@ -472,11 +455,11 @@ def some_loose(sprites, pal, which, base, flags):
     return bytes(lists + datas), out
 
 
-def loose_records(first, side_y, recs):
-    """FFLO_*, to lie where FFBK_LOOSE says; the offset of the pictures is reckoned from there."""
+def loose_records(first, side_y, recs, spout):
+    """FFLO_*, to lie where FFBK_LOOSE says; the offset of the pictures is reckoned from there. Behind them, where the spout's block is in the clips' segment."""
     A = F.A
     at = lambda q: (side_y + q[1]) * 80 + q[0]                      # noqa: E731
     own = dict(MOUTH=SAVE["MOUTH"])
     keep = {n: at(SAVE[n]) for n in SLOTS if n not in ("MOUTH", "BOX")}
     b = b"".join(struct.pack("<BBHHH", *own.get(n, CELL)[2:], at(own.get(n, CELL)), keep.get(n, 0), keep.get(n, 0)) for n in SLOTS)
-    return lambda los: struct.pack("<HBBH", first, len(SLOTS), len(recs) // A["FFLP_SIZE"], los + A["FFLO_SLOTS"] + len(b)) + b + recs
+    return lambda los: struct.pack("<HBBH", first, len(SLOTS), len(recs) // A["FFLP_SIZE"], los + A["FFLO_SLOTS"] + len(b)) + b + recs + struct.pack("<H", spout)

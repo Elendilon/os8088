@@ -24,7 +24,10 @@ FFOS_BIRDS  equ 6               ; the gulls: phases 0 and 1 of their places, 2 a
 FFOS_BIRDS2 equ 7
 FFOS_PELICAN equ 8              ; the pelican: 4 x a pouch + an eye
 FFOS_EYES   equ 9               ; his eyes
-FFOS_N      equ 10
+FFOS_JET    equ 10              ; the whale's column: three colours that take turns, entry 191 and two that are
+FFOS_JETL   equ 11              ; each end's
+FFOS_JETT   equ 12
+FFOS_N      equ 13
 FFON_NOBIRD equ 4               ; the frames of a group of gulls: two phases, wings up and down; none
 FFON_EYES   equ 12              ; ...of his eyes: open, and shocked, six places each; then FFON_LIDS a
 FFON_LIDS   equ 4               ; skin, half shut looking down left, down, down right, and shut

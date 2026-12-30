@@ -17,10 +17,10 @@ FFOVP_SHOAL equ 12
 FFOVP_LEAD  equ 16              ; the half of a shoal that is out of the rocks, the left's, the
 FFOVP_BOTTLE equ 24             ; right's
 FFOVP_PUFF  equ 26
-FFOVP_FEATHER equ 36
-FFOVP_PEEK  equ 39              ; ...and his head under the board
-FFOVP_MOUTH equ 47
-FFOVP_BOX   equ 54
+FFOVP_FEATHER equ 34
+FFOVP_PEEK  equ 37              ; ...and his head under the board
+FFOVP_MOUTH equ 45
+FFOVP_BOX   equ 52
 FFOV_MOUTHX equ 132
 FFOV_MOUTHY equ 276
 FFOV_SDIVER equ 0               ; the module's slots: FFOG_* from the diver on, ...
@@ -378,15 +378,6 @@ FFOV_NWAKES equ $ - ffov_wakes
 ; -----------------------------------------------------------------------------
 ffov_image:
 ..@ffo_t_ov0:
-    mov word [ffe_spf], 0       ; (spout-study)
-    cmp byte [ffs_state], FFST_CARRY
-    jne .nosp
-    cmp byte [ffs_path], FFOP_SPOUTL
-    jb .nosp
-    cmp byte [ffs_path], FFOP_SPOUTR
-    ja .nosp
-    mov word [ffe_spf], FFG_SPOUT
-.nosp:
     mov byte [ffov_tell], 0
     mov word [ffo_pl + FFPL_MASK], 0
     call ffov_fins
@@ -507,6 +498,7 @@ ffov_image:
     call ffoc_under
     or byte [ffov_need], FFOVD_PEEK
 .dry:
+    call ffov_spout
     mov ax, [ffe_cam]
     mov [ffoc_cam0], ax
 ..@ffo_t_ov1:
@@ -519,6 +511,105 @@ ffov_image:
     jmp ffov_draws
 .r:
     ret
+
+; ffov_spout - THE WHALE'S COLUMN (FLIPPER-SPEC 126.11): the module has it made ready in the hold, grows it
+; under the ball that is carried up, and has it stand and drain when that is let go; [ffov_jet] = 1 while
+; any of it is there, and its three colours take turns. Clobbers all but DS
+ffov_spout:
+    mov al, FFSPV_HOLD
+    cmp byte [ffs_state], FFST_HOLD
+    jne .up
+    cmp byte [ffs_hold], FFOH_SPOUT
+    je .ask
+.up:
+    cmp byte [ffs_state], FFST_CARRY
+    jne .off
+    mov ah, [ffs_path]
+    mov al, FFSPV_UPL
+    cmp ah, FFOP_SPOUTL
+    je .ask
+    mov al, FFSPV_UP
+    cmp ah, FFOP_SPOUTR
+    je .ask
+.off:
+    mov al, FFSPV_OFF
+    cmp [ffov_jet], al
+    je .r
+.ask:
+    push ax
+    call ffov_time
+    pop ax
+    mov ah, FFV_SPOUT
+    mov cx, [ffs_x + 1]
+    mov si, [ffe_bcy]
+    FFE_VCALL FFV_POSE
+    mov [ffov_jet], al
+    or al, al
+    jz .r
+    mov al, [ffov_flow]
+    inc ax
+    cmp al, 3
+    jb .f
+    mov al, 0
+.f:
+    mov [ffov_flow], al
+    mov bx, FFOS_JET
+.g:
+    call ffov_set
+    inc bx
+    cmp bl, FFOS_JETT
+    jbe .g
+.r:
+    ret
+
+; ffov_wet - ffov_draws' while the column stands. NOTHING IS DRAWN THAT MIGHT LIE BY IT: who swims keeps his place,
+; who stands keeps his picture, and what the column will come over goes before it is there (the plate
+; is back when the column takes it down); his mouth is far from it. Clobbers all but DS
+ffov_wet:
+    and byte [ffov_need], ~FFOVD_HALF ; (what was begun is begun again)
+    mov bx, FFOV_SPEEK
+.s:
+    cmp byte [ffov_pic + bx], 0FFh
+    je .n
+    mov si, bx
+    shl si, 1
+    mov al, [ffov_halves + si]
+    xor ah, ah
+    add ax, FFOV_JETW           ; (half of it and half of the column)
+    mov cx, [ffov_x + si]
+    mov dx, cx
+    sub cx, FFOV_JETL
+    call .by
+    jbe .goes
+    mov cx, dx
+    sub cx, FFOV_JETR
+    call .by
+    jbe .goes
+.n:
+    dec bx
+    jns .s
+    test byte [ffov_need], FFOVD_MOUTH
+    jz .r
+    call ffov_time
+    cmp dx, FFOV_CMOUTH
+    jb .r
+    jmp ffov_try_mouth
+.goes:
+    cmp byte [ffov_went], 0     ; (one an image)
+    jne .r
+    mov al, 0FFh
+    jmp ffov_asks
+.by:                            ; the flags of |CX| against AX
+    or cx, cx
+    jns .b1
+    neg cx
+.b1:
+    cmp cx, ax
+.r:
+    ret
+FFOV_JETL   equ 71              ; where it stands over the pit's lines, left and right, and half of it with what it leans
+FFOV_JETR   equ 252
+FFOV_JETW   equ 14
 
 ; ffov_sched - SI = 2 x whose, AX = his time. Clobbers BX
 ffov_sched:
@@ -1177,10 +1268,10 @@ ffov_box:
 ; those has the turn. A thing is whole when the glass gets it. Clobbers all but DS
 ; -----------------------------------------------------------------------------
 ffov_draws:
-    cmp word [ffe_spf], 0       ; (spout-study: nobody else is drawn meanwhile)
-    je .others
-    ret
-.others:
+    cmp byte [ffov_jet], 0      ; (the whale's column stands: whoever may lie by it waits)
+    je .dry
+    jmp ffov_wet
+.dry:
     call ffov_time              ; DX = the counts there are to the sync
     cmp dx, FFOV_LOST
     jae .left
@@ -1897,15 +1988,15 @@ ffov_view:                      ; the views the diver, the shoal, the bottle may
 ffov_halves:                    ; ...and as much of a slot's things, from their places, or more
     db 29, 10, 27, 19, 18, 7, 27, 32, 38, 38
 ffov_boxat:                     ; where who stands stands: x, line, its first picture, its last line and 1
-    dw 240, 559, 54, 595
-    dw 256, 515, 57, 560
-    dw 148, 77, 61, 97
-    dw 144, 211, 64, 246
-    dw 28, 532, 69, 578
-    dw 204, 113, 72, 155
-    dw 196, 163, 76, 191
-    dw 56, 166, 78, 183
-    dw 136, 561, 81, 604
+    dw 240, 559, 52, 595
+    dw 256, 515, 55, 560
+    dw 148, 77, 59, 97
+    dw 144, 211, 62, 246
+    dw 28, 532, 67, 578
+    dw 204, 113, 70, 155
+    dw 196, 163, 74, 191
+    dw 56, 166, 76, 183
+    dw 136, 561, 79, 604
 ffov_poses: times 8 dw 0
 ffov_x:     times FFOV_N dw 0   ; where each is, and what it shows
 ffov_y:     times FFOV_N dw 0
@@ -1957,6 +2048,8 @@ ffov_chg:   db 0                ; ffov_fins: the flippers that change pose in th
 ffov_one:   db 0                ; one of those that may wait has gone in this image, or none may
 ffov_tell:  db 0                ; the lamps or the light are new: the module is to compare all of it
 ffov_timed: db 0                ; a timer of ffo_tm's runs
+ffov_jet:   db 0                ; the whale's column stands...
+ffov_flow:  db 0                ; ...and which of its three colours is where
 ffov_seen:  db 0                ; images since his head came under the board, to FFOV_STAYS
 ffov_turn:  db 1                ; the shoal's, or the bottle's
 ffov_half:  db 0                ; the box that is begun, or 80h and the loose thing's slot...
