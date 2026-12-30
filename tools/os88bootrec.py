@@ -23,6 +23,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -175,6 +176,11 @@ def add_file(fat, name, data):
     lbas = [fat.cluster_lba(c) + i for c in fat.chain(first)
             for i in range(fat.spc)]
     return lbas[:-(-len(data) // 512)]
+
+
+def loglba_seed(fat):
+    """What tells one geometry's disk from another's of the same kernel."""
+    return (fat.total, fat.spt, fat.free_clusters()[:4])
 
 
 def assemble(src, defs=()):
@@ -345,6 +351,10 @@ def wrap(a):
                    (88, "gfx_lock_flag"), (90, "fsx_task")):
         word(at_, off[n])
     word(82, equ["COLD_SEG"])
+    stamp = zlib.crc32(tab + sums + str(loglba_seed(fat)).encode()) or 1
+    struct.pack_into("<I", mon, 92, stamp)
+    if a.desk_secs:
+        word(96, a.desk_secs * 18)
     title = (a.title or os.path.basename(a.image)).encode()[:39]
     mon[38:38 + len(title)] = title
     while len(mon) % 512:
@@ -361,6 +371,7 @@ def wrap(a):
     # --- the boot sector: ours, with the volume's own BPB ---------------------
     bs = assemble("brboot.asm")
     bs[3:62] = boot[3:62]
+    struct.pack_into("<I", bs, 376, stamp)
     if len(monlba) > 64:
         raise SystemExit("os88bootrec: the loader's sector table holds 64")
     struct.pack_into("<%dH" % (len(monlba) + 1), bs, 380, len(monlba), *monlba)
@@ -463,6 +474,8 @@ def main():
     w.add_argument("--build", default=os.path.join(ROOT, "build"))
     w.add_argument("--title")
     w.add_argument("--readme")
+    w.add_argument("--desk-secs", type=int, help="TEST ONLY: how long a "
+                   "desktop may stop before it is reported (120)")
     w.add_argument("--hang", metavar="spin|cli|ud:LABEL", help="TEST ONLY: "
                    "make the boot stop at LABEL - looping, looping with "
                    "interrupts off, or on an invalid opcode")

@@ -15,6 +15,7 @@ When the PC freezes they stay there and say what it was doing.
    - PHOTOGRAPH THE WHOLE SCREEN, with the two bottom rows sharp.
    - Leave it 4 minutes. If a page headed BOOT REPORT appears,
      photograph its pages 1 to 4. If not, that is useful to know too.
+   - If you had swapped disks, put THIS disk back in for the report.
    - Write down roughly how many minutes it ran.
 
 3. Boot again and press 3 (never use HLT). Do the same things for at

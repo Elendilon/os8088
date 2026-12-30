@@ -8,7 +8,8 @@ making desk_init.kset loop,
 boots it on MartyPC's CGA 5150 and reads the screens as a user would photograph
 them: the hardware page with a cache that is not stale and the menu, then after
 1 the REPORT, whose newest step must resolve to the label that was made to hang
-and whose kernel image must have arrived whole. Then the unbroken disk, which
+and whose kernel image must have arrived whole; the same in the OS, where the UI
+task is made to stop and the timer is not; then the unbroken disk, which
 must reach the desktop with the recorder in front of it.
 """
 import argparse
@@ -57,7 +58,10 @@ def main():
         if not ok:
             bad.append(what)
     with tempfile.TemporaryDirectory(prefix="bootrec") as d:
-        for leg, extra in (("hang", ["--hang", "spin:" + LABEL]), ("whole", [])):
+        for leg, extra in (("hang", ["--hang", "spin:" + LABEL]),
+                           ("inos", ["--hang", "spin:ui_task.events",
+                                     "--desk-secs", "15"]),
+                           ("whole", [])):
             img = os.path.join(d, leg + ".img")
             subprocess.run([sys.executable, "tools/os88bootrec.py", "wrap",
                             "build/os8088-360.img", "-o", img] + extra,
@@ -88,6 +92,12 @@ def main():
                     check(s and int(s[1]) <= 4, "the kernel arrived whole "
                           "but for the splash's own blocks (%s)"
                           % (s and s[1]))
+                elif leg == "inos":
+                    # the timer lives and the UI does not: the steps the tick
+                    # itself makes must not pass for a desktop at work
+                    t = wait(m, "WHY: ", 300)
+                    check("the desktop came up and then stopped" in t,
+                          "a hang in the OS reports itself")
                 else:
                     M.kernel_up(m)
                     check(True, "the recorded boot reached the desktop")

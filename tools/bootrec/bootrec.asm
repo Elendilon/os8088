@@ -74,6 +74,8 @@ h_cur:      dw 0                ; 84  [sch_cur]
 h_lock:     dw 0                ; 86  [sch_lock]
 h_gfx:      dw 0                ; 88  [gfx_lock_flag]
 h_fsx:      dw 0                ; 90  [fsx_task]: a program that took the screen
+h_stamp:    dd 0                ; 92  ...and this disk's own number (brboot.asm)
+h_desks:    dw DESK_S * 18      ; 96  DESK_S, in ticks (wrap --desk-secs)
 LF_BOOT     equ 1               ; planted at the handoff, once
 LF_ROLL     equ 2               ; planted again and again once ui_task runs
 
@@ -1427,7 +1429,10 @@ i03:
     mov [es:bx], dx             ; back over it
     mov ax, [mt]
     mov [labt], ax
-    mov word [quiet], 0
+    cmp byte [desk], 0          ; a step is a sign of life in the BOOT alone:
+    jne .alive                  ; after it the tick's own routines are steps,
+    mov word [quiet], 0         ; and a hung desktop went on looking busy
+.alive:
     mov di, [labp]
     mov [di], si
     mov [di+2], ax
@@ -1858,7 +1863,8 @@ tick:
     jmp short .live
 .dk:
     mov al, WHY_DESK
-    cmp word [quiet], DESK_S * 18
+    mov cx, [quiet]
+    cmp cx, [h_desks]
     jae .take
 .live:
     call lvtick
@@ -2355,7 +2361,45 @@ pause:                          ; ~20 s, or a key. By the 8253 and not [046C],
     ret
 
 ; --- BOOTLOG.TXT: the four pages, a CR LF in the last two columns -------------
+; ONTO THIS DISK AND NO OTHER: the sectors are named by number, and by now the
+; user may have another floppy in the drive. So its boot sector is read and must
+; carry the number ours was stamped with; otherwise nothing is written, the
+; screen says so, and the next time round asks again
 save:
+    xor ah, ah
+    mov dl, [drive]
+    int 0x13
+    mov si, 3
+.id:
+    mov ax, 0x0201
+    mov bx, bounce
+    mov cx, 1
+    mov dh, 0
+    mov dl, [drive]
+    push si
+    int 0x13
+    pop si
+    sti
+    cld
+    jnc .got
+    xor ah, ah
+    int 0x13
+    dec si
+    jnz .id
+    jmp short .other
+.got:
+    mov ax, [bounce+376]
+    cmp ax, [h_stamp]
+    jne .other
+    mov ax, [bounce+378]
+    cmp ax, [h_stamp+2]
+    je .ours
+.other:
+    mov byte [saved], 0
+    mov di, page1 + 24 * 80
+    SAY 'To save this report, put the RECORDER DISK back in the drive.       '
+    ret
+.ours:
     mov di, page1 + 24 * 80
     SAY 'writing BOOTLOG.TXT ...'
     mov ax, page1
