@@ -114,7 +114,7 @@ def block(at, foam, plate, poses, ways, places, wrote):
     """The bytes (ffvspout.inc SPB_*, SPF_*): the tile's place in VRAM is `at`."""
     ring = rows_for(places)
     total = sum(n for n, _ in ring)
-    assert total >= 200, "the plate has %d rows" % total
+    assert total == of("SP_PLACES"), "the plate has %d rows" % total
     ring += [(0, 0)] * (NRING - len(ring))
     t = tile(foam)
     f = fins(plate, poses, ways, wrote)
