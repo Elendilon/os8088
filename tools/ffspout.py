@@ -19,10 +19,10 @@ def of(name):
 
 CELLS, WIDE, ROWS, TWIDE, FIN0, NFIN, NPOSE = (of(n) for n in ("SP_CELLS", "SP_WIDE", "SP_TROWS", "SP_TWIDE", "SP_FIN0", "SP_NFIN", "SPF_NPOSE"))
 NCHG = of("SPF_NCHG")
-NRING, LINE0 = of("SP_NRING"), of("SP_LINE0")
+NRING, T0 = of("SP_NRING"), of("SP_T0")
 ENTRIES = 191, 254, 255                                          # the three that take turns: nobody else's, at either end
 AWRY = 5                                                         # pixels a row of it may stand off the way the ball is carried (an image's straight piece of a bend)
-LAG = 3, 0, 6, 4, 1, 7, 2, 5, 8, 3, 0, 4                         # how far each of the twelve pixels of its middle is ahead
+LAG = 3, 0, 6, 4, 1, 7, 2, 5, 8, 3, 0, 4                         # how far each of twelve pixels across is ahead
 
 
 def water(x, y):
@@ -30,19 +30,21 @@ def water(x, y):
 
 
 def tile(foam):
-    """ROWS lines of TWIDE addresses: the left edge where a row begins at an address's pixel 0, 1, 2, 3; three of water; the right edge of one that begins at 0, 1, 2, 3. The outer two
-    pixels are foam, and the water shows through here and there."""
+    """ROWS lines of TWIDE addresses: the left edge of a row that begins at an address's pixel 1, 2, 3, and at its first; two of water; the right edge of one that begins at 0; water; the right edge
+    of one that begins at 1, 2, 3 (its fifth). The outer two pixels are foam, and the water shows through here and there."""
     import numpy as np
     a = np.zeros((ROWS, 4 * TWIDE), np.uint8)
-    edge = lambda x, y, far: foam if (x == far or (y + x) % 3) else water(x + 5, y)                    # noqa: E731
-    for y in range(ROWS):
-        for s in range(4):
+
+    def pixel(k, y):                                             # (a row's k-th)
+        if 1 < k < WIDE - 2:
+            return water(k, y)
+        return foam if k in (0, WIDE - 1) or (y + k) % 3 else water(k + 5, y)
+    first = {c: 4 * i - s for c, i, s in ((0, 0, 1), (1, 0, 2), (2, 0, 3), (T0, 0, 0), (4, 1, 0), (5, 2, 0), (T0 + 3, 3, 0), (7, 3, 0), (8, 4, 1), (9, 4, 2), (10, 4, 3))}
+    for c, k0 in first.items():
+        for y in range(ROWS):
             for p in range(4):
-                k = p - s                                        # (its first pixel is 0)
-                a[y, 4 * s + p] = edge(k, y, 0) if 0 <= k < 2 else water(k + 7, y)
-                k = (16 if s else 12) + p - s                    # (...and its last WIDE - 1: in its fifth address, or its fourth)
-                a[y, 4 * (7 + s) + p] = edge(k, y, WIDE - 1) if WIDE - 2 <= k < WIDE else water(k + 3, y)
-        a[y, 16:28] = [water(x, y) for x in range(12)]
+                k = k0 + p
+                a[y, 4 * c + p] = pixel(k, y) if 0 <= k < WIDE and c != 7 else water(k, y)
     return a
 
 
