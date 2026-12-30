@@ -310,7 +310,7 @@ def run(card, images, broken=None, cast=False):
                 late[st["frames"]] = min(n, late.get(st["frames"], 99))
             return r
         pic.judge = judged
-        either, behind, beam = pic.either, [], []
+        either, behind, beam, sure = pic.either, [], [], []
 
         def grounds(q, v, cell):
             """The boxes under a thing as image q had them; and each by itself so, the others as they are now: two that were told in one image go into
@@ -365,12 +365,51 @@ def run(card, images, broken=None, cast=False):
                         off = w if off is None else off & w
             return int(off.sum())
 
+        def parts(obs, st):
+            """Of such a refresh: WHO IS PARTS OF TWO in it, a box or a thing. One that the wheel wrote before the sync is a pose ahead of its image and whole, and is nobody here."""
+            near, w = [z for z in had[-40:] if -2 <= z["frames"] - st["frames"] <= 1], 8 if card == "herc" else 4
+            o, e = pic.undisplay(obs.copy(), pic.expect(st), st["cam"])
+            y, x = (pic.yoff if card == "herc" else None) or (0, 0)
+            cut = lambda e_, r: (o[y:y + e_.shape[0], x:x + e_.shape[1]] != e_)[max(0, r[0]):max(0, r[1]), max(0, r[2]):max(0, r[3])].any()        # noqa: E731
+            who = []
+            for k, f in enumerate(T.sprites(card)[:A["FFXB_N"]]):
+                r = f["y"] - st["cam"], f["y"] + f["h"] - st["cam"], f["x"] * w, (f["x"] + f["w"]) * w
+                if cut(e, r) and all(cut(pic.undisplay(obs.copy(), pic.expect(dict(st, pose=tuple(st["pose"][:k]) + (p,) + tuple(st["pose"][k + 1:]), loose=t)), st["cam"])[1], r)
+                                     for p in {z["pose"][k] for z in near} for t in {z.get("loose") for z in near}):
+                    who.append(f["name"])
+            for k in range(7):
+                for t in {z["loose"][k] for z in near} - {None}:
+                    px, hx, hy, _ = ffsurf.CARD.loose_pics(ffsurf, card)[t[0]]
+                    r = t[2] - hy - st["cam"], t[2] - hy - st["cam"] + px.shape[0], (t[1] - hx) * pic.xs, (t[1] - hx) * pic.xs + px.shape[1]
+                    if cut(e, r) and all(cut(pic.undisplay(obs.copy(), pic.expect(dict(st, pose=z["pose"], loose=tuple(st["loose"][:k]) + (v,) + tuple(st["loose"][k + 1:]))), st["cam"])[1], r)
+                                         for z in near for v in {q["loose"][k] for q in near} | {None}):
+                        who.append("slot %d" % k)
+                        break
+            return who
+
+        def says(obs, st):
+            """...and that it would: the wreck, the clam or his eye with its upper half a pose away."""
+            w = 8 if card == "herc" else 4
+            y, x = (pic.yoff if card == "herc" else None) or (0, 0)
+            for n in ("eye_l", "clam", "boy", "pelican", "moray"):
+                k = [f["name"] for f in T.sprites(card)[:A["FFXB_N"]]].index(n)
+                f = T.sprites(card)[k]
+                a, b = f["y"] - st["cam"], f["x"] * w
+                if a >= 0 and a + f["h"] <= pic.d["view"]:
+                    o, h = obs.copy(), f["h"] // 2
+                    e = pic.expect(dict(st, pose=tuple(st["pose"][:k]) + (len(f["data"]) - 1 if st["pose"][k] != len(f["data"]) - 1 else 0,) + tuple(st["pose"][k + 1:])))
+                    o[y + a:y + a + h, x + b:x + b + f["w"] * w] = e[a:a + h, b:b + f["w"] * w]
+                    assert n in parts(o, st), "%s in halves was not seen" % n
+                    return True
+
         def whole(obs, st, older):
             r = either(obs, st, older)
             if card != "vga":
                 for v in had[-3:] if r[0] and (any(q["long"] for q in had[-4:]) or len({(tuple(q["pose"]), q.get("loose")) for q in had[-4:]}) > 1) else ():
                     if not straddles(obs, v):
-                        beam.append(r[0])
+                        beam.append(parts(obs, st))
+                        if not sure:
+                            sure.extend([1] * bool(says(obs, st)))
                         return 0, 0
             if r[0] and card == "vga":
                 for v in (older, st):              # A VIEW THAT GAVE WAY (111.2: the colours were not in yet) shows lines the engine did not ask for: a fin
@@ -388,6 +427,11 @@ def run(card, images, broken=None, cast=False):
         print("  %d finished frames judged, %d wrong (%d pixels the other end's); views held %d; late %d of %d" % (r + (images,)))
         if beam:
             print("  (%d refreshes with a stroke's boxes going by the beam: every pixel as one of the last images had it)" % len(beam))
+            if card != "vga":                      # (a box the wheel wrote early is whole, and there are more of them the more there is that moves: what counts is who was seen in two parts)
+                torn = [w for w in beam if w]
+                n = sorted(((sum(k in w for w in torn), k) for k in {k for w in torn for k in w}), reverse=True)
+                print("  (in %d of those somebody was parts of two poses for that refresh: %s)" % (len(torn), ", ".join("%s %d" % q[::-1] for q in n)))
+                beam = torn
             assert len(beam) * 100 <= r[0] * (1 if card == "vga" else 4), "too many of those"       # (the cast's run: a stroke in every twenty images, three birds)
         if behind:
             print("  (%d refreshes where the view gave way to its colours and a fin in it stood, whole, as it was left)" % len(behind))

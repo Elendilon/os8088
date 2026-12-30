@@ -24,6 +24,7 @@ FFOX_LAMPS  equ 2               ; askings of the rule to a look at the lamps and
 FFOX_FAR    equ 9               ; card lines the view goes an image, and it runs
 FFOX_BESIDE equ 24              ; what is told so near the view is seen in it, or may be...
 FFOX_TALL   equ 22              ; half of a thing's height, card lines, and to spare
+FFOX_GTALL  equ 14              ; ...a gull's
 FFOX_REACH  equ 100             ; card lines from a flipper's box in which the ball is near it
 FFOX_HELD   equ 120             ; ...and one that is there beside it is left till it is so far away:
                                 ; the engine keeps rows ahead beside the view, and what is told
@@ -33,6 +34,7 @@ FFOX_HELD   equ 120             ; ...and one that is there beside it is left til
 FFOX_RULE   equ 12000           ; the rule and the boxes, a CGA; a Hercules has a third more
 FFOX_DISP   equ 9000            ; (what a display that is being drawn takes, behind this)
 FFOX_MOVE   equ 11500           ; a loose thing's move: 15 to 24 thousand clocks a stamp's
+FFOX_MOVEH  equ 9000            ; ...on a Hercules, by its own count (ffox_time)
 
 ; ffox_init - a launch: nothing loose is there. Clobbers AX, CX, DI, ES
 ffox_init:
@@ -133,8 +135,13 @@ ffox_props:
 .loose:
     dec byte [ffox_odd]
     js .rule
+    cmp dx, FFOX_MOVEH
+    jb .few
+    cmp word [ffe_k + FFK_KIND], FFK_HERC
+    je .go
     cmp dx, FFOX_MOVE
     jae .go
+.few:
     inc byte [ffox_wait]
     cmp byte [ffox_wait], FFOX_MOST
     jb .hold
@@ -752,8 +759,12 @@ ffox_loose:
     cmp ax, 320 - 32
     ja .gone
 .in:
+    mov ax, -FFOX_GTALL
+    cmp byte [ffox_slot], FFOG_DIVER
+    jb .edge
     mov ax, -FFOX_TALL          ; (ALL OF IT: one across the view's edge threw away every row the
-    call .near                  ; engine held beyond it, with each of its moves)
+.edge:                          ; engine held beyond it, with each of its moves)
+    call .near
     jnc .off
     call .fins
     jc .gone                    ; (BEHIND A FLIPPER THE BALL IS NEAR: a stroke of it then finds
