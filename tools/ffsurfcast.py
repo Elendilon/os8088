@@ -42,25 +42,33 @@ def gold(pal, k):
 
 
 def blows(pal):
-    """The whale blows: a column out of the pit that opens at its top, 64 by 46."""
+    """THE WHALE BLOWS: foam that boils in his pit's mouth and sprays to both sides, 64 by 34. The column (tools/ffspout.py) stands in the middle of it from its line SP_MOUTHY up, and is behind what
+    stands beside it. It is that water: white, and the column's three entries, which run outwards here."""
     import numpy as np
-    ink, foam, spray_, wet = (near(pal, *c) for c in ((10, 14, 50), (255, 255, 255), (150, 220, 240), (60, 160, 210)))
-    a = np.zeros((46, 64), np.uint8)
-    for y in range(46):
+    import ffspout as SP
+    foam = near(pal, 255, 255, 255)
+    cx, y0, h = SP.MOUTHX, SP.MOUTHY - 12, 34
+    a = np.zeros((h, 64), np.uint8)
+    # heads of bubbles: where from the mouth's middle and line, how large. White at the rim, and inside more and less of the water
+    heads = ((0, 10, 15, 10.5), (-13, 5.5, 7, 8), (13, 6.5, 7, 8.5), (-20.5, 12, 7, 6), (20.5, 12, 7.5, 6.5), (-27, 15, 5, 3.5), (27.5, 14.5, 5, 4), (-8, 15, 9, 6), (9, 15, 9, 6))
+    for y in range(h):
         for x in range(64):
-            d = abs(x - 31.5)
-            top = 3 + (d - 11) ** 2 / 13.0                       # (it opens to both sides and comes down again)
-            if d < 28 and 0 <= y - top < 6 - d * .1:
-                a[y, x] = foam if y - top < 2.2 else spray_ if y - top < 4 else wet
-            elif d < 28 and 7 < d and 6 <= y - top < 15 and (x * 5 + int(y - top) * 3) % 13 == 0:
-                a[y, x] = foam                                   # (drops)
-            elif y > 5 and d <= 5 + y * .05:
-                a[y, x] = (foam, spray_, foam, wet, spray_, foam, foam, foam)[int(d + (y // 5 & 1))]
-    solid = np.pad(a != 0, 1)
-    near_ = (solid[:-2, 1:-1] | solid[2:, 1:-1] | solid[1:-1, :-2] | solid[1:-1, 2:])
-    solid = solid[1:-1, 1:-1]
-    a[near_ & ~solid] = ink
-    return dict(x=136, y=558, w=64, h=46, raw=a.tobytes())
+            X, Y = x + .5 - 32, y + y0 + .5 - SP.MOUTHY
+            q = min(((X - u) / r) ** 2 + ((Y - v) / t) ** 2 for u, v, r, t in heads)
+            if q < 1:
+                d, n = (X * X + (1.7 * (Y - 9)) ** 2) ** .5, (x * 7 + y * 11 + x * y % 5) % 9
+                a[y, x] = foam if q > .7 and Y < 16 or n < 4 else SP.ENTRIES[-(int(d + n % 3) // 3) % 3]
+    for s in (-1, 1):                                               # the spray: three arcs a side, in drops
+        for w, top, n, k0 in ((9, 13, 5, 0), (16, 11, 6, 1), (21, 6, 6, 2)):
+            for k in range(n):
+                u = (k + .6) / n
+                x, y = int(32 + s * (9.5 + w * u)), int(SP.MOUTHY + 4 - top * 4 * u * (1 - u) * .97 + 9 * u * u - y0)
+                for dx, dy in ((0, 0), (0, 1), (s, 1)) if (k + k0) % 2 else ((0, 0), (0, 1)):
+                    if 0 <= x + dx < 64 and 0 <= y + dy < h and not a[y + dy, x + dx]:
+                        a[y + dy, x + dx] = foam if (k + dy) % 3 else SP.ENTRIES[(k + k0) % 3]
+    c = 32 - SP.WIDE // 2
+    a[:SP.MOUTHY - y0, c:c + SP.WIDE] = 0                          # (where the column stands is the column's)
+    return dict(x=cx - 32, y=y0, w=64, h=h, raw=a.tobytes())
 
 
 def held(sprites):

@@ -536,7 +536,7 @@ ffov_spout:
 .off:
     mov al, FFSPV_OFF
     cmp [ffov_jet], al
-    je .r
+    je .off1
 .ask:
     push ax
     call ffov_time
@@ -554,7 +554,8 @@ ffov_spout:
     or al, al
     jnz .stands
     mov [ffov_swept], al
-    ret
+    cmp byte [ffov_bshow + FFOV_BPIT], al
+    je .r                       ; (THE FOAM in the pit is of its water, and boils before it comes)
 .stands:
     mov ax, [ffe_cam]           ; (not while the view goes from one end to the other: that end's two are written with
     sub ax, 188                 ; its bank, as they were when that was put together, and the third by itself)
@@ -578,6 +579,10 @@ ffov_spout:
     cmp bl, FFOS_JETT
     jbe .g
 .r:
+    ret
+.off1:                          ; (no more: a foam that is to be seen yet boils)
+    cmp byte [ffov_bshow + FFOV_BPIT], al
+    jne .stands
     ret
 
 ; ffov_wet - ffov_draws' while the column stands. NOTHING IS DRAWN THAT MIGHT LIE BY IT: who swims keeps his place,
@@ -1166,7 +1171,7 @@ FFOV_BCLAM  equ 4
 FFOV_BLAD   equ 5               ; ...the boy, what is on his line, what the pelican has across his bill
 FFOV_BLINE  equ 6
 FFOV_BBILL  equ 7
-FFOV_BPIT   equ 8               ; ...and the whale's spout, out of the pit
+FFOV_BPIT   equ 8               ; ...and the foam in the pit, before the whale's spout and at its foot
 ffov_box:
     push ds
     pop es
@@ -2033,7 +2038,7 @@ ffov_boxat:                     ; where who stands stands: x, line, its first pi
     dw 204, 113, 70, 155
     dw 196, 163, 74, 191
     dw 56, 166, 76, 183
-    dw 136, 561, 79, 604
+    dw 136, 593, 79, 621
 ffov_poses: times 8 dw 0
 ffov_x:     times FFOV_N dw 0   ; where each is, and what it shows
 ffov_y:     times FFOV_N dw 0

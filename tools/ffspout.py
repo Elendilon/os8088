@@ -19,7 +19,7 @@ def of(name):
 
 CELLS, WIDE, ROWS, TWIDE, FIN0, NFIN, NPOSE = (of(n) for n in ("SP_CELLS", "SP_WIDE", "SP_TROWS", "SP_TWIDE", "SP_FIN0", "SP_NFIN", "SPF_NPOSE"))
 NCHG = of("SPF_NCHG")
-NRING, T0 = of("SP_NRING"), of("SP_T0")
+NRING, T0, MOUTHX, MOUTHY = of("SP_NRING"), of("SP_T0"), of("SP_MOUTHX"), of("SP_MOUTHY")
 ENTRIES = 191, 254, 255                                          # the three that take turns: nobody else's, at either end
 AWRY = 5                                                         # pixels a row of it may stand off the way the ball is carried (an image's straight piece of a bend)
 LAG = 3, 0, 6, 4, 1, 7, 2, 5, 8, 3, 0, 4                         # how far each of twelve pixels across is ahead
