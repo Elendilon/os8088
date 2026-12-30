@@ -91,6 +91,20 @@ def main():
                 else:
                     M.kernel_up(m)
                     check(True, "the recorded boot reached the desktop")
+                    h = int.from_bytes(m.read(m.sym("vid_h"), 2), "little")
+                    check(h == 184, "the OS leaves the recorder its 16 lines "
+                          "(%d)" % h)
+
+                    def rows():
+                        return b"".join(m.read(0xB8000 + 0x2000 * (y & 1) +
+                                               (y >> 1) * 80, 80)
+                                        for y in range(184, 200))
+                    r, t0 = rows(), m.read(m.sym("ticks"), 2)
+                    M.until(m, lambda _m: m.read(m.sym("ticks"), 2) != t0 and
+                            rows() != r, what="the live rows to move", limit=30)
+                    check(m.read(m.sym("sch_idle_body.rearm") - 1, 1) ==
+                          b"\xCC", "the idle hlt is the recorder's, and the "
+                          "rows go on past the boot")
     print("bootrec: %s" % ("FAIL: " + "; ".join(bad) if bad else "PASS"))
     return bool(bad)
 

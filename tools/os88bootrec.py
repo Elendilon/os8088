@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""os88bootrec - wrap a system disk in the BOOT RECORDER, and read its reports.
+"""os88bootrec - wrap a system disk in the FREEZE RECORDER, and read its reports.
 
     python3 tools/os88bootrec.py wrap build/os8088-360.img -o OUT.img
     python3 tools/os88bootrec.py names OUT.json 017B 0060:72AC 179B:0166
@@ -7,10 +7,10 @@
 
 SPEC.md 127.6 is the contract, tools/bootrec/bootrec.asm the recorder.
 
-For a machine that FREEZES DURING BOOT, in the hands of a user with a camera.
+For a machine that FREEZES, in the boot or the OS, and a user with a camera.
 The kernel on the disk is the shipped KERNEL.SYS, byte for byte: only the boot
-sector is replaced, two files are added (BOOTREC.SYS, BOOTLOG.TXT) and four
-drivers no boot reads make room for them (DROP). All the
+sector is replaced, two files are added (BOOTREC.SYS, BOOTLOG.TXT) and the
+drivers of DROP and DROP2 make room for them. All the
 instrumenting is done in RAM at stage 2's last jump, off tables this file makes
 from the kernel's own map and listing - so a report's numbers mean something
 only with the .json written beside the image. KEEP THAT FILE.
@@ -30,13 +30,17 @@ sys.path.insert(0, HERE)
 from os88fat import Fat12          # noqa: E402
 import os88layout                   # noqa: E402
 
-MON_KB = 32
+MON_KB = 48
+LF_BOOT, LF_ROLL = 1, 2
 HDR = 4
 LOG_BYTES = 8192
 # What the 360KB disk gives up for the two files: SPEC.md 127.1 rule 6's list,
 # none of it read by a boot (a floppy boot asks for HIBER.DRV only when the
 # disk carries a hibernation).
 DROP = ("SAVER.DRV", "HIBER.DRV", "RAMDISK.DRV", "RAMPAGE.DRV")
+# ...and, where those are not enough (the 360KB disk), the network's file
+# system and its page: a machine under test has no use for either.
+DROP2 = ("HTTPFS.DRV", "HTTPPAGE.DRV")
 DATA_OPS = {"db", "dw", "dd", "dq", "dt", "times", "incbin", "resb", "resw",
             "resd", "align", "alignb"}
 
@@ -95,9 +99,18 @@ LINE = re.compile(r"^ *\d+ (?:([0-9A-F]{8}) (\S+))? *(?:<\d+>)? ?(.*)$")
 LABEL = re.compile(r"^([A-Za-z_.$?@%][\w.$?@#~]*):?(?:\s|$)")
 
 
-def code_points(lines, off, sect):
+def vstarts(build):
+    """{section: vstart}, off kernel.map's summary: a listing counts from 0."""
+    with open(os.path.join(build, "kernel.map")) as f:
+        return dict((m[2], int(m[1], 16)) for m in re.finditer(
+            r"^ +([0-9A-F]+) +[0-9A-F]+ +[0-9A-F]+ +[0-9A-F]+ +\w+ +(\.\w+)$",
+            f.read(), re.M))
+
+
+def code_points(lines, off, sect, vstart):
     """{(section, offset): name} of the labels that stand on an INSTRUCTION in
-    `.ovl`, `.boot3` and TEXT, and of the calls in the first two."""
+    `.ovl`, `.boot3` and TEXT, of the calls in the first two, and of every
+    other routine of the resident kernel (`.text`'s and `.cold`'s globals)."""
     want = {}
     last = ""
     pend = []
@@ -130,13 +143,16 @@ def code_points(lines, off, sect):
         if not addr or not hexb or hexb.startswith("<"):
             continue
         a = int(addr, 16)
+        if pend:
+            a += vstart.get(where[pend[0]], 0)
         op = code.split()[0].lower() if code.split() else ""
         isdata = op in DATA_OPS or op == ""
         for n in pend:
             if off[n] == a and not isdata:
                 s = where[n]
                 g = n.split(".")[0]
-                if s in (".ovl", ".boot3") or (s == ".text" and g in TEXT):
+                if s in (".ovl", ".boot3") or (s == ".text" and g in TEXT) or \
+                        (s in (".text", ".cold") and n == g):
                     want.setdefault((s, a), n)
         pend = []
         if cursec in (".ovl", ".boot3") and op == "call" and last:
@@ -182,7 +198,8 @@ def wrap(a):
     with open(os.path.join(build, "kernel.bin"), "rb") as f:
         kern = f.read()
     kseg = equ["KERNEL_SEG"] if "KERNEL_SEG" in equ else 0x60
-    segs = {".text": kseg, ".ovl": equ["FAT_SEG"], ".boot3": equ["B3_SEG"]}
+    segs = {".text": kseg, ".ovl": equ["FAT_SEG"], ".boot3": equ["B3_SEG"],
+            ".cold": equ["COLD_SEG"]}
     pad = os88layout.boot2_pad()
     fat = Fat12(a.image)
     sysf = fat.read("KERNEL.SYS")
@@ -197,13 +214,12 @@ def wrap(a):
         at = os88layout.seg_at(segs[sec], kseg) + o
         return kern[at:at + n]
 
-    pts = code_points(lines, off, sect)
+    pts = code_points(lines, off, sect, vstarts(build))
     order = sorted(pts, key=lambda k: (segs[k[0]], k[1]))
     at = {}
     for n in off:                       # ...and who each call is OF
         at.setdefault((sect[n], off[n]), n)
     where = dict((v, k) for k, v in segs.items())
-    where[equ["COLD_SEG"]] = ".cold"
     where[equ["BLOB_SEG_AT"]] = ".boot2"
     for s, o in order:
         if pts[s, o].endswith(" call"):
@@ -216,7 +232,14 @@ def wrap(a):
                 t = (where.get(ts), to)
             pts[s, o] += " " + at.get(t, "(indirect)")
     names = [pts[k] for k in order]
-    tab = b"".join(struct.pack("<HHB", segs[s], o, 0) for s, o in order)
+
+    def flags(sec, name):
+        g = name.split(".")[0].split("+")[0]
+        boot = sec in (".ovl", ".boot3") or (sec == ".text" and g in TEXT)
+        roll = sec in (".text", ".cold") and g != "kmain"
+        return LF_BOOT * boot | LF_ROLL * roll
+    tab = b"".join(struct.pack("<HH", segs[s], o) + filebyte(s, o, 1) +
+                   bytes((flags(s, pts[s, o]),)) for s, o in order)
     desk = names.index("ui_task")
 
     # --- the variants' patches ------------------------------------------------
@@ -240,13 +263,22 @@ def wrap(a):
     h = off["sch_idle_body.rearm"] - 1
     assert filebyte(".text", h, 1) == b"\xF4", "the idle task's hlt moved"
     patch(0x02, kseg, h, b"\xF4", b"\x90")
+    # ...and THE SCREEN IS SIXTEEN LINES SHORTER, every variant: the CGA's and
+    # the Hercules's rows of the blob's vid_tab, which vid_init applies again
+    # after the handoff. The recorder's two live rows go under it.
+    for row, high in (((0xB800, 80, 1, 1, 0x2000, 0x4000, 0xC050, 640), 200),
+                      ((0xB000, 90, 3, 2, 0x2000, 0x8000, 0x805A, 720), 348)):
+        r = struct.pack("<9H", *row, high)
+        i = kern[:pad].find(r)
+        if i < 0 or kern[:pad].find(r, i + 1) >= 0:
+            raise SystemExit("os88bootrec: the blob's vid_tab moved")
+        patch(0x4000, equ["BLOB_SEG_AT"], i + 16, r[16:],
+              struct.pack("<H", high - 16))
     o = off["dsk_fdd_probe"]
     patch(0x04, segs[".ovl"], o, filebyte(".ovl", o, 3), b"\xB0\x01\xC3")
     o = off["drv_sniff"]
     patch(0x08, segs[".ovl"], o, filebyte(".ovl", o, 1), b"\xCB")
-    o = off["splf_anim"]
     blob = equ["BLOB_SEG_AT"]
-    patch(0x20, blob, o, kern[o:o + 1], b"\xCB")
 
     if a.hang:                          # the recorder's own test: stop there
         how, _, n = a.hang.partition(":")
@@ -301,9 +333,18 @@ def wrap(a):
     for n in DROP:
         if fat.find(n)[2] is not None:
             fat.delete(n)
+    room = (len(mon) + LOG_BYTES + 4096) // (fat.spc * fat.bps)
+    for n in DROP2:
+        if len(fat.free_clusters()) < room and fat.find(n)[2] is not None:
+            fat.delete(n)
     log = b"The boot recorder has not written a report on this disk yet.\r\n"
     loglba = add_file(fat, "BOOTLOG.TXT", log.ljust(LOG_BYTES))
     put(34, struct.pack("<%dH" % len(loglba), *loglba))
+    word(78, h)
+    for at_, n in ((80, "api_coldseg"), (84, "sch_cur"), (86, "sch_lock"),
+                   (88, "gfx_lock_flag"), (90, "fsx_task")):
+        word(at_, off[n])
+    word(82, equ["COLD_SEG"])
     title = (a.title or os.path.basename(a.image)).encode()[:39]
     mon[38:38 + len(title)] = title
     while len(mon) % 512:
@@ -311,7 +352,6 @@ def wrap(a):
     if len(mon) > bss:
         raise SystemExit("os88bootrec: %d bytes of recorder and tables, and "
                          "its bss is at %d" % (len(mon), bss))
-    log = b"The boot recorder has not written a report on this disk yet.\r\n"
     monlba = add_file(fat, "BOOTREC.SYS", bytes(mon))
     if a.readme:
         with open(a.readme, "rb") as f:
@@ -321,9 +361,9 @@ def wrap(a):
     # --- the boot sector: ours, with the volume's own BPB ---------------------
     bs = assemble("brboot.asm")
     bs[3:62] = boot[3:62]
-    if len(monlba) > 40:
-        raise SystemExit("os88bootrec: the loader's sector table holds 40")
-    struct.pack_into("<%dH" % (len(monlba) + 1), bs, 428, len(monlba), *monlba)
+    if len(monlba) > 64:
+        raise SystemExit("os88bootrec: the loader's sector table holds 64")
+    struct.pack_into("<%dH" % (len(monlba) + 1), bs, 380, len(monlba), *monlba)
     fat.img[:512] = bs
     with open(a.output, "wb") as f:
         f.write(fat.img)
@@ -368,7 +408,10 @@ def resolve(js, seg, o):
     for s, at, n in js["syms"]:
         if s in secs and at <= o and (best is None or at >= best[1]):
             best = (s, at, n)
-    return "%s+%Xh (%s)" % (best[2], o - best[1], best[0]) if best else "?"
+    if not best:
+        return ("not the kernel's: a program, or the recorder at the top of "
+                "memory (the idle hlt it executes)")
+    return "%s+%Xh (%s)" % (best[2], o - best[1], best[0])
 
 
 def names(a):

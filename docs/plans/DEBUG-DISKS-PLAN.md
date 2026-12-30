@@ -50,7 +50,8 @@ source, kept up to date as the drivers grow, and shipped in the release zip.
   drivers, the network card. Each follows 127.1's rules.
 - [x] **S7 The boot recorder** (SPEC.md 127.6): `make debugboot`, for a
   freeze BEFORE a debug disk can open its program. Built for
-  docs/FIELD-NOTES.md 78's 5155 with a 286 card; on demand, not shipped.
+  docs/FIELD-NOTES.md 78's 5155 with a 286 card, and carried into the OS for
+  79's; on demand, not shipped.
 
 ## Evidence
 

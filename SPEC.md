@@ -268268,21 +268268,23 @@ does not. Rule 5 holds with no `SYSTEM.CFG` (no driver to ask for), and rules
 and a probe added to the kernel's §9.9.1 handshake is a row added to §139's
 sections in the same change.
 
-### 127.6 The boot recorder (`make debugboot`; on demand, in no release)
+### 127.6 The freeze recorder (`make debugboot`; on demand, in no release)
 
 `build/debug-boot{-360,-720,-120,}.img`: the system disk of a geometry with
-`tools/bootrec/` in front of it, for a machine that **freezes during boot** in
-the hands of a user with a camera. It is not a debug disk by 127.1's rules (it
-opens no program) and not `bootdiag` (§2.9.10, a machine whose BIOS says
-`Disk error`): the kernel starts, and stops.
+`tools/bootrec/` in front of it, for a machine that **freezes** - during boot,
+or in the OS - in the hands of a user with a camera. It is not a debug disk by
+127.1's rules (it opens no program) and not `bootdiag` (§2.9.10, a machine
+whose BIOS says `Disk error`): the kernel starts, and stops. Where `KFZ=1`
+(§8.9) is a kernel built to show its last timer sample, this is the shipped
+kernel with everything outside it.
 
 **The kernel is the shipped one, byte for byte on the disk** - a freeze that is
 timing moves when the kernel is rebuilt (docs/FIELD-NOTES.md 61).
 `tools/os88bootrec.py wrap` replaces the boot sector (the original travels in
 the recorder and is entered at 0000:7C00), adds `BOOTREC.SYS` and
-`BOOTLOG.TXT`, drops four drivers no floppy boot reads, and writes the `.json`
-that names the report's numbers. The recorder takes 32KB off the top of
-memory and int 12h, then:
+`BOOTLOG.TXT`, drops drivers a machine under test does without (`DROP`,
+`DROP2`), and writes the `.json` that names the report's numbers. The recorder
+takes 48KB off the top of memory and int 12h, then:
 
 1. **a hardware page**: CPU, ROM date and model, option ROMs, ports (reads
    only), what the ROM answers to the kernel's own questions (int 15h
@@ -268292,30 +268294,63 @@ memory and int 12h, then:
    not). Each line shows before its question is asked, so a test that stops
    the machine is the last line up;
 2. **a menu**: normal, six single changes patched in RAM (the CPU reported as
-   an 8088, no `HLT`, no drive B: probe, no `drv_sniff`, the cache flushed
-   after each read, no splash animation), all six, and a single-stepped boot;
+   an 8088, no `HLT`, IRQ 3 held masked, no `drv_sniff`, the cache flushed
+   after each read, no drive B: probe), all six, and a single-stepped run;
 3. **at stage 2's `jmp 0060:0000`** (aimed at the recorder once stage 2 is
    running, so after stage 1's checksum): every 512-byte block of the expanded
-   kernel summed against the build, the variant's patches, and a **one-shot
+   kernel summed against the build, the variant's patches, a **one-shot
    `INT 3`** on every label and call of `.ovl` and `.boot3` and the boot's path
-   through `.text`;
-4. **while it boots**: the last three steps, the last int 13h and the sampled
-   `CS:IP` on scan rows 0-7 of a CGA's or Hercules's screen (none on a planar
-   one), written at the step itself, so **a freeze with interrupts off still
-   names its place**. IRQ0 is taken in FRONT of `sch_isr` after `sched_init`;
-5. **the report**, on a text screen: 30 s without a step or a BIOS call
-   (3 minutes without a step; 2 minutes without an `int 16h` poll once
-   `ui_task` ran), a CPU fault (0, 6, 7, 0Dh told from IRQ5 by the 8259), a
+   through `.text`, and one for good on the idle task's `hlt`;
+4. **two live rows, for the whole session**, under a desktop 16 scan lines
+   shorter: the CGA's and the Hercules's heights in the blob's `vid_tab` are
+   patched, so nothing in the OS draws there. A planar screen has none, and
+   they stand still while a program holds the screen (`[fsx_task]`). Each
+   field is written as it happens, so **a freeze with interrupts off leaves
+   its place on the glass**;
+5. **the report**, on a text screen: 30 s without a step or a BIOS call in the
+   boot (3 minutes without a step), 2 minutes without an `int 16h` poll once
+   `ui_task` ran, a CPU fault (0, 6, 7, 0Dh told from IRQ5 by the 8259), a
    stray `INT 3`, or Ctrl and both Shifts. Four pages, then written to
-   `BOOTLOG.TXT`. The machine is not given back.
+   `BOOTLOG.TXT`. The machine is not given back. It needs IRQ0; the rows do
+   not.
+
+The rows:
+
+```
+L0687 0257 026F  D0207=0000 0031 T01C5 0060:335E F0246 MAC 1
+I0------- H ------- C0100 G00  K0C79:084E P0100 Q0001 N00E2
+```
+
+- `L`: the last three **steps**, newest first. Once `ui_task` runs, eight
+  labels a tick of the resident kernel's routines (`.text` and `.cold`) are
+  planted again, each only over the byte it was built with, so these go on
+  saying what ran.
+- `D`: the last int 13h, `AX>` while it is inside the BIOS and `AX=status`
+  after (`!` = CF), and how many so far.
+- `T` ticks, then the last tick's interrupted `CS:IP` and `F`LAGS, the 8259's
+  `M`ask, and the menu's variant. A `CS` in the recorder's own segment (int
+  12h's top) is the idle `hlt`, which it executes itself.
+- `I`: IRQ0-7, the digit while that line is **inside its handler**; IRQ0 shows
+  `0` in the kernel's and `R` in the ROM's. A digit on a frozen screen is an
+  interrupt that never returned.
+- `H` while the CPU is in the idle `hlt`, `r` when it is not. `H` on a frozen
+  screen is a `HLT` nothing woke.
+- the next seven: int 10h 11h 12h 13h 15h 16h 1Ah, a digit while inside.
+- `C` `[sch_cur]` `[sch_lock]`, `G` `[gfx_lock_flag]`, `K` the interrupted
+  `SS:SP`, `P` the 8259's ISR and IRR, `Q` ticks since the desktop polled the
+  keyboard, `N` HLTs taken.
+
+**Nothing of the recorder's stands on a task's stack**: its hooks run on their
+own, and an IRQ's frame is moved aside and `back` put in its place rather than
+a second frame pushed. A handler that hooked over a front keeps that front as
+its old vector, so each new hook gets a front of its own (`irqhook`).
 
 `os88bootrec.py report IMG.json BOOTLOG.TXT` decodes a report, `names IMG.json
 017B 0060:72AC` what was read off a photograph. Blocks 00-03 always differ
 (the header's two words, the splash's variables). `wrap --hang
-spin|cli|ud:LABEL` makes a boot stop on purpose; `tests/bootrec.py` is that.
-The hooks keep to their own stack and pass each BIOS service's flags through
-unchanged, but a timer tick and a disk call do cost a little more than the
-shipped boot's.
+spin|cli|ud:LABEL` makes a run stop on purpose; `tests/bootrec.py` is that.
+Every hook costs a little: a tick is some milliseconds longer on an 8 MHz 286
+and more on an 8088, so a freeze that needs exact timing may move.
 
 ## 128. Wire Arena — a text-mode arena shooter (`apps/wirearena/`, `WIRERENA.O88`)
 

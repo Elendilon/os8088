@@ -6953,15 +6953,15 @@ debugdisks: $(DEBUGIMGS)
 	@echo "            build/debug-input{,-120,-720,-360}.img - boots into"
 	@echo "            INPUTCHK.O88 AUTO: keyboard + mouse report (SPEC.md 127.5)"
 
-# DEBUGBOOT - the BOOT RECORDER (SPEC.md 127.6): the shipped system disk of a
+# DEBUGBOOT - the FREEZE RECORDER (SPEC.md 127.6): the shipped system disk of a
 # geometry, its KERNEL.SYS untouched, behind a boot sector that watches it boot
-# and turns a freeze into four pages to photograph. The .json beside each image
+# and run, and puts what it was doing on the glass when it freezes. The .json beside each image
 # is what turns a report's numbers back into names (tools/os88bootrec.py
 # report): KEEP IT WITH THE IMAGE A USER WAS SENT. On demand and in no release.
 DEBUGBOOT := $(BUILD)/debug-boot-360.img $(BUILD)/debug-boot-720.img \
              $(BUILD)/debug-boot-120.img $(BUILD)/debug-boot.img
 .PHONY: debugboot
-#> [Test] debugboot :: the boot recorder: disks that report WHERE a boot freezes, for a user with a camera (SPEC.md 127.6)
+#> [Test] debugboot :: the freeze recorder: disks that show WHERE the boot or the OS froze, for a user with a camera (SPEC.md 127.6)
 debugboot: $(DEBUGBOOT)
 	@echo "debugboot: build/debug-boot{-360,-720,-120,}.img and a .json each -"
 	@echo "           send the image, KEEP the .json (tools/os88bootrec.py report)"

@@ -4809,3 +4809,26 @@ nothing waited.
 **The fix** is an `sti` after the call, one byte of the boot overlay, and the
 same in REDLINE's two `int 15h` calls. The reporter ran the fixed 360KB disk on
 the 5155 and it works.
+
+## 79. The same 5155 and 286 card: hard freezes in the OS, about as long after each launch (OPEN - not reproduced; the freeze recorder is out, SPEC.md 127.6)
+
+**Reported 2026-12-30**, note 78's reporter, on that fix's kernel: three hard
+freezes - *"once accessing A:"*, *"second time playing solitaire"*, *"third
+time when I tried using sticky apps"* - *"within a similar timespan after
+loading the program"*. Ctrl+Alt+Del does nothing and the keyboard's lights do
+not change.
+
+**What that says**: IRQ1 is not served either, so it is interrupts off for
+good, an IRQ left in service, or a CPU that has stopped - not a stuck program.
+
+**Not reproduced**: 86Box's IBM XT with an 8 MHz 286, 640KB, a CGA and a
+PicoMEM 2.x running its firmware (IRQ 3, a C: on its SD; `[dsk_pmhd]` set by
+hand to the unit stock firmware gets), on the plain kernel: A: and C: open, a
+folder open, a sticky app open, ~28 emulated minutes each, no freeze. So the
+suspects are what that machine has not got: the card's `HLT` against bus holds
+(DOS never halts and os8088's idle task always does), its cache against the
+PicoMEM's memory window, and the real PicoMEM's interrupts.
+
+**What to read first** in the photographs: row 1's `H` (halted and not woken)
+and `I` (an IRQ that never returned), then `L` and the BIOS digits. And
+whether menu 3, no `HLT`, still freezes.
