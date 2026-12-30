@@ -512,6 +512,12 @@ ffv_v_ballc:
     mov [ffv_under], bl
     mov [ffv_pdue], bl
     mov [ffv_nn], bx
+%ifdef FFV_STEADY
+    cmp [sp_on], bl             ; (carried up by the whale's column it does not turn, nor is it blurred: a box a third smaller)
+    je .turns
+    mov cx, [sp_frame]
+.turns:
+%endif
     mov [ffv_nfr], cx
     test si, FFG_HIDE
     jnz .placed
@@ -2094,13 +2100,15 @@ ffv_v_dshow:
     jnz .out
     cmp bp, 7 * 24              ; (the engine's FFE_DLCHUNK: it has the time, or has waited for as long as it may)
     jae .all
-    mov cl, FFV_DCWAIT
-    cmp byte [sp_on], 0         ; (while the whale's column grows a page waits longer for an image that has the time:
-    je .wait                    ; the ball goes before it)
-    mov cl, FFV_DCWAIT + SP_PAGE
-.wait:
-    cmp [ffv_dcage], cl
+    cmp byte [ffv_dcage], FFV_DCWAIT
     jb .fit
+    cmp byte [sp_on], 0         ; (while the whale's column leans a page waits for an image that has the time: its rows
+    je .all                     ; there cost four times those that stand upright)
+    mov ax, [sp_x]
+    cmp ax, [sp_ax]
+    jne .fit
+    test al, 3
+    jnz .fit
 .all:
     mov ax, FD_ALL
 .fit:

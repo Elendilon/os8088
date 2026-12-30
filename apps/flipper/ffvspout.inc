@@ -20,6 +20,9 @@
 ; WHEN THE BALL IS LET GO the column stands, and its foot comes up as fast as the played page's
 ; does: SP_RISE lines a refresh, from the pit.
 ;
+; TWO WAYS TO BUILD IT, `make FF_SPOUT=steady` and without: -DFFV_STEADY has the ball not turn while it is carried up and nobody
+; else move till the column is gone (here, FFV_BALLC, ffov_image), which is some 12k clocks an image; without it they all go on.
+;
 ; NEW: no ancestor (the played page's column, surf/play/play.src.html, is what it is like).
 ; =============================================================================
 SP_MOUTHX   equ 168             ; the pit's mouth, where it comes out of the foam (tools/ffsurfcast.py blows()): the middle
@@ -33,10 +36,11 @@ SP_MOST     equ 24              ; rows that go in one image...
 SP_MOST2    equ 32              ; (rows of a flipper's that go in one go)
 SP_FEW      equ 12              ; ...and by a flipper, whose rows cost three; and by the ball, whose cost six
 SP_LEAST    equ 3
+SP_LEAN     equ 16              ; ...and of its foot's where it leans
+SP_FEW1     equ 5               ; ...and by a flipper of a foot's when the ball is let go: it is in play
 SP_FOOT     equ 6               ; lines from the ball's middle to where the column stands under it: its last one
 SP_BELOW    equ 24              ; lines under the view that it is kept for when the ball is let go, as the view may come back
 SP_AHEAD    equ 16              ; rows over the ball whose plate is kept in an image that has the time...
-SP_PAGE     equ 5               ; looks more that a page waits for its display
 SP_TOP      equ 64              ; ...none over this line
 SP_RISE     equ 11              ; lines a refresh its foot comes up, let go
 SP_TIME     equ 14500           ; what may wait goes in an image that has the time: PIT counts to the sync for the one
@@ -140,12 +144,19 @@ ffv_sp:
     call ffv_spdown
 .new:
     call ffv_sptile             ; (a hold as short as none: what is still to come of the tile)
-    cmp byte [sp_tn], 4 * SP_TROWS
+    cmp byte [sp_tn], 4 * SP_TROWS + 1
     jb .new
-    call ffv_spplaces
     call ffv_spposes
     call ffv_spzones
     mov byte [sp_up], 1
+%ifdef FFV_STEADY
+    mov ax, [ffv_nfr]           ; (as it lay in the pit)
+    cmp ax, FFB_BLUR0
+    jb .rolls
+    xor ax, ax
+.rolls:
+    mov [sp_frame], ax
+%endif
     mov word [sp_ax], SP_MOUTHX
     mov ax, SP_MOUTHY
     mov [sp_t], ax
@@ -606,6 +617,9 @@ ffv_spdry:
     cmp byte [sp_boxed], 0
     jne .least
     mov bl, SP_FEW
+    cmp byte [sp_on], 0
+    jne .least
+    mov bl, SP_FEW1
 .least:
     cmp bx, [sp_must]
     jge .must
@@ -644,7 +658,7 @@ ffv_spfoot:
     shl si, 1
     mov dx, [bx + sp_px]
     cmp dx, [si + sp_px - 2]
-    jne .no
+    jne .lean
     mov si, [bx + sp_at]
     mov [sp_b], ax
     push ax
@@ -699,6 +713,55 @@ ffv_spfoot:
 .no:
     stc
     ret
+.lean:                          ; IT LEANS: row by row, each to where it stood
+    cmp cx, SP_LEAN
+    jbe .l0
+    mov si, cx                  ; (a few of them, the lowest)
+    sub si, SP_LEAN
+    add ax, si
+    shl si, 1
+    add bx, si
+    mov cx, SP_LEAN
+.l0:
+    mov [sp_b], ax
+    push ax
+    push bx
+    push cx
+    call ffv_lmode
+    pop cx
+    pop bx
+    pop ax
+    mov es, [ffv_vseg]
+    mov dl, 1                   ; DL = the rows that have theirs under SI yet, DH = none
+.l1:
+    dec dl
+    jnz .l2
+    push ax
+    push bx
+    push cx
+    call ffv_spring
+    mov si, di
+    mov dl, cl
+    pop cx
+    pop bx
+    pop ax
+.l2:
+    mov di, [bx + sp_at]
+    es movsb
+    es movsb
+    es movsb
+    es movsb
+    test byte [bx + sp_px], 3
+    jz .l4
+    es movsb
+    dec si
+.l4:
+    add si, byte FFV_STRIDE - 4
+    inc ax
+    inc bx
+    inc bx
+    loop .l1
+    jmp short .done
 
 ; ffv_spgrow - up to line AX, that included: straight from where its top row stands to under the ball. Clobbers
 ; everything but DS
@@ -2242,7 +2305,11 @@ ffv_spmend:
 ; -----------------------------------------------------------------------------
 ffv_sptile:
     cmp byte [sp_tn], 4 * SP_TROWS
-    jae .r
+    jb .piece
+    ja .r
+    inc byte [sp_tn]            ; (the last of them: where the plate's places are)
+    jmp ffv_spplaces
+.piece:
     mov bx, [ffv_lot]           ; (the block: behind the loose pictures' records)
     mov al, [bx + FFLO_NPIC]
     mov ah, FFLP_SIZE
@@ -2321,6 +2388,9 @@ sp_n:       dw 0
 sp_k:       dw 0                ; those of a go
 sp_s:       dw 0                ; where in an address a row begins
 sp_g:       dw 0                ; its place for the plate
+%ifdef FFV_STEADY
+sp_frame:   dw 0                ; the picture the ball keeps while it is carried
+%endif
 sp_xwas:    dw 0                ; the ball's x an image ago
 sp_must:    dw 0                ; the rows that have to go for want of a place for the next ones'
 sp_run:     dw 0                ; the rows from the last one to under the ball
