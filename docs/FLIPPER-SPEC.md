@@ -11140,3 +11140,9 @@ rows, written all or not at all (48): images with 100 units over wrote nothing f
 Late a minute as played (`ffplay.py`, three games of 40 s, before / now): a CGA 25 / 25 in EIGHT WAYS, 31 / 41 in ESCAPEMENT, 23 / 14 in 640K; a Hercules 16 / 24, 40 / 41, 20 / 20. All six: 155 / 165, and one build's figures differ by a third from run to run.
 
 **What it found**: a word of the engine that has a value in the source has 0 in a game, for the launch zeroes them. `[ffe_ownw]` had 12 so; every image without time then had a page forced into it on the two tables that do not write it, and a CGA had two or three times the late images. What is not 0 is written by who needs it.
+
+### 126.10 Attract is alive, and the window's picture has his eyes (2026-12-30)
+
+- **Attract takes no step**, so nobody went anywhere: gulls beat their wings and the diver swam where a reset had put them, and no event ever told Ocho a thing. `ffoq_image` (`ffocq.inc`) now asks `ffo_about` once an image, the model's own rule for who goes about; he looks after the first gull or the diver by turns (`[ffs_x]`, `[ffs_y]` are
+  theirs, for no ball is drawn); every 90 images one of `ffoq_turns` happens to him, and a leg's new fin makes him glad and blush: events for the cast alone (`ffoq_happens`), with no word and no sound. As the view leaves for a game all is reset, as before.
+- **The window's picture was painted with the plate's own palette**, in which entries that a state sets are nobody's: his eyes were blue, and gulls of all twelve places hung there in colours. `tools/ffsurf.py` `shots()` sets `eyes`, `birds` and `birds2` first. A table whose moving things are colours has to.
