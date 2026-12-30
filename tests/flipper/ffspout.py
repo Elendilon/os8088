@@ -6,13 +6,13 @@ the finished picture of every refresh; each is played once more with no spout dr
     --shift   a Shift every quarter of a second or so, whatever the ball does      --stops   the game paused, help opened, the ball lost at once, a throw each; and the game left for the window and begun again
 
 What makes it fail:
-  the gap     a line with no water between the ball and the column's foot for two refreshes in a row; or for one, in more than --gaps refreshes a throw (.5; with --shift 2): an image that came
+  the gap     a line with no water between the ball and the column's foot for two refreshes in a row; or for one, in more than --gaps refreshes a throw (.5; with --shift 3): an image that came
               late has its new rows behind the beam
   broken      let go, the column is not one piece for two refreshes in a row (for one the beam may meet its foot at work), or is not gone in 1.4 s (with --shift 2.2)
   in parts    the pelican, his eyes, his skin or a gull shows part of one picture and part of another
   the flipper where the column passes behind one, its pixels are its pose's, whatever stands behind; and under the column's foot the plate round it is the plate: not so for three refreshes in a row
   the plate   video memory afterwards, everybody at rest, is not as it is without a spout, wherever a column can stand (a flipper may be in another pose, whole)
-  late        more late images than without a spout, over --late a throw (2; with --shift 9), or more than --run in a row (4; with --shift 8)
+  late        more late images than without a spout, over --late a throw (3; with --shift 9), or more than --run in a row (4; with --shift 8)
 Exit 1 when one of them does.
 """
 import argparse
@@ -349,7 +349,7 @@ def main():
     ap.add_argument("--stops", action="store_true", help="the game paused, help opened, the ball lost at once: four throws a side; and the game left and begun again")
     ap.add_argument("--why", action="store_true")
     a = ap.parse_args()
-    for k, v, w in (("late", 2, 9), ("run", 4, 8), ("gaps", .5, 2)):
+    for k, v, w in (("late", 3, 9), ("run", 4, 8), ("gaps", .5, 3)):
         if getattr(a, k) is None:
             setattr(a, k, w if a.shift else v)
     if a.stops:

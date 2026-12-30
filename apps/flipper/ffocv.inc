@@ -553,13 +553,17 @@ ffov_spout:
 .up:
     cmp byte [ffs_state], FFST_CARRY
     jne .off
-    mov ah, [ffs_path]
-    mov al, FFSPV_UPL
-    cmp ah, FFOP_SPOUTL
-    je .ask
-    mov al, FFSPV_UP
-    cmp ah, FFOP_SPOUTR
-    je .ask
+    mov al, [ffs_path]          ; (the left way's is FFSPV_UPL, the right one's FFSPV_UP)
+    sub al, FFOP_SPOUTL
+    cmp al, 1
+    ja .off
+    shl al, 1
+    neg al
+    add al, FFSPV_UPL
+    jmp short .ask
+%if FFOP_SPOUTR != FFOP_SPOUTL + 1 || FFSPV_UPL != FFSPV_UP + 2
+ %error "ffov_spout: the ways' numbers and the module's"
+%endif
 .off:
     mov al, FFSPV_OFF
     cmp [ffov_jet], al
@@ -581,7 +585,6 @@ ffov_spout:
     or al, al
     jnz .stands
     mov [ffov_swept], al
-    mov [ffov_turned], al
     cmp byte [ffov_bshow + FFOV_BPIT], al
     je .r                       ; (THE FOAM in the pit is of its water, and boils before it comes)
 .stands:
@@ -615,7 +618,7 @@ ffov_spout:
 
 ; ffov_wet - ffov_draws' while the column stands. NOTHING IS DRAWN THAT MIGHT LIE BY IT: who swims keeps his place,
 ; who stands keeps his picture, and what the column will come over goes before it is there (the plate
-; is back when the column takes it down); his mouth is far from it. Clobbers all but DS
+; is back when the column takes it down). They are asked again behind it. Clobbers all but DS
 ffov_wet:
     and byte [ffov_need], ~FFOVD_HALF ; (what was begun is begun again)
     cmp byte [ffov_swept], 0
@@ -632,39 +635,25 @@ ffov_wet:
     xor ah, ah
     add ax, FFOV_JETW           ; (half of it and half of the column)
     mov cx, [ffov_x + si]
-    mov dx, cx
+    add cx, ax                  ; (off its middle by no more than that, either way)
+    shl ax, 1
     sub cx, FFOV_JETL
-    call .by
+    cmp cx, ax
     jbe .goes
-    mov cx, dx
-    sub cx, FFOV_JETR
-    call .by
+    sub cx, FFOV_JETR - FFOV_JETL
+    cmp cx, ax
     jbe .goes
 .n:
     dec bx
     jns .s
     inc byte [ffov_swept]
 .clear:
-    cmp byte [ffs_state], FFST_CARRY ; (nor his mouth while it grows, for want of time)
-    je .r
-    test byte [ffov_need], FFOVD_MOUTH
-    jz .r
-    cmp word [ffov_left], FFOV_CMOUTH + 2000
-    jb .r
-    jmp ffov_try_mouth
+    ret
 .goes:
     cmp byte [ffov_went], 0     ; (one an image)
-    jne .r
+    jne .clear
     mov al, 0FFh
     jmp ffov_asks
-.by:                            ; the flags of |CX| against AX
-    or cx, cx
-    jns .b1
-    neg cx
-.b1:
-    cmp cx, ax
-.r:
-    ret
 FFOV_CJET   equ 5000            ; PIT counts a piece of it may take that image
 FFOV_JETL   equ 76              ; where it stands over the pit's lines, left and right, and half of it with what it leans
 FFOV_JETR   equ 252
@@ -2107,11 +2096,8 @@ ffov_turns:
     jne .r
     mov al, [ffo + FFO_TURN + FFTN_NEED + FFTN_NSIZE]
     cbw
-    cmp [turn_next], ax
-    jae .r
-    cmp byte [ffov_turned], 0   ; (once a throw: they go round to the left's)
+    cmp word [turn_left], FFTN_MOST ; (before the first of all: they go round to the left's)
     jne .r
-    inc byte [ffov_turned]
     mov [turn_next], ax
 .r:
     ret
@@ -2188,7 +2174,6 @@ ffov_jet:   db 0                ; the whale's column stands...
 %ifndef FFV_STEADY
 ffov_calms: db 0                ; images that nobody moves in yet, for a flipper has
 %endif
-ffov_turned: db 0               ; ...the turning pairs' runs have begun where they are wanted first...
 ffov_swept: db 0                ; ...nobody is left where it comes by...
 ffov_flow:  db 0                ; ...and which of its three colours is where
 ffov_seen:  db 0                ; images since his head came under the board, to FFOV_STAYS
