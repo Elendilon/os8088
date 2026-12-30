@@ -4775,7 +4775,7 @@ requires it), and what the machine's firmware had set. If the MPU-401 is still
 missing, read mixer DFh, CAh, CCh, CDh and CEh first; if the FM is still an
 OPL2, read port 388h.
 
-## 78. IBM 5155 with an Orchid Tiny Turbo 286: the boot freezes at `Looking for Drives` (FIXED - SPEC.md 41.12.1; awaiting the reporter's run of it)
+## 78. IBM 5155 with an Orchid Tiny Turbo 286: the boot freezes at `Looking for Drives` (CLOSED - SPEC.md 41.12.1; confirmed by the reporter)
 
 **Reported 2026-12-28**, a user's post: the card was just installed and os8088
 "is not compatible with the 80286 CPU. Or at least this series of CPU upgrade
@@ -4808,4 +4808,5 @@ The first try at it, before the photographs, had a drive B: that answered, so
 nothing waited.
 
 **The fix** is an `sti` after the call, one byte of the boot overlay, and the
-same in REDLINE's two `int 15h` calls.
+same in REDLINE's two `int 15h` calls. The reporter ran the fixed 360KB disk on
+the 5155 and it works.
