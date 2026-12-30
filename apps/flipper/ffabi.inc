@@ -76,7 +76,7 @@ FFE_TABP    equ FFM_VERB + 2 * FFE_NVERB ; the engine's header: word, the
                                 ; table's code and head (FLIPPER-SPEC 85), the
                                 ; last of its segment
 %ifdef FF_TEST
-FFE_TABSZ   equ 36864           ; (the test engine has its logs in the last of it: every table leaves 1,500 and more)
+FFE_TABSZ   equ 37632           ; (the test engine has its logs too, and a part is 65,024 at the most)
 %else
 FFE_TABSZ   equ 37888           ; (the whole head is read there first; 34,816 + 1,024: FLIPPER-SPEC 118, 123.9; + 2,048: 126)
 %endif
@@ -953,7 +953,7 @@ FFJ_MAXSPR2 equ 104             ; ...and a CGA or a Hercules, whose lamps are
                                 ; boxes, in a table with 640K's engine
 FFJ_BYTES   equ 3072            ; ...and the most the chunk may be (a video
                                 ; module keeps a copy)...
-FFJ_BYTESV  equ 2592            ; ...and the most of it the VGA's module does: up to
+FFJ_BYTESV  equ 2640            ; ...and the most of it the VGA's module does: up to
                                 ; FFBK_PLAY's bytes, or all (Event Horizon's 1,927,
                                 ; EIGHT WAYS' 2,446;
                                 ; tools/fftable.py refuses more)

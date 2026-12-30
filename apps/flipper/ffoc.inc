@@ -448,10 +448,12 @@ ffp_held:
     jmp [ffo_heldt - 2 + bx]
 ffo_heldt:  dw .gondola, .on, .on, .spout, .gold, .clam, .scoop, .hook, .hook, .hook, .clam
 .gondola:
-    mov ax, 25000
+    mov ax, 10000
     mul word [ffs_pot]
     call ffo_pts2
-    mov ax, 2
+    cmp word [ffs_hang_t], 1    ; (again in the same HANG EIGHT: half. AX = 1 then, else 2)
+    mov ax, 1
+    adc al, 0
     xchg ax, [ffs_pot]
     mov [ffo_paid], ax          ; (for the displays)
     FP_EMIT FFEV_JACKPOT_
@@ -484,7 +486,11 @@ ffo_heldt:  dw .gondola, .on, .on, .spout, .gold, .clam, .scoop, .hook, .hook, .
     jz .sp
     test al, 1 << 3
     jz .sl
-    test byte [ffs_spouts], 1
+    push bx                     ; (of both, either)
+    mov ax, 2
+    call ffp_rnd
+    pop bx
+    or ax, ax
     jz .sp
 .sl:
     dec bx
@@ -704,10 +710,10 @@ ffp_wave_meets:
     push cx
     mov bx, ffs_rides
     call ffo_more
-    mov ax, 10000
+    mov ax, 5000
     cmp word [ffs_sun_t], 0
     je .p
-    mov ax, 20000
+    mov ax, 10000
 .p:
     mul word [ffs_rides]
     call ffo_pts2

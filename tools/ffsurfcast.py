@@ -21,7 +21,10 @@ SPLATS = {"land": ("splat0", 0), "sit": ("splat1", 0), "run": ("splat2", 0), "dr
 # what the plate has. (A clam that shuts is 959 addresses, and no cell holds her: what shuts is her inside)
 BOXES = [("BOAT", ["wreckfin", "gold0", "gold1"]), ("MORAY", ["moray-out", "moray-in", "moray-hit", "moray-bare"]), ("CAR", [None, "car-open", "car-in"]),
          ("SPLAT", [None] + list(SPLATS.values())), ("CLAM", ["clam-open", "clam-pearl", "clam-lid"]),
-         ("FOOT", ["boy-fin", None]), ("LAD", [None, "lad-hit", "lad-cheer", "lad-tug"]), ("LINE", [None, "line-fish"]), ("BILL", ["bill-fin", None, "bill-fish"]), ("PIT", [None, "blows"])]
+         ("FOOT", ["boy-fin", None]), ("LAD", [None, "lad-hit", "lad-cheer", "lad-tug"]), ("LINE", [None, "line-fish"]), ("BILL", ["bill-fin", None, "bill-fish"]), ("PIT", [None, "blows"]),
+         ("CRAB", [None, "crab-shut", "crab-wide"]), ("LID", ["moray-out", "moray-out-lid", "moray-in", "moray-in-lid"]), ("JAW", ["moray-out", "moray-out-jaw", "moray-bare", "moray-bare-jaw"])]
+# ...and two that LIE OVER ANOTHER, the moray's: of two pictures of him, one after the other here, the addresses that differ and no more. 0 is as he was drawn, and nobody's picture
+OVER = ("LID", "JAW")
 BILLFIN = ("..KKKKK.......KKKKKK....", ".KYYYYYKKKKKKKLLLLLLKK..", "KYYYYYYYYKLLLLLBBBBBBBK.", "KYKKKYYYYKLBBBBBBBBBBBBK", "KYKKKKYYYKSSSSSSBBBBBBK.", "KYYYYYYYyKBBBBBBSSSSSSK.",
            ".KyyyyyyyKBBBBBBBBBBBBBK", "..KKKKyyyKSSSSBBBBBBBBK.", "......KKKKDDDDSSSSBBDK..", "..........KKKDDDDDSSSSK.", ".............KKKKDDDDDK.", ".................KKKKK..")
 
@@ -117,13 +120,14 @@ def boxes(bare, sprites, pal, used):
         px = np.frombuffer(s.get("raw") or base64.b64decode(s["px"]), np.uint8).reshape(s["h"], s["w"])
         win = pic[s["y"] + dy:s["y"] + dy + s["h"], s["x"]:s["x"] + s["w"]]
         win[px[:, :win.shape[1]] != 0] = px[:, :win.shape[1]][px[:, :win.shape[1]] != 0]
-    order = ["CLAM", "MORAY", "BOAT", "BILL", "LAD", "LINE", "PIT", "CAR", "SPLAT", "FOOT"]               # (as ffsurf.py CAST paints them on the plate: where two meet by a pixel each has the other as a game begins)
+    order = ["CLAM", "MORAY", "BOAT", "BILL", "LAD", "LINE", "PIT", "CAR", "SPLAT", "FOOT", "CRAB"]               # (as ffsurf.py CAST paints them on the plate: where two meet by a pixel each has the other as a game begins)
+    flippers = used
     for name, poses in BOXES:
         pics = []
         for q in poses:
             pic = bare.copy()
             for n in order:
-                z = q if n == name else dict(BOXES)[n][0]
+                z = q if n == name or name in OVER and n == "MORAY" else dict(BOXES)[n][0]
                 if z:
                     lay(pic, z)
             mid = pic[200:424]                                      # (between the ends no colour is an end's: a view of the other end has it another)
@@ -131,6 +135,12 @@ def boxes(bare, sprites, pal, used):
                 mid[mid == e] = near(pal, *(int(v) for v in pal[e]))
             pics.append(pic)
         t = np.stack(pics)
+        if name in OVER:
+            m = [np.repeat((t[k & ~1] != t[k | 1]).reshape(-1, 80, 4).any(2) & ~flippers, 4, 1) for k in range(len(t))]
+            ys, xs = np.nonzero(np.any(m, 0))
+            y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min() // 4 * 4, xs.max() // 4 * 4 + 4
+            out.append((name, int(x0), int(y0), [np.where(a, q, HOLE).astype(np.uint8)[y0:y1, x0:x1] for a, q in zip(m, t)], 0))
+            continue
         any_ = (t != t[0]).any(0).reshape(-1, 80, 4).any(2)
         cut, any_ = int((any_ & used).sum()), any_ & ~used
         used = used | any_                                          # (nor one that another of them does)

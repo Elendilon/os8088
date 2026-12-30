@@ -192,8 +192,8 @@ class Show:
         if n in CLEARS:
             self.msg = self.then = None
         if n in SAYS:
-            f = dict(THROW=5000 * x, KNOCK=25000 * S.pot, CLEAN=2500 * x, JACKPOT=25000 * self.pot * x, GOLD=3000 * S.golds * x, PEARL=3000 * S.pearls * x,
-                     RIDE=10000 * S.rides * (2 if S.sun_t else 1) * x, SPOUT=25000 * S.spouts * x).get(n)
+            f = dict(THROW=5000 * x, KNOCK=10000 * S.pot, CLEAN=2500 * x, JACKPOT=10000 * self.pot * x, GOLD=3000 * S.golds * x, PEARL=3000 * S.pearls * x,
+                     RIDE=5000 * S.rides * (2 if S.sun_t else 1) * x, SPOUT=15000 * S.spouts * x).get(n)
             self.say(*SAYS[n], figures={} if f is None else dict(POINTS=f))
         elif n == "MORE":
             self.say("more", 3, 4, dict(FIN=FINS[a], POINTS=1000 * x))

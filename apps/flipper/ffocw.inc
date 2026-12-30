@@ -173,18 +173,18 @@ ffow_event:
     FFOW_PAID 3000, [ffs_pearls]
     FFOW_SAY APEARL, 3, 5
 .spout:
-    FFOW_PAID 25000, [ffs_spouts]
+    FFOW_PAID 15000, [ffs_spouts]
     FFOW_SAY BLOWS, 4, 5
 .jackpot:                       ; (the rules' word of what was behind the door)
-    FFOW_PAID 25000, [ffo_paid]
+    FFOW_PAID 10000, [ffo_paid]
     FFOW_SAY OVERBORD, 4, 7
 .knock:                         ; what is behind it now
-    mov ax, 25000
+    mov ax, 10000
     mul word [ffs_pot]
     call ffow_paid.keep
     FFOW_SAY KNOCK, 4, 4
 .ride:                          ; (twice in a SUNDAY SET)
-    mov ax, 10000
+    mov ax, 5000
     cmp word [ffs_sun_t], 0
     je .ride1
     shl ax, 1

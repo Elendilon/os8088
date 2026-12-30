@@ -77,7 +77,7 @@ FFOVW_%1 equ 2 * FFOVW_N
 %endmacro
     FFOVW WAVE, SKIN, CURRENT, SEA, UNDER, WING, GAZE, LOOK, PELICAN, FISH
 FFOVW_SOON  equ 2 * FFOVW_N     ; (from here on they may wait an image: one of them in an image, and none for
-    FFOVW LAMPS, BOX            ; three while a flipper is at work or it is long)
+    FFOVW LAMPS, BOX, IDLE      ; three while a flipper is at work or it is long)
 
 ; PIT counts to the sync that a piece of work wants, with what comes after it in the image: the
 ; display's look, the ball composed, the frame's end
@@ -691,7 +691,7 @@ ffov_sched:
     align 2, db 0
 ffov_procs:
     dw ffov_wave, ffov_skin, ffov_current, ffov_sea, ffov_under, ffov_wing, ffov_gaze, ffov_look
-    dw ffov_pelican, ffov_fish, ffov_lamps, ffov_box
+    dw ffov_pelican, ffov_fish, ffov_lamps, ffov_box, ffov_idle
 %if ($ - ffov_procs) / 2 != FFOVW_N
  %error "ffov_procs: a proc for each of FFOVW_*"
 %endif
@@ -1208,7 +1208,7 @@ ffov_lamps:
 ; WHO STANDS AND IS DRAWN when he is another: [ffov_bwant], in boxes()' order. Asked now and then,
 ; and when something happened to one
 ; -----------------------------------------------------------------------------
-FFOV_NBOX   equ 10
+FFOV_NBOX   equ 13
 FFOV_BBOAT  equ 0
 FFOV_BMORAY equ 1
 FFOV_BCAR   equ 2
@@ -1218,7 +1218,10 @@ FFOV_BFOOT  equ 5               ; ...the boy's foot: his second fin on it, till 
 FFOV_BLAD   equ 6               ; ...the boy, what is on his line, what the pelican has across his bill
 FFOV_BLINE  equ 7
 FFOV_BBILL  equ 8
-FFOV_BPIT   equ 9               ; ...and the foam in the pit, before the whale's spout and at its foot
+FFOV_BCRAB  equ 10              ; ...the crab's claws
+FFOV_BLID   equ 11              ; ...and two that lie over the moray's, his lids and his jaw: 0 is as he was drawn, then a pair
+FFOV_BJAW   equ 12              ; for each of two pictures of him, as he was drawn once more, and the other
+FFOV_BPIT   equ 9               ; ...the foam in the pit, before the whale's spout and at its foot
 ffov_box:
     push ds
     pop es
@@ -1333,6 +1336,35 @@ ffov_box:
     inc ax
 .pit:
     stosb
+    mov dl, [ffov_idf]          ; WHO SITS THERE AND BREATHES (ffov_idle)
+    mov al, dl
+    shr al, 1
+    shr al, 1
+    stosb
+    mov dh, [ffov_bshow + FFOV_BMORAY]
+    mov ah, 1                   ; (his lids: a pair for him with his teeth in the paddle or without, one for him in his hole)
+    cmp dh, 1
+    jb .lid
+    mov ah, 3
+    je .lid
+    mov ah, 1
+    cmp dh, 3
+    je .lid
+    mov ah, 0
+.lid:
+    mov bx, FFOV_BLID
+    call ffov_over
+    mov ah, 1                   ; (his jaw: with the paddle, and without)
+    cmp dh, 1
+    jb .jaw
+    mov ah, 3
+    cmp dh, ah
+    je .jaw
+    mov ah, 0
+.jaw:
+    inc bx
+    shr dl, 1
+    call ffov_over
 %if FFOF_PELICAN != 0
  %error "ffov_box: the pelican's fin is not the first"
 %endif
@@ -1345,6 +1377,68 @@ ffov_box:
 .r:
     mov ax, 28
     ret
+
+; ffov_over - what lies over the moray, box BX: DL bit 0 = it is to be the other of the pair that begins with
+; AH (0: he has none now) -> stored. While he is about to be another it stays as it is
+ffov_over:
+    mov al, [ffov_bshow + bx]
+    cmp dh, [ffov_bwant + FFOV_BMORAY]
+    jne .s
+    or ah, ah
+    jz .s
+    test dl, 1
+    jz .one
+    inc ah
+    jmp short .set
+.one:
+    or al, al                   ; (as he was drawn: nothing to put back)
+    jz .s
+.set:
+    mov al, ah
+.s:
+    stosb
+    ret
+
+; ffov_idle - WHO SITS THERE ALL GAME IS NOT DEAD: the moray breathes, and shuts his eyes now and then; the crab
+; opens and shuts his claws. [ffov_idf] = bit 0 his lids, bit 1 his jaw, bits 2 and 3 the claws' picture; nobody
+; begins anything out of the view. A few dozen addresses each, when an image has the time
+ffov_idle:
+    mov bl, [ffov_idn]
+    xor bh, bh
+    mov ax, [bx + ffov_idles]
+    inc bx
+    inc bx
+    cmp bl, FFOV_NIDLE
+    jb .n
+    xor bl, bl
+.n:
+    mov [ffov_idn], bl
+    mov cx, [ffe_cam]
+    cmp cx, 340                 ; (the moray is at line 529 to 555)
+    jae .eel
+    and al, ~3
+.eel:
+    sub cx, 95                  ; (the crab at 285 to 295)
+    cmp cx, 185
+    jbe .crab
+    and al, 3
+.crab:
+    push ax
+    cmp al, [ffov_idf]
+    je .same
+    mov [ffov_idf], al
+    call ffov_box
+.same:
+    pop ax
+    mov al, ah
+    xor ah, ah
+    ret
+ffov_idles:                     ; what of it, and for how many steps (a 140th of a second, about)
+    db 2 | 8, 30, 2 | 4, 14, 8, 14, 4, 14, 0, 150, 1, 12, 0, 70, 2, 44, 0, 130
+    db 2 | 8, 30, 2 | 4, 14, 0, 40, 1, 12, 0, 16, 1, 12, 0, 220
+FFOV_NIDLE  equ $ - ffov_idles
+ffov_idn:   db 0
+ffov_idf:   db 0
 
 ; -----------------------------------------------------------------------------
 ; ffov_draws - ONE THING, by [ffov_need]: what is begun; his mouth, when it has waited; what goes with
@@ -1538,6 +1632,11 @@ ffov_draws:
     or bl, bl
     js .loose
     mov [ffov_bshow + bx], al
+    cmp bl, FFOV_BMORAY         ; (he is drawn anew, and what lay over him is not there)
+    jne .r1
+    xor ax, ax
+    mov [ffov_bshow + FFOV_BLID], ax
+    mov [ffov_bwant + FFOV_BLID], ax
 .r1:
     ret
 .loose:
@@ -1610,12 +1709,15 @@ ffov_try_box:
     clc
     ret
 .this:
+    cmp bl, FFOV_BCRAB          ; (who sits there and breathes has time)
+    jae .calm
     cmp bl, FFOV_BLAD           ; (the boy is glad, or himself again, or has a fish: that has time)
     jb .met
     cmp bl, FFOV_BLINE
     ja .met
     cmp al, 1
     je .met
+.calm:
     and byte [ffov_need], ~FFOVD_RUSH
     cmp word [ffov_left], FFOV_CPART
     jb .no
@@ -1703,7 +1805,7 @@ ffov_try_peek:
     inc byte [ffov_seen]
 .n:
     mov cx, [ffe_cam]
-    cmp cx, 80
+    cmp cx, FFOC_HIDES          ; (no two of him)
     jb .away
     cmp cx, 400
     ja .away
@@ -2118,6 +2220,9 @@ ffov_boxat:                     ; where who stands stands: x, line, its first pi
     dw 196, 163, 76, 191
     dw 56, 166, 78, 183
     dw 136, 593, 81, 621
+    dw 272, 285, 83, 295
+    dw 284, 529, 85, 541
+    dw 276, 542, 89, 555
 ffov_poses: times 8 dw 0
 ffov_x:     times FFOV_N dw 0   ; where each is, and what it shows
 ffov_y:     times FFOV_N dw 0

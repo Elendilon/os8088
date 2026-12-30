@@ -11102,6 +11102,21 @@ Late a minute as played (`ffplay.py`, three games of 40 s, before / now): a CGA 
   theirs, for no ball is drawn); every 90 images one of `ffoq_turns` happens to him, and a leg's new fin makes him glad and blush: events for the cast alone (`ffoq_happens`), with no word and no sound. As the view leaves for a game all is reset, as before.
 - **The window's picture was painted with the plate's own palette**, in which entries that a state sets are nobody's: his eyes were blue, and gulls of all twelve places hung there in colours. `tools/ffsurf.py` `shots()` sets `eyes`, `birds` and `birds2` first. A table whose moving things are colours has to.
 
+### 126.11 The whale's spout is a column, all the way up (2026-12-30)
+
+The owner: *"Build the full spout"*, then *"the whale spout and the spout that the balls ride up overlap weirdly"*, *"sometimes it seems to shoot up from the side it is not on, and sometimes the spout is disconnected entirely from the lower spout"*. A VGA's (`ffvspout.inc`, whose head says how; `tools/ffspout.py`); a CGA and a Hercules have
+the fountain they had.
+
+- **Nothing of it is drawn twice.** An image draws the rows the ball has left since the last; that the water runs is three entries that take turns, 191 and the two that each end had over (`FFOS_JETL`, `_JET`, `_JETT`). There are none free now but by sharing.
+- **The plate under it is kept in video memory**, in the places of loose things that are not drawn while it stands, so it takes no RAM. It passes behind two flippers a side; the table says of each of their poses which pixels of the column are free.
+- **The fountain is its foot**: foam in the pit's mouth (`PIT`), a second before the ball goes, of the same water. The ways out of the pit are one curve each (`osim.py` `P_SPOUTL`, `P_SPOUTR`: every card's).
+- **The whale draws its breath, and the ball to the middle of the pit** (`PIT`, `ffo_suck`: a 32nd of what is left a step, for every card). It has the ball wherever that met it, x 124 to 207, and the water starts in the middle: the ball rose beside it, or crossed it.
+- **The ball turns and everybody goes on meanwhile**, which the owner played and chose. `make FF_SPOUT=steady` has them hold still, for whoever compares.
+- Let go, its foot comes up 11 lines a refresh, and the foam goes last.
+
+`tests/flipper/ffspout.py` throws from five places in the pit, reads every refresh, and plays each throw once more without a spout. Late images a throw, five a side and no flipper touched: 2.0 with it, 1.5 to 2 without. With a Shift every quarter of a second it is about twice today's, up to 4 in a row; and in an image that comes late the rows under the ball are
+missing for one refresh, a few lines.
+
 ### 126.12 The boy has both his fins, and the shoal is struck (2026-12-30)
 
 - **The boy was barefoot from the first ball**: on a VGA he is the trial's plate, which has him with one fin. His second is a box now, `FOOT` (`FFOV_BFOOT`), on him till it is won; and Ocho's upper right waits for it, as for the others' (`ffov_given`). Where `eightways.py` lets that fin hang the upper right comes by as it goes up, 41
@@ -11111,4 +11126,7 @@ Late a minute as played (`ffplay.py`, three games of 40 s, before / now): a CGA 
 
 - **A ball out of breath is flat, and no longer round as well**: a VGA drew the flat one as a loose thing and the round one over it all the way down (a small card had `[ffe_hide]` from `ffox_props`). `[ffo_flat]` is set in the image the flat one is there, and hides the other till the way down is over.
 
-`ffscene.py fish`, `moray` and `flat` hold these on the glass.
+- **He ducks only when his eyes above are out of the view** (`FFOC_HIDES`, 276; `ocast.py` `HIDES`), on every card: a head under the board with his face over it in one view was two of him.
+- **The moray breathes and blinks, and the crab snaps** (`ffov_idle`): `CRAB`, and `LID` and `JAW`, which lie over the moray's box and have only the addresses that differ, 18 to 75 for his 430. Of those two 0 is "as he was drawn", and he sets them so when he is drawn. Asked only when in the view, and only of an image that has the time.
+
+`ffscene.py fish`, `moray`, `flat` and `duck` hold these on the glass.

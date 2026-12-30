@@ -11,6 +11,7 @@ A LABEL MAP says which entry a pixel has; a state is a list of colours for the e
 the lighthouse's beam and the wind are gone for it, the sun's rays and the pennant stand still, and the sea, the line and the light under it have fewer steps.
 """
 import base64
+import inspect
 import json
 import math
 import os
@@ -444,6 +445,7 @@ def game(t):
                   eyes=[f(eye_state(g, l_, (X, X))) for l_ in ("open", "shock") for g in range(6)], lids=[f(eye_state(g, l_, (X, X))) for l_, g in (("half", 3), ("half", 4), ("half", 5), ("shut", 4))])
     J = dict(states=states, idx=base64.b64encode(zlib.compress(ix.tobytes(), 9)).decode(), pal=b(t["pal"]), mbox=MBOX, mouths=m, places=places(), eyes=t["eyes"], birds=t["bat"], pelican=t["pat"],
              flat=t["flat"], crest=t["crest"], ladbox=BOY, lads={k: b(v) for k, v in t["lads"].items()}, footbox=FOOT, foot=b(t["foot"]),
+             idle={n: dict(x=v[0], y=v[1], w=v[2], h=v[3], px=b(v[4])) for n, v in dict(eel(), **crabs(t["ix"])).items()},
              runs={n: dict(at=r["at"], n=r["n"], ms=r["ms"], frames=[b(f) for f in r["frames"]], **{q: b(r[q]) for q in ("on", "off") if q in r}) for n, r in t["runs"].items()},
              more={n: {k: dict(ms=v["ms"], frames=[b(f) for f in v["frames"]]) for k, v in q.items()} for n, q in t["more"].items()})
     open(GAME, "w").write(json.dumps(J, separators=(",", ":")) + "\n")
@@ -516,6 +518,45 @@ def foot(clean):
         W.finart = real
     two = A.ix[y0:y1, x0:x1]
     return np.where(two != clean[y0:y1, x0:x1], two, 0).astype(np.uint8)
+
+
+def eel():
+    """The moray, who sits there: with his lids shut, and with his jaw further down, over each picture of him that is there for long. -> {name: (x, y, w, h, pixels)}"""
+    src = inspect.getsource(W.moray)
+    lids = (('    A.put(ell(-5.8 if not hit', '    0 and A.put(ell(-5.8 if not hit'), ('A.put(e, "fin", 0.92, 1.1, name="ee")', 'A.put(e, "eel", 0.42, 1.1, name="ee")'),
+            ('        A.put(e & above(lambda X: -6.8', '        A.put(cap([(-9, -4.6), (-5, -3.4), (-1.2, -5.2)], 0.7), "ink", 0, clip="ee")\n        0 and A.put(e & above(lambda X: -6.8'),
+            ('        A.put(e & above(lambda X: -7.8', '        0 and A.put(e & above(lambda X: -7.8'),
+            ('A.put(ell(ex, -2, 2.9, 3.0), "fin", 0.95, 0.9)', 'A.put(cap([(ex - 2.4, -1.4), (ex + 2.4, -1.4)], 0.7), "eel", 0.5, 0)'), ('A.put(ell(ex - 0.6, -1.6, 0.9, 1.9), "ink", 0)', 'pass'))
+    jaw = (("op = 7 if hit else 4", "op = 7"),)
+    out = {}
+    x0, y0, x1, y1 = 232, 500, 320, 592
+    for name, pose, how in (("out-lid", "out", lids), ("in-lid", "in", lids), ("out-jaw", "out", jaw), ("bare-jaw", "bare", jaw)):
+        s = src
+        for a, b in how:
+            assert s.count(a) == 1, a
+            s = s.replace(a, b)
+        its = dict(W.__dict__)
+        exec(s, its)
+        A = W.Art(0, 0, 320, 640)
+        its["moray"](A, pose)
+        out["moray-" + name] = x0, y0, x1 - x0, y1 - y0, A.ix[y0:y1, x0:x1].astype(np.uint8)
+    return out
+
+
+def crabs(whole):
+    """The crab with his claws shut, and wide: what is another on the whole table then."""
+    real, out = W.crab, {}
+    try:
+        for name, snap in (("shut", 0.0), ("wide", 2.2)):
+            W.crab = lambda A, x, line, _, snap=snap: real(A, x, line, snap)
+            ix = table()["ix"]
+            y, x = np.nonzero(ix != whole)
+            x0, y0, x1, y1 = x.min(), y.min(), x.max() + 1, y.max() + 1
+            assert x0 > 260 and 270 < y0 and y1 < 320, "a crab's claws and more"
+            out["crab-" + name] = int(x0), int(y0), int(x1 - x0), int(y1 - y0), np.where(ix != whole, ix, 0)[y0:y1, x0:x1].astype(np.uint8)
+    finally:
+        W.crab = real
+    return out
 
 
 # ------------------------------------------------------------------------------------- the page to play with
