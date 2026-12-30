@@ -11109,4 +11109,6 @@ Late a minute as played (`ffplay.py`, three games of 40 s, before / now): a CGA 
 - **The shoal that is met stays where it was, is struck and goes out**: nothing of it is drawn meanwhile. Its light and its shade are entries 7 and 11 (`ffsurfcast.py` `FRY`), two of the art's 48 that nothing was painted in; `FFOS_FISH` and `FFOS_FISH2` show white, gold, white, gold, gold, a light water and four steps to the deep's colour, `FFOV_FRYT` steps each,
   and then it is taken away. The splash that stood for it is a small card's still. The art has the two entries as it swims, in each look, so the plate may not be painted in them: `art_()` refuses.
 
-`ffscene.py fish` and `moray` hold both on the glass.
+- **A ball out of breath is flat, and no longer round as well**: a VGA drew the flat one as a loose thing and the round one over it all the way down (a small card had `[ffe_hide]` from `ffox_props`). `[ffo_flat]` is set in the image the flat one is there, and hides the other till the way down is over.
+
+`ffscene.py fish`, `moray` and `flat` hold these on the glass.
