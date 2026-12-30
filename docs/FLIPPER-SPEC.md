@@ -11104,7 +11104,7 @@ The owner: *"what we can't have is a display get a letter or two then just stay 
 - A clip's pictures are written as they were.
 
 **The words themselves come sooner** in EIGHT WAYS (`FFG_PIECES`, `ffpages.inc`; the canvas is in RAM, and nothing of this is seen). An image has 1,000 to 5,000 counts left and a line of large letters was one thing of 4,200, passed over in most. It is drawn three letters a time, small ones by five, a bar by four cells; the
-large ones on a dark canvas for 1,440 clocks each and not 1,950; and a page on its way has a turn in every four images that had no time (`[ffe_ownw]`). Before, a turn that was forced could be put off three times more, each behind twelve images.
+large ones on a dark canvas for 1,440 clocks each and not 1,950; and a page on its way has a turn in every four images that had no time (`[ffe_owns]`). Before, a turn that was forced could be put off three times more, each behind twelve images.
 
 Games of 45 s on a PVGA1A, the same keys (`ffwhole.py --both --seed 21,11`), before and now:
 
