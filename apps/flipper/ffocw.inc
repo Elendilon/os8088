@@ -888,10 +888,10 @@ ffow_draw:                      ; FFTH_PAGE
     jne .way
     cmp byte [ffg_st], FFG_LIVE
     jne .way
-    mov byte [ffe_ownw], FFE_OWNWAIT
+    mov byte [ffe_owns], 0
     FSW_DRAW ffow_pg, ffow_over, FFOW_LEAST
 .way:
-    mov byte [ffe_ownw], FFOW_TURNS
+    mov byte [ffe_owns], FFE_OWNWAIT - FFOW_TURNS
     cmp word [ffe_dleft], FFE_OWNLEAST
     je .given
     inc byte [ffow_over + 1]
