@@ -100,7 +100,7 @@ def field():
         import OpenEXR
         _f = {}
         for k in ('low', 'high', 'back', 'sky', 'win'):
-            c = OpenEXR.File(P + 'field_%s.exr' % k).channels(); v = np.asarray(c[[x for x in c if x.startswith('RGB')][0]].pixels, np.float32)
+            c = OpenEXR.File(P + __import__('layout').FIELDNAME + '_%s.exr' % k).channels(); v = np.asarray(c[[x for x in c if x.startswith('RGB')][0]].pixels, np.float32)
             y0 = int(round(TOPL * 1.2 * K)); _f['y0'] = y0
             _f[k] = np.stack([np.asarray(Image.fromarray(v[..., q]).resize((W, H - y0), Image.BICUBIC)) for q in range(4)], -1)
     return _f
@@ -141,7 +141,7 @@ def art(look, fr, glow=0.0, which='ga', glow2=0.0, rain=0.0):
     v = (np.arange(y0, H) / K / 1.2 - 372)[:, None, None]
     q = q * (1 - 0.34 * np.clip(v / 180, 0, 1)) * (1 - .10 * rain)
     f = np.clip(1 - np.exp(-(3.6 * 285 / np.maximum(v * 1.2, .3)) / 1100), 0, .75) * (v > 0)
-    f = np.where((xx[..., None] > 20) & (xx[..., None] < 105) & (v > 0), np.minimum(f, .06), f)            # the house stands before it
+    f = np.where((xx[..., None] > 20) & (xx[..., None] < 106) & (v > 0), np.minimum(f, .06), f)            # the house stands before it
     q = q * (1 - f) + haze * 0.8 * f * al
     rgb[y0:] = rgb[y0:] * (1 - al) + q
     return tone(rgb, 1.25 * ex)

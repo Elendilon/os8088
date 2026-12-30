@@ -11,9 +11,10 @@ perspective is fine; it may be a little wider than the table, and should impose.
 | 4 | `flip.py`, in Blender's Python | the flippers, five poses |
 | 5 | `field.py`, in Blender's Python | the wheat, the road and the house, in each light by itself: a minute a light |
 | 6 | `states.py` (`comp.py`, `scene.py`) | the picture laid on the table in each light, dry and raining: 88 states at 320 x 640 |
-| 7 | `photo.py` | 256 colours: `supercell.json`. Seven seconds |
+| 7 | `photo.py` | 256 colours: a json a table. Ten seconds. A lamp and a drop target is a colour or two of its own, off and on; rain keeps inside the rails |
 
-`turncheck.py` measures that the storm turns, `prev.py` draws a state of the json, `page.html` plays it (with `supercell.js`, which is `var SUPERCELL=` and the json).
+**The hardware comes from `../play/layouts.json`** (`export.js` there writes it out of the same source the ball meets), `TABLE` says which of the four, and `runall.sh` is steps 2, 3, 4, 6 and 7 of the tables it is given. COUNTY ROAD has a field of its own: `ROADX=1.5 HOUSE=-13.3,50 FIELD=froad field.py`.
+The page that plays them is `../play/page.src.html`, put together by `../play/mksite.sh`.
 
 A Python with `bpy numba scipy OpenEXR numpy Pillow`; `STORM_WORK` is where the work goes (`work/` here if not said). Three fonts of Google's (OFL) go in `fonts/` there: Anton as `Anton-Regula.ttf`, Bowlby One as `BowlbyOne-Re.ttf`, Racing Sans One as `RacingSansOn.ttf`.
 

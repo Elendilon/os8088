@@ -3,10 +3,12 @@ import sys, math, numpy as np, OpenEXR
 from PIL import Image
 P = os.environ.get('STORM_WORK', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'work')) + '/'
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import os
+TP = P + 't_' + os.environ.get('TABLE', 'round') + '/'
 import scene
 GREY = 0.35
 def exr(n):
-    f = OpenEXR.File(P + 'g_%s.exr' % n); c = f.channels(); k = [x for x in c if x.startswith('RGB')]
+    f = OpenEXR.File(TP + 'g_%s.exr' % n); c = f.channels(); k = [x for x in c if x.startswith('RGB')]
     a = c[k[0]].pixels if k else np.stack([c[x].pixels for x in 'RGB'], -1)
     return np.asarray(a, np.float32)[..., :3]
 def stretch(a, w, h):
@@ -24,7 +26,7 @@ def groups(w=960, h=2304):
         q = G['lamps'] / np.median(G['lamps'][ins].max(-1)); p = q.max(-1, keepdims=True) + 1e-6; G['lamps'] = p * (q / p) ** 1.5
     return G
 CON = 0.45
-inkim = np.asarray(Image.open(P + 'tex/ink.png'), np.float32) / 255
+inkim = np.asarray(Image.open(TP + 'ink.png'), np.float32) / 255
 # how much of each light there is in each mood: key (warm sun), fill, bulbs, lamps
 MOOD = dict(dusk=((0.62, 0.54, 0.46), (0.30, 0.31, 0.36), 0.30, 1.0), day=((0.62, 0.62, 0.62), (0.52, 0.52, 0.52), 0.10, 0.8),
             night=((0.05, 0.06, 0.09), (0.16, 0.19, 0.27), 0.55, 1.15), green=((0.22, 0.27, 0.23), (0.34, 0.42, 0.36), 0.26, 1.0))

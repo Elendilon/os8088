@@ -30,6 +30,37 @@ game's size with the storm, the lamps, rain, lightning and four lights done by t
 
 The first pass's layouts are `floppy-flipper/storm/*.py`, stopped half painted, and kept for their numbers.
 
+## 0.1 Four layouts to play (2026-12-30)
+
+The owner: keep the Kansas field; "a somewhat open table; but still lots of things to interact with. Not as dense in 'big things to hit' as escapement"; "interesting new ideas and a layout different from anything else we have".
+`floppy-flipper/storm/play/` has four, playable: `stables.js` is the layouts and rules, `sengine.js` what they need over `retro/play/engine.js`. **One source is what the ball meets and what is drawn**: `export.js` writes `layouts.json` for the renderer.
+
+| | the new idea, on every ball | shape | the art |
+|---|---|---|---|
+| **ROUND THE STORM** | the ball rides up round the storm and you choose when, and to which side, it is let go | two orbits, a flipper hung on the end of the right one, over the storm | as it is |
+| **COUNTY ROAD** | the road runs INTO the picture: the ball gets smaller as it goes, and how far is how hard it was hit | lopsided: the house is solid and has a yard behind it; a flipper on the right wall; a lane of three in-line targets | the road swung to the right, the house a little smaller, the lower display to the left |
+| **CROSSWIND** | the wind across the field bends every shot, and what is hit against it pays double | no shooter's lane: wall to wall; six targets in a bow with the bumpers behind; a second pair on the walls | as it is |
+| **ABOVE THE WEATHER** | a small table on top of the cloud; what falls between its flippers goes through the storm, seen only by the light where it is, and is steered | two storeys, the storm between | the sky above the anvil wants to be painted as cloud tops in sun |
+
+All have **flash to bang** (a flash picks one of four shots and the display counts to the thunder, a second less each time) and **rain that floods the ditches** (an outlane gives the ball back).
+
+**Where a flipper sends a ball** decides where a shot can be (`sfan.js`): of this model's stroke 25 to 30 degrees off upright is the wide window, 8 to 15 the next, and about 20 is a gap a pixel wide. The strong one meets the far wall at line 350 to 370. The first drawings had their orbits at 21 degrees and no main flipper could make them.
+
+By script (`scheck.js`; it aims at nothing), beside two tables that ship, by their own first models:
+
+| | nothing touched for over 1.5 s, of 100 | waits for a flipper over 3 s | a ball, median |
+|---|---|---|---|
+| 640K | 47 | 48 | 189 s |
+| ESCAPEMENT | 30 | 34 | - (it saves them) |
+| ROUND THE STORM | 45 | 44 | 37 s |
+| COUNTY ROAD | 31 | 32 | 37 s |
+| CROSSWIND | 39 | 49 | 57 s |
+| ABOVE THE WEATHER | 31 | 28 | 45 s |
+
+Nothing stuck, looped or got out in these runs. **What the engine asks of a table now** (FLIPPER-SPEC 126): what moves is colour; two displays 248 lines apart or more, first line to first (here 419), so that a page is written on the one out of the view and copied whole. What is new for the engine: a ball drawn at some five sizes (COUNTY ROAD); a force
+across that changes with time (CROSSWIND, as 640K's wind); the ride and the cloud are carried balls. None has been priced on the 8088.
+Each table is in 256 colours: plates of 76,560 to 77,637 bytes packed, 19 to 53 colour writes a 35 Hz frame on average, and the colours of the middle all but full (92 to 96 of 96), so a lamp more there is a colour less for the storm.
+
 ## 1. What they were held to
 
 - **A table first.** Rails, posts with rubbers, slings, inlanes and outlanes, an apron, a plunger, lit inserts, printed plastics. The storm is the art *on* a playfield and the thing the shots are about.
