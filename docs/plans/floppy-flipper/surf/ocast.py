@@ -159,7 +159,7 @@ class Cast:
         go = self.peek if self.peek in (0, PEEKS) else -1       # (a swing that is begun is gone through with)
         if back and self.peek and cam < ABOVE and not down:
             self.peek = 0
-        elif go == 0 and (back or self.deep < 17 or (S.y >> 8) + (S.vy * 70 >> 8) < SINKS) or go == PEEKS and not back:
+        elif go == 0 and (back or cam < HIDES or self.deep < 17 or (S.y >> 8) + (S.vy * 70 >> 8) < SINKS) or go == PEEKS and not back:
             self.pt = 0
         else:
             if go >= 0:
@@ -295,6 +295,7 @@ SEA = 367 * 64                                         # line 306
 DEEP, NEAR = 422, 390                                  # units: line 352; and 325
 HELD = 80                                              # steps he stays, once he is to be seen there: over half a second. Less was a blink of a second head
 SINKS = 480                                            # units: he does not begin unless the ball will be so far down in half a second (line 398)
+HIDES = 276                                            # the first view that has nothing of his eyes: he does not duck while they are to be seen above
 ABOVE = 340                                            # the last view, going up, in which there is still time to take him away
 CONE_V, CONE_G = 77, 21                                # an ice cream, 64ths every four steps: up at 30 lines a second, and falls
 

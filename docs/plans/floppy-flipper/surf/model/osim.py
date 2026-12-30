@@ -57,7 +57,7 @@ EV_NAMES = {v: k for k, v in EV.items()}
 globals().update({"EV_" + k: v for k, v in EV.items()})
 
 SCORE_MAX = 9999999
-MANY = 99                                                 # no count that is paid by goes past this
+MANY = 5                                                  # what pays more with every time it is won does so no further than this
 
 
 # ============================================================== constants ==
@@ -753,8 +753,8 @@ class OSim(ffsim.Sim):
         T = self.T
         why = self.hold
         if why == H_GONDOLA:
-            pts(self, self.pot * 25000)
-            self.pot = 2
+            pts(self, self.pot * 10000)
+            self.pot = 1 if self.hang_t else 2           # (again in the same HANG EIGHT: half)
             self.emit(EV_JACKPOT)
             self.loose(T["gondola_out"], K["JACK_X"] if self.rnd(2) else -K["JACK_X"], K["JACK_Y"])
         elif why == H_HANG or why == H_SUNSET:
@@ -763,8 +763,8 @@ class OSim(ffsim.Sim):
             self.wet = w
         elif why == H_SPOUT:
             self.x, self.y = PIT
-            red = self.got >> 2 & 1                      # up to a top fin that is won, if one is; both, by turns
-            self.carry(P_SPOUTL if red and (not self.got >> 3 & 1 or self.spouts & 1) else P_SPOUTR)
+            red = self.got >> 2 & 1                      # up to a top fin that is won, if one is; of both, either
+            self.carry(P_SPOUTL if red and (not self.got >> 3 & 1 or self.rnd(2)) else P_SPOUTR)
         elif why == H_GOLD:
             if self.golds < MANY:
                 self.golds += 1
@@ -844,7 +844,7 @@ class OSim(ffsim.Sim):
                     continue
                 if self.rides < MANY:
                     self.rides += 1
-                pts(self, 10000 * self.rides * (2 if self.sun_t else 1))
+                pts(self, 5000 * self.rides * (2 if self.sun_t else 1))
                 self.emit(EV_RIDE, 1 if right else 0)
                 d = (236 * 64 - (self.x >> 2)) if right else (self.x >> 2) - 84 * 64
                 if d < K["RIDE_LEAST"]:
@@ -1163,6 +1163,8 @@ def won(S, f):
 
 def hang_over(S):
     """Everybody takes their own back."""
+    if S.pot < 2:
+        S.pot = 2
     S.got = 0
     S.blows = [0, 0, 0]
     S.fon = 3
@@ -1313,7 +1315,7 @@ def orules(S):
                 S.whale = 0
                 if S.spouts < MANY:
                     S.spouts += 1
-                pts(S, 25000 * S.spouts)
+                pts(S, 15000 * S.spouts)
                 S.emit(EV_SPOUT)
                 if S.state == ST_PLAY:
                     S.vx = S.vy = 0

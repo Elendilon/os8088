@@ -434,6 +434,7 @@ ffoc_timers:
 ; ffoc_under - HIS HEAD UNDER THE BOARD (ocast.py under()): [ffo_peek], 0 to FFOC_PEEKS steps
 ; down, the first of them his face gone; and which way he looks. Clobbers all but DS
 ; -----------------------------------------------------------------------------
+FFOC_HIDES  equ 276             ; the first view that has nothing of his eyes any more: their last line is 274
 ffoc_under:
     mov si, [ffs_y + 1]         ; SI = the ball's line, whole units
     xor cl, cl                  ; CL = 1: it is loose, and under water
@@ -525,6 +526,8 @@ ffoc_under:
     je .still
     or al, al
     jnz .on
+    cmp word [ffoc_cam], FFOC_HIDES ; (nor while his eyes up there are to be seen)
+    jl .still
     cmp byte [ffo_deep], 17     ; he begins when it has been deep for a moment, and will be deeper in
     jb .still                   ; half a second: one that lies by the board or bobs under it brought a
     mov ax, [ffs_vy]            ; second head for a blink

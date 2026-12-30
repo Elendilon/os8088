@@ -423,7 +423,7 @@ def story(rate):
     put(S, 168, 60, 0, 200)
     ok("the gondola is open", until(S, "ABOARD", 1) and S.clip == osim.H_GONDOLA)
     s, h = S.score, S.hang_t
-    ok("... three seconds, and pays what is behind the door", near(until(S, "JACKPOT", 4), 3.0, 0.02) and S.score == s + 250000 and S.pot == 2 and S.hang_t == h)
+    ok("... three seconds, and pays what is behind the door", near(until(S, "JACKPOT", 4), 3.0, 0.02) and S.score == s + 100000 and S.pot == 1 and S.hang_t == h)
     S.fed = 0
     n = 0
     while S.state == ST_PLAY and n < rate:
@@ -679,7 +679,7 @@ def story(rate):
         while S.state != ST_PLAY:
             S.step(0)
             n += 1
-        ok("... to a top fin, %d" % got, near(n * dt, 3.0, 0.03) and S.x == x * 256)
+        ok("... to a top fin, %d" % got, near(n * dt, 3.0, 0.03) and S.x in ((x * 256,) if got != 12 else (80 * 256, 256 * 256)))      # (both are won: either)
     # 15. gold, and upstairs
     S = quiet(rate)
     S.got = 8

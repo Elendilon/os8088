@@ -135,6 +135,10 @@ ffo_hang_over:
     rep stosw
     mov byte [fin_on], 3
     mov byte [fin_new], 0FFh
+    cmp word [ffs_pot], 2       ; (what is behind the gondola's door is two steps again)
+    jae .pot
+    inc word [ffs_pot]
+.pot:
     FP_EMIT FFEV_HANGEND
     ret
 
@@ -443,7 +447,7 @@ ffo_r_eye:
     mov word [ffs_whale], 0
     mov bx, ffs_spouts
     call ffo_more
-    mov ax, 25000
+    mov ax, 15000
     mul word [ffs_spouts]
     call ffo_pts2
     FP_EMIT FFEV_SPOUT

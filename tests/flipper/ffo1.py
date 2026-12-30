@@ -49,6 +49,14 @@ class Game(ffo2.Game):
             st["cast"] = (0 if v == 0xFF else v - ffsurf.SC.FIRST["MOUTH"],) + tuple(self.m.read(self.eat("ffov_bshow"), len(ffsurf.SC.BOXES)))
             b = self.m.read(self.vat("ffv_ls"), A["FFLO_MAX"] * 16)            # ffloose.inc LS_*: a loose thing's picture, its place and line
             st["loose"] = tuple(struct.unpack_from("<Hhh", b, 16 * i + 10) if b[16 * i + 8] else None for i in range(len(ffsurf.SC.SLOTS) - 2))
+            v = [self.word(self.vat(n)) for n in ("sp_t", "sp_b", "sp_ua", "sp_row")] if self.m.read(self.vat("sp_up"), 1)[0] else None
+            if v:                                  # the whale's column (tests/flipper/ffspout.py has that): its lines, and where each stands; and as it was an image ago
+                px = self.m.read(self.vat("sp_px"), 116)
+                self.jet = getattr(self, "jet", {}) | {y: 4 * v[2] if y < v[3] else px[y - 484] for y in range(max(0, v[0] - 24), min(v[1] + 1, 600))}
+            elif getattr(self, "jet", None) and self.gone:
+                self.jet = {}
+            self.gone = not v
+            st["jet"] = dict(getattr(self, "jet", {}))
             if os.environ.get("FF_LOG"):           # (what the last images were, said with the first that is wrong)
                 lf = self.word(self.vat("ffv_lfst"))
                 R = lambda n, k: self.m.read(self.eat(n) if n in self.e else self.vat(n), k).hex()     # noqa: E731
@@ -81,9 +89,12 @@ class Picture(ffs1.Picture):
                 g[win] = np.where(p != ffsurf.SC.HOLE, p, g[win])
                 m[win] = p != ffsurf.SC.HOLE
                 ads = np.nonzero(m.reshape(-1, 4).any(1))[0]
-                them.append(g.reshape(-1, 4)[ads])
+                them.append((ads, g.reshape(-1, 4)[ads]))
+            over = name.upper() in ffsurf.SC.OVER      # (what lies over another: 0 is nothing of it, and each picture has addresses of its own)
+            if over:
+                them, ads = [(ads[:0], ads[:0])] + them, np.unique(np.concatenate([q[0] for q in them]))
             self.pieces.append((i, ads, them))
-            self.poses.append((name, [(q, (k,)) for k, q in enumerate(names)], i))
+            self.poses.append((name, [(q, (k + over,)) for k, q in enumerate(names)], i))
         self.cast = None, None
         self.fins = []                                  # what of a flipper's box is a flipper's: where any of its poses writes
         for f in T.sprites(card):
@@ -120,8 +131,9 @@ class Picture(ffs1.Picture):
         if self.cast[0] != st["cast"]:
             self.cast = st["cast"], self.plate.copy()
             v = self.cast[1].reshape(-1, 4)
-            for (_, ads, pics), q in zip(self.pieces, st["cast"]):
-                v[ads] = pics[q]
+            for (_, _, pics), q in zip(self.pieces, st["cast"]):
+                if len(pics[q][0]):
+                    v[pics[q][0]] = pics[q][1]
         a = self.cast[1].copy()
         for (x, y, boxes), b, p in zip(self.flips, self.fins, st["pose"]):
             a[y:y + b.shape[0], x:x + b.shape[1]][b] = boxes[p][b]
@@ -136,6 +148,17 @@ class Picture(ffs1.Picture):
             return super().expect(dict(st, pose=()), fine)
         finally:
             self.art = keep
+
+    def judge(self, obs, st):
+        """ffs1's, but where the whale's column stands, or stood an image ago."""
+        r = super().judge(obs, st)
+        if r[0] and st.get("jet"):
+            for y, x in st["jet"].items():
+                if 0 <= y - st["cam"] < 200:
+                    self.bad[y - st["cam"], x:x + 20] = False
+            n = int(self.bad.sum())
+            r = (n, min(n, r[1]), *r[2:])
+        return r
 
     def whole(self, st):
         """What of them is in the view as a picture has it, every piece of it: told as met."""
@@ -199,8 +222,8 @@ SPEEDS = (8, 14, 24)                                # ...so many lines an image
 
 
 MUST = {"his cave": ["moray moray-in"], "the gondola's door": ["car car-open"], "the gold": ["boat gold0"], "the pearl": ["clam clam-pearl"], "the diver": ["loose %d" % k for k in range(12)],
-        "a splash": ["loose %d" % k for k in (26, 27, 28)], "a crest": ["loose 31", "loose 32"], "what a gull lets go": ["loose 34"], "feathers": ["loose 36", "loose 37", "loose 38"],
-        "that on his head": ["splat splat%d" % k for k in range(4)], "under the board": ["loose %d" % k for k in range(39, 47)], **{"his %s" % n: ["mouth " + n] for n in "wry smile grin o grit puff".split()}}
+        "a splash": ["loose %d" % k for k in (26, 27, 28)], "a crest": ["loose 29", "loose 30"], "what a gull lets go": ["loose 32"], "feathers": ["loose 34", "loose 35", "loose 36"],
+        "that on his head": ["splat splat%d" % k for k in range(4)], "under the board": ["loose %d" % k for k in range(37, 45)], **{"his %s" % n: ["mouth " + n] for n in "wry smile grin o grit puff".split()}}
 
 
 class Story:

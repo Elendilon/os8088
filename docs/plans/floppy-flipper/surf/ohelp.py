@@ -134,7 +134,7 @@ def pages(H, F):
     p.text(22, 1, 18, """{HANG EIGHT}. All eight found: 40 seconds, every score {FIVE TIMES}, and a lost ball comes back.""")
     p.text(22, 8, 18, """The gondola <1> hangs open: in it is the {JACKPOT}.""")
     p.text(0, 14, 40, """Then they all take their fins back, and you begin again. With a top fin, knock on the gondola first: each knock
-        adds 25,000 to what is in it.""")
+        adds 10,000 to what is in it.""")
     p.text(0, 18, 40, """{SUNDAY SET}. Hit all three gulls. For 30 seconds the waves come one after another, and a ride pays double.
         After the first the gulls want hitting twice.""")
     out.append((p, TOP))
@@ -142,7 +142,7 @@ def pages(H, F):
     p = H.Page(F, "WAVES AND FRIENDS")
     p.pict(0, 1, 40, 8, ["head"], up=8)
     p.text(0, 10, 40, """{WAVES} come small, small, {BIG}. A white line shows far out, and it is here in under three seconds. Be floating
-        then: a small one throws the ball up, the big one carries it, 10,000 more each time.""")
+        then: a small one throws the ball up, the big one carries it, 5,000 to 25,000.""")
     p.text(0, 15, 40, """{A SHOAL} comes out beside the television. The ball through it feeds the pelican, the next one the boy. A friend who
         is fed takes one ball back from the urchins, or from the crab.""")
     p.text(0, 20, 40, """{A BOTTLE} on the current: touch it. There is 3,000 in it, and a letter.""")
@@ -164,7 +164,7 @@ def pages(H, F):
 def facts():
     """The numbers the words above have, held to the model's."""
     src = (HERE / "model/osim.py").read_text()
-    for w in ("PUSH_T=45", "SAFE_T=120", "FIN_SAFE=80", "HANG_T=400", "SUN_T=300", "AIR=8 * rate", "COME=tim(2.65)", "NEED = [2, 2, 2, 1, 1, 1]", "SET_T=[34, 34, 180]", "pts(self, 10000 * self.rides"):
+    for w in ("PUSH_T=45", "SAFE_T=120", "FIN_SAFE=80", "HANG_T=400", "SUN_T=300", "AIR=8 * rate", "COME=tim(2.65)", "NEED = [2, 2, 2, 1, 1, 1]", "SET_T=[34, 34, 180]", "pts(self, 5000 * self.rides", "pts(self, self.pot * 10000)", "MANY = 5 "):
         assert w in src, "ohelp: the pages say what the model no longer has: %s" % w
     rules = re.sub(r"\s+", " ", src)
     assert "self.caught == 3" in rules or "S.caught == 3" in rules, "ohelp: the extra ball"

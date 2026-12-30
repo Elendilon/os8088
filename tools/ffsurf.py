@@ -253,6 +253,7 @@ def art_():
         d["sprites"].update({"lad-" + n: dict(x=x0, y=y0, w=x1 - x0, h=y1 - y0, raw=b64(p)) for n, p in v["lads"].items()})
         x0, y0, x1, y1 = v["footbox"]              # (and his second fin, for the plate has him with one)
         d["sprites"]["boy-fin"] = dict(x=x0, y=y0, w=x1 - x0, h=y1 - y0, raw=b64(v["foot"]))
+        d["sprites"].update(v["idle"])
         assert not np.isin(i, list(SC.FRY)).any(), "the plate is painted in the shoal's colours"
         for n in CAST:
             put_on(i, dict(d["sprites"], **SC.held(d["sprites"]))[n])
@@ -500,8 +501,8 @@ def place_check():
             if max(hx, pw - hx) + 2 > h[2 * i] or max(hy, ph - hy) > h[2 * i + 1]:
                 raise SystemExit("ffsurf: picture %d is larger than ffocv.inc's ffov_halves has it for %s" % (k, n))
     at, want = SC.FIRST["BOX"], []
-    for _, x, y, p, _ in boxes:
-        want += [x, y, at, y + p[0].shape[0]]
+    for n, x, y, p, _ in boxes:
+        want += [x, y, at - (n in SC.OVER), y + p[0].shape[0]]        # (what lies over another box has its pictures from 1)
         at += len(p)
     if table("ffov_boxat") != want:
         raise SystemExit("ffsurf: the boxes stand at %s (x, line, first picture, last line and 1) and ffocv.inc has %s" % (want, table("ffov_boxat")))

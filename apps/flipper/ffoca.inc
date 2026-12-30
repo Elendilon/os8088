@@ -146,7 +146,7 @@ FFOB_EYE_   equ 1 << 8
 FFOB_BOAT_  equ 1 << 9
 FFOB_MORAY_ equ 1 << 10
 FFOB_DIVER_ equ 1 << 11
-FFOC_MANY   equ 99              ; no count that is paid by goes past this
+FFOC_MANY   equ 5               ; no count that is paid by goes past this
 FFOC_SCOREMAX equ 9999999
 
 ; --- its events, from 41 (osim.py EV; LAUNCH, SERVE, FLIP, SAVED and OVER are the base's) ---
