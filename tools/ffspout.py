@@ -96,7 +96,7 @@ def fins(plate, poses, ways, wrote):
                         if v and y in b:
                             bits[y] = bits.get(y, 0) | v
                 y0, h = (min(bits), max(bits) + 1 - min(bits)) if bits else (lo, 0)
-                lines[p, q] = y0, h, bytes(bits.get(y, 0) for y in range(y0, y0 + h)) if p < NPOSE and q < NPOSE else None      # (one that comes or goes: all of them)
+                lines[p, q] = y0, h, bytes(bits.get(y, 0) for y in range(y0, y0 + h))
         whole = [v for y, k, _ in lines.values() if k for v in (y, y + k)]
         lines[NCHG, 0] = min(whole), max(whole) - min(whole), None
         for m in his:

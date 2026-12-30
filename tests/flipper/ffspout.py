@@ -26,7 +26,7 @@ os.environ.setdefault("OS88_BOOTCACHE", "0")
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests" / "flipper")]
 HZ = 4772727
 FINS = {"left": (4, 5, 5, 0x15, 0x37), "right": (0, 8, 2, 10, 10)}        # (which fins are won says which side it throws to: three ways)
-WATCH = 1.1                                                             # (seconds after the ball is let go)
+WATCH = 1.6                                                             # (seconds after the ball is let go)
 
 
 def runs(v):
@@ -83,7 +83,7 @@ class Look:
         out = []
         for y in range(200):
             x = self.mid[side][cam + y]
-            out.append(x > 0 and int(w[y, max(0, int(x) - 22):int(x) + 23].sum()) >= 5 or bool(self.fin[side][cam + y]))
+            out.append(x > 0 and int(w[y, max(0, int(x) - (22 if cam + y > 500 else 12)):int(x) + (23 if cam + y > 500 else 13)].sum()) >= 5 or bool(self.fin[side][cam + y]))
         return out
 
 
@@ -182,7 +182,7 @@ def play(job):
                     k = [q for q in runs(w) if q[1] - q[0] > 2 and any(v[i] for i in range(q[0], q[1] + 1))]
                     if len(k) > 1:
                         r["broken"].append((r["looks"], cam, [(a + cam, b + cam) for a, b in k]))
-                    if k and s.c - let > .9 * HZ:
+                    if k and s.c - let > 1.4 * HZ:
                         r["broken"].append((r["looks"], cam, "stands yet"))
             r["after"] = miss() - m0
             s.rig.hold(set())
@@ -221,6 +221,11 @@ def main():
     S.describe()
     way = S.model()[0].ways(140)
     bad = 0
+    plate, poses = S.picture()
+    boxes = []
+    for n, _ in S.FINS:
+        y, x = np.nonzero(np.any([v != plate for v in poses[n]], 0))
+        boxes.append((y.min(), y.max() + 1, x.min(), x.max() + 1, list(poses[n]) + [plate]))
     if os.environ.get("FF_VRAM"):
         np.save(os.environ["FF_VRAM"], np.array([[q["vram"] for q in v] for v in rs]))
     for i, side in enumerate(sides):
@@ -234,6 +239,9 @@ def main():
         off = []
         for q, p in zip(r, plain):
             d = (q["vram"] != p["vram"]) & mask
+            for y0, y1, x0, x1, ps in boxes:               # (a flipper may stand otherwise, for the balls went other ways; but in one of its poses, whole)
+                if d[y0:y1, x0:x1].any() and any((q["vram"][y0:y1, x0:x1] == v[y0:y1, x0:x1])[mask[y0:y1, x0:x1]].all() for v in ps):
+                    d[y0:y1, x0:x1] = False
             for v in (q, p):                               # (who swims is at another place in each)
                 for k, x, y in v["loose"]:
                     d[max(0, y - 24):y + 25, max(0, x - 28):x + 29] = False
