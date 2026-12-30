@@ -200,10 +200,14 @@ ffoc_event:
     mov cx, 270 * 64
     jmp short .put
 .fed:                           ; the shoal is off, every way at once
+%ifdef FFT_VGA                  ; (a VGA's flashes where it is, and is gone: ffov_fish)
+    jmp short .r
+%else
     cmp al, 2
     ja .r
     mov cx, [ffs_shx]
     mov bx, [ffs_shy]
+%endif
 .put:
     call ffoc_splash
 .r:

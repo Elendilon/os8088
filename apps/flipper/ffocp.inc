@@ -27,7 +27,10 @@ FFOS_EYES   equ 9               ; his eyes
 FFOS_JETL   equ 10              ; the whale's column: three colours that take turns, two that are each end's and entry
 FFOS_JET    equ 11              ; 191 between them, for it goes with either's in one window (FFZU_PAIR)
 FFOS_JETT   equ 12
-FFOS_N      equ 13
+FFOS_FISH   equ 13              ; the shoal: its light side and its other, an entry each; what they do when it is met
+FFOS_FISH2  equ 14
+FFOS_N      equ 15
+FFON_FRY    equ 11              ; ...its frames: as it swims, struck, and gone the colour of the water
 FFON_NOBIRD equ 4               ; the frames of a group of gulls: two phases, wings up and down; none
 FFON_EYES   equ 12              ; ...of his eyes: open, and shocked, six places each; then FFON_LIDS a
 FFON_LIDS   equ 4               ; skin, half shut looking down left, down, down right, and shut

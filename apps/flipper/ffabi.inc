@@ -953,7 +953,7 @@ FFJ_MAXSPR2 equ 104             ; ...and a CGA or a Hercules, whose lamps are
                                 ; boxes, in a table with 640K's engine
 FFJ_BYTES   equ 3072            ; ...and the most the chunk may be (a video
                                 ; module keeps a copy)...
-FFJ_BYTESV  equ 2560            ; ...and the most of it the VGA's module does: up to
+FFJ_BYTESV  equ 2592            ; ...and the most of it the VGA's module does: up to
                                 ; FFBK_PLAY's bytes, or all (Event Horizon's 1,927,
                                 ; EIGHT WAYS' 2,446;
                                 ; tools/fftable.py refuses more)
