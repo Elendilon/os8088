@@ -9,10 +9,12 @@ perspective is fine; it may be a little wider than the table, and should impose.
 | 2 | `mkprints.py` (`prints.py`, `layout.py`) | caps, plastics, target faces, cards, the ink on the playfield |
 | 3 | `proof.py` (over `table.py`), in Blender's Python | the table in three dimensions, over a plain grey playfield: sun, sky, bulbs and lamps each by itself, and a mask. Two minutes |
 | 4 | `flip.py`, in Blender's Python | the flippers, five poses |
-| 5 | `states.py` (`comp.py`, `scene.py`) | the picture laid on the table in each light: 76 states at 320 x 640 |
-| 6 | `photo.py` | 256 colours: `supercell.json`. Seven seconds |
+| 5 | `field.py`, in Blender's Python | the wheat, the road and the house, in each light by itself: a minute a light |
+| 6 | `states.py` (`comp.py`, `scene.py`) | the picture laid on the table in each light, dry and raining: 88 states at 320 x 640 |
+| 7 | `photo.py` | 256 colours: a json a table. Ten seconds. A lamp and a drop target is a colour or two of its own, off and on; rain keeps inside the rails |
 
-`turncheck.py` measures that the storm turns, `prev.py` draws a state of the json, `page.html` plays it (with `supercell.js`, which is `var SUPERCELL=` and the json).
+**The hardware comes from `../play/layouts.json`** (`export.js` there writes it out of the same source the ball meets), `TABLE` says which of the four, and `runall.sh` is steps 2, 3, 4, 6 and 7 of the tables it is given. COUNTY ROAD has a field of its own: `ROADX=1.5 HOUSE=-13.3,50 FIELD=froad field.py`. The second COUNTY ROAD (`TABLE=county`) has `HOUSE=-10.4,51 FIELD=fcounty`, its house's outline and windows by `../play/house.py`, and the small things of `things.py` (a minute), which `photo.py` gives the table's palette and four colours more.
+The page that plays them is `../play/page.src.html`, put together by `../play/mksite.sh`.
 
 A Python with `bpy numba scipy OpenEXR numpy Pillow`; `STORM_WORK` is where the work goes (`work/` here if not said). Three fonts of Google's (OFL) go in `fonts/` there: Anton as `Anton-Regula.ttf`, Bowlby One as `BowlbyOne-Re.ttf`, Racing Sans One as `RacingSansOn.ttf`.
 
@@ -21,4 +23,12 @@ relighting of the same picture. Grain is a blue noise, not a pattern.
 
 **What was learned.** Grouped by how they look, the storm's pixels keep their shade and lose their motion: it moved half as far as the render and flickered. Where a pixel is in the turn has to count seven times (`HG`).
 
-**Not done.** Rain does not fall over the turning part. The dry streaks can just be seen in a flat sky. No layout here has been played. The CGA and the Hercules have not been looked at.
+Rain wants a relighting of its own (a curtain from the whole of the storm's foot, wet ground) and streaks over everything, the turning part too: kept only to floor that matched, it left a bare band between the storm and the field.
+A bulb belongs under a plastic: two set in the open field lit two spots on it.
+
+**What lightning costs.** The two bolts have 15 colours of their own. The light inside has none, but it changes some 200 at once where about 98 fit in a 35 Hz frame, so a stroke must be spread over two of them or keep to the colours that show most. Not done.
+
+**Not done.** No layout here has been played. The CGA and the Hercules have not been looked at. The common colours are full, 96 of 96: a layout with more lamps in the middle takes them from the storm (44) or the rain (24).
+
+**2026-12-30**, the owner on the first of it: "much more what I was looking for"; the lightning "amazing". Asked for and done: a Kansas field with one old wooden house to a side (to see, and perhaps to keep), and rain with no gap.
+Next is a layout, from the best of the six, and then the art again to that layout.
