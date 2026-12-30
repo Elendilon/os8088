@@ -3117,17 +3117,19 @@ ffv_posew:
     inc byte [ffv_dhad]
     ; A PAGE THAT CHANGES OVER is made in the picture first, over as many images as it
     ; takes, and put on the glass at one go when no row of it waits (FLIPPER-SPEC 115.6):
-    ; not where the view moves, a clip plays, or it has had FV_DHOLD images
+    ; not where a clip plays, or it has had FV_DHOLD images; nor where the view moves and has not all
+    ; of the display before and after, for then rows of it come in as the picture has them (126.9)
     cmp byte [ffv_dhold], 0
     je .pay
-    mov ax, [ffv_vt]
-    cmp ax, [ffv_dhv]
-    jne .now
     cmp byte [fd_play], 0
     jne .now
     mov al, [ffv_dmore]
     or al, [fd_nd]
     jz .now
+    cmp word [ffv_dfull], 0101h ; (all of it, in this image and the last)
+    jne .now
+    cmp byte [ffv_dmore], 0     ; (its time runs from when the module has all of it)
+    jne .done
     dec byte [ffv_dhold]
     jnz .done
 .now:
@@ -3209,6 +3211,7 @@ ffv_dpay:
 ; a row that changed is composed again (FFV_BALLC's idle test). Two glass
 ; displays show the one canvas; the one the view shows is the one written.
 ; =============================================================================
+%define FD_KEPT                 ; (what is written of the display shown is the picture's till all of it is: 126.9)
 %define FD_WHOLE2               ; (the other display a line at a time too: 105.5)
 %if FV_KIND = FFK_CGA
  %define FD_CGA
@@ -3236,13 +3239,11 @@ FV_DNEAR    equ 64
     mov word [fd_wvec], ffv_drowv
 %endmacro
 FV_DHOLD    equ 8
+FV_DTIME    equ 8               ; images rows of the display shown may wait, and how many of them at the images' leisure
+FV_DFREE    equ 3
 %macro FV_DBEGIN 1              ; all of the display shown is about to change; %1 = 1: its
-    push ax                     ; rows are still to come (FFV_DTEXT 5)
-    mov ax, [ffv_vt]
-    mov [ffv_dhv], ax
-    mov byte [ffv_dhold], FV_DHOLD
+    mov byte [ffv_dhold], FV_DHOLD ; rows are still to come (FFV_DTEXT 5)
     mov byte [ffv_dmore], %1
-    pop ax
 %endmacro
 %macro FV_DPAGE 0               ; FFV_DTEXT's rows: DH the first, CX how many, AL = 5 a
     cmp al, 5                   ; page's own. Clobbers AL
@@ -3270,7 +3271,8 @@ FV_DHOLD    equ 8
     and ax, ~(FV_RL - 1)
     mov [ffv_dbase], ax
     call ffv_dforget            ; (what a page kept back owes is the other's, and that is
-    pop ax                      ; out of the view: its rows are not held either)
+    mov byte [ffv_dwt], FV_DTIME - 3 ; out of the view: its rows are not held either. What this one owes is had in
+    pop ax                      ; three images)
 %endmacro
 %include "ffvdisp.inc"
 
@@ -3358,6 +3360,12 @@ ffv_drowv:
     pop dx
     pop cx
     pop bx
+    cmp byte [ffv_dhold], 0     ; (whatever changes is kept, a page or a figure)
+    jne .kept
+    cmp byte [fd_play], 0
+    jne .kept
+    FV_DBEGIN 0
+.kept:
     cmp word [ffv_pp + FV_DOWE + 2], 0
     je .set
     cmp ax, [ffv_pp + FV_DOWE]
@@ -3419,12 +3427,70 @@ ffv_v_dshow:
     pop ax
     mov byte [ffv_dlv], 0       ; (a new image: FFV_DLATE's one go at the
     call ffv_dfront             ; display shown; a clip's frame)
-    jne .out
+    jne .none
+    push ax                     ; IS ALL OF IT IN THE VIEW? Then no row of it comes in from the picture, and what is
+    mov di, [ffv_dvl]
+    mov ax, [ffv_dfirst]        ; written there nobody sees till it is paid
+    xor cl, cl
+    cmp ax, di
+    jb .part
+    sub ax, FV_DVIEW - FV_DLINES
+    jbe .whole
+    cmp ax, di
+    ja .part
+.whole:
+    cmp byte [fd_play], 0
+    jne .part
+    inc cx
+.part:
+    call .full_
+    pop ax
+    cmp cx, 100h                ; (THE VIEW LEAVES IT while a line of it may be half written: all of it now, or that
+    je .all                     ; line comes back into the view so)
 %ifdef FD_HERC
     call ffv_dbud
 %endif
+    ; WHAT THE DISPLAY SHOWN OWES IS MADE IN TIME: rows that have waited FV_DFREE images have their share of the
+    ; images left till FV_DTIME, whatever this one has
+    mov cl, [ffv_dwt]
+    cmp byte [fd_nd], 1         ; (none waits: 0)
+    sbb ch, ch
+    not ch
+    and cl, ch
+    mov ch, cl
+    cmp ch, FV_DTIME - 1
+    jae .full
+    inc ch
+.full:
+    mov [ffv_dwt], ch
+    cmp cl, FV_DFREE
+    jb .free
+    push ax
+    mov al, FD_ROWC + FD_ROWB
+    mul byte [fd_nd]
+    mov ch, FV_DTIME
+    sub ch, cl
+    mov cl, ch
+    xor ch, ch
+    xor dx, dx
+    div cx                      ; (by words: 24 rows over one image are 576)
+    mov cx, ax
+    pop ax
+    cmp ax, cx
+    jae .free
+    mov ax, cx
+    jmp short .free
+.all:
+    mov ax, 2 * FD_ALL
+.free:
     call fd_write
     call ffv_dtrim
+    jmp short .out
+.none:
+    xor cl, cl
+    call .full_
+    or ch, ch
+    jnz .all
 .out:
     mov al, [fd_play]           ; (the clip's state, and the rows still
     mov ah, [fd_nd]             ; waiting on both displays: the engine's
@@ -3441,6 +3507,17 @@ ffv_v_dshow:
     add ah, [fd_nd2]            ; director's)
 ..@ffv_t_disp1:
     FF_VERB_OUT
+.full_:                         ; CL = 1: it is. -> CL = 1: and it was in the last image: what is written is kept, and
+    mov ch, [ffv_dfull]         ; goes by the row; CH = the same, of the last image
+    mov [ffv_dfull], cx
+    and cl, ch
+    mov ch, [fd_byrow]
+    cmp cl, ch
+    je .same
+    mov [fd_byrow], cl
+    mov byte [fd_nm], 0FFh      ; (the least that waits is another now)
+.same:
+    ret
 
 ; FFV_DLATE - THE DISPLAYS IN THE TIME THE FRAME HAS LEFT (FLIPPER-SPEC 55):
 ; AX = the budget, DX = 1 when a ball's box is by a display in this image
@@ -3461,6 +3538,13 @@ ffv_v_dlate:
 ..@ffv_t_dlate0:
     cmp byte [ffv_dcur], 0FFh
     je .no
+    cmp word [ffv_dfull], 0101h ; (WHAT IS KEPT costs the next image nothing: as often as there is time, a view
+    jne .owed                   ; that moves or none)
+%ifdef FD_HERC
+    mov word [ffv_dcap], 0FFFFh
+%endif
+    jmp short .kept
+.owed:
     cmp byte [ffv_dlv], 0       ; ONE CALL AN IMAGE writes the display shown:
     jne .no                     ; what it writes is owed to the glass, and
     mov byte [ffv_dlv], 1       ; paid after the sync, in the next frame's time
@@ -3484,6 +3568,7 @@ ffv_v_dlate:
 .cap:
     mov [ffv_dcap], cx
 %endif
+.kept:
     or dx, dx
     jnz .no
     stc
@@ -4665,6 +4750,8 @@ ffv_gp:     times FFJ_MAXSPR2 db 0 ; ...the one the glass shows...
 ffv_gowe:   times FFJ_MAXSPR2 db 0 ; ...and whether the glass is owed it (ffv_gowes)
 ffv_nspr:   dw 0                ; sprites this card has
 ffv_stale:  db 0                ; the picture is behind for some sprite
+ffv_dfull:  dw 0                ; all of the display shown is in the view; and was in the last image
+ffv_dwt:    db 0                ; images running that the display shown has owed rows
 ffv_dhold:  db 0                ; images a page that changes over may still be kept off it
 ffv_dold:   db 0                ; images that rows of the display shown have waited
 ffv_dhad:   db 0                ; the display's rows have had their turn after this sync,
@@ -4672,7 +4759,6 @@ ffv_bask:   db 0                ; ...and how often the ball has been asked for
 ffv_dmore:  db 0                ; ...rows of it are still to come from the engine
     align 2, db 0
 ffv_nxt:    dw 0                ; the line of what is owed that the next of those is due at
-ffv_dhv:    dw 0                ; ...the view's first line when it began
 ffv_nowed:  db 0                ; lines are owed to the glass
 ffv_mends:  db 0                ; ffv_leave: sprites it may still mend
 ffv_mfrom:  db 0                ; ffv_mend: the pose the rows show

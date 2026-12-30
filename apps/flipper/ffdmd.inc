@@ -228,6 +228,9 @@ fd_nm2:     db 0                ; when that was looked at
 fd_nm:      db 0
 %endif
 fd_starve:  db 0                ; calls in a row that wrote nothing (FD_GROUPS)
+%ifdef FD_KEPT
+fd_byrow:   db 0                ; the caller's: 1 - a row is a group
+%endif
 fd_nof:     db 0                ; the caller's: 1 - this call may not run over
                                 ; its budget, so no group that has waited is
                                 ; forced in it, and it is not counted hungry
@@ -1615,7 +1618,12 @@ fd_write:
     mov es, [fd_dst + 2]
     mov bl, [fd_cur]
     xor bh, bh
+%ifdef FD_KEPT
+    cmp byte [fd_byrow], 0      ; (WHAT IS KEPT OFF THE GLASS goes a row at a time: nobody sees half a line)
+    jne .g0
+%endif
     mov bl, [bx + fd_gs]        ; (a group is begun at its first row)
+.g0:
     mov [fd_cur], bl
     mov byte [fd_skip], 0xFF    ; (no group has waited yet)
 %ifdef FD_MIN
@@ -1629,11 +1637,19 @@ fd_write:
     js .nx
     push bx                     ; what the group's dirty rows cost, from this
     mov si, bx                  ; one to its end
+%ifdef FD_KEPT
+    inc si
+    inc si
+    cmp byte [fd_byrow], 0
+    jne .g1
+    mov si, bx
+%endif
     shr si, 1
     mov al, [si + fd_ge]
     xor ah, ah
     shl ax, 1
     mov si, ax                  ; SI = the row past the group, x 2
+.g1:
     xor bp, bp
 .gc:
     mov ax, [bx + fd_span]
