@@ -26,7 +26,8 @@
 %define LB_H 6
 LS_BOX      equ 0               ; a slot's state: where its thing is...
 LS_ON       equ 8               ; byte: it is there
-LS_SV       equ 9               ; byte: (the VGA) which place keeps the plate
+LS_SV       equ 9               ; byte: the VGA, which place keeps the plate; else its picture's
+                                ; FFLP_SOLID and _RIGHT
 LS_PIC      equ 10              ; words: as it was asked for
 LS_X        equ 12
 LS_LN       equ 14
@@ -299,6 +300,10 @@ ffv_lgeo:
     xor ah, ah
     mov al, [es:FFB_RHX]
 .have:                          ; BL, BH its bytes and lines, AX, DX its place in it
+%ifndef FFLO_VGA
+    mov [ffv_lsol], bl
+    and bl, ~(FFLP_SOLID | FFLP_RIGHT)
+%endif
     neg dx
     add dx, [ffv_lline]
     mov [ffv_ln + LB_Y], dx
@@ -1375,6 +1380,10 @@ ffv_loose:
     jmp short .off
 .new:
     call ffv_lgeo               ; [ffv_ln] = its box now
+    test byte [ffv_lsol], FFLP_SOLID
+    jz .holes
+    jmp .stamp
+.holes:
     call ffv_lunion
     mov si, [ffv_lsl]
     jc .was                     ; (apart: the new box alone - nothing there yet?)
@@ -1440,6 +1449,40 @@ ffv_loose:
     call ffv_lfresh             ; (now, while there is time: the picture may be behind there,
     mov bx, [ffv_lsp]           ; and an old pose came back with the plate - FLIPPER-SPEC 124.5)
     jmp ffv_gowes
+    ; A STAMP (FLIPPER-SPEC 126.14): its picture has the flat ground round it that it is on, so
+    ; nothing is composed: the glass has it from the store. A move of a byte the way it goes and a
+    ; scroll row up or down covers where it was; from anywhere else the plate is put back there
+.stamp:
+    mov si, [ffv_lsl]
+    cmp byte [si + LS_ON], 0
+    je .st1
+    mov cl, [ffv_lsol]
+    cmp cl, [si + LS_SV]
+    jne .st0
+    mov ax, [ffv_ln + LB_A]
+    sub ax, [si + LB_A]
+    test cl, FFLP_RIGHT
+    jnz .st
+    neg ax
+.st:
+    cmp ax, 1
+    ja .st0
+    mov ax, [ffv_ln + LB_Y]
+    sub ax, [si + LB_Y]
+    add ax, 1 << FV_LSH
+    cmp ax, 2 << FV_LSH
+    jbe .st1
+.st0:
+    call .off
+.st1:
+    call ffv_lalone
+    mov si, [ffv_lsl]
+    mov al, [ffv_lsol]
+    mov [si + LS_SV], al
+    mov si, [ffv_lrec]
+    mov ax, [si + FFLP_DATA]
+    mov [ffv_lk], ax
+    jmp ..@ffv_t_lowes0
 
 ; ffv_lwas - SI = the box the glass has the slot's thing in: its own - and WHILE ITS CELL IS
 ; STILL OWED the cell's, which has the place before too. (Made again in the image it moved in,
@@ -2138,6 +2181,7 @@ ffv_ls:     times FFLO_MAX * LS_SIZE db 0
 ffv_lon:    db 0                ; slots with a thing on the table
 ffv_lsh:    db 0
 %ifndef FFLO_VGA
+ffv_lsol:   db 0, 0             ; the picture's FFLP_SOLID and _RIGHT
 ffv_lsk:    dw 0
 ffv_lold:   dw 0, 0, 0, 0       ; ffv_loose: where the thing was...
 ffv_lhad:   db 0                ; ...if it was

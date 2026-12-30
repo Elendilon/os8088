@@ -1136,6 +1136,9 @@ FFLP_SIZE   equ 6
 FFLP_PARTS  equ 080h
 FFLP_THERE  equ 040h            ; (...in FFL_MAP1's segment, behind what is there)
 FFLP_LIT    equ 020h            ; (...in that of the split palette's colours)
+FFLP_SOLID  equ 080h            ; (a small card's, in FFLP_W: A STAMP, flat ground round it and
+                                ; no mask: FLIPPER-SPEC 126.14)...
+FFLP_RIGHT  equ 040h            ; ...the byte more of it is on its left, for it goes to the right
 FFLP_CLIPS  equ FFLP_THERE | FFLP_LIT ; (...in FFL_CLIPS', behind the clips and the pages)
 FFV_LOOSE   equ 80h             ; FFV_POSE with AH this: AL = a slot, DX = the
                                 ; picture (0FFh: away; FFLX_BALL + n: frame n
@@ -1270,22 +1273,21 @@ FFXB_CAR    equ 40
 FFXB_FINLAMP0 equ 41            ; six: the last of them is the first behind the picture
 FFXB_IMG    equ 46              ; (from here behind the picture)
 FFXB_EYE    equ 47
-FFXB_N      equ 48              ; ...and the loose things', two a slot
+FFXB_SHOAL_L equ 48             ; friends' fish, from behind a rock at either side; the spout
+FFXB_SHOAL_R equ 49
+FFXB_SPOUT  equ 50
+FFXB_N      equ 51              ; ...and the loose things', two a slot
 FFXL_N      equ 7               ; the slots, ffocc.inc's FFOG_*: a gull each, or the thief; the
                                 ; diver; the shoal; the bottle; what comes for a moment
 ; ...their pictures, by the same file's order
-FFXK_GULL   equ 0               ; three of a beat, struck
-FFXK_THIEF  equ 4               ; three
-FFXK_DIVER  equ 7               ; left, left; with one fin the same; right, right, ...; struck,
-FFXK_SHOAL  equ 17              ; left and right. Left, left, right, right
-FFXK_BOTTLE equ 21
-FFXK_CREST  equ 23              ; to the right, to the left
-FFXK_SPRAY  equ 25
-FFXK_JET    equ 27
-FFXK_CONE   equ 29
-FFXK_DROP   equ 30
-FFXK_FLAT   equ 31
-FFXK_N      equ 32
+FFXK_GULL   equ 0               ; STAMPS (FFLP_SOLID): to the right three of a beat, struck; to the left
+FFXK_DIVER  equ 8               ; left, left; with one fin the same; right, right, ...; struck,
+FFXK_BOTTLE equ 18              ; left and right. (Not a stamp, nor what is behind it)
+FFXK_CREST  equ 20              ; to the right, to the left
+FFXK_SPRAY  equ 22
+FFXK_DROP   equ 24
+FFXK_FLAT   equ 25
+FFXK_N      equ 26
 
 ; --- FFC_CAST --------------------------------------------------------------------
 ; Made by tools/ffcast.py, read by ffcast.inc: a block. One is the chunk; there may be another,

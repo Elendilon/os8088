@@ -16,7 +16,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "out")
-sys.path[:0] = [HERE]
+sys.path[:0] = [os.path.join(os.path.dirname(HERE), "cards")]
 import cast as K                       # noqa: E402
 import sbuild as B                     # noqa: E402
 import scards as C                     # noqa: E402
@@ -32,7 +32,6 @@ FACE = {  # his two eyes and his mouth, by how he takes it
     "shock": ("wide", "wide", "o"), "glad": ("glad", "glad", "grin"), "grit": ("cross", "cross", "grit"), "grin": ("up", "up", "grin")}
 WHO = [("Ocho", ["face"]), ("the pelican", ["pelican"]), ("the gulls", ["gull"]), ("a gull's present", ["splat"]), ("the boy", ["boy"]), ("his feet", ["legs"]), ("the diver", ["diver"]), ("under the board", ["peek"]),
        ("the clam", ["clam"]), ("the moray", ["moray"]), ("the shoal", ["shoal_l"]), ("the wreck", ["boatfin"]), ("the whale", ["eye"]), ("his spout", ["spout"]), ("the gondola", ["car"]), ("a wave", ["swell"]), ("the sun", ["sun"])]
-STAMPY = -7                            # a stamp's first line from a gull's place
 SHUT = dict(sun=1)
 
 
@@ -50,18 +49,6 @@ def cost(card, runs):
     """runs: a list of boxes' spans, all of them one change"""
     c, l_, b = PRICE[card.name]
     return c + sum(l_ + b * (n + n % 2) for r in runs for _, _, n in r)
-
-
-def places(card):
-    """The model's twelve places round the cloud, where the card can have them: a whole byte, a line with the sky's tone in step; clear of every box and off no tone but the sky's."""
-    pts = K.C.L["gulls"]["places"]
-
-    def at(x, y):                                          # (x, y: where a stamp begins, world pixels; not over what the top pair of fins can write)
-        x = min(200 if y < 100 else 196, max(112 if y < 128 else 0, int(round(x / 4)) * 4))
-        return x * card.sx, card.line(y) // 2 * 2
-    P = [at(x - 12, y + STAMPY) for x, y in pts]
-    mid = [at((ax + bx) / 2 - 12, (ay + by) / 2 + STAMPY) for (ax, ay), (bx, by) in zip(pts, pts[1:] + pts[:1])]
-    return P, mid
 
 
 def lane(card):
@@ -89,7 +76,7 @@ def one(cn):
     bx = B.boxes(card, g)
     n = PERB[cn]
     # stamps: the gulls
-    P, mid = places(card)
+    P, mid = K.places(card)
     st = {}
     st["gull"] = {q + d: K.gull(card, q, d == "l") for d in "rl" for q in ("up", "level", "down", "hit")}
     h, w = st["gull"]["upr"].shape

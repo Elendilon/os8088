@@ -31,8 +31,9 @@ CLASS = {"eye_l": "AMB", "eye_r": "AMB", "mouth": "AMB", "sun": "AMB", "legs": "
 BITS = {"cga": 2, "herc": 1}
 # a slot's cell, bytes a line and lines: two places of its thing that can be told as one change. More than it holds: the plate is put
 # back and the thing drawn anew, which is right as well and is two boxes to write
-CELL = {"cga": ((7, 26),) * 3 + ((7, 21), (7, 24), (7, 16), (9, 28)), "herc": ((7, 40),) * 3 + ((7, 32), (7, 37), (7, 24), (9, 42))}
-SLOT = (("gull", "thief"),) * 3 + (("diver",), ("shoal",), ("bottle",), ("crest", "spray", "jet", "cone", "drop", "flat"))
+# (a STAMP has no cell: it is shown from its picture. The shoal is a box at each side, and its slot is empty: 126.14)
+CELL = {"cga": ((0, 0),) * 5 + ((7, 16), (9, 28)), "herc": ((0, 0),) * 5 + ((7, 24), (9, 42))}
+SLOT = ((),) * 5 + (("bottle",), ("crest", "spray", "drop", "flat"))
 _P = {}
 
 
@@ -117,7 +118,7 @@ def kept(f):
 
 def loose_pics(S, card):
     """Every loose picture, FFXK_*'s order: (its pixels, from its left edge to its place in world pixels, from its first line to it in the
-    card's, the value of a hole)."""
+    card's, the value of a hole). A STAMP has none in it."""
     if ("loose", card) not in _P:
         out, num = [], dict(names("FFXK_"))
         for r in S.cards()[0]["props"]:
@@ -151,9 +152,10 @@ def store(S, card):
     for px, _, _, hole in loose_pics(S, card):
         pics.append(len(part["img"]))
         full = (1 << bits) - 1
-        part["img"] += F.pack_rows([[full if v == hole else 0 for v in r] for r in px.tolist()], bits)
+        if (px == hole).any():
+            part["img"] += F.pack_rows([[full if v == hole else 0 for v in r] for r in px.tolist()], bits)
         part["img"] += F.pack_rows([[0 if v == hole else v for v in r] for r in px.tolist()], bits)
-        boxes["img"].append((px.shape[1] // per, px.shape[0], 2))
+        boxes["img"].append((px.shape[1] // per, px.shape[0], 1 + bool((px == hole).any())))
     for (w, h), ids in zip(CELL[card], SLOT):
         for rid in ids:
             for px, *_ in loose_pics(S, card)[num[rid]:num[rid] + len(S.cards()[1][rid]["poses"])]:
@@ -165,8 +167,17 @@ def store(S, card):
     return _P["store", card]
 
 
+def perches(S):
+    """The gulls' twelve places, which ffocx.inc's code has too: these cards' are where the art's sky is flat."""
+    c, h = (S.cards()[0]["perches"][k] for k in ("cga", "herc"))
+    want = [(x, 0x80 * g, y, h[k][2]) for k, (x, g, y) in enumerate(c)]
+    rows = [tuple(int(v, 0) for v in r.split("FFOXP")[1].split(",")) for r in (ROOT / "apps/flipper/ffocx.inc").read_text().splitlines() if r.strip().startswith("FFOXP")]
+    assert rows == want, "ffocx.inc's ffox_perches should be:\n%s" % "\n".join("    FFOXP %d, %d, %d, %d" % q for q in want)
+
+
 def flip_chunk(S, card, behind):
     """FFC_FLIP (FLIPPER-SPEC 13, 80, 81, 124.2). behind: where in its segment what is behind the picture begins."""
+    perches(S)
     fl = sprites(S, card)
     _, at, pics, cells, _ = store(S, card)
     b = bytearray(A["FFJ_FLIP"] + len(fl) * A["FFJF_SIZE"])
@@ -198,8 +209,8 @@ def flip_chunk(S, card, behind):
     b += struct.pack("<HBBH", A["FFXB_N"], A["FFXL_N"], len(pics), len(b) + A["FFLO_SLOTS"] + A["FFXL_N"] * A["FFLS_SIZE"])
     for (w, h), c in zip(CELL[card], cells):
         b += struct.pack("<BBHHH", w, h, c + behind, 0, 0)
-    for (px, hx, hy, _), p in zip(loose_pics(S, card), pics):
-        b += struct.pack("<BBbbH", px.shape[1] // K.PERB[card], px.shape[0], hx, hy, p + behind)
+    for (px, hx, hy, hole), p in zip(loose_pics(S, card), pics):
+        b += struct.pack("<BBbbH", px.shape[1] // K.PERB[card] | (0 if (px == hole).any() else A["FFLP_SOLID"] | A["FFLP_RIGHT"] * (hx > 20)), px.shape[0], hx, hy, p + behind)
     struct.pack_into("<H", b, A["FFJ_DRV"], len(b))
     for f in fl:
         b += bytes([A["FFJK_" + f["drv"][0]], f["drv"][1], 0, 0, A["FFJC_" + f["cls"]], 0])
