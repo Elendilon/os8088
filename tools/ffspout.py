@@ -18,6 +18,7 @@ def of(name):
 
 
 CELLS, WIDE, ROWS, TWIDE, FIN0, NFIN, NPOSE = (of(n) for n in ("SP_CELLS", "SP_WIDE", "SP_TROWS", "SP_TWIDE", "SP_FIN0", "SP_NFIN", "SPF_NPOSE"))
+NRING, LINE0 = of("SP_NRING"), of("SP_LINE0")
 ENTRIES = 191, 254, 255                                          # the three that take turns: nobody else's, at either end
 AWRY = 5                                                         # pixels a row of it may stand off the way the ball is carried (an image's straight piece of a bend)
 LAG = 3, 0, 6, 4, 1, 7, 2, 5, 8, 3, 0, 4                         # how far each of the twelve pixels of its middle is ahead
@@ -85,11 +86,22 @@ def fins(plate, poses, ways):
     return out
 
 
-def block(at, foam, plate, poses, ways):
+def rows_for(places):
+    """[(rows, the first one's place)] for the plate: `places` are (address, addresses across, lines), 80 to a line, the ones to be had first first."""
+    out = [(h, a + k) for a, w, h in places for k in range(0, w - CELLS + 1, CELLS)]
+    assert len(out) <= NRING, "%d places for the plate, and ffvspout.inc has %d" % (len(out), NRING)
+    return out
+
+
+def block(at, foam, plate, poses, ways, places):
     """The bytes (ffvspout.inc SPB_*, SPF_*): the tile's place in VRAM is `at`."""
+    ring = rows_for(places)
+    total = sum(n for n, _ in ring)
+    assert total >= 200, "the plate has %d rows" % total
+    ring += [(0, 0)] * (NRING - len(ring))
     t = tile(foam)
     f = fins(plate, poses, ways)
-    head = 2 + 2 * NFIN
+    head = 2 + 2 + 4 * NRING + 2 * NFIN
     pix = b"".join(bytes(t[:, p::4].reshape(-1)) for p in range(4))
     recs, datas = bytearray(), bytearray()
     size = sum(2 + 6 * NPOSE for v in f if v)
@@ -109,5 +121,5 @@ def block(at, foam, plate, poses, ways):
                 datas += d
             recs += struct.pack("<HBBH", y0, h, s, head + len(pix) + size + k)
     assert len(recs) == size
-    b = struct.pack("<H", at) + b"".join(struct.pack("<H", v) for v in ptr) + pix + bytes(recs) + bytes(datas)
+    b = struct.pack("<HH", at, total) + b"".join(struct.pack("<HH", *v) for v in ring) + b"".join(struct.pack("<H", v) for v in ptr) + pix + bytes(recs) + bytes(datas)
     return b + bytes(len(b) & 1)

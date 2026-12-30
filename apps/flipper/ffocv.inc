@@ -546,6 +546,10 @@ ffov_spout:
     mov [ffov_jet], al
     or al, al
     jz .r
+    mov ax, [ffe_cam]           ; (not while the view goes from one end to the other: that end's two are written with
+    sub ax, 188                 ; its bank, as they were when that was put together, and the third by itself)
+    cmp ax, 48
+    jb .r
     mov al, [ffov_flow]
     inc ax
     cmp al, 3
@@ -553,7 +557,7 @@ ffov_spout:
     mov al, 0
 .f:
     mov [ffov_flow], al
-    mov bx, FFOS_JET
+    mov bx, FFOS_JETL
 .g:
     call ffov_set
     inc bx
@@ -571,6 +575,8 @@ ffov_wet:
 .s:
     cmp byte [ffov_pic + bx], 0FFh
     je .n
+    cmp bl, FFOV_SPUFF          ; (these two have the places the plate under the column is kept in)
+    jae .goes
     mov si, bx
     shl si, 1
     mov al, [ffov_halves + si]

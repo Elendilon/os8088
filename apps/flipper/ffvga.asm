@@ -3605,7 +3605,6 @@ ffv_att:                        ; where FFV_AT's numbers are
 FFV_STSIZE  equ $ - ffv_state
     FFV_ONCE
     times FFCOV_ROOM - FFV_STSIZE - ($ - ffv_cov) db 0
-    times -(FFCOV_HROOM < SP_ROOM) db 0 ; (or for the column's plate)
     times -(FFCOV_HROOM < FFH_ROOMV) db 0 ; (less for help than the tools count on: the
                                 ; build stops)
     FFV_STATE

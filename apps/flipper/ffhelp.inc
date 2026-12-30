@@ -123,18 +123,10 @@ ffv_v_help:
 %ifdef HP_VGA
     cmp ah, FFHV_CAST
     je .cast
-    cmp ah, FFHV_WET
-    je .wet
 %endif
     call fhp_mend               ; FFHV_MEND
-%ifdef HP_VGA
-    call ffv_spraise
-%endif
     jmp short .ok
 %ifdef HP_VGA
-.wet:
-    call ffv_spdown
-    jmp short .ok
 .cast:
     cmp word [ffv_cvb], 0       ; (a cover's map lies over what reads it)
     jne .ok
@@ -173,9 +165,6 @@ ffv_v_help:
     call fhp_shut
 ..@ffv_t_help2:
     call fhp_mend
-%ifdef HP_VGA
-    call ffv_spraise
-%endif
 .ok:
     clc
 .out:

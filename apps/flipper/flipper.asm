@@ -2577,8 +2577,6 @@ ff_help:
 %endif
 .got:
     mov [ff_hclm], dx
-    mov ah, FFHV_WET            ; (what stands of a table's water has its plate in the room
-    FF_VCALL FFV_HELP           ; that is read into)
 .rd:
     call OSAPI_FILE_HERE        ; IS IT STILL OUR DISK? Standing where we stand
     call OSAPI_FILE_GOTO_QM     ; asks, when the drive's motor has stopped: a

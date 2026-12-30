@@ -439,7 +439,8 @@ def behind_clips():
     way = model()[0].ways(140)
     lines = lambda p: [(161, 618)] + [(x / 64, y / 64 / 1.2) for _, x, y, _ in way[p]]                       # noqa: E731    (64ths of a square unit)
     names = [n for n, _ in FINS][SP.FIN0:SP.FIN0 + SP.NFIN]
-    return b + SP.block((LINES + r) * 80 + c, SC.near(art_()["pal"], 255, 255, 255), plate, [poses[n] for n in names], [lines(A["FFOP_SPOUTL"]), lines(A["FFOP_SPOUTR"])])
+    return b + SP.block((LINES + r) * 80 + c, SC.near(art_()["pal"], 255, 255, 255), plate, [poses[n] for n in names], [lines(A["FFOP_SPOUTL"]), lines(A["FFOP_SPOUTR"])],
+                        [((LINES + r) * 80 + c, w, h) for c, r, w, h in (SC.CELL, SC.SAVE["PEEK"], SC.SAVE["PUFF"])])
 
 
 def used():
@@ -548,8 +549,8 @@ END = {None: 0, "low": 1, "top": 2}
 ARTS = E.ARTS
 LAMPRUNS = ["finlamps", "air", "bulbs", "gulllamp"]                             # ffocp.inc FFOM_*
 CYCLERUNS = ["kelp", "anemone", "glow", "prop"]                                 # by the module's clock: FFO_WAKE has a bit for each
-STATERUNS = ["skin", "skin2", "current", "sea", "under", "eye", "birds", "birds2", "pelican", "eyes", "jet", "jetl", "jett"]      # ffocp.inc FFOS_*
-FIRST = dict(skin=4, skin2=12, birds=4, birds2=12, pelican=4, eyes=4)             # FFZU_FIRST, FFZU_PAIR: a reaction goes before all that turns by itself, and a thing of two groups in one window
+STATERUNS = ["skin", "skin2", "current", "sea", "under", "eye", "birds", "birds2", "pelican", "eyes", "jetl", "jet", "jett"]      # ffocp.inc FFOS_*
+FIRST = dict(skin=4, skin2=12, birds=4, birds2=12, pelican=4, eyes=4, jetl=4, jet=12, jett=12)             # FFZU_FIRST, FFZU_PAIR: a reaction goes before all that turns by itself, and a thing of two groups in one window
 LOOKS = ["noon", "gold", "deep", "noon", "noon"]                                # ffocp.inc FFOK_*, and two that nobody asks for
 MOODS = ["blush", "white", "hunt"]                                             # ffocc.inc FFOFE_*, from 1
 six = E.six
