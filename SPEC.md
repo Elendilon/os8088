@@ -92390,11 +92390,22 @@ overlay, so a probe called from there would be running FAT.
     je  .out
     mov ah, 0x88
     int 0x15                        ; AX = KB above 1MB
+    sti                             ; an XT's ROM returns with IF = 0
     jc  .out
     or  ax, ax
     jz  .out
     mov byte [xm_row+DRVR_WANT], 1
 ```
+
+**The `sti` is for a 286 in an XT** (docs/FIELD-NOTES.md 78). IBM's 11/08/82
+XT ROM refuses every `int 15h` at `F000:F859` with `stc / mov ah,86h / retf 2`,
+which discards the caller's FLAGS and leaves IF clear - the return §9.7.2 met
+on a Pravetz. An 8088 never asks. A 286 on a CPU card (an Orchid Tiny Turbo in
+a 5155) asked, and the boot went on with interrupts off until something wanted
+the timer: §18.97's probe of a claimed drive B: that is not there waits on
+`[ticks]` for ever, at `Looking for Drives`. `kmain` runs this with IF = 1, so
+setting it is putting it back, and `sti` keeps the CF the next line reads.
+`tests/xt286boot.py` is the machine.
 
 **It is exact rather than heuristic, and that is what separates it from
 §51.3.1's.** `drv_snd_sniff` runs an OPL2 timer dance that is merely

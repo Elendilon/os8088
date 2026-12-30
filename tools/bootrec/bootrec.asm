@@ -1,5 +1,5 @@
 ; =============================================================================
-; tools/bootrec/bootrec.asm - the BOOT RECORDER (SPEC.md 127.7)
+; tools/bootrec/bootrec.asm - the BOOT RECORDER (SPEC.md 127.6)
 ;
 ; A freeze during boot on a machine we do not have, reported by a user with no
 ; debugger and a camera. This is loaded BEFORE the disk's own boot sector and

@@ -1,5 +1,5 @@
 ; =============================================================================
-; tools/bootrec/brboot.asm - the boot recorder's boot sector (SPEC.md 127.7)
+; tools/bootrec/brboot.asm - the boot recorder's boot sector (SPEC.md 127.6)
 ;
 ; Loads tools/bootrec/bootrec.asm (BOOTREC.SYS) to the top of
 ; conventional memory, takes MON_KB off int 12h so the kernel's heap stays
