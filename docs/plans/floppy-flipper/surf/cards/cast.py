@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The cast of EIGHT WAYS' small cards: who is drawn again over sprops.py, and every pose of him (docs/FLIPPER-SPEC.md 126.14). scards.py runs it for the game, ../trial-small/small.py for its page.
+"""The cast of EIGHT WAYS' small cards: who is drawn again over sprops.py, and every pose of him (FLIPPER-SPEC 126.14). scards.py runs it for the game, ../trial-small/small.py for its page.
 
 Everybody who changes is a BOX that stands in one place, or a STAMP: a whole picture with its own flat ground round it (the sky's one tone, the deep's black), that covers where it was a move ago. Neither needs
 a mask, nor to keep what is under it. So the plate has flat sky where the gulls go and black water where the diver swims."""

@@ -11056,8 +11056,7 @@ A launch takes 318KB of the 327 there are at 454KB free; 73KB are over in play. 
 
 `ffwhole.py` (whole, how soon, late; `--floats` the ball on the water), `ffclips.py` (`--twice`: a clip behind a clip), `ffscene.py` (a ball lost; a fin won), and the rows `flipper-ways-*-vga`.
 
-**Not there**: the thief; the light of the lighthouse, the wind, the turning sun. **A CGA and a Hercules have 124's cast still**, which waits two images behind a flip (it was nine, a third of a second, and there was time in them). Their trial art is `docs/plans/floppy-flipper/surf/trial-small/`, and the
-measured room for it is in the plan.
+**Not there**: the thief; the light of the lighthouse, the wind, the turning sun. **A CGA and a Hercules have 124's machinery still**, which waits two images behind a flip (it was nine, a third of a second, and there was time in them), with the art of their own trial (126.14).
 
 ### 126.7 What an image no longer pays for (2026-12-29)
 
@@ -11189,3 +11188,44 @@ The owner reached 9,999,999, the most there is: *"it was like 1.75m for a whale 
 
 `FFOC_MANY` (`osim.py` `MANY`) is 5 for all of them; HANG EIGHT is five times still. Which side the whale throws to, with both top fins won, is drawn by lot, for a count that stops has no turns. A game's points, 24 games of the model each, 10th / 50th / 90th of a hundred: who aims and misses 15%, 2.4M / 9.9M / 14.5M before (with no
 limit) and 1.4M / 3.7M / 4.9M now; misses 30%, 2.4M / 7.0M / 11.2M and 0.9M / 3.1M / 4.2M; who aims at nothing, 0.3M / 2.5M / 6.5M and 0.2M / 1.1M / 2.3M. The help pages say the new numbers and are held to them (`ohelp.py` `facts()`). Best scores of before stay in who has them.
+
+### 126.14 The small cards have their trial's art (2026-12-30)
+
+The owner on the page of `surf/trial-small/`: the look is right. It is in the game on a CGA and a Hercules, by `surf/cards/cast.py`, which `scards.py` runs over `sprops.py`: who is drawn again, and the sky and the water that give way to them.
+The two cards have 51 boxes (three new) and 26 loose pictures; nothing of the VGA's half changed, and its table file is the same to the byte.
+
+- **Gulls and diver are STAMPS** (`FFLP_SOLID`, `ffloose.inc` `.stamp`): a whole picture with the flat ground it is on round it, no mask and no cell. The glass has it straight from the store. A move of a byte the way it goes (`FFLP_RIGHT`) and a scroll row up or down
+  covers where it was; from anywhere else the plate is put back there, both in one image. No loose thing is in the picture (81), so a view that moves and a ball over one are as they were. A stamp lies on nobody, so it is laid again only for what met it. What is told costs 4 to 8 thousand clocks, and on the glass 8 on a CGA and 11 on a Hercules,
+  twice that when it leaves a place.
+- **So the ground has to be flat**: a gull is at one of twelve places (`ffox_perches`, the model's twelve moved to a whole byte and to a line at which the sky's dots are in step), and the diver's lane is black from side to side. `cast.py` `flat()` refuses a plate with anything there, at every place the model has him in; `tools/ffsurfc.py`
+  `perches()` holds the code's twelve to the art's. He goes up and down with a kick or a move, never for a line alone.
+- **The shoal is a box at each side** (`FFXB_SHOAL_L`, `_R`): half of them out from behind the rock, then six that close up and open. Its slot among the loose things is empty.
+- **The whale's fountain is a box** (`FFXB_SPOUT`, `ffox_spout`): a dome while he has the ball, the fountain for 0.7 s as it goes, then drops. By where the ball is and not by the event's clock, which was over before the clip of it. The length of water that went under the ball all the way up is gone: his eye is open while any of this is there.
+- **Two faces that the rule has not**: he blinks, a fifth of a second in seven, and winks when the diver is met (`FFOX_BLINK`, `FFOX_WINK`). The pelican blinks too. What lies on his head he takes with two level lids and a flat mouth, both of the rule's sour faces.
+  No pose is without eyes any more.
+- **The pelican's pouch is narrower than the trial's**, by some four pixels: his box met the left second fin's, and boxes may not. **The trial had lost the two anemones and the telly's knobs**, by a comparison with a place that was not the table's; they are back.
+- **No thief and no cone** are among the pictures: `osim.py` has none now.
+
+As played, `ffplay.py`, four games a card, half refresh (games differ by some five points):
+
+| | flips with a late frame | late of 100 in a flip, elsewhere | late a minute | longest gap |
+|---|---|---|---|---|
+| CGA, before | 43% | 9.5, 1.2 | 42 | 67 ms |
+| ...now | 39% | 9.5, 1.1 | 41 | 67 ms |
+| Hercules, before | 38% | 7.4, 0.9 | 30 | 79 ms |
+| ...now | 35% | 7.4, 0.7 | 27 | 79 ms |
+
+The longest rows of late images, up to 13 on a CGA (11 before), are the view going up behind a flip while a display's page is written: nothing of the cast is done in them.
+
+| bytes | before | now |
+|---|---|---|
+| a CGA: its pose store, what is behind the picture | 55,042, 7,269 | 55,674, 4,644 |
+| a Hercules: behind the ball, behind the regions, behind the picture | 34,116, 51,408, 13,305 | 33,532, 48,376, 15,030 |
+| the module of a CGA, a Hercules | 45,840, 54,528 | 45,952, 54,640 |
+| the table's code left, a CGA, a Hercules | 5,888, 5,816 | 5,464, 5,396 |
+| free in play with 454KB free at the launch, a CGA, a Hercules | 42.5KB, 11.0KB | 44.5KB, 13.0KB |
+
+`flipper-ways-stage-cga` and `-herc` (`ffo1c.py --cast`) judge every refresh of it all, and now ask who was seen in two parts: a box that the wheel wrote before its image's sync is a pose ahead and whole, and is no longer counted among those that a stroke's boxes tore. Red on a box put in halves (it is
+asked each run), and as before with `--break own`, `left`, `eyes`.
+
+**Not there**: the trial's place half way between two of the gulls' twelve, for a tenth of a second (it is another hop's cost for every hop); the splash that stands for a shoal that is met is a loose picture still.
