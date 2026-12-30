@@ -229,6 +229,8 @@ def run(card, images, broken=None, cast=False):
             a = g.eat("ffox_face")
             c = m.read(a, 40)
             m.write(a + c.index(b"\x80\xFB\x0F") + 2, b"\xFE")
+            c = m.read(a, 110)                     # (...and is told out of the view too, where he is whenever he ducks: `jnc .same` behind ffe_inview)
+            m.write(a + c.index(b"\x5B\x73") + 1, b"\x90\x90")
             m.write(g.eat("ffox_eyes") + 15, b"\x08")
         pic, stage = Picture(card), Stage(g)
         reads = g.state
@@ -248,8 +250,9 @@ def run(card, images, broken=None, cast=False):
                 upto.add(st["frames"])
             hid = m.read(g.eat("ffo_ps"), 1)[0] == 15       # (HIS HEAD IS UNDER THE BOARD: nothing is told of his face from there on; it has no picture without eyes)
             told_face = m.read(g.eat("ffe_ptru") + A["FFXB_EYE_L"], 1)[0]
-            under[:] = (under or [told_face]) if hid else []
-            if hid and told_face != under[0]:
+            if not hid:                            # (as it was before the image in which he went: what is wrong is told in that very one)
+                under[:] = [told_face]
+            elif under and told_face != under[0]:
                 eyeless.append(st["frames"])
             return st
         g.state = state
