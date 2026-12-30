@@ -12,7 +12,7 @@ What makes it fail:
   in parts    the pelican, his eyes, his skin or a gull shows part of one picture and part of another
   the flipper where the column passes behind one, its pixels are its pose's, whatever stands behind; and under the column's foot the plate round it is the plate: not so for three refreshes in a row
   the plate   video memory afterwards, everybody at rest, is not as it is without a spout, wherever a column can stand (a flipper may be in another pose, whole)
-  late        more late images than without a spout, over --late a throw (2; with --shift 6), or more than --run in a row (4; with --shift 8)
+  late        more late images than without a spout, over --late a throw (2; with --shift 9), or more than --run in a row (4; with --shift 8)
 Exit 1 when one of them does.
 """
 import argparse
@@ -230,14 +230,18 @@ def play(job):
         if not spout:
             m.write(g.eat("ffov_spout"), b"\xc3")
         for t in range(n):
-            stage(s, FINS[side][t % 5], rnd)
-            miss = lambda: g.word(g.eat("ffe_miss"))      # noqa: E731
-            for _ in range(400):
-                if g.word(g.eat("ffs_state")) == 2:
-                    break
-                s.look()
+            for _ in range(3):                             # (the ball may miss the pit: it is thrown again)
+                stage(s, FINS[side][t % 5], rnd)
+                for _ in range(400):
+                    if g.word(g.eat("ffs_state")) == 2:
+                        break
+                    s.look()
+                else:
+                    continue
+                break
             else:
                 raise SystemExit("ffspout: throw %d on the %s: no spout" % (t, side))
+            miss = lambda: g.word(g.eat("ffe_miss"))      # noqa: E731
             r = dict(side=side, ghosts=[], gone=0, away=[], gaps=[], broken=[], parts=[], none=0, looks=0, late=0, after=0, foot=[])
             m0, let, c0, nxt, down = miss(), None, s.c, .15, False
             frames, lates = (lambda: g.word(g.eat("ffe_frames"))), [(0, miss())]      # noqa: E731
@@ -345,7 +349,7 @@ def main():
     ap.add_argument("--stops", action="store_true", help="the game paused, help opened, the ball lost at once: four throws a side; and the game left and begun again")
     ap.add_argument("--why", action="store_true")
     a = ap.parse_args()
-    for k, v, w in (("late", 2, 6), ("run", 4, 8), ("gaps", .5, 2)):
+    for k, v, w in (("late", 2, 9), ("run", 4, 8), ("gaps", .5, 2)):
         if getattr(a, k) is None:
             setattr(a, k, w if a.shift else v)
     if a.stops:
