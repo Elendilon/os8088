@@ -79,6 +79,9 @@ ffo_where:
 .h:
     inc ax
 .s:
+%ifdef FFT_VGA
+    or al, [ffo_flat]           ; (nor the round one, once the flat one is there in its place: ffo_props)
+%endif
     mov [ffe_hide], al
     ret
 ffo_hidden: db 0, 1, 0, 0, 0, 1, 1, 1, 0, 0, 0, 1 ; by FFOH_*
@@ -233,6 +236,21 @@ ffo_props:
     je .tell
     mov ah, FFPL_SOME
 .tell:
+    cmp byte [ffs_state], FFST_CARRY ; THE BALL GONE FLAT is there in its place, from the image it is in on
+    jne .round
+    cmp byte [ffs_path], FFOP_FLAT
+    jne .round
+    cmp byte [ffov_pic + FFOV_SPUFF], FFOVP_PUFF + FFOG_PUFF_FLAT
+    je .flat
+    cmp byte [ffo_flat], 0      ; (and not the round one again while a flipper has it out of the way)
+    je .round
+.flat:
+    mov byte [ffo_flat], 1
+    mov byte [ffe_hide], 1
+    jmp short .said
+.round:
+    mov byte [ffo_flat], 0
+.said:
     cmp byte [ffe_long], 0      ; (a long image steps no run)
     je .b
     or ah, FFPL_BUSY
@@ -574,6 +592,9 @@ ffo_two:    dw 0
 ffo_hitt:   dw 0                ; three timers, steps: the ball was struck, it stirs, it
 ffo_stirt:  dw 0                ; blows
 ffo_spoutt: dw 0
+%ifdef FFT_VGA
+ffo_flat:   db 0                ; the ball is flat, and was seen to be
+%endif
 ffo_v1:
 ffo_was:    dw 0                ; the model's clock as it was last seen
 ffo_age:    db 0                ; (the small cards': images since the lamps)
