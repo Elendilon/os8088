@@ -32,7 +32,8 @@ def box(name, x0, x1, y0, y1, z0, z1, m, parent=None):
     return ob(name, v, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], m, parent)
 
 # -- the ground: earth, and the road's two ruts -------------------------------------------------------------------
-ROAD = lambda y: 0.0 + 0.9 * math.sin(y * 0.035) * min(1, y / 30)                                     # noqa: E731
+ROADX, HOUSE = float(os.environ.get('ROADX', '0')), tuple(float(v) for v in os.environ.get('HOUSE', '-11,36').split(','))
+ROAD = lambda y: ROADX + 0.9 * math.sin(y * 0.035) * min(1, y / 30)                                     # noqa: E731
 HALF = 1.30
 earth = noisy('earth', (.10, .065, .035), (.22, .15, .085), 3, lo=.3, hi=.7, bump=.6)
 dust = noisy('dust', (.21, .15, .10), (.47, .36, .25), 5.5, (1, .45, 1), .30, .70, bump=.9, detail=12)
@@ -65,7 +66,6 @@ def clump(name, n, seed):
         for _ in range(5): blade(e + d * q.uniform(.3, 1), d.normalized() * .09 + Vector((q.gauss(0, .03), q.gauss(0, .03), 0)), .0012, 1)
     o = ob(name, v, f, None); o.data.materials.append(stalk); o.data.materials.append(head); o.data.polygons.foreach_set('material_index', mi); return o
 near = [clump('c%d' % k, 16, 40 + k) for k in range(4)]; far = [clump('f%d' % k, 60, 60 + k) for k in range(2)]
-HOUSE = (-11.0, 36.0)
 def lay(src, spots, size):
     """One small face a clump: they are instanced on faces."""
     for k, o in enumerate(src):
@@ -155,6 +155,6 @@ w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; bg = w.node_tree
 def shoot(what):
     for k, l in L.items(): l.energy = 3.14 if k == what else 0
     bg.inputs[1].default_value = 1.0 if what == 'sky' else 0.0; lit.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 1.0 if what == 'win' else 0.0
-    r.filepath = P + 'field_%s.exr' % what; bpy.ops.render.render(write_still=True)
+    r.filepath = P + os.environ.get('FIELD', 'field') + '_%s.exr' % what; bpy.ops.render.render(write_still=True)
 for k in sys.argv[1:] or ('low', 'high', 'back', 'sky', 'win'): shoot(k)
 print('field done')

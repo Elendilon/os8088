@@ -11,7 +11,8 @@ import layout as LY
 MOODS = ('dusk', 'night', 'green', 'day'); MW = np.array((1.0, 0.85, 0.25, 0.55))
 NAMES = dict(dusk='Dusk', night='Night', green='Green sky', day='Afternoon')
 H, W, NF = 640, 320, 16
-load = lambda m, w, f=0: np.load(P + 'st/%s_%s_%02d.npy' % (m, w, f)).astype(np.float32)          # noqa: E731
+TP = P + 't_' + LY.NAME + '/'
+load = lambda m, w, f=0: np.load(TP + 'st/%s_%s_%02d.npy' % (m, w, f)).astype(np.float32)          # noqa: E731
 def lab(rgb):
     c = np.where(rgb <= 0.04045, rgb / 12.92, ((np.maximum(rgb, 0) + 0.055) / 1.055) ** 2.4)
     l = np.cbrt(c @ np.array([0.4122214708, 0.5363325363, 0.0514459929], np.float32)); m = np.cbrt(c @ np.array([0.2119034982, 0.6806995451, 0.1073969566], np.float32)); s = np.cbrt(c @ np.array([0.0883024619, 0.2817188376, 0.6299787005], np.float32))
@@ -79,42 +80,45 @@ shape = np.zeros((H, W), bool); lampruns = []
 def poly(pts, grow=0.0):
     im = Image.new('L', (W * 4, H * 4)); ImageDraw.Draw(im).polygon([(x * 4, y * 4) for x, y in pts], fill=255); return np.asarray(im.resize((W, H), Image.BOX)) > 127
 lift = lambda z: z * math.tan(math.radians(13)) / 1.2                                            # noqa: E731
-L = [(n, poly(p), 2) for n, p, _, _ in LY.INSERTS]
+inside = poly(LY.OUTER + [(LY.OUTER[-1][0], 640), (LY.OUTER[0][0], 640)])                    # the playfield, and nothing round it
+if LY.LANE: inside &= xx < LY.LANE[0][0] - 1
+one = lambda m: 1 if 200 <= yy[m].max() and yy[m].min() < 424 else 2                          # a colour is dear in the middle    # noqa: E731
+L = [(n, poly(p), 0) for n, p, _, _ in LY.INSERTS]
 for at, n, _, _ in LY.BUMPERS: L.append((n, np.hypot(xx + .5 - at[0], (yy + .5 - at[1] + lift(28)) * 1.2) < 14.6, 6))
-for i, (x, l) in enumerate(LY.STANDUPS): L.append(('stand%d' % i, (np.abs(xx + .5 - x - 1.5) < 1.6) & (np.abs(yy + .5 - l + lift(12)) < 9), 1))
+for n, x, l, d in LY.STANDUPS: L.append((n, (np.abs(xx + .5 - x) < 2.0) & (np.abs(yy + .5 - l + lift(12)) < 9), 1))
+DOWN = set()
+for bid, a_, b_, word, d in LY.BANKS:
+    for k in range(len(word)):
+        f0, f1 = (k + .07) / len(word), (k + .93) / len(word); p = lambda f: (a_[0] + (b_[0] - a_[0]) * f, a_[1] + (b_[1] - a_[1]) * f)      # noqa: E731
+        q = [p(f0), p(f1), (p(f1)[0] - d[0] * 5.4, p(f1)[1] - d[1] * 5.4 / 1.2), (p(f0)[0] - d[0] * 5.4, p(f0)[1] - d[1] * 5.4 / 1.2)]; L.append((bid + str(k), poly([(x, y - lift(15.5)) for x, y in q]), 1)); DOWN.add(bid + str(k))
+L = [(n, m_, k or one(m_)) for n, m_, k in L]
 zone = lambda m: 'top' if yy[m].max() < 200 else 'low' if yy[m].min() >= 424 else None            # noqa: E731
 NEXT = {None: 96, 'top': 192, 'low': 192}; LIM = {None: 192, 'top': 256, 'low': 256}
 RUNS = []                                                             # runs: name, start, zone, ms, and at(mood, raining, stroke) -> its frames
 def run(name, n, z, ms, at, kind='cycle', **k):
     i = NEXT[z]; NEXT[z] += n; assert NEXT[z] <= LIM[z], (name, z, NEXT[z])
     RUNS.append(dict(name=name, start=i, n=n, zone=z, ms=ms, kind=kind, at={q: at(*q) for q in SRC}, **k)); return i
-def lampgroup(name, members, pattern, ms):
-    ms_ = [next(q for q in L if q[0] == n) for n in members]; z = zone(np.any([q[1] for q in ms_], 0)); base = 0; put = []
-    for n, m_, k in ms_:
-        m_ = m_ & ~shape; shape[m_] = True
-        F = np.concatenate([feat(m_, OFF), feat(m_, ON) * 0.8], -1); C = kmeans(F, k); put.append((m_, assign(F, C, BN[m_], 0.6), k, base)); base += k
+LAMP = {}
+PAINT = lambda n: np.array((1.0, .62, .14) if n[:3] in ('sun', 'ks0', 'ks2', 'ks4', 'lin') else (.22, .50, 1.0) if n[:2] == 'ha' else (1.0, .20, .15))      # noqa: E731
+def lampgroup(z, members):
+    base = 0; put = []
+    for n, m_, k in members:
+        m_ = m_ & ~shape; shape[m_] = True; dn = n in DOWN
+        F = feat(m_, OFF) if dn else np.concatenate([feat(m_, OFF), feat(m_, ON) * 0.8], -1); C = kmeans(F, k); put.append((n, m_, assign(F, C, BN[m_], 0.6), len(C), dn)); LAMP[n] = [z or 'mid', base, len(C)]; base += len(C)
     def at(m, w, k):
-        off = [means(a, n, SRC[m, w, k][m_]) for m_, a, n, _ in put]; on = [means(a, n, ON[m][m_]) for m_, a, n, _ in put]
-        return [np.concatenate([o * (1 - p[j]) + u * p[j] for j, (o, u) in enumerate(zip(off, on))]) for p in pattern]
-    i = run(name, base, z, ms, at, 'lamp')
-    for m_, a, _, b in put: idx[m_] = i + b + a
-ch = lambda n, w=1: [[1.0 if (f - k) % n < w else 0.0 for k in range(n)] for f in range(n)]      # noqa: E731
-lampgroup('inflow', ['in2', 'in1', 'in0'], [[1, 0, 0], [.35, 1, 0], [0, .35, 1], [0, 0, .35]], 130)
-lampgroup('orbits', ['orbL', 'orbR'], [[1, 1], [1, 1], [.2, .2]], 260)
-lampgroup('stands', ['stand0', 'stand1', 'stand2'], [[1, .1, .1], [.1, 1, .1], [.1, .1, 1], [.1, 1, .1]], 200)
-lampgroup('cape', ['cape0', 'cape1', 'cape2', 'cape3'], [[1, 0, 1, 0], [1, 0, 1, 0], [1, 0, 1, 1], [1, 0, 1, 0]], 300)
-lampgroup('bumpers', ['b0', 'b1', 'b2'], [[1, .2, .2], [.6, .2, .2], [.2, 1, .2], [.2, .6, .2], [.2, .2, 1], [.2, .2, .6], [.2, .2, .2], [.2, .2, .2]], 110)
-lampgroup('plates', ['plate%d' % k for k in range(5)], [[1, 1, 1, .1, .1]] * 3 + [[1, 1, 1, 1, .1]] * 2, 200)
-lampgroup('weather', ['rain', 'bolt'], [[1, .15], [1, .15], [.15, 1], [.15, 1]], 340)
-lampgroup('lanes', ['outL', 'inL', 'inR', 'outR'], [[1, 0, 1, 0], [0, 1, 0, 1]], 420)
-lampgroup('again', ['again'], [[1], [1], [.1]], 400)
+        up = [means(a, n, SRC[m, w, k][m_]) for _, m_, a, n, _ in put]; up = [np.clip(PAINT(n_)[None] * (u.mean(-1, keepdims=True) * 1.25 + .10), 0, 1) if dn else u for u, (n_, _, _, _, dn) in zip(up, put)]      # a target has the paint it was given, not the paint and its white edge
+        off = [u * .16 + .01 if dn else u if n_[0] == 'b' and n_[1:].isdigit() else u * .55 for u, (n_, _, _, _, dn) in zip(up, put)]; on = [u if dn else means(a, n, ON[m][m_]) for u, (_, m_, a, n, dn) in zip(up, put)]
+        return [np.concatenate(off), np.concatenate(on)]
+    i = run('lamps_' + (z or 'mid'), base, z, 1000, at, 'lamp')
+    for n, m_, a, _, _ in put: idx[m_] = i + LAMP[n][1] + a
+for z in (None, 'top', 'low'): lampgroup(z, [q for q in L if zone(q[1]) == z])
 led = np.zeros((H, W), bool)
 for x, l in LY.DISPLAYS: led[l:l + 48, x:x + 128] = True
 import OpenEXR
 # ---- rain, then bolts, on what is still: groups of the floor's colours by zone
 rng = np.random.default_rng(3); still = (idx < 0) & ~led
-house = np.zeros((H, W), bool); hz_ = OpenEXR.File(P + 'field_sky.exr').channels(); hz_ = np.asarray(hz_[[x for x in hz_ if x.startswith('RGB')][0]].pixels)[..., 3]; hz_ = np.asarray(Image.fromarray(hz_.astype(np.float32)).resize((W, 314), Image.BOX)); house[326:372] = hz_[:46] > .2
-wall = np.load(P + 'mask.npy') < 0.97
+house = np.zeros((H, W), bool); hz_ = OpenEXR.File(P + LY.FIELDNAME + '_sky.exr').channels(); hz_ = np.asarray(hz_[[x for x in hz_ if x.startswith('RGB')][0]].pixels)[..., 3]; hz_ = np.asarray(Image.fromarray(hz_.astype(np.float32)).resize((W, 314), Image.BOX)); house[326:372] = hz_[:46] > .2
+wall = np.load(TP + 'mask.npy') < 0.97
 def rain(name, z, y0, y1, tones, n, lanes, step, tol=.055, slant=0.20):
     pl = np.full((H, W), -1)
     for q in range(lanes):
@@ -122,7 +126,7 @@ def rain(name, z, y0, y1, tones, n, lanes, step, tol=.055, slant=0.20):
         for y in range(y0, y1):
             v = y - y0 + off
             if v % step < lg: pl[y, int(x0 - slant * y) % W] = int(v / step) % n
-    s = (pl >= 0) & still & (idx < 0) & ~wall; F = feat(s); C = kmeans(F, tones); a = near(F, C); d = np.sqrt(((F - C[a]) ** 2).sum(1)); ok = d < tol
+    s = (pl >= 0) & still & (idx < 0) & ~wall & inside; F = feat(s); C = kmeans(F, tones); a = near(F, C); d = np.sqrt(((F - C[a]) ** 2).sum(1)); ok = d < tol
     yx = np.argwhere(s)[ok]; a = a[ok]; k = pl[yx[:, 0], yx[:, 1]]
     X = lambda src: means(a, tones, src[yx[:, 0], yx[:, 1]])                                    # noqa: E731
     wet = dict(dusk=(0.80, 0.80, 0.92), night=(0.52, 0.60, 0.80), green=(0.80, 0.92, 0.90), day=(0.88, 0.93, 1.0))
@@ -143,7 +147,7 @@ def jag(p, q, r, dep=6, rough=.16):
         for u, v in zip(pts, pts[1:]): d = v - u; o += [(u + v) / 2 + np.array([-d[1], d[0]]) / (np.hypot(*d) + 1e-6) * r.normal(0, .5) * am, v]
         pts, am = o, am * .54
     return pts
-def bolt(name, z, p, q, seed, br=5, up=1):
+def bolt(name, z, p, q, seed, br=5, up=1, dn=2):
     """core: two lengths of it; and its glow. Drawn over what is there, still or turning."""
     r = np.random.default_rng(seed); main = jag((p[0], p[1] * 1.2), (q[0], q[1] * 1.2), r); im = Image.new('L', (W * 4, H * 4)); d = ImageDraw.Draw(im); pt = lambda v: (v[0] * 4, v[1] / 1.2 * 4)      # noqa: E731
     d.line([pt(v) for v in main], fill=255, width=6)
@@ -151,17 +155,17 @@ def bolt(name, z, p, q, seed, br=5, up=1):
         j = int(r.integers(len(main) // 8, len(main) * 3 // 4)); dv = main[min(j + 6, len(main) - 1)] - main[max(j - 6, 0)]; an = math.atan2(dv[1], dv[0]) + r.choice([-1, 1]) * r.uniform(.3, .8); ln = math.dist(p, q) * r.uniform(.15, .4)
         d.line([pt(v) for v in jag(main[j], main[j] + ln * np.array([math.cos(an), math.sin(an)]), r, 5, .2)], fill=200, width=3)
     c = np.asarray(im.resize((W, H), Image.BOX), np.float32) / 255; g = gaussian_filter(c, (3.2, 3.8)) * 5
-    free = (idx < 0) & ~led & ~wall & ~shape & ~house; core = (c > .30) & free; gl = ~core & free & (np.clip(g, 0, 1) * .75 > BN) & (g > .05)
+    free = (idx < 0) & ~led & ~wall & ~shape & ~house & inside; core = (c > .30) & free; gl = ~core & free & (np.clip(g, 0, 1) * .75 > BN) & (g > .05)
     cut = p[1] * .45 + q[1] * .55; reg = []
-    for s, k in ((core & (yy < cut), up), (core & (yy >= cut), 2), (gl, 4)):                     # tones of what is under it, so that it is not there when it is off
+    for s, k in ((core & (yy < cut), up), (core & (yy >= cut), dn), (gl, 4)):                     # tones of what is under it, so that it is not there when it is off
         F = feat(s); C = kmeans(F, k); a = near(F, C); d = np.sqrt(((F - C[a]) ** 2).sum(1)); yx = np.argwhere(s)
         for j in range(k):
             r_ = np.zeros((H, W), bool); u = yx[(a == j) & (d < (.16 if s is not gl else .07))]; r_[u[:, 0], u[:, 1]] = True; reg.append(r_)
     X = lambda src: np.stack([src[s].mean(0) if s.any() else np.zeros(3) for s in reg])          # noqa: E731
-    i = run(name, 6 + up, z, 1000, lambda m, w, k: [X(SRC[m, w, k])], bolt=True)
+    i = run(name, 4 + up + dn, z, 1000, lambda m, w, k: [X(SRC[m, w, k])], bolt=True)
     for k, s in enumerate(reg): idx[s] = i + k
-bolt('bolt0', None, (246, 306), (226, 377), 5); bolt('bolt1', None, (52, 264), (116, 377), 12, up=2)
-rain('rainmid', None, 200, 424, 8, 3, 74, 9, .10); rain('raintop', 'top', 0, 200, 9, 4, 84, 8); rain('rainlow', 'low', 424, 640, 9, 4, 84, 8)
+bolt('bolt0', None, (246, 306), (226, 377), 5); bolt('bolt1', None, (52, 264), (116, 377), 12, up=2, dn=3)
+rain('rainmid', None, 200, 424, 8, 3, 74, 9, .10); rain('raintop', 'top', 0, 200, min(9, (256 - NEXT['top']) // 4), 4, 84, 8); rain('rainlow', 'low', 424, 640, min(9, (256 - NEXT['low']) // 4), 4, 84, 8)
 # ---- the storm that turns: a history each, its mean and its first two harmonics, over every mood
 mv &= idx < 0
 f = np.arange(NF) * 2 * math.pi / NF; basis = np.stack([np.ones(NF), np.cos(f), np.sin(f), np.cos(2 * f), np.sin(2 * f)]); pinv = np.linalg.pinv(basis.T).astype(np.float32)
@@ -170,7 +174,7 @@ hw = np.array((1.0, HG, HG, HG * .45, HG * .45), np.float32)
 F = []
 for m, w in zip(MOODS, MW):
     q = lab(T[m][:, mv]); F.append((np.einsum('hf,fpc->phc', pinv, q) * hw[None, :, None] * w).reshape(q.shape[1], -1))
-F = np.concatenate(F, -1); NC = 44
+F = np.concatenate(F, -1); NC = min(44, 192 - NEXT[None])
 C = kmeans(F, NC, it=40); a = assign(F, C, BN[mv], 0.9)
 SUB = 3                                                                                       # steps between two rendered ones
 def cellframes(m, w, k_):
@@ -199,13 +203,18 @@ idx[led] = 80
 sys.path.insert(0, REPO); import ehart as EH                                                   # noqa: E402
 light, darkk = [int(near((lab(np.array([c], np.float32) / 255)[:, None] * MW[None, :, None] * np.array((1, 1.15, 1.15)) ).reshape(1, -1).astype(np.float32), C0[:, :12])[0]) + 1 for c in ((246, 240, 224), (12, 12, 22))]
 gold = int(near((lab(np.array([(255, 206, 70)], np.float32) / 255)[:, None] * MW[None, :, None] * np.array((1, 1.15, 1.15))).reshape(1, -1).astype(np.float32), C0[:, :12])[0]) + 1
-for t_, x, y, size, c in LY.PIX:
-    m_ = EH.text_mask(t_, EH.F5 if size >= 7 else EH.F3); h_, w_ = m_.shape; x0, y0 = int(round(x - w_ / 2)), int(round(y - h_ / 2)); big = binary_dilation(np.pad(m_, 1), np.ones((3, 3), bool))
-    v = idx[y0 - 1:y0 + h_ + 1, x0 - 1:x0 + w_ + 1]; v[big] = darkk; v = idx[y0:y0 + h_, x0:x0 + w_]; v[m_] = gold if c[2] < 150 else light
-for k, t_ in enumerate('SHEAR'):
-    m_ = EH.text_mask(t_, EH.F3); x0, y0 = 283, int(round(292 + 16.8 * (k + .5) - 2.9 - 3)); idx[y0:y0 + m_.shape[0], x0:x0 + m_.shape[1]][m_] = light
-for k in range(5):
-    m_ = EH.text_mask(str(k + 1), EH.F5); x, y = 152 + 52 * math.sin(math.radians(-60 + 30 * k)), 524 - 24 * math.cos(math.radians(-60 + 30 * k)); x0, y0 = int(round(x - m_.shape[1] / 2)), int(round(y - m_.shape[0] / 2)); v = idx[y0:y0 + m_.shape[0], x0:x0 + m_.shape[1]]; v[m_] = darkk
+for t_, x, y, big in LY.PIX:
+    m_ = EH.text_mask(t_, EH.F5 if big else EH.F3); h_, w_ = m_.shape; x0, y0 = int(round(x - w_ / 2)), int(round(y - h_ / 2))
+    if big != 2: v = idx[y0 - 1:y0 + h_ + 1, x0 - 1:x0 + w_ + 1]; v[binary_dilation(np.pad(m_, 1), np.ones((3, 3), bool))] = darkk
+    v = idx[y0:y0 + h_, x0:x0 + w_]; v[m_] = darkk if big == 2 else light
+for n_, p_, _, _ in LY.INSERTS:                                       # a windmill has its blades printed on the lens
+    if n_.startswith('mill') and n_[4:].isdigit() and LY.NAME == 'wind':
+        x, y = np.mean([q[0] for q in p_]), np.mean([q[1] for q in p_]); u, v_ = xx + .5 - x, (yy + .5 - y) * 1.2; q_ = np.hypot(u, v_); th = (np.arctan2(v_, u) / (2 * math.pi) * 8) % 1
+        idx[((q_ > 3.2) & (q_ < 10.4) & (th < .42)) | (q_ < 1.6)] = darkk
+for bid, a_, b_, word, d in LY.BANKS:                                 # a letter on each target
+    for k, t_ in enumerate(word):
+        m_ = EH.text_mask(t_, EH.F3); f = (k + .5) / len(word); x, y = a_[0] + (b_[0] - a_[0]) * f - d[0] * 2.7, a_[1] + (b_[1] - a_[1]) * f - d[1] * 2.7 / 1.2 - lift(15.5)
+        x0, y0 = int(round(x - m_.shape[1] / 2)), int(round(y - m_.shape[0] / 2)); v = idx[y0:y0 + m_.shape[0], x0:x0 + m_.shape[1]]; v[m_] = light
 # ---- flippers, in the still picture's 47
 import OpenEXR
 def ex(p):
@@ -214,11 +223,11 @@ import comp
 fl = []
 comp.groups()
 RAW = {k: np.percentile(comp.stretch(comp.exr(k), 480, 1152)[comp.stretch(comp.exr('mask'), 480, 1152)[..., 0] > .99].mean(-1), 60) if k != 'gi' else 0.014683 for k in ('key', 'fill', 'gi')}
-BOX = dict(left=(92, 552, 156, 616), right=(148, 552, 212, 616))
+BOX = json.load(open(TP + 'box.json'))
 for q in LY.FLIPPERS:
     x0, y0, x1, y1 = BOX[q['key']]; poses = []
     for k in range(5):
-        g = {n: ex(P + 'fl_%s%d_%s.exr' % (q['key'], k, n)) for n in ('key', 'fill', 'gi')}; al = g['key'][..., 3]
+        g = {n: ex(TP + 'fl_%s%d_%s.exr' % (q['key'], k, n)) for n in ('key', 'fill', 'gi')}; al = g['key'][..., 3]
         sz = lambda v: np.asarray(Image.fromarray(v.astype(np.float32)).resize((x1 - x0, y1 - y0), Image.BOX))      # noqa: E731
         A_ = sz(al); src = {}
         for m in MOODS:
@@ -238,13 +247,6 @@ for h, c in enumerate(hues):
 for k in range(16): pal[80 + k] = np.array(K.lerp((14, 7, 2), (255, 168, 40), (k / 15) ** 1.2)) / 255
 for r in RUNS:
     if r['zone'] != 'low': pal[r['start']:r['start'] + r['n']] = r['at']['dusk', 0, 0][0]
-def dots(lines, bar=None):
-    d = K.dots()
-    for t, y, big, v in lines: K.dot_text(d, 32, y, t, v, SK.E.F5 if big and hasattr(SK.E, 'F5') else SK.E.F3, True)
-    if bar is not None: d[20:22, 4:4 + int(56 * bar)] = 12; d[20:22, 4 + int(56 * bar):60] = 3
-    return base64.b64encode(zlib.compress(np.asarray(d, np.uint8).tobytes(), 9)).decode()
-leds = [dict(x=88, y=17, ms=1400, frames=[dots([('SUPERCELL', 5, 1, 15), ('STORM WARNING', 15, 0, 9)]), dots([('SHOOT', 4, 1, 12), ('THE INFLOW', 14, 1, 15)])]),
-        dict(x=88, y=434, ms=1400, frames=[dots([('1,250,000', 4, 1, 15), ('BALL 1', 13, 0, 9)], .6), dots([('UPDRAFT 3', 4, 1, 15), ('2 TO GO', 13, 0, 9)], .6)])]
 steel = SK.Storm('x', SK.COMMON, SK.TOP, SK.LOW)
 SEQ = [None] * 120
 for at, k in ((8, 'A'), (47, 'B'), (52, 'A'), (92, 'A')):
@@ -257,32 +259,19 @@ def boltframes(r, m, w):
         if q_: c = c * (1 - q_[1]) + r['at'][m, w, 1 + 'AB'.index(q_[0])][0] * q_[1]
         if 0 <= k < 12:
             v = (.6, 1, .5, 1, .8, .55, .4, .28, .2, .12, .07, .03)[k]; hot = np.array((.97, .97, 1.0)); gw = np.array((.66, .60, 1.0)) if m != 'day' else np.array((.80, .80, 1.0))
-            u = len(c) - 6; c[:u] = c[:u] * (1 - v) + hot * v; c[u:u + 2] = c[u:u + 2] * (1 - v) + hot * v if k else c[u:u + 2]; c[u + 2:] = c[u + 2:] * (1 - v * .7) + gw * v * .7
+            u = 1 if r['n'] == 7 else 2; e = r['n'] - 4; c[:u] = c[:u] * (1 - v) + hot * v; c[u:e] = c[u:e] * (1 - v) + hot * v if k else c[u:e]; c[e:] = c[e:] * (1 - v * .7) + gw * v * .7
         out.append(c)
     return out
-def ride():
-    out, t = [], 5.3
-    for y, w in ((322, 88), (292, 100), (262, 108)):
-        for k in range(13):
-            a = math.pi * k / 12; out.append((150 - w * math.cos(a), y + 11 * math.sin(a), round(t, 3))); t += .085
-        t += .5; out.append((-40, y - 15, round(t - .499, 3))); out.append((-40, y - 15, round(t - .001, 3)))
-    return out, t
-R_, t_ = ride()
-PATH = [(298, 560, 0), (298, 150, .55), (296, 80, .68), (276, 38, .82), (240, 24, .95), (205, 40, 1.15), (197, 74, 1.4), (197, 112, 1.62), (201, 134, 1.72), (150, 128, 1.95), (113, 146, 2.12), (140, 168, 2.3), (176, 150, 2.5), (222, 186, 2.75), (236, 240, 3.0),
-        (228, 330, 3.35), (208, 440, 3.7), (186, 540, 4.0), (178, 577, 4.12), (170, 500, 4.27), (152, 384, 4.55), (152, 384, 4.8), (-40, 384, 4.81), (-40, 384, 5.29)] + R_
-e = t_
-PATH += [(160, 150, e), (120, 96, e + .25), (60, 62, e + .5), (29, 110, e + .7), (28, 200, e + .95), (32, 300, e + 1.2), (62, 430, e + 1.55), (112, 540, e + 1.85), (127, 577, e + 1.97), (190, 470, e + 2.2), (271, 326, e + 2.5), (246, 380, e + 2.75), (252, 480, e + 3.1), (253, 545, e + 3.35), (236, 570, e + 3.5), (196, 579, e + 3.75), (172, 583, e + 3.88), (130, 470, e + 4.1), (29, 250, e + 4.55), (28, 150, e + 4.8), (50, 60, e + 5.05), (110, 30, e + 5.35), (167, 74, e + 5.8), (167, 112, e + 6.02), (158, 168, e + 6.25), (110, 230, e + 6.6), (90, 330, e + 7.0), (118, 470, e + 7.45), (150, 570, e + 7.75), (152, 632, e + 7.9)]
-PATH = [[round(float(v), 3) for v in p] for p in PATH]
-FLIPS = [(4.12, 'right'), (e + 1.97, 'left'), (e + 3.88, 'right')]
-doc = dict(name='supercell', w=W, h=H, idx=base64.b64encode(zlib.compress(idx.astype(np.uint8).tobytes(), 9)).decode(), pal=b6(pal), seq=SEQ, seqms=40,
+font = lambda f_: {c: g.split('/') for c, g in f_.items()}                                     # noqa: E731
+doc = dict(name=LY.NAME, title=LY.J['title'], displays=LY.DISPLAYS, lamp=LAMP, fonts=[font(EH.F3), font(EH.F5)], w=W, h=H, idx=base64.b64encode(zlib.compress(idx.astype(np.uint8).tobytes(), 9)).decode(), pal=b6(pal), seq=SEQ, seqms=40,
            runs=[dict(name=r['name'], start=r['start'], n=r['n'], zone=r['zone'], ms=r['ms']) for r in RUNS], moods=[[m, NAMES[m]] for m in MOODS],
            # states[mood][raining 0/1]: art and art_low for (no stroke, A, B); each run's frames for the same three; the bolts' own
            states={m: [dict(art=[b6(ARTS[m, w, k][0]) for k in range(3)], low=[b6(ARTS[m, w, k][1]) for k in range(3)],
                             runs={r['name']: [[b6(x) for x in r['at'][m, w, k]] for k in range(3)] for r in RUNS}, bolts={r['name']: [b6(x) for x in boltframes(r, m, w)] for r in RUNS if 'bolt' in r}) for w in (0, 1)] for m in MOODS},
-           leds=leds, flippers=fl, path=PATH, flips=FLIPS, ball_map=base64.b64encode(steel.ball_map.tobytes()).decode(), ball_edge=int(1 + ART['dusk'][0][1:48].sum(-1).argmin()))
-json.dump(doc, open(P + os.environ.get('OUT', 'supercell.json'), 'w'), separators=(',', ':'))
-np.save(P + 'idx.npy', idx.astype(np.uint8))
-print('common %d of 96, top %d of 64, low %d of 64; plate zlib-9 %d bytes; json %d KB' % (NEXT[None] - 96, NEXT['top'] - 192, NEXT['low'] - 192, len(zlib.compress(idx.astype(np.uint8).tobytes(), 9)), os.path.getsize(P + os.environ.get('OUT', 'supercell.json')) // 1024))
+           flippers=fl, ball_map=base64.b64encode(steel.ball_map.tobytes()).decode(), ball_edge=int(1 + ART['dusk'][0][1:48].sum(-1).argmin()))
+json.dump(doc, open(P + os.environ.get('OUT', LY.NAME + '.json'), 'w'), separators=(',', ':'))
+np.save(TP + 'idx.npy', idx.astype(np.uint8))
+print('common %d of 96, top %d of 64, low %d of 64; plate zlib-9 %d bytes; json %d KB' % (NEXT[None] - 96, NEXT['top'] - 192, NEXT['low'] - 192, len(zlib.compress(idx.astype(np.uint8).tobytes(), 9)), os.path.getsize(P + os.environ.get('OUT', LY.NAME + '.json')) // 1024))
 for z in ('top', 'low'):
     on = [r for r in RUNS if r['zone'] in (None, z)]; cost = lambda w: sum(r['n'] * 1000 / r['ms'] for r in on if len(r['at']['dusk', w, 0]) > 1) / 35      # noqa: E731
     big = [np.abs(np.concatenate([ARTS['night', w, 1][0]] + [r['at']['night', w, 1][0] for r in on]) - np.concatenate([ARTS['night', w, 0][0]] + [r['at']['night', w, 0][0] for r in on])).max(-1) > .06 for w in (0, 1)]
