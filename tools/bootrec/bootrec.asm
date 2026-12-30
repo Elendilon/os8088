@@ -1,14 +1,15 @@
 ; =============================================================================
-; tools/bootrec/bootrec.asm - the BOOT RECORDER (SPEC.md 127.6)
+; tools/bootrec/bootrec.asm - the FREEZE RECORDER (SPEC.md 127.6)
 ;
-; A freeze during boot on a machine we do not have, reported by a user with no
-; debugger and a camera. This is loaded BEFORE the disk's own boot sector and
-; watches the SHIPPED kernel boot, unmodified on the disk:
+; A freeze, in the boot or in the OS, on a machine we do not have, reported by
+; a user with no debugger and a camera. This is loaded BEFORE the disk's own
+; boot sector and watches the SHIPPED kernel, unmodified on the disk:
 ;
 ;   1. a page of hardware tests, before a byte of os8088 is read;
 ;   2. a menu of variants, each a few bytes patched in RAM at the handoff;
-;   3. a one-shot INT 3 on every label of the boot code, so the last label
-;      reached is known (and on a 1bpp screen, DRAWN) even with interrupts off;
+;   3. a one-shot INT 3 on every label of the boot code and, once the desktop
+;      runs, on the resident kernel's routines again and again: the last ones
+;      reached are DRAWN, on a 1bpp screen, even with interrupts off;
 ;   4. int 13h logged with its result, every other BIOS service marked in/out;
 ;   5. IRQ0 sampled in front of the kernel's own handler: CS:IP, registers;
 ;   6. no progress for STALL_S seconds, a CPU fault, or both Shifts + Ctrl:
@@ -27,9 +28,9 @@ bits 16
 org 0
 
 %ifndef MON_KB
-%define MON_KB 32
+%define MON_KB 48
 %endif
-BSS         equ 0x3C00          ; the image and its tables end under here
+BSS         equ 0x7800          ; the image and its tables end under here
 MON_TOP     equ MON_KB * 1024
 
 STALL_S     equ 30              ; seconds without a sign of life in the boot
@@ -50,7 +51,7 @@ VTXT        equ 0xB800
 hdr:
 h_magic:    db 'BREC'           ; 4
 h_ntab:     dw 0                ; 8   labels in the table
-h_tab:      dw 0                ; 10  -> 5 bytes each: seg, off, saved opcode
+h_tab:      dw 0                ; 10  -> 6 bytes each: seg, off, opcode, LF_*
 h_npat:     dw 0                ; 12  patches
 h_pat:      dw 0                ; 14  -> 14 bytes each: mask, seg, off, n,
                                 ;        old[3], new[3]
@@ -66,6 +67,15 @@ h_desk:     dw 0                ; 32  the label index that means "desktop"
 h_log:      dw 0                ; 34  -> BOOTLOG.TXT's sectors, an LBA each
             dw BSS              ; 36  the image and its tables end under it
 h_name:     times 40 db 0       ; 38  what was wrapped, NUL-terminated
+h_hlt:      dw 0                ; 78  the idle task's `hlt`, in KSEG
+h_cold:     dw 0                ; 80  [api_coldseg], in KSEG
+h_coldhome: dw 0                ; 82  ...and what the table says for it
+h_cur:      dw 0                ; 84  [sch_cur]
+h_lock:     dw 0                ; 86  [sch_lock]
+h_gfx:      dw 0                ; 88  [gfx_lock_flag]
+h_fsx:      dw 0                ; 90  [fsx_task]: a program that took the screen
+LF_BOOT     equ 1               ; planted at the handoff, once
+LF_ROLL     equ 2               ; planted again and again once ui_task runs
 
 ; =============================================================================
 ; Text: everything goes into an 80x25 character page at ES:DI = DS:page, and
@@ -858,26 +868,23 @@ trkwords:
 ; =============================================================================
 menu:
     AT 16, 0
-    SAY '1  NORMAL BOOT - start with this one'
+    SAY '1  NORMAL - start with this one'
     AT 17, 0
     SAY '2  treat the CPU as an 8088'
     AT 18, 0
     SAY '3  never use HLT'
     AT 19, 0
-    SAY '4  skip the drive B: test'
+    SAY '4  keep IRQ 3 switched off'
     AT 16, 40
-    SAY '5  skip the sound/disk sniff'
+    SAY '5  no sound/disk drivers by default'
     AT 17, 40
     SAY '6  flush the CPU cache after disk reads'
     AT 18, 40
-    SAY '7  no loading animation'
+    SAY '7  skip the drive B: test'
     AT 19, 40
-    SAY '8  SAFE: all of 2 to 7 together'
+    SAY '8  all of 2 to 7 together'
     AT 20, 0
-    SAY '9  normal + SLOW TRACE (minutes; only if 1 freezes and no report appears)'
-    AT 22, 0
-    SAY 'PHOTOGRAPH THIS SCREEN, then press 1.   (1 starts by itself in      s)'
-    call flush
+    SAY '9  SLOW TRACE: very slow, only if we ask for it'
 .drain:                         ; nothing typed before the menu counts
     mov ah, 1
     int 0x16
@@ -886,6 +893,9 @@ menu:
     int 0x16
     jmp short .drain
 .drained:
+    AT 22, 0
+    SAY 'PHOTOGRAPH THIS SCREEN, then press 1.   (1 starts by itself in      s)'
+    call flush
     call ticksnow
     mov [t0], ax
 .w:
@@ -929,11 +939,11 @@ menu:
     mov al, [var]
     add al, '1'
     stosb
-    SAY ' - starting os8088. If it stops, WAIT 4 MINUTES for a report.          '
+    SAY ' - starting os8088. If it stops, photograph it, wait 4 minutes.'
     call flush
     ret
-; bit 0 tier, 1 hlt, 2 fdd probe, 3 sniff, 4 cache flush, 5 animation, 7 trace
-masks: dw 0, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x3F, 0x80
+; bit 0 tier, 1 hlt, 2 fdd probe, 3 sniff, 4 cache flush, 6 IRQ3 off, 7 trace
+masks: dw 0, 0x01, 0x02, 0x40, 0x08, 0x10, 0x04, 0x5F, 0x80
 
 ; =============================================================================
 ; Hooks
@@ -1046,28 +1056,29 @@ SV_N   equ 8
 SV_SZ  equ 10
 %macro WRAP 3                   ; label, slot, old
 %1:
-    push bp
-    mov bp, sp
-    push ds
-    push cs
-    pop ds
-    push ax
-    mov [%2+SV_AX], ax
-    mov ax, [bp+2]
+    ENTER_
+    mov ax, [es:bx]
     mov [%2+SV_IP], ax
-    mov ax, [bp+4]
+    mov ax, [es:bx+2]
     mov [%2+SV_CS], ax
-    mov ax, [bp+6]
+    mov ax, [es:bx+4]
     mov [wfl], ax
+    mov ax, [x_ax]
+    mov [%2+SV_AX], ax
     inc word [%2+SV_N]
     mov byte [%2+SV_IN], 1
-    pop ax
-    pop ds
-    pop bp
+    mov si, %2
+    call svmark
+    LEAVE_
     push word [cs:wfl]
     call far [cs:%3]
     pushf
-    mov byte [cs:%2+SV_IN], 0
+    cli
+    ENTER_
+    mov byte [%2+SV_IN], 0
+    mov si, %2
+    call svmark
+    LEAVE_
     popf
     retf 2
 %endmacro
@@ -1085,8 +1096,11 @@ w15:                            ; int 15h AH=4Fh/90h/91h come from the ROM's
 .far:
     jmp far [cs:old15]
     WRAP w15b, s15, old15
-w16:                            ; every poll is a sign of life
+w16:                            ; every poll is a sign of life...
     mov word [cs:quiet], 0
+    test ah, 0x0F               ; (..and only a WAIT, AH = 0 or 10h, is worth
+    jz w16b                     ; a mark: the desktop polls a thousand times
+    jmp far [cs:old16]          ; a second)
     WRAP w16b, s16, old16
 
 ; --- int 13h -----------------------------------------------------------------
@@ -1319,19 +1333,32 @@ handoff:
     pop cx
     loop .pat
 .patd:
-    ; --- INT 3 on every label ------------------------------------------------
+    ; --- INT 3 on every step of the boot -------------------------------------
     mov si, [h_tab]
     mov cx, [h_ntab]
     jcxz .tabd
 .tab:
+    test byte [si+5], LF_BOOT
+    jz .tabn
     mov es, [si]
     mov di, [si+2]
-    mov al, [es:di]
+    mov al, [es:di]             ; (as it is NOW: a variant may have patched it)
     mov [si+4], al
     mov byte [es:di], 0xCC
-    add si, 5
+.tabn:
+    add si, 6
     loop .tab
 .tabd:
+    ; --- ...and on the idle task's hlt, for good -------------------------------
+    test byte [mask], 0x02
+    jnz .nohlt
+    mov ax, KSEG
+    mov es, ax
+    mov di, [h_hlt]
+    cmp byte [es:di], 0xF4
+    jne .nohlt
+    mov byte [es:di], 0xCC
+.nohlt:
     mov byte [handed], 1
     mov ax, [mt]
     mov [labt], ax
@@ -1358,6 +1385,11 @@ i03:
     mov ax, [es:bx+2]           ; the segment...
     mov dx, [es:bx]
     dec dx                      ; ...and the offset of the 0CCh
+    cmp ax, KSEG
+    jne .nh
+    cmp dx, [h_hlt]
+    je .halt
+.nh:
     ; the table is sorted by (segment, offset): halve it
     xor bx, bx                  ; low
     mov cx, [h_ntab]            ; high
@@ -1369,8 +1401,8 @@ i03:
     shr si, 1                   ; SI = the middle
     mov di, si
     shl di, 1
-    shl di, 1
     add di, si
+    shl di, 1
     add di, [h_tab]
     cmp ax, [di]
     jne .d
@@ -1408,7 +1440,11 @@ i03:
     inc word [nhit]
     cmp si, [h_desk]
     jne .nd
+    cmp byte [desk], 0
+    jne .nd
     mov byte [desk], 1
+    call coldfix
+    les bx, [x_sp]
 .nd:
     test byte [mask], 0x80
     jz .nt
@@ -1416,6 +1452,227 @@ i03:
 .nt:
     call lvlab
     LEAVE_
+    iret
+; THE HLT, OURS: 'H' while the CPU is in it, 'r' (running) after. On the
+; interrupted stack, because the tick that ends it may switch tasks from here,
+; and `sti` / `hlt` as the kernel has them: nothing can land between the two
+.halt:
+    inc word [hlts]
+    mov al, 'H'
+    call hmark
+    LEAVE_
+    sti
+    hlt
+    cli
+    ENTER_
+    mov al, 'r'
+    call hmark
+    LEAVE_
+    iret
+
+coldfix:                        ; the table's `.cold` rows name the segment it
+    mov ax, KSEG                ; was built at; a CGA machine slid it down
+    mov es, ax
+    mov bx, [h_cold]
+    mov ax, [es:bx]
+    mov dx, [h_coldhome]
+    mov si, [h_tab]
+    mov cx, [h_ntab]
+.l: cmp [si], dx
+    jne .n
+    mov [si], ax
+.n: add si, 6
+    loop .l
+    ret
+
+roll:                           ; a few labels re-planted a tick: which kernel
+    mov cx, 8                   ; routines ran lately, for ever
+    mov si, [rollp]
+.l: cmp si, 0
+    je .top
+    add si, 6
+    dec word [rolln]
+    jnz .t
+.top:
+    mov si, [h_tab]
+    mov ax, [h_ntab]
+    mov [rolln], ax
+.t: test byte [si+5], LF_ROLL
+    jz .n
+    mov es, [si]
+    mov di, [si+2]
+    mov al, [es:di]
+    cmp al, [si+4]              ; only over the byte it was built with
+    jne .n
+    mov byte [es:di], 0xCC
+.n: loop .l
+    mov [rollp], si
+    ret
+
+; =============================================================================
+; IRQ1-7: a mark while each is inside its handler
+;
+; `irqhook`, every tick, puts a front on any vector that is not ours. A handler
+; that hooked over a front saved THAT front as its old vector, so each front
+; keeps its own next and a new hook gets a new front (four a line).
+;
+; Nothing extra stands on the interrupted stack: the CPU's own frame is kept
+; here and its CS:IP replaced by ours, so the handler's iret comes to `back`,
+; which puts the frame back. LIFO a line, a line that nests within itself too.
+; =============================================================================
+NGEN  equ 4
+NBK   equ 6
+istubs:
+%rep 7 * NGEN
+    call irqc                   ; three bytes: the return address says which
+%endrep
+bstubs:
+%rep 8
+    call backc
+%endrep
+
+irqhook:
+    xor ax, ax
+    mov es, ax
+    xor bx, bx                  ; BX = the line less one
+.l:
+    mov di, bx
+    shl di, 1
+    shl di, 1
+    add di, 0x24                ; int 09h's vector
+    mov ax, cs
+    cmp [es:di+2], ax
+    je .n
+    mov al, [irqg+bx]
+    cmp al, NGEN
+    jae .n
+    inc byte [irqg+bx]
+    xor ah, ah
+    mov si, bx
+    shl si, 1
+    shl si, 1
+    add si, ax                  ; SI = line * NGEN + this front
+    mov dx, si
+    shl si, 1
+    shl si, 1
+    mov ax, [es:di]
+    mov [inxt+si], ax
+    mov ax, [es:di+2]
+    mov [inxt+si+2], ax
+    mov ax, dx
+    shl ax, 1
+    add ax, dx
+    add ax, istubs
+    mov [es:di], ax
+    mov [es:di+2], cs
+.n: inc bx
+    cmp bx, 7
+    jb .l
+    ret
+
+irqc:
+    ENTER_
+    mov ax, [es:bx]
+    sub ax, istubs + 3
+    xor dx, dx
+    mov cx, 3
+    div cx
+    mov si, ax
+    shl si, 1
+    shl si, 1
+    mov cx, [inxt+si]
+    mov [jv], cx
+    mov cx, [inxt+si+2]
+    mov [jv+2], cx
+    mov cl, 2
+    shr ax, cl                  ; AX = the line less one
+    add bx, 2                   ; ES:BX -> the CPU's frame
+    call frameout
+    mov bx, ax
+    inc bx
+    inc bx                      ; row 1, column 1 + the line
+    add al, '1'
+    call mark1
+    LEAVE_
+    add sp, 2
+    jmp far [cs:jv]
+
+frameout:                       ; AX = the slot, ES:BX -> IP, CS, FLAGS: kept,
+    push ax                     ; and `back` in its place, IF and TF clear.
+    push dx                     ; A slot six deep passes through unmarked
+    mov si, ax
+    cmp byte [irqd+si], NBK
+    jae .full
+    mov dl, [irqd+si]
+    inc byte [irqd+si]
+    push ax
+    mov ah, NBK
+    mul ah                      ; AL = slot
+    xor dh, dh
+    add ax, dx
+    mov dx, 6
+    mul dx
+    mov di, ax
+    add di, bk
+    pop ax
+    mov dx, [es:bx]
+    mov [di], dx
+    mov dx, [es:bx+2]
+    mov [di+2], dx
+    mov dx, [es:bx+4]
+    mov [di+4], dx
+    and dx, 0xFCFF
+    mov [es:bx+4], dx
+    mov [es:bx+2], cs
+    mov dx, ax
+    shl dx, 1
+    add dx, ax
+    add dx, bstubs
+    mov [es:bx], dx
+.full:
+    pop dx
+    pop ax
+    ret
+
+backc:                          ; IF = 0: our own flags came back with the iret
+    ENTER_
+    mov ax, [es:bx]
+    sub ax, bstubs + 3
+    xor dx, dx
+    mov cx, 3
+    div cx                      ; AX = the slot
+    mov si, ax
+    dec byte [irqd+si]
+    mov dl, [irqd+si]
+    push dx
+    push ax
+    mov ah, NBK
+    mul ah
+    xor dh, dh
+    add ax, dx
+    mov dx, 6
+    mul dx
+    mov di, ax
+    add di, bk
+    mov ax, [di]
+    mov [es:bx-4], ax           ; over our return address and below it, so the
+    mov ax, [di+2]              ; iret leaves the stack as the CPU found it
+    mov [es:bx-2], ax
+    mov ax, [di+4]
+    mov [es:bx], ax
+    sub word [x_sp], 4
+    pop bx                      ; the slot: 0-6 are IRQ1-7, 7 is IRQ0's ROM
+    pop dx
+    or dl, dl
+    jnz .q
+    inc bx
+    inc bx
+    mov al, '-'
+    cmp bx, 9
+    jne .m
+    mov bx, 1
+.m: call mark1
+.q: LEAVE_
     iret
 
 ; --- INT 1: the slow trace. Works with IF = 0 and with a dead IRQ0 ------------
@@ -1512,10 +1769,23 @@ i08:
     or al, al
     jnz take
 .rom:
+    cmp byte [front], 0
+    je .plain
+    les bx, [x_sp]
+    mov ax, 7
+    call frameout
+    mov bx, 1
+    mov al, 'R'                 ; in the ROM's int 08h
+    call mark1
+.plain:
     LEAVE_
     jmp far [cs:old08]
 i08f:
     ENTER_
+    mov bx, 1
+    mov al, '0'                 ; in the kernel's
+    call mark1
+    les bx, [x_sp]
     call tick
     or al, al
     jnz take
@@ -1546,6 +1816,19 @@ tick:
     mov [smpp], di
     mov ax, [es:bx+4]
     mov [r_fl], ax
+    cmp byte [handed], 0
+    je .nohk
+    call irqhook
+    test byte [mask], 0x40
+    jz .no3
+    in al, 0x21
+    or al, 0x08
+    out 0x21, al
+.no3:
+    cmp byte [desk], 0
+    je .nohk
+    call roll
+.nohk:
     ; --- both Shifts and Ctrl: the user asks ----------------------------------
     xor ax, ax
     mov es, ax
@@ -1577,12 +1860,8 @@ tick:
     mov al, WHY_DESK
     cmp word [quiet], DESK_S * 18
     jae .take
-    cmp word [deskt], 60 * 18   ; the live line stays a minute on the desktop
-    jae .none
-    inc word [deskt]
 .live:
     call lvtick
-.none:
     xor al, al
 .take:
     ret
@@ -1594,11 +1873,20 @@ WHY_KEYS  equ 4
 WHY_DEAD  equ 5
 
 ; =============================================================================
-; The live line: scan rows 0-7 of a CGA's or a Hercules's graphics screen,
-; written straight into the frame buffer. A planar screen (VGA, EGA) gets none:
-; its registers are the splash's, and the report does not need it.
+; The live rows: the bottom 16 scan lines of a CGA's or a Hercules's graphics
+; screen, which the kernel does not know it has (os88bootrec.py patches the
+; height in the blob's vid_tab), written straight into the frame buffer. A
+; planar screen (VGA, EGA) gets none: its registers are the kernel's.
 ;
-;   L017B 017A 0179 13:0209 0201 CF0 #0021 T01F3 0060:1234 F246 M=BC
+;   L017B 017A 0179  D0209=0201 0021 T01F3 0060:1234 F0246 MBC 1
+;   I0------- H 03568A   C0100 G00 K0C79:16D2 P0100 Q0012 N0042
+;
+; row 0: the last steps, the last int 13h, and the last tick's sample
+; row 1: IRQ0-7, a digit while that line is inside its handler ('R' = IRQ0 in
+;   the ROM's int 08h); H = the CPU is in the idle task's HLT, r = it is not;
+;   a digit while int 10h 11h 12h 13h 15h 16h 1Ah is inside the BIOS; sch_cur
+;   and sch_lock; the drawing lock; the interrupted SS:SP; the 8259's ISR and
+;   IRR at the tick; ticks since the desktop polled the keyboard; HLTs
 ; =============================================================================
 lvgo:                           ; CF = 1: no live line here. ES = the screen
     cmp byte [handed], 0
@@ -1610,9 +1898,19 @@ lvgo:                           ; CF = 1: no live line here. ES = the screen
     mov al, [es:bx]
     pop bx
     mov [vk], al
-    cmp al, 2
+    push bx
+    mov bx, [h_fsx]
+    cmp byte [desk], 0
+    je .nf
+    cmp byte [es:bx], 0xFF      ; a program has the screen in a mode of its own
+.nf:
+    pop bx
+    jne .no
+    mov word [lvoff], 184 / 2 * 80
+    cmp byte [vk], 2
     mov ax, 0xB800
     je .ok
+    mov word [lvoff], 332 / 4 * 90
     cmp byte [vk], 1
     mov ax, 0xB000
     je .ok
@@ -1636,9 +1934,10 @@ lvch:                           ; AL = the character, BX = the column (kept +1)
     add ax, 0xFA6E              ; the ROM's own 8x8 set
     mov si, ax
     cmp byte [vk], 2
+    mov di, [lvoff]
     mov ax, 0xF000
     mov ds, ax
-    mov di, bx
+    lea di, [bx+di]
     mov cx, 4
     jne .herc
 .cga:
@@ -1754,42 +2053,69 @@ lv13out:                        ; ...back, with AH and how many so far
 .r: pop es
     ret
 
-lvtick:                         ; 5 characters of the clock half a tick, in
-    push es                     ; turn: the interrupt stays short
+row1:                           ; after lvgo: the second row
+    add word [lvoff], 320
+    cmp byte [vk], 2
+    je .r
+    sub word [lvoff], 320 - 180
+.r: ret
+mark1:                          ; AL at column BX of the second row
+    push es
+    push ax
     call lvgo
+    pop ax
     jc .r
-    push cx
-    mov bx, [lvphase]
-    inc bx
-    and bx, 3
-    mov [lvphase], bx
-    shl bx, 1
-    mov cx, [bx+.tab]
-    mov bx, cx
-    jmp bx
-.tab: dw .a, .b, .c, .d
-.a: mov bx, 33
+    call row1
+    call lvch
+.r: pop es
+    ret
+hmark:                          ; AL = 'H' or 'r'
+    mov bx, 10
+    jmp short mark1
+svmark:                         ; SI = a service's slot: its digit, or '-'
+    mov ax, si
+    sub ax, svs
+    mov bl, SV_SZ
+    div bl
+    xor ah, ah
+    mov bx, ax
+    mov al, '-'
+    cmp byte [si+SV_IN], 0
+    je .m
+    mov al, [bx+.d]
+.m: add bx, 12
+    jmp short mark1
+.d: db '012356A'                 ; 10h 11h 12h 13h 15h 16h 1Ah
+
+lvtick:                         ; the sample whole every tick, the rest in turn
+    push es
+    call lvgo
+    jnc .go
+    jmp .r
+.go:
+    mov bx, 33
     mov al, 'T'
     call lvch
     mov ax, [mt]
     call lvh4
-    jmp short .q
-.b: mov bx, 39
+    mov bx, 39
     mov ax, [r_cs]
-    mov [lvip], ax
     call lvh4
     mov al, ':'
     call lvch
     mov ax, [r_ip]
     call lvh4
-    jmp short .q
-.c: mov bx, 49
+    mov bx, [lvphase]
+    inc bx
+    and bx, 3
+    mov [lvphase], bx
+    jnz .n0
+    mov bx, 49
     mov al, 'F'
     call lvch
     mov ax, [r_fl]
     call lvh4
-    jmp short .q
-.d: mov bx, 55
+    inc bx
     mov al, 'M'
     call lvch
     in al, 0x21
@@ -1798,9 +2124,74 @@ lvtick:                         ; 5 characters of the clock half a tick, in
     mov al, [var]
     add al, '1'
     call lvch
-.q: pop cx
+.n0:
+    call row1
+    mov bx, 31                  ; SS:SP as it was before the interrupt
+    mov al, 'K'
+    call lvch
+    mov ax, [x_ss]
+    call lvh4
+    mov al, ':'
+    call lvch
+    mov ax, [x_sp]
+    add ax, 6
+    call lvh4
+    mov al, [lvphase]
+    cmp al, 1
+    jne .n1
+    mov bx, 20
+    mov al, 'C'
+    call lvch
+    mov si, [h_cur]
+    call .kb
+    mov si, [h_lock]
+    call .kb
+    inc bx
+    mov al, 'G'
+    call lvch
+    mov si, [h_gfx]
+    call .kb
+    jmp short .r
+.n1:
+    cmp al, 2
+    jne .n2
+    mov bx, 42
+    mov al, 'P'
+    call lvch
+    mov al, 0x0B
+    out 0x20, al
+    in al, 0x20
+    call lvh2
+    mov al, 0x0A
+    out 0x20, al
+    in al, 0x20
+    call lvh2
+    jmp short .r
+.n2:
+    cmp al, 3
+    jne .r
+    mov bx, 48
+    mov al, 'Q'
+    call lvch
+    mov ax, [quiet]
+    call lvh4
+    inc bx
+    mov al, 'N'
+    call lvch
+    mov ax, [hlts]
+    call lvh4
+    mov bx, 0
+    mov al, 'I'
+    call lvch
 .r: pop es
     ret
+.kb:                            ; the kernel's byte at SI
+    push ds
+    mov ax, KSEG
+    mov ds, ax
+    mov al, [si]
+    pop ds
+    jmp near lvh2
 
 lvstep:                         ; the trace: CS:IP, and the step count's top
     call lvgo
@@ -2509,6 +2900,11 @@ NSV      equ ($ - svs) / SV_SZ
 labs:    resb NLAB * 4
 dsk:     resb NDSK * DK_SZ
 smp:     resb NSMP * 4
+inxt:    resb 7 * NGEN * 4
+bk:      resb 8 * NBK * 6
+irqg:    resb 7
+irqd:    resb 8
+         resb 1
 trc:     resb NTRC * 4
 NBAD     equ 25
 badb:    resw NBAD
@@ -2521,7 +2917,6 @@ pg:      resw 1
 mt:      resw 1                 ; our ticks
 quiet:   resw 1                 ; ...since the last sign of life
 labt:    resw 1                 ; ...at the last label
-deskt:   resw 1
 nhit:    resw 1
 stepl:   resw 1
 steph:   resw 1
@@ -2537,7 +2932,11 @@ rdt:     resw 1
 dpt:     resd 1
 lba:     resw 1
 lvphase: resw 1
-lvip:    resw 1
+lvoff:   resw 1
+hlts:    resw 1
+rollp:   resw 1
+rolln:   resw 1
+jv:      resd 1
 x_sp:    resw 1                 ; (les bx, [x_sp]: SP then SS)
 x_ss:    resw 1
 x_ax:    resw 1

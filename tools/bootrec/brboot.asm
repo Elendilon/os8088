@@ -1,5 +1,5 @@
 ; =============================================================================
-; tools/bootrec/brboot.asm - the boot recorder's boot sector (SPEC.md 127.6)
+; tools/bootrec/brboot.asm - the freeze recorder's boot sector (SPEC.md 127.6)
 ;
 ; Loads tools/bootrec/bootrec.asm (BOOTREC.SYS) to the top of
 ; conventional memory, takes MON_KB off int 12h so the kernel's heap stays
@@ -112,8 +112,8 @@ err:   db ' DISK READ FAILED, STATUS '
 drive: db 0
 dest:  dw 0
 seg0:  dw 0
-    times 428 - ($ - $$) db 0
-br_secs:   dw 0                 ; +428 stamped by tools/os88bootrec.py
-br_tab:    times 40 dw 0        ; +430
+    times 380 - ($ - $$) db 0
+br_secs:   dw 0                 ; +380 stamped by tools/os88bootrec.py
+br_tab:    times 64 dw 0        ; +382
     times 510 - ($ - $$) db 0
     dw 0xAA55
