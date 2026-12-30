@@ -1793,8 +1793,11 @@ ffv_lglass.plate:
     je .on
     push si
     push cx
-    cmp byte [ffv_lhad], 0      ; (from the first of them on, all: they may lie on it)
-    jne .oo
+    cmp byte [ffv_lhad], 0      ; (from the first of them on, all: they may lie on it. But a stamp lies
+    je .meets                   ; on nobody)
+    test byte [si + LS_SV], FFLP_SOLID
+    jz .oo
+.meets:
     call ffv_linter
     jc .om
 .oo:

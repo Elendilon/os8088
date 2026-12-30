@@ -5,9 +5,9 @@ and the seven loose things where they are.
 
     python3 tests/flipper/ffo1c.py cga herc [--images N]       # played by a script's keys, as ffo1.py
     python3 tests/flipper/ffo1c.py cga --cast                  # every one of the cast staged, forty images each: a run that has not shown everybody react is refused, and one in which
-                                                               # HE IS SEEN WITHOUT HIS EYES
+                                                               # HIS FACE IS TOLD while his head is under the board
     ... --break shape | wave | turn                            # one thing wrong on purpose, to see it fail: ffo1.py's
-    ... --break own | eyes | left                              # ...a pose's own rows a line on; his face goes when his small head hangs under the board; no old place put back
+    ... --break own | eyes | left                              # ...a pose's own rows a line on; his face goes shut-eyed when his small head hangs under the board; no old place put back
     python3 tests/flipper/ffo1c.py cga --look                  # pictures of a game as it is played, and no judging
 
 FF_NOBUILD=1: build/fftest/eightvga360.img and eightcga360.img are there.
@@ -192,7 +192,7 @@ SCENES = [(130, 150, 0, ("FLINCH", "GRIT"), {}), (160, 130, 0, ("BOY",), {}), (1
           ((160, 160), (350, 420), 2, (), {}), ((160, 160), (420, 250), 2, (), {}), (200, 405, 2, ("DIVER",), {}), (200, 405, 2, (), dict(ffs_shk=9, ffs_shd=0, ffs_shx=70 * 64, ffs_shy=436 * 77)),
           (200, 405, 2, (), dict(ffs_shk=9, ffs_shd=1, ffs_shx=250 * 64, ffs_shy=436 * 77)), (90, 400, 2, ("DIVER",), dict(ffs_got=8)), (90, 400, 2, (), dict(ffs_got=8)),
           (160, 420, 2, (), {}), (260, 420, 2, (), {}), (160, 560, 2, ("MHIT",), dict(ffs_got=0)), (160, 560, 2, ("MIN",), {}), (160, 540, 2, ("SHUT",), {}),
-          (160, 560, 2, (), dict(ffs_got=63)), (160, 580, 2, (), dict(ffs_whale=2)), (160, 580, 2, (), dict(ffo_spoutt=50)), (160, 520, 2, (), dict(ffs_push_t=400, ffs_air=60, ffs_got=0)),
+          (160, 560, 2, (), dict(ffs_got=63)), (160, 580, 2, (), dict(ffs_whale=2)), (160, 580, 2, (), dict(ffs_state=5, ffs_hold=4, ffs_timer=200)), (160, 570, 2, (), {}), (160, 520, 2, (), dict(ffs_push_t=400, ffs_air=60, ffs_got=0)),
           (160, 200, 0, (), {}), (60, 304, 0, (), dict(ffs_botx=150 * 64)), (160, 330, 1, ("DUNK", "SPLASH"), {}),
           (100, 14, 0, (), dict(ffs_hang_t=9000, ffs_gulls=2)), (100, 14, 0, (), dict(ffs_hang_t=9000, ffs_gulls=2)), (120, 120, 0, (), dict(ffs_fed=3)), (60, 130, 0, (), dict(ffs_state=1, ffs_charge=90)), (120, 120, 0, (), dict(ffs_fed=3)),
           # (what has to wait for its turn, once more)
@@ -202,7 +202,7 @@ SCENES = [(130, 150, 0, ("FLINCH", "GRIT"), {}), (160, 130, 0, ("BOY",), {}), (1
 
 
 def run(card, images, broken=None, cast=False):
-    seen, looks, waves, had, ghosts, steady, eyeless, upto = set(), set(), set(), [], {}, [], [], set()
+    seen, looks, waves, had, ghosts, steady, eyeless, upto, under = set(), set(), set(), [], {}, [], [], set(), []
     with ffo2.boot(card) as ui:
         g = Game(ui, card)
         print("==== %s\n  load: %.1f s from Enter to the first frame: %.1f in reads, %.1f unpacking, %d reads" % ((card,) + g.start()))
@@ -229,6 +229,7 @@ def run(card, images, broken=None, cast=False):
             a = g.eat("ffox_face")
             c = m.read(a, 40)
             m.write(a + c.index(b"\x80\xFB\x0F") + 2, b"\xFE")
+            m.write(g.eat("ffox_eyes") + 15, b"\x08")
         pic, stage = Picture(card), Stage(g)
         reads = g.state
 
@@ -245,8 +246,11 @@ def run(card, images, broken=None, cast=False):
             f = T.sprites(card)[A["FFXB_EYE_L"]]   # HIS EYES: there in every view they are in (here, of what the machine has: judging makes states up)
             if st["cam"] + 4 < f["y"] + f["h"] and f["y"] < st["cam"] + pic.d["view"]:
                 upto.add(st["frames"])
-                if st["pose"][A["FFXB_EYE_L"]] == 13:
-                    eyeless.append(st["frames"])
+            hid = m.read(g.eat("ffo_ps"), 1)[0] == 15       # (HIS HEAD IS UNDER THE BOARD: nothing is told of his face from there on; it has no picture without eyes)
+            told_face = m.read(g.eat("ffe_ptru") + A["FFXB_EYE_L"], 1)[0]
+            under[:] = (under or [told_face]) if hid else []
+            if hid and told_face != under[0]:
+                eyeless.append(st["frames"])
             return st
         g.state = state
         told = pic.note
@@ -392,10 +396,10 @@ def run(card, images, broken=None, cast=False):
             print("  every colour is one told in the last %d images in %d of them, %d in %d, %d in %d, %d in %d" % sum(((n, v.count(n)) for n in LAGS), ()))
         want = {(n, k) for i, (n, p) in enumerate(ffsurf.FINS) for k in range(len(p) + (i >= ffsurf.OWN))}
         if cast:                                   # (no word of the rule asks for the clam `bare` or the wreck's fin gone; the clam half shut and a step of his swing stand an image, and may be missed)
-            want = {(f["name"], k) for f in T.sprites(card)[ffsurf.NFL:A["FFXB_N"]] for k in range(len(f["data"]))} - {("clam", 1), ("boatfin", 3), ("clam", 3), ("peek", 2), ("eye_l", 13), ("eye_r", 13), ("mouth", 5)}
-            want |= {("loose", k) for k in range(A["FFXK_N"])} - {("loose", A["FFXK_" + n] + k) for n, c in (("CONE", 1), ("DROP", 1), ("FLAT", 1), ("JET", 2), ("CREST", 2)) for k in range(c)}
-            assert not eyeless, "HE IS SEEN WITHOUT HIS EYES in images %s" % eyeless[:6]
-            print("  he was in the view in %d images, and had his eyes in every one" % len(upto))
+            want = {(f["name"], k) for f in T.sprites(card)[ffsurf.NFL:A["FFXB_N"]] for k in range(len(f["data"]))} - {("clam", 1), ("boatfin", 3), ("clam", 3), ("peek", 2)}
+            want |= {("loose", k) for k in range(A["FFXK_N"])} - {("loose", A["FFXK_" + n] + k) for n, c in (("DROP", 1), ("FLAT", 1), ("CREST", 2)) for k in range(c)}
+            assert not eyeless, "HIS FACE CHANGES WHILE HIS HEAD IS UNDER THE BOARD in images %s" % eyeless[:6]
+            print("  he was in the view in %d images, and his face stood while his head was under the board" % len(upto))
             assert len(upto) > 20, "too few to say so"
         print("  %d of the %d poses were in a view (not: %s); the looks %s; %d of a wave's 72 pictures of the sea" % (
             len(want & seen), len(want), sorted(want - seen), sorted(looks), len(waves)))
@@ -407,7 +411,8 @@ def run(card, images, broken=None, cast=False):
     if cast and not broken:
         # WHO REACTS WHEN STRUCK, and his feelings, every one: he flinches, the boy, the moray, the clam shuts, a gull, the diver either way about, his eyes wide, cross, sour and glad. Of
         # the rest a few: which way the diver swims, which half of a blink an image has, is chance
-        must = {("pelican", 5), ("boy", 2), ("moray", 2), ("clam", 4), ("loose", A["FFXK_GULL"] + 3), ("car", 1), ("car", 2)} | {(e, k) for e in ("eye_l", "eye_r") for k in (9, 10, 11, 12)} | {("mouth", k) for k in range(5)}
+        must = {("pelican", 6), ("boy", 2), ("moray", 2), ("clam", 4), ("car", 1), ("car", 2)} | {(e, k) for e in ("eye_l", "eye_r") for k in (9, 10, 11, 12)} | {("mouth", k) for k in range(6)}
+        assert seen & {("loose", A["FFXK_GULL"] + 3), ("loose", A["FFXK_GULL"] + 7)}, "no gull was struck"
         assert not must - seen and seen & {("loose", A["FFXK_DIVER"] + 8), ("loose", A["FFXK_DIVER"] + 9)}, "somebody did not react: %s" % sorted(must - seen)
         assert len(want - seen) <= 6, "the run did not show the poses"
     elif images >= FULL and not broken:
