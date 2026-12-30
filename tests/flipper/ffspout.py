@@ -10,6 +10,7 @@ What makes it fail:
               late has its new rows behind the beam
   broken      let go, the column is not one piece for two refreshes in a row (for one the beam may meet its foot at work), or is not gone in 1.4 s (with --shift 2.2)
   in parts    the pelican, his eyes, his skin or a gull shows part of one picture and part of another
+  the flipper where the column passes behind one, its pixels are its pose's, whatever stands behind; and under the column's foot the plate round it is the plate: not so for three refreshes in a row
   the plate   video memory afterwards, everybody at rest, is not as it is without a spout, wherever a column can stand (a flipper may be in another pose, whole)
   late        more late images than without a spout, over --late a throw (2; with --shift 6), or more than --run in a row (4; with --shift 8)
 Exit 1 when one of them does.
@@ -65,8 +66,28 @@ class Look:
         fin = np.any([q != plate for v in poses.values() for q in v[:3]], 0)
         self.fin = {s: np.array([m[y] > 0 and fin[max(0, y - 2):y + 3, max(0, m[y] - 16):m[y] + 17].any() for y in range(640)]) for s, m in self.mid.items()}      # (lines on which a flipper may be before it)
         self.low = [next(i for i, row in enumerate(reversed(v)) if sum(q != 255 for q in row) > 5) for v in S.ball_pixels("vga")[1]]
+        self.plate, self.poses = plate, [[*poses[n], plate] for n, _ in S.FINS]
         base = (np.frombuffer(G.a["pal"].tobytes(), np.uint8).reshape(-1, 3) >> 2).astype(np.int32)
         self.still = np.where(G.idx[..., None] < 48, base[G.idx], -1)
+
+    def ghosts(self, s, side, over):
+        """{(flipper, its pose, line)} that is not as it should be, of the two that the column passes behind."""
+        np, g, out = self.np, s.g, set()
+        up, b = self.up[side], g.word(g.vat("sp_b"))
+        for f in (2, 4) if side == "left" else (3, 5):
+            k = s.m.read(g.vat("ffv_shown") + f, 1)[0]
+            if k > 3:
+                continue
+            rows = np.nonzero(np.any([v[:, up - 8:up + 8] != self.plate[:, up - 8:up + 8] for v in self.poses[f][:3]], (0, 2)))[0]
+            y0, y1 = int(rows[0]), int(rows[-1]) + 1
+            a = np.frombuffer(b"".join(bytes(q) for q in s.m.planes(80 * y0, 80 * (y1 - y0))), np.uint8).reshape(4, -1).T.reshape(y1 - y0, 320)
+            want = self.poses[f][k][y0:y1]
+            bad = (a != want) & ((want != self.plate[y0:y1]) | (np.arange(y0, y1)[:, None] >= b))
+            bad[:, :up - 8] = bad[:, up + 8:] = False
+            for x, y, x1, y2 in over:
+                bad[max(0, y - y0):max(0, y2 - y0), max(0, x):max(0, x1)] = False
+            out |= {(f, k, y0 + int(y)) for y in np.nonzero(bad.any(1))[0]}
+        return out
 
     def ball(self, at, cam):
         """How many lines the ball is off the module's box for it."""
@@ -217,10 +238,10 @@ def play(job):
                 s.look()
             else:
                 raise SystemExit("ffspout: throw %d on the %s: no spout" % (t, side))
-            r = dict(side=side, gone=0, away=[], gaps=[], broken=[], parts=[], none=0, looks=0, late=0, after=0, foot=[])
+            r = dict(side=side, ghosts=[], gone=0, away=[], gaps=[], broken=[], parts=[], none=0, looks=0, late=0, after=0, foot=[])
             m0, let, c0, nxt, down = miss(), None, s.c, .15, False
             frames, lates = (lambda: g.word(g.eat("ffe_frames"))), [(0, miss())]      # noqa: E731
-            box, at, now, overs = None, None, None, []
+            box, at, now, overs, ghost = None, None, None, [], []
             while let is None or s.c - let < (WATCH + .8 * shift) * HZ:
                 if shift and (s.c - c0) / HZ >= nxt:
                     down = not down
@@ -265,6 +286,9 @@ def play(job):
                         continue
                 if not spout:
                     continue
+                ghost = (ghost + [L.ghosts(s, side, [q for v in overs for q in v]) if m.read(g.vat("sp_up"), 1)[0] else set()])[-3:]
+                if len(ghost) == 3 and set.intersection(*ghost):
+                    r["ghosts"].append((r["looks"], sorted(set.intersection(*ghost))[:3]))
                 w = L.wet(side, cam) if let is None else L.wet(side, cam, 9, 9, glass(s, cam))
                 w = [w[i] for i in range(200) if cam + i < L.SP.MOUTHY - 2]        # (under that it is foam)
                 v = [q and not L.fin[side][cam + i] for i, q in enumerate(w)]
@@ -365,16 +389,17 @@ def main():
                 print("     x %d to %d, lines %d to %d" % (x.min(), x.max(), y.min(), y.max()), q["loose"], p["loose"], [(int(u), int(v), int(q["vram"][v, u]), int(p["vram"][v, u])) for u, v in list(zip(x, y))[::max(1, len(x) // 12)]])
         n = len(r)
         late, after, were = sum(q["late"] for q in r), sum(q["after"] for q in r), sum(q["late"] + q["after"] for q in plain)
+        ghosts = sum(len(q["ghosts"]) for q in r)
         run, parts = max(q["run"] for q in r), sum(len(q["parts"]) for q in r)
         two = sum(v[0] - u[0] == 1 for q in r for u, v in zip(q["gaps"], q["gaps"][1:]))
-        fail = [k for k, v in (("the gap", gaps > a.gaps * n or two), ("broken", sum(v[0] - u[0] == 1 for q in r for u, v in zip(q["broken"], q["broken"][1:]))), ("in parts", parts), ("the plate", any(off)), ("late", late + after > were + a.late * n or run > a.run)) if v]
+        fail = [k for k, v in (("the gap", gaps > a.gaps * n or two), ("broken", sum(v[0] - u[0] == 1 for q in r for u, v in zip(q["broken"], q["broken"][1:]))), ("in parts", parts), ("the flipper", ghosts), ("the plate", any(off)), ("late", late + after > were + a.late * n or run > a.run)) if v]
         bad += bool(fail)
-        print("%-5s %d throws, %d refreshes: a gap in %d of them%s, broken in %d, somebody in parts in %d (without it %d); pixels of the plate that are not as without it: %s; late images %d going up "
-              "and %d after, %d in a row at most (without it %d and %d)%s" % (side, n, sum(q["looks"] for q in r), gaps, ", %d two in a row" % two if two else "", broken, parts, sum(len(q["parts"]) for q in plain), off, late, after,
+        print("%-5s %d throws, %d refreshes: a gap in %d of them%s, broken in %d, somebody in parts in %d (without it %d), a flipper or what is round it wrong in %d; pixels of the plate that are not as without it: %s; late images %d going up "
+              "and %d after, %d in a row at most (without it %d and %d)%s" % (side, n, sum(q["looks"] for q in r), gaps, ", %d two in a row" % two if two else "", broken, parts, sum(len(q["parts"]) for q in plain), ghosts, off, late, after,
                                                                          run, sum(q["late"] for q in plain), sum(q["after"] for q in plain), "   FAIL: " + ", ".join(fail) if fail else ""))
         if a.why:
             for q in r:
-                print("     %sgone after %.2f s; gaps %s broken %s parts %s; the ball an image behind the view (that is so without a spout) %s" % ("%s; " % q["stood"] if q["stood"] else "", q["gone"], q["gaps"][:12], q["broken"][:6], q["parts"][:6], q["away"][:9]))
+                print("     %sgone after %.2f s; gaps %s broken %s parts %s, flippers %s; the ball an image behind the view (that is so without a spout) %s" % ("%s; " % q["stood"] if q["stood"] else "", q["gone"], q["gaps"][:12], q["broken"][:6], q["parts"][:6], q["ghosts"][:6], q["away"][:9]))
     if a.stops:
         with mp.Pool(2) as p:
             for side, r in zip(sides, p.map(leave, [(s, a.machine, masks[s]) for s in sides])):
