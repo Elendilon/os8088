@@ -37,8 +37,10 @@ SP_CELLS    equ 5               ; addresses a row is kept with: 16 pixels from a
 SP_WIDE     equ 16              ; its pixels across
 SP_UPL      equ 76              ; where its middle is once it stands upright, a way to the left...
 SP_UPR      equ 252             ; ...and one to the right
-SP_FROML    equ 478             ; the ball's line from which on up it goes there; under that it is where the ball is (on the left a
-SP_FROMR    equ 510             ; pixel beside it: the bottom flipper's tip is at 68)
+SP_FROML    equ 478             ; the ball's line from which on up it goes there...
+SP_FROMR    equ 498
+SP_OFFL     equ 1               ; ...and under that it is under the ball; on the left this far to its right, past the tip of
+                                ; the bottom flipper, which is at 68
 SP_ROWL     equ 484             ; the rows over this one are upright
 SP_ROWR     equ 504
 SP_LEAN0    equ 484             ; the first row that can lean, of SP_NLEAN
@@ -51,11 +53,11 @@ SP_RISE     equ 11              ; lines a refresh its foot comes up, let go
 SP_MOST     equ 24              ; rows of its foot that go in one image...
 SP_MOSTL    equ 16              ; ...where they lean...
 SP_FEW      equ 12              ; ...by a flipper...
-SP_FEW1     equ 5               ; ...and that when the ball is let go: it is in play...
+SP_FEW1     equ 8               ; ...and that when the ball is let go: it is in play...
 SP_LEAST    equ 3               ; ...and by the ball
-SP_LATE     equ 120             ; let go, as many as this do not wait for an image that has the time
+SP_LATE     equ 3               ; let go, every third image has some whether it has the time or not
 SP_TIME     equ 14500           ; what may wait goes in an image that has the time: PIT counts to the sync, carried...
-SP_TIME1    equ 13000           ; ...and let go
+SP_TIME1    equ 10000           ; ...and let go
 SP_TIME2    equ 17000           ; ...and for what is put right behind a flipper...
 SP_WAITS    equ 5               ; ...and the images that waits for one
 SP_BACK     equ 6               ; the rows of that in an image; half as many when it has waited
@@ -122,7 +124,7 @@ ffv_sp:
     cmp al, FFSPV_UPL
     jne .side
     add bx, byte 8
-    inc cx
+    add cx, byte SP_OFFL
 .side:
     cmp si, [bx + 4]            ; under the bend it is where the ball is
     jae .leans
@@ -591,7 +593,8 @@ ffv_spdry:
     jne .wait
     mov ax, SP_TIME1            ; ...let go, it is in play and an image has less, but not for ever
     mov bx, 1
-    cmp cx, SP_LATE
+    inc byte [sp_dwait]
+    cmp byte [sp_dwait], SP_LATE
     jae .now
 .wait:
     cmp cx, bx
@@ -599,6 +602,7 @@ ffv_spdry:
     cmp [sp_left], ax
     jb .r
 .now:
+    mov byte [sp_dwait], 0
     mov ax, [sp_b]
     mov si, [sp_row]
     cmp ax, si
@@ -1468,6 +1472,7 @@ sp_pose:    times 2 db 0        ; the poses on the glass
 sp_was:     times 2 db 0        ; ...and those that are noted
 sp_moved:   times 2 db 0        ; it has moved in this image
 sp_pend:    times 2 db 0        ; ...and there are rows to be put right
+sp_dwait:   db 0                ; the images its foot has waited
 sp_waits:   db 0                ; the images they have waited
 sp_redo:    db 0                ; one has been written, or there are such rows
 sp_on:      db 0                ; the ball is carried: FFSPV_UP, FFSPV_UPL
