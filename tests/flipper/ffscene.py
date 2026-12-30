@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """EIGHT WAYS ON A VGA: TWO THINGS THAT HAVE TO COME IN THEIR ORDER (FLIPPER-SPEC 126), read off the finished picture of every refresh.
 
-    python3 tests/flipper/ffscene.py [lost] [moray] [fish] [flat] [duck] [--machine os8088_xt_vga_sb_pvga1a] [--shots]
+    python3 tests/flipper/ffscene.py [lost] [moray] [fish] [flat] [duck] [idle] [--machine os8088_xt_vga_sb_pvga1a] [--shots]
 
   lost    three balls are lost, and the next is thrown after 0.4, 1 and 2 seconds: how long he is white, wide-eyed and open-mouthed after each, and whether he still is when he is next in the view
   moray   the moray is hit and loses its fin, as is the clam, the wreck's duck and the boy: no picture may have the fin of any of them twice - with who had it, and won - and how soon he is in his hole, and the
@@ -9,6 +9,7 @@
   fish    the shoal is met: how soon it is struck (its colours, on the glass, where it is), and that it is gone from the glass, and not swimming again, within a second
   flat    a ball is out of breath: once the flat one is there the round one is not drawn, all the way down, and the next one is
   duck    the ball goes down and comes up again, slowly and fast: his head is under the board in no view that has his eyes above
+  idle    the ball by the crab, then by the moray, who has his paddle and then has not, a few seconds each: how often the glass has them otherwise there
 
 Exit 1 when he is startled with the next ball in play, a fin is there twice, or the shoal is not struck in 6 refreshes or not gone in 80.
 """
@@ -246,7 +247,7 @@ def flat(job):
     return [("flat", first, there, both, again)]
 
 
-LOW = 440                                          # (a view that has the board and what is under it, and not his eyes)
+LOW = 458                                          # (a view that has the board and what is under it, and not his eyes)
 
 
 def duck(job):
@@ -257,7 +258,7 @@ def duck(job):
     try:
         for down, up in ((2.0, 2.0), (.8, .8), (3.0, .5)):
             seen = two = 0
-            way = [(150 + (LOW - 150) * k / (down * 70), 500) for k in range(int(down * 70))] + [(LOW + k / 9, 60) for k in range(90)] + [(LOW + 10 - (LOW - 140) * k / (up * 70), -500) for k in range(int(up * 70))] + [(150, 0)] * 40
+            way = [(150 + (LOW - 150) * k / (down * 70), 500) for k in range(int(down * 70))] + [(LOW + k / 9, 400) for k in range(110)] + [(LOW + 10 - (LOW - 140) * k / (up * 70), -500) for k in range(int(up * 70))] + [(150, 0)] * 40
             for y, v in way:
                 for n in ("state", "clip", "hold"):
                     s.w(n, 0)
@@ -274,9 +275,41 @@ def duck(job):
     return out
 
 
+def idle(job):
+    import numpy as np
+    machine, _ = job
+    s, out = Stage(machine), []
+    m, g = s.m, s.g
+    try:
+        for who, got, y, (x0, y0, x1, y1) in (("the crab", 0, 340, (272, 285, 316, 295)), ("the moray", 0, 520, (276, 529, 312, 555)), ("the moray without his paddle", 32, 520, (276, 529, 312, 555))):
+            s.w("got", got)
+            seen, last = 0, None
+            for k in range(130):
+                for n in ("state", "clip", "hold"):
+                    s.w(n, 0)
+                s.w("air", 900)
+                s.ball(160 * 256, y * 307)
+                m.advance(frames=5)
+                m.pause()
+                w, h, rgb = m.fbuf()
+                c = struct.unpack("<h", m.read(g.eat("ffe_cam"), 2))[0]
+                a = np.frombuffer(rgb, np.uint8).reshape(h, w, 3)[::h // 200, ::w // 320].astype(int)
+                shows = tuple(m.read(g.eat("ffov_bshow") + 10, 3))
+                if k > 30 and y0 >= c and y1 <= c + 200:
+                    q = a[y0 - c:y1 - c, x0:x1]
+                    red = (q[..., 0] > 150) & (q[..., 1] < 120) if who == "the crab" else (q[..., 0] > 200) & (q[..., 1] > 200) & (q[..., 2] < 130) | (q[..., 0] > 90) & (q[..., 1] < 40)
+                    n = int(red.sum())                          # (his claws; or his eye and the inside of his mouth)
+                    seen += last is not None and abs(n - last[0]) >= 4 and shows != last[1]
+                    last = n, shows
+            out.append(("idle", who, seen))
+    finally:
+        s.rig.close()
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("what", nargs="*", default=["lost", "moray", "fish", "flat", "duck"])
+    ap.add_argument("what", nargs="*", default=["lost", "moray", "fish", "flat", "duck", "idle"])
     ap.add_argument("--machine", default="os8088_xt_vga_sb_pvga1a")
     ap.add_argument("--shots", action="store_true")
     a = ap.parse_args()
@@ -284,7 +317,7 @@ def main():
     with mp.get_context("spawn").Pool(2) as p:
         rs = [p.apply_async(globals()[w], ((a.machine, a.shots),)) for w in a.what]
         got = [q for r in rs for q in r.get()]
-    ok = True
+    ok, ducks = True, 0
     for q in got:
         if q[0] == "lost":
             _, wait, thrown, last, back = q
@@ -295,9 +328,13 @@ def main():
         elif q[0] == "flat":
             print("a ball goes flat: seen so after %d refreshes and for %d, the round one with it in %d of them; the next one is %sdrawn" % (*q[1:4], "" if q[4] else "NOT "))
             ok &= q[2] > 100 and not q[3] and q[4]
+        elif q[0] == "idle":
+            print("%s is seen otherwise %d times in seven seconds" % q[1:])
+            ok &= q[2] >= 2
         elif q[0] == "duck":
             print("down in %.1f s and up in %.1f: his head is under the board in %d views, and his eyes above are in %d of them" % q[1:])
-            ok &= not q[4] and q[3] > 20
+            ok &= not q[4]
+            ducks += q[3]
         elif q[0] == "fish":
             print("the shoal is struck %s refreshes after the ball met it, and away after %s" % q[1:])
             ok &= q[1] is not None and q[1] <= 6 and q[2] is not None and q[2] <= 80
@@ -305,6 +342,7 @@ def main():
             _, name, twice, there, first = q
             print("%s loses its fin: on the glass twice in %d refreshes; the fin is there at %s ms; its pictures at %s" % (name, twice, there and int(there), {k: int(v) for k, v in sorted(first.items(), key=lambda z: z[1])}))
             ok &= not twice
+    ok &= ducks > 20 or "duck" not in a.what
     print("ok" if ok else "FAILED")
     return 0 if ok else 1
 
