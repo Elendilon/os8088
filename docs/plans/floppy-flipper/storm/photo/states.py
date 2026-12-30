@@ -13,13 +13,14 @@ def job(q):
     import comp, scene
     m, f, what = q
     fr = scene.load(f)
-    kw = dict(off=dict(lamps=False), on=dict(lamps=True), A=dict(lamps=False, glow=1.0, flash=0.16), B=dict(lamps=False, glow2=0.75, flash=0.12))[what]
+    kw = dict(off=dict(lamps=False), on=dict(lamps=True), A=dict(lamps=False, glow=1.0, flash=0.16), B=dict(lamps=False, glow2=0.75, flash=0.12),
+              W=dict(lamps=False, rain=1.0), WA=dict(lamps=False, rain=1.0, glow=1.0, flash=0.16), WB=dict(lamps=False, rain=1.0, glow2=0.75, flash=0.12))[what]
     a = down(comp.table(m, fr, **kw)).astype(np.float16)
     np.save(P + 'st/%s_%s_%02d.npy' % (m, what, f), a); return q
 if __name__ == '__main__':
     os.makedirs(P + 'st', exist_ok=True)
     quick = len(sys.argv) > 1
-    jobs = [(m, 0, w) for m in MOODS for w in ('off', 'on', 'A', 'B')] + ([] if quick else [(m, f, 'off') for m in MOODS for f in range(1, 16)])
+    jobs = [(m, 0, w) for m in MOODS for w in ('off', 'on', 'A', 'B', 'W', 'WA', 'WB')] + ([] if quick else [(m, f, 'off') for m in MOODS for f in range(1, 16)])
     with Pool(4) as p:
         for q in p.imap_unordered(job, jobs): pass
     print(len(jobs))
