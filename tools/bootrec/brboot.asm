@@ -112,7 +112,9 @@ err:   db ' DISK READ FAILED, STATUS '
 drive: db 0
 dest:  dw 0
 seg0:  dw 0
-    times 380 - ($ - $$) db 0
+    times 376 - ($ - $$) db 0
+br_stamp:  dd 0                 ; +376 this disk's own number: the recorder
+                                ; writes its report on no other
 br_secs:   dw 0                 ; +380 stamped by tools/os88bootrec.py
 br_tab:    times 64 dw 0        ; +382
     times 510 - ($ - $$) db 0

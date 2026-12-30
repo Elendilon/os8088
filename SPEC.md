@@ -268311,7 +268311,10 @@ takes 48KB off the top of memory and int 12h, then:
    boot (3 minutes without a step), 2 minutes without an `int 16h` poll once
    `ui_task` ran, a CPU fault (0, 6, 7, 0Dh told from IRQ5 by the 8259), a
    stray `INT 3`, or Ctrl and both Shifts. Four pages, then written to
-   `BOOTLOG.TXT`. The machine is not given back. It needs IRQ0; the rows do
+   `BOOTLOG.TXT` - **on this disk and no other**: it is written by sector
+   number, so the floppy's boot sector must first carry the number this one
+   was stamped with, and with another disk in the drive the screen asks for
+   the recorder's. The machine is not given back. It needs IRQ0; the rows do
    not.
 
 The rows:
