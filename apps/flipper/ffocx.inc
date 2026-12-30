@@ -46,6 +46,7 @@ ffox_init:
     rep stosw
     mov [ffox_wait], al
     mov [ffox_fc], al
+    mov [ffox_sp], al
     ret
 
 ; -----------------------------------------------------------------------------
@@ -460,34 +461,50 @@ ffox_fish:
     mov di, FFXB_SHOAL_R
     jmp ffox_due
 
-; ffox_spout - THE WHALE'S: a dome while he draws his breath, the fountain, drops. Clobbers all but DS
+; ffox_spout - THE WHALE'S: a dome while he has the ball and draws his breath; as it goes the fountain,
+; then drops. By where the ball is, and not by the event's clock, which is over before the clip of it
+; is. Clobbers all but DS
+FFOX_JETS   equ 7               ; tenths that the fountain stands...
+FFOX_DROPS  equ 11              ; ...and that the drops are gone
 ffox_spout:
-    mov al, 1
-    cmp word [ffo_stirt], 0
-    jne .put
-    dec ax
-    mov dx, [ffo_spoutt]        ; (16 tenths of it are left as the ball goes)
-    or dx, dx
-    jz .put
-    cmp byte [ffs_state], FFST_HOLD
-    je .dome
-    mov al, 6
-    mul byte [ffq + FFQ_TENTH]
-    cmp dx, ax
-    mov al, 0
-    jb .put
-    mov al, 10
-    mul byte [ffq + FFQ_TENTH]
-    cmp dx, ax
-    mov al, 3
-    jb .put
-    dec ax
-    jmp short .put
+    call ffox_has
+    jne .on
+    mov byte [ffox_sp], 0FFh
 .dome:
     mov al, 1
+    jmp short .put
+.on:
+    mov al, [ffo_ten]
+    cmp byte [ffox_sp], 0
+    je .stir
+    jns .runs
+    mov byte [ffox_sp], 1
+    mov [ffox_sp0], al
+.runs:
+    sub al, [ffox_sp0]
+    cmp al, FFOX_DROPS
+    jae .none
+    cmp al, FFOX_JETS
+    mov al, 2
+    jb .put
+    inc ax
+    jmp short .put
+.none:
+    mov byte [ffox_sp], 0
+.stir:
+    cmp word [ffo_stirt], 0
+    jne .dome
+    xor al, al
 .put:
     mov di, FFXB_SPOUT
     jmp ffox_due
+; ZF = 1: the whale has the ball
+ffox_has:
+    cmp byte [ffs_state], FFST_HOLD
+    jne .r
+    cmp byte [ffs_hold], FFOH_SPOUT
+.r:
+    ret
 
 ; ffox_head - his small head under the board: IT COMES ONLY WHILE THE RULE HAS IT ON ITS WAY DOWN
 ; (a turn that had no time may have been put off till he goes back), and once there it stays FFOX_STAYS
@@ -643,7 +660,7 @@ ffox_sky:                       ; the sun; the bulbs of a mode; what sleeps in t
     mov di, FFXB_BULBS_FOOT
     call ffox_due
     mov al, 2                   ; shut, half, awake
-    cmp word [ffo_spoutt], 0
+    cmp byte [ffox_sp], 0
     jne .eye
     dec ax
     cmp word [ffo_stirt], 0
@@ -950,6 +967,8 @@ ffox_pics:                      ; (a gull's: ffox_perch. The shoal is a box, and
     db FFXK_SPRAY, FFXK_SPRAY + 1, FFXK_SPRAY + 1, 0FFh, 0FFh, FFXK_CREST, FFXK_CREST + 1, FFXK_FLAT, FFXK_DROP, 0FFh ; (nor has one a cone)
 ffox_wait:  db 0
 ffox_fc:    db 0                ; his face as it was last told
+ffox_sp:    db 0                ; the spout: 0 none, 0FFh the whale has the ball, 1 it runs...
+ffox_sp0:   db 0                ; ...from this tenth on
 ffox_held:  db 0                ; askings since his small head came, to FFOX_STAYS
 ffox_odd:   db 0
 ffox_dv:    db 0                ; card lines the view goes in this image
