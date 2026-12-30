@@ -23,6 +23,7 @@ FIN_POSES   equ 5
 %define FIN_LATE ffov_fin       ; (one that is won waits for who had it: ffocv.inc)
 TURN_PL     equ FIN_AWAY
 %define TURN_TIME ffov_turns
+%define TURN_FROM              ; (which may say where they begin)
 %define TURN_SEG FFL_MAP1       ; (the turning pairs' runs: behind the regions grid)
 %endif
 %define FFT_Z0 ffo_z0

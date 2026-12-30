@@ -429,6 +429,10 @@ ffov_image:
  %error "ffov_image: the timers it asks do not stand together"
 %endif
 .t1:
+%ifdef FFV_STEADY
+    cmp byte [ffov_jet], 0      ; (they hold still while the whale's column stands, and are asked behind it, one an image)
+    jne .under
+%endif
     mov dx, [ffs_t]             ; WHOEVER'S TIME IT IS: DI = a bit each
     mov bx, dx
     shr bx, 1
@@ -554,6 +558,7 @@ ffov_spout:
     or al, al
     jnz .stands
     mov [ffov_swept], al
+    mov [ffov_turned], al
     cmp byte [ffov_bshow + FFOV_BPIT], al
     je .r                       ; (THE FOAM in the pit is of its water, and boils before it comes)
 .stands:
@@ -2014,13 +2019,32 @@ ffov_time:
     ret
 
 ; ffov_turns - ffturn.inc's: the same, less what the whale's column is still to take of the image
+FFOV_TURNS  equ 208
 ffov_turns:
     call ffov_time
     cmp byte [ffov_jet], 0
     je .r
     sub dx, FFOV_CJET
-    jae .r
+    jae .least
     xor dx, dx
+.least:                         ; (but two runs whatever there is: the view is on its way up for certain, and what is not there when
+    cmp dx, TURN_REST + 2 * TURN_COST ; the pair comes into it goes in one image, 60k clocks)
+    jae .r
+    cmp word [ffe_cam], FFOV_TURNS ; (from here on: over it a display's rows are made ready)
+    ja .r
+    mov dx, TURN_REST + 2 * TURN_COST
+    cmp byte [turn_for], 0      ; ...and the right one's first when the left is not there to be seen
+    je .r
+    cmp word [ffe_pose + TURN_F], FIN_AWAY
+    jne .r
+    mov al, [ffo + FFO_TURN + FFTN_NEED + FFTN_NSIZE]
+    cbw
+    cmp [turn_next], ax
+    jae .r
+    cmp byte [ffov_turned], 0   ; (once a throw: they go round to the left's)
+    jne .r
+    inc byte [ffov_turned]
+    mov [turn_next], ax
 .r:
     ret
 
@@ -2091,6 +2115,7 @@ ffov_one:   db 0                ; one of those that may wait has gone in this im
 ffov_tell:  db 0                ; the lamps or the light are new: the module is to compare all of it
 ffov_timed: db 0                ; a timer of ffo_tm's runs
 ffov_jet:   db 0                ; the whale's column stands...
+ffov_turned: db 0               ; ...the turning pairs' runs have begun where they are wanted first...
 ffov_swept: db 0                ; ...nobody is left where it comes by...
 ffov_flow:  db 0                ; ...and which of its three colours is where
 ffov_seen:  db 0                ; images since his head came under the board, to FFOV_STAYS

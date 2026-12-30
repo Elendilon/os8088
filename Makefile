@@ -23739,6 +23739,7 @@ $(BUILD)/wirerena360.img: $(BUILD)/wirerena.o88 tools/os88disk.py
 #> [Applications] flippertall :: all three tables on one 1.44MB floppy, flip-144.img, and one 1.2MB, flip-120.img; not released
 #> [Applications] flipperpage :: every Floppy Flipper table playable in a browser: rebuilds the checked-in docs/flipper-page/ (Pillow and numpy)
 #> [Applications] flipperpage-check :: is the checked-in docs/flipper-page/ what this tree builds? (nothing written)
+#> [Knobs] FF_SPOUT=steady :: EIGHT WAYS on a VGA whose ball does not turn, and whose cast holds still, while the whale's column is up (FLIPPER-SPEC 126.11); without it they all go on. Into a private tree (make BUILD=build/steady FF_SPOUT=steady build/steady/eightvga360.img)
 #> [Knobs] FFTEST=1 :: Floppy Flipper's TEST engine - a batch of the model's steps from inputs the host writes, each step's snapshot logged for tests/flipper/ffe2.py - a knob build, into a private tree (make BUILD=build/fftest FFTEST=1 build/fftest/event360.img)
 .PHONY: flipper flipperdisk flippertall flipperpage flipperpage-check
 flipperpage:
@@ -23756,7 +23757,7 @@ FF_TABLESRC := $(wildcard docs/plans/floppy-flipper/sim/ffsim.py docs/plans/flop
 flipper: $(BUILD)/flipper.o88 $(FF_TBINS) $(FF_VTBINS)
 	python3 tools/ffsize.py --build $(BUILD) --tables
 $(FF_BINS): $(BUILD)/%.bin: apps/flipper/%.asm $(FF_INC) | $(BUILD)
-	$(NASM) -f bin -w+error $(if $(FFTEST),-DFF_TEST) -I apps/ -I apps/flipper/ -I $(BUILD)/ --before "[map symbols $(BUILD)/$*.map]" -o $@ $<
+	$(NASM) -f bin -w+error $(if $(FFTEST),-DFF_TEST) $(if $(filter steady,$(FF_SPOUT)),-DFFV_STEADY) -I apps/ -I apps/flipper/ -I $(BUILD)/ --before "[map symbols $(BUILD)/$*.map]" -o $@ $<
 # the engine's names by number, for the spine's linker and for every table
 $(BUILD)/ffexpt.inc: $(BUILD)/ffeng.bin tools/fftlink.py
 	python3 tools/fftlink.py --names $(BUILD)/ffeng.map -d $(BUILD)
@@ -23767,7 +23768,7 @@ $(FF_TBINS): $(BUILD)/%.bin: apps/flipper/%.asm $(FF_INC) $(BUILD)/ffexpt.inc
 	python3 tools/fftlink.py --code $< -I $(BUILD) $(if $(FFTEST),-D FF_TEST) -o $@ --map $(BUILD)/$*.map
 # ...and a table's code for a VGA alone, where it has one (EIGHT WAYS: its cast there and on the other cards are two; tools/fftable.py code_names)
 $(FF_VTBINS): $(BUILD)/%vga.bin: apps/flipper/%.asm $(FF_INC) $(BUILD)/ffexpt.inc
-	python3 tools/fftlink.py --code $< -I $(BUILD) -D FFT_VGA $(if $(FFTEST),-D FF_TEST) -o $@ --map $(BUILD)/$*vga.map
+	python3 tools/fftlink.py --code $< -I $(BUILD) -D FFT_VGA $(if $(FFTEST),-D FF_TEST) $(if $(filter steady,$(FF_SPOUT)),-D FFV_STEADY) -o $@ --map $(BUILD)/$*vga.map
 # SHELL: the desktop window (FLIPPER-SPEC 57). ffshell.bin is its part: the
 # shared controls and the font tools/ffshart.py writes from tools/ffdmd.py's
 # drawing.

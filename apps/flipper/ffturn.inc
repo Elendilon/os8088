@@ -174,6 +174,13 @@ turn_image:
     add bx, dx
     jmp short .f
 .w:
+%ifdef TURN_FROM
+    cmp bx, FFTN_MOST           ; (they may have begun in the middle: TURN_TIME's)
+    jb .in
+    xor bx, bx
+    jmp short .f
+.in:
+%endif
     mov [turn_next], bx
     call turn_put               ; (CF = 1: the pair has no such run, and it cost nothing)
     jc .n
