@@ -447,7 +447,7 @@ def behind_clips():
     lines = lambda p: [(161, 618)] + [(x / 64, y / 64 / 1.2) for _, x, y, _ in way[p]]                       # noqa: E731    (64ths of a square unit)
     names = [n for n, _ in FINS][SP.FIN0:SP.FIN0 + SP.NFIN]
     return b + SP.block((LINES + r) * 80 + c, SC.near(art_()["pal"], 255, 255, 255), plate, [poses[n] for n in names], [lines(A["FFOP_SPOUTL"]), lines(A["FFOP_SPOUTR"])],
-                        [((LINES + r) * 80 + c, w, h) for c, r, w, h in (SC.CELL, SC.SAVE["PEEK"], SC.SAVE["PUFF"])], [writes(i) for i in range(SP.FIN0, SP.FIN0 + SP.NFIN)])
+                        [((LINES + r) * 80 + c, w, h) for c, r, w, h in (SC.CELL, SC.SAVE["PEEK"], SC.SAVE["PUFF"])], [writes(i) for i in range(SP.FIN0, SP.FIN0 + SP.NFIN)], ball_pixels("vga")[1])
 
 
 def used():

@@ -33,7 +33,7 @@ SP_MOST     equ 24              ; rows that go in one image...
 SP_MOST2    equ 32              ; (rows of a flipper's that go in one go)
 SP_FEW      equ 12              ; ...and by a flipper, whose rows cost three; and by the ball, whose cost six
 SP_LEAST    equ 3
-SP_FOOT     equ 7               ; lines from the ball's middle to where the column stands under it
+SP_FOOT     equ 6               ; lines from the ball's middle to where the column stands under it: its last one
 SP_BELOW    equ 24              ; lines under the view that it is kept for when the ball is let go, as the view may come back
 SP_AHEAD    equ 16              ; rows over the ball whose plate is kept in an image that has the time...
 SP_PAGE     equ 5               ; looks more that a page waits for its display
@@ -56,7 +56,9 @@ SPB_TILE    equ 0               ; word: the tile's place in VRAM, 80 to a line
 SPB_RING    equ 2               ; word: the rows there are for the plate; then where: SP_NRING times how
 SP_NRING    equ 7               ; many and their first's place, 80 from one to the next
 SPB_FIN     equ SPB_RING + 2 + 4 * SP_NRING ; a word a flipper, 2 up: its record from the block's first byte
-SPB_PIX     equ SPB_FIN + 2 * SP_NFIN ; the tile, plane after plane
+SPB_LOW     equ SPB_FIN + 2 * SP_NFIN ; bytes, by a blurred ball's frame: the lines under it that its box has and it has not,
+                                ; but for what it trails
+SPB_PIX     equ SPB_LOW + FFB_NBLUR ; the tile, plane after plane
 SPF_X       equ 0               ; a record: byte: its first address across, byte: addresses
 SPF_W       equ 1
 SPF_POSE    equ 2               ; ...then, a pose (three): word: its first line, byte: lines,
@@ -106,7 +108,7 @@ ffv_sp:
     sub dx, cx
     inc dx
     cmp dx, 2
-    ja .plumb
+    ja .leans
     mov dx, [sp_ax]
     test dl, 3
     jnz .plumb
@@ -126,6 +128,7 @@ ffv_sp:
     add dx, byte SP_WIDE / 2
 .stay:
     mov cx, dx
+.leans:                         ; (carried across: it is where the ball is)
     mov [sp_x], cx
     cmp al, [sp_on]
     je .on
@@ -192,6 +195,9 @@ ffv_sp:
     jne .i9
     call ffv_spup
     jnc .i9
+    mov dx, [sp_x]              ; (one that leans yet comes behind the sync)
+    cmp dx, [sp_ax]
+    jne .i9
     jmp ffv_spgrow
 .in:                            ; ZF = 1: a row about DX has all its cells in the box. Clobbers DX
     sub dx, SP_WIDE / 2
@@ -406,7 +412,50 @@ ffv_spafter:
     je .r
     mov ax, [ffv_o + B_Y]
     add ax, [ffv_o + B_H]
-    jmp ffv_spgrow
+    mov bx, [ffv_nfr]           ; A BLURRED BALL DOES NOT FILL ITS BOX, and it stands under the ball: the lines
+    sub bx, FFB_BLUR0           ; that have nothing of that are the glass's as much as what is under them...
+    jb .box
+    mov si, [sp_block]
+    mov es, [fd_blob + 2]
+    mov cl, [es:bx + si + SPB_LOW]
+    xor ch, ch
+    jcxz .box
+    sub ax, cx
+    cmp [sp_t], ax              ; (it is in the box as it is, most of the way)
+    jbe .r
+    push ax
+    push cx
+    call .low
+    xchg si, di                 ; (what it trails there goes)
+    call ffv_lcopy
+    pop cx
+    pop ax
+    push ax
+    push cx
+    mov byte [ffv_old], 0
+    call ffv_spgrow
+    mov byte [ffv_old], 1
+    pop cx
+    pop ax
+    call .low                   ; ...and what the box keeps has them from there
+    call ffv_lcopy
+    jmp ffv_spmode0
+.low:                           ; the box's CX lines from AX on: SI = on the glass, DI = in what it keeps
+    push ax
+    push cx
+    call ffv_lmode
+    pop bp
+    pop ax
+    call ffv_mul80
+    add ax, [ffv_o + B_A]
+    mov si, ax
+    add ax, [ffv_sold]
+    sub ax, [ffv_og]
+    mov di, ax
+    mov bx, [ffv_o + B_W]
+    ret
+.box:
+    jmp ffv_spgrow              ; (which does none when there are none)
 .r:
     ret
 
@@ -1385,6 +1434,10 @@ ffv_spbackr:
     call ffv_spfm
     call ffv_sprplace
     push di
+    or bx, bx                   ; (one that begins at an address's first pixel has four, and no plate of a fifth)
+    jnz .five
+    mov [sp_fm + SP_CELLS - 1], bl
+.five:
     mov ax, [sp_r]
     call ffv_spring
     pop si
@@ -2215,7 +2268,7 @@ ffv_sptile:
     mov ah, SP_TWIDE
     mul ah
     add si, ax
-    add si, byte SPB_PIX
+    add si, SPB_PIX
     mov al, ch
     xor ah, ah
     call ffv_mul80
