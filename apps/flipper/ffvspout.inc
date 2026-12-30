@@ -173,6 +173,7 @@ ffv_sp:
     je .r
     call .grow
     call ffv_spahead
+    call ffv_spplan
 .r:
     mov al, [sp_up]
     ret
@@ -807,6 +808,45 @@ ffv_spgrow:
     ja .some
     ret
 .some:
+    mov bx, [sp_p1]             ; (reckoned already?)
+    cmp bx, [sp_t]
+    jne .calc
+    cmp ax, [sp_p0]
+    jb .calc
+    mov bl, al
+    xor bh, bh
+    shl bx, 1
+    mov dx, [bx + sp_px]
+    add dx, byte SP_WIDE / 2
+    jmp short .set
+.calc:
+    call ffv_sprows
+.set:
+    mov [sp_ax], dx
+    mov word [sp_p1], 0
+    mov [sp_t], ax
+    jmp ffv_spwet
+
+; ffv_spplan - ONE THAT LEANS has its rows behind the sync, with the beam on its way to them: where they stand is reckoned
+; before it. Clobbers everything but DS
+ffv_spplan:
+    mov dx, [sp_x]
+    cmp dx, [sp_ax]
+    je .r
+    mov ax, [sp_y]
+    mov cx, [sp_t]
+    sub cx, ax
+    jbe .r
+    mov [sp_p0], ax
+    call ffv_sprows
+    mov ax, [sp_t]
+    mov [sp_p1], ax
+.r:
+    ret
+
+; ffv_sprows - [sp_px], [sp_at] of the CX rows from AX on that are over the column's top: AX, CX kept, DX = where the first
+; stands ([sp_ax]). Clobbers everything else but DS
+ffv_sprows:
     cmp cx, SP_N / 2            ; (no ball goes so far in an image)
     jbe .n
     mov cx, SP_N / 2
@@ -841,6 +881,7 @@ ffv_spgrow:
     mov [bx + sp_px], ax
     mov [bx + sp_at], si
     loop .u
+    mov dx, [sp_ax]
     jmp .there
 .slant:
     mov bx, di
@@ -882,7 +923,7 @@ ffv_spgrow:
 .x0:
     call .x
     add ax, SP_WIDE / 2
-    mov [sp_ax], ax
+    mov dx, ax
     pop di
     jmp short .there
 .x:                             ; CX rows up. -> AX = where the last stands
@@ -907,8 +948,7 @@ ffv_spgrow:
 .there:
     pop cx
     mov ax, di                  ; AX = the first row, CX = how many
-    mov [sp_t], ax
-    ; falls into ffv_spwet
+    ret
 
 ; ffv_spwet - rows AX on, CX of them: the plate under them kept, and the water. Clobbers everything but DS
 ffv_spwet:
@@ -2958,6 +2998,8 @@ sp_at:      times SP_N dw 0     ; ...and where on the glass that is
 sp_ring:    dw 0                ; how many places for the plate there are...
 sp_place:   times SP_PLACES dw 0 ; ...where
 sp_under:   times SP_PLACES + 1 db 0 ; ...and how many go on from each, one under the other
+sp_p0:      dw 0                ; ffv_spplan's rows
+sp_p1:      dw 0
 sp_x:       dw 0                ; the ball
 sp_y:       dw 0
 sp_left:    dw 0                ; PIT counts to the sync
