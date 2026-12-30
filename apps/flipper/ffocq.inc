@@ -50,6 +50,18 @@ ffoq_look:
     jne .s
     or bl, FFOW_BIG
 .s:
+    mov byte [ffoq_due], FFOQ_EACH
+    cmp byte [ffoq_leg], 0      ; (he has one more: he is glad, and blushes; not as the show begins, with none)
+    je .none
+    push bx
+    mov ax, FFEV_FIN << 8
+    call ffoc_event
+%ifdef FFT_VGA
+    mov ax, FFEV_JACKPOT_ << 8
+    call ffov_event
+%endif
+    pop bx
+.none:
     mov [ffs_wavef], bx
     mov word [ffs_wave], 1
     ret
@@ -132,10 +144,56 @@ ffoq_image:
 .nw:
     cmp byte [ffoq_on], 0
     je .r
+    mov byte [ffo_still], 0     ; WHO GOES ABOUT DOES, by the model's own rule: no step is taken here, and they beat their
+    call ffo_about              ; wings and swam where they were
+    mov si, ffs_gx              ; ...he looks after the first gull, or the diver, whichever it is the turn of
+    mov di, ffs_gy
+    test byte [ffoq_turn], 1
+    jz .eyes
+    mov si, ffs_dvx
+    mov di, ffs_dvy
+.eyes:
+    mov ax, 4                   ; (64ths, and a ball's place is in 256ths)
+    imul word [si]
+    mov [ffs_x], ax
+    mov [ffs_x + 2], dx
+    mov ax, 4
+    imul word [di]
+    mov [ffs_y], ax
+    mov [ffs_y + 2], dx
+    dec byte [ffoq_due]         ; ...and now and then something happens to him
+    jnz .leg
+    mov byte [ffoq_due], FFOQ_EACH
+    mov bl, [ffoq_turn]
+    inc bx
+    cmp bl, FFOQ_NTURN
+    jb .t
+    xor bl, bl
+.t:
+    mov [ffoq_turn], bl
+    xor bh, bh
+    shl bx, 1
+    mov ax, [ffoq_turns + bx]
+    call ffoq_happens
+.leg:
     FSW_LEG ffoq_end, ffoq_leg, FFOQ_LEGS, ffoq_look, .r
 .r:
     ret
 
+; ffoq_happens - AH = an event, AL its argument, for who is to be seen alone: no word of it and no sound.
+; Clobbers all but DS
+ffoq_happens:
+    call ffoc_event
+%ifdef FFT_VGA
+    jmp ffov_event
+%else
+    ret
+%endif
+FFOQ_EACH   equ 90              ; images from one to the next, two and a half seconds
+ffoq_turns: dw FFEV_GULL << 8, FFEV_DIVER << 8, FFEV_PELICAN << 8, FFEV_MORAY << 8, FFEV_GULL << 8 | 1, FFEV_BOY << 8
+FFOQ_NTURN  equ ($ - ffoq_turns) / 2
+ffoq_turn:  db 0
+ffoq_due:   db FFOQ_EACH
 ffoq_pages: db FFWP_ATITLE, FFWP_ATPLAY, FFWP_OPEN2, FFWP_OPEN3, FFWP_HIGH, FFWP_ATHELP ; (oshow.py's ATTRACT)
 ffoq_on:    db 0                ; the show is up (and not on its way out)
 ffoq_leg:   db 0
