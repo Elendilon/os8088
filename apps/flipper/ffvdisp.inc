@@ -338,6 +338,14 @@ ffv_dlate:
     cmp cl, [fd_nm]
     je .oth
 .look:
+%ifdef FD_KEPT
+    cmp byte [fd_byrow], 0      ; (the call itself, FD_CALL units, where it is one for a row or two)
+    je .lk
+    cmp ax, FD_CALL + FD_ROWC + FD_ROWB + 1
+    jb .oth
+    sub ax, FD_CALL
+.lk:
+%endif
     push bx
     mov byte [fd_nof], 1        ; (this is spare time: nothing is forced in it)
     call fd_write
