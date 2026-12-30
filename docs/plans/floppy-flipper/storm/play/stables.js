@@ -169,5 +169,6 @@ function above(B) { const t = new B('above', 640); t.title = 'ABOVE THE WEATHER'
   return t }
 
 const api = {round, road, wind, above};
+Object.defineProperty(api, 'kit', {value: {lane, plunge, common, drop, letters, timers, show, ride, riding}});             // what a later table takes from here
 if (typeof module !== 'undefined') module.exports = api; else root.STABLES = api;
 })(typeof window !== 'undefined' ? window : globalThis);

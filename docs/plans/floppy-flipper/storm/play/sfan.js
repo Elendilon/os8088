@@ -1,5 +1,5 @@
 // node sfan.js [table]: from a ball rolling out along each flipper, struck at every half pixel: what it meets first that matters. px: how wide the window is
-const {Game, HZ, A} = require('./sengine.js'), T = require('./stables.js');
+const {Game, HZ, A} = require('./sengine.js'), T = {...require('./stables.js'), ...require('./county.js')};
 const dull = /^(flip|sling|inL|inR|outL|outR|drain|band|warm\d|wheat\d|crop\d|star.|mill)$/;
 for (const name of process.argv[2] ? [process.argv[2]] : Object.keys(T)) { console.log('\n' + name);
   for (const wind of name === 'wind' ? [-150, 0, 150] : [0]) for (const f0 of T[name](require('./sengine.js').Builder).flips) { const got = []; for (const roll of [0, 50, 120])

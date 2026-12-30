@@ -1,6 +1,5 @@
 """The printed picture on the playfield: sky, the storm, far rain, prairie and a road, in one of the looks. 960 x 2304 (3 a world pixel, square)."""
-import os
-import math, sys
+import math, os, sys
 import numpy as np
 from numba import njit, prange
 from PIL import Image
@@ -134,7 +133,7 @@ def art(look, fr, glow=0.0, which='ga', glow2=0.0, rain=0.0):
     hz = np.exp(-np.abs(yy - 372) / 5.0)[..., None] * 0.35 * (1 - .6 * rain)
     rgb = rgb * (1 - hz) + haze * 1.3 * hz
     # the field, and the house
-    F = field(); y0 = F['y0']; c1, c2, c3, c4, win = FIELD[look]; n = lambda v: np.array(v, np.float32) if v else 0.0       # noqa: E731
+    F = field(); y0 = F['y0']; c1, c2, c3, c4, win = FIELD[look]; win = 0 if os.environ.get('TABLE') == 'county' else win; n = lambda v: np.array(v, np.float32) if v else 0.0       # noqa: E731
     dim = 1 - .55 * rain
     q = F['low'][..., :3] * (n(c1) * dim) + F['high'][..., :3] * (n(c2) * dim) + F['back'][..., :3] * (n(c3) * dim + fl * np.array((.50, .52, .78))) + F['sky'][..., :3] * (n(c4) * (1 - .15 * rain) + fl * np.array((.05, .05, .08))) + F['win'][..., :3] * win
     al = F['sky'][..., 3:]

@@ -59,6 +59,8 @@ print('loading'); OFF = {m: load(m, 'off') for m in MOODS}; ON = {m: load(m, 'on
 _yy, _xx = np.mgrid[0:H, 0:W]
 def _in(pts):
     im = Image.new('L', (W * 4, H * 4)); ImageDraw.Draw(im).polygon([(x * 4, y * 4) for x, y in pts], fill=255); return np.asarray(im.resize((W, H), Image.BOX)) > 100
+for m in MOODS if LY.HOUSE else ():                                   # a window is a lamp: brighter at the foot of it
+    for p_ in LY.HOUSE['windows']: k_ = _in(p_); ON[m][k_] = np.array((1.0, .74, .34), np.float32)
 for m in MOODS:                                                       # a lit lens keeps its hue
     y = ON[m].mean(-1, keepdims=True); ON[m] = np.clip(y + (ON[m] - y) * 1.75, 0, 1)
     for _, p_, c_, _ in LY.INSERTS: k_ = _in(p_); ON[m][k_] = ON[m][k_] * .10 + .90 * np.array(c_, np.float32) ** .62; OFF[m][k_] = OFF[m][k_] * .25 + .75 * np.median(OFF[m][k_], 0)
@@ -86,6 +88,7 @@ one = lambda m: 1 if 200 <= yy[m].max() and yy[m].min() < 424 else 2            
 L = [(n, poly(p), 0) for n, p, _, _ in LY.INSERTS]
 for at, n, _, _ in LY.BUMPERS: L.append((n, np.hypot(xx + .5 - at[0], (yy + .5 - at[1] + lift(28)) * 1.2) < 14.6, 6))
 for n, x, l, d in LY.STANDUPS: L.append((n, (np.abs(xx + .5 - x) < 2.0) & (np.abs(yy + .5 - l + lift(12)) < 9), 1))
+if LY.HOUSE: L += [('win%d' % k, poly(p_), 1) for k, p_ in enumerate(LY.HOUSE['windows'])]
 DOWN = set()
 for bid, a_, b_, word, d in LY.BANKS:
     for k in range(len(word)):
@@ -185,19 +188,41 @@ def cellframes(m, w, k_):
     return [np.clip(v, 0, 1) for v in np.einsum('hg,hpc->gpc', B, co)]
 i = run('storm', NC, None, 66, cellframes); idx[mv] = i + a
 err = np.sqrt(np.mean([((T[m][k][mv] - means(a, NC, T[m][k][mv])[a]) ** 2).mean() for m in MOODS for k in (0, 5, 10)])); print('storm: %d px, rms error %.3f, motion %.3f' % (mv.sum(), err, amp[mv].mean()))
+# ---- the small things that are drawn: what they look like in each mood, and four colours of their own
+import OpenEXR
+import scene
+OWN = 4 if LY.ROAD else 0; NART = 47 - OWN; TH = []
+def thing(name, fw):
+    f_ = {k: OpenEXR.File(P + 'th_%s_%s.exr' % (name, k)).channels() for k in ('low', 'high', 'back', 'sky')}; px = {k: np.asarray(v[[x for x in v if x.startswith('RGB')][0]].pixels, np.float32) for k, v in f_.items()}; w_ = max(3, round(fw)); h_ = max(3, round(fw / 1.2))
+    sz = lambda v: np.asarray(Image.fromarray(v).resize((w_, h_), Image.BOX))                    # noqa: E731
+    al = sz(px['low'][..., 3]); on = al > (.34 if 'weed' in name else .42); out = {}
+    for m in MOODS:
+        c = sum(px[k][..., :3] * np.array(v if v else (0, 0, 0), np.float32) for k, v in zip(('low', 'high', 'back', 'sky'), scene.FIELD[m])); c = np.stack([sz(c[..., j]) for j in range(3)], -1) / np.maximum(al, .2)[..., None]; out[m] = np.clip(c * 1.15 / (1 + .35 * c), 0, 1) ** (1 / 2.2)
+    TH.append((name, w_, h_, on, out)); return len(TH) - 1
+if LY.ROAD:
+    for n_, k_ in (('van', 34), ('cow', 28), ('can', 26)):
+        for q_ in LY.ROAD['spots']: thing(n_, k_ * q_['s'])
+    for k_ in range(4): thing('weed%d' % k_, 17)
+    FT = np.concatenate([np.concatenate([lab(o_[m][on_]) * w * np.array((1.0, 1.15, 1.15), np.float32) for m, w in zip(MOODS, MW)], -1) for _, _, _, on_, o_ in TH])
 # ---- the still picture: 48 colours for all of it, 16 for the top, 16 for the foot
 s = idx < 0; s &= ~led; F = feat(s); ln = yy[s]; w = np.where((ln >= 200) & (ln < 424), 2.0, 1.0); w = w / w.sum()
-C0 = kmeans(F, 47, w=w); CT = kmeans(F[ln < 200], 16, C0); CL = kmeans(F[ln >= 424], 16, C0)
+C0 = kmeans(F, NART, w=w); CT = kmeans(F[ln < 200], 16, C0); CL = kmeans(F[ln >= 424], 16, C0)
 bn = BN[s]; a = np.zeros(len(F), int)
 for sel, C, land in ((ln < 200, CT, 0), ((ln >= 200) & (ln < 374), C0, 0), ((ln >= 374) & (ln < 424), C0, 1), (ln >= 424, CL, 1)):
     may = np.arange(len(C))
     if land: may = may[C[:, 11] / (MW[3] * 1.15) > -.045]              # the ground takes none of the afternoon's sky
-    a[sel] = may[assign(F[sel], C[may], bn[sel], 1.8)] + 1
+    q_ = may[assign(F[sel], C[may], bn[sel], 1.8)]; a[sel] = np.where(q_ >= NART, q_ - NART + 47, q_) + 1
 idx[s] = a
+if LY.ROAD:
+    CX_ = kmeans(FT, OWN, C0[:, :12]); at_ = near(FT, CX_); own = {m: means(at_, NART + OWN, np.concatenate([o_[m][on_] for _, _, _, on_, o_ in TH]))[NART:] for m in MOODS}; rd_ = (yy > 380) & (yy < 440) & (xx > 150) & (xx < 240) & still; j_ = 0; THINGS = []
+    for n_, w_, h_, on_, _ in TH: q_ = np.zeros(on_.shape, np.uint8); q_[on_] = at_[j_:j_ + on_.sum()] + 1; j_ += on_.sum(); THINGS.append(dict(name=n_, w=w_, h=h_, px=base64.b64encode(q_.tobytes()).decode()))
+    print('small things: %d pictures, %d pixels, on %d colours of the picture and %d of their own' % (len(TH), len(FT), len(set(at_[at_ < NART])), OWN))
 def artof(src):
     X = src[s]; top = means(a[ln < 424], 64, X[ln < 424]); low = means(a[ln >= 424], 64, X[ln >= 424]); allm = means(a, 64, X); n = np.bincount(a, minlength=64)
     t = allm.copy(); t[48:64] = top[48:64]; l_ = low[48:64]; t[0] = 0; del n; return t, l_
 ARTS = {q: artof(SRC[q]) for q in SRC}
+if LY.ROAD:
+    for (m, w_, k_), v in ARTS.items(): v[0][NART + 1:48] = np.clip(own[m] * np.clip(SRC[m, w_, k_][rd_].mean() / OFF[m][rd_].mean(), .5, 2.5), 0, 1)
 ART = {m: ARTS[m, 0, 0] for m in MOODS}
 idx[led] = 80
 sys.path.insert(0, REPO); import ehart as EH                                                   # noqa: E402
@@ -263,7 +288,7 @@ def boltframes(r, m, w):
         out.append(c)
     return out
 font = lambda f_: {c: g.split('/') for c, g in f_.items()}                                     # noqa: E731
-doc = dict(name=LY.NAME, title=LY.J['title'], displays=LY.DISPLAYS, lamp=LAMP, fonts=[font(EH.F3), font(EH.F5)], w=W, h=H, idx=base64.b64encode(zlib.compress(idx.astype(np.uint8).tobytes(), 9)).decode(), pal=b6(pal), seq=SEQ, seqms=40,
+doc = dict(things=THINGS if LY.ROAD else [], name=LY.NAME, title=LY.J['title'], displays=LY.DISPLAYS, lamp=LAMP, fonts=[font(EH.F3), font(EH.F5)], w=W, h=H, idx=base64.b64encode(zlib.compress(idx.astype(np.uint8).tobytes(), 9)).decode(), pal=b6(pal), seq=SEQ, seqms=40,
            runs=[dict(name=r['name'], start=r['start'], n=r['n'], zone=r['zone'], ms=r['ms']) for r in RUNS], moods=[[m, NAMES[m]] for m in MOODS],
            # states[mood][raining 0/1]: art and art_low for (no stroke, A, B); each run's frames for the same three; the bolts' own
            states={m: [dict(art=[b6(ARTS[m, w, k][0]) for k in range(3)], low=[b6(ARTS[m, w, k][1]) for k in range(3)],

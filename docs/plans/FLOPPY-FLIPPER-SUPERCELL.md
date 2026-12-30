@@ -30,6 +30,34 @@ game's size with the storm, the lamps, rain, lightning and four lights done by t
 
 The first pass's layouts are `floppy-flipper/storm/*.py`, stopped half painted, and kept for their numbers.
 
+## 0.2 COUNTY ROAD, second version (2026-12-30)
+
+The owner on the four of 0.1: ROUND THE STORM is "almost exactly, with a few minor changes, event horizon"; CROSSWIND "probably too open, though I like the two flippers on the sides"; ABOVE THE WEATHER "I like the idea of the second top, though not much to do"; COUNTY ROAD has "more unique ideas": the road, "the center knockdowns/grabber at the end"; not the house, "but that might just be the white line"; its right flipper "has no reason to exist".
+And: "ok to use small actual drawing things if we need to - we just need to keep them small and not always all needing to animate".
+
+`floppy-flipper/storm/play/county.js` is the layout and the rules, `county.src.html` the page (`mksite.sh DIR`), `jobs.js` plays every job by hand, `../photo/things.py` renders the small things.
+
+**The table.**
+- **The road** goes into the picture. How far is how hard it was hit. A flipper key changes rut and the ball takes what it meets: a chasers' truck (every third lights lightning), a can of petrol (further), a cow (back you come). Three things lie on it at a time, in four places and two ruts. The horizon is the storm: a ride, and out upstairs.
+- **The house is solid by its own outline** (`house.py`, the geometry of `../photo/field.py`), with no rail. In at the back, through the rooms, out at the front door; each trip leaves a window lit, all five save the ball.
+- **Upstairs**, the top third, is a small table: three bumpers, S U N, a row of targets on each side of the lane, a pass over the top of it, and CROSSWIND's two flippers on the walls. What falls between them is only downstairs.
+- **The lane in the middle**: E Y E in line, and the eye at the end grabs. Played from below or from the walls.
+- MAIL on the right wall, a culvert that comes out upstairs, three stars, a tumbleweed.
+- **Five jobs, ROAD EYE HOME JET MAIL**, light a row; all five is INTERCEPT, thirty seconds when all pays three times. Flash to bang and the flooded ditches as in 0.1.
+
+By script, 48 games, 160 minutes: nothing touched for over 1.5 s 24 of 100 (ESCAPEMENT 30, 640K 47, the four of 0.1 31 to 45); waits over 3 s 30; a ball 46 to 54 s in the middle; nothing stuck, looped or got out.
+Round the back is about 5 degrees wide from the right flipper, the road 9 from the left. The script aims at nothing, so it made the eye almost never.
+
+**What is drawn, against 126.1.** All that turns, lights or rains is colour. Beside the ball, the flippers and the displays:
+
+| | pixels | when |
+|---|---|---|
+| a thing on the road | 13 to 287, by how far off | when the ball takes it, or it moves: the ball is then on the road, small, and nowhere else |
+| the ball on the road, or the storm | 13 to 200 | instead of the ball |
+| the tumbleweed | some 104, four pictures | about once in twenty seconds for some five; **the one thing that changes where the ball can be** (rule 5), so the first to go |
+
+The house's windows, the mile lamps and the jobs are lamps. The sixteen pictures share the table's palette and have four colours of their own. Not priced on the 8088.
+
 ## 0.1 Four layouts to play (2026-12-30)
 
 The owner: keep the Kansas field; "a somewhat open table; but still lots of things to interact with. Not as dense in 'big things to hit' as escapement"; "interesting new ideas and a layout different from anything else we have".

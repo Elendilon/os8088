@@ -16,4 +16,6 @@ KEY = [(p, 1) for _, p, _, _ in INSERTS] + [(_disc(h, 10.5), 1) for h in HOLES]
 W = (250, 244, 228, 255)
 TEXT = [('SUPERCELL', C, 571, 16, W, 'race')]
 PIX = [(s, x, y, big) for s, x, y, big in J['text']]
-FIELDNAME = 'froad' if NAME == 'road' else 'field'
+FIELDNAME = dict(road='froad', county='fcounty').get(NAME, 'field')
+HOUSE = J.get('house')                                                                        # its windows are lamps, on a table where it is a target
+ROAD = J.get('road')                                                                          # where small things lie on it: x, line, size

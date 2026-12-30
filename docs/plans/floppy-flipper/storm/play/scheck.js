@@ -1,12 +1,12 @@
 // node scheck.js [table|all] [games]: plays each layout by script and says what happens on it. Not whether it is fun. Games stop at four minutes.
-const {Game, Hand, HZ} = require('./sengine.js'), T = require('./stables.js'), {fork} = require('child_process');
+const {Game, Hand, HZ} = require('./sengine.js'), T = {...require('./stables.js'), ...require('./county.js')}, {fork} = require('child_process');
 const names = process.argv[2] && process.argv[2] !== 'all' ? [process.argv[2]] : Object.keys(T), games = +process.argv[3] || 24;
 function run(name, from, to) { const c = {}, band = [], gaps = [], quiet = [], balls = [], stuck = [], loops = {}; let out = 0, play = 0, score = [];
   for (let s = from; s <= to; s++) { const g = new Game(T[name], s), a = new Hand(g, s); let last = null, lq = null, bt = 0, sx = 0, sy = 0, st = 0, box = null;
     for (let i = 0; i < HZ * 240 && !g.over; i++) { g.step(a.keys()); const b = g.b, l = b.y / 1.2; let ev = 0;
       for (const [id, n] of g.ev) { const k = id === 'flip' ? 'flip ' + n : id; if (id !== 'lost') c['ev ' + k] = (c['ev ' + k] || 0) + 1; ev++; if (id === 'lost') { balls.push(bt / HZ); bt = 0; last = null } if (id === 'flip') { box = null; if (last !== null && i - last > 14) gaps.push((i - last) / HZ); last = i } }
       if (ev || b.st !== 'free') { if (lq !== null && b.st === 'free') quiet.push((i - lq) / HZ); lq = i }
-      if (b.st !== 'serve' && b.st !== 'over') { bt++; play++; const k = Math.max(0, l / 100 | 0); band[k] = (band[k] || 0) + 1 } if (b.st !== 'free') { last = last === null ? null : i; box = null }
+      if (b.st !== 'serve' && b.st !== 'over') { bt++; play++; const k = Math.max(0, l / 100 | 0); band[k] = (band[k] || 0) + 1 } if (b.st !== 'free') { last = last === null ? null : i; box = null; st = i }
       if (b.st === 'free') { if (!box) box = {x0: b.x, x1: b.x, y0: l, y1: l, i}; box.x0 = Math.min(box.x0, b.x); box.x1 = Math.max(box.x1, b.x); box.y0 = Math.min(box.y0, l); box.y1 = Math.max(box.y1, l); if (box.x1 - box.x0 > 50 || box.y1 - box.y0 > 50) box = null; else if (i - box.i > 5 * HZ) { const k = [Math.round((box.x0 + box.x1) / 20) * 10, Math.round((box.y0 + box.y1) / 20) * 10]; loops[k] = (loops[k] || 0) + 1; box = null }
         if (Math.hypot(b.x - sx, b.y - sy) > 5) { sx = b.x; sy = b.y; st = i } else if (i - st > HZ * 4) { stuck.push([b.x | 0, l | 0]); st = i; b.vx += 200 * (g.rnd() - .5); b.vy -= 200 }
         if (b.x < 0 || b.x > 320 || b.y < -20) { out++; g.free(150, 300, 0, 0) } } }
