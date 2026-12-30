@@ -240,6 +240,9 @@ FFHV_TICK   equ 4               ; the next retrace waited for, and the
 FFHV_CAST   equ 5               ; (no page of help: the spine's word to the VGA's) DX =
                                 ; the claim that has the table's cast (FFC_CAST), from
                                 ; now on; 0: it has gone (FLIPPER-SPEC 121)
+FFHV_WET    equ 6               ; (nor is this, the VGA's: before the room is read into) a column of water
+                                ; that stands goes down, for its plate is in the room. SHUT and MEND
+                                ; have it there again (FLIPPER-SPEC 126.11)
 FFV_NVERB   equ 18
 FFH_GLYB    equ 95 * 8
 FFH_TAIL    equ 1024            ; the room's end: the glyphs, the module's notes
@@ -255,7 +258,6 @@ FFG_FLOOR   equ 4               ; ...bit 2: the ball is ON THE FLOOR, under
                                 ; (FLIPPER-SPEC 60). Clear on the ramp - and
                                 ; in a long image, which has no room for it
 FFG_HALF    equ 8               ; ...bit 3: clip to FFV_HALF's view
-FFG_SPOUT   equ 32              ; (spout-study) the ball is spouted up
 FFG_BOX2    equ 16              ; ...bit 4: compose the SECOND box: the first
                                 ; stays FFV_BALLW's, this one is FFV_HALF's
 FFR_ROW0    equ 1               ; FFV_BALLC's AL bit 0: the box is near the
@@ -1094,6 +1096,14 @@ FFV_CAST    equ 84h             ; FFV_POSE with AH this, the VGA's: WHAT STANDS 
                                 ; AL = the bit of a slot that was made again: it, and what
                                 ; shares its cell, has had its move of this image; CX = where
                                 ; in the module's segment the boxes' bytes of that AL are
+FFV_SPOUT   equ 85h             ; FFV_POSE with AH this, the VGA's: A COLUMN OF WATER under a ball that is
+                                ; carried up (FLIPPER-SPEC 126.11), once an image before FFV_BALLC. AL =
+                                ; FFSPV_*, CX = the ball's x, SI its line, DX = the PIT counts there
+                                ; are to the sync -> AL = 1 while any of it stands
+FFSPV_OFF   equ 0               ; ...the ball is not, or no more: what stands goes
+FFSPV_UP    equ 1               ; ...it is, on the right
+FFSPV_UPL   equ 3               ; ...or on the left
+FFSPV_HOLD  equ 2               ; ...it soon will be: a piece of what the column is made of
 FFV_CSET    equ 81h             ; FFV_POSE with AH this, the CGA's: AL = the look,
                                 ; whose two registers go at the next sync
 FFLO_FIRST  equ 0               ; word: the first sprite of theirs, two a slot

@@ -568,7 +568,6 @@ ffv_v_ballc:
     mov [ffv_pdue], bl
     mov [ffv_nn], bx
     mov [ffv_nfr], cx
-    mov [ffv_spf], si
     test si, FFG_HIDE
     jnz .placed
     mov es, [ffv_bseg]
@@ -1961,8 +1960,6 @@ ffv_shw:
     FFV_STAY
 
 ; -----------------------------------------------------------------------------
-; (spout-study)
-%include "ffvspout.inc"
 ; FFV_BALLW - the listed copies, onto the glass (FLIPPER-SPEC 5.5)
 ; -----------------------------------------------------------------------------
 ffv_v_ballw:
@@ -2027,7 +2024,10 @@ ffv_v_ballw:
     out dx, ax
     mov byte [ffv_nw], 0
 .out:
-    call ffv_spgo
+    cmp byte [sp_up], 0         ; (what is still to come of the whale's column)
+    je .dry
+    call ffv_spafter
+.dry:
 ..@ffv_t_boxw1:
     FF_VERB_OUT
 .boxes:                         ; the CX listed copies
@@ -2300,6 +2300,7 @@ ffv_v_pose:
 .put:                           ; INTO THE STORE (FFV_PUT): CX words a plane from ES:SI to
     cmp ah, FFV_CAST            ; DI, plane after plane. Write mode 0, as it is found
     je .cast
+    ja .spout
     jcxz .owes
     mov bx, cx
     mov bp, di
@@ -2318,6 +2319,9 @@ ffv_v_pose:
     jb .pl
     mov ah, 0Fh
     out dx, ax
+    jmp short .out
+.spout:
+    call ffv_sp                 ; (FFV_SPOUT: ffvspout.inc)
     jmp short .out
 .owes:                          ; (no words: AL = flipper AL owes lines, not 0)
     xor ah, ah
@@ -2593,6 +2597,7 @@ ffv_pone:
     jne .chg                    ; was: the glass has it, and a whole box was
     ret                         ; 12k clocks the frame the view came back)
 .chg:
+    call ffv_sppone             ; (the whale's column passes behind it)
     cmp al, 0FFh
     je .none
     mov si, [ffv_bcp]
@@ -2805,6 +2810,7 @@ ffv_bpatch:
 %define FFLO_VGA
 %include "ffloose.inc"
 %include "ffcast.inc"
+%include "ffvspout.inc"
 
 ; -----------------------------------------------------------------------------
 ; ffv_ppatch - BX = a box (B_*), DI = a buffer in VRAM that holds its pixels
@@ -3599,6 +3605,7 @@ ffv_att:                        ; where FFV_AT's numbers are
 FFV_STSIZE  equ $ - ffv_state
     FFV_ONCE
     times FFCOV_ROOM - FFV_STSIZE - ($ - ffv_cov) db 0
+    times -(FFCOV_HROOM < SP_ROOM) db 0 ; (or for the column's plate)
     times -(FFCOV_HROOM < FFH_ROOMV) db 0 ; (less for help than the tools count on: the
                                 ; build stops)
     FFV_STATE

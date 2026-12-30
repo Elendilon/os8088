@@ -32,6 +32,7 @@ import fffins as N                                 # noqa: E402  (a table's own 
 import ffk640 as K                                 # noqa: E402  (a small card's box)
 import ffsurfc as CARD                             # noqa: E402  (its cast on a CGA and a Hercules)
 import ffsurfshow as SHOW                          # noqa: E402  (what it says and plays)
+import ffspout as SP                               # noqa: E402  (the whale's column on a VGA)
 import ffsurfcast as SC                            # noqa: E402  (who stands about in it, and what goes about: the VGA's)
 
 SELF = sys.modules[__name__]
@@ -49,6 +50,7 @@ OWN = 2                                            # his own two are always ther
 # WHAT STANDS IN ONE PLACE in the low end is painted on the VGA's plate as a game begins with it, as the small cards' plates have it. In the top end nobody is written: they are colours
 CAST = ("clam-open", "moray-out", "wreckfin", "bill-fin")
 CARDPOSE = {5: ("down2", "down1", "rest", "up1", "up2"), "up": ("rest", "up1", "up2", "bare"), "down": ("rest", "down1", "down2", "bare")}
+WATER = (255, 255, 255), (150, 220, 240), (60, 160, 210)                        # the whale's column: the plate's nearest to these, in each light
 _P, b64 = {}, base64.b64decode
 
 
@@ -134,8 +136,9 @@ def cast_check():
     up = lambda v: [q.upper().replace("-", "_") for q in v]        # noqa: E731
     lines = lambda m: [[w.strip() for w in q.split(",")] for q in re.findall(r"^    %s ([A-Z].*)$" % m, src, re.M)]      # noqa: E731
     things = {k.rstrip("0"): v for k, v in oc.GOES.items() if k not in ("GULL1", "GULL2")}
+    dry = [q for q in things["PUFF"] if not q.startswith("jet")]       # (a VGA's spout is a column of its own: ffspout.py)
     bad = [n for n, a, b in (("a box or a pose", lines("FFOXB"), [[k] + up(v) for k, v in oc.POSES.items()]), ("a loose thing's picture", lines("FFOGS"), [[k] + up(things[k]) for k in
-           ("GULL", "DIVER", "SHOAL", "BOTTLE", "PUFF")]), ("a timer", lines("FFOTS")[0], up(oc.TIMERS)),
+           ("GULL", "DIVER", "SHOAL", "BOTTLE")] + [["PUFF"] + up(dry), ["PUFF"] + up(things["PUFF"])]), ("a timer", lines("FFOTS")[0], up(oc.TIMERS)),
            ("the lift", [int(v) for q in re.findall(r"^    db (-?\d+(?:, -?\d+){12,})$", src, re.M) for v in q.split(",")], oc.LIFT[0] + oc.LIFT[1])) if a != b]
     if bad:
         raise SystemExit("ffsurf: surf/ocast.py and apps/flipper/ffocc.inc disagree on: " + ", ".join(bad))
@@ -426,9 +429,17 @@ def clips_len():
 
 
 def behind_clips():
-    """...and what it has behind the clips (FFLP_CLIPS)."""
+    """...and what it has behind the clips (FFLP_CLIPS), and the spout's block (ffspout.py) behind that."""
     stand()
-    return SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0, 0, clips_len())[5]
+    b = SC.loose_block(art_()["sprites"], art_()["pal"], 0, 0, 0, clips_len())[5]
+    b += bytes(clips_len() + len(b) & 1)
+    _P["spout"] = clips_len() + len(b)
+    plate, poses = picture()
+    c, r = SC.TILE[:2]
+    way = model()[0].ways(140)
+    lines = lambda p: [(161, 618)] + [(x / 64, y / 64 / 1.2) for _, x, y, _ in way[p]]                       # noqa: E731    (64ths of a square unit)
+    names = [n for n, _ in FINS][SP.FIN0:SP.FIN0 + SP.NFIN]
+    return b + SP.block((LINES + r) * 80 + c, SC.near(art_()["pal"], 255, 255, 255), plate, [poses[n] for n in names], [lines(A["FFOP_SPOUTL"]), lines(A["FFOP_SPOUTR"])])
 
 
 def used():
@@ -519,7 +530,8 @@ def flip_chunk(card, store):
     ball_chunk(card)
     los = len(b) + len(bk)
     struct.pack_into("<H", bk, A["FFBK_LOOSE"], los)
-    bk += SC.loose_records(NFL, LINES, _P["loose"])(los)
+    behind_clips()
+    bk += SC.loose_records(NFL, LINES, _P["loose"], _P["spout"])(los)
     bk += bytes(len(b) + len(bk) & 1)
     struct.pack_into("<H", bk, A["FFBK_PLAY"], len(b) + len(bk))                # (the module keeps none of what is behind)
     b += bk
@@ -536,11 +548,10 @@ END = {None: 0, "low": 1, "top": 2}
 ARTS = E.ARTS
 LAMPRUNS = ["finlamps", "air", "bulbs", "gulllamp"]                             # ffocp.inc FFOM_*
 CYCLERUNS = ["kelp", "anemone", "glow", "prop"]                                 # by the module's clock: FFO_WAKE has a bit for each
-STATERUNS = ["skin", "skin2", "current", "sea", "under", "eye", "birds", "birds2", "pelican", "eyes"]      # ffocp.inc FFOS_*
+STATERUNS = ["skin", "skin2", "current", "sea", "under", "eye", "birds", "birds2", "pelican", "eyes", "jet", "jetl", "jett"]      # ffocp.inc FFOS_*
 FIRST = dict(skin=4, skin2=12, birds=4, birds2=12, pelican=4, eyes=4)             # FFZU_FIRST, FFZU_PAIR: a reaction goes before all that turns by itself, and a thing of two groups in one window
 LOOKS = ["noon", "gold", "deep", "noon", "noon"]                                # ffocp.inc FFOK_*, and two that nobody asks for
 MOODS = ["blush", "white", "hunt"]                                             # ffocc.inc FFOFE_*, from 1
-SPARE = [(254, 2, 1), (254, 2, 2)]                                              # entries of an end no run has: black, so that a bank says all of its own
 six = E.six
 
 
@@ -552,6 +563,8 @@ def runs_by_name():
         r["skin"] = dict(r["skin"], n=24)
         at = art_()["at"]                          # (and what of the top end stands by the state: birds of two phases a group, the pelican; his eyes are both ends')
         for n, a, k, z in (("birds", at["birds"], 14, "top"), ("birds2", at["birds"] + 14, 14, "top"), ("pelican", at["pelican"], 18, "top"), ("eyes", at["eyes"], 19, None)):
+            r[n] = dict(name=n, start=a, n=k, zone=z, ms=0, frames=None)
+        for n, a, k, z in (("jet", SP.ENTRIES[0], 1, None), ("jetl", SP.ENTRIES[1], 2, "low"), ("jett", SP.ENTRIES[1], 2, "top")):      # (the whale's column: three that nobody else has)
             r[n] = dict(name=n, start=a, n=k, zone=z, ms=0, frames=None)
         _P["runs"] = r
     return _P["runs"]
@@ -574,6 +587,9 @@ def by_state(name, look):
         return [painted(q[2 * (p + o) + w][7 * o:][:14], at(a["flat"])) for p in (0, 1) for w in (0, 1)] + [painted(["x"] * 14, at(a["flat"]))]
     if name == "pelican":
         return [painted(q, at(a["crest"])) for q in a["states"]["pelican"]]
+    if name.startswith("jet"):                     # the water of the whale's column: foam, spray and deep in the light that is on, by turns
+        lit = [bytes(pal[3 * e:3 * e + 3]) for e in (SC.near(a["pal"], *c) for c in WATER)]
+        return [b"".join(lit[(i + k) % 3] for i in ((0,) if name == "jet" else (1, 2))) for k in range(3)]
     fixed = [painted(q, None) for q in a["states"]["eyes"]]
     assert len(fixed) == here("FFON_EYES")
     return fixed + [f for q in frames("skin", look)[::2] for f in lids(q)]
@@ -651,7 +667,7 @@ def pal_block():
     groups = [(s, n, END[z], 1) for s, n, z in ARTS] + [(64, 16, 0, 1)]
     groups += [(q["start"], q["n"], end(q), 1) if q else (0, 0, 0, 1) for q in lamps]
     groups += [(q["start"], q["n"], end(q), len(q["frames"])) if q else (0, 0, 0, 1) for q in cycles]
-    groups += [(q["start"], q["n"], end(q) | FIRST.get(STATERUNS[i], 0), 1) if q else (SPARE[i] + (1,) if i < len(SPARE) else (0, 0, 0, 1)) for i, q in
+    groups += [(q["start"], q["n"], end(q) | FIRST.get(STATERUNS[i], 0), 1) if q else (0, 0, 0, 1) for i, q in
                zip(range(-len(STATERUNS), A["FFZ_NST"]), states)]
     assert len(groups) == A["FFZ_NG"] and all(n <= 24 and f < 128 for _, n, _, f in groups)
     for z in ("low", "top"):                       # an end's groups are its bank, every entry once
@@ -704,7 +720,6 @@ def first_palette():
     for n, r in runs_by_name().items():
         if r.get("zone") != "top":
             pal[3 * r["start"]:3 * (r["start"] + r["n"])] = six(r["off"] if n in LAMPRUNS else frames(n, "noon")[0])
-    pal[3 * 254:] = bytes(6)
     return bytes(pal)
 
 

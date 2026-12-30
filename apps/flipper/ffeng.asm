@@ -381,7 +381,6 @@ ffe_v_frame:
     or si, FFG_FLOOR
     inc byte [ffe_bfl]
 .occ:
-    or si, [ffe_spf]            ; (spout-study)
     call ffe_half               ; THE HALF-STEP (FLIPPER-SPEC 67): the view's
 ..@ffe_r_half1:
     mov ax, [ffe_bcx]           ; and, with SI's FFG_BOX2, a first box of the
@@ -4608,7 +4607,6 @@ ffe_oy:     dw 0
 ffe_in:     db 0
 ffe_hide:   db 0
 ffe_stay:   db 0                ; the last image's ball was drawn where it was (118.17)
-ffe_spf:    dw 0                ; (spout-study)
 ffe_long:   db 0                ; a long image (ffe_play)
 %ifdef FF_TEST
 ffe_bmy:    dw 0                ; the ball's line as the camera had it

@@ -49,7 +49,11 @@ FFOG_%[FFOX_B]_%1 equ FFOX_P
     FFOGS DIVER, L0, L1, R0, R1, HIT_L, HIT_R, L0_ONE, L1_ONE, R0_ONE, R1_ONE, HIT_L_ONE, HIT_R_ONE
     FFOGS SHOAL, L0, L1, R0, R1
     FFOGS BOTTLE, B0, B1
+%ifdef FFT_VGA                  ; (a VGA's spout is a column, all the way: ffvspout.inc)
+    FFOGS PUFF, SPLASH0, SPLASH1, SPLASH2, CREST_R, CREST_L, FLAT, DROP, CONE
+%else
     FFOGS PUFF, SPLASH0, SPLASH1, SPLASH2, JET0, JET1, CREST_R, CREST_L, FLAT, DROP, CONE
+%endif
 FFOG_GULL0  equ 0               ; the slots
 FFOG_GULL1  equ 1
 FFOG_GULL2  equ 2
@@ -915,12 +919,16 @@ ffo_goes:
     je .withb
     cmp bl, FFOP_RIDE
     je .ride
+%ifdef FFT_VGA
+    jmp short .loose
+%else
     sub bl, FFOP_SPOUTL
     cmp bl, FFOP_SPOUTR - FFOP_SPOUTL
     ja .loose
     mov al, [ffo_ten]           ; the spout
     and al, 1
     add al, FFOG_PUFF_JET0
+%endif
 .withb:
     push ax
     call ffoc_ball
