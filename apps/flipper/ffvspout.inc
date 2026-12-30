@@ -38,8 +38,9 @@ SP_MOST2    equ 32              ; (rows of a flipper's that go in one go)
 SP_FEW      equ 12              ; ...and by a flipper, whose rows cost three; and by the ball, whose cost six
 SP_LEAST    equ 3
 SP_STILL    equ 10              ; images that the ball does not turn behind a flipper that moves (ffocv.inc's FFOV_CALMS: the others)
-SP_BACK     equ 12              ; rows behind a flipper that has moved that are put back in one image
+SP_BACK     equ 6               ; rows behind a flipper that has moved that are put back in one image
 SP_LEAN     equ 16              ; ...and of its foot's where it leans
+SP_LATE     equ 120             ; ...and as many as this do not wait
 SP_FEW1     equ 5               ; ...and by a flipper of a foot's when the ball is let go: it is in play
 SP_FOOT     equ 6               ; lines from the ball's middle to where the column stands under it: its last one
 SP_BEND     equ 490             ; the line over which the ways go straight up
@@ -50,7 +51,7 @@ SP_AHEAD    equ 16              ; rows over the ball whose plate is kept in an i
 SP_TOP      equ 64              ; ...none over this line
 SP_RISE     equ 11              ; lines a refresh its foot comes up, let go
 SP_TIME     equ 14500           ; what may wait goes in an image that has the time: PIT counts to the sync for the one
-SP_TIME1    equ 9500            ; ...and of a ball in play
+SP_TIME1    equ 13000           ; ...and of a ball in play
 SP_TIME2    equ 17000           ; ...and for what is put back behind a flipper; and the images that it waits for one that has it
 SP_WAITS    equ 5
 SP_COST     equ 3000            ; thing or the other, and as many more for both
@@ -609,7 +610,7 @@ ffv_spdry:
     jne .wait
     mov ax, SP_TIME1            ; ...let go, it is in play and an image has less, but not for ever
     mov bx, 1
-    cmp cx, 2 * SP_MOST
+    cmp cx, SP_LATE
     jae .now
 .wait:
     cmp cx, bx
