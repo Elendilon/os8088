@@ -30,15 +30,17 @@ A DIFFERENCE is a code stream (module C), and behind it
 
     word d0, word d1        where C is unpacked to, in the output's place, and where the lists are
     a stream of ffpack.py's the CODE that makes the module, apps/flipper/ffdiff.asm (it is there once, in the output's own
-                            place, and no byte of the spine), and the lists: word, where the
-                            blocks begin (from the lists' start); word, half the shifts' bytes, a power of two; the shifts: words (from, shift), rising
-                            from (0, 0), and (0FFFFh, 0) at their end; the places; the blocks
+                            place, and no byte of the spine), and the lists: three words, where the
+                            blocks and the places begin (from here), and how many addresses there are;
+                            the shifts, words (from, shift), rising from (0, 0), and 0FFFFh; the addresses;
+                            the places; the blocks
 
-The BLOCKS: count i and i bytes that are new, count s of C's bytes to pass over, count n of C's bytes to take; n = 0 ends it.
-(A count: a byte, or from 0E0h on, 5 bits high and a byte.) The PLACES are where a word of C's says an address, and
-the address has moved: a byte each, how far on behind the last (6 bits), and what (2):
-0 an address, 1 a call's or a jump's distance, 2 a byte that is another one (it follows), 3 nothing, only on.
-An address a has moved by the shift of the last entry that is not above it.
+THE BLOCKS: count i and i bytes that are new, count s of C's bytes to pass over, count n of C's bytes to take; n = 0 ends it.
+(A count: a byte, or from 0E0h on, 5 bits high and a byte.)
+THE ADDRESSES are where a word of C's says one, and it has moved: a byte each, how far on behind the last (255: and
+no address there). An address has moved by the last shift that is not from above it.
+THE PLACES, a byte each, how far on (6 bits), and what (2): 1 a call's or a jump's distance, to a place that has moved, 2 a byte
+that is another one (it follows), 3 nothing, only on, 0 no more.
 """
 import argparse
 import difflib
@@ -61,7 +63,7 @@ MATCH = 480
 PAD = 12
 ROOM = 5 * 512                  # the tables, and
 KROOM = 256
-K_MR, K_LO, K_B, K_HI, K_F6 = 1, 2, 4, 8, 16
+K_MR, K_LO, K_B, K_AD, K_F6 = 1, 2, 4, 8, 16
 
 
 # --------------------------------------------------------------------------
@@ -70,7 +72,7 @@ K_MR, K_LO, K_B, K_HI, K_F6 = 1, 2, 4, 8, 16
 # (kind, how many opcodes), from 40h on; the 64 before them are eight times ROW
 ROW = [(K_MR, 4), (K_B, 1), (K_LO | K_B, 1), (0, 2)]
 RUNS = [(0, 48), (K_LO, 16), (K_MR | K_B, 1), (K_MR | K_LO | K_B, 1), (K_MR | K_B, 2), (K_MR, 12), (0, 16),
-        (K_LO | K_HI, 4), (0, 4), (K_B, 1), (K_LO | K_B, 1), (0, 6), (K_B, 8), (K_LO | K_B, 8),
+        (K_AD, 4), (0, 4), (K_B, 1), (K_LO | K_B, 1), (0, 6), (K_B, 8), (K_LO | K_B, 8),
         (0, 2), (K_LO | K_B, 1), (0, 1), (K_MR, 2), (K_MR | K_B, 1), (K_MR | K_LO | K_B, 1), (0, 8),
         (K_MR, 4), (0, 12), (K_LO, 4), (K_B, 4), (K_LO | K_B, 2), (0, 1), (K_LO, 1), (0, 10),
         (K_MR | K_B | K_F6, 1), (K_MR | K_LO | K_B | K_F6, 1), (0, 6), (K_MR, 2)]
@@ -94,7 +96,7 @@ def behind(src, i):
             for t in d:
                 out.append((t, p))
                 p += 1
-    for bit, t in ((K_LO, LO), (K_B, B), (K_HI, HI)):
+    for bit, t in ((K_LO, LO), (K_B, B), (K_AD, LO), (K_AD, HI)):
         if k & bit:
             out.append((t, p))
             p += 1
@@ -363,7 +365,8 @@ def over(mem, at, di, room):
                 byte(tabs[LO])
             if q & K_B:
                 byte(tabs[B])
-            if q & K_HI:
+            if q & K_AD:
+                byte(tabs[LO])
                 byte(tabs[HI])
             continue
         v = y - F.LEN
@@ -493,33 +496,27 @@ def lists(c, h):
                 v = (moved(sh, (w + p + 2) & 0xFFFF) - (p + b - a + 2)) & 0xFFFF if place[p] else moved(sh, w)
                 struct.pack_into("<H", got, p - a, v)
         new.update({a + i: h[b + i] for i in range(n) if got[i] != h[b + i]})
+    ad, at = bytearray(), 0
+    for p in sorted(p for p, t in place.items() if not t):
+        ad += b"\xFF" * ((p - at) // 255) + bytes([(p - at) % 255])
+        at = p + 2
     at, pl = 0, bytearray()
-    for p in sorted([(p, t) for p, t in place.items()] + [(p, 2) for p in new]):
-        gap = p[0] - at
-        while gap > 63:
-            pl.append(63 << 2 | 3)
-            gap -= 63
-        pl.append(gap << 2 | p[1])
-        if p[1] == 2:
-            pl.append(new[p[0]])
-        at = p[0] + (1 if p[1] == 2 else 2)
-    left = len(c) + 63 - at                            # (one behind all of C: it is never come to)
-    while left > 0:
-        pl.append(63 << 2 | 3)
-        left -= 63
-    pl.append(63 << 2)
+    for p, t in sorted([(p, 1) for p, t in place.items() if t] + [(p, 2) for p in new]):
+        gap = p - at
+        pl += bytes([63 << 2 | 3]) * (gap // 63) + bytes([gap % 63 << 2 | t])
+        if t == 2:
+            pl.append(new[p])
+        at = p + 3 - t
+    pl += bytes([63 << 2 | 3]) * ((len(c) - at) // 63 + 1) + b"\0"      # (the end: behind all of C)
     bl, ci, hi = bytearray(), 0, 0
     for a, b, n in blocks:
         assert a >= ci and b >= hi
         bl += count(b - hi) + h[hi:b] + count(a - ci) + count(n)
         ci, hi = a + n, b + n
     bl += count(len(h) - hi) + h[hi:] + count(0) + count(0)
-    sh = [(0, 0)] + sh
-    size = 2
-    while size < len(sh):
-        size *= 2
-    s = b"".join(struct.pack("<HH", *t) for t in sh + [(0xFFFF, 0)] * (size - len(sh)))
-    return struct.pack("<HH", 4 + len(s) + len(pl), 2 * size) + s + bytes(pl) + bytes(bl)
+    s = b"".join(struct.pack("<HH", *t) for t in [(0, 0)] + sh) + b"\xFF\xFF"
+    n = 6 + len(s) + len(ad)
+    return struct.pack("<HHH", n + len(pl), n, sum(not t for t in place.values())) + s + bytes(ad) + bytes(pl) + bytes(bl)
 
 
 def apply(mem, d0, d1, room):
@@ -527,8 +524,28 @@ def apply(mem, d0, d1, room):
     have been read: `diff` holds the bytes to the module's.)"""
     assert mem[d1:d1 + len(maker())] == maker()
     d1 += len(maker())
-    pl, si = d1 + 4 + 2 * W(mem, d1 + 2), d1 + W(mem, d1)
-    sh = [(W(mem, p), W(mem, p + 2)) for p in range(d1 + 4, pl, 4)]
+    si, pl, n = d1 + W(mem, d1), d1 + W(mem, d1 + 2), W(mem, d1 + 4)
+    sh, p = [], d1 + 6
+    while W(mem, p) != 0xFFFF:
+        sh.append((W(mem, p), W(mem, p + 2)))
+        p += 4
+    p, di = p + 2, d0
+    assert d0 >= 512
+    while n:
+        di += mem[p]
+        if mem[p] < 255:
+            struct.pack_into("<H", mem, di, moved(sh, W(mem, di)))
+            di, n = di + 2, n - 1
+        p += 1
+    p, di = pl, d0
+    while mem[p]:
+        di += mem[p] >> 2
+        if mem[p] & 3 == 1:
+            struct.pack_into("<H", mem, di, moved(sh, (W(mem, di) + di - d0 + 2) & 0xFFFF))
+            di += 2
+        elif mem[p] & 3 == 2:
+            di, p = di + 1, p + 1
+        p += 1
     di, cp, at, kind = 0, d0, d0, None
 
     def cnt():
@@ -569,9 +586,7 @@ def apply(mem, d0, d1, room):
                 pl += 1
                 at += 1
             else:
-                w = W(mem, q)
-                v = moved(sh, w) if not kind else (moved(sh, (w + at - d0 + 2) & 0xFFFF) - q - 2) & 0xFFFF
-                struct.pack_into("<H", mem, q, v)
+                struct.pack_into("<H", mem, q, (W(mem, q) - q - 2) & 0xFFFF)
                 at += 2
             nxt()
     mem[di:room] = bytes(room - di)

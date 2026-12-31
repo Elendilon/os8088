@@ -1458,7 +1458,9 @@ sp_frec:    times 2 dw 0        ; ...and where their records are
 sp_fw:      times SP_CHUNK dw 0 ; ffv_spmasks'
 sp_sw:      times SP_CHUNK dw 0
 sp_mw:      times SP_CHUNK dw 0 ; ffv_spwhich's
+    FFV_STATE                   ; (the column is a table's that has a palette by state: its room, and no byte of the module)
 sp_px:      times SP_NLEAN db 0 ; the rows that lean: their first pixels
+    FFV_STAY
 sp_seen:    times SP_NZ db 0    ; the upright ones by a flipper: the poses since their water was right, a bit each
 sp_ml:      db 0, 0Eh, 0Ch, 08h ; the pixels of a row's first cell, by where in an address it begins...
 sp_mr:      db 0, 1, 3, 7       ; ...and of its fifth

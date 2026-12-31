@@ -643,11 +643,12 @@ ff_kept:
 ; ff_reload - the button
 ; -----------------------------------------------------------------------------
 ff_reload:
-    mov byte [ff_err], FFERR_NONE
-    mov byte [ff_sh + FFSB_ERR], FFERR_NONE
-    mov byte [ff_sh + FFSB_MSG], 0
-    mov byte [ff_asked], 0
-    mov byte [ff_tabin], 0      ; (whatever stood ready was of the disk before,
+    xor ax, ax
+    mov [ff_err], al            ; (FFERR_NONE)
+    mov [ff_sh + FFSB_ERR], al
+    mov [ff_sh + FFSB_MSG], al
+    mov [ff_asked], al
+    mov [ff_tabin], al          ; (whatever stood ready was of the disk before,
     mov byte [ff_pre], FFPR_DONE ; and nothing is read till a disk's tables are listed)
     call ff_afresh
     xor dx, dx                  ; THE VOLUME AFRESH: whatever is in the drive now

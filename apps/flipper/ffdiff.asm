@@ -5,8 +5,8 @@
 ; Hercules's stream, and ffcode.inc's fpc_unpack calls it there, FAR, once. So it runs wherever it
 ; stands: no word of it is an address.
 ;
-;   ES:DX = the module there is     ES:BX = this code, and behind it the lists
-;   CX    = the new one's room, from ES:0
+;   ES:DX = the module there is, 512 bytes or more from ES:0     ES:BX = this code, and behind it
+;   CX    = the new one's room, from ES:0                        the lists (tools/ffcode.py has them)
 ;   -> CF = 0, DI = the bytes made; CF = 1: the lists want more room. Keeps DS, ES, BP
 ; =============================================================================
     cpu 8086
@@ -24,19 +24,75 @@ fd_there:
     add bx, fd_end - fd_there
     mov si, bx
     lodsw
-    add bx, ax                  ; BX = the blocks
+    add ax, bx
+    push ax                     ; [bp - 6] = the blocks
     lodsw
-    push ax                     ; [bp - 6] = half the shifts' bytes, a power of two
-    push si                     ; [bp - 8] = the shifts
-    add si, ax
-    add si, ax
-    push si                     ; [bp - 10] = the places
-    sub sp, 4                   ; [bp - 12] = how far a block has moved; [bp - 14] = what the next place is
+    add ax, bx
+    push ax                     ; [bp - 8] = the places
+    push ax                     ; [bp - 10] = how far a block has moved
+    push ax                     ; [bp - 12] = what the next place is
+    lodsw
+    push ax                     ; [bp - 14] = how many addresses
+    ; ES:0, a word for each 256 addresses: the last shift there that may be theirs
     xor di, di
-    mov ax, dx                  ; DX = the next place, AX = C, read so far
-    xchg bx, ax
-    xchg si, ax                 ; SI = the blocks, BX = C
+    mov dx, 0FFh
+    mov cx, 255
+.page:
+    cmp dx, [si + 4]
+    jb .last
+    add si, 4
+    jmp short .page
+.last:
+    mov ax, si
+    stosw
+    inc dh
+    loop .page
+.end:
+    add si, 4                   ; (0FFFFh ends the shifts)
+    cmp word [si - 4], 0FFFFh
+    jne .end
+    dec si
+    dec si
+    pop cx
+    mov di, [bp - 4]
+.address:                       ; EVERY ADDRESS TOLD ANEW, where it stands in C
+    lodsb
+    xor ah, ah
+    add di, ax
+    cmp al, 255
+    je .address
+    mov ax, [di]
+    call .moved
+    stosw
+    loop .address
+    mov si, [bp - 8]            ; ...and where a call goes: the place, for now
+    mov di, [bp - 4]
+.call:
     call .next
+    add di, ax
+    cmp cl, 1
+    jb .made
+    ja .other
+    mov ax, [di]
+    add ax, di
+    sub ax, [bp - 4]
+    inc ax
+    inc ax
+    call .moved
+    stosw
+    jmp short .call
+.other:
+    cmp cl, 3
+    je .call
+    lodsb
+    inc di
+    jmp short .call
+.made:
+    xor di, di
+    mov dx, [bp - 4]            ; DX = the next place,
+    mov bx, dx                  ; BX = C, read so far,
+    mov si, [bp - 6]            ; SI = the blocks
+    call .find
 .block:
     call .count
     call .copy                  ; what is new
@@ -44,10 +100,10 @@ fd_there:
     call .count
     add bx, cx
     call .count
-    jcxz .end
+    jcxz .all
     mov ax, di
     sub ax, bx
-    mov [bp - 12], ax
+    mov [bp - 10], ax
     xchg si, bx
     call .copy                  ; ...and C's
     xchg si, bx
@@ -58,51 +114,25 @@ fd_there:
     push si
     push di
     mov di, dx
-    add di, [bp - 12]
-    mov al, [bp - 14]
-    cmp al, 1
-    ja .byte
-    mov ax, [di]
-    pushf
-    jne .abs
-    add ax, dx                  ; a call's: where it goes, in C
-    sub ax, [bp - 4]
-    inc ax
-    inc ax
-.abs:
-    mov si, [bp - 8]
-    mov cx, [bp - 6]
-.half:
-    add si, cx
-    cmp ax, [si]
-    jae .up
-    sub si, cx
-.up:
-    shr cx, 1
-    cmp cl, 2
-    jne .half
-    add ax, [si + 2]
-    popf
-    jne .put
-    sub ax, di                  ; ...and from here
-    dec ax
-    dec ax
-.put:
-    stosw
+    add di, [bp - 10]
     inc dx
+    cmp byte [bp - 12], 1
+    jne .byte
+    inc dx
+    lea ax, [di + 2]            ; a call's: from here
+    sub [di], ax
     jmp short .on
 .byte:
-    mov si, [bp - 10]
+    mov si, [bp - 8]
     lodsb
-    mov [bp - 10], si
+    mov [bp - 8], si
     stosb
 .on:
-    inc dx
     pop di
     pop si
-    call .next
+    call .find
     jmp short .place
-.end:
+.all:                           ; (CF = 0)
     clc
 .out:
     mov sp, bp
@@ -110,22 +140,40 @@ fd_there:
     pop ds
     retf
 
-.next:                          ; the next place
+.moved:                         ; AX = an address of C's: the new module's
+    mov bl, ah
+    xor bh, bh
+    shl bx, 1
+    mov bx, [bx]
+.m:
+    cmp ax, [bx]
+    jae .m1
+    sub bx, 4
+    jmp short .m
+.m1:
+    add ax, [bx + 2]
+    ret
+
+.find:                          ; the next place
     push si
-    mov si, [bp - 10]
-.far:
+    mov si, [bp - 8]
+.f:
+    call .next
+    add dx, ax
+    cmp cl, 3
+    je .f
+    mov [bp - 8], si
+    mov [bp - 12], cl
+    pop si
+    ret
+
+.next:                          ; AX = how far on it is, CL = what
     lodsb
     mov cl, al
     and cl, 3
     xor ah, ah
     shr al, 1
     shr al, 1
-    add dx, ax
-    cmp cl, 3
-    je .far
-    mov [bp - 10], si
-    mov [bp - 14], cl
-    pop si
     ret
 
 .count:                         ; CX = a count
