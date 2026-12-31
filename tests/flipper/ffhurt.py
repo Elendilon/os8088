@@ -12,7 +12,7 @@ where the wrong chunk is a band of the picture, which comes inside the bracket.
 
 And what the unpacker does NOT notice, one boot each: a bit of the table's code (its sum), the top bit of a
 chunk's place in the directory (the head's sum: ff_groups divides by it), and, on the CGA, a bit of the ball's
-that gives it more lines than its claim holds (ffl_sizes).
+that gives it other lines than the module's (which refuses it: answer 7).
 """
 import argparse
 import os
@@ -108,7 +108,7 @@ def main():
             g.rebase()
             err = m.read(g.at("ff_err"), 1)[0]
             left = sum(map(bool, m.read(g.at("ff_claims"), 16)))
-            ok = err == 4 and not left and "Floppy Flipper" in ui.titles()
+            ok = (err == 4 or err == 7 and name.startswith("BALL of")) and not left and "Floppy Flipper" in ui.titles()
             bad += not ok
             print("ffhurt: %s, %s: %s, byte %d of %d wrong: over in %.1f s, answer %d, %d claims left: %s" % (
                 a.table, a.card, name, k, of, t, err, left, "right" if ok else "WRONG"), flush=True)

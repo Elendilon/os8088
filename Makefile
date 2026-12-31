@@ -23780,11 +23780,13 @@ $(BUILD)/flipper.bin: apps/flipper/flipper.asm $(FF_INC) drivers/sound/sndpkg.in
 $(BUILD)/flipper.o88: $(BUILD)/flipper.bin $(FF_BINS) tools/os88pkg.py tools/ffcode.py apps/flipper/ffdiff.asm tools/ffpack.py tools/ffsize.py apps/flipper/ffdup.txt $(PKGZSTAMP)
 	python3 tools/ffsize.py --build $(BUILD)
 	$(OS88PKG) $< -o $@ $(addprefix --part ,$(FF_BINS)) --part-packer tools/ffcode.py
+	python3 tools/ffsize.py --keep $@
 # THE SAME GAME PACKED TO LAUNCH SOONER (FLIPPER-SPEC 126.18): 16KB more on the disk, and up to 1.3 s less on a Hercules. The unpacker takes both. Every
 # disk has the room today and has this one; the smaller, $(BUILD)/flipper.o88, is for one that has not (docs/plans/FLOPPY-FLIPPER-NEXT.md)
-$(BUILD)/fffast/flipper.o88: $(BUILD)/flipper.o88
+$(BUILD)/fffast/flipper.o88: $(BUILD)/flipper.o88 tools/fffast.py
 	@mkdir -p $(@D)
-	$(OS88PKG) $(BUILD)/flipper.bin -o $@ $(addprefix --part ,$(FF_BINS)) --part-packer tools/ffpack.py
+	$(OS88PKG) $(BUILD)/flipper.bin -o $@ $(addprefix --part ,$(FF_BINS)) --part-packer tools/fffast.py
+	python3 tools/ffsize.py --keep $@
 FF_FFT := tools/fftable.py tools/ffpack.py tools/os88lz.py tools/ffmusic.py tools/ffshart.py tools/ffdmd.py tools/os88vid.py apps/flipper/ffabi.inc $(FF_TABLESRC) $(wildcard apps/flipper/music/*)
 $(BUILD)/EVENTHZN.FFT: $(FF_FFT) $(BUILD)/ffeh.bin docs/plans/floppy-flipper/art/eh-vga.png
 	python3 tools/fftable.py --build $(BUILD) -o $@ --report
