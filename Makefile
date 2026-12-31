@@ -23810,11 +23810,11 @@ $(BUILD)/flip-720.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
 	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/flipper.o88
 # EIGHT WAYS (FLIPPER-SPEC 120), and its floppy as the other three have theirs. NOT RELEASED YET: what of it stands in is in 120.9, so
 # neither is in FF_TABLEFILES or FF_DISKS
-#> [Applications] flippersurf :: Floppy Flipper with EIGHT WAYS, its fourth table: eightvga360.img for a VGA, eightcga360.img for a CGA, a Hercules or an EGA, and eight-720.img for all of them; in no release yet (Pillow and numpy)
+#> [Applications] flippersurf :: Floppy Flipper with EIGHT WAYS, its fourth table: eight360.img for every card, eightvga360.img for a VGA, eightcga360.img for a CGA, a Hercules or an EGA, and eight-720.img for all of them; in no release yet (Pillow and numpy)
 .PHONY: flippersurf
-flippersurf: $(BUILD)/eightvga360.img $(BUILD)/eightcga360.img $(BUILD)/eight-720.img
+flippersurf: $(BUILD)/eight360.img $(BUILD)/eightvga360.img $(BUILD)/eightcga360.img $(BUILD)/eight-720.img
 FF_SURFSRC := tools/ffsurf.py tools/ffspout.py apps/flipper/ffvspout.inc tools/ffsurfc.py tools/ffsurfcast.py tools/ffcast.py tools/ffsurfshow.py tools/ffescshow.py tools/ffpages.py tools/fffins.py tools/ffesc.py tools/ffk640.py apps/flipper/ffocp.inc apps/flipper/ffocs.inc apps/flipper/ffocq.inc $(wildcard docs/plans/floppy-flipper/sim/ffattract.py docs/plans/floppy-flipper/sim/ffhelp.py docs/plans/floppy-flipper/surf/o*.py docs/plans/floppy-flipper/surf/clips/*.json docs/plans/floppy-flipper/surf/clips/*.raw docs/plans/floppy-flipper/surf/music/o*.py docs/plans/floppy-flipper/surf/music/*.bmu docs/plans/floppy-flipper/surf/music/sfx.map docs/plans/floppy-flipper/surf/model/o*.py docs/plans/floppy-flipper/surf/model/eightways.table.* docs/plans/floppy-flipper/surf/cards/out/*-plate.png docs/plans/floppy-flipper/surf/cards/out/ew-props.json docs/plans/floppy-flipper/surf/cards/out/props/*.png docs/plans/floppy-flipper/surf/ball/out/*.json) docs/plans/floppy-flipper/surf/out/eightways.json docs/plans/floppy-flipper/surf/out/eightways-vga.json docs/plans/floppy-flipper/surf/trial/trial.py docs/plans/floppy-flipper/surf/music/bank.bmb
-# TWO 360KB DISKS (FLIPPER-SPEC 125): with every card's pictures it is 363 clusters of 354. The file has one name on every disk, so
+# TWO 360KB DISKS (FLIPPER-SPEC 125): with every card's pictures it was 363 clusters of 354 (one does since 126.17: eight360.img). The file has one name on every disk, so
 # that the game knows the table again, and each stands in a folder of its own here
 $(BUILD)/eightvga/EIGHTWAY.FFT: FF_CARDS := vga
 $(BUILD)/eightcga/EIGHTWAY.FFT: FF_CARDS := cga,herc
@@ -23833,6 +23833,9 @@ $(BUILD)/eightvga360.img: FF_LABEL := 8WAYS VGA
 $(BUILD)/eightcga360.img: FF_LABEL := 8WAYS CGA
 $(BUILD)/eight%360.img: $(BUILD)/flipper.o88 $(BUILD)/eight%/EIGHTWAY.FFT $(BUILD)/eight%/README.TXT tools/os88disk.py
 	python3 tools/os88disk.py --size 360 --label "$(FF_LABEL)" -o $@ --folder SYSTEM/APPDATA $(BUILD)/eight$*/EIGHTWAY.FFT $(BUILD)/flipper.o88 $(BUILD)/eight$*/README.TXT
+# ...and one with every card's, since what they have in common is in the file once (FLIPPER-SPEC 126.17)
+$(BUILD)/eight360.img: $(BUILD)/flipper.o88 $(BUILD)/EIGHTWAY.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 360 --label "8WAYS" -o $@ --folder SYSTEM/APPDATA $(BUILD)/EIGHTWAY.FFT $(BUILD)/flipper.o88
 $(BUILD)/eight-720.img: $(BUILD)/flipper.o88 $(BUILD)/EIGHTWAY.FFT tools/os88disk.py
 	python3 tools/os88disk.py --size 720 --label "8WAYS" -o $@ --folder SYSTEM/APPDATA $(BUILD)/EIGHTWAY.FFT $(BUILD)/flipper.o88
 # THE EIGHT-FLIPPER TEST TABLE (FLIPPER-SPEC 119.6; tests/flipper/ff8.py): on no disk that ships, and built by its rows alone
@@ -23857,7 +23860,7 @@ $(BUILD)/escape-t720.img: $(BUILD)/flipper.o88 $(BUILD)/ESCAPE.FFT tools/os88dis
 # the TEST engine's disks, in its private tree (FFTEST=1), for the suite's
 # rows to declare in wants=: the inner make is what knows whether it is
 # current, so this rule always asks it
-$(BUILD)/fftest/event360.img $(BUILD)/fftest/640k-360.img $(BUILD)/fftest/escape-t720.img $(BUILD)/fftest/eight-t720.img $(BUILD)/fftest/eightvga360.img $(BUILD)/fftest/eightcga360.img $(BUILD)/fftest/eightc-t720.img: FFTEST-ASK
+$(BUILD)/fftest/event360.img $(BUILD)/fftest/640k-360.img $(BUILD)/fftest/escape-t720.img $(BUILD)/fftest/eight-t720.img $(BUILD)/fftest/eight360.img $(BUILD)/fftest/eightvga360.img $(BUILD)/fftest/eightcga360.img $(BUILD)/fftest/eightc-t720.img: FFTEST-ASK
 	$(MAKE) BUILD=$(BUILD)/fftest FFTEST=1 $@
 .PHONY: FFTEST-ASK
 FFTEST-ASK:
