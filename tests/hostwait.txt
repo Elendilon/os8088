@@ -285,6 +285,10 @@ tests/fishedge.py                  poll        1  # pre-gate census 2026-11-15 (
 tests/fishfit.py                   advance     1  # pre-gate census 2026-11-15 (docs/plans/soak-speed-2/flake.md); convert to a guest wait, never raise
 tests/fishfit.py                   poll        1  # pre-gate census 2026-11-15 (docs/plans/soak-speed-2/flake.md); convert to a guest wait, never raise
 
+tests/flipper/ff8.py               advance     1  # Floppy Flipper's checks look at every refresh or image of the guest and step it by whole frames (guest time, never host)
+
+tests/flipper/ffclips.py           advance     2  # Floppy Flipper's checks look at every refresh or image of the guest and step it by whole frames (guest time, never host)
+
 tests/flipper/ffe1.py              advance     7  # Floppy Flipper's checks step the guest by whole frames (guest time, never host): registered 2026-12-23 when the game first met the full tier; convert to a guest-state wait, never raise
 
 tests/flipper/ffe10.py             advance     6  # Floppy Flipper's checks step the guest by whole frames (guest time, never host): registered 2026-12-23 when the game first met the full tier; convert to a guest-state wait, never raise
@@ -312,7 +316,15 @@ tests/flipper/ffe9.py              advance     1  # Floppy Flipper's checks step
 
 tests/flipper/ffk2.py              advance     6  # Floppy Flipper's checks step the guest by whole frames (guest time, never host): registered 2026-12-23 when the game first met the full tier; convert to a guest-state wait, never raise
 
+tests/flipper/ffo1.py              advance     6  # Floppy Flipper's checks look at every refresh or image of the guest and step it by whole frames (guest time, never host)
+
+tests/flipper/ffo1c.py             advance     5  # Floppy Flipper's checks look at every refresh or image of the guest and step it by whole frames (guest time, never host)
+
+tests/flipper/ffo2.py              advance     2  # Floppy Flipper's checks look at every refresh or image of the guest and step it by whole frames (guest time, never host)
+
 tests/flipper/ffocc.py             advance     2  # Floppy Flipper's checks step the guest by whole frames (guest time, never host): registered 2026-12-23 when the game first met the full tier; convert to a guest-state wait, never raise
+
+tests/flipper/ffparts.py           advance     2  # Floppy Flipper's checks look at every refresh or image of the guest and step it by whole frames (guest time, never host)
 
 tests/flipper/ffs1.py              advance     3  # ESCAPEMENT's checks step the guest by whole frames (guest time, never host), as Floppy Flipper's others do; what is judged is read from the guest
 
@@ -320,7 +332,15 @@ tests/flipper/ffs2.py              advance     6  # ESCAPEMENT's checks step the
 
 tests/flipper/ffs4.py              advance     1  # ESCAPEMENT's checks step the guest by whole frames (guest time, never host), as Floppy Flipper's others do; what is judged is read from the guest
 
+tests/flipper/ffscene.py           advance     6  # Floppy Flipper's checks look at every refresh or image of the guest and step it by whole frames (guest time, never host)
+
 tests/flipper/ffsp.py              advance     1  # ESCAPEMENT's props check steps the guest by its own frames until its replay holds
+
+tests/flipper/ffspout.py           advance     5  # Floppy Flipper's checks look at every refresh or image of the guest and step it by whole frames (guest time, never host)
+
+tests/flipper/ffthere.py           advance     1  # Floppy Flipper's checks look at every refresh or image of the guest and step it by whole frames (guest time, never host)
+
+tests/flipper/ffwhole.py           advance     1  # Floppy Flipper's checks look at every refresh or image of the guest and step it by whole frames (guest time, never host)
 
 tests/fmtreach.py                  poll        2  # pre-gate census 2026-11-15 (docs/plans/soak-speed-2/flake.md); convert to a guest wait, never raise
 

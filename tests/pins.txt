@@ -868,6 +868,49 @@ C apps/flipper/flipper.asm @ff_claimp        # every claim of a launch: the stag
                                              # poses and ball frames. Made in ff_launch's
                                              # load or its OSAPI_FSX_RUN bracket, in the
                                              # link block for the game; freed by ff_unload
+C apps/flipper/flipper.asm ff_scr            # a launch's staging buffer: every group of the
+                                             # table's file is read into it by int 13h and
+                                             # unpacked from it. ff_launch's own call; freed
+                                             # by ff_unload, or as the bracket begins
+C apps/flipper/flipper.asm @ff_load          # all there is, claimed and freed inside one call
+                                             # of ff_launch's, the next instructions, so that
+                                             # the heap is packed before the claims are made
+C apps/flipper/flipper.asm @ff_claimall      # the poses' other half, where a card has them in
+                                             # two: made in ff_launch's load, held through
+                                             # the game's OSAPI_FSX_RUN bracket; freed by
+                                             # ff_unload
+C apps/flipper/flipper.asm ff_link+FFL_IMG0   # the table's picture (a ring card's; a Hercules's first half).
+                                             # Made in ff_launch's load, its segment in the link
+                                             # block that engine and module hold through the
+                                             # game's OSAPI_FSX_RUN bracket; freed by ff_unload
+C apps/flipper/flipper.asm ff_link+FFL_MAP0   # the collision map, and the sound behind it.
+                                             # Made in ff_launch's load, its segment in the link
+                                             # block that engine and module hold through the
+                                             # game's OSAPI_FSX_RUN bracket; freed by ff_unload
+C apps/flipper/flipper.asm ff_link+FFL_MAP1   # the regions map.
+                                             # Made in ff_launch's load, its segment in the link
+                                             # block that engine and module hold through the
+                                             # game's OSAPI_FSX_RUN bracket; freed by ff_unload
+C apps/flipper/flipper.asm ff_link+FFL_CLIPS   # the display's clips and pages, and what fits behind them.
+                                             # Made in ff_launch's load, its segment in the link
+                                             # block that engine and module hold through the
+                                             # game's OSAPI_FSX_RUN bracket; freed by ff_unload
+C apps/flipper/flipper.asm ff_link+FFL_POSE   # the flippers' and props' poses.
+                                             # Made in ff_launch's load, its segment in the link
+                                             # block that engine and module hold through the
+                                             # game's OSAPI_FSX_RUN bracket; freed by ff_unload
+C apps/flipper/flipper.asm ff_link+FFL_BALL0   # the ball's frames, and what the module makes of them.
+                                             # Made in ff_launch's load, its segment in the link
+                                             # block that engine and module hold through the
+                                             # game's OSAPI_FSX_RUN bracket; freed by ff_unload
+C apps/flipper/flipper.asm ff_link+FFL_BALL1   # a VGA's second ball chunk: the turning pairs.
+                                             # Made in ff_launch's load, its segment in the link
+                                             # block that engine and module hold through the
+                                             # game's OSAPI_FSX_RUN bracket; freed by ff_unload
+C apps/flipper/flipper.asm ff_link+FFL_FINC   # the flippers' poses as code, where there is memory over (ff_ballmore).
+                                             # Made in ff_launch's load, its segment in the link
+                                             # block that engine and module hold through the
+                                             # game's OSAPI_FSX_RUN bracket; freed by ff_unload
 C apps/flipper/flipper.asm ff_hclm           # the VGA's memory kept while help is open:
                                              # claimed and freed by ff_help inside the
                                              # game's OSAPI_FSX_RUN bracket

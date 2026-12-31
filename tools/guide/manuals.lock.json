@@ -510,9 +510,9 @@
   "sources": [
    "apps/flipper"
   ],
-  "stamped": "f369e8699",
-  "strings": "6ab16b34bed6b25b",
-  "why": "the speed pass of 2026-12-25 (FLIPPER-SPEC 118): the frame's cost, a frame of one image, the speed test's line at 3,300 counts and four mends are below the page's level of detail; its two sentences on the ball's rate (the game times the PC and sets it; a 4.77 MHz PC moves the ball at half the screen's rate) are still what the game does"
+  "stamped": "c5dd6c72f",
+  "strings": "876c27d5f821c198",
+  "why": "The three released tables' keys, options, window, loading and files are as the page has them: what changed in apps/flipper is how they are drawn, packed and mended. The new sentence for a table on two disks, and EIGHT WAYS itself, are on no released disk"
  },
  "FLOWER_JPG": {
   "sources": [],
