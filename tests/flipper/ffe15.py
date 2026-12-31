@@ -51,6 +51,7 @@ import heapmap as H        # noqa: E402
 import os88marty as M      # noqa: E402
 import os88pkg             # noqa: E402
 import os88ui              # noqa: E402
+import ffcode              # noqa: E402
 import ffe1                # noqa: E402
 
 T = ffe1.T
@@ -539,6 +540,17 @@ def where(f, part):
     return off * 16, bytes(f[off * 16:off * 16 + n])
 
 
+def quiet(part, z):
+    """Where a part's stream (tools/ffcode.py) can have bit 4 of a byte wrong and is unpacked all the same, to other bytes."""
+    n = len((B / (part + ".bin")).read_bytes())
+    for o in range(len(z) - 14, 0, -1):
+        try:
+            ffcode.unpack(z[:o] + bytes([z[o] ^ 0x10]) + z[o + 1:], n)
+            return o
+        except Exception:              # (the reference stops at what it cannot read)
+            pass
+
+
 def ready(card):
     """A hand at the drive while the window reads by itself. Each step is met at the first
     int 13h call of the read itself, and once more a moment before the step."""
@@ -577,7 +589,7 @@ def ready(card):
     for what, part, flag in (("the engine", "ffeng", "ff_eng"), ("the video module", ffe1.MODULE[card], "ff_fetched"), ("the table's code", None, "ff_tabin")):
         f = bytearray(packed if part else (B / "EVENTHZN.FFT").read_bytes())
         lo, z = where(f, part)
-        o = lo + len(z) - 1                            # (its last byte is the output's last, as it is: tools/ffpack.py)
+        o = lo + (quiet(part, z) if part else len(z) - 1)      # (a stream of tools/ffpack.py's ends in the output's last byte, as it is)
         f[o] ^= 0x10
         p = OUT / ("y" + card); p.mkdir(exist_ok=True)
         q = p / ("FLIPPER.O88" if part else "EVENTHZN.FFT"); q.write_bytes(f)
