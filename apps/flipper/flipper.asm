@@ -691,15 +691,39 @@ ff_table:
     pop dx
     jmp .bad
 .linked:
-    pop dx
     mov [ff_ehead], si
+    ; A CARD'S OWN CODE where the first is not its (FFDQ_MORE, FLIPPER-SPEC 126.17): it is
+    ; packed with the first one before it, so it is unpacked behind that, over the inline
+    ; chunks, which have gone to their place; and then moved down over it
+    mov word [ff_hgot], 0       ; (what came with the head is under it now)
+    mov ax, FFC_CODE
+    call ff_ulen                ; (and ff_ent is the first one's entry still)
+    xchg bx, ax
+    mov ax, FFC_CODE
+    mov dl, FFDQ_MORE
+    call ff_find
+    mov cx, [ff_ent + FFD_A]    ; CX = the first one's bytes
+    pop dx
     push dx
+    jc .mine
+    lea ax, [bx + 1024]         ; (as ff_getchunk claimed it)
+    call ff_rdchunk
+    jc .bads
+    mov cx, [ff_ent + FFD_ULEN]
+    mov si, [ff_ent + FFD_A]
+    push ds
+    push cx
+    mov ds, dx
     mov es, dx
-    push si
+    xor di, di
+    rep movsb
+    pop cx
+    pop ds
+.mine:
+    mov es, dx
     call ff_shtid
-    pop si
-    mov cx, [ff_ent + FFD_A]
     mov bl, al
+    mov si, [ff_ehead]
     mov dx, [ff_eds]
     mov byte [ff_err], FFERR_TVER
     push bx
@@ -805,6 +829,35 @@ ff_load:
     mov [di], ax
     jmp short .inl
 .links:
+    ; THE SINES ARE ONE QUARTER'S in the file (FLIPPER-SPEC 126.17), 0 to 256; the rest are
+    ; them again, back, and all of that below 0
+    mov ax, FFC_TRIG
+    call ff_ulen
+    cmp ax, FFG_SIZE            ; (bytes off a disk: it writes in what was seen to be the head)
+    jb .fail
+    mov bx, [ff_link + FFL_TRIG]
+    push ds
+    mov ds, [ff_eds]
+    push ds
+    pop es
+    lea si, [bx + FFG_SIN + 2 * 255]
+    lea di, [bx + FFG_SIN + 2 * 257]
+    mov cx, 256
+    cld
+.back:
+    movsw
+    sub si, 4
+    loop .back
+    lea si, [bx + FFG_SIN + 2 * 1]
+    mov cx, 511
+.below:
+    lodsw
+    neg ax
+    stosw
+    loop .below
+    pop ds
+    push ds
+    pop es
     mov byte [ff_free], 1
 .fit:                           ; what is kept is given up FIRST, if it must be: later it
     call ff_memory              ; would leave its hole among the table's claims
@@ -1073,17 +1126,53 @@ ff_claimall:
 .br:
     ret
 
-; ff_ulen - AL = a chunk id, AH = which: AX = its unpacked bytes, 0 when this
-; card has none. Clobbers DX, SI
+; ff_ulen - AL = a chunk id, AH = which: AX = its unpacked bytes, with what goes behind
+; it (FFDQ_MORE), 0 when this card has none; its entry in ff_ent. Clobbers DX, SI
 ff_ulen:
     push cx
+    push di
+    push es
+    push ax
     mov dl, ah
     call ff_find
+    pop dx                      ; DL = the id, DH = which
+    mov ax, 0
+    jc .r
+    mov al, dl
+    mov dl, dh
+    or dl, FFDQ_MORE
+    call ff_look
     mov ax, [ff_ent + FFD_ULEN]
-    jnc .r
-    xor ax, ax
+    jc .r
+    mov dx, [es:di + FFD_A]
+    add dx, [es:di + FFD_ULEN]
+    jnc .m
+    mov dx, 0FFFFh
+.m:
+    cmp ax, dx
+    jae .r
+    xchg ax, dx
 .r:
+    pop es
+    pop di
     pop cx
+    ret
+
+; ff_look - ffl_v_find in this launch's directory for its card
+ff_look:
+    mov ah, [ff_card]
+    mov es, [ff_eds]
+    mov si, [ff_ehead]
+    jmp ffl_v_find
+
+; ff_behind - DI = where in its place ff_ent's chunk goes: 0, or what goes behind
+; another, where that ends
+ff_behind:
+    xor di, di
+    test byte [ff_ent + FFD_SEQ], FFDQ_MORE
+    jz .r
+    mov di, [ff_ent + FFD_A]
+.r:
     ret
 
 ; ff_claimb - AX bytes, ff_claimp - AX paragraphs: a claim of this launch, DX.
@@ -1490,6 +1579,7 @@ ff_put:
     push ax
     mov al, [ff_ent + FFD_ID]
     mov ah, [ff_ent + FFD_SEQ]
+    and ah, ~FFDQ_MORE & 0FFh
     mov si, ff_dest
 .f:
     cmp byte [si], 0
@@ -1514,7 +1604,10 @@ ff_put:
     pop si                      ; SI = where it is packed
     or dx, dx
     jz .bad
+    call ff_behind
     mov ax, [ff_ent + FFD_ULEN]
+    add ax, di
+    jc .bad
     mov cx, [ff_scrb]
     cmp bx, ff_scr              ; (what goes into a buffer that is not of its
     je .fit                     ; own size)
@@ -1525,10 +1618,13 @@ ff_put:
     cmp cx, ax
     jb .bad
 .fits:
+    push ax                     ; (where it ends)
     push dx
+    sub ax, di
     mov cl, [ff_ent + FFD_FLAGS]
     and cx, FFDF_LIST
     jz .here
+    xor di, di
     add ax, cx                  ; A TURNED CHUNK goes to the buffer's front first,
     mov dx, [ff_scr]            ; with its list
     cmp [ff_scrb], ax
@@ -1546,7 +1642,6 @@ ff_put:
     jc .badp
     mov es, dx
     mov cx, [ff_ent + FFD_PLEN]
-    xor di, di
     test byte [ff_ent + FFD_FLAGS], FFDF_PACKED
     jz .raw
     mov dx, ax
@@ -1562,6 +1657,7 @@ ff_put:
     clc
 .un:
     pop dx                      ; DX = where it lives
+    pop cx                      ; CX = where it ends there
     jc .r
     mov al, [ff_ent + FFD_FLAGS]
     and ax, FFDF_LIST
@@ -1569,7 +1665,7 @@ ff_put:
     push dx
     push ds
     mov es, dx
-    mov cx, [ff_ent + FFD_ULEN]
+    call ff_behind
     mov ds, [ff_scr]
     call ffl_turn
     pop ds
@@ -1590,6 +1686,7 @@ ff_put:
     ret
 .badp:
     pop dx
+    pop ax
 .bad:
     stc
     ret
@@ -1732,10 +1829,7 @@ ff_find:
     push es
     push si
     push di
-    mov ah, [ff_card]
-    mov es, [ff_eds]
-    mov si, [ff_ehead]
-    call ffl_v_find
+    call ff_look
     jc .r
     push ds
     push es
@@ -1764,10 +1858,11 @@ ff_gcret:
     ret
 ff_getchunk:
     mov byte [ff_err], FFERR_TABLE
-    call ff_find
-    jc ff_gcret
+    mov ah, dl
+    call ff_ulen
+    cmp ax, 1
+    jb ff_gcret
     mov byte [ff_err], FFERR_MEM
-    mov ax, [ff_ent + FFD_ULEN]
     add ax, 1024 + 15
     jc ff_gcret
     mov cl, 4
@@ -1781,7 +1876,7 @@ ff_getchunk:
 ; -----------------------------------------------------------------------------
 ; ff_rdchunk - the chunk whose entry is ff_ent, into the buffer at DX:0 of AX
 ; bytes (its unpacked size and 1,024 at least): read to the buffer's top and
-; unpacked DOWN to offset 0 (FLIPPER-SPEC 6.3; a stream needs no margin, 117.1). A read is whole clusters and the chunk may begin inside one:
+; unpacked DOWN to offset 0, or behind what it goes behind (ff_behind; the size is with that) (FLIPPER-SPEC 6.3; a stream needs no margin, 117.1). A read is whole clusters and the chunk may begin inside one:
 ; what lies before it is read and stepped over. -> CF = 0, DX kept. No toast: it runs
 ; inside the bracket too. Clobbers AX, BX, CX, SI, DI
 ; -----------------------------------------------------------------------------
@@ -1826,7 +1921,7 @@ ff_rdchunk:
     mov cx, [ff_ent + FFD_PLEN]
     mov si, bx
     mov es, dx
-    xor di, di
+    call ff_behind
     test byte [ff_ent + FFD_FLAGS], FFDF_PACKED
     jz .raw
     mov bp, dx

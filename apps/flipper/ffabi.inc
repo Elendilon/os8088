@@ -13,7 +13,7 @@
 ; load with a sentence.
 ; =============================================================================
 
-FF_ABI      equ 19
+FF_ABI      equ 21
 
 ; WHAT A TABLE ADDS (its constants, props, regions, events) is a file of its own,
 ; FF_TABINC, which the table's program names (ffeh.asm, ffk640.asm) and nothing
@@ -405,6 +405,11 @@ FFD_ID      equ 0               ; byte FFC_*
 FFD_CARD    equ 1               ; byte FFK_*
 FFD_FLAGS   equ 2               ; byte FFDF_*
 FFD_SEQ     equ 3               ; byte: which of several (an art band)
+FFDQ_MORE   equ 080h            ; ...and this over it: WHAT GOES BEHIND that chunk of the
+                                ; same id, from its byte FFD_A on, in the same claim: a
+                                ; card's own of what every card reads the beginning of
+                                ; (FLIPPER-SPEC 126.17). Its stream may copy from what
+                                ; is before it
 FFD_OFF     equ 4               ; dword: where in the file
 FFD_PLEN    equ 8               ; word: bytes stored
 FFD_ULEN    equ 10              ; word: bytes unpacked
@@ -1338,7 +1343,8 @@ FFCE_SIZE   equ 226
 FFCE_RUN    equ 48              ; the longest run
 
 ; --- FFC_TRIG ------------------------------------------------------------------
-FFG_SIN     equ 0               ; 1024 words, 1.14 (COS is SIN a quarter on)
+FFG_SIN     equ 0               ; 1024 words, 1.14 (COS is SIN a quarter on). In the file
+                                ; those past the 256th are 0: a launch makes them
 FFG_ATAN    equ 2048            ; 1024 bytes: [(ay << 5) | ax] -> 0..16
 FFG_NORMX   equ 3072            ; 64 words, 1.14
 FFG_NORMY   equ 3200
