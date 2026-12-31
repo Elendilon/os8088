@@ -11418,3 +11418,11 @@ Guest seconds, Enter as the window comes up, one run each: before 126.16 and 126
 | EIGHT WAYS (before: two disks) | 31.2 / 33.4 / 32.9 | 17.3 / 18.8 / 17.9 | 20.4 / 22.5 / 21.3 |
 
 **To change a disk over** is its rule's prerequisite in the Makefile, `$(BUILD)/fffast/flipper.o88` or `$(BUILD)/flipper.o88`. One or two clusters are to stay free for `FLIPPER.CFG` and the scores.
+
+### 126.19 On the integration branch's new cut (2026-12-31)
+
+The 270 commits from where `elendilon` was cut (8d657bf1) are replayed onto `elendilon-next`, whose base is `main` with the squash of #517: none of the history before the squash is under them. What `main`'s round had mended in the game stands as it merged, but for:
+
+- **The ball's lines, held to a claim** (`ffl_v_bsize`, `ffl_sizes`): that code is gone here, for the ball is no longer shifted into a claim, and each module refuses a ball that is not of the lines it was built for (`FFV_INIT`).
+- **The help pages lift the mood on an EGA too**: by `ffv_cregs`, which writes a look for either card (124.1).
+- **EIGHT WAYS had two of the faults, and is mended with the others**: `ffow_pageq` ends in `ffg_asked`, so the display is whole again behind a word of the engine's own, and `ffoq_target` keeps SI, the camera's speeds.

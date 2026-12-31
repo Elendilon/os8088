@@ -23753,7 +23753,7 @@ FF_BINS := $(addprefix $(BUILD)/,$(addsuffix .bin,$(FF_MODS)))
 FF_TBINS := $(addprefix $(BUILD)/,$(addsuffix .bin,$(FF_TABLES)))
 FF_VTBINS := $(addprefix $(BUILD)/,$(addsuffix .bin,$(FF_VTABLES)))
 FF_INC := $(wildcard apps/flipper/*.inc)
-FF_TABLESRC := $(wildcard docs/plans/floppy-flipper/sim/ffsim.py docs/plans/floppy-flipper/sim/eh.table.json docs/plans/floppy-flipper/sim/eh.table.bin docs/plans/floppy-flipper/sim/fftable.py docs/plans/floppy-flipper/sim/attract.json docs/plans/floppy-flipper/sim/help.json docs/plans/floppy-flipper/art/eh-vga-plate.png docs/plans/floppy-flipper/art/eh-cga-plate.png docs/plans/floppy-flipper/art/eh-herc-plate.png docs/plans/floppy-flipper/ehart.py docs/plans/floppy-flipper/ehlayout.py docs/plans/floppy-flipper/ball/ffball.py docs/plans/floppy-flipper/art/props/* docs/plans/floppy-flipper/art/eh-cover*)
+FF_TABLESRC := $(wildcard docs/plans/floppy-flipper/sim/ffsim.py docs/plans/floppy-flipper/sim/eh.table.json docs/plans/floppy-flipper/sim/eh.table.bin docs/plans/floppy-flipper/sim/fftable.py docs/plans/floppy-flipper/sim/attract.json docs/plans/floppy-flipper/sim/help.json docs/plans/floppy-flipper/sim/ffui.js docs/plans/floppy-flipper/clips/*.json docs/plans/floppy-flipper/clips/*.raw docs/plans/floppy-flipper/art/eh-vga-plate.png docs/plans/floppy-flipper/art/eh-cga-plate.png docs/plans/floppy-flipper/art/eh-herc-plate.png docs/plans/floppy-flipper/ehart.py docs/plans/floppy-flipper/ehlayout.py docs/plans/floppy-flipper/ball/ffball.py docs/plans/floppy-flipper/art/props/* docs/plans/floppy-flipper/art/eh-cover*)
 flipper: $(BUILD)/flipper.o88 $(FF_TBINS) $(FF_VTBINS)
 	python3 tools/ffsize.py --build $(BUILD) --tables
 $(FF_BINS): $(BUILD)/%.bin: apps/flipper/%.asm $(FF_INC) | $(BUILD)
@@ -23785,7 +23785,7 @@ $(BUILD)/flipper.o88: $(BUILD)/flipper.bin $(FF_BINS) tools/os88pkg.py tools/ffc
 $(BUILD)/fffast/flipper.o88: $(BUILD)/flipper.o88
 	@mkdir -p $(@D)
 	$(OS88PKG) $(BUILD)/flipper.bin -o $@ $(addprefix --part ,$(FF_BINS)) --part-packer tools/ffpack.py
-FF_FFT := tools/fftable.py tools/ffpack.py tools/os88lz.py tools/ffmusic.py tools/ffshart.py tools/ffdmd.py apps/flipper/ffabi.inc $(FF_TABLESRC) $(wildcard apps/flipper/music/*)
+FF_FFT := tools/fftable.py tools/ffpack.py tools/os88lz.py tools/ffmusic.py tools/ffshart.py tools/ffdmd.py tools/os88vid.py apps/flipper/ffabi.inc $(FF_TABLESRC) $(wildcard apps/flipper/music/*)
 $(BUILD)/EVENTHZN.FFT: $(FF_FFT) $(BUILD)/ffeh.bin docs/plans/floppy-flipper/art/eh-vga.png
 	python3 tools/fftable.py --build $(BUILD) -o $@ --report
 FF_K640SRC := tools/ffk640.py tools/ffpages.py $(wildcard docs/plans/floppy-flipper/sim/ffattract.py docs/plans/floppy-flipper/k640/clips/*.json docs/plans/floppy-flipper/k640/clips/*.raw docs/plans/floppy-flipper/k640/*.py docs/plans/floppy-flipper/k640/k640.table.* docs/plans/floppy-flipper/k640/out/*.json docs/plans/floppy-flipper/k640/out/*.png docs/plans/floppy-flipper/k640/out/props/*-vga.png docs/plans/floppy-flipper/k640/out/props/*-cga.png docs/plans/floppy-flipper/k640/out/props/*-herc.png docs/plans/floppy-flipper/k640/ball/out2/*.json docs/plans/floppy-flipper/k640/ball/out3/*.json docs/plans/floppy-flipper/k640/music/kmusic.py docs/plans/floppy-flipper/k640/music/bank.bmb docs/plans/floppy-flipper/k640/music/*.bmu docs/plans/floppy-flipper/k640/music/sfx.map) tools/ffmusic.py

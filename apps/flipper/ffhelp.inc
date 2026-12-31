@@ -240,18 +240,12 @@ fhp_poses:
  %if FV_KIND = FFK_CGA
     cmp byte [si + FFJD_KIND], FFJK_MOOD
     jne .box
-    mov al, 30h                 ; the mood: the colour select's intensity
+    mov ax, 302Eh               ; the mood, as FFV_FLIP writes it: bright, or not
     or dl, dl
     jz .in
-    mov al, 20h
+    mov ah, 20h
 .in:
-    mov dx, 3D9h
-    out dx, al
-    cmp byte [ffv_ega], 0       ; (an EGA has no such port: its palette)
-    je .same
-    mov ah, al
-    and ah, 10h
-    call ffv_epal
+    call ffv_cregs              ; (an EGA has no such ports: its palette)
     jmp short .same
 .box:
  %endif

@@ -869,9 +869,7 @@ ffow_pageq:
     call ffow_tell
     call ffow_page
     mov [ffow_pg], al
-    mov ah, 6
-    stc
-    ret
+    jmp ffg_asked
 
 ffow_draw:                      ; FFTH_PAGE
     call .draw                  ; (behind a clip no page is on its way to the glass: the rows that go are

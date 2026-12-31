@@ -79,13 +79,15 @@ ffoq_new:
     ret
 
 ; ffoq_target - FFTH_ATARGET: a game was asked for. AX = the place whose line brings the view
-; to the blimp's display, whole over the ball that waits (ffow_view). Keeps BX
+; to the blimp's display, whole over the ball that waits (ffow_view). Keeps BX, SI
 ffoq_target:
     cmp byte [ffoq_on], 0
     je .at
     mov byte [ffoq_on], 0
     push bx
+    push si                     ; (the camera's speeds: ffa_target)
     call ffoq_new
+    pop si
     pop bx
     mov byte [ffa_wait], FFOQ_WAIT
 .at:
