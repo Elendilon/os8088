@@ -13,7 +13,7 @@
     bits 16
     org 0
 
-fd_there:
+fd_there:                       ; STKBALANCE-OK: `.out` drops all that is pushed behind BP, by BP
     push ds
     push es
     pop ds
