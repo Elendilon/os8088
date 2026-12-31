@@ -14,11 +14,14 @@
 ; =============================================================================
 FPC_ROOM    equ 5 * 512         ; the tables, in this order: MR, B, HI, LO, A
 FPC_PAD     equ 12              ; bytes at a stream's end that no symbol begins in
-FPC_MR      equ 1               ; what is behind an opcode (fpc_kinds): a byte that says more,
-FPC_LO      equ 2               ; a word's low byte or a short jump,
-FPC_B       equ 4               ; a constant's byte, or its high one,
-FPC_AD      equ 8               ; an address, two bytes;
-FPC_F6      equ 16              ; ...and if the byte that says more has bits 4 or 5, none of it
+; what is behind an opcode (fpc_kinds, fpc_ways): nothing,
+FPC_B       equ 1               ; a constant's byte,
+FPC_W       equ 2               ; a word,
+FPC_J       equ 3               ; a short jump,
+FPC_AD      equ 4               ; an address,
+FPC_MR      equ 5               ; a byte that says more; and behind what it says
+FPC_MRB     equ 6               ; a constant's byte
+FPC_MRW     equ 7               ; or a word
 
 ; fpc_unpack - fpk_unpack's, for any stream of the package: BP:SI = CX bytes, ES:0 = where it
 ; goes (DI = 0), DX = its bytes there; DS = ours. CF = 1: it is not one. Nothing is written past
@@ -36,9 +39,7 @@ fpc_unpack:
     sub cx, bx
     ja .two
     je fpc_code
-.no:
-    stc
-    ret
+    ret                         ; (CF = 1)
 .two:                           ; A MODULE AND ITS DIFFERENCE: CX bytes behind the first
     push dx
     push cx
@@ -132,6 +133,7 @@ fpc_code:
     inc ax
     mov [es:..@fpc_l1 + 1], al
     mov [es:..@fpc_l2 + 1], al
+    mov [es:..@fpc_l3 + 1], al
     inc ax
     mov [es:..@fpc_a + 1], al
     dec bh                      ; ...before them the opcodes' kinds
@@ -222,9 +224,9 @@ fpc_code:
     mov cx, 7
     and cl, al
     inc cx
+    and al, 0F8h
     shr al, 1
-    shr al, 1
-    shr al, 1
+    shr al, 1                   ; (twice its number)
     rep stosb
     cmp si, fpc_kinds + 4       ; (0 to 3Fh are eight times the same)
     jne .past
@@ -272,42 +274,43 @@ fpc_code:
     stosb
 %endmacro
 
-.more:                          ; what is behind the opcode
-    shr dl, 1
-    jnc .rest
+; WHAT IS BEHIND AN OPCODE, a way for each kind; DX = where a byte that says more goes on
+.m_b:
+    mov dx, .b
+    jmp short .m
+.m_w:
+    mov dx, .w
+    jmp short .m
+.m_r:
+    mov dx, .top
+.m:
     FPC_F ..@fpc_mr
-    test dl, FPC_F6 >> 1
-    jz .mod
-    test al, 30h
-    jz .mod
-    xor dl, dl
-.mod:
     cmp al, 0C0h
-    jae .rest
+    jae .go
     test al, 0C0h
     js .word
     jnz .disp
     and al, 7
     cmp al, 6
-    jne .rest
+    je .word
+.go:
+    jmp dx
+.disp:
+    FPC_F ..@fpc_b1
+    jmp dx
+.ad:
+    mov dx, .top
 .word:
     FPC_F ..@fpc_l1
     FPC_F ..@fpc_h
-    jmp short .rest
-.disp:
-    FPC_F ..@fpc_b1
-.rest:
-    shr dl, 1
-    jnc .nlo
+    jmp dx
+.w:
     FPC_F ..@fpc_l2
-.nlo:
-    shr dl, 1
-    jnc .nb
+.b:
     FPC_F ..@fpc_b2
-.nb:
-    shr dl, 1
-    jnc .top
-    jmp .word
+    jmp short .top
+.j:
+    FPC_F ..@fpc_l3
 .top:                           ; AN OPCODE, or a match
 ..@fpc_e1:
     cmp di, strict word 0
@@ -326,10 +329,9 @@ fpc_code:
     mov bl, al
 ..@fpc_k:
     mov bh, 0
-    mov dl, [bx]
-    or dl, dl
-    jz .top
-    jmp .more
+    mov bl, [bx]
+    xor bh, bh
+    jmp [cs:bx + fpc_ways]
 .in:                            ; (it ends inside a byte)
     add cl, 8
     jmp short .lit
@@ -419,8 +421,7 @@ fpc_code:
 .full:
     jne .bad1
     mov bx, [bp - 6]
-    add bx, [bp - 4]            ; BX = the hole
-    jc .bad1
+    add bx, [bp - 4]            ; BX = the hole (a wrong one is in the segment still)
     mov cx, di
     sub cx, bx
     jb .bad1
@@ -436,7 +437,10 @@ fpc_code:
     sub cx, bx
     mov di, bx
     xor ax, ax                  ; (CF = 0)
-    rep stosb
+    shr cx, 1
+    rep stosw
+    adc cx, cx
+    rep stosb                   ; (CF = 0)
     jmp short .out
 .bad:
     stc
@@ -461,13 +465,12 @@ fpc_code:
   %rotate 2
  %endrep
 %endmacro
-FPC_W       equ FPC_LO | FPC_B
+fpc_ways: dw fpc_code.top, fpc_code.b, fpc_code.w, fpc_code.j, fpc_code.ad, fpc_code.m_r, fpc_code.m_b, fpc_code.m_w
 fpc_kinds:
-    FPC_K FPC_MR, 4, FPC_B, 1, FPC_W, 1, 0, 2                       ; 00-3F, eight times
-    FPC_K 0, 48, FPC_LO, 16                                         ; 40-7F
-    FPC_K FPC_MR | FPC_B, 1, FPC_MR | FPC_W, 1, FPC_MR | FPC_B, 2, FPC_MR, 12, 0, 16
-    FPC_K FPC_AD, 4, 0, 4, FPC_B, 1, FPC_W, 1, 0, 6        ; A0
-    FPC_K FPC_B, 8, FPC_W, 8, 0, 2, FPC_W, 1, 0, 1, FPC_MR, 2       ; B0
-    FPC_K FPC_MR | FPC_B, 1, FPC_MR | FPC_W, 1, 0, 8, FPC_MR, 4, 0, 12 ; C6
-    FPC_K FPC_LO, 4, FPC_B, 4, FPC_W, 2, 0, 1, FPC_LO, 1, 0, 10     ; E0
-    FPC_K FPC_MR | FPC_B | FPC_F6, 1, FPC_MR | FPC_W | FPC_F6, 1, 0, 6, FPC_MR, 2
+    FPC_K FPC_MR, 4, FPC_B, 1, FPC_W, 1, 0, 2                   ; 00-3F, eight times
+    FPC_K 0, 48, FPC_J, 16, FPC_MRB, 1, FPC_MRW, 1, FPC_MRB, 2, FPC_MR, 12, 0, 16 ; 40-9F
+    FPC_K FPC_AD, 4, 0, 4, FPC_B, 1, FPC_W, 1, 0, 6             ; A0
+    FPC_K FPC_B, 8, FPC_W, 8, 0, 2, FPC_W, 1, 0, 1, FPC_MR, 2   ; B0
+    FPC_K FPC_MRB, 1, FPC_MRW, 1, 0, 8, FPC_MR, 4, 0, 12        ; C6
+    FPC_K FPC_J, 4, FPC_B, 4, FPC_W, 2, 0, 1, FPC_J, 1, 0, 10   ; E0
+    FPC_K FPC_MR, 2, 0, 6, FPC_MR, 2                            ; F6 (a TEST's constant is for an opcode taken)

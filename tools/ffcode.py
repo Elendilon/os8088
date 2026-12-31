@@ -63,7 +63,7 @@ MATCH = 480
 PAD = 12
 ROOM = 5 * 512                  # the tables, and
 KROOM = 256
-K_MR, K_LO, K_B, K_AD, K_F6 = 1, 2, 4, 8, 16
+K_MR, K_LO, K_B, K_AD = 1, 2, 4, 8
 
 
 # --------------------------------------------------------------------------
@@ -75,7 +75,7 @@ RUNS = [(0, 48), (K_LO, 16), (K_MR | K_B, 1), (K_MR | K_LO | K_B, 1), (K_MR | K_
         (K_AD, 4), (0, 4), (K_B, 1), (K_LO | K_B, 1), (0, 6), (K_B, 8), (K_LO | K_B, 8),
         (0, 2), (K_LO | K_B, 1), (0, 1), (K_MR, 2), (K_MR | K_B, 1), (K_MR | K_LO | K_B, 1), (0, 8),
         (K_MR, 4), (0, 12), (K_LO, 4), (K_B, 4), (K_LO | K_B, 2), (0, 1), (K_LO, 1), (0, 10),
-        (K_MR | K_B | K_F6, 1), (K_MR | K_LO | K_B | K_F6, 1), (0, 6), (K_MR, 2)]
+        (K_MR, 2), (0, 6), (K_MR, 2)]    # (F6, F7: a TEST's constant is taken for an opcode)
 KINDS = [k for k, n in ROW * 8 + RUNS for _ in range(n)]
 assert len(KINDS) == 256
 
@@ -89,8 +89,6 @@ def behind(src, i):
             return None
         m = src[p]
         p += 1
-        if k & K_F6 and m & 0x30:
-            k = 0
         if m < 0xC0:
             d = (LO, HI) if m & 0x80 or m & 0xC7 == 6 else (B,) if m & 0x40 else ()
             for t in d:
@@ -353,8 +351,6 @@ def over(mem, at, di, room):
             q = KINDS[y]
             if q & K_MR:
                 v = byte(tabs[MR])
-                if q & K_F6 and v & 0x30:
-                    q = 0
                 if v < 0xC0:
                     if v & 0x80 or v & 0xC7 == 6:
                         byte(tabs[LO])
