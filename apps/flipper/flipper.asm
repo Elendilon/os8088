@@ -1840,7 +1840,7 @@ ff_rdchunk:
     pop es
     ret
 
-; ff_unz - fpk_unpack, and IN A LAUNCH the clock on the disk's motor stands while it unpacks (FLIPPER-SPEC
+; ff_unz - fpc_unpack, and IN A LAUNCH the clock on the disk's motor stands while it unpacks (FLIPPER-SPEC
 ; 117.8): a group of chunks takes longer than the two seconds the BIOS lets the motor turn, and the next
 ; read would wait for its start, a second on an XT of 1986. The BIOS's count (0040:0040) is put as
 ; high as it goes and then back to what it was, so the disk is no longer taken for the same one
@@ -1875,7 +1875,7 @@ ff_unz:
     pop es
     push ax
 ..@ff_t_decomp0:
-    call fpk_unpack
+    call fpc_unpack
 ..@ff_t_decomp1:
     pop ax                      ; (CF is the unpacker's)
     pushf
@@ -3212,6 +3212,7 @@ ff_castrd:
     ret
 
 %include "ffunz.inc"            ; fpk_unpack
+%include "ffcode.inc"           ; fpc_unpack: that, and the package's own streams
 %include "ffload.inc"           ; ffl_*: the directory, the upload, the link
 
 ; --- data -----------------------------------------------------------------------
@@ -3277,12 +3278,26 @@ ff_toasts:  dw 0, ff_t_disp, ff_t_mcga, 0, ff_t_table, ff_t_mem, ff_t_mode, ff_t
 %endif
 
 ; --- bss: the parts standard's first, then ours ---------------------------------
+; FPK_UNPACK'S TABLES (ffunz.inc) lie on a 512-byte line somewhere in the first of ours, and
+; what is before that line is variables too: a GROUP of them stands before the tables if all of
+; it fits, and behind them if not. So nobody may count on what lies beside the last or the first
+; of a group, and none is over FF_GMAX bytes until 511 of them are given
 %assign FF_NBSS OP_BSS
+FF_GMAX     equ 72
+FF_TABS     equ FPK_ROOM - 511 + FF_GMAX
+%macro FFGRP 1
+ %ifdef FF_GEND
+  %if FF_NBSS > FF_GEND
+   %error a group of variables is bigger than its FFGRP says
+  %endif
+ %endif
+ %assign FF_GEND FF_NBSS + (%1)
+%endmacro
 %macro FFVAR 2
-    %1 equ os88_image_end + FF_NBSS
+    %1 equ os88_image_end + FF_NBSS + ((os88_image_end - $$ + FF_GEND > fpk_a) * FF_TABS)
     %assign FF_NBSS FF_NBSS + (%2)
 %endmacro
-FFVAR fpk_room, FPK_ROOM        ; fpk_unpack's tables (ffunz.inc), which looks for them here
+FFGRP 32
 FFVAR ff_win, 2
 FFVAR ff_wx, 2
 FFVAR ff_wy, 2
@@ -3293,8 +3308,9 @@ FFVAR ff_etab, 2                ; ...and the room it keeps for a table: its offs
 FFVAR ff_ekmap, 2
 FFVAR ff_vds, 2                 ; the video module's data segment
 FFVAR ff_ev, 4 * FFE_NVERB      ; the verbs' far vectors
+FFGRP 72
 FFVAR ff_vv, 4 * FFV_NVERB
-FFVAR ff_link, FFL_SIZE         ; the link block (FLIPPER-SPEC 5.7)
+FFGRP 40
 FFVAR ff_over, 2                ; KB there are over what a launch wants
 FFVAR ff_claims, 2 * FF_NCLAIM
 FFVAR ff_scr, 2                 ; the staging buffer: its segment...
@@ -3306,12 +3322,14 @@ FFVAR ff_rdn, 2                 ; the last read's bytes
 FFVAR ff_front, 1               ; a chunk of this group is unpacked at the buffer's front
 FFVAR ff_gcnt, 1                ; ...and how many it has (after ff_front: zeroed with it)
 FFVAR ff_next, 4                ; where the table's next read would follow
+FFGRP 60
 FFVAR ff_ent, FFD_SIZE          ; a directory entry
 FFVAR ff_hent, FFD_SIZE         ; HELP (ff_help): its chunk's directory entry
 FFVAR ff_hseg, 2                ; ...a segment over the module's room...
 FFVAR ff_hroom, 2               ; ...the room's bytes
 FFVAR ff_cast, 1                ; this table has a cast (FFC_CAST), and...
 FFVAR ff_lent, 1                ; ...help has its claim, or could not read it again
+FFGRP 50
 FFVAR ff_hclm, 2                ; ...the VGA's claim, while help is open
 FFVAR ff_hk, 2                  ; ...its keys, as ff_hread last saw them
 FFVAR ff_htick, 2               ; the last typed code's tick (ff_fresh)
@@ -3324,9 +3342,11 @@ FFVAR ff_hpage, 1               ; the page it was last shut on
 FFVAR ff_hn, 1                  ; its pages
 FFVAR ff_hp2, 2                 ; the Hercules's picture's second claim,
 FFVAR ff_hlen, 2                ; with its clips behind it; its band's bytes
+FFGRP 48
 FFVAR ff_cur, FSEQ_SIZE         ; the table file's read cursor
 FFVAR ff_fsi, FSI_SIZE
 FFVAR ff_kmap, 16
+FFGRP 72
 FFVAR ff_klat, 2                ; a Shift seen down since the last frame: left, right
 FFVAR ff_old9, 4                ; int 09h's vector as it was (its segment 0: not ours)
 FFVAR ff_kshf, 1                ; the BIOS's Shift bits, at the last key
@@ -3352,7 +3372,9 @@ FFVAR ff_play, 1                ; the table's song, its number...
 FFVAR ff_plno, 1                ; the song heard: its number (ff_place)...
 FFVAR ff_plseg, 2               ; ...looked for when this, its segment, is another
 FFVAR ff_muscur, 1              ; ...and the song last asked for (ff_music)
+FFGRP 72
 FFVAR ff_songs, 2 * FFU_MAXSONG ; a segment over each song (0: left out)
+FFGRP 60
 FFVAR ff_kc, 2                  ; "RELOAD TABLES" (ffkeep.inc): the claim, 0 none
 FFVAR ff_kcs, 2                 ; ...and a segment over the kept bytes, in it
 FFVAR ff_kpar, 2                ; ...their paragraphs
@@ -3370,6 +3392,7 @@ FFVAR ff_moved, 1               ; a press was made: every use of the drive asks
 FFVAR ff_doubt, 1               ; one of its reads met another disk (ff_still)
 FFVAR ff_bg, 1                  ; ff_ontimer is reading: every read is added up
 FFVAR ff_asked, 1               ; a close was refused already
+FFGRP 72
 FFVAR ff_wds, 2                 ; SHELL: the shell part's data segment...
 FFVAR ff_wbuf, 2                ; ...its buffer, in it...
 FFVAR ff_wv, 4 * FFSH_NVERB     ; ...and its verbs' far vectors
@@ -3378,11 +3401,16 @@ FFVAR ff_bary, 2
 FFVAR ff_barw, 2
 FFVAR ff_stem, 8                ; SHELL: a table's file stem
 FFVAR ff_fnd, OSAPI_FIND_SZ     ; SHELL: a directory entry found
+%if FF_NBSS - OP_BSS < 511 - 72
+ %error the last group begins too soon: it may lie over the tables of fpk_unpack
+%endif
+FFGRP 8192                      ; (the rest: always behind the tables)
+FFVAR ff_link, FFL_SIZE         ; the link block (FLIPPER-SPEC 5.7)
 FFVAR ff_sh, FFSB_SIZE          ; SHELL: the shell's block (ffabi.inc FFSB_*)
 FFVAR ff_bank, 2                ; the sound's bank and the table's song: a
 FFVAR ff_song, 2                ; segment over each (ff_sndsegs)
 %define FSVAR FFVAR
     FS_VARS
     align 2, db 0
-    OS88_BSS FF_NBSS
+    OS88_BSS FF_NBSS + FF_TABS
     OS88_IMAGE_END
