@@ -25,6 +25,15 @@ FFOX_FAR    equ 9               ; card lines the view goes an image, and it runs
 FFOX_BESIDE equ 24              ; what is told so near the view is seen in it, or may be...
 FFOX_TALL   equ 22              ; half of a thing's height, card lines, and to spare
 FFOX_GTALL  equ 14              ; ...a gull's
+; ...and THE DIVER'S, as it is, with the highest line he is drawn at: there he is below the two flippers
+; by the board, whatever they do (FLIPPER-SPEC 126.15; tools/ffsurfc.py lane() holds these to the art)
+FFOX_DTALL  equ 12
+FFOX_DTOP   equ 378
+FFOX_DTALLH equ 18
+FFOX_DTOPH  equ 590
+FFOX_DMOST  equ 2               ; as FFOX_MOST, for him when he is missed: with half of a move's time...
+FFOX_DLATE  equ 6               ; ...and with none
+FFOX_DSEEN  equ 3               ; lines of him that are worth his while
 FFOX_REACH  equ 100             ; card lines from a flipper's box in which the ball is near it
 FFOX_HELD   equ 120             ; ...and one that is there beside it is left till it is so far away:
                                 ; the engine keeps rows ahead beside the view, and what is told
@@ -69,6 +78,15 @@ ffox_props:
     je .first
     ret
 .first:
+    call ffo_mood               ; A CGA's two registers, by the mood (surf/cards/CARDS.md): COLOURS NEVER
+    cmp al, [ffo_mooded]        ; WAIT, a flip or not; two OUTs behind the sync. A Hercules's module does
+    je .moody                   ; nothing with it
+    mov [ffo_mooded], al
+    mov ah, FFV_CSET
+    FFE_VCALL FFV_POSE
+    push ds
+    pop es
+.moody:
     mov al, [ffs_keys]          ; A SHIFT THAT HAS GONE DOWN, or up: its flippers are to move in
     mov ah, al                  ; this very image
     xchg al, [ffox_keys]
@@ -131,10 +149,21 @@ ffox_props:
     call ffox_ask
     mov byte [ffox_slot], FFOG_PUFF - 1
     call ffox_loose.next
-    jmp short .boxes
+    jmp .boxes
 .loose:
     dec byte [ffox_odd]
     js .rule
+    push dx
+    call ffox_missed            ; THE DIVER, WHO IS NOT THERE AND SHOULD BE, is the next, before any gull;
+    pop dx
+    mov al, FFOX_MOST           ; and he waits less
+    jnc .most
+    mov byte [ffox_slot], FFOG_DIVER - 1
+    cmp byte [ffox_wait], FFOX_DLATE
+    jae .go                     ; (whatever the time)
+    mov al, FFOX_DMOST
+.most:
+    mov [ffox_lim], al
     cmp dx, FFOX_MOVEH
     jb .few
     cmp word [ffe_k + FFK_KIND], FFK_HERC
@@ -143,7 +172,8 @@ ffox_props:
     jae .go
 .few:
     inc byte [ffox_wait]
-    cmp byte [ffox_wait], FFOX_MOST
+    mov al, [ffox_wait]
+    cmp al, [ffox_lim]
     jb .hold
     cmp dx, FFOX_MOVE / 2
     jb .hold
@@ -165,12 +195,6 @@ ffox_props:
     mov byte [ffo_age], 0
     call ffo_clock
     call ffo_lamps
-    call ffo_mood               ; A CGA's two registers, by the mood (surf/cards/CARDS.md: day, a
-    cmp al, [ffo_mooded]        ; wave, a SUNDAY SET, HANG EIGHT's two beats, dark); a Hercules's
-    je .face                    ; module does nothing with it
-    mov [ffo_mooded], al
-    mov ah, FFV_CSET
-    FFE_VCALL FFV_POSE
 .face:
     push ds
     pop es
@@ -733,21 +757,18 @@ ffox_loose:
     mov al, [ffox_pics + bx]
     cmp al, 0FFh
     je .away
-    cmp word [ffe_k + FFK_KIND], FFK_HERC
-    jne .line
-    push ax                     ; (a Hercules has 1.56 lines to one)
-    mov ax, 399
-    mul dx
-    mov al, ah
-    mov ah, dl                  ; DX:AX / 256
-    xchg ax, dx
-    pop ax
-.line:
+    call ffox_line
     mov si, dx                  ; SI = its line, DX = the picture
     xor ah, ah
     xchg ax, dx
     add cx, byte 2              ; (a whole byte: four pixels)
     and cl, 0FCh
+    cmp byte [ffox_slot], FFOG_DIVER
+    jne .has
+    call ffox_lane
+    jnc .off
+    mov byte [ffox_met], 0      ; (NO FLIPPER IS EVER OVER HIM: he went whenever the ball was near one of
+    jmp short .shows            ; the two over his lane, which was half of the time)
 .has:
     mov ax, cx                  ; (NOT CLIPPED ON THESE CARDS: one that is partly off the
     sub ax, 12                  ; table's side is not there yet - a picture is 24 across, what
@@ -768,7 +789,8 @@ ffox_loose:
     jnc .off
     call .fins
     jc .gone                    ; (BEHIND A FLIPPER THE BALL IS NEAR: a stroke of it then finds
-    cmp dx, [ffox_lp + di]      ; nothing to put away)
+.shows:                         ; nothing to put away)
+    cmp dx, [ffox_lp + di]
     jne .tell
     cmp cx, [ffox_lx + di]
     jne .tell
@@ -884,6 +906,53 @@ ffox_loose:
     pop bx
     ret
 
+; ffox_line - DX = a line of the model's -> the card's. Keeps the rest
+ffox_line:
+    cmp word [ffe_k + FFK_KIND], FFK_HERC
+    jne .r
+    push ax                     ; (a Hercules has 1.56 lines to one)
+    mov ax, 399
+    mul dx
+    mov al, ah
+    mov ah, dl                  ; DX:AX / 256
+    xchg ax, dx
+    pop ax
+.r:
+    ret
+
+; ffox_missed - CF = 1: the diver is in the view and the glass has him not. Clobbers all but DS
+ffox_missed:
+    cmp word [ffox_lp + 2 * FFOG_DIVER], 0FEh
+    jb .no
+    cmp word [ffe_cam], FFOX_DTOP - 200 - FFOX_DTALL
+    jb .no                      ; (a look, for most of the time)
+    mov al, FFOG_DIVER
+    call ffo_goes
+    call ffox_line
+    mov si, dx
+    jmp short ffox_lane
+.no:
+    clc
+    ret
+
+; ffox_lane - SI = the diver's line, no higher than his lane's top -> CF = 1: some of him is in the view.
+; (HE IS CUT AT ITS EDGE as the boxes are: with the ball at the board the view ends in his lane.) Clobbers AX
+ffox_lane:
+    mov ax, FFOX_DTOP
+    cmp word [ffe_k + FFK_KIND], FFK_HERC
+    jne .top
+    mov ax, FFOX_DTOPH
+.top:
+    cmp si, ax
+    jae .in
+    mov si, ax
+.in:
+    cmp ax, FFOX_DTOPH
+    mov ax, FFOX_DTALL - FFOX_DSEEN
+    jne ffox_loose.near
+    mov ax, FFOX_DTALLH - FFOX_DSEEN
+    jmp ffox_loose.near
+
 ; ffox_perch - gull BX (AL = its picture, FFOG_GULL_*) at its place of the twelve: a whole byte, a line
 ; with the sky's tone in step, flat sky round it. DX = its picture's number here, CX = x, SI = the card's
 ; line. Keeps DI. Clobbers AX, BX
@@ -979,6 +1048,7 @@ ffox_pics:                      ; (a gull's: ffox_perch. The shoal is a box, and
     db FFXK_BOTTLE, FFXK_BOTTLE + 1
     db FFXK_SPRAY, FFXK_SPRAY + 1, FFXK_SPRAY + 1, 0FFh, 0FFh, FFXK_CREST, FFXK_CREST + 1, FFXK_FLAT, FFXK_DROP, 0FFh ; (nor has one a cone)
 ffox_wait:  db 0
+ffox_lim:   db 0                ; ...and how many images it may be
 ffox_fc:    db 0                ; his face as it was last told
 ffox_sp:    db 0                ; the spout: 0 none, 0FFh the whale has the ball, 1 it runs...
 ffox_sp0:   db 0                ; ...from this tenth on

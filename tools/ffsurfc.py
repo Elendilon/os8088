@@ -175,9 +175,23 @@ def perches(S):
     assert rows == want, "ffocx.inc's ffox_perches should be:\n%s" % "\n".join("    FFOXP %d, %d, %d, %d" % q for q in want)
 
 
+def lane(S):
+    """The diver's: he is drawn no higher than where the two flippers by the board end, so that no stroke meets him, and ffocx.inc's code has his height."""
+    src = (ROOT / "apps/flipper/ffocx.inc").read_text()
+    for card, h in (("cga", ""), ("herc", "H")):
+        tall, top = (int(src.split("FFOX_" + n + h + " ")[1].split("equ")[1].split()[0]) for n in ("DTALL", "DTOP"))
+        at = A["FFXK_DIVER"]
+        his = loose_pics(S, card)[at:at + 10]
+        ends = [f["y"] + f["h"] for f in sprites(S, card)[:S.NFL] if f["y"] < top]
+        assert tall == max(max(hy, px.shape[0] - hy) for px, _, hy, _ in his), "FFOX_DTALL%s: he is another height" % h
+        assert max(ends) + max(hy for _, _, hy, _ in his) == top, "FFOX_DTOP%s: a flipper ends at %d" % (h, max(ends))
+        assert all(f["y"] > top + 80 for f in sprites(S, card)[:S.NFL] if f["y"] >= top), "a flipper is in his lane"
+
+
 def flip_chunk(S, card, behind):
     """FFC_FLIP (FLIPPER-SPEC 13, 80, 81, 124.2). behind: where in its segment what is behind the picture begins."""
     perches(S)
+    lane(S)
     fl = sprites(S, card)
     _, at, pics, cells, _ = store(S, card)
     b = bytearray(A["FFJ_FLIP"] + len(fl) * A["FFJF_SIZE"])
