@@ -23736,7 +23736,7 @@ $(BUILD)/wirerena360.img: $(BUILD)/wirerena.o88 tools/os88disk.py
 # CHARACTERS AT MOST (the owner), so the build's name is the release's.
 #> [Applications] flipper :: FLIPPER.O88, Floppy Flipper's spine and its parts, with each part's size and each table's code (docs/FLIPPER-SPEC.md)
 #> [Applications] flipperdisk :: its RELEASE floppies: event360.img with Event Horizon, 640k-360.img with 640K, escap360.img with ESCAPEMENT, and flip-720.img with all three tables (Pillow and numpy)
-#> [Applications] flippertall :: all three tables on one 1.44MB floppy, flip-144.img, and one 1.2MB, flip-120.img; not released
+#> [Applications] flippertall :: all four tables, EIGHT WAYS with them, on one 1.44MB floppy, flip-144.img, and one 1.2MB, flip-120.img; not released
 #> [Applications] flipperpage :: every Floppy Flipper table playable in a browser: rebuilds the checked-in docs/flipper-page/ (Pillow and numpy)
 #> [Applications] flipperpage-check :: is the checked-in docs/flipper-page/ what this tree builds? (nothing written)
 #> [Knobs] FF_SPOUT=steady :: EIGHT WAYS on a VGA whose ball does not turn, and whose cast holds still, while the whale's column is up (FLIPPER-SPEC 126.11); without it they all go on. Into a private tree (make BUILD=build/steady FF_SPOUT=steady build/steady/eightvga360.img)
@@ -23780,8 +23780,8 @@ $(BUILD)/flipper.bin: apps/flipper/flipper.asm $(FF_INC) drivers/sound/sndpkg.in
 $(BUILD)/flipper.o88: $(BUILD)/flipper.bin $(FF_BINS) tools/os88pkg.py tools/ffcode.py apps/flipper/ffdiff.asm tools/ffpack.py tools/ffsize.py apps/flipper/ffdup.txt $(PKGZSTAMP)
 	python3 tools/ffsize.py --build $(BUILD)
 	$(OS88PKG) $< -o $@ $(addprefix --part ,$(FF_BINS)) --part-packer tools/ffcode.py
-# THE SAME GAME PACKED TO LAUNCH SOONER (FLIPPER-SPEC 126.18): 16KB more on the disk, and up to 1.3 s less on a Hercules. The unpacker takes both. A disk
-# with one table has the room and has this one; one with several has the smaller, for the room is a table's
+# THE SAME GAME PACKED TO LAUNCH SOONER (FLIPPER-SPEC 126.18): 16KB more on the disk, and up to 1.3 s less on a Hercules. The unpacker takes both. Every
+# disk has the room today and has this one; the smaller, $(BUILD)/flipper.o88, is for one that has not (docs/plans/FLOPPY-FLIPPER-NEXT.md)
 $(BUILD)/fffast/flipper.o88: $(BUILD)/flipper.o88
 	@mkdir -p $(@D)
 	$(OS88PKG) $(BUILD)/flipper.bin -o $@ $(addprefix --part ,$(FF_BINS)) --part-packer tools/ffpack.py
@@ -23802,17 +23802,17 @@ flippertall: $(BUILD)/flip-144.img $(BUILD)/flip-120.img
 # (Section 117 has how the two came to fit. The game wants one cluster more, for FLIPPER.CFG)
 $(BUILD)/escap360.img: $(BUILD)/fffast/flipper.o88 $(BUILD)/ESCAPE.FFT tools/os88disk.py
 	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/ESCAPE.FFT $(BUILD)/fffast/flipper.o88
-$(BUILD)/flip-144.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
-	python3 tools/os88disk.py --size 1440 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/flipper.o88
+$(BUILD)/flip-144.img: $(BUILD)/fffast/flipper.o88 $(FF_TABLEFILES) $(BUILD)/EIGHTWAY.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 1440 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/EIGHTWAY.FFT $(BUILD)/fffast/flipper.o88
 $(BUILD)/640k-360.img: $(BUILD)/fffast/flipper.o88 $(BUILD)/640K.FFT tools/os88disk.py
 	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/640K.FFT $(BUILD)/fffast/flipper.o88
-$(BUILD)/flip-120.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
-	python3 tools/os88disk.py --size 1200 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/flipper.o88
+$(BUILD)/flip-120.img: $(BUILD)/fffast/flipper.o88 $(FF_TABLEFILES) $(BUILD)/EIGHTWAY.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 1200 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/EIGHTWAY.FFT $(BUILD)/fffast/flipper.o88
 $(BUILD)/event360.img: $(BUILD)/fffast/flipper.o88 $(BUILD)/EVENTHZN.FFT tools/os88disk.py
 	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/EVENTHZN.FFT $(BUILD)/fffast/flipper.o88
 # All three tables and the game on one 720KB floppy (117.6)
-$(BUILD)/flip-720.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
-	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/flipper.o88
+$(BUILD)/flip-720.img: $(BUILD)/fffast/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
+	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/fffast/flipper.o88
 # EIGHT WAYS (FLIPPER-SPEC 120), and its floppy as the other three have theirs. NOT RELEASED YET: what of it stands in is in 120.9, so
 # neither is in FF_TABLEFILES or FF_DISKS
 #> [Applications] flippersurf :: Floppy Flipper with EIGHT WAYS, its fourth table: eight360.img for every card, eightvga360.img for a VGA, eightcga360.img for a CGA, a Hercules or an EGA, and eight-720.img for all of them; in no release yet (Pillow and numpy)

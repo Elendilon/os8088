@@ -38,7 +38,7 @@ files are packed), 119 (eight flippers, and flippers of a table's own kind) and 
 |---|---|---|
 | `make flipperdisk` | `event360.img`, `640k-360.img`, `escap360.img` | the game and one table, 360KB: Event Horizon, 640K, ESCAPEMENT |
 | | `flip-720.img` | the game and all three, 720KB |
-| `make flippertall` | `flip-144.img`, `flip-120.img` | the game and all three, 1.44MB and 1.2MB; on demand, in no release |
+| `make flippertall` | `flip-144.img`, `flip-120.img` | the game and all four, EIGHT WAYS with them, 1.44MB and 1.2MB; on demand, in no release |
 | `make flippersurf` | `eight360.img`, `eightvga360.img`, `eightcga360.img`, `eight-720.img` | the game and EIGHT WAYS: 360KB for every card (126.17), 360KB for a VGA, 360KB for a CGA, a Hercules or an EGA, 720KB for all (125); in no release until it is finished |
 
 `flipperdisk`'s four are in the release's zip, in `PROGRAMS/FLIPPER/`, and required
@@ -11350,8 +11350,8 @@ Only the three that are the same could go without tying a table to another file:
 
 | | packed by | bytes | on |
 |---|---|---|---|
-| `build/fffast/flipper.o88` | `tools/ffpack.py`, each module by itself | 93,873 | the disks with ONE table: `event360`, `640k-360`, `escap360`, `eight360`, `eightvga360`, `eightcga360`, `eight-720` |
-| `build/flipper.o88` | `tools/ffcode.py`, the Hercules's told by the CGA's | 77,346 | the disks with SEVERAL: `flip-720`, `flip-120`, `flip-144`. Their room is a table's |
+| `build/fffast/flipper.o88` | `tools/ffpack.py`, each module by itself | 93,873 | every disk there is: they have the room |
+| `build/flipper.o88` | `tools/ffcode.py`, the Hercules's told by the CGA's | 77,346 | none now, but the test disks `escape-t720` and `eight-t720`; it is for a disk that has not the room |
 
 Between them (the Hercules's whole, the rest by `ffcode.py`) is 87,138 bytes, and Event Horizon on a Hercules 0.2 s later than the fast one.
 
@@ -11360,6 +11360,8 @@ Between them (the Hercules's whole, the rest by `ffcode.py`) is 87,138 bytes, an
 | `eight360` | 331 | 347 |
 | `escap360` | 315 | 331 |
 | `event360`, `640k-360` | 249 | 265 |
+| `flip-720`, three tables, of 713 | 655 | 671 |
+| `flip-144`, all four, KB of 1,423 | 906 | 922 |
 
 Guest seconds, Enter as the window comes up, one run each: before 126.16 and 126.17 / small / fast.
 
