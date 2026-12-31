@@ -875,8 +875,7 @@ ff_shfetch:
     mov ax, [es:FFSH_BUFP]
     mov [ff_wbuf], ax
     pop es
-    mov byte [ff_shin], 1
-    mov byte [ff_shon], 1
+    mov word [ff_shon], 0101h   ; (and [ff_shin])
     clc
 .r:
     ret

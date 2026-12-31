@@ -796,9 +796,10 @@ ff_load:
     jne .samp
     mov word [ff_link + FFL_KCB], 0
 .samp:
-    mov word [ff_klat], 0
-    mov word [ff_khand], 0
-    mov ax, 0FFFFh              ; (the first read seeks)
+    xor ax, ax
+    mov [ff_klat], ax
+    mov [ff_khand], ax
+    dec ax                      ; (the first read seeks)
     mov [ff_next], ax
     mov [ff_next + 2], ax
     call ff_ptotal              ; (the bar's whole length, off the directory)
@@ -899,8 +900,9 @@ ff_load:
     mov dx, [ff_link + FFL_MAP0]
     call ff_sndsegs             ; (the sound rides the first map)
     jc .fail
-    mov word [ff_gi], 0
-    mov byte [ff_inbr], 0
+    xor ax, ax
+    mov [ff_gi], ax
+    mov [ff_inbr], al
     call ff_groups
     jc .fail
     cmp byte [ff_card], FFK_VGA
@@ -1344,8 +1346,7 @@ ff_dropshell:
     stc
     je .r
     push ax
-    mov byte [ff_shin], 0
-    mov byte [ff_shon], 0
+    mov word [ff_shon], 0       ; (and [ff_shin])
     mov al, FF_PSHELL
     call ff_drop
     push ds
@@ -2281,9 +2282,10 @@ ff_main:
     mov dx, [ff_scr]            ; cast was read last and lives there - a mem slot is
     call ff_dropclaim           ; legal in a bracket, SPEC.md 53.7, and a free
 .start:                         ; moves nothing)
-    mov byte [ff_err], FFERR_NONE
-    mov byte [ff_tabin], 0      ; (a game writes among the table's code)
-    mov ah, 0                   ; SHELL: the best scores it is to beat
+    xor ax, ax
+    mov [ff_err], al            ; (FFERR_NONE)
+    mov [ff_tabin], al          ; (a game writes among the table's code)
+                                ; SHELL (AH = 0): the best scores it is to beat
     call ff_shthree
     push ds
     pop es

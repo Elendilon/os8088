@@ -17,7 +17,7 @@ FPC_PAD     equ 12              ; bytes at a stream's end that no symbol begins 
 FPC_MR      equ 1               ; what is behind an opcode (fpc_kinds): a byte that says more,
 FPC_LO      equ 2               ; a word's low byte or a short jump,
 FPC_B       equ 4               ; a constant's byte, or its high one,
-FPC_HI      equ 8               ; an address's high byte;
+FPC_AD      equ 8               ; an address, two bytes;
 FPC_F6      equ 16              ; ...and if the byte that says more has bits 4 or 5, none of it
 
 ; fpc_unpack - fpk_unpack's, for any stream of the package: BP:SI = CX bytes, ES:0 = where it
@@ -78,16 +78,11 @@ fpc_unpack:
     pop bx
     pop dx
     jc .r
-    push cx
-    push dx
-    push bx
-    call OSAPI_CPU_INFO         ; THE CODE THAT DOES IT IS THE LISTS' FIRST BYTES
-    pop bx                      ; (ffdiff.asm)
-    mov dx, es
-    OS88_CODESEL dx, ah
-    mov ax, dx
-    pop dx
-    pop cx
+    mov ax, es                  ; THE CODE THAT DOES IT IS THE LISTS' FIRST BYTES (ffdiff.asm);
+    mov si, cs                  ; a claim's code selector is as far from its data's as ours is
+    add ax, si
+    mov si, ds
+    sub ax, si
     push cx
     push cs
     call .there
@@ -130,11 +125,13 @@ fpc_code:
     shr al, 1
     mov [es:..@fpc_mr + 1], al  ; (WRITES CODE, through a data selector, before it runs)
     inc ax
-    mov [es:..@fpc_b + 1], al
+    mov [es:..@fpc_b1 + 1], al
+    mov [es:..@fpc_b2 + 1], al
     inc ax
     mov [es:..@fpc_h + 1], al
     inc ax
-    mov [es:..@fpc_l + 1], al
+    mov [es:..@fpc_l1 + 1], al
+    mov [es:..@fpc_l2 + 1], al
     inc ax
     mov [es:..@fpc_a + 1], al
     dec bh                      ; ...before them the opcodes' kinds
@@ -241,7 +238,7 @@ fpc_code:
     push es
     pop ds
     mov di, [bp - 6]
-    jmp short .top
+    jmp .top
 
 .made:                          ; a table's first codes from BX to DI, and the table
     push cx
@@ -260,23 +257,61 @@ fpc_code:
     pop bx
     ret
 
-.in:                            ; (it ends inside a byte)
-    add cl, 8
-.lit:
-    stosb
-    mov bl, al
-..@fpc_k:
+%macro FPC_F 1                  ; one by the table that is written at %1: AL, and stored
+    mov bx, [si]
+    shr bx, cl
+%1:
     mov bh, 0
-    mov dl, [bx]
-    or dl, dl
-    jnz .more
-.top:
-..@fpc_s:
-    cmp si, strict word 0
-    ja .bad1
+    shl bx, 1
+    mov ax, [bx]
+    sub cl, ah
+    jnc %%in
+    call .bin
+%%in:
+    inc si
+    stosb
+%endmacro
+
+.more:                          ; what is behind the opcode
+    shr dl, 1
+    jnc .rest
+    FPC_F ..@fpc_mr
+    test dl, FPC_F6 >> 1
+    jz .mod
+    test al, 30h
+    jz .mod
+    xor dl, dl
+.mod:
+    cmp al, 0C0h
+    jae .rest
+    test al, 0C0h
+    js .word
+    jnz .disp
+    and al, 7
+    cmp al, 6
+    jne .rest
+.word:
+    FPC_F ..@fpc_l1
+    FPC_F ..@fpc_h
+    jmp short .rest
+.disp:
+    FPC_F ..@fpc_b1
+.rest:
+    shr dl, 1
+    jnc .nlo
+    FPC_F ..@fpc_l2
+.nlo:
+    shr dl, 1
+    jnc .nb
+    FPC_F ..@fpc_b2
+.nb:
+    shr dl, 1
+    jnc .top
+    jmp .word
+.top:                           ; AN OPCODE, or a match
 ..@fpc_e1:
     cmp di, strict word 0
-    jae .full
+    jae .end
     mov bx, [si]
     shr bx, cl
 ..@fpc_a:
@@ -286,144 +321,38 @@ fpc_code:
     sub cl, ah
     jc .same
     inc si
+.lit:
+    stosb
+    mov bl, al
+..@fpc_k:
+    mov bh, 0
+    mov dl, [bx]
+    or dl, dl
+    jz .top
+    jmp .more
+.in:                            ; (it ends inside a byte)
+    add cl, 8
     jmp short .lit
+.end:
+    jmp .full
 .bad1:
     jmp .bad
 
-.more:
-    shr dl, 1
-    jnc .rest
-..@fpc_mr:
-    mov bh, 0
-    call .byte
-    test dl, FPC_F6 >> 1
-    jz .mod
-    test al, 30h
-    jz .mod
-    xor dl, dl
-.mod:
-    cmp al, 0C0h
-    jae .rest
-    push dx
-    mov dl, FPC_B >> 1
-    test al, 0C0h
-    js .word
-    jnz .disp
-    and al, 7
-    cmp al, 6
-    jne .none
-.word:
-    mov dl, (FPC_LO | FPC_HI) >> 1
-.disp:
-    call .those
-.none:
-    pop dx
-.rest:
-    mov ax, .top
-    push ax
-.those:                         ; what DL says, of the three
-    shr dl, 1
-    jnc .nlo
-..@fpc_l:
-    mov bh, 0
-    call .byte
-.nlo:
-    shr dl, 1
-    jnc .nb
-..@fpc_b:
-    mov bh, 0
-    call .byte
-.nb:
-    shr dl, 1
-    jnc .br
-..@fpc_h:
-    mov bh, 0
-
-.byte:                          ; one by the table BH says: AL, and it is stored
-    mov ax, [si]
-    shr ax, cl
-    mov bl, al
-    shl bx, 1
-    mov ax, [bx]
-    sub cl, ah
-    jc .bin
-    inc si
-    stosb
-.br:
-    ret
-.bin:
-    js .bl
-    call .flag                  ; (one without a code: its 8 bits)
-    call .eight
-    stosb
-    ret
-.bl:
-    add cl, 8
-    stosb
-    ret
-.flag:                          ; past a code whose entry says 64 less
-    sub cl, 64
-    jnc .fl
-    add cl, 8
-    ret
-.eight:                         ; AL = the next eight bits
-    mov ax, [si]
-    shr ax, cl
-.fl:
-    inc si
-    ret
-
-.full:
-    jne .bad1
-    mov bx, [bp - 6]
-    add bx, [bp - 4]            ; BX = the hole
-    jc .bad1
-    mov cx, di
-    sub cx, bx
-    jb .bad1
-    mov si, di
-    mov di, [bp - 2]
-    dec si
-    dec di
-    std                         ; what is behind it, to the room's end
-    rep movsb
-    cld
-    inc di
-    mov cx, di
-    sub cx, bx
-    mov di, bx
-    xor ax, ax                  ; (CF = 0)
-    rep stosb
-    jmp short .out
-.bad:
-    stc
-.out:
-    mov sp, bp
-    pop es
-    pop ds
-    pop bp
-    ret
-
 .same:                          ; a match, or an opcode without a code: fpk_unpack's
     js .in
+..@fpc_s:
+    cmp si, strict word 0       ; (asked here alone: no stream goes on for long without one)
+    ja .bad
     call .flag
     cbw
     dec ax
     jg .off
     or al, al
     jns .long
-    call .eight
+    call fpk_eight
     jmp .lit
 .long:
-    call .eight
-    xor ah, ah
-    or al, al
-    jnz .off
-    call .eight
-    mov dl, al
-    call .eight
-    mov ah, al
-    mov al, dl
+    call fpk_long
 .off:
     mov bx, [si]
     shr bx, cl
@@ -459,14 +388,64 @@ fpc_code:
     mov bh, [cs:bx + fpk_bv - 2 * fpk_bl]
     cmp bh, 0FFh
     jne .low
-    call .eight
+    call fpk_eight
     mov bh, al
 .low:
-    call .eight
+    call fpk_eight
     mov bl, al
     neg bx
     pop ax
     jmp short .copy
+
+.bin:                           ; one that ends inside a byte, or has no code: its 8 bits. SI is one
+    js .bl                      ; short, for who called
+    call .flag
+    call fpk_eight
+    dec si
+    ret
+.bl:
+    add cl, 8
+    dec si
+    ret
+.flag:                          ; past a code whose entry says 64 less
+    sub cl, 64
+    jnc .fl
+    add cl, 8
+    ret
+.fl:
+    inc si
+    ret
+
+.full:
+    jne .bad1
+    mov bx, [bp - 6]
+    add bx, [bp - 4]            ; BX = the hole
+    jc .bad1
+    mov cx, di
+    sub cx, bx
+    jb .bad1
+    mov si, di
+    mov di, [bp - 2]
+    dec si
+    dec di
+    std                         ; what is behind it, to the room's end
+    rep movsb
+    cld
+    inc di
+    mov cx, di
+    sub cx, bx
+    mov di, bx
+    xor ax, ax                  ; (CF = 0)
+    rep stosb
+    jmp short .out
+.bad:
+    stc
+.out:
+    mov sp, bp
+    pop es
+    pop ds
+    pop bp
+    ret
 
 %macro FPC_K 2-*                ; a kind, opcodes; ...
  %rep %0 / 2
@@ -487,7 +466,7 @@ fpc_kinds:
     FPC_K FPC_MR, 4, FPC_B, 1, FPC_W, 1, 0, 2                       ; 00-3F, eight times
     FPC_K 0, 48, FPC_LO, 16                                         ; 40-7F
     FPC_K FPC_MR | FPC_B, 1, FPC_MR | FPC_W, 1, FPC_MR | FPC_B, 2, FPC_MR, 12, 0, 16
-    FPC_K FPC_LO | FPC_HI, 4, 0, 4, FPC_B, 1, FPC_W, 1, 0, 6        ; A0
+    FPC_K FPC_AD, 4, 0, 4, FPC_B, 1, FPC_W, 1, 0, 6        ; A0
     FPC_K FPC_B, 8, FPC_W, 8, 0, 2, FPC_W, 1, 0, 1, FPC_MR, 2       ; B0
     FPC_K FPC_MR | FPC_B, 1, FPC_MR | FPC_W, 1, 0, 8, FPC_MR, 4, 0, 12 ; C6
     FPC_K FPC_LO, 4, FPC_B, 4, FPC_W, 2, 0, 1, FPC_LO, 1, 0, 10     ; E0

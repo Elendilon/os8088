@@ -444,9 +444,7 @@ fs_open:
     loop .h
     jmp short .fx
 .spk:
-    mov byte [fs_arm], FS_A_SPK
-    mov word [fs_shz], 0
-    mov word [fs_spit], 0
+    call fs_spkarm
 .fx:
     mov di, fs_v                ; each voice's bit
     mov al, 1
@@ -2091,7 +2089,7 @@ fs_fnum:
 fs_fm:
     mov word [fs_fmn], 0
     test byte [fs_dirty], 7Fh  ; (the usual frame: the chip has caught up)
-    jz .r
+    jz fs_spkr
     push bp
     mov bp, fs_fmb
     cld
@@ -2147,7 +2145,7 @@ fs_fm:
     sub cx, fs_fmb
     shr cx, 1
     mov [fs_fmn], cx
-    jcxz .r
+    jcxz fs_spkr
     push es
     push ds
     pop es
@@ -2158,11 +2156,13 @@ fs_fm:
     call OSAPI_DRV_CALL
 ..@fs_t_back:
     pop es
-    jnc .r
-    mov byte [fs_arm], FS_A_SPK ; the claim is gone: the speaker from here
+    jnc fs_spkr
+                                ; the claim is gone: the speaker from here
+fs_spkarm:                      ; (and fs_open's)
+    mov byte [fs_arm], FS_A_SPK
     mov word [fs_shz], 0
     mov word [fs_spit], 0
-.r:
+fs_spkr:
     ret
 
 ; the serving order - the effect (fs_fm's own lines), then lead, drums, bass,
