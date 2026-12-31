@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""apps/flipper/ffcode.inc and ffdiff.asm under Unicorn's 8086, against tools/ffcode.py (docs/FLIPPER-SPEC.md 126.16).
+"""apps/flipper/ffcode.inc and ffdiff.asm under Unicorn's 8086, against tools/ffcode.py (FLIPPER-SPEC 126.16).
 
     python3 tests/flipper/ffcode86.py [--break copy|start]
 

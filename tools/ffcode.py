@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Floppy Flipper's packer for 8086 CODE, and one module told as its difference from another
-(docs/FLIPPER-SPEC.md 126.16; apps/flipper/ffcode.inc unpacks both). FLIPPER.O88's parts go through it
+(FLIPPER-SPEC 126.16; apps/flipper/ffcode.inc unpacks both). FLIPPER.O88's parts go through it
 (os88pkg.py --part-packer); a table's file is tools/ffpack.py's.
 
     python3 tools/ffcode.py --selfcheck BUILD       every part packed and unpacked, by the reference

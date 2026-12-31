@@ -8571,7 +8571,7 @@ The disks are section 1's: `escap360.img` is ESCAPEMENT and the game, `flip-720.
 and the game on one 720KB floppy, 661 clusters of 713. The settings and
 every table's scores are ONE file of 1,020 bytes, a cluster (95.4), whatever is on the disk.
 
-The parts go through `os88pkg.py --part-packer` and the parts standard's `OP_UNPACKER` (SPEC.md 20.12.7.8). Every other
+The parts go through `os88pkg.py --part-packer` and the parts standard's `OP_UNPACKER` (SPEC.md 20.12.7.8; by `tools/ffcode.py` since 126.16). Every other
 package is byte for byte what it was.
 
 ### 117.7 Offered, and not built
@@ -11210,6 +11210,66 @@ He is gone for 2% to 3% of it now, 0.45 s at the longest, on both cards. The gul
 As played (`ffplay.py`, four games a card, half refresh): late a minute 41 before, 43 with the first of the three, 46 with all on a CGA; 27, 20 and 23 on a Hercules. Games differ by as much.
 
 `flipper-ways-there-cga` and `-herc`. Red on the build before.
+
+### 126.16 The game's own file is a sixth smaller (2026-12-31)
+
+`FLIPPER.O88` rides on every disk of the game, so a KB of it is won on all of them. It is 77,346 bytes for 92,993: 15.6KB, 15 or 16 clusters. **Every module but the
+VGA's is byte for byte what it was**, and of the VGA's one array has moved; nothing in play is another instruction.
+
+**Code is packed by what each byte of it is** (`tools/ffcode.py`; `apps/flipper/ffcode.inc`). Four fifths of a packed module were single bytes that no match covers, each by the one
+Huffman table for all. They are instructions: an opcode, the byte that says its operands, an address's low byte and its high one, a constant. Each has a table of its own now, and the unpacker
+goes by the opcode from one to the next, so a byte is looked for among its like: 9 or 10% off a module, 4 off the window's part. The tables, 2.8KB, want no memory: they stand in the module's own place, in the zeros it ends in or, for the VGA's,
+in a hole of them that is closed until the rest is made. `tools/ffpack.py` and the tables' files are untouched by it.
+
+**The Hercules's module is told by the CGA's.** The two are one source (`ff6845.inc`), and 25.6KB of their 28 and 36 are the same instructions with other addresses. A Hercules reads the CGA's stream and 5.2KB behind it, unpacks the
+CGA's module, tells its 1,577 addresses and 225 calls anew by a list of 64 shifts, and puts its own 10KB between. All in the module's own claim. The code for it is not in the spine: it is the first bytes of those 5.2KB (`ffdiff.asm`), called once
+where they were unpacked. In the package the two rows name one place (`os88pkg.py`, a packer's `OF`: SPEC.md 20.12.7.8).
+
+**Memory.** The new unpacker is 0.9KB of the spine and the sound's stop and volume, which nobody asked for, went; the unpacker's tables had 511 bytes before them for the sake of a 512-byte line, and
+**variables stand there now**, in groups that go before the tables or behind them as they fit (`FFGRP`, `flipper.asm`). With 126.17's 184 bytes the spine takes 23,552 bytes, 512 more than before both. A VGA has them
+back: the leaning rows of the whale's column (`sp_px`) are kept where only a table with a palette by state has room, and the module is under a line of 512. A CGA and a Hercules have half a KB less.
+What a Hercules keeps after "Reload tables" is 3KB more; it counts as free and is given up first, as ever (85.6).
+
+| bytes, packed | before | now |
+|---|---|---|
+| the spine (LZ4, the kernel's) | 16,916 | 17,789 |
+| engine | 15,786 | 14,192 |
+| VGA | 21,556 | 19,686 |
+| CGA | 15,833 | 14,363 |
+| Hercules | 16,565 | 5,241 behind the CGA's |
+| the window's | 6,289 | 6,050 |
+| `FLIPPER.O88` | 92,993 | **77,346** |
+
+| clusters of 354 | before | with 126.17 | and this |
+|---|---|---|---|
+| `eight360.img` | 398 | 346 | **331** |
+| `event360.img` | 267 | 264 | 249 |
+| `640k-360.img` | 268 | 264 | 249 |
+| `escap360.img` | 330 | 330 | 315 |
+| `flip-720.img`, of 713 | 677 | 670 | 655 |
+
+Guest seconds, MartyPC, Enter as the window comes up, one run each (`tests/flipper/ffload.py`); before is fa770e0b, now has 126.17 in it too, which is 0.2 to 0.4 s of a Hercules's:
+
+| before / now | VGA | CGA | Hercules |
+|---|---|---|---|
+| Event Horizon | 21.6 / 21.7 | 14.6 / 15.8 | 18.2 / 19.9 |
+| 640K | 23.5 / 24.3 | 14.3 / 15.3 | 17.8 / 19.7 |
+| ESCAPEMENT | 27.1 / 27.4 | 16.4 / 17.5 | 20.6 / 21.9 |
+| EIGHT WAYS (before: 126.17's) | 31.2 / 33.4 | 17.3 / 18.8 | 20.4 / 22.5 |
+
+So a VGA is 1 to 7% slower, a CGA 7 to 9%, a Hercules 7 to 11%. A launch the window has made ready unpacks none of it. The window comes up as soon as it did (3.6 to 4.1 s from the first read, 3.7 to 4.1 before).
+Every byte the first nine load is what it was (`--against`); EIGHT WAYS was looked at on each card, launched, and launched again behind a press of "Reload tables".
+
+`tests/flipper/ffcode86.py` (row `flipper-unpack-code`) runs it under Unicorn: the five parts whole, at the end of their own place and from another, and 2,400 damaged streams that write and read nothing outside. It found two faults in the first version:
+a word read past our own segment, and a room under 3KB.
+
+**Tried, and not kept.**
+
+- The spine by LZB: 1.9KB less, and the window 0.7 s later.
+- The tables' own code by the new way: 40 to 820 bytes a file for some 0.3 s of every launch, which a Hercules has not got. (`fpc_unpack` takes such a chunk by itself; its claim would have to be 3.3KB bigger while it unpacks.)
+- The VGA's module told by the CGA's: 2.4KB less, and 14KB more to read and unpack.
+- A list of the words that are met often, addresses and calls: 100 bytes a part.
+- Dead code: there is hardly any (the sound's two, and nine bytes of the engine's).
 
 ### 126.17 What cards have in common is in a table's file once, and EIGHT WAYS is one disk (2026-12-31)
 

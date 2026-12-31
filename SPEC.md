@@ -52738,6 +52738,10 @@ as every stream here is (20.13.7), for that is how `op_fetch` sizes the claim. T
 the package's own, where the tool may keep what it has made. The part table's format byte is 2, and
 `tools/os88parts.py` refuses to unpack such a part, which only its own packer reads. Not with
 `--part-deep`, `--part-dict` or an `OP_ZFILL` row.
+**A part may be told by the one before it** (2026-12-31): a tool with `OF = {row: the row before}` is asked for such a row as
+`part(bytes, directory, row, every part's bytes)` and answers its stream and how many of its first bytes are that other row's
+stream. Those are in the file once, the two rows name the same place, and this one reads on (`docs/FLIPPER-SPEC.md` 126.16).
+The build stops unless both are lazy, next to each other, and the bytes are the same.
 
 **The guest side, opt-in.** `%define OP_UNPACKER <label>` before `os88parts.inc` makes `op_fetch` call
 that near routine in place of `OSAPI_DECOMP`: `CX` bytes at `DS:SI` (`SI` = 0) to `DX` bytes at `ES:DI` (`DI` = 0),
