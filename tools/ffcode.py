@@ -79,12 +79,12 @@ assert len(KINDS) == 256
 
 
 def behind(src, i):
-    """The bytes behind the opcode at i: [(its table, its place)], as many as there are."""
+    """The bytes behind the opcode at i: [(its table, its place)]; None where the end cuts them."""
     out, k, p = [], KINDS[src[i]], i + 1
     if k & K_MR:
         out.append((MR, p))
         if p >= len(src):
-            return []
+            return None
         m = src[p]
         p += 1
         if k & K_F6 and m & 0x30:
@@ -224,9 +224,9 @@ def write(src, way, ops, hole, la, own, lb, lt):
     return struct.pack("<BHHHB", 1, len(z) + 8, len(src), hole, len(own)) + z
 
 
-def pack(body, room):
-    """`body` as a code stream, to be unpacked in `room` bytes. The longest run of zeros that has the room
-    in it is the hole: what the room has over the body lies behind that."""
+def pack(body, room, before=b""):
+    """`body` as a code stream, to be unpacked in `room` bytes, with `before` before them (ffpack.py's). The longest run of
+    zeros is the hole, where the room has too little behind the body."""
     body = bytes(body)
     src, hole = body.rstrip(b"\0"), 0
     hole = len(src)
@@ -234,7 +234,15 @@ def pack(body, room):
         at, n = max(((i, n) for i, n in zeros(src)), key=lambda t: t[1])
         assert room == len(body) and not len(body) - len(src), "the room is all the body's"
         src, hole = src[:at] + src[at + n:], at
-    m, ops = F.Matches(src), [behind(src, i) for i in range(len(src))]
+    else:
+        # (an instruction the end would cut has its last bytes made too, zeros, in the room there is)
+        i = 0
+        while i < len(src):
+            q = behind(src + bytes(8), i)
+            i += 1 + len(q)
+        src += bytes(i - len(src))
+        hole = len(src)
+    m, ops = F.Matches.behind(before, src) if before else F.Matches(src), [behind(src, i) for i in range(len(src))]
     la = {s: 6 for s in range(256)}
     la.update({F.LEN + v: 6 for v in range(2, 34)})
     own, lb, lt = [], {h: 6 for h in range(256)}, [{s: 6 for s in range(256)} for _ in ORDER]
@@ -367,7 +375,7 @@ def over(mem, at, di, room):
         else:
             o = (bits(8) if o == 255 else o) << 8
             o |= bits(8)
-        assert v > 1 and o and p - o >= di and p + v <= last
+        assert v > 1 and o and p - o >= 0 and p + v <= last
         for _ in range(v):
             store(mem[p - o])
     assert p == last and bit + 7 >> 3 == z - PAD, (p, last, bit, z)
