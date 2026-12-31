@@ -11272,7 +11272,7 @@ A stream does where the other is sure to be there by then: a VGA reads what ever
 **The two codes.** The small cards' is every card's `FFC_CODE`, with the head's small chunks behind it. The VGA's is unpacked behind it, over the small ones, which have gone to their place by then, and moved down over it. Packed with the other before it, it is 9.8KB for 21.9.
 No source was parted for it. The other way round is 0.2KB less, and the small cards' launches 1.5 s longer. For that while one claim is 55KB where it was 47, before a launch has any other.
 
-**The sines** were four quarters of one: 0 to 256 are in the file, and a launch makes the rest (`ff_load`; 8 ms, reckoned), 1.5KB off every table's file.
+**The sines** were four quarters of one: 0 to 256 are in the file, and a launch makes the rest (`ff_load`; 8 ms, reckoned), 1.5KB off every table's file for 48 bytes of `FLIPPER.O88`: 1.5KB on a disk with one table, 6KB with four.
 
 `fftable.py` stops the build when two chunks of a file are the same bytes.
 
@@ -11310,3 +11310,19 @@ A launch, guest seconds, MartyPC, Enter as the window comes up, one run each (`t
 **Every byte a launch loads is what it was**: `ffload.py --save` on the build before and `--against` on this one, four tables on three cards.
 
 **What is left.** The cast's pictures are in two or three of a card's chunks in part, 1 to 2KB a pair by LZMA, and the poses have some of the picture behind them: they go to other claims, or to a VGA's own memory, and a stream copies out of its own segment only.
+
+**What the four table files share with each other** (LZMA, the four apart less the four together; a measure and no more). All of it is 25KB of some 850, and nothing of it is built:
+
+| | bytes the four could have once |
+|---|---|
+| the tables' own code: the rules' and the show's common ways | 5,200 |
+| the same in all four, to the byte: `FFC_TRIG`, `FFC_POLE`, `FFC_PATH` | 4,800 (1,650 a file) |
+| the ball's frames, Hercules, VGA, CGA | 2,400, 2,350, 1,200 |
+| the help pages: their foot, glyphs and common words | 1,400 |
+| the collision maps and the regions | 1,150 |
+| the sound: the banks, the songs | 700, 650 |
+| the clips and pages | 650 |
+| the pictures, all cards, and the window's | 2,100, 800 |
+| the rest of the head | 1,050 |
+
+Only the three that are the same could go without tying a table to another file: into the game, which a table is tied to already (`FF_ABI`). That is nothing on a disk with one table, for the game takes what the table gives, and some 5KB on one with four. The songs are each table's own.
