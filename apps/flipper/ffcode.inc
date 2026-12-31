@@ -69,8 +69,7 @@ fpc_unpack:
     push dx
     sub dx, di
     jb .bad3
-    lodsw                       ; (SI, four on)
-    lodsw
+    add si, 4
     sub cx, 4
     jb .bad3
     call fpk_unpack
@@ -118,11 +117,13 @@ fpc_code:
     push word [si + 5]          ; [bp - 4] = the hole's place, from
     push di                     ; [bp - 6] = the start
     mov bx, dx
-    sub bx, FPC_ROOM
+    sub bx, FPC_ROOM + 512
     jb .bad0
-    and bx, 0FE00h              ; BX = the tables
+    and bx, 0FE00h
+    inc bh                      ; BX = the opcodes' kinds, and behind them, on 512 bytes, the tables
     push bx                     ; [bp - 8]
     mov al, bh
+    inc ax
     shr al, 1
     mov [es:..@fpc_mr + 1], al  ; (WRITES CODE, through a data selector, before it runs)
     inc ax
@@ -136,7 +137,6 @@ fpc_code:
     mov [es:..@fpc_l3 + 1], al
     inc ax
     mov [es:..@fpc_a + 1], al
-    dec bh                      ; ...before them the opcodes' kinds
     mov [es:..@fpc_k + 1], bh
     mov [es:..@fpk_e2 + 2], bx
     mov ax, di
@@ -150,7 +150,7 @@ fpc_code:
     jb .bad0
     mov cx, [si + 1]
     mov ax, bx
-    sub ax, cx                  ; ...and before those the stream
+    sub ax, cx                  ; ...and before them the stream
     jb .bad0
     cmp ax, di
     jae .room
@@ -179,6 +179,7 @@ fpc_code:
     inc ah
     push ax                     ; [bp - 10] = table B's symbols
     mov di, [bp - 8]            ; (CX = 0: the tables begin at a byte)
+    add di, 256
     mov ax, 5
 .table:                         ; five of table A's kind, made in ours and taken to their place
     push ax
@@ -215,7 +216,6 @@ fpc_code:
     mov ds, [bp + 2]
     mov es, [bp]
     mov di, [bp - 8]
-    sub di, 256
     mov dl, 8
 .row:
     mov si, fpc_kinds

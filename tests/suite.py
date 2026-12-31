@@ -28597,6 +28597,13 @@ SOAK += (
            "same on this host. Red with --break offset, end or source",
            needs=("unicorn", "nasm", "numpy", "pil"),
            wants=_FF_BOTH + ("build/escap360.img",))]
+    + [Row("flipper-unpack-code", "soak", py("tests/flipper/ffcode86.py"), 45,
+           "The package's own streams (FLIPPER-SPEC 126.16) under Unicorn: every "
+           "module as its build made it, the Hercules's from the CGA's too, over "
+           "itself and apart; some 2,400 damaged code streams that write and read "
+           "nothing outside their place and end. Red with --break copy or start",
+           needs=("unicorn", "nasm", "numpy"),
+           wants=_FF_BOTH)]
     + [Row("flipper-motor", "soak", py("tests/flipper/ffmotor.py", "k640", "vga"), 40,
            "Does the disk's motor turn through a whole launch, though the "
            "unpacking between two reads is longer than the BIOS's two seconds, "
