@@ -39,7 +39,7 @@ files are packed), 119 (eight flippers, and flippers of a table's own kind) and 
 | `make flipperdisk` | `event360.img`, `640k-360.img`, `escap360.img` | the game and one table, 360KB: Event Horizon, 640K, ESCAPEMENT |
 | | `flip-720.img` | the game and all three, 720KB |
 | `make flippertall` | `flip-144.img`, `flip-120.img` | the game and all three, 1.44MB and 1.2MB; on demand, in no release |
-| `make flippersurf` | `eightvga360.img`, `eightcga360.img`, `eight-720.img` | the game and EIGHT WAYS: 360KB for a VGA, 360KB for a CGA, a Hercules or an EGA, 720KB for all (125); in no release until it is finished |
+| `make flippersurf` | `eight360.img`, `eightvga360.img`, `eightcga360.img`, `eight-720.img` | the game and EIGHT WAYS: 360KB for every card (126.17), 360KB for a VGA, 360KB for a CGA, a Hercules or an EGA, 720KB for all (125); in no release until it is finished |
 
 `flipperdisk`'s four are in the release's zip, in `PROGRAMS/FLIPPER/`, and required
 there (`.claude/skills/release-os8088/mkzip.py`); Setup's catalog offers them; and the
@@ -248,7 +248,7 @@ source, so they hold none; what is allowed is between the three tables' steps.
 
 ### 6.1 Shape
 
-*(Section 93.2: a card's chunks are packed in GROUPS, one read each. Section 102: nothing lies between them, the head's chunks are packed with the code, and some chunks are stored by columns.)*
+*(Section 93.2: a card's chunks are packed in GROUPS, one read each. Section 102: nothing lies between them, the head's chunks are packed with the code, and some chunks are stored by columns. Section 126.17: what a card has more of than the others is a chunk that goes behind theirs.)*
 
 A **head** - header, directory and the small chunks - then each card's large
 chunks, contiguous, each starting on a 1,024-byte boundary and lying in the
@@ -266,7 +266,7 @@ engine, and a byte, the KB of a launch's first read (section 85.3).
 
 ### 6.3 A directory entry (18 bytes)
 
-Byte id, byte card (255: every card), byte flags, byte sequence, dword file offset,
+Byte id, byte card (255: every card), byte flags, byte sequence (80h over it: it goes behind that chunk, 126.17), dword file offset,
 word bytes stored, word bytes unpacked, two words of the chunk's own, word `FFD_SUM`,
 the stored bytes as words added up (85.5). The flags (`FFDF_*`): 1, packed by
 `tools/ffpack.py` (117); 2, inline, inside the head; 4, a launch's read begins here
@@ -6473,7 +6473,7 @@ size, and finds the fewest groups.
   Hercules's; the VGA's bands; the CGA's. So the chunks in common are one run with
   the VGA's ball before them and one with the Hercules's behind. A group may begin
   inside a cluster. A card's own of what the others share (640K's second map, the
-  Hercules's) makes the others' a copy each, 714 bytes.
+  Hercules's) made the others' a copy each, 714 bytes; not since 126.17.
 - **The VGA's ball is read on the desktop**, its bands in the bracket: the module
   wants the cover, which rides the ball's chunk, before it takes the mode.
 - A group begins on a cylinder where that takes one off its read, six clusters a
@@ -7594,10 +7594,10 @@ kernel then looked the file up by its name again, the root directory's first sec
 
 | | off each file | costs |
 |---|---|---|
-| `FFC_TRIG`'s sines are one quarter's mirrored: 257 of the 1,024 stored | 1.5KB | 45 bytes of the spine, some 10 ms |
+| `FFC_TRIG`'s sines are one quarter's mirrored: 257 of the 1,024 stored (built: 126.17) | 1.5KB | 45 bytes of the spine, some 10 ms |
 | the window's VGA picture by columns | 1.1KB | the shell's buffer has no room to turn it in |
 | `FFC_PATH`, the scripted path | 0.3KB | `ffe1.py` uses it, and no key of the game's |
-| 640K's 12,000 bytes of regions are there twice (the VGA's, the CGA's) | 0.7KB | one copy for all is unpacked by the Hercules for nothing, 0.13 s |
+| 640K's 12,000 bytes of regions are there twice (the VGA's, the CGA's) | 0.7KB | one copy for all is unpacked by the Hercules for nothing, 0.13 s (once since 126.17) |
 | a search four times as deep in `os88lz.py` | 0.6KB | 45 s of every build |
 | the package LZB again (93.3) | 7 to 9KB of `FLIPPER.O88` | 1 s of a launch at once: by the owner's measure, not worth it (117 has 5KB of it for nothing) |
 
@@ -8621,7 +8621,7 @@ package is byte for byte what it was.
 
 ### 117.7 Offered, and not built
 
-- The sines' quarter (102.6): 1.4KB off each file still, for 45 bytes of the spine.
+- The sines' quarter (102.6): 1.4KB off each file still, for 45 bytes of the spine. (Built since: 126.17.)
 - One set of tables for the picture's five bands: 0.1 s of a VGA's launch, about as many bytes lost as gained.
 - Unpacking where source and output are one segment without the two changes of DS: 0.1 s, for 60 bytes.
 
@@ -10157,7 +10157,7 @@ Its design is `plans/FLOPPY-FLIPPER-SURF.md` (section 14), its waves `plans/FLOP
 | | |
 |---|---|
 | `EIGHTWAY.FFT` | the table file, by `tools/ffsurf.py` on `tools/ffesc.py`'s terms (71, 112), the VGA's cast and loose things by `tools/ffsurfcast.py` |
-| `eightvga360.img`, `eightcga360.img`, `eight-720.img` | the game and it, `make flippersurf`: two 360KB floppies by the card, and one of 720KB (125). In no release yet |
+| `eight360.img`, `eightvga360.img`, `eightcga360.img`, `eight-720.img` | the game and it, `make flippersurf`: a 360KB floppy for every card (126.17), two by the card, and one of 720KB (125). In no release yet |
 | `ffoc.asm` | the program (ffoc: Ocho, whose table it is); a table's own labels are `ffo_` here |
 | `ffoca.inc`, `ffocd.inc` | its half of `ffabi.inc`: constants, props, states, holds, paths, events 41 to 93; and the model's state |
 | `ffoc.inc` | the step: the sea, the crossings, the move, the waves, what holds a ball and what carries it, the keys over a loose one, the reset |
@@ -10979,6 +10979,8 @@ on them are laid a row at a time (`ffv_lrow`), and the ball over boxes the pictu
 
 ## 125. A table on two disks, by the card (2026-12-27)
 
+*(Since 126.17 EIGHT WAYS is one 360KB disk too, `eight360.img`. The two here are still built, and a table may still be parted.)*
+
 EIGHT WAYS with every card's pictures is 363 clusters of a 360KB disk's 354. So it is two disks: `eightvga360.img` has the VGA's pictures, `eightcga360.img` the CGA's (an EGA's too) and the Hercules's. The
 720KB disk, `eight-720.img`, has them all. `make flippersurf` builds the three.
 
@@ -11253,3 +11255,58 @@ He is gone for 2% to 3% of it now, 0.45 s at the longest, on both cards. The gul
 As played (`ffplay.py`, four games a card, half refresh): late a minute 41 before, 43 with the first of the three, 46 with all on a CGA; 27, 20 and 23 on a Hercules. Games differ by as much.
 
 `flipper-ways-there-cga` and `-herc`. Red on the build before.
+
+### 126.17 What cards have in common is in a table's file once, and EIGHT WAYS is one disk (2026-12-31)
+
+EIGHT WAYS and the game were 398 clusters of a 360KB disk's 354. Of the 311KB of its file some 50 were there two or three times:
+the clips, a copy for each card (the VGA's with more behind them); the head's small chunks, behind each of the table's two codes; and most of the second code itself.
+They are there once now, for every table, with nothing said in the table's own tool. `FF_ABI` is 21.
+
+**A chunk may go behind another** (`FFDQ_MORE`, 80h over the entry's sequence): it is unpacked in the claim of the chunk of the same id, from byte `FFD_A` on.
+So the file has what every card reads, and of a card with more only what is more. `tools/fftable.py` `once` does it: where a card has its own of what the others have too and it begins with theirs, it is cut there.
+The claims are what they were: `ff_ulen` answers the two together.
+
+**And what lies before it packs it.** A copy of the unpacker reaches back to the segment's first byte whatever it was told (117.4), so a stream may copy out of the chunk it goes behind, with not a byte more of code. `ffpack.py` `pack(src, before)` makes such.
+A stream does where the other is sure to be there by then: a VGA reads what every card reads before its own; a CGA and a Hercules read theirs first, and theirs copy from nothing.
+
+**The two codes.** The small cards' is every card's `FFC_CODE`, with the head's small chunks behind it. The VGA's is unpacked behind it, over the small ones, which have gone to their place by then, and moved down over it. Packed with the other before it, it is 9.8KB for 21.9.
+No source was parted for it. The other way round is 0.2KB less, and the small cards' launches 1.5 s longer. For that while one claim is 55KB where it was 47, before a launch has any other.
+
+**The sines** were four quarters of one: 0 to 256 are in the file, and a launch makes the rest (`ff_load`; 8 ms, reckoned), 1.5KB off every table's file.
+
+`fftable.py` stops the build when two chunks of a file are the same bytes.
+
+| the file, bytes | before | now |
+|---|---|---|
+| `EIGHTWAY.FFT`, every card's | 311,296 | **258,048** |
+| ...a VGA's alone | 176,128 | 175,104 |
+| ...a CGA's and a Hercules's | 139,264 | 137,216 |
+| `640K.FFT` | 178,176 | 174,080 |
+| `EVENTHZN.FFT` | 177,152 | 174,080 |
+| `ESCAPE.FFT` | 241,664 | 241,664 |
+
+(ESCAPEMENT's would be 2KB less: the order search left the VGA's ball and the Hercules's poses unturned this time, by 102.3's trade of 20KB for a second.)
+
+| clusters of 354, with the game | before | now |
+|---|---|---|
+| `eight360.img`, EIGHT WAYS for every card | 398 | **346** |
+| `event360.img` | 267 | 264 |
+| `640k-360.img` | 268 | 264 |
+| `escap360.img` | 330 | 330 |
+| `flip-720.img`, of 713 | 677 | 670 |
+
+**`make flippersurf` builds `eight360.img`** beside the two disks of 125, which stay. The spine is 184 bytes bigger, `FLIPPER.O88` 160.
+
+A launch, guest seconds, MartyPC, Enter as the window comes up, one run each (`tests/flipper/ffload.py`; the place of a file's runs on the cylinders is worth up to half a second either way). EIGHT WAYS from 360KB disks: before, the two of 125; now, the one:
+
+| before / now | VGA | CGA | Hercules |
+|---|---|---|---|
+| EIGHT WAYS | 31.2 / 32.8 | 17.3 / 18.1 | 20.4 / 21.4 |
+| ...before, all cards on a 720KB disk | 33.6 | 20.5 | 24.7 |
+| Event Horizon | 21.6 / 21.2 | 14.7 / 14.9 | 18.4 / 18.8 |
+| 640K | 23.4 / 23.3 | 14.2 / 14.7 | 17.8 / 18.1 |
+| ESCAPEMENT | 27.2 / 27.0 | 16.5 / 16.4 | 20.6 / 20.9 |
+
+**Every byte a launch loads is what it was**: `ffload.py --save` on the build before and `--against` on this one, four tables on three cards.
+
+**What is left.** The cast's pictures are in two or three of a card's chunks in part, 1 to 2KB a pair by LZMA, and the poses have some of the picture behind them: they go to other claims, or to a VGA's own memory, and a stream copies out of its own segment only.

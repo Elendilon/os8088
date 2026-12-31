@@ -829,6 +829,35 @@ ff_load:
     mov [di], ax
     jmp short .inl
 .links:
+    ; THE SINES ARE ONE QUARTER'S in the file (FLIPPER-SPEC 126.17), 0 to 256; the rest are
+    ; them again, back, and all of that below 0
+    mov ax, FFC_TRIG
+    call ff_ulen
+    cmp ax, FFG_SIZE            ; (bytes off a disk: it writes in what was seen to be the head)
+    jb .fail
+    mov bx, [ff_link + FFL_TRIG]
+    push ds
+    mov ds, [ff_eds]
+    push ds
+    pop es
+    lea si, [bx + FFG_SIN + 2 * 255]
+    lea di, [bx + FFG_SIN + 2 * 257]
+    mov cx, 256
+    cld
+.back:
+    movsw
+    sub si, 4
+    loop .back
+    lea si, [bx + FFG_SIN + 2 * 1]
+    mov cx, 511
+.below:
+    lodsw
+    neg ax
+    stosw
+    loop .below
+    pop ds
+    push ds
+    pop es
     mov byte [ff_free], 1
 .fit:                           ; what is kept is given up FIRST, if it must be: later it
     call ff_memory              ; would leave its hole among the table's claims
