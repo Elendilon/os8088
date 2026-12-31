@@ -157,6 +157,9 @@ def booted(card, home, **kw):
     return os88ui.boot("build/os8088-360.img", apps=str(home), machine=ffe1.MACHINE[card], quick=True, **kw)
 
 
+GAME = B / "fffast/flipper.o88"                     # (the disks have this one, FLIPPER-SPEC 126.18: a disk made here must have the same)
+
+
 def fresh(card, name="home", src="event360.img"):
     OUT.mkdir(parents=True, exist_ok=True)
     p = OUT / ("%s-%s-%d.img" % (name, card, os.getpid()))
@@ -236,7 +239,7 @@ def flow(card):
 def states(card):
     home = fresh(card)
     blank = OUT / ("blank-%s.img" % card); blank.write_bytes(b"\xF6" * 368640)
-    empty = disk("empty-%s.img" % card, B / "flipper.o88")
+    empty = disk("empty-%s.img" % card, GAME)
     f = bytearray((B / "640K.FFT").read_bytes())
     sub = OUT / ("s" + card); sub.mkdir(exist_ok=True); old = sub / "OLD.FFT"; f[A["FFT_ABI"]] -= 1; old.write_bytes(f)
     junk = sub / "JUNK.FFT"; junk.write_bytes(b"\0" * 9000)
@@ -286,8 +289,8 @@ def states(card):
 def swapped(card):
     """The disk changed BEFORE the first press (FLIPPER-SPEC 85.5): the parts come off any
     disk with the same FLIPPER.O88, and off no other."""
-    game = (B / "flipper.o88").read_bytes()
-    home, like = (disk("%s-%s.img" % (n, card), B / "flipper.o88", B / t) for n, t in (("alike1", "EVENTHZN.FFT"), ("alike2", "640K.FFT")))
+    game = (GAME).read_bytes()
+    home, like = (disk("%s-%s.img" % (n, card), GAME, B / t) for n, t in (("alike1", "EVENTHZN.FFT"), ("alike2", "640K.FFT")))
     six = fresh(card, "six", "640k-360.img")
     d = OUT / ("w" + card); d.mkdir(exist_ok=True)
     f = bytearray(game); f[-3000] ^= 0x41; o, z = where(game, ffe1.MODULE[card]); f[o + len(z) // 2] ^= 0x41; (d / "flipper.o88").write_bytes(f)
@@ -315,7 +318,7 @@ def swapped(card):
         c = cfg(home)
         r.say("...and it has the score", c and record(c, "640K") == 765432, c and record(c, "640K"))
         r.say("the refused disks have not had a byte written", all(p.read_bytes() == b for p, b in was.items()))
-    home2 = disk("alike1-%s.img" % card, B / "flipper.o88", B / "EVENTHZN.FFT")
+    home2 = disk("alike1-%s.img" % card, GAME, B / "EVENTHZN.FFT")
     bad = r.bad
     with booted(card, home2) as ui:
         r = Run(ui, card); r.bad = bad; r.cur = home2; r.ready(); r.swap(like)
@@ -601,7 +604,7 @@ def ready(card):
             if r.bad:
                 return False
     # a byte wrong in what each step reads, which unpacks all the same: only its sum knows
-    packed = (B / "flipper.o88").read_bytes()
+    packed = (GAME).read_bytes()
     for what, part, flag in (("the engine", "ffeng", "ff_eng"), ("the video module", ffe1.MODULE[card], "ff_fetched"), ("the table's code", None, "ff_tabin")):
         f = bytearray(packed if part else (B / "EVENTHZN.FFT").read_bytes())
         lo, z = where(f, part)
@@ -609,7 +612,7 @@ def ready(card):
         f[o] ^= 0x10
         p = OUT / ("y" + card); p.mkdir(exist_ok=True)
         q = p / ("FLIPPER.O88" if part else "EVENTHZN.FFT"); q.write_bytes(f)
-        img = disk("r-byte-%s-%s.img" % (part or "code", card), B / "EVENTHZN.FFT" if part else q, q if part else B / "flipper.o88")
+        img = disk("r-byte-%s-%s.img" % (part or "code", card), B / "EVENTHZN.FFT" if part else q, q if part else GAME)
         with booted(card, img) as ui:
             r = Run(ui, card); r.cur = img; r.ready()
             r.say("%s with one byte wrong on the disk: not kept" % what, r.m.read(r.g.at(flag), 1) == b"\0", r.m.read(r.g.at(flag), 1))
@@ -631,7 +634,7 @@ def ready(card):
         struct.pack_into("<H", head, A["FFT_SUM"], 0)
         f[:len(head)] = head; struct.pack_into("<H", f, A["FFT_SUM"], -T.words(head) & 0xFFFF)
         p = OUT / ("z" + card); p.mkdir(exist_ok=True); q = p / "EVENTHZN.FFT"; q.write_bytes(f)
-        two = disk("r-two-%s.img" % card, q, B / "flipper.o88")
+        two = disk("r-two-%s.img" % card, q, GAME)
         r.ready(); m.mount(1, str(two)); r.cur = None         # (at once: the motor may be turning)
         g.TABLE = "ffeh"; t = g.start()
         nm = m.read(g.ebase + g.word(g.at("ff_ehead")) + A["FFT_NAME"], 13)
