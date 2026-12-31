@@ -84,7 +84,7 @@ fpc_unpack:
     mov si, ds
     sub ax, si
     push cx
-    push cs
+    push cs                     ; STKBALANCE-OK: the far return address, which ffdiff.asm's own RETF takes
     call .there
     pop cx
     jc .r
@@ -102,7 +102,7 @@ fpc_unpack:
 ; fpc_code - the code stream at BP:SI to ES:DI, DX = the room there; DS = ours. CF = 1: it
 ; is not one. Keeps BP, DS, ES
 ; -----------------------------------------------------------------------------
-fpc_code:
+fpc_code:                       ; STKBALANCE-OK: `.out` drops all that is pushed behind BP, by BP; its JMP DX are to its own labels
     push bp
     push ds
     push es
