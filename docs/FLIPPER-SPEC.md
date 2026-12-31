@@ -11341,3 +11341,33 @@ A launch, guest seconds, MartyPC, Enter as the window comes up, one run each (`t
 | the rest of the head | 1,050 |
 
 Only the three that are the same could go without tying a table to another file: into the game, which a table is tied to already (`FF_ABI`). That is nothing on a disk with one table, for the game takes what the table gives, and some 5KB on one with four. The songs are each table's own.
+
+### 126.18 The game packed two ways: a disk with room launches sooner (2026-12-31)
+
+126.16's packing is 16KB less on a disk and up to 1.9 s more on a Hercules. The owner: *"when we get the final courses in, we'll see if we have room to trade back or not. We could, also, trade it back now on disks where we have room, and keep the savings on disks where we do not."*
+
+`FLIPPER.O88` is built twice from the same modules, and the spine's unpacker takes either:
+
+| | packed by | bytes | on |
+|---|---|---|---|
+| `build/fffast/flipper.o88` | `tools/ffpack.py`, each module by itself | 93,873 | the disks with ONE table: `event360`, `640k-360`, `escap360`, `eight360`, `eightvga360`, `eightcga360`, `eight-720` |
+| `build/flipper.o88` | `tools/ffcode.py`, the Hercules's told by the CGA's | 77,346 | the disks with SEVERAL: `flip-720`, `flip-120`, `flip-144`. Their room is a table's |
+
+Between them (the Hercules's whole, the rest by `ffcode.py`) is 87,138 bytes, and Event Horizon on a Hercules 0.2 s later than the fast one.
+
+| clusters of 354 | small | fast |
+|---|---|---|
+| `eight360` | 331 | 347 |
+| `escap360` | 315 | 331 |
+| `event360`, `640k-360` | 249 | 265 |
+
+Guest seconds, Enter as the window comes up, one run each: before 126.16 and 126.17 / small / fast.
+
+| | VGA | CGA | Hercules |
+|---|---|---|---|
+| Event Horizon | 21.6 / 21.8 / 21.1 | 14.6 / 15.6 / 15.2 | 18.2 / 19.9 / 18.6 |
+| 640K | 23.5 / 24.3 / 23.6 | 14.3 / 15.3 / 14.9 | 17.8 / 19.7 / 18.2 |
+| ESCAPEMENT | 27.1 / 27.4 / not timed | 16.4 / 17.5 / 16.5 | 20.6 / 21.9 / 20.6 |
+| EIGHT WAYS (before: two disks) | 31.2 / 33.4 / 32.9 | 17.3 / 18.8 / 17.9 | 20.4 / 22.5 / 21.3 |
+
+**To change a disk over** is its rule's prerequisite in the Makefile, `$(BUILD)/fffast/flipper.o88` or `$(BUILD)/flipper.o88`. One or two clusters are to stay free for `FLIPPER.CFG` and the scores.
