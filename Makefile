@@ -2065,7 +2065,7 @@ OS88PKGB := python3 tools/os88pkg.py $(if $(PKGZ),--compress-if=$(PKGZBFMT))
 # TAKING ONE OFF does not rebuild that package (its rule no longer names the
 # stamp): `rm build/<pkg>.o88` once, by hand.
 LZBPKGS := hddtool artful audio browser calc chart postcard gorillas install telnet thewire wirechat cyclone dotdel missile sheet \
-           tank texpad wireball flipper smallapp/calc smallapp/tank
+           tank texpad wireball smallapp/calc smallapp/tank
 PKGZBSTAMP := $(BUILD)/.pkgzb$(if $(PKGZ),-$(PKGZ)-$(PKGZBFMT))-$(shell printf '%s' '$(LZBPKGS)' | cksum | cut -d' ' -f1)
 
 # ...AND A STAMP, for exactly SBSTAMP's reason one paragraph up: none of the
@@ -23777,9 +23777,9 @@ $(BUILD)/ffshart.inc: tools/ffshart.py tools/ffdmd.py tools/ffpack.py docs/plans
 	python3 tools/ffshart.py --selfcheck --inc $@
 $(BUILD)/flipper.bin: apps/flipper/flipper.asm $(FF_INC) drivers/sound/sndpkg.inc apps/os88api.inc apps/os88parts.inc apps/os88partsbody.inc apps/os88fsxw.inc apps/os88data.inc | $(BUILD)
 	$(NASM) -f bin -w+error $(if $(FFTEST),-DFF_TEST) -I apps/ -I apps/flipper/ -I $(BUILD)/ --before "[map symbols $(BUILD)/flipper.map]" -l $(BUILD)/flipper.lst -o $@ $<
-$(BUILD)/flipper.o88: $(BUILD)/flipper.bin $(FF_BINS) tools/os88pkg.py tools/ffcode.py apps/flipper/ffdiff.asm tools/ffpack.py tools/ffsize.py apps/flipper/ffdup.txt $(PKGZSTAMP) $(PKGZBSTAMP)
+$(BUILD)/flipper.o88: $(BUILD)/flipper.bin $(FF_BINS) tools/os88pkg.py tools/ffcode.py apps/flipper/ffdiff.asm tools/ffpack.py tools/ffsize.py apps/flipper/ffdup.txt $(PKGZSTAMP)
 	python3 tools/ffsize.py --build $(BUILD)
-	$(OS88PKGB) $< -o $@ $(addprefix --part ,$(FF_BINS)) --part-packer tools/ffcode.py
+	$(OS88PKG) $< -o $@ $(addprefix --part ,$(FF_BINS)) --part-packer tools/ffcode.py
 FF_FFT := tools/fftable.py tools/ffpack.py tools/os88lz.py tools/ffmusic.py tools/ffshart.py tools/ffdmd.py apps/flipper/ffabi.inc $(FF_TABLESRC) $(wildcard apps/flipper/music/*)
 $(BUILD)/EVENTHZN.FFT: $(FF_FFT) $(BUILD)/ffeh.bin docs/plans/floppy-flipper/art/eh-vga.png
 	python3 tools/fftable.py --build $(BUILD) -o $@ --report
