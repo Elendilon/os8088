@@ -1953,7 +1953,7 @@ ff_unz:
     mov ax, cs                  ; (real mode: our code and our data are one segment)
     mov bx, ds
     cmp ax, bx
-    mov ax, 0
+    mov al, 0
     jne .go
     mov bx, 40h
     mov es, bx

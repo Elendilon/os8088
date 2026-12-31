@@ -62,7 +62,17 @@ fd_there:
     cmp al, 255
     je .address
     mov ax, [di]
-    call .moved
+    mov bl, ah                  ; (.moved, here: there are many)
+    xor bh, bh
+    shl bx, 1
+    mov bx, [bx]
+.a0:
+    cmp ax, [bx]
+    jae .a1
+    sub bx, 4
+    jmp short .a0
+.a1:
+    add ax, [bx + 2]
     stosw
     loop .address
     mov si, [bp - 8]            ; ...and where a call goes: the place, for now
@@ -194,7 +204,10 @@ fd_there:
     jc .cr
     cmp [bp - 2], ax
     jb .cr
-    rep movsb
+    shr cx, 1
+    rep movsw
+    adc cx, cx
+    rep movsb                   ; (CF = 0)
 .cr:
     ret
 fd_end:
