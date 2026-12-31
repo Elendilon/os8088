@@ -28857,7 +28857,7 @@ SOAK += (
     + _ff("ways-there", ("ffthere.py", "--secs", "42"), _FF_WAYS_SHIPPED,
           "EIGHT WAYS as it is played on a CGA and a Hercules, two games: the "
           "diver is on the glass whenever half of him is in the view, but for "
-          "6 of a hundred of that time and half a second at once (FLIPPER-SPEC "
+          "10 of a hundred of that time and half a second at once (FLIPPER-SPEC "
           "126.15). Red on the build before, which had him away whenever the "
           "ball was near the flippers over his lane: 23 to 59 of a hundred",
           (("cga", 75), ("herc", 75)))

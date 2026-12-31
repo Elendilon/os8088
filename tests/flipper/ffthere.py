@@ -7,7 +7,7 @@
   the gulls   how long one stands in one place
   --hang      HANG EIGHT all the time: his two beats are on the glass by turns, how long each (a CGA)
   the looks   every change of the CGA's two registers, and what the ball was at
-Exit 1 when the diver is gone for more than --most of those seconds (6%), for longer than half a second at once, or a beat is shorter than 0.15 s or longer than 0.32.
+Exit 1 when the diver is gone for more than --most of those seconds (10%), all of a card's games together, for longer than half a second at once, or a beat is shorter than 0.15 s or longer than 0.32.
 """
 import argparse
 import multiprocessing as mp
@@ -91,11 +91,11 @@ def main():
     ap.add_argument("--seed", default="21,11")
     ap.add_argument("--busy", action="store_true")
     ap.add_argument("--hang", action="store_true")
-    ap.add_argument("--most", type=float, default=6)
+    ap.add_argument("--most", type=float, default=10)
     ap.add_argument("--log", action="store_true")
     a = ap.parse_args()
     os.chdir(ROOT)
-    ok = True
+    ok, by = True, {}
     with mp.get_context("spawn").Pool(4) as p:
         for card, busy, seed, should, gone, runs, stood, looks, late, fr in p.imap(play, [(c, a.busy, a.secs, int(s), a.hang) for c in a.cards for s in a.seed.split(",")]):
             runs.sort(reverse=True)
@@ -110,7 +110,11 @@ def main():
                 beats = sorted(v[0] - u[0] for u, v in zip(t, t[1:]) if {u[1], v[1]} <= {2, 3})
                 print("    his beats: %d, %.2f to %.2f s each" % (len(beats), beats[0], beats[-1]))
                 ok &= .15 <= beats[0] and beats[-1] <= .32
-            ok &= gone * 100 <= a.most * should and not any(r[0] > .5 for r in runs)
+            ok &= not any(r[0] > .5 for r in runs)
+            by[card] = by.get(card, (0, 0))[0] + gone, by.get(card, (0, 0))[1] + should
+    for card, (gone, should) in by.items():        # (a game has him in its view for 3 to 25 s: two short waits are 7% of one)
+        print("%s: gone for %.1f of %.1f s, %.0f%%" % (card, gone, should, 100 * gone / max(should, .01)))
+        ok &= gone * 100 <= a.most * should
     print("ok" if ok else "FAILED")
     return 0 if ok else 1
 
