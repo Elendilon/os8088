@@ -91,8 +91,8 @@ ffl_v_find:
 
 ; -----------------------------------------------------------------------------
 ; ffl_turn - DS:0 = a turned chunk, unpacked: AX bytes of records (FFDF_LIST), then its
-; boxes, each a column after a column. To ES:0, where it lives, as rows, and no byte
-; past CX (CF = 1: its list is not one). 21 clocks a byte, and some 60 a column.
+; boxes, each a column after a column. To ES:DI, where it lives, as rows, and no byte
+; past CX there (CF = 1: its list is not one). 21 clocks a byte, and some 60 a column.
 ; Clobbers all but DS, ES, BP
 ; -----------------------------------------------------------------------------
 ffl_turn:
@@ -103,7 +103,6 @@ ffl_turn:
     sub sp, 6                   ; [bp - 6] boxes to come, [bp - 8] a box's bytes,
     mov si, ax                  ; [bp - 10] its width
     xor bx, bx
-    xor di, di
     cld
 .rec:
     cmp bx, [bp - 4]

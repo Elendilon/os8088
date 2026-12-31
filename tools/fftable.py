@@ -2218,21 +2218,72 @@ def listed(data):
 SECS = {}                                          # a stream: the seconds it takes to unpack
 
 
-def packed(data):
-    """A chunk as the file has it: (its stored bytes, FFDF_*)."""
+def packed(data, before=b""):
+    """A chunk as the file has it: (its stored bytes, FFDF_*). `before`: what lies before it where it is unpacked (once)."""
     b, n = listed(data)
-    z, clocks = ffpack.packed(b, BUILD / "ffpack")
+    z, clocks = ffpack.packed(b, BUILD / "ffpack", b"" if n else before)
     if z is None or len(z) >= len(b) and not n:
         return bytes(data), 0
     SECS[z] = clocks / 4772727
     return z, A["FFDF_PACKED"] | n
 
 
-def unpacked(z, flags, n):
+def unpacked(z, flags, n, before=b""):
     """The n bytes in memory of a chunk whose directory entry has these flags (the tests read files with it)."""
     rec = flags & A["FFDF_LIST"]
-    b = ffpack.unpack(z, n + rec) if flags & A["FFDF_PACKED"] else bytes(z)
+    b = ffpack.unpack(z, n + rec, before=b"" if rec else before) if flags & A["FFDF_PACKED"] else bytes(z)
     return unturned(b, rec) if rec else b
+
+
+def chunk(f, cid, card, seq=0):
+    """The bytes a card's launch has in memory of a table file's chunk, what goes behind it with it (FFDQ_MORE); None: it has none."""
+    n, = struct.unpack_from("<H", f, A["FFT_NCHUNK"])
+    e = [struct.unpack_from("<BBBBIHHH", f, A["FFT_DIR"] + A["FFD_SIZE"] * i) for i in range(n)]
+    out = None
+    for q in (seq, seq | A["FFDQ_MORE"]):
+        c = next((c for c in e if c[0] == cid and c[3] == q and c[1] in (A["FFK_" + card.upper()], A["FFK_ALL"])), None)
+        if c is None:
+            break
+        at = c[7] if q & A["FFDQ_MORE"] else 0
+        out = (out or b"")[:at]
+        out += unpacked(f[c[4]:c[4] + c[5]], c[2], c[6], out)
+    return out
+
+
+# --------------------------------------------------------------------------
+# what cards have in common is in the file once (FLIPPER-SPEC 126.17)
+# --------------------------------------------------------------------------
+def rest_of(data, n):
+    """A chunk's bytes from the n-th on, turned as they were."""
+    boxes = getattr(data, "boxes", None)
+    if not boxes:
+        return bytes(data[n:])
+    (w, h, many), *more = boxes
+    assert not w and h >= n, "what the cards have in common is a turned chunk's plain beginning"
+    return turned(data[n:], [(0, h - n, 1)] + more, data.maybe)
+
+
+def once(big):
+    """The chunks, with nothing in two of them that one can have for every card. Where a card has its own of what the others have too, and it
+    BEGINS WITH theirs, the file has theirs, every card's, and behind it (FFDQ_MORE, from byte FFD_A on) what is that card's
+    alone. Where it does not begin with it, each card has its own: a copy each for those that had every card's."""
+    K, out = {c: A["FFK_" + c.upper()] for c in HAS}, []
+    alone = A["FFC_CODE"], A["FFC_HELP"], A["FFC_SHOT"]
+    for cid, seq in dict.fromkeys((x[0], x[2]) for x in big):
+        these = [x for x in big if (x[0], x[2]) == (cid, seq)]
+        every = next((x for x in these if x[1] == A["FFK_ALL"]), None)
+        theirs = {c: next((x for x in these if x[1] == K[c]), every) for c in HAS}
+        if cid in alone or len(these) < 2 or None in theirs.values() or len(theirs) < 2:
+            out += these
+            continue
+        least = min(theirs.values(), key=lambda x: len(x[5]))
+        n = len(least[5])
+        if all(bytes(x[5][:n]) == bytes(least[5]) for x in theirs.values()) and not getattr(least[5], "boxes", None):
+            out.append((cid, A["FFK_ALL"], seq) + least[3:])
+            out += [(cid, K[c], seq | A["FFDQ_MORE"], n, 0, rest_of(x[5], n)) for c, x in theirs.items() if len(x[5]) > n]
+        else:
+            out += [(cid, K[c]) + x[2:] for c, x in theirs.items()]
+    return out
 
 
 def unturned(b, n):
@@ -2330,25 +2381,28 @@ def grouped(big, headlen):
     from itertools import permutations, product
     K = {c: A["FFK_" + c.upper()] for c in CARDS}
     out, plain = [], {}
-    ffpack.ahead_of([listed(v)[0] for c in big for v in ((c[5], bytes(c[5])) if getattr(c[5], "boxes", None) and c[5].maybe else (c[5],))],
-                    BUILD / "ffpack")
-    for cid, card, seq, a, b, data in big:
+
+    def before(x):
+        """What lies before a chunk where it is unpacked, and is there by then: the VGA reads what every card reads first, and a table's code is
+        read in its order. A ring card reads its own first."""
+        if not x[2] & A["FFDQ_MORE"] or x[1] != K["vga"] and x[0] != A["FFC_CODE"]:
+            return b""
+        return next(bytes(y[5]) for y in big if y[0] == x[0] and y[2] == x[2] & ~A["FFDQ_MORE"] and y[1] == A["FFK_ALL"])[:x[3]]
+    want = []
+    for c in big:
+        b, turns = listed(c[5])
+        want += [(b, b"" if turns else before(c))] + ([bytes(c[5])] if turns and c[5].maybe else [])
+    ffpack.ahead_of(want, BUILD / "ffpack")
+    for x in big:
+        cid, card, seq, a, b, data = x
         assert len(data) <= 0xFB00, "a chunk and its read must fit a segment"
-        out.append((cid, card, seq, a, b, data) + packed(data))
+        out.append(x + packed(data, before(x)))
         if getattr(data, "boxes", None) and data.maybe:
             plain[cid, card, seq] = (cid, card, seq, a, b, data) + packed(bytes(data))
     code = [c for c in out if c[0] == A["FFC_CODE"]]
     loose = [c for c in out if c[0] in (A["FFC_HELP"], A["FFC_SHOT"])]
     common = [c for c in out if c[1] == A["FFK_ALL"] and c not in loose and c not in code]
     own = {c: [x for x in out if x[1] == K[c] and x not in loose and x not in code] for c in HAS}
-    # a card with its own of what every card has (640K's second map, the
-    # Hercules's): then the others have a copy each, and it is small
-    for x in list(common):
-        if any((y[0], y[2]) == (x[0], x[2]) for c in HAS for y in own[c]):
-            common.remove(x)
-            for c in HAS:
-                if not any((y[0], y[2]) == (x[0], x[2]) for y in own[c]):
-                    own[c].insert(0, (x[0], K[c]) + x[2:])
     common.sort(key=lambda c: (c[0] == A["FFC_COLL"], -c[2]))
     size = lambda g: sum(len(c[6]) for c in g)                    # noqa: E731
     price = lambda ways: sum(turn_secs(c) + len(c[6]) / BYTES_SEC for g in ways for c in g)      # noqa: E731
@@ -2577,25 +2631,21 @@ def build():
     inline = [x for x in inline if x[1] in mine]
     big = [x for x in big if x[1] in mine or x[0] == A["FFC_SHOT"]]
     big = [x for x in big if x[1] != A["FFK_ALL"] or not all(any(y[0] == x[0] and y[2] == x[2] and y[1] == K[c] for y in big) for c in HAS)]
+    big = once(big)
     # the table's own code, first, and the head's inline chunks behind it in the one
     # stream (FLIPPER-SPEC 102.1): a launch's first read takes it with the directory
     # A TABLE MAY HAVE ANOTHER CODE FOR A CARD (EIGHT WAYS: the VGA's cast and the others' are two, and a launch wants one; FLIPPER-SPEC 126):
-    # TABLE["code"] is then a name for each card, and a card's own stands before every card's, for the first that fits is taken (ffl_v_find)
+    # TABLE["code"] is then a name for each card. The one most cards want is every card's chunk, with the head's; another's is unpacked behind it, when the
+    # head's have gone to their place, and is packed with it before it: of EIGHT WAYS' two, 19.3KB and the VGA's 21.9, the VGA's is 9.8 (126.17)
     named = code_names()
     small = b"".join(x[5] + bytes(len(x[5]) & 1) for x in inline)
-    codes = {}
-    for i, q in enumerate(dict.fromkeys(named[c] for c in HAS)):
-        code = (BUILD / (q + ".bin")).read_bytes()
-        codes[q] = code + bytes(len(code) & 1)
-        theirs = [c for c in HAS if named[c] == q]
-        last = i == len({named[c] for c in HAS}) - 1
-        assert last or len(theirs) == 1, "a code of its own is one card's: the others' is every card's, and stands behind it"
-        big.insert(i, (A["FFC_CODE"], A["FFK_ALL"] if last else K[theirs[0]], 0, len(codes[q]), 0, codes[q] + small))
+    codes = {q: q_ + bytes(len(q_) & 1) for q in dict.fromkeys(named[c] for c in HAS) for q_ in [(BUILD / (q + ".bin")).read_bytes()]}
+    most = max(codes, key=lambda q: sum(named[c] == q for c in HAS))
+    base = codes[most]
+    big[:0] = [(A["FFC_CODE"], A["FFK_ALL"], 0, len(base), 0, base + small)] + [
+        (A["FFC_CODE"], K[c], A["FFDQ_MORE"], len(base), 0, codes[named[c]]) for c in HAS if named[c] != most]
+    assert all(len(base) + len(q) + ALIGN + 15 < 65536 for q in codes.values()), "a card's code does not go behind the first one"
     n = len(inline) + len(big)
-    for x in big:                                 # (a card's own of what every card has, the Hercules's second map: a copy for each of the others)
-        if x[1] == A["FFK_ALL"] and x[0] != A["FFC_CODE"]:
-            theirs = sum(any((y[0], y[1], y[2]) == (x[0], K[c], x[2]) for y in big) for c in HAS)
-            n += len(HAS) - theirs - 1 if theirs else 0
     table_room(codes, inline, n)
     groups = grouped(big, A["FFT_DIR"] + n * A["FFD_SIZE"])
     assert n == len(inline) + sum(len(g) for g in groups)
@@ -2618,8 +2668,12 @@ def build():
         off += len(data) + (len(data) & 1)
     assert off == headlen
     off = A["FFT_DIR"] + n * A["FFD_SIZE"]        # (in the file the code's stream stands there)
+    there = {}                                    # (a stream's bytes: whose they are)
     for i, g in enumerate(groups):
         for cid, card, seq, a, b, data, z, flags in g:
+            if z in there:
+                raise SystemExit("fftable: the same %d bytes are in the file twice: %s's and %s %s #%d" % (len(z), there[z], NAMES[cid], CARDN[card], seq))
+            there[z] = "%s %s #%d" % (NAMES[cid], CARDN[card], seq)
             dirb += struct.pack("<BBBBIHHHHH", cid, card, flags, seq, off, len(z), len(data), a, b, words(z))
             body += z
             report.append((cid, card, seq, len(z), len(data), ("packed" if flags & A["FFDF_PACKED"] else "raw") + ", group %d" % i
