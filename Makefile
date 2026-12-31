@@ -23780,6 +23780,11 @@ $(BUILD)/flipper.bin: apps/flipper/flipper.asm $(FF_INC) drivers/sound/sndpkg.in
 $(BUILD)/flipper.o88: $(BUILD)/flipper.bin $(FF_BINS) tools/os88pkg.py tools/ffcode.py apps/flipper/ffdiff.asm tools/ffpack.py tools/ffsize.py apps/flipper/ffdup.txt $(PKGZSTAMP)
 	python3 tools/ffsize.py --build $(BUILD)
 	$(OS88PKG) $< -o $@ $(addprefix --part ,$(FF_BINS)) --part-packer tools/ffcode.py
+# THE SAME GAME PACKED TO LAUNCH SOONER (FLIPPER-SPEC 126.18): 16KB more on the disk, and up to 1.3 s less on a Hercules. The unpacker takes both. A disk
+# with one table has the room and has this one; one with several has the smaller, for the room is a table's
+$(BUILD)/fffast/flipper.o88: $(BUILD)/flipper.o88
+	@mkdir -p $(@D)
+	$(OS88PKG) $(BUILD)/flipper.bin -o $@ $(addprefix --part ,$(FF_BINS)) --part-packer tools/ffpack.py
 FF_FFT := tools/fftable.py tools/ffpack.py tools/os88lz.py tools/ffmusic.py tools/ffshart.py tools/ffdmd.py apps/flipper/ffabi.inc $(FF_TABLESRC) $(wildcard apps/flipper/music/*)
 $(BUILD)/EVENTHZN.FFT: $(FF_FFT) $(BUILD)/ffeh.bin docs/plans/floppy-flipper/art/eh-vga.png
 	python3 tools/fftable.py --build $(BUILD) -o $@ --report
@@ -23795,16 +23800,16 @@ flipperdisk: $(FF_DISKS)
 flippertall: $(BUILD)/flip-144.img $(BUILD)/flip-120.img
 # ESCAPEMENT's floppy, with the package beside the table as "Reload tables" wants it (FLIPPER-SPEC 85.5).
 # (Section 117 has how the two came to fit. The game wants one cluster more, for FLIPPER.CFG)
-$(BUILD)/escap360.img: $(BUILD)/flipper.o88 $(BUILD)/ESCAPE.FFT tools/os88disk.py
-	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/ESCAPE.FFT $(BUILD)/flipper.o88
+$(BUILD)/escap360.img: $(BUILD)/fffast/flipper.o88 $(BUILD)/ESCAPE.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/ESCAPE.FFT $(BUILD)/fffast/flipper.o88
 $(BUILD)/flip-144.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
 	python3 tools/os88disk.py --size 1440 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/flipper.o88
-$(BUILD)/640k-360.img: $(BUILD)/flipper.o88 $(BUILD)/640K.FFT tools/os88disk.py
-	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/640K.FFT $(BUILD)/flipper.o88
+$(BUILD)/640k-360.img: $(BUILD)/fffast/flipper.o88 $(BUILD)/640K.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/640K.FFT $(BUILD)/fffast/flipper.o88
 $(BUILD)/flip-120.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
 	python3 tools/os88disk.py --size 1200 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/flipper.o88
-$(BUILD)/event360.img: $(BUILD)/flipper.o88 $(BUILD)/EVENTHZN.FFT tools/os88disk.py
-	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/EVENTHZN.FFT $(BUILD)/flipper.o88
+$(BUILD)/event360.img: $(BUILD)/fffast/flipper.o88 $(BUILD)/EVENTHZN.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/EVENTHZN.FFT $(BUILD)/fffast/flipper.o88
 # All three tables and the game on one 720KB floppy (117.6)
 $(BUILD)/flip-720.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
 	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/flipper.o88
@@ -23831,13 +23836,13 @@ $(BUILD)/eightcga/README.TXT: Makefile
 	printf 'EIGHT WAYS, a table of Floppy Flipper.\r\nTHIS DISK IS FOR A CGA, A HERCULES OR AN EGA. A VGA has a disk of its own.\r\n' > $@
 $(BUILD)/eightvga360.img: FF_LABEL := 8WAYS VGA
 $(BUILD)/eightcga360.img: FF_LABEL := 8WAYS CGA
-$(BUILD)/eight%360.img: $(BUILD)/flipper.o88 $(BUILD)/eight%/EIGHTWAY.FFT $(BUILD)/eight%/README.TXT tools/os88disk.py
-	python3 tools/os88disk.py --size 360 --label "$(FF_LABEL)" -o $@ --folder SYSTEM/APPDATA $(BUILD)/eight$*/EIGHTWAY.FFT $(BUILD)/flipper.o88 $(BUILD)/eight$*/README.TXT
+$(BUILD)/eight%360.img: $(BUILD)/fffast/flipper.o88 $(BUILD)/eight%/EIGHTWAY.FFT $(BUILD)/eight%/README.TXT tools/os88disk.py
+	python3 tools/os88disk.py --size 360 --label "$(FF_LABEL)" -o $@ --folder SYSTEM/APPDATA $(BUILD)/eight$*/EIGHTWAY.FFT $(BUILD)/fffast/flipper.o88 $(BUILD)/eight$*/README.TXT
 # ...and one with every card's, since what they have in common is in the file once (FLIPPER-SPEC 126.17)
-$(BUILD)/eight360.img: $(BUILD)/flipper.o88 $(BUILD)/EIGHTWAY.FFT tools/os88disk.py
-	python3 tools/os88disk.py --size 360 --label "8WAYS" -o $@ --folder SYSTEM/APPDATA $(BUILD)/EIGHTWAY.FFT $(BUILD)/flipper.o88
-$(BUILD)/eight-720.img: $(BUILD)/flipper.o88 $(BUILD)/EIGHTWAY.FFT tools/os88disk.py
-	python3 tools/os88disk.py --size 720 --label "8WAYS" -o $@ --folder SYSTEM/APPDATA $(BUILD)/EIGHTWAY.FFT $(BUILD)/flipper.o88
+$(BUILD)/eight360.img: $(BUILD)/fffast/flipper.o88 $(BUILD)/EIGHTWAY.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 360 --label "8WAYS" -o $@ --folder SYSTEM/APPDATA $(BUILD)/EIGHTWAY.FFT $(BUILD)/fffast/flipper.o88
+$(BUILD)/eight-720.img: $(BUILD)/fffast/flipper.o88 $(BUILD)/EIGHTWAY.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 720 --label "8WAYS" -o $@ --folder SYSTEM/APPDATA $(BUILD)/EIGHTWAY.FFT $(BUILD)/fffast/flipper.o88
 # THE EIGHT-FLIPPER TEST TABLE (FLIPPER-SPEC 119.6; tests/flipper/ff8.py): on no disk that ships, and built by its rows alone
 FF_8SRC := tests/flipper/ff8table.py tests/flipper/ff8sim.py tools/fffins.py $(wildcard docs/plans/floppy-flipper/surf/model/o*.py docs/plans/floppy-flipper/surf/model/eightways.table.*) docs/plans/floppy-flipper/surf/out/eightways.json
 $(BUILD)/ff8fins.bin: tests/flipper/ff8fins.asm tests/flipper/ff8fins.inc $(FF_INC) $(BUILD)/ffexpt.inc
