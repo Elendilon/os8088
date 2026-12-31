@@ -42,7 +42,7 @@
 ;   F       the frame: 35 -> 30 -> 25 a second -> 70 (fs_frame at every
 ;           refresh of the VGA)
 ;   P       pause / resume (fs_pause, fs_resume)
-;   + -     the music's volume            Esc leaves
+;   Esc     leaves
 ; =============================================================================
 
 %include "os88api.inc"
@@ -60,7 +60,6 @@ FP4_OP_CUT  equ 1               ; a = the song, b = FSC_ flags: fs_cut
 FP4_OP_BACK equ 2               ; b = FSC_ flags: fs_back
 FP4_OP_STING equ 3              ; a = the song: fs_sting
 FP4_OP_SFX  equ 4               ; a = the effect, b = its strength: fs_sfx
-FP4_OP_VOL  equ 5               ; a = the volume: fs_vol
 FP4_OP_SFXP equ 6               ; a = the effect, b = a priority: fs_sfx
 FP4_OP_PAUSE equ 7              ; fs_pause
 FP4_OP_RESUME equ 8             ; fs_resume
@@ -238,8 +237,6 @@ fp4_scr:
     je .sfx
     cmp cl, FP4_OP_SFXP
     je .sfxp
-    cmp cl, FP4_OP_VOL
-    je .vol
     cmp cl, FP4_OP_BACK
     je .back
     cmp cl, FP4_OP_PAUSE
@@ -267,9 +264,6 @@ fp4_scr:
 .back:
     mov al, ch
     call fs_back
-    jmp short .next
-.vol:
-    call fs_vol
     jmp short .next
 .fit:
     mov [fs_fit], al
@@ -312,12 +306,6 @@ fp4_key:
     sub al, '0'
     jmp fp4_play
 .sym:
-    cmp al, '+'
-    je .up
-    cmp al, '='
-    je .up
-    cmp al, '-'
-    je .down
     or al, 20h
     mov si, fp4_stkeys          ; a sting's key?
     mov cx, 6
@@ -379,18 +367,6 @@ fp4_key:
 .attr:
     mov al, FS_SONG_ATTRACT + 1
     jmp fp4_play
-.up:
-    cmp byte [fp4_vol], 15
-    jae .r
-    inc byte [fp4_vol]
-    jmp short .vol
-.down:
-    cmp byte [fp4_vol], 0
-    je .r
-    dec byte [fp4_vol]
-.vol:
-    mov al, [fp4_vol]
-    jmp fs_vol
 .x:
     mov ax, FSX_BUMP
     jmp short .fx
@@ -505,7 +481,6 @@ fp4_mode:   db 4                    ; the last mode C cut to (0 - 4)
 fp4_segs:   times FP4_NSONG + 1 dw 0 ; the bank's segment, then the songs'
 fp4_song:   db 0
 fp4_fpsi:   db 0
-fp4_vol:    db 15
 fp4_arm0:   db 0
 fp4_res:    db '?'                  ; K ran, N no bracket, F a segment refused
 

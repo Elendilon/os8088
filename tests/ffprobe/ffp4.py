@@ -168,7 +168,7 @@ class Rig:
 # ---------------------------------------------------------------------------
 # SCRIPTS: calls made to the frame, on the guest and on the model alike
 # ---------------------------------------------------------------------------
-OPS = {"song": 0, "cut": 1, "back": 2, "sting": 3, "fx": 4, "vol": 5, "fxp": 6, "pause": 7, "resume": 8,
+OPS = {"song": 0, "cut": 1, "back": 2, "sting": 3, "fx": 4, "fxp": 6, "pause": 7, "resume": 8,
        "fit": 9, "hang": 10}
 SMAX = 700
 
@@ -204,7 +204,7 @@ def model_ops(sc, parts):
         elif op in ("fit", "hang"):
             o = (op, a)
         else:
-            o = ("vol", a)
+            raise ValueError(op)
         ev.setdefault(f, []).append(o)
     return ev
 
@@ -226,8 +226,6 @@ def arm_script(r, sc):
     m.write(r.at("fp4_script"), pack_script(sc))
     for n, v in (("fp4_sptr", 0), ("fp4_sfn", 0), ("fs_acc", 0), ("fs_lfsr", 0xACE1)):
         m.write(r.at(n), struct.pack("<H", v))
-    m.write(r.at("fs_matt"), b"\x00")       # (the music's volume as written, whatever
-    m.write(r.at("fp4_vol"), b"\x0f")       # the last script left it)
     m.write(r.at("fp4_srun"), b"\x01")
     m.bp_exec()
     return st["cycles"]
@@ -352,14 +350,14 @@ def switch_script():
             (760, "fxp", 0, 9), (820, "sting", song_no("sstart"), 0),
             (830, "cut", song_no("mspag"), F.FSC_BAR), (1100, "back", 0, F.FSC_TOP),
             (1250, "sting", song_no("sjackpot"), 0), (1270, "sting", song_no("send"), 0),
-            (1290, "back", 0, F.FSC_BAR), (1500, "vol", 11, 0), (1520, "song", 0, 0),
+            (1290, "back", 0, F.FSC_BAR), (1520, "song", 0, 0),
             (1540, "fx", 38, 0)]
 
 
 def pause_script(bank):
     """the pause, everywhere it can land: in the middle of a song with notes
        held; in a sting; with a cut waiting for its bar; with calls made while
-       paused (an effect: dropped; a cut at once, a sting, the volume: taken,
+       paused (an effect: dropped; a cut at once, a sting: taken,
        heard from the resume); over a sustained effect (the outlane's alarm:
        it sounds on) and a struck one (the bank's ding: not struck again);
        paused twice and resumed twice"""
@@ -368,7 +366,7 @@ def pause_script(bank):
     return [(0, "song", g, 0), (150, "pause", 0, 0), (165, "fx", fx("bump"), 0), (230, "resume", 0, 0),
             (400, "sting", song_no("slock"), 0), (430, "pause", 0, 0), (500, "resume", 0, 0),
             (700, "cut", d, F.FSC_BAR | F.FSC_HOLD), (702, "pause", 0, 0), (760, "resume", 0, 0),
-            (900, "pause", 0, 0), (910, "cut", h, 0), (920, "vol", 12, 0), (925, "sting", song_no("send"), 0),
+            (900, "pause", 0, 0), (910, "cut", h, 0), (925, "sting", song_no("send"), 0),
             (960, "resume", 0, 0),
             (1150, "fx", fx("outlane"), 0), (1153, "pause", 0, 0), (1190, "resume", 0, 0),
             (1250, "fx", fx("horizon"), 0), (1254, "pause", 0, 0), (1290, "resume", 0, 0),
@@ -470,15 +468,12 @@ def model_check(r, snd, parts, song, fps, stops=(3, 9, 40, 77, 151, 300, 471, 80
                 extras=False):
     """Stop the guest inside frames of a song (at ..@fs_t_end, the arm's output just
        sent) and hold its state to the model's at that frame.  With `extras`,
-       then an EFFECT triggered (key X) and the VOLUME taken down (key -),
-       each held to the model over the frames after.  -> the differences"""
+       then an EFFECT triggered (key X), held to the model over the frames after.  -> the differences"""
     sp = parts[song - 1]
     fxn = list(F.parse_bank().sfx)
     fx_x, fx_z = fxn.index("bump"), fxn.index("drain")   # the probe's X and Z keys
     r.fps(fps)
     bad = 0
-    for n_, v_ in (("fs_matt", b"\x00"), ("fp4_vol", b"\x0f")):
-        r.m.write(r.at(n_), v_)
     if r.arm == "fm":               # a fresh chip: close and open, twice (back to this arm)
         r.m.key("KeyS")
         M.guest_sleep(r.m, 0.3)
@@ -522,22 +517,11 @@ def model_check(r, snd, parts, song, fps, stops=(3, 9, 40, 77, 151, 300, 471, 80
         script[n + 1] = [("fx", fx_x, 0, 0)]
         for k in (1, 3, 9, 40):
             hold(to_frame(n + k), " (the bumper's under the drain's)")
-        vol = 15
-        for i in range(4):
-            n = to_frame(n + 50)
-            r.m.key("Minus")
-            vol -= 1
-            script[n + 1] = [("vol", vol)]
-            for k in (1, 2, 5, 20):
-                hold(to_frame(n + k), " (volume %d)" % vol)
-        for i in range(4):              # ...and back to 15 for what follows
-            n = to_frame(n + 3)
-            r.m.key("Equal")
     r.m.bp_exec()
     r.m.run()
     print("  MODEL  %s song %d @%d fps: %d frames compared with the model%s, %d difference(s)"
           % (ARMNAME[r.arm], song, fps, seen,
-             " (an effect, a refused effect and the volume among them)" if extras else "", bad))
+             " (an effect and a refused effect among them)" if extras else "", bad))
     return bad
 
 
