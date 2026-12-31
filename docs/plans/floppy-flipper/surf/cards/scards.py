@@ -29,8 +29,8 @@ D1, D2 = L["displays"]
 
 # (name, port 3D8h, port 3D9h, the 16-colour number of each of the picture's four)
 # The background register's low four bits are the first of them: BLUE is the sea, and costs no pixel. A mood is two OUTs in the retrace.
-SETS = [("day: cyan, red, white on blue", 0x2E, 0x31, (1, 11, 12, 15)), ("a wave is here: the light goes down into the sea", 0x2E, 0x39, (9, 11, 12, 15)), ("SUNDAY SET: the sun is low and the sea purple", 0x2E, 0x35, (5, 11, 12, 15)),
-        ("HANG EIGHT: he is pink with it", 0x2A, 0x31, (1, 11, 13, 15)), ("HANG EIGHT, its other beat", 0x2A, 0x35, (5, 11, 13, 15)), ("flat, and the game over: the light goes", 0x2E, 0x21, (1, 3, 4, 7))]
+SETS = [("day: cyan, red, white on blue", 0x2E, 0x31, (1, 11, 12, 15)), ("SUNDAY SET: the sun is low and the sea purple", 0x2E, 0x35, (5, 11, 12, 15)),
+        ("HANG EIGHT: red", 0x2E, 0x31, (1, 11, 12, 15)), ("HANG EIGHT, its other beat: he is pink with it", 0x2A, 0x31, (1, 11, 13, 15)), ("flat, and the game over: the deep goes black", 0x2E, 0x30, (0, 11, 12, 15))]
 CGA_RGB = [(0, 0, 0), (0, 0, 170), (0, 170, 0), (0, 170, 170), (170, 0, 0), (170, 0, 170), (170, 85, 0), (170, 170, 170),
            (85, 85, 85), (85, 85, 255), (85, 255, 85), (85, 255, 255), (255, 85, 85), (255, 85, 255), (255, 255, 85), (255, 255, 255)]
 

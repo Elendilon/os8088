@@ -328,39 +328,32 @@ ffo_look:
     ret
 
 %ifndef FFT_VGA
-; ffo_mood - AL = a CGA's pair of registers. Clobbers AH, BX
+; ffo_mood - AL = a CGA's pair of registers, scards.py SETS: day, a SUNDAY SET, HANG EIGHT's two beats,
+; the deep. A wave has none: its light was the sea's own colour, and under water that is all of the
+; glass (FLIPPER-SPEC 126.15). Clobbers AH
 ffo_mood:
-    mov al, 5                   ; (the game over: while the sun sets, and then as it was. The
-    cmp byte [ffs_state], FFST_OVER ; score, the best and the letters asked for were
-    jne .on                     ; hardly to be read in the dark)
+    mov al, 4                   ; (the game over: while the sun sets, and then as it was)
+    cmp byte [ffs_state], FFST_OVER
+    jne .on
     cmp byte [ffe_clip], 0FFh
     jne .r
 .on:
     call ffo_look
     cmp al, FFOK_DEEP
-    mov al, 5
+    mov al, 4
     je .r
     cmp word [ffs_hang_t], 0
     je .ns
-    call ffo_blink
-    mov al, 3
-    adc al, 0
+    mov al, 2                   ; HIS BEAT is by the steps themselves, 32 of them each: a clock that is
+    test byte [ffs_t], 32       ; looked at now and then made of two tenths what it liked
+    jz .r
+    inc ax
     ret
 .ns:
-    mov al, 2
+    mov al, 1
     cmp word [ffs_sun_t], 0
     jne .r
-    xor bx, bx
-    call .here
-    jbe .wave
-    mov bl, 2
-    call .here
-    ja .day
-.wave:
-    mov al, 1
-    ret
-.day:
-    xor al, al
+    dec ax
 .r:
     ret
 .here:                          ; (over 0 and no more than HERE since it came)

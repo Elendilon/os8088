@@ -10208,7 +10208,7 @@ A game is of the Options' number of balls (`[ffe_balls]`), three in the model.
   and not seven**: the loose things share one cell (120.18), so what is beside the buffer holds both.
 - **The turning pairs' runs lie behind the regions grid** on a VGA (18,688 bytes; `vga_behind()`, `TURN_SEG`), for behind the colours is the cast's second block: 38,916 bytes and 18,884.
 - **The small cards'** plates and flippers are `surf/cards/`'s, whole boxes. A flipper that may be away has four pictures and his two have five; the store has those there are, and `FFQ_SWING4` never asks for a fifth of the six. On a Hercules all eight are behind the regions grid.
-- **The CGA's mood** is six pairs of 3D8h and 3D9h by the state: day, a wave, a SUNDAY SET, HANG EIGHT's two beats, dark. The game over is dark only while its clip plays: the score,
+- **The CGA's mood** is five pairs of 3D8h and 3D9h by the state: day, a SUNDAY SET, HANG EIGHT's two beats, the deep (126.15). The game over is dark only while its clip plays: the score,
   the best and the letters asked for were hardly to be read in it.
 - **Who is in the plate's pose as the picture is laid is the module's to say**: a ring card's lays every box's first. `turn_init` said so of all four of the turning pairs on every card, so on a CGA and a Hercules
   the top arms and the bottom ones held fins nobody had won until 2026-12-27; and `ffo1.py`, which takes each pose from the glass, agreed. It now asks who should be there.
@@ -10871,7 +10871,7 @@ So 640K's looks by VIDEO card and ESCAPEMENT's moods show on an EGA as they do o
 
 **The module begins with the first of a table's own pairs**, not with 2Eh and 30h: a CGA's first image had a black sea.
 
-`flipper-ega-colours` (86Box, an 8088 with an IBM EGA; MartyPC has none): the 23 pairs of four tables, the glass's colours against a CGA's for each. Red with the ground's register left out (`--break ground`).
+`flipper-ega-colours` (86Box, an 8088 with an IBM EGA; MartyPC has none): the 22 pairs of four tables, the glass's colours against a CGA's for each. Red with the ground's register left out (`--break ground`).
 `flipper-ways-first-image-cga`: red on the module before.
 
 ### 124.2 Where the pictures are
@@ -11229,3 +11229,27 @@ The longest rows of late images, up to 13 on a CGA (11 before), are the view goi
 asked each run), and as before with `--break own`, `left`, `eyes`.
 
 **Not there**: the trial's place half way between two of the gulls' twelve, for a tenth of a second (it is another hop's cost for every hop); the splash that stands for a shoal that is met is a loose picture still.
+
+### 126.15 The diver is there, and a CGA's colours keep time (2026-12-31)
+
+The owner, on a CGA: *"the diver constantly disappears (sometimes for seconds, even when not constantly flipping)"*, *"a switch to dim/white that happens when going underwater, sometimes, but not always"*, and *"the flashing during hang eight does not really work either"*.
+
+**The diver.** `ffthere.py` plays and asks at every refresh whether he has half of him in the view, and whether the glass has him. As it was he was gone for 59% and 43% of that on a CGA (two games, up to 4.0 s at once; counted there with all of him in the view) and 23% and 32% on a Hercules. Three causes:
+
+- **A thing over a flipper that the ball is near is put away** (124.6), and what was over one was asked with 22 lines to spare. His lane is under the two flippers by the board, so he went whenever the ball was within 100 lines of them. He meets them by one line on a CGA and by three on a Hercules: he is drawn no higher than
+  `FFOX_DTOP`, and is asked nothing about flippers. `tools/ffsurfc.py` `lane()` holds those numbers to the art.
+- **He was there only with all of him in the view**, and with the ball at the board the view ends in his lane. He is cut at its edge now, as a box is (`FFOX_DSEEN`).
+- **He waited his turn among the gulls**, up to 20 images. Missed, he is the next, and goes in two images with half of a move's time or in six with none (`ffox_missed`, `FFOX_DMOST`, `FFOX_DLATE`).
+
+He is gone for 2% to 3% of it now, 0.45 s at the longest, on both cards. The gulls' twelve places meet no flipper the ball is near for long, and they are as they were.
+
+**The colours**, all of them two OUTs behind the sync:
+
+- **The look was asked with the lamps**: every second asking of the rule, in an image that had the time, some 0.2 s apart and none in a flip. HANG EIGHT's beat was 0.2 s, so what was seen of it was chance. It is asked in every image now, before anything can put it off, and the beat is by the steps' own count, 32 of them each.
+- **HANG EIGHT** changed the sea, which is colour 0 and most of the glass under water, from blue to purple. He is red and pink by turns now, on a sea that stays.
+- **A wave's light is gone**: it was the sea in light blue, and under water, where a wave cannot be seen, a pale glass for half a second.
+- **A ball out of breath** had the palette's dull half: grey for white. The sea goes black for it, and the rest is as bright as it was.
+
+As played (`ffplay.py`, four games a card, half refresh): late a minute 41 before, 43 with the first of the three, 46 with all on a CGA; 27, 20 and 23 on a Hercules. Games differ by as much.
+
+`flipper-ways-there-cga` and `-herc`. Red on the build before.

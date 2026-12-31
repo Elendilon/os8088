@@ -28847,6 +28847,13 @@ SOAK += (
           "frozen machine with nothing logged - the same clock and the same "
           "640KB of memory, or what it measures is not what a player has",
           (("vga", 45),))
+    + _ff("ways-there", ("ffthere.py", "--secs", "42"), _FF_WAYS_SHIPPED,
+          "EIGHT WAYS as it is played on a CGA and a Hercules, two games: the "
+          "diver is on the glass whenever half of him is in the view, but for "
+          "6 of a hundred of that time and half a second at once (FLIPPER-SPEC "
+          "126.15). Red on the build before, which had him away whenever the "
+          "ball was near the flippers over his lane: 23 to 59 of a hundred",
+          (("cga", 75), ("herc", 75)))
     + _ff("ways-raised", ("ffplay.py", "ways", "--secs", "60", "--raised", "--longest", "4", "--between"), _FF_WAYS_SHIPPED,
           "A minute of EIGHT WAYS as it is played: every flipper in the view "
           "that a Shift works is seen raised, however short the tap, and none "

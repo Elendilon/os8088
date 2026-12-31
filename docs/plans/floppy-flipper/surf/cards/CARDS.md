@@ -173,14 +173,13 @@ A VGA moves the water, the waves and the lamps by its colours. Here:
 |---|---|---|---|
 | **a wave comes in**: the far sea left of him, a white line at three places (`swell`) | 1,664 bytes | 2,704 | 16; 13 |
 | **it is here**: the waterline goes white in three places, by the rocks, over his board, by the sand (`surf_l`, `m`, `r`) | 288 | 672 | 4 |
-| ...and the light goes down after it: the sea's own colour goes from blue to light blue, half a second | two OUTs | - | none |
 | ...and the view lifts, as on the VGA | - | - | the camera's |
 | **the surface drifts**: `surf_l` and `surf_r`, a pose a second | in the above | | 4 |
 | **the sun**: long rays and short change places, twice a second | 1,248 | 2,080 | 24; 20 |
-| **HANG EIGHT**: he is pink, and the sea blue and purple by turns with the beat | two OUTs a beat | - | none |
+| **HANG EIGHT**: he is red and pink by turns, a beat of 0.23 s each; the sea stays as it is | two OUTs a beat | - | none |
 | ...and on both: his `glad` eyes and `grin`, the boy's `cheer`, the bulbs round the sign two by two (`bulbs_top`, `bulbs_foot`), the six fins' lamps blinking | 528 | 1,072 | 2 each |
 | **SUNDAY SET**: a purple sea; the gulls' three lamps going round | two OUTs | - | |
-| **flat, the game over**: the dark set | two OUTs | - | |
+| **flat, the game over**: the sea goes black, and everybody stays as bright as he was | two OUTs | - | |
 | lamps: six fins; eight breaths; three gulls; PUSH | 480, 492, 224, 96 | 768, 816, 384, 192 | 3 to 6 |
 
 ![the moods](out/ew-cga-sets.png)
@@ -188,10 +187,9 @@ A VGA moves the water, the waves and the lamps by its colours. Here:
 | mood (`cga_sets`) | 3D8h | 3D9h |
 |---|---|---|
 | day | 2Eh | 31h |
-| a wave is here | 2Eh | 39h |
 | SUNDAY SET | 2Eh | 35h |
-| HANG EIGHT, its two beats | 2Ah | 31h, 35h |
-| flat, the game over | 2Eh | 21h |
+| HANG EIGHT, its two beats | 2Eh, 2Ah | 31h |
+| flat, the game over | 2Eh | 30h |
 
 **The far sea at his right cannot be seen**, for his board's end is in front of it, so a wave comes in on the left alone. On a Hercules, with no colour to help, the line, the white water and the camera's lift are all there is.
 
