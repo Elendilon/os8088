@@ -9,7 +9,7 @@ another; left alone the game goes from GAME OVER to attract by itself with the b
 score taking this one in; Esc gives the window back with the game's score on it; the
 score is in the settings file on the disk, and in the window opened again from it.
 
-    python3 tests/flipper/ffe18.py [vga|cga|herc ...] [--k640|--esc]
+    python3 tests/flipper/ffe18.py [vga|cga|herc ...] [--k640|--esc|--ways]
 """
 import argparse
 import os
@@ -38,10 +38,10 @@ def cfg_of(m, name):
     return p.read_bytes() if p.exists() else b""
 
 
-def run(card, k640, esc=False, limit=600):
+def run(card, k640, esc=False, ways=False, limit=600):
     OUT.mkdir(parents=True, exist_ok=True)
-    name = "whole-%s-%s" % ("k640" if k640 else "esc" if esc else "eh", card)
-    disk = ROOT / "build" / ("640k-360.img" if k640 else "event360.img")
+    name = "whole-%s-%s" % ("k640" if k640 else "esc" if esc else "ways" if ways else "eh", card)
+    disk = ROOT / "build" / ("640k-360.img" if k640 else ffe1.WAYS[card] + "360.img" if ways else "event360.img")
     bad = []
     if esc:
         import ffs1
@@ -53,10 +53,10 @@ def run(card, k640, esc=False, limit=600):
         print("     %-82s %s" % (what, "yes" if ok else "NO  %s" % (got,)), flush=True)
         if not ok:
             bad.append(what)
-    print("==== %s, %s: a whole game" % ("640K" if k640 else "ESCAPEMENT" if esc else "Event Horizon", card))
+    print("==== %s, %s: a whole game" % ("640K" if k640 else "ESCAPEMENT" if esc else "EIGHT WAYS" if ways else "Event Horizon", card))
     with boot() as ui:
         class G(ffe1.Game):
-            TABLE = "ffk640" if k640 else "ffesc" if esc else "ffeh"
+            TABLE = "ffk640" if k640 else "ffesc" if esc else "ffoc" if ways else "ffeh"
         g = G(ui, card)
         m = g.m
         g.start()
@@ -144,8 +144,9 @@ if __name__ == "__main__":
     ap.add_argument("cards", nargs="*", default=["vga", "cga", "herc"])
     ap.add_argument("--k640", action="store_true")
     ap.add_argument("--esc", action="store_true")
+    ap.add_argument("--ways", action="store_true")
     a = ap.parse_args()
     if not os.environ.get("FF_NOBUILD"):
-        subprocess.run(["make", "build/" + ("640k-360.img" if a.k640 else "escape-t720.img" if a.esc else "event360.img")], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
-    ok = [run(c, a.k640, a.esc) for c in a.cards]
+        subprocess.run(["make"] + ["build/" + i for i in (["640k-360.img"] if a.k640 else ["escape-t720.img"] if a.esc else ["eightvga360.img", "eightcga360.img"] if a.ways else ["event360.img"])], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    ok = [run(c, a.k640, a.esc, a.ways) for c in a.cards]
     sys.exit(0 if all(ok) else 1)

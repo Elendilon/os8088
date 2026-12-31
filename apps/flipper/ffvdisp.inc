@@ -55,6 +55,11 @@ ffv_dcap:   dw 0FFFFh           ; what of an image's time the display shown may 
 ffv_dcur:   db 0FFh             ; the display fd_point was last told (0FFh: none)
 ffv_dnone:  db 1                ; no display is in the view
 ffv_dpri:   db 0                ; the view is nearly at the other display
+%ifdef FD_LATCH
+ffv_dcage:  db 0                ; looks the display shown has waited for the time to be copied
+ffv_dpart:  db 0                ; the other has part of a page
+ffv_drest:  db 0                ; the one shown came into the view so
+%endif
 ffv_dmode:  db 0                ; FDM_*
     align 2, db 0
 ffv_dvl:    dw 0                ; the view's first line, as ffv_dpick was told
@@ -241,6 +246,11 @@ ffv_dpick:
     push bx
     call fd_swap
     pop bx
+%ifdef FD_LATCH
+    mov al, [ffv_dpart]         ; (THE VIEW IS AT A PAGE THAT IS HALF WRITTEN: the rest of it now, FFV_DSHOW)
+    mov [ffv_drest], al
+    mov byte [ffv_dpart], 0
+%endif
 .point:
     call ffv_daddr              ; AX, DX = its first byte
     FV_DVIS
@@ -292,6 +302,19 @@ ffv_dlate:
     pushf
     cmp byte [ffv_dcur], 0FFh
     je .x0
+%ifdef FD_LATCH
+    cmp word [fd_src], fd_tcv   ; THE WORDS: the display out of the view first, a row at a time; the one shown has
+    jne .clip                   ; them from there, all in one image (ffv_dcopy)
+    call .other
+    mov ax, [fd_bl]
+    popf
+    jnc .x
+    call ffv_dcopy
+    jz .x
+    or bl, 7
+    jmp short .x
+.clip:
+%endif
     cmp byte [ffv_dpri], 0
     je .shown
     call .other                 ; (the view is nearly at it)
@@ -315,6 +338,14 @@ ffv_dlate:
     cmp cl, [fd_nm]
     je .oth
 .look:
+%ifdef FD_KEPT
+    cmp byte [fd_byrow], 0      ; (the call itself, FD_CALL units, where it is one for a row or two)
+    je .lk
+    cmp ax, FD_CALL + FD_ROWC + FD_ROWB + 1
+    jb .oth
+    sub ax, FD_CALL
+.lk:
+%endif
     push bx
     mov byte [fd_nof], 1        ; (this is spare time: nothing is forced in it)
     call fd_write
@@ -345,6 +376,12 @@ ffv_dlate:
     push bx
     call fd_write2
     pop bx
+%ifdef FD_LATCH
+    pushf
+    mov al, [fd_nd2]
+    mov [ffv_dpart], al
+    popf
+%endif
 %ifdef FD_WHOLE2
     pushf
     shr word [fd_bl], 1
@@ -359,6 +396,133 @@ ffv_dlate:
 .o1:
     mov [fd_bl], ax
     ret
+
+%ifdef FD_LATCH
+; -----------------------------------------------------------------------------
+; ffv_dcopy - WHAT THE DISPLAY SHOWN OWES, OFF THE OTHER ONE, ALL OF IT IN ONE IMAGE OR NONE (FLIPPER-SPEC 126.8;
+; the owner: "once they start changing they need to finish changing"). Both have the same words, two views apart, and
+; an address moved by the latches is four pixels, a third of what drawing them takes. AX = the budget, fd_write's
+; units; no ball lies on the display shown. Nothing goes while the other owes a row itself, nor when it is dearer than
+; what there is: FFV_DSHOW gives it whatever it takes once it has waited FFV_DCWAIT looks, and FFV_DLATE never does, for
+; nothing may run over behind an image's work (a view stood an image too long). A row of the other's that a loose thing
+; lies on is drawn and not copied. ZF = 0: it was done. Keeps BX, DS
+; -----------------------------------------------------------------------------
+FFV_DCWAIT  equ 4
+ffv_dcopy:
+    cmp byte [fd_nd], 0
+    je .none
+    cmp byte [fd_nd2], 0
+    je .has
+    xor cx, cx                  ; (ZF = 1)
+.none:
+    ret
+.has:
+    push bx
+    push es
+    mov si, fd_span
+    mov cx, FD_ROWS
+    mov dx, 4                   ; DX = what it takes: a row three units and half its bytes
+    xor bh, bh
+.c:
+    mov bx, [si]
+    inc si
+    inc si
+    or bh, bh
+    js .cn
+    sub bh, bl
+    mov bl, bh
+    shr bl, 1
+    xor bh, bh
+    add dx, bx
+    add dx, byte 3
+.cn:
+    loop .c
+    cmp dx, ax
+    jbe .go
+    inc byte [ffv_dcage]
+    jns .w
+    dec byte [ffv_dcage]
+.w:
+    xor cx, cx
+    jmp .out
+.go:
+    mov byte [ffv_dcage], 0
+    call ffv_dunder             ; AX, DX = the rows x 2 from and past which things lie on the other
+    push ax
+    push dx
+    call ffv_lmode
+    pop dx
+    pop ax
+    mov es, [fd_dst + 2]
+    xor bx, bx
+.l:
+    mov cx, [bx + fd_span]
+    or ch, ch
+    js .n
+    cmp bx, ax
+    jb .do
+    cmp bx, dx
+    jb .n
+.do:
+    mov word [bx + fd_span], 0FF10h
+    dec byte [fd_nd]
+    sub ch, cl
+    mov si, [bx + fd_rdst2]
+    mov di, [bx + fd_rdst]
+    push ax
+    xor ah, ah
+    mov al, cl
+    shl ax, 1                   ; (a canvas byte is two addresses)
+    add si, ax
+    add di, ax
+    mov cl, ch
+    xor ch, ch
+    inc cx
+    push ds
+    push es
+    pop ds
+    push cx
+    push si
+    push di
+    shl cx, 1
+    rep movsb
+    pop di
+    pop si
+    pop cx
+    pop ds
+    cmp byte [fd_nl], 2         ; (both lines of a dot row are written)
+    jb .one
+    add si, FFV_STRIDE
+    add di, FFV_STRIDE
+    push ds
+    push es
+    pop ds
+    shl cx, 1
+    rep movsb
+    pop ds
+.one:
+    pop ax
+.n:
+    inc bx
+    inc bx
+    cmp bx, 2 * FD_ROWS
+    jb .l
+    mov ax, 4005h
+    mov dx, 3CEh
+    out dx, ax
+    cmp byte [fd_nd], 0
+    je .done
+    mov ax, FD_ALL * 2          ; what is left of them: drawn, now
+    mov byte [fd_nof], 1
+    call fd_write
+    mov byte [fd_nof], 0
+.done:
+    or cl, 1
+.out:
+    pop es
+    pop bx
+    ret
+%endif
 
 ; ffv_dzero - ES:DI = a display's first byte, DX = bytes from a line's end to
 ; the next line's start: its FV_DLINES lines of 32 bytes zeroed. Clobbers AX,

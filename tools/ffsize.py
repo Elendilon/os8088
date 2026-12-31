@@ -185,12 +185,33 @@ def sums(build, out):
     out.write_text("\n".join(lines) + "\n")
 
 
+def keep(o88):
+    """WHAT "RELOAD TABLES" KEEPS, by ffkeep.inc's own reckoning (ff_kin): the window's part and a card's module, each read by whole sectors from the sector it
+    begins in, in FF_KEEPKB. Over it the button keeps nothing and says that a part would not come, and nothing else shows it (126.19)."""
+    import os88pkg
+    room = int(re.search(r"^FF_KEEPKB\s+equ\s+(\d+)", (ROOT / "apps/flipper/ffkeep.inc").read_text(), re.M).group(1)) * 1024
+    img = os88pkg.image_unwrap(o88.read_bytes())
+    at = img.index(b"O88PARTP") + os88pkg.PARTS_HDR
+    rows = [struct.unpack_from("<HHH", img, at + os88pkg.PART_ROW * i + 2) for i in range(len(MODS))]
+    read = lambda row: -(-(row[0] * 16 % 512 + row[2]) // 512) * 512                 # noqa: E731
+    names = [n for n, _ in MODS]
+    need = {n: read(rows[names.index(n)]) + read(rows[names.index("ffshell")]) for n in ("ffvga", "ffcga", "ffherc")}
+    print("  kept by \"Reload tables\", of %d: %s" % (room, ", ".join("%s %d" % q for q in need.items())))
+    over = [n for n, v in need.items() if v > room]
+    if over:
+        print("ffsize: %s and the window's part do not fit FF_KEEPKB (%s)" % (", ".join(over), o88))
+    return 1 if over else 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--build", default="build")
     ap.add_argument("--tables", action="store_true", help="each table's code too (they are built after the package)")
     ap.add_argument("--sums", metavar="FILE", help="write each part's words, added, for the spine (ffkeep.inc ff_psum), and no more")
+    ap.add_argument("--keep", metavar="O88", type=Path, help="does what \"Reload tables\" keeps of this package fit its claim?")
     a = ap.parse_args()
+    if a.keep:
+        sys.exit(keep(a.keep))
     if a.sums:
         return sums(Path(a.build), Path(a.sums))
     bad = sizes(Path(a.build)) + tables(Path(a.build), a.tables) + dup()

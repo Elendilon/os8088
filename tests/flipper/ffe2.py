@@ -46,8 +46,8 @@ RATE = {"vga": 140, "cga": 120, "herc": 100}
 FIELDS = ["x", "y", "vx", "vy", "level", "state", "fp0", "fp1", "fp2", "score",
           "drops", "gate", "ball", "mode", "locks", "mult", "fin", "fin_v"]
 SNAP = struct.Struct("<iihhHHHHHIHHHHHHHIH")        # the 18, and the step count's low word
-BATCH = 40                                    # ffeng.asm FFE_TBATCH
-RUN = 64                                      # ...and the images of a replay between two holds of the host's
+BATCH = 4                                     # ffeng.asm FFE_TBATCH
+RUN = 40                                      # ...and the images of a replay between two holds of the host's: what the log has room for, TCAM's bytes each
 NEV = 8                                       # a step's events that are compared one by one (their count always)
 TCAM = struct.Struct("<HHHBxH")                     # ffe_tlogcam's record: FFE_TCAM bytes
 
@@ -515,7 +515,9 @@ def played(card, images=360):
                         older["canvas"] = None
                 if card == "herc" and pic.yoff is None and prev is not None:
                     pic.wrong(obs, pic.expect(prev), False)      # (finds where the field sits)
-                if prev is not None and prev["frames"] > 1:
+                # (not the first image after the rate was changed: with no state before it there is nothing to say which
+                # image the card's last finished frame is, and one run in six had the one from before the change)
+                if prev is not None and prev["frames"] > 1 and hist:
                     def judged(st):
                         e = pic.expect(st)
                         o = obs

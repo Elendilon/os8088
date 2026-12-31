@@ -21,8 +21,24 @@ FFG_SEND    equ 2               ; its rows go, four a time
 FFG_NDYN    equ 12              ; ops of a page that may change, at most
 FFG_OPS     equ 144             ; bytes of a page's ops, at most (ffpages.py)
 FFG_CNEW    equ 1700            ; PIT counts: a page's ops fetched, its canvas dark;
-FFG_CSEND   equ 1600            ; four rows sent
+%ifdef FFG_PIECES
+FFG_NSEND   equ 2               ; rows sent at a time
+FFG_CSEND   equ 850
+%else
+FFG_NSEND   equ 4
+FFG_CSEND   equ 1600
+%endif
 FFG_CLOOK   equ 400             ; the look at what stands
+%ifdef FFG_PIECES               ; A TABLE THAT HAS LITTLE TIME AN IMAGE draws letters and cells a few at a time: PIT counts
+FFG_NBIG    equ 3               ; of so many large letters,
+FFG_CBIG    equ 1008
+FFG_NSMALL  equ 5               ; of small ones,
+FFG_CSMALL  equ 1104
+FFG_NCELLS  equ 4               ; of a bar's cells;
+FFG_CCELLS  equ 2500
+FFG_CWORDS  equ 400             ; and of the look at which letters, and at a value
+FFG_CVALUE  equ 800
+%endif
 
 ; ffg_asked - the end of a table's FFTH_PAGEQ: AL = the page -> AH = 6, CF = 1: the whole
 ; display is its own. When the last text up was the engine's (a pause, a refusal, the
@@ -54,6 +70,10 @@ ffg_run:
     jc .r                       ; (past a word since the present: nothing has the time)
     cmp al, [ffg_pg]
     je .same
+%ifdef FFG_WHOLE
+    cmp byte [ffg_st], FFG_SEND ; (a page of which the module has a part goes to it whole, whatever is said by
+    je .send                    ; now: half of it under half of another was on the glass)
+%endif
     push ax
     mov bx, FFG_CNEW
     call ffg_time
@@ -71,14 +91,32 @@ ffg_run:
     call ffg_cost
     call ffg_time
     jc .back
+%ifdef FFG_PIECES
+    push si
+    cmp byte [ffg_part], 0      ; (its rest: what it says was kept with its first piece)
+    jne .piece
+    call ffg_sig
+    call ffg_keep
+.piece:
+    call ffg_draw
+    pop si
+    cmp byte [ffg_part], 0
+    je .l
+    mov [ffg_op], si            ; (this one again, from where it is)
+%else
     call ffg_sig
     call ffg_keep
     call ffg_draw
+%endif
     jmp short .l
 .back:
     mov [ffg_op], si            ; (this one again)
     jmp short .done
 .drawn:
+%ifdef FFG_WHOLE
+    call FFG_WHOLE              ; (...and none goes while the glass has part of the one before)
+    jnz .done
+%endif
     mov byte [ffg_st], FFG_SEND
     mov byte [ffg_y], 0
 .send:
@@ -86,9 +124,9 @@ ffg_run:
     call ffg_time
     jc .done
     mov dh, [ffg_y]
-    mov ch, 4
+    mov ch, FFG_NSEND
     call ffg_rows
-    add byte [ffg_y], 4
+    add byte [ffg_y], FFG_NSEND
     cmp byte [ffg_y], 24
     jb .send
     mov byte [ffg_st], FFG_LIVE
@@ -100,6 +138,12 @@ ffg_run:
     mov word [ffe_dleft], 0
 .r:
     mov al, [ffg_more]
+%ifdef FFG_WHOLE
+    cmp byte [ffg_st], FFG_SEND ; (2: A PART OF IT IS WITH THE MODULE, and none of that is for a VGA's glass till all
+    jne .r1                     ; of it is there)
+    inc ax
+.r1:
+%endif
     ret
 .live:                          ; THE PAGE STANDS: what has changed of it. (The clock was
     cmp word [ffe_dleft], FFG_CLOOK ; read a dozen counts ago: not again, 560 clocks)
@@ -167,6 +211,32 @@ ffg_time:
 ffg_cost:
     mov bl, [si + 1]
     and bx, 15
+%ifdef FFG_PIECES
+    cmp byte [ffg_st], FFG_LIVE
+    je .whole
+    cmp bl, 5
+    je .pb
+    cmp bl, 2
+    ja .whole
+    mov bl, [.pt - 1 + bx]      ; so many letters...
+    cmp byte [ffg_part], 0
+    jne .pr
+    add bl, FFG_CWORDS / 16     ; ...and which they are
+    test byte [si + 1], 20h
+    jz .pr
+    add bl, FFG_CVALUE / 16     ; ...with a value among them, and what stood there dark
+    jmp short .pr
+.pb:
+    cmp byte [si + 11], 0
+    je .whole
+    mov bl, FFG_CCELLS / 16
+.pr:
+    mov cl, 4
+    shl bx, cl
+    ret
+.pt: db FFG_CSMALL / 16, FFG_CBIG / 16
+.whole:
+%endif
     cmp bl, 5
     jne .n
     cmp byte [si + 11], 0       ; (a bar in cells, all of them)
@@ -230,6 +300,9 @@ ffg_cost:
 ffg_new:
     mov [ffg_pg], al
     mov byte [ffg_st], FFG_DRAW
+%ifdef FFG_PIECES
+    mov byte [ffg_part], 0
+%endif
     push ds
     pop es
     xor ah, ah
@@ -426,6 +499,10 @@ ffg_draw:
     ret
 .t5:
 .t3:
+%ifdef FFG_PIECES
+    cmp byte [ffg_part], 0
+    jne .more
+%endif
     call ffg_words              ; [ffg_buf]: its characters, CX how many
     mov al, [si + 1]
     and al, 15
@@ -463,7 +540,15 @@ ffg_draw:
     mov ax, [si + 5]
     mov [ffg_rc], ax
     test byte [si + 1], 1
+%ifdef FFG_PIECES
+    jz .c5
+    cmp byte [ffg_st], FFG_LIVE ; (a page that is being made is dark there)
+    jne .nc
+    jmp short .cls
+.c5:
+%else
     jnz .cls
+%endif
     mov al, [ffg_df]            ; (in the big letters, of the same length at the
                                 ; same place: what differs goes over it alone)
     mov ch, dl
@@ -475,6 +560,10 @@ ffg_draw:
     jnz .nc
 .cls0:
     mov byte [ffg_df], 0
+%ifdef FFG_PIECES
+    cmp byte [ffg_st], FFG_LIVE
+    jne .nc
+%endif
 .cls:
     push dx
     push cx
@@ -504,6 +593,41 @@ ffg_draw:
 .nb:
     mov al, [si + 4]
     call .shade
+%ifdef FFG_PIECES
+    cmp byte [ffg_st], FFG_LIVE
+    je .all
+    mov [ffg_psh], al           ; BY PIECES, FFG_NBIG letters or FFG_NSMALL a time: what it says, where and in which
+    mov [ffg_pdx], dx           ; shade are the first piece's
+    mov word [ffg_psi], ffg_buf
+    mov al, [ffg_n]
+    mov [ffg_part], al
+.more:
+    mov bx, FFG_NBIG | 6 << 8
+    test byte [si + 1], 1
+    jz .m1
+    mov bx, FFG_NSMALL | 4 << 8
+.m1:
+    mov al, [ffg_part]          ; AL = the letters of this one
+    cmp al, bl
+    jbe .m2
+    mov al, bl
+.m2:
+    sub [ffg_part], al
+    mov [ffg_n], al
+    mov dx, [ffg_pdx]
+    mov cl, al
+    mul bh
+    add [ffg_pdx], al
+    xor ch, ch
+    mov bx, si
+    mov si, [ffg_psi]
+    add [ffg_psi], cx
+    mov al, [ffg_psh]
+    test byte [bx + 1], 1
+    jz ffg_big
+    jmp ffg_small
+.all:
+%endif
     push cx
     push si
     test byte [si + 1], 1
@@ -591,6 +715,36 @@ ffg_draw:
     call .span
     xor cx, cx                  ; from CL to CH of it: all, or since the last
     mov ch, [si + 4]
+%ifdef FFG_PIECES
+    cmp byte [ffg_st], FFG_LIVE ; (cells, FFG_NCELLS a time: [ffg_part] = its dots to come)
+    je .bl
+    cmp byte [si + 11], 0
+    je .bl
+    cmp byte [ffg_part], 0
+    je .bf
+    mov cl, ch
+    sub cl, [ffg_part]
+.bf:
+    push ax
+    mov al, [si + 10]
+    add al, [si + 11]
+%if FFG_NCELLS != 4
+ %error "ffg_draw: a piece of a bar is four cells"
+%endif
+    shl al, 1
+    shl al, 1
+    add al, cl
+    cmp al, ch
+    jbe .bn
+    mov al, ch
+.bn:
+    sub ch, al
+    mov [ffg_part], ch
+    mov ch, al
+    pop ax
+    jmp short .bw
+.bl:
+%endif
     cmp byte [ffg_df], 0
     je .bw
     mov cx, [ffg_old]
@@ -1108,6 +1262,47 @@ ffg_big:
 .e1:
     mov es, [ffe_l + FFL_VDS]
     mov dx, [ffg_lv]
+%ifdef FFG_PIECES
+    cmp byte [ffg_st], FFG_LIVE
+    je .c
+    xor bh, bh                  ; ON A CANVAS THAT IS DARK: nothing of it is to be kept, and nothing there is compared
+.f:
+    lodsb
+    mov [si + ffg_lt - ffg_buf - 1], al
+    push si
+    sub al, ' '
+    xor ah, ah
+    mov bp, ax
+    shl ax, 1
+    shl ax, 1
+    shl ax, 1
+    sub ax, bp
+    add ax, [ffg_f5]
+    mov bp, ax
+    mov si, cx
+%assign FFG_R 0
+%rep 7
+    mov bl, [es:bp + FFG_R]
+    mov ax, [es:bx + si]
+    and ax, dx
+    xchg al, ah
+    or [di + 16 * FFG_R], ax
+ %assign FFG_R FFG_R + 1
+%endrep
+    pop si
+    inc di
+    cmp cx, [ffg_dbl]           ; (six dots on: a byte and a half)
+    je .fh
+    sub cx, 64
+    inc di
+    jmp short .fn
+.fh:
+    add cx, 64
+.fn:
+    dec byte [ffg_n]
+    jnz .f
+    ret
+%endif
 .c:
     mov al, [si]
     cmp byte [ffg_df], 0
@@ -1188,6 +1383,12 @@ ffg_df:     db 0                ; 1: over what stands, by the difference
             align 2, db 0
 ffg_rc:     dw 0                ; what was drawn: its first byte, how many
 ffg_old:    dw 0
+%ifdef FFG_PIECES
+ffg_psi:    dw 0                ; the letters to come: which...
+ffg_pdx:    dw 0                ; ...the dot and the row...
+ffg_psh:    db 0                ; ...their shade...
+ffg_part:   db 0                ; ...and how many (a bar's, in dots): 0, no op is half drawn
+%endif
 ffg_bw:     dw 0
 ffg_km:     dw 0
 ffg_lx:     dw 0

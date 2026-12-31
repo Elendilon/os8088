@@ -345,16 +345,7 @@ fpk_unpack:
     stosb
     jmp .top
 .long:                          ; a length without one
-    FPK_BYTE
-    xor ah, ah
-    or al, al
-    jnz .l1
-    FPK_BYTE
-    mov dl, al
-    FPK_BYTE
-    mov ah, al
-    mov al, dl
-.l1:
+    call fpk_long
     cmp ax, 2                   ; (.near reckons with two)
     jb .bad3
     cmp ax, FPK_TOP
@@ -362,6 +353,25 @@ fpk_unpack:
     call fpk_hold
 .l2:
     jmp .offset
+
+; fpk_long - AX = a length that has no code. Clobbers DL
+fpk_long:
+    call fpk_eight
+    xor ah, ah
+    or al, al
+    jnz fpk_r
+    call fpk_eight
+    mov dl, al
+    call fpk_eight
+    mov ah, al
+    mov al, dl
+fpk_r:
+    ret
+
+; fpk_eight - AL = the stream's next eight bits
+fpk_eight:
+    FPK_BYTE
+    ret
 
 ; fpk_hold - the next copy goes by ..@fpk_chk. Called with our DS below the return address;
 ; clobbers BX

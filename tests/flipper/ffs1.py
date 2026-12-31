@@ -14,6 +14,7 @@ image stands are seen. FF_NOBUILD=1: build/ is there already. FF_SPLITBREAK=1: t
 that a bank is whole before its end is shown is taken out, to see this fail.
 """
 import argparse
+import json
 import os
 import struct
 import subprocess
@@ -191,6 +192,7 @@ class Picture(ffe1.Picture):
         for bx, by in self.d["disp"]:
             bad[max(by - top, 0):max(by + 48 - top, 0), bx * 4:bx * 4 + 128] = False
         ys, xs = np.nonzero(bad)
+        self.bad = bad
         self.where = "" if not len(xs) else "x %d-%d, lines %d-%d of the view, entries %s" % (
             xs.min(), xs.max(), ys.min(), ys.max(), sorted(set(exp[bad].tolist()))[:12])
         zoned = (exp >= 192) | ((exp >= 48) & (exp < 64))
@@ -233,8 +235,59 @@ def boxes(pic, obs, older, st):
     return best
 
 
-def follow(g, pic, n, act=None, shots=None):
-    """n images, both their refreshes judged. act(i): called before image i. -> (judged, wrong, the other
+def wreck(g):
+    """AN IMAGE THAT NEVER ENDED (seen once, FLIPPER-SPEC 120.20): where the guest is, over some samples and then step by step, what the interrupt controller holds, the stack, the engine's
+    counts and the writer's; and all of its memory, in build/flipper/wreck.mem, with a picture."""
+    m = g.m
+    m.pause()
+    at = sorted([(g.ebase + a, "engine " + k) for k, a in g.e.items() if not k.startswith("..@")] + [(g.vbase + a, "module " + k) for k, a in g.v.items() if not k.startswith("..@")]
+                + [(g.base + a, "spine " + k) for k, a in g.s.items() if not k.startswith("..@")])
+
+    def name():
+        st = m.status()
+        a = m.lin(st["cs"], st["ip"])
+        i = __import__("bisect").bisect_right(at, (a, "~")) - 1
+        return "%s+%x" % (at[i][1], a - at[i][0]) if i >= 0 and a - at[i][0] < 4000 else "%04x:%04x" % (st["cs"], st["ip"])
+    r = m.regs()
+    print("     THE GUEST: %s" % {k: "%04x" % v for k, v in r.items() if isinstance(v, int)})
+    print("     its stack: %s" % " ".join("%04x" % v for v in struct.unpack("<48H", m.read(m.lin(r["ss"], r["sp"]), 96))))
+    (ffe1.OUT / "wreck.mem").write_bytes(b"".join(m.read(a, 0x8000) for a in range(0, 0xA0000, 0x8000)))
+    M.write_png_rgb(str(ffe1.OUT / "wreck.png"), *m.fbuf())
+    for who, names, ask in (("engine", "ffe_frames ffe_miss ffe_owe ffe_long ffe_quiet ffe_tgo ffe_ti ffe_tn ffe_cam ffe_ppit ffe_pitl ffe_subs ffe_psubs", (g.e, g.eat)),
+                            ("module", "ffv_line ffv_cur ffv_oln cst_any cst_left cst_spin cst_hit cst_go", (g.v, g.vat))):
+        print("     the %s: %s" % (who, ", ".join("%s %04x" % (n, g.word(ask[1](n))) for n in names.split() if n in ask[0])))
+    print("     interrupts masked %02x" % m.inb(0x21))
+    m.outb(0x20, 0x0B)
+    print("     ...in service %02x" % m.inb(0x20))
+    seen = {}
+    for _ in range(80):
+        m.step(1999)
+        seen[name()] = seen.get(name(), 0) + 1
+    print("     where it is: %s" % sorted(seen.items(), key=lambda v: -v[1])[:24])
+    walk = []
+    for _ in range(120):
+        m.step(1)
+        walk.append(name())
+    print("     step by step: %s" % " ".join(walk))
+
+
+def keep(g, pic, obs, st, older, now):
+    """THE FIRST WRONG IMAGE OF A RUN IS KEPT, for one that comes one run in ten and is not to be had again: build/flipper/trap-CARD.png, .mem (the 640KB, then the card's 64KB from
+    B0000h or A0000h) and .json: the states about it, and which pixels are wrong, by row and column, with what is there and what was expected."""
+    m, out = g.m, ffe1.OUT / ("trap-%s" % g.card)
+    M.write_png_rgb(str(out) + ".png", *m.fbuf())
+    Path(str(out) + ".mem").write_bytes(b"".join(m.read(a, 0x8000) for a in list(range(0, 0xA0000, 0x8000)) + ([0xA0000, 0xA8000] if g.card == "vga" else [0xB0000, 0xB8000])))
+    e = pic.expect(st)
+    y, x = (pic.yoff if g.card == "herc" else None) or (0, 0)
+    o = obs[y:y + e.shape[0], x:x + e.shape[1]]
+    e = e[:o.shape[0], :o.shape[1]]
+    off = [(int(a), int(b), int(o[a, b]), int(e[a, b])) for a, b in zip(*(o != e).nonzero())] if o.ndim == 2 else []
+    Path(str(out) + ".json").write_text(json.dumps(dict(st=st, older=older, now=now, off=off[:4000], offs=len(off)), default=lambda v: v.hex() if isinstance(v, (bytes, bytearray)) else str(v)))
+    print("     (kept: %s.png, .mem, .json)" % out)
+
+
+def follow(g, pic, n, act=None, shots=None, every=1):
+    """n images, both their refreshes judged (every: the last refresh of one image in so many, and of the rest what was told). act(i): called before image i. -> (judged, wrong, the other
     end's, images whose view the palette held, late)."""
     m = g.m
     end, mid = g.eat("..@ffe_t_end"), g.eat("..@ffe_t_mrise")
@@ -244,12 +297,20 @@ def follow(g, pic, n, act=None, shots=None):
     assert m.wait_stop(60) == "breakpoint"
     st, older, seen, bad, others, held, i, behind = g.state(), None, 0, 0, 0, 0, 0, []
     miss0 = st["miss"]
-    m.bp_exec(end, mid)
+    m.bp_exec(end, *([mid] if every == 1 else []))
     while i < n:
         if act:
             act(i)
         m.run()
-        assert m.wait_stop(60) == "breakpoint"
+        why = m.wait_stop(60)
+        if why != "breakpoint":
+            wreck(g)
+        assert why == "breakpoint", "image %d never ended: %s" % (i, why)
+        if i % every:
+            older, st = st, g.state()
+            pic.note(st)
+            i += 1
+            continue
         s = m.status()
         obs = pic.observed(m)
         at_end = m.lin(s["cs"], s["ip"]) == end
@@ -261,6 +322,8 @@ def follow(g, pic, n, act=None, shots=None):
         where = pic.where
         if w:
             w, q = min(pic.either(obs, st, older), pic.either(obs, dict(st, pose=now["pose"]), st))
+        if w and at_end:                           # (an image whose work ends a refresh behind its own flip: the finished frame is its own)
+            w, q = min((w, q), pic.judge(obs, now)[:2])
         if w and g.card != "vga":                  # (...or a box as the beam went by it)
             for a, b in ((older, now), (older, st), (st, now)):
                 if w and a:
@@ -277,8 +340,10 @@ def follow(g, pic, n, act=None, shots=None):
         elif w:
             bad += 1
             others += q
-        if w and bad + len(behind) <= 6:
+        if w and bad + len(behind) <= pic.__dict__.get("most", 6):
             M.write_png_rgb(str(ffe1.OUT / ("s1-%s-wrong%d.png" % (g.card, bad + len(behind)))), *m.fbuf())
+            if bad == 1 and (at_end or q):
+                keep(g, pic, obs, st, older, now)
             print("     wrong frame (%s): %d pixels, %d the other end's; %s; image %d, view %d, ball %d,%d frame %d, poses %s"
                   % ("end" if at_end else "mid", w, q, where, st["frames"], st["cam"], st["bx"], st["by"], st["bfr"], st["pose"][:4]))
         if at_end:

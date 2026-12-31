@@ -1001,16 +1001,22 @@ fn note_resumed() {
 // half the guest's free speed with seven breakpoints a frame. `bplog` reads
 // and empties the record. A log hit is NOT a stop: `stops` does not move, so
 // wait_stop/advance and a pump running beside it see only the real ones.
+//
+// `"peek": [[addr, len], ...]` beside `"log"` keeps those bytes of guest memory
+// as they are AT the hit, so the state of every image a game presents is read
+// with the guest never stopped (tests/flipper/ffplay.py): `bplog`'s hit is then
+// [address, cycles, hex]. The read is `read`'s own, which no device sees.
 struct BpLog {
     addrs:   Vec<u32>,
-    hits:    Vec<(u32, u64)>,
+    peeks:   Vec<(u32, Vec<(usize, usize)>)>,
+    hits:    Vec<(u32, u64, String)>,
     cap:     usize,
     total:   u64,
     dropped: u64,
 }
 
 static BPLOG: Mutex<BpLog> = Mutex::new(BpLog {
-    addrs: Vec::new(), hits: Vec::new(), cap: 1 << 20, total: 0, dropped: 0,
+    addrs: Vec::new(), peeks: Vec::new(), hits: Vec::new(), cap: 1 << 20, total: 0, dropped: 0,
 });
 
 /// After any `machine.run`: while the machine is sitting on a LOGGING
@@ -1032,7 +1038,13 @@ fn log_pass(machine: &mut Machine, exec: &mut ExecutionControl) {
             lg.total += 1;
             if lg.hits.len() < lg.cap {
                 let c = machine.cpu_cycles();
-                lg.hits.push((flat, c));
+                let mut seen = String::new();
+                if let Some((_, list)) = lg.peeks.iter().find(|(a, _)| *a == flat) {
+                    for (addr, len) in list {
+                        seen.push_str(&hex_encode(&machine.bus().get_vec_at_ex(*addr, *len)));
+                    }
+                }
+                lg.hits.push((flat, c, seen));
             }
             else {
                 lg.dropped += 1;
@@ -1048,7 +1060,9 @@ fn log_pass(machine: &mut Machine, exec: &mut ExecutionControl) {
 fn bplog_read(req: &Value) -> Value {
     let keep = req.get("keep").and_then(Value::as_bool).unwrap_or(false);
     let mut lg = BPLOG.lock().unwrap();
-    let hits: Vec<Value> = lg.hits.iter().map(|(a, c)| json!([a, c])).collect();
+    let hits: Vec<Value> = lg.hits.iter().map(|(a, c, p)| {
+        if p.is_empty() { json!([a, c]) } else { json!([a, c, p]) }
+    }).collect();
     if !keep {
         lg.hits.clear();
     }
@@ -1524,6 +1538,7 @@ fn breakpoints(machine: &mut Machine, req: &Value) -> Value {
     };
     let mut bps: Vec<BreakPointType> = Vec::new();
     let mut logs: Vec<u32> = Vec::new();
+    let mut peeks: Vec<(u32, Vec<(usize, usize)>)> = Vec::new();
     for item in list {
         let kind = item.get("type").and_then(Value::as_str).unwrap_or("exec");
         let addr = item.get("addr").and_then(Value::as_u64).unwrap_or(0) as u32;
@@ -1534,6 +1549,18 @@ fn breakpoints(machine: &mut Machine, req: &Value) -> Value {
                 "exec" => logs.push(addr & 0xFFFFF),
                 "execseg" => logs.push((((seg as u32) << 4) + off as u32) & 0xFFFFF),
                 _ => return err("a logging breakpoint must be exec or execseg"),
+            }
+            if let Some(list) = item.get("peek").and_then(Value::as_array) {
+                let mut what = Vec::new();
+                for p in list {
+                    let a = p.get(0).and_then(Value::as_u64).unwrap_or(0) as usize;
+                    let n = p.get(1).and_then(Value::as_u64).unwrap_or(0) as usize;
+                    if n == 0 || n > 4096 || a + n > (1 << 20) {
+                        return err("a peek is [address, 1..4096], under 1MB");
+                    }
+                    what.push((a, n));
+                }
+                peeks.push((*logs.last().unwrap(), what));
             }
         }
         // The segmented forms are FOLDED TO FLAT here rather than passed
@@ -1571,6 +1598,7 @@ fn breakpoints(machine: &mut Machine, req: &Value) -> Value {
     {
         let mut lg = BPLOG.lock().unwrap();
         lg.addrs = logs;
+        lg.peeks = peeks;
         lg.hits.clear();
         lg.total = 0;
         lg.dropped = 0;
@@ -1703,9 +1731,9 @@ fn cards(machine: &mut Machine) -> Value {
         let info = with_card(machine, idx, |c| {
             let ext = c.display_extents();
             let dm = c.display_mode();
-            (format!("{:?}", dm), ext.field_w, ext.field_h, c.frame_count())
+            (format!("{:?}", dm), ext.field_w, ext.field_h, c.frame_count(), c.held_ticks())
         });
-        let (mode, fw, fh, frames) = match info {
+        let (mode, fw, fh, frames, held) = match info {
             Ok(v) => v,
             Err(e) => return err(&e),
         };
@@ -1717,6 +1745,10 @@ fn cards(machine: &mut Machine) -> Value {
             "field_w": fw,
             "field_h": fh,
             "frames": frames,
+            // system ticks (three a 4.77 MHz clock) a byte read / written is
+            // held for: patches/20-vga-wait-states.patch, 0 unless asked
+            "read_wait_ticks": held.0,
+            "write_wait_ticks": held.1,
         }));
     }
     json!({"ok": true, "count": out.len(), "cards": out})
@@ -2369,6 +2401,18 @@ fn advance(machine: &mut Machine, exec: &mut ExecutionControl, req: &Value,
         Err(e) => return err(&e),
     };
     let batch = ((machine.get_cpu_mhz() * 1_000_000.0) / 4000.0).max(1.0) as u32;
+    // `exact` with `cycles`: the last batch is cut to what is left, so it ends at
+    // the first instruction past the target and not up to a batch later. A
+    // logging breakpoint starts a new batch where it hits, so without this two
+    // runs that differ only in what they LOG end their advances at different
+    // places, and an input sent there lands differently.
+    let exact = req.get("exact").and_then(Value::as_bool).unwrap_or(false);
+    // `sample`: every so many cycles, WHERE THE CPU IS - [cycles, linear address]
+    // in `samples` - for a profile of a stretch with one round trip.
+    let sample = req.get("sample").and_then(Value::as_u64).unwrap_or(0);
+    let batch = if sample > 0 { (batch as u64).min(sample) as u32 } else { batch };
+    let mut samples: Vec<Value> = Vec::new();
+    let mut next = machine.cpu_cycles() + sample;
     let c0 = machine.cpu_cycles();
     let f0 = card_frames(machine, idx).unwrap_or(0);
     let started = Instant::now();
@@ -2391,8 +2435,20 @@ fn advance(machine: &mut Machine, exec: &mut ExecutionControl, req: &Value,
     exec.set_op(ExecutionOperation::Run);
     exec.set_state(ExecutionState::Running);
     loop {
-        machine.run(batch, exec);
+        let n = match (exact, want_cycles) {
+            (true, Some(n)) => {
+                (batch as u64).min((c0 + n).saturating_sub(machine.cpu_cycles()).max(1)) as u32
+            }
+            _ => batch,
+        };
+        machine.run(n, exec);
         log_pass(machine, exec);
+        if sample > 0 && machine.cpu_cycles() >= next && samples.len() < 100_000 {
+            let cs = machine.cpu().get_register16(Register16::CS) as u32;
+            let ip = machine.cpu_mut().get_ip() as u32;
+            samples.push(json!([machine.cpu_cycles(), ((cs << 4) + ip) & 0xFFFFF]));
+            next = machine.cpu_cycles() + sample;
+        }
         // DRAIN THE CAPTURES HERE TOO, as run_loop does after a free-running
         // batch. Without it a capture lost every sample of an `advance`: the
         // Sound Blaster's bounded channel dropped them and an OPL's came back
@@ -2430,6 +2486,9 @@ fn advance(machine: &mut Machine, exec: &mut ExecutionControl, req: &Value,
     v["advanced_cycles"] = json!(machine.cpu_cycles() - c0);
     v["advanced_frames"] = json!(card_frames(machine, idx).unwrap_or(f0).saturating_sub(f0));
     v["card"] = json!(idx);
+    if sample > 0 {
+        v["samples"] = json!(samples);
+    }
     v
 }
 

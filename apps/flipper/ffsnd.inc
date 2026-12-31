@@ -37,9 +37,7 @@
 ;               _OFF) picks the arm; [fs_arm] says which opened (FS_A_*)
 ;   fs_song     DX = a song part's segment (EHM<n>.BIN at offset 0): from its
 ;               top.  DX = 0 stops the music
-;   fs_stop     the music's keys up; the effect channel goes on
-;   fs_vol      AL = the music's volume, 0 - 15 (15 as written; the AdLib's
-;               alone - the speaker has no level)
+;   (tools/ffmusic.py has a stop and a volume for the music too: nobody here asks for either)
 ;   fs_sfx      AL = an effect (ffsndgen.inc's FSX_*), AH = its priority (0:
 ;               the effect's own), DX = its strength (0: as written). It
 ;               plays unless the channel holds one of a HIGHER priority
@@ -68,7 +66,7 @@
 ;               speaker off, every AdLib key up (one batch of at most 8
 ;               registers). While paused fs_frame does nothing - it may be
 ;               called, and the time is not owed afterwards - and fs_sfx is
-;               dropped; fs_song, fs_cut, fs_back, fs_sting and fs_vol are
+;               dropped; fs_song, fs_cut, fs_back and fs_sting are
 ;               taken and are heard from fs_resume. Twice is once
 ;   fs_resume   on from where it stopped: the same row, the same sub-tick,
 ;               a cut still waiting for its bar, an effect where it was.
@@ -109,7 +107,7 @@
 ;                                  event map; ONE slot (Bonanza's bzs_nfx was
 ;                                  always 1 and its second slot never used)
 ;   fs_song,    bzs_rstart :893    (bzs_gfetch/bzs_csong found the song in a
-;   fs_stop,                       course part; here the caller hands the
+;                                  course part; here the caller hands the
 ;   fs_rstart                      segment over)
 ;   fs_ptab     bzs_ptab :300
 ;   fs_run, fs_steps  :969, :977   fs_pattern :1003   fs_mtick :1056
@@ -123,9 +121,7 @@
 ;   fs_vpitch :1339   fs_clamp :1378   fs_fxtick, fs_fx1 :1391 (one slot)
 ;   fs_rand :1500   fs_output :1515   fs_spk :1532   fs_hz :1638
 ;   fs_tab :1666   fs_fnum :1702   fs_fm :1738   fs_patch :1981
-;   fs_fmv      bzs_fmv :1806      CHANGED: +4 instructions - the music's
-;                                  volume (fs_vol) taken off a music voice's
-;   fs_vol      NEW, no ancestor
+;   fs_fmv      bzs_fmv :1806      as it was
 ;   fs_cut, fs_back, fs_sting, fs_nxord, fs_ctx   NEW, no ancestor: they set
 ;               up fs_rstart, which now starts at an order row (fs_ord0), and
 ;               fs_mtick's bar line, which now ends a sting and takes a cut
@@ -301,7 +297,6 @@ FSF_SIZE    equ 22
 FSVAR fs_mode,1                 ; the player's choice: FS_M_* (the includer's to set)
 FSVAR fs_arm,1                  ; the arm open now: FS_A_*
 FSVAR fs_live,1                 ; 1: a song is playing
-FSVAR fs_matt,1                 ; the music's volume, as steps taken OFF (15 - fs_vol's AL)
 FSVAR fs_pseg,2                 ; the sound part's segment, 0 none
 FSVAR fs_mseg,2                 ; the song's segment, 0 none
 FSVAR fs_acc,2                  ; PIT counts not yet stepped (under FS_SUB)
@@ -444,9 +439,7 @@ fs_open:
     loop .h
     jmp short .fx
 .spk:
-    mov byte [fs_arm], FS_A_SPK
-    mov word [fs_shz], 0
-    mov word [fs_spit], 0
+    call fs_spkarm
 .fx:
     mov di, fs_v                ; each voice's bit
     mov al, 1
@@ -471,15 +464,9 @@ fs_open:
     pop ax
     ret
 
-; fs_song - the song at segment DX from its top; DX = 0, or fs_stop: the music
+; fs_song - the song at segment DX from its top; DX = 0: the music
 ; stops (its keys go up at the next fs_frame) and the effect channel goes on.
 ; Under FS_M_FX a song is taken and not played.  Preserves all.
-fs_stop:
-    push dx
-    xor dx, dx
-    call fs_song
-    pop dx
-    ret
 fs_song:
     mov [fs_mseg], dx
     mov word [fs_stg], 0        ; (it ends a sting and forgets a waiting cut;
@@ -829,23 +816,6 @@ fs_resume:
     pop bx
     pop ax
 .q:
-    ret
-
-; fs_vol - the music's volume AL, 0 - 15 (15: as written).  On the AdLib each
-; step under 15 is a step off every music voice's own volume (1.5 dB), down
-; to its 0; the effect keeps its level.  The speaker has no level.
-; Preserves all.
-fs_vol:
-    push ax
-    cmp al, 15
-    jbe .v
-    mov al, 15
-.v:
-    sub al, 15
-    neg al
-    mov [fs_matt], al
-    or byte [fs_dirty], 3Fh     ; the voices sounding now take it too
-    pop ax
     ret
 
 ; fs_close - silence, and the chip given back (bzs_close).  Every way out.
@@ -2091,7 +2061,7 @@ fs_fnum:
 fs_fm:
     mov word [fs_fmn], 0
     test byte [fs_dirty], 7Fh  ; (the usual frame: the chip has caught up)
-    jz .r
+    jz fs_spkr
     push bp
     mov bp, fs_fmb
     cld
@@ -2147,7 +2117,7 @@ fs_fm:
     sub cx, fs_fmb
     shr cx, 1
     mov [fs_fmn], cx
-    jcxz .r
+    jcxz fs_spkr
     push es
     push ds
     pop es
@@ -2158,11 +2128,13 @@ fs_fm:
     call OSAPI_DRV_CALL
 ..@fs_t_back:
     pop es
-    jnc .r
-    mov byte [fs_arm], FS_A_SPK ; the claim is gone: the speaker from here
+    jnc fs_spkr
+                                ; the claim is gone: the speaker from here
+fs_spkarm:                      ; (and fs_open's)
+    mov byte [fs_arm], FS_A_SPK
     mov word [fs_shz], 0
     mov word [fs_spit], 0
-.r:
+fs_spkr:
     ret
 
 ; the serving order - the effect (fs_fm's own lines), then lead, drums, bass,
@@ -2230,10 +2202,6 @@ fs_fmv:
     add di, FSV_SIZE
 .vv:
     mov al, [bx + FSV_VOL]
-    sub al, [fs_matt]           ; (NEW) the music's volume: fs_vol's steps off
-    jnc .va                     ; the note's own, down to 0
-    xor al, al
-.va:
     add bx, FSV_RETRIG
 .want:                          ; CH on, DX the pitch, ES:SI the instrument,
     or ch, ch                   ; AL the volume, CL the channel, BX -> the

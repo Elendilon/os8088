@@ -30,7 +30,7 @@ pad; no drums but a slow heart and bubbles going up. The page changes dress when
 | **Other People's Feet** `otherfeet` | the heist: a walking bass, a clarinet on tiptoe that waits, and an innocent organ in the middle | D minor, 126 | 60.9 s | 1,957 |
 | **Sunday Set** `sundayset` | steel pan and hand drums, everything leaning three, three and two | C, 117 | 65.6 s | 1,721 |
 
-The bank is 518 bytes. 
+The bank was 518 bytes with a stand-in for an effect; it is 4,008 with the 76 effects of [SFX.md](SFX.md), and the songs did not change.
 A mode's song is cut in at the next half bar and holds the table's, which goes on from where it stopped when the mode ends.
 
 ## The stings

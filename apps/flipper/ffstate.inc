@@ -11,7 +11,10 @@ ffs_vy:     dw 0
 ffs_level:  dw 0                ; the map it is on (0 the floor)
 ffs_state:  dw 0                ; FFST_*, or the table's own from there on
 ffs_fp:     dw 0, 0, 0, 0       ; the flippers: place, speed, direction, side
-ffs_fw:     dw 0, 0, 0, 0       ; struck, a capped stroke's rate
+ffs_fw:     dw 0, 0, 0, 0       ; struck, a capped stroke's rate. (A table with flippers of
+                                ; its own has EIGHT PLACES from ffs_fp: these four, the
+                                ; engine's stroke's, which it does not call, are the last
+                                ; of them - FLIPPER-SPEC 119.2)
 ffs_fd:     dw 0, 0, 0, 0
 ffs_fside:  dw 0, 0, 0, 0
 ffs_fcap:   dw 0, 0, 0, 0

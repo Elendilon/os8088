@@ -112,7 +112,7 @@ A = abi("ffeha.inc")
 # tools/ffk640.py. clip_blob() and attract_chunk() may answer None: that table
 # has none, and the file no such chunk.
 TABLE = dict(name=b"EVENT HORIZON", code="ffeh")
-NEEDKB = dict(vga=288, cga=322, herc=408)         # what a launch claims at most, the engine and the shell apart, and 6 (FLIPPER-SPEC 93.6)
+NEEDKB = dict(vga=284, cga=322, herc=342)         # what a launch claims at most, the engine and the shell apart, and 6 (FLIPPER-SPEC 93.6)
 LINES, HROWS = 600, 936                           # the table's height, world lines; and its rows on the Hercules (FLIPPER-SPEC 110)
 BUILD = ROOT / "build"                            # where the table's code is (main: --build)
 
@@ -1100,7 +1100,45 @@ def ball_chunk(card):
         out += bits_of(f)
     for f in blur:
         out += mask_of(f) + bits_of(f)
+    if card == "herc":
+        strips(card, bytes(out))
     return bytes(out)
+
+
+def strips(card, chunk):
+    """What the Hercules's module makes of a ball's blur frames as it starts (ffball1.inc ffv_bmake; FLIPPER-SPEC 122):
+    [frame][shift] = its strips, each (shape, rows, words). Refuses a ball they do not fit, and a roll whose outline has a
+    shape the module has no code for."""
+    rh, bh = chunk[A["FFB_RH"]], chunk[A["FFB_BH"]]
+    at = A["FFB_HEAD"] + (A["FFB_NROLL"] + 1) * 4 * rh
+    have = "mom mmk ook mok kmk kmm kom omk mkk oom kok omm mmm kkk".split()
+
+    def rows(off, w, n, s, fill):
+        for r in range(n):
+            v = int.from_bytes(chunk[off + r * w:off + (r + 1) * w] + bytes([fill]) * (6 - w), "big") | (0xFF * (fill > 0)) << 48
+            v = v >> 2 * s & (1 << 48) - 1
+            yield [v >> 32, v >> 16 & 0xFFFF, v & 0xFFFF]
+    kind = lambda w: "".join("o" if x == 0 else "k" if x == 0xFFFF else "m" for x in w)            # noqa: E731
+    for s in range(4):
+        odd = {kind(w) for w in rows(A["FFB_HEAD"], 4, rh, s, 255)} - ({"mom", "mmk", "mok", "kmk"} if s else {"mmk", "ook"})
+        assert not odd, "a roll frame's outline has rows of shape %s" % odd
+    out, size, room, raw = [], 0, A["FFB6_STRIPS"], 10 * bh
+    for f in range(A["FFB_NBLUR"]):
+        out.append([])
+        for s in range(4):
+            runs = []
+            for m, p in zip(rows(at + f * raw, 5, bh, s, 255), rows(at + f * raw + 5 * bh, 5, bh, s, 0)):
+                k = kind(m)
+                k = k if k in have else "mmm"
+                if not runs or runs[-1][0] != k:
+                    runs.append([k, 0, []])
+                runs[-1][1] += 1
+                for c, a, b in zip(k, m, p):
+                    runs[-1][2] += {"m": [a, b], "o": [b], "k": []}[c]
+            size += 2 + sum(2 + 2 * len(r[2]) for r in runs)
+            out[-1].append(runs)
+        assert size <= room - (A["FFB_NBLUR"] - 1 - f) * raw, "the %s's blur frames as strips pass the next to be made (%d)" % (card, f)
+    return out, size
 
 
 # --------------------------------------------------------------------------
@@ -1697,7 +1735,9 @@ def props_chunk():
 
 def trig_chunk():
     ffsim, t = simmods()
-    out = b"".join(struct.pack("<h", v) for v in ffsim.SIN) + bytes(ffsim.ATAN)
+    s = ffsim.SIN                                  # (one quarter's; a launch makes the others of it, flipper.asm ff_load: FLIPPER-SPEC 126.17)
+    assert len(s) == 1024 and all(s[256 + i] == s[256 - i] for i in range(257)) and all(s[512 + i] == -s[i] for i in range(512)), "the sines are not one quarter's"
+    out = b"".join(struct.pack("<h", v if i <= 256 else 0) for i, v in enumerate(s)) + bytes(ffsim.ATAN)
     out += b"".join(struct.pack("<h", n[0]) for n in t["normals"])
     out += b"".join(struct.pack("<h", n[1]) for n in t["normals"])
     assert len(out) == A["FFG_SIZE"]
@@ -2100,6 +2140,28 @@ def pose_boxes6():
     return []
 
 
+def behind_picture(card):
+    """What a small card's table keeps behind its picture (the Hercules's first half of it), in the same claim: (bytes, their boxes), or None
+    (FLIPPER-SPEC 124.2). BEHIND says from where, once build() has parted the picture."""
+    return None
+
+
+BEHIND = {}
+def vga_clips():
+    """What a VGA has behind the clips, in their segment."""
+    return b""
+
+
+def vga_behind():
+    """What a table keeps behind the regions grid on a VGA (EIGHT WAYS' flippers that take turns: FLIPPER-SPEC 120.17)."""
+    return b""
+
+
+def cast_chunk():
+    """tools/ffcast.py's first block, for a table with a cast; its second is the table's own to put (second_ball, ball_chunk)."""
+    return None
+
+
 def second_ball():
     """A VGA's second ball chunk, or nothing (FLIPPER-SPEC 83)."""
     return b""
@@ -2158,21 +2220,72 @@ def listed(data):
 SECS = {}                                          # a stream: the seconds it takes to unpack
 
 
-def packed(data):
-    """A chunk as the file has it: (its stored bytes, FFDF_*)."""
+def packed(data, before=b""):
+    """A chunk as the file has it: (its stored bytes, FFDF_*). `before`: what lies before it where it is unpacked (once)."""
     b, n = listed(data)
-    z, clocks = ffpack.packed(b, BUILD / "ffpack")
+    z, clocks = ffpack.packed(b, BUILD / "ffpack", b"" if n else before)
     if z is None or len(z) >= len(b) and not n:
         return bytes(data), 0
     SECS[z] = clocks / 4772727
     return z, A["FFDF_PACKED"] | n
 
 
-def unpacked(z, flags, n):
+def unpacked(z, flags, n, before=b""):
     """The n bytes in memory of a chunk whose directory entry has these flags (the tests read files with it)."""
     rec = flags & A["FFDF_LIST"]
-    b = ffpack.unpack(z, n + rec) if flags & A["FFDF_PACKED"] else bytes(z)
+    b = ffpack.unpack(z, n + rec, before=b"" if rec else before) if flags & A["FFDF_PACKED"] else bytes(z)
     return unturned(b, rec) if rec else b
+
+
+def chunk(f, cid, card, seq=0, all_=True):
+    """The bytes a card's launch unpacks of a table file's chunk, and what goes behind it (FFDQ_MORE; not all_: the chunk alone); None: it has none."""
+    n, = struct.unpack_from("<H", f, A["FFT_NCHUNK"])
+    e = [struct.unpack_from("<BBBBIHHH", f, A["FFT_DIR"] + A["FFD_SIZE"] * i) for i in range(n)]
+    out = None
+    for q in (seq, seq | A["FFDQ_MORE"]) if all_ else (seq,):
+        c = next((c for c in e if c[0] == cid and c[3] == q and c[1] in (A["FFK_" + card.upper()], A["FFK_ALL"])), None)
+        if c is None:
+            break
+        at = c[7] if q & A["FFDQ_MORE"] else 0
+        out = (out or b"")[:at]
+        out += unpacked(f[c[4]:c[4] + c[5]], c[2], c[6], out)
+    return out
+
+
+# --------------------------------------------------------------------------
+# what cards have in common is in the file once (FLIPPER-SPEC 126.17)
+# --------------------------------------------------------------------------
+def rest_of(data, n):
+    """A chunk's bytes from the n-th on, turned as they were."""
+    boxes = getattr(data, "boxes", None)
+    if not boxes:
+        return bytes(data[n:])
+    (w, h, many), *more = boxes
+    assert not w and h >= n, "what the cards have in common is a turned chunk's plain beginning"
+    return turned(data[n:], [(0, h - n, 1)] + more, data.maybe)
+
+
+def once(big):
+    """The chunks, with nothing in two of them that one can have for every card. Where a card has its own of what the others have too, and it
+    BEGINS WITH theirs, the file has theirs, every card's, and behind it (FFDQ_MORE, from byte FFD_A on) what is that card's
+    alone. Where it does not begin with it, each card has its own: a copy each for those that had every card's."""
+    K, out = {c: A["FFK_" + c.upper()] for c in HAS}, []
+    alone = A["FFC_CODE"], A["FFC_HELP"], A["FFC_SHOT"]
+    for cid, seq in dict.fromkeys((x[0], x[2]) for x in big):
+        these = [x for x in big if (x[0], x[2]) == (cid, seq)]
+        every = next((x for x in these if x[1] == A["FFK_ALL"]), None)
+        theirs = {c: next((x for x in these if x[1] == K[c]), every) for c in HAS}
+        if cid in alone or len(these) < 2 or None in theirs.values() or len(theirs) < 2:
+            out += these
+            continue
+        least = min(theirs.values(), key=lambda x: len(x[5]))
+        n = len(least[5])
+        if all(bytes(x[5][:n]) == bytes(least[5]) for x in theirs.values()) and not getattr(least[5], "boxes", None):
+            out.append((cid, A["FFK_ALL"], seq) + least[3:])
+            out += [(cid, K[c], seq | A["FFDQ_MORE"], n, 0, rest_of(x[5], n)) for c, x in theirs.items() if len(x[5]) > n]
+        else:
+            out += [(cid, K[c]) + x[2:] for c, x in theirs.items()]
+    return out
 
 
 def unturned(b, n):
@@ -2231,7 +2344,7 @@ def stage(card, chunks):
 def group_fits(card, group, size):
     """May these chunks be one read? They come to the buffer's end, whole
     clusters: as much as a cluster less a byte before them, and behind them. One
-    that is unpacked at the buffer's front - what is turned, the VGA's bands, a ring
+    that is unpacked at the buffer's front - what is turned, the VGA's bands and cast, a ring
     card's first map - may cover its own packed bytes, which a stream unpacked
     down allows as long as it ends no later than they do (its tail: tools/ffpack.py),
     and so covers none that come after it."""
@@ -2242,7 +2355,7 @@ def group_fits(card, group, size):
     for c in group:
         at += len(c[6])
         rec = c[7] & A["FFDF_LIST"]
-        front = rec or c[0] == A["FFC_ART"] and card == "vga" or c[0] == A["FFC_COLL"] and c[2] == 0 and card != "vga"
+        front = rec or c[0] in (A["FFC_ART"], A["FFC_CAST"]) and card == "vga" or c[0] == A["FFC_COLL"] and c[2] == 0 and card != "vga"
         if front and rec + len(c[5]) > at:
             return False
     return True
@@ -2270,25 +2383,28 @@ def grouped(big, headlen):
     from itertools import permutations, product
     K = {c: A["FFK_" + c.upper()] for c in CARDS}
     out, plain = [], {}
-    ffpack.ahead_of([listed(v)[0] for c in big for v in ((c[5], bytes(c[5])) if getattr(c[5], "boxes", None) and c[5].maybe else (c[5],))],
-                    BUILD / "ffpack")
-    for cid, card, seq, a, b, data in big:
+
+    def before(x):
+        """What lies before a chunk where it is unpacked, and is there by then: the VGA reads what every card reads first, and a table's code is
+        read in its order. A ring card reads its own first."""
+        if not x[2] & A["FFDQ_MORE"] or x[1] != K["vga"] and x[0] != A["FFC_CODE"]:
+            return b""
+        return next(bytes(y[5]) for y in big if y[0] == x[0] and y[2] == x[2] & ~A["FFDQ_MORE"] and y[1] == A["FFK_ALL"])[:x[3]]
+    want = []
+    for c in big:
+        b, turns = listed(c[5])
+        want += [(b, b"" if turns else before(c))] + ([bytes(c[5])] if turns and c[5].maybe else [])
+    ffpack.ahead_of(want, BUILD / "ffpack")
+    for x in big:
+        cid, card, seq, a, b, data = x
         assert len(data) <= 0xFB00, "a chunk and its read must fit a segment"
-        out.append((cid, card, seq, a, b, data) + packed(data))
+        out.append(x + packed(data, before(x)))
         if getattr(data, "boxes", None) and data.maybe:
             plain[cid, card, seq] = (cid, card, seq, a, b, data) + packed(bytes(data))
     code = [c for c in out if c[0] == A["FFC_CODE"]]
     loose = [c for c in out if c[0] in (A["FFC_HELP"], A["FFC_SHOT"])]
     common = [c for c in out if c[1] == A["FFK_ALL"] and c not in loose and c not in code]
-    own = {c: [x for x in out if x[1] == K[c] and x not in loose] for c in CARDS}
-    # a card with its own of what every card has (640K's second map, the
-    # Hercules's): then the others have a copy each, and it is small
-    for x in list(common):
-        if any((y[0], y[2]) == (x[0], x[2]) for c in CARDS for y in own[c]):
-            common.remove(x)
-            for c in CARDS:
-                if not any((y[0], y[2]) == (x[0], x[2]) for y in own[c]):
-                    own[c].insert(0, (x[0], K[c]) + x[2:])
+    own = {c: [x for x in out if x[1] == K[c] and x not in loose and x not in code] for c in HAS}
     common.sort(key=lambda c: (c[0] == A["FFC_COLL"], -c[2]))
     size = lambda g: sum(len(c[6]) for c in g)                    # noqa: E731
     price = lambda ways: sum(turn_secs(c) + len(c[6]) / BYTES_SEC for g in ways for c in g)      # noqa: E731
@@ -2316,14 +2432,18 @@ def grouped(big, headlen):
         return got
     is_ball = lambda c: c[0] == A["FFC_BALL"]                     # noqa: E731
     ring = {}
-    for card in ("cga", "herc"):
+    rings = tuple(c for c in ("cga", "herc") if c in HAS)
+    for card in rings:
         ball, rest = [c for c in own[card] if is_ball(c)], [c for c in own[card] if not is_ball(c)]
         ring[card] = runs(card, [[[c] for c in ball] + [[c] for c in p] for p in permutations(rest)])
         runs(card, [[common]])                    # (and what every card reads is one)
-    art = [c for c in own["vga"] if c[0] == A["FFC_ART"]]
-    desk = [c for c in own["vga"] if c not in art]
-    desks = runs("vga", [[common] + [[c] for c in p] for p in permutations(desk)])
-    arts = runs("vga", [[[c] for c in art]])
+    if "vga" in HAS:
+        art = [c for c in own["vga"] if c[0] == A["FFC_ART"]] + [c for c in own["vga"] if c[0] == A["FFC_CAST"]]
+        desk = [c for c in own["vga"] if c not in art]
+        desks = runs("vga", [[common] + [[c] for c in p] for p in permutations(desk)])
+        arts = runs("vga", [[[c] for c in art]])
+    else:
+        desks, arts = runs(rings[0], [[common]]), [(0, [])]
 
     def reads(at, groups):
         """What these reads are, one after another from byte `at`, in seconds."""
@@ -2340,8 +2460,8 @@ def grouped(big, headlen):
             memo[name, at] = min((p + reads(at, g), i) for i, (p, g) in enumerate(ways))
         return memo[name, at]
     first, found = headlen + size(code), None
-    for order in (("cga", "herc"), ("herc", "cga")):
-        for slot in product(range(5), repeat=len(loose)):
+    for order in dict.fromkeys((rings, rings[::-1])):
+        for slot in product(range(len(rings) + 3), repeat=len(loose)):
             at, cost, plan = first, 0, []
             for k, name in enumerate(order + ("desk", "art", None)):
                 for c, s in zip(loose, slot):
@@ -2353,13 +2473,16 @@ def grouped(big, headlen):
                     t, i = best(name, at, ways)
                     cost += t
                     if name == "desk":            # (every ring card reads the first of it too)
-                        cost += 2 * reads(at, [common])
+                        cost += len(rings) * reads(at, [common])
                     plan += ways[i][1]
                     at += sum(map(size, ways[i][1]))
             if found is None or cost < found[0]:
                 found = cost, plan
     marked = [[g[0][:7] + (g[0][7] | A["FFDF_GROUP"],)] + g[1:] for g in found[1]]
     return [code] + marked
+
+
+HAS = CARDS                                        # the cards the file is for
 
 
 def build():
@@ -2372,18 +2495,21 @@ def build():
     # claim of its own (a Hercules launch holds all eight). FFP_COV says where
     covers = {c: cover_block(c) for c in CARDS}
     herc_rows = pictures["herc"][0]
+    more4, more6 = (behind_picture(c) or (b"", []) for c in ("cga", "herc"))
+    assert not (more4[0] and covers["cga"][0]) and not (more6[0] and covers["herc"][0]), "a cover, and what is kept in its place"
     boxes = [(f["y"], f["y"] + f["h"]) for f in sprites("herc") if "lamp" not in f]
     boxes += [(herc_line(y), herc_line(y) + 72) for _, y in DISPLAYS]
     boxes += keep_whole()
     clips = clip_blob()
     ok = [y for y in range(4, HROWS, 4)
           if not any(a < y < b for a, b in boxes)
-          and y * 80 + len(covers["herc"][0]) <= 0xFB00
+          and y * 80 + len(covers["herc"][0]) + len(more6[0]) <= 0xFB00
           and (HROWS - y) * 80 + len(clips or b"") + 2 * 1024 + 15 <= 0xFFF0
           and (HROWS - y) * 80 >= len(ball_chunk("herc"))]
     if not ok:
         raise SystemExit("fftable: no line parts the Hercules's picture into two claims, the clips behind the second")
     split = min(ok, key=lambda y: abs(y - HROWS // 2))
+    BEHIND.update(cga=LINES * 80, herc=split * 80)
     vball = with_changes(ball_chunk("vga"))
     vball += bytes(len(vball) & 1)
     covat = {"vga": len(vball), "cga": LINES * 80, "herc": split * 80}
@@ -2404,6 +2530,9 @@ def build():
     # its end and were read first, a seek across the whole file and back on a
     # floppy (FLIPPER-SPEC 33)
     if clips is not None:
+        if vga_clips():                           # (a VGA's own copy, with what lies behind the clips; first, for the finder takes the first that is its card's)
+            assert len(clips) + len(vga_clips()) <= 0xFB00
+            big.append((A["FFC_SCENES"], K["vga"], 1, 0, 0, clips + vga_clips()))
         big.append((A["FFC_SCENES"], A["FFK_ALL"], 1, 0, 0, clips))
     m0, m1 = coll_chunks()
     rider, mus, sfx, notes = sound()              # (the sound rides the first map)
@@ -2414,6 +2543,9 @@ def build():
     if more:                                      # (the Hercules's own copy, first: the finder takes the first
         assert len(m1) + len(more) + 1024 + 15 <= 0xFFF0   # that is its card's or
         big.append((A["FFC_COLL"], K["herc"], 1, 0, 0, turned(m1 + more, [(0, len(m1), 1)] + pose_boxes6())))                      # every card's)
+    if vga_behind():
+        assert len(m1) + len(vga_behind()) <= 0xFFF0
+        big.append((A["FFC_COLL"], K["vga"], 1, 0, 0, m1 + vga_behind()))
     big.append((A["FFC_COLL"], A["FFK_ALL"], 1, 0, 0, m1))
     rows = pictures["vga"][0]
     big.append((A["FFC_BALL"], K["vga"], 0, 0, 0, turned(vball + covers["vga"][0], ball_boxes("vga", vball))))
@@ -2438,6 +2570,12 @@ def build():
     if fls and struct.unpack_from("<H", fl, fls + A["FFBK_PAL"])[0] not in (0, 0xFFFF) and cover_bits("vga") is not None:
         raise SystemExit("fftable: a palette by state (FFBK_PAL) and a cover: the VGA's module has one room for the two")
     inline.append((A["FFC_FLIP"], K["vga"], 0, 0, 0, fl))
+    # WHAT STANDS IN ONE PLACE AND CHANGES ITS PICTURE (FLIPPER-SPEC 121): read last, and it stays where a band was read
+    cast = cast_chunk()
+    if cast is not None:
+        if cover_bits("vga") is not None:
+            raise SystemExit("fftable: a cast and a cover: the VGA's module has one room for the two")
+        big.append((A["FFC_CAST"], K["vga"], 0, 0, 0, cast))
     # the CGA's and the Hercules's: in RAM, after the picture, in its (last)
     # claim - a launch holds as many claims as an owner may (FLIPPER-SPEC 5.1)
     big.append((A["FFC_BALL"], K["cga"], 0, 0, 0, turned(ball_chunk("cga"), ball_boxes("cga", ball_chunk("cga")))))
@@ -2445,33 +2583,32 @@ def build():
     # (the CGA's poses are 17KB with every prop: a claim of their own, as a
     # second band that holds no line - a CGA launch had one claim to spare)
     inline.append((A["FFC_FLIP"], K["cga"], 0, 0, 0, flip_chunk("cga", 0)))
-    big.append((A["FFC_ART"], K["cga"], 0, 0, LINES, turned(pic + covers["cga"][0], [(80, LINES, 1)], False)))
+    big.append((A["FFC_ART"], K["cga"], 0, 0, LINES, turned(pic + covers["cga"][0] + more4[0], [(80, LINES, 1)] + more4[1], bool(more4[0]))))
     big.append((A["FFC_ART"], K["cga"], 1, LINES, 0, turned(flip_store("cga"), pose_boxes("cga"))))
     rows = pictures["herc"][0]
     big.append((A["FFC_BALL"], K["herc"], 0, 0, 0, turned(ball_chunk("herc"), ball_boxes("herc", ball_chunk("herc")))))
     # THE POSES ARE A BAND OF THEIR OWN that holds no line (#2), read next:
-    # the spine puts it in the ball's blur frames' claim, behind them, which is
-    # 30KB of a possible 64KB (FLIPPER-SPEC 31) - so the picture's second claim
+    # the spine puts it in the ball's claim, behind its frames, which are 31KB
+    # of a possible 64KB (FLIPPER-SPEC 31, 122) - so the picture's second claim
     # is the picture's alone and has room again
     store_h = flip_store("herc")
-    blur_h = A["FFB_NBLUR"] * 4 * 2 * A["FFB6_ROWB"] * len(ball_pixels("herc")[1][0])
-    if blur_h + len(store_h) + 1024 + 32 > 0xFFF0:
-        raise SystemExit("fftable: the Hercules's poses (%d bytes) do not fit behind its blur frames (%d)"
-                         % (len(store_h), blur_h))
+    ball_h = len(ball_chunk("herc")) + A["FFB6_MORES"]
+    if ball_h + 15 + len(store_h) > 0xFFE0:
+        raise SystemExit("fftable: the Hercules's poses (%d bytes) do not fit behind its ball (%d)"
+                         % (len(store_h), ball_h))
     inline.append((A["FFC_FLIP"], K["herc"], 0, 0, 0, flip_chunk("herc", 0)))
     big.append((A["FFC_ART"], K["herc"], 2, HROWS, 0, turned(store_h, pose_boxes("herc"))))
     # The picture: two bands, a claim each. THE CLIPS ARE READ BEHIND THE SECOND
     # (no claim is left for them): the one chunk every card reads, into a
     # segment over that claim's tail (flipper.asm ff_hclips; FLIPPER-SPEC
-    # 56) - and the raw ball frames are read where that band will be, before
-    # it. WHERE THE BANDS PART is chosen: a whole scroll row, no sprite's box
+    # 56). WHERE THE BANDS PART is chosen: a whole scroll row, no sprite's box
     # and no display across it (the engine takes a box to lie in one claim),
     # the first band under a chunk's size, the second with the clips, their
     # read's cluster and its own inside a segment, and the raw ball chunk no
     # bigger than it - the line nearest the middle that will do.
     # (...and the first band's chunk with the cover behind it: chosen above,
     # where FFP_COV is written)
-    big.append((A["FFC_ART"], K["herc"], 0, 0, split, turned(pack_rows(rows[:split], 1) + covers["herc"][0], [(80, split, 1)], False)))
+    big.append((A["FFC_ART"], K["herc"], 0, 0, split, turned(pack_rows(rows[:split], 1) + covers["herc"][0] + more6[0], [(80, split, 1)] + more6[1], bool(more6[0]))))
     big.append((A["FFC_ART"], K["herc"], 1, split, HROWS - split, turned(pack_rows(rows[split:], 1), [(80, HROWS - split, 1)], False)))
 
     # HELP: read when H is pressed, by no launch (FLIPPER-SPEC 66)
@@ -2490,14 +2627,28 @@ def build():
     show = attract_chunk()                        # ATTRACT
     if show is not None:
         inline.append((A["FFC_ATTRACT"], A["FFK_ALL"], 0, 0, 0, show))
+    # A DISK FOR SOME OF THE CARDS (--cards; FLIPPER-SPEC 125): the others' chunks are not in the file, but for the window's pictures, and what a launch of theirs
+    # takes is 0 in its head, by which the game knows
+    mine = {K[c] for c in HAS} | {A["FFK_ALL"]}
+    inline = [x for x in inline if x[1] in mine]
+    big = [x for x in big if x[1] in mine or x[0] == A["FFC_SHOT"]]
+    big = [x for x in big if x[1] != A["FFK_ALL"] or not all(any(y[0] == x[0] and y[2] == x[2] and y[1] == K[c] for y in big) for c in HAS)]
+    big = once(big)
     # the table's own code, first, and the head's inline chunks behind it in the one
     # stream (FLIPPER-SPEC 102.1): a launch's first read takes it with the directory
-    code = (BUILD / (TABLE["code"] + ".bin")).read_bytes()
-    code += bytes(len(code) & 1)
+    # A TABLE MAY HAVE ANOTHER CODE FOR A CARD (EIGHT WAYS: the VGA's cast and the others' are two, and a launch wants one; FLIPPER-SPEC 126):
+    # TABLE["code"] is then a name for each card. The one most cards want is every card's chunk, with the head's; another's is unpacked behind it, when the
+    # head's have gone to their place, and is packed with it before it: of EIGHT WAYS' two, 19.3KB and the VGA's 21.9, the VGA's is 9.8 (126.17)
+    named = code_names()
     small = b"".join(x[5] + bytes(len(x[5]) & 1) for x in inline)
-    big.insert(0, (A["FFC_CODE"], A["FFK_ALL"], 0, len(code), 0, code + small))
-    n = len(inline) + len(big) + bool(flip_store6())      # (the Hercules's own second map: a copy for each of the others)
-    table_room(code, inline, n)
+    codes = {q: q_ + bytes(len(q_) & 1) for q in dict.fromkeys(named[c] for c in HAS) for q_ in [(BUILD / (q + ".bin")).read_bytes()]}
+    most = max(codes, key=lambda q: sum(named[c] == q for c in HAS))
+    base = codes[most]
+    big[:0] = [(A["FFC_CODE"], A["FFK_ALL"], 0, len(base), 0, base + small)] + [
+        (A["FFC_CODE"], K[c], A["FFDQ_MORE"], len(base), 0, codes[named[c]]) for c in HAS if named[c] != most]
+    assert all(len(base) + len(q) + ALIGN + 15 < 65536 for q in codes.values()), "a card's code does not go behind the first one"
+    n = len(inline) + len(big)
+    table_room(codes, inline, n)
     groups = grouped(big, A["FFT_DIR"] + n * A["FFD_SIZE"])
     assert n == len(inline) + sum(len(g) for g in groups)
     headlen = A["FFT_DIR"] + n * A["FFD_SIZE"] + sum(len(x[5]) + (len(x[5]) & 1) for x in inline)
@@ -2508,7 +2659,7 @@ def build():
     struct.pack_into("<HHHH", head, A["FFT_NCHUNK"], n, headlen, 320, LINES)
     name = TABLE["name"]
     for c in CARDS:
-        head[A["FFT_NEED"] + K[c]] = -(-NEEDKB[c] // 2)
+        head[A["FFT_NEED"] + K[c]] = -(-NEEDKB[c] // 2) if c in HAS else 0
     head[A["FFT_NAME"]:A["FFT_NAME"] + len(name)] = name
     dirb, body, report = bytearray(), bytearray(), []
     off = A["FFT_DIR"] + n * A["FFD_SIZE"]
@@ -2519,17 +2670,21 @@ def build():
         off += len(data) + (len(data) & 1)
     assert off == headlen
     off = A["FFT_DIR"] + n * A["FFD_SIZE"]        # (in the file the code's stream stands there)
+    there = {}                                    # (a stream's bytes: whose they are)
     for i, g in enumerate(groups):
         for cid, card, seq, a, b, data, z, flags in g:
+            if z in there:
+                raise SystemExit("fftable: the same %d bytes are in the file twice: %s's and %s %s #%d" % (len(z), there[z], NAMES[cid], CARDN[card], seq))
+            there[z] = "%s %s #%d" % (NAMES[cid], CARDN[card], seq)
             dirb += struct.pack("<BBBBIHHHHH", cid, card, flags, seq, off, len(z), len(data), a, b, words(z))
             body += z
             report.append((cid, card, seq, len(z), len(data), ("packed" if flags & A["FFDF_PACKED"] else "raw") + ", group %d" % i
                            + (", by columns" if flags & A["FFDF_LIST"] else "")))
             off += len(z)
-            if cid == A["FFC_CODE"]:               # (a launch's first read takes it with the head)
+            if cid == A["FFC_CODE"] and not head[A["FFT_NEED"] + 3]:    # (a launch's first read takes it with the head: the first, where there are two)
                 first = -(-off // ALIGN) * ALIGN
                 assert len(report) == len(inline) + 1 and first <= A["FFE_TABSZ"], "the code stands behind the head"
-                head[A["FFT_NEED"] + 3] = first // 1024
+                head[A["FFT_NEED"] + 3] = first // 1024 | (A["FFT_NOTILT"] if TABLE.get("notilt") else 0)
     if headlen > A["FFE_HEADSZ"]:
         raise SystemExit("fftable: the head is %d bytes; the engine's buffer is %d"
                          % (headlen, A["FFE_HEADSZ"]))
@@ -2551,25 +2706,31 @@ def build():
     return bytes(out), report, worst, headlen
 
 
-def table_room(code, inline, n):
+def code_names():
+    """{a card: the name of its code}: TABLE["code"], one for all of them or a dict."""
+    q = TABLE["code"]
+    return {c: q if isinstance(q, str) else q[c] for c in CARDS}
+
+
+def table_room(codes, inline, n):
     """THE TABLE'S ROOM IN THE ENGINE (FLIPPER-SPEC 85.3): its code, the zeros behind that and what a card
     reads of the head lie in `ffe_tab`'s FFE_TABSZ bytes, and a launch refuses a table that does not
     (ffload.inc ffl_v_head, ffl_v_link: FFTH_LEN + FFTH_BSS under the head; FFERR_TVER). Without this the
     file BUILT and the game would not start. Prints what each card has left; over it on any, the build stops."""
-    ln, bss = struct.unpack_from("<HH", code, 4)          # (fftab.inc FFTH_LEN, FFTH_BSS)
-    left = {}
-    for c in CARDS:
+    left, size, named = {}, {}, code_names()
+    for c in HAS:
+        ln, bss = size[c] = struct.unpack_from("<HH", codes[named[c]], 4)          # (fftab.inc FFTH_LEN, FFTH_BSS)
         head = A["FFT_DIR"] + n * A["FFD_SIZE"] + sum(len(x[5]) + (len(x[5]) & 1) for x in inline
                                                       if x[1] in (A["FFK_ALL"], A["FFK_" + c.upper()]))
         left[c] = (A["FFE_TABSZ"] - ln - bss - head, head)
-    print("fftable: %s in the engine's %d bytes: its code %d, zeros %d, and a card's head; left: %s"
-          % (TABLE["code"], A["FFE_TABSZ"], ln, bss,
-             ", ".join("%s %d (head %d)" % (c, left[c][0], left[c][1]) for c in CARDS)))
-    over = [c for c in CARDS if left[c][0] < 0]
+    print("fftable: %s in the engine's %d bytes: its code, zeros, and a card's head; left: %s"
+          % (" and ".join(codes), A["FFE_TABSZ"], ", ".join("%s %d (code %d, zeros %d, head %d)" % (c, left[c][0], *size[c], left[c][1]) for c in HAS)))
+    over = [c for c in HAS if left[c][0] < 0]
     if over:
+        ln, bss = size[over[0]]
         raise SystemExit("fftable: %s's code and zeros (%d bytes) and the %s head (%d) are %d bytes MORE than "
                          "the engine keeps for a table (FFE_TABSZ %d): the game would refuse it at the launch"
-                         % (TABLE["code"], ln + bss, over[0], left[over[0]][1], -left[over[0]][0], A["FFE_TABSZ"]))
+                         % (named[over[0]], ln + bss, over[0], left[over[0]][1], -left[over[0]][0], A["FFE_TABSZ"]))
 
 
 def words(b):
@@ -2581,7 +2742,7 @@ def words(b):
 NAMES = {1: "DESC", 2: "PAL", 3: "ART", 4: "BALL", 5: "POLE", 6: "PATH",
          16: "COLL", 17: "PROPS", 19: "SCENES", 20: "MUSIC", 22: "KONST", 23: "TRIG", 24: "FLIP", 25: "SFX",
          26: "SHOT",                              # SHELL
-         27: "ATTR", 28: "HELP", 29: "CODE"}                              # ATTRACT
+         27: "ATTR", 28: "HELP", 29: "CODE", 30: "CAST"}                  # ATTRACT
 CARDN = {0: "vga", 1: "cga", 2: "herc", 255: "all"}
 
 
@@ -2590,8 +2751,10 @@ def main():
     ap.add_argument("-o", "--out", required=True)
     ap.add_argument("--report", action="store_true", help="print every chunk's size")
     ap.add_argument("--build", type=Path, default=BUILD, help="where the table's linked code is (tools/fftlink.py)")
+    ap.add_argument("--cards", default=",".join(CARDS), help="a file for these cards alone (a table that is two disks: FLIPPER-SPEC 125)")
     a = ap.parse_args()
     globals()["BUILD"] = a.build
+    globals()["HAS"] = [c for c in CARDS if c in a.cards.split(",")]
     data, report, worst, headlen = build()
     Path(a.out).write_bytes(data)
     if a.report:

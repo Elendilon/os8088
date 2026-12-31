@@ -57,6 +57,7 @@ ffv_zinit:
     xor al, al
     rep stosb
     pop es
+    mov word [ffv_zfst], 0
     mov si, FFZB_GRP
     mov bx, ffv_zgw
     mov dx, 1                   ; DX = a run's bit
@@ -76,8 +77,9 @@ ffv_zinit:
     add ax, ffv_unrolled + 96
     mov [bx + PG_CODE], ax
     mov ah, [es:si + FFZU_END]
-    xor al, al
-    mov [bx + PG_FL], ax        ; (not queued; and the byte after, whose it is)
+    mov al, ah
+    and ax, 3 << 8 | FFZU_FIRST | FFZU_PAIR
+    mov [bx + PG_FL], ax        ; (not queued, how it goes; and the byte after, whose it is)
     mov ax, [es:si + FFZB_LOOK0 - FFZB_GRP + FFZL_SRC]
     mov [bx + PG_SRC], ax
     cmp bx, FFV_ZGCYC           ; whose runs an end has awake
@@ -122,16 +124,26 @@ ffv_zinit:
     ret
     FFV_STAY
 
-; ffv_zlk - SI = the place in the block of look [ffv_zw + FFPL_LOOK]. Clobbers AX
+; ffv_zlk - SI = the place in the block of look [ffv_zw + FFPL_LOOK], worked out when it is another.
+; Clobbers AX
 ffv_zlk:
-    mov al, FFZ_NG * FFZL_SIZE
-    mul byte [ffv_zw + FFPL_LOOK]
+    mov al, [ffv_zw + FFPL_LOOK]
+    mov si, [ffv_zlkat]
+    cmp al, [ffv_zlkof]
+    jne .new
+    ret
+.new:
+    mov [ffv_zlkof], al
+    mov ah, FFZ_NG * FFZL_SIZE
+    mul ah
     add ax, FFZB_LOOK0
     mov si, ax
+    mov [ffv_zlkat], ax
     ret
 
 ; ffv_zowe - group BX has other colours: it joins the queue, if they are on the card
-; now (another end's are not). Keeps every register but AH
+; now (another end's are not) - or, FFZU_FIRST, those that go before it. Keeps every register
+; but AH
 ffv_zowe:
     mov ah, [bx + PG_FL + 1]
     or ah, ah
@@ -139,9 +151,89 @@ ffv_zowe:
     cmp ah, [ffv_zcur]
     jne .r
 .q:
+    test byte [bx + PG_FL], FFZU_FIRST
+    jnz .first
     jmp ffv_powe
+.first:
+    or byte [bx + PG_FL], 2
+    push ax
+    push cx
+    mov cx, bx
+    sub cx, ffv_zgw + FFZ_GST * PG_SIZE
+    shr cx, 1
+    shr cx, 1
+    shr cx, 1
+    mov ax, 1
+    shl ax, cl
+    or [ffv_zfst], ax
+    pop cx
+    pop ax
 .r:
     ret
+
+; ffv_zfirst - WHAT GOES BEFORE THE QUEUE (FLIPPER-SPEC 126.2): the state groups [ffv_zfst] has a
+; bit of, the last first; a FFZU_PAIR and the group before it in one window or not at all, for a bird
+; or a skin of two groups is one thing. In ffv_pwin's segments: ES = ours, DS = the colours', DX = 3C8h,
+; CL = the colours there is room for. Keeps DX, DI, ES, DS
+ffv_zfirst:
+    mov ax, [es:ffv_zfst]
+    mov bx, ffv_zgw + (FFZ_GST + 16) * PG_SIZE
+    mov bp, 1
+.l:
+    sub bx, byte PG_SIZE
+    ror bp, 1                   ; BP = its bit
+    shl ax, 1
+    jc .has
+    jnz .l
+    ret
+.has:
+    push ax
+    mov al, [es:bx + PG_COST]
+    test byte [es:bx + PG_FL], FFZU_PAIR
+    jz .one
+    test byte [es:bx + PG_FL - PG_SIZE], 2
+    jz .one
+    add al, [es:bx + PG_COST - PG_SIZE]
+    cmp cl, al
+    jb .neither
+    call .put
+    sub bx, byte PG_SIZE
+    ror bp, 1
+    call .put
+    jmp short .both
+.neither:                       ; (and not the one before it by itself)
+    sub bx, byte PG_SIZE
+    ror bp, 1
+.both:
+    pop ax
+    shl ax, 1
+    jnz .l
+    ret
+.one:
+    cmp cl, al
+    jb .no
+    call .put
+.no:
+    pop ax
+    or ax, ax
+    jnz .l
+    ret
+.put:                           ; group BX to the DAC; it is owed no more
+    sub cl, [es:bx + PG_COST]
+    and byte [es:bx + PG_FL], ~2
+    mov si, bp
+    not si
+    and [es:ffv_zfst], si
+    mov al, [es:bx + PG_AT]
+    out dx, al
+    inc dx
+    mov si, [es:bx + PG_SRC]
+    call [es:bx + PG_CODE]
+    dec dx
+    ret
+%if FFZ_NST > 16 || PG_SIZE != 8
+ %error "ffv_zfirst: a word has a bit a state group, and a record is eight bytes"
+%endif
 
 ; ffv_zruns - WHAT TURNS BY THE CLOCK, as [ffv_zw]'s look, way and times have it: a
 ; group stands where it stood in its round. [ffv_zway] = the way the records have.
@@ -232,6 +324,10 @@ ffv_zset:
     mov [ffv_zw + FFPL_NEW], al
     test al, FFPL_SAME
     jnz .hit
+    test al, FFPL_SOME
+    jz .all
+    jmp ffv_zset.some
+.all:
     mov [ffv_peng], es
     mov di, ffv_zw + FFPL_FR    ; THE STATES' FRAMES
     push ds
@@ -333,6 +429,30 @@ ffv_zset:
 .r:
     ret
 
+ffv_zset.some:                  ; WHAT HAS ANOTHER FRAME, and says so
+    mov dx, [es:si + FFPL_MASK]
+    push si
+    mov bx, si
+    xor si, si
+.sl:
+    shr dx, 1
+    jnc .sn
+    mov al, [es:bx + si + FFPL_FR]
+    mov [ffv_zw + FFPL_FR + si], al
+    push bx
+    push dx
+    push si
+    call ffv_zst
+    pop si
+    pop dx
+    pop bx
+.sn:
+    inc si
+    or dx, dx
+    jnz .sl
+    pop si
+    jmp ffv_zset.hit
+
 ; ffv_zmarch - THE RUNS THE ENGINE HAS IN STEP with its music: ES:SI's FFPL_MF, a frame and 1
 ; each. Where one is let go again the clock has it from there (RN_LEFT). Runs that turn the
 ; right way round alone: RN_SRC is their first frame. Clobbers AX, CX, DX, DI, BX, SI
@@ -424,12 +544,13 @@ ffv_zst:
 %if PG_SIZE != 8 || FFZL_SIZE != 4
  %error "ffv_zst steps the groups by shifts"
 %endif
-    call ffv_zlk
+    mov si, [ffv_zlkat]         ; (ffv_zlk's: another look asks it before it asks this)
     add si, di
     mov al, [bx + PG_COST]
     sub al, FFV_PGC
-    mov ah, 3
-    mul ah
+    mov ah, al                  ; (three bytes a colour: 72 at most)
+    add al, al
+    add al, ah
     mul cl
     push es
     mov es, [ffv_cseg]
@@ -644,6 +765,19 @@ ffv_zend:
     jb .r
     mov cx, [ffv_now]
     mov [ffv_prx], cx           ; (each is looked at)
+    mov bx, ffv_zgw + FFZ_GST * PG_SIZE ; what goes first, less the ends'
+    mov ax, 1
+.f:
+    test [ffv_zfst], ax
+    jz .fn
+    cmp byte [bx + PG_FL + 1], 0
+    je .fn
+    and byte [bx + PG_FL], ~2
+    xor [ffv_zfst], ax
+.fn:
+    add bx, byte PG_SIZE
+    shl ax, 1
+    jnz .f
     mov si, [ffv_pwh]           ; the queue, less the ends'
     mov di, si
 .p:
@@ -694,6 +828,7 @@ ffv_sflip:
     je .show
     call ffv_zend
 .show:
+    call .out
     jmp ffv_start
 .end:
     cmp al, [ffv_zcur]
@@ -725,8 +860,17 @@ ffv_sflip:
     mov ax, FFZ_LOW0 - 200
 .g:
     mov [ffv_line], ax
+    call .out
     call ffv_start
     pop word [ffv_line]
+    ret
+.out:                           ; THE BLANK MAY HAVE BEGUN since the engine saw that it had not (ffe_vout): a
+    mov dx, 3DAh                ; bank put together is 14k clocks. A line written in it is behind the sync that
+    xor cx, cx                  ; would have taken it, and the engine finds the blank and has the colours written:
+.o:                             ; the new end's, under the view of the old, for a refresh
+    in al, dx
+    test al, 1
+    loopnz .o
     ret
 
 ; ffv_zwhich - AX = a view's top line -> AL = the end it shows, or 0
@@ -888,6 +1032,9 @@ ffv_cseg:   dw 0                ; the segment the groups' colours are in (a tabl
 ffv_zsrc:   dw 0                ; the next of the bank's colours there
 ffv_zwl:    dw 0                ; the runs of the low end and both ends', a bit each;
 ffv_zwt:    dw 0                ; ...of the top
+ffv_zlkat:  dw FFZB_LOOK0       ; ffv_zlk's answer...
+ffv_zlkof:  db 0, 0             ; ...and the look it is of
+ffv_zfst:   dw 0                ; the state groups that go before the queue, owed: a bit each
 ffv_zcur:   db 0                ; the end whose bank is in, or going in
 ffv_zleft:  db 0                ; the colours of it still to write
 ffv_zrow0:  db 0                ; FFV_BALLC's last answer (FFR_ROW0)

@@ -23736,9 +23736,10 @@ $(BUILD)/wirerena360.img: $(BUILD)/wirerena.o88 tools/os88disk.py
 # CHARACTERS AT MOST (the owner), so the build's name is the release's.
 #> [Applications] flipper :: FLIPPER.O88, Floppy Flipper's spine and its parts, with each part's size and each table's code (docs/FLIPPER-SPEC.md)
 #> [Applications] flipperdisk :: its RELEASE floppies: event360.img with Event Horizon, 640k-360.img with 640K, escap360.img with ESCAPEMENT, and flip-720.img with all three tables (Pillow and numpy)
-#> [Applications] flippertall :: all three tables on one 1.44MB floppy, flip-144.img, and one 1.2MB, flip-120.img; not released
+#> [Applications] flippertall :: all four tables, EIGHT WAYS with them, on one 1.44MB floppy, flip-144.img, and one 1.2MB, flip-120.img; not released
 #> [Applications] flipperpage :: every Floppy Flipper table playable in a browser: rebuilds the checked-in docs/flipper-page/ (Pillow and numpy)
 #> [Applications] flipperpage-check :: is the checked-in docs/flipper-page/ what this tree builds? (nothing written)
+#> [Knobs] FF_SPOUT=steady :: EIGHT WAYS on a VGA whose ball does not turn, and whose cast holds still, while the whale's column is up (FLIPPER-SPEC 126.11); without it they all go on. Into a private tree (make BUILD=build/steady FF_SPOUT=steady build/steady/eightvga360.img)
 #> [Knobs] FFTEST=1 :: Floppy Flipper's TEST engine - a batch of the model's steps from inputs the host writes, each step's snapshot logged for tests/flipper/ffe2.py - a knob build, into a private tree (make BUILD=build/fftest FFTEST=1 build/fftest/event360.img)
 .PHONY: flipper flipperdisk flippertall flipperpage flipperpage-check
 flipperpage:
@@ -23746,15 +23747,17 @@ flipperpage:
 flipperpage-check:
 	python3 docs/plans/floppy-flipper/web/mkpage.py --check
 FF_MODS := ffeng ffvga ffcga ffherc ffshell
-FF_TABLES := ffeh ffk640 ffesc
+FF_TABLES := ffeh ffk640 ffesc ffoc
+FF_VTABLES := ffocvga
 FF_BINS := $(addprefix $(BUILD)/,$(addsuffix .bin,$(FF_MODS)))
 FF_TBINS := $(addprefix $(BUILD)/,$(addsuffix .bin,$(FF_TABLES)))
+FF_VTBINS := $(addprefix $(BUILD)/,$(addsuffix .bin,$(FF_VTABLES)))
 FF_INC := $(wildcard apps/flipper/*.inc)
 FF_TABLESRC := $(wildcard docs/plans/floppy-flipper/sim/ffsim.py docs/plans/floppy-flipper/sim/eh.table.json docs/plans/floppy-flipper/sim/eh.table.bin docs/plans/floppy-flipper/sim/fftable.py docs/plans/floppy-flipper/sim/attract.json docs/plans/floppy-flipper/sim/help.json docs/plans/floppy-flipper/sim/ffui.js docs/plans/floppy-flipper/clips/*.json docs/plans/floppy-flipper/clips/*.raw docs/plans/floppy-flipper/art/eh-vga-plate.png docs/plans/floppy-flipper/art/eh-cga-plate.png docs/plans/floppy-flipper/art/eh-herc-plate.png docs/plans/floppy-flipper/ehart.py docs/plans/floppy-flipper/ehlayout.py docs/plans/floppy-flipper/ball/ffball.py docs/plans/floppy-flipper/art/props/* docs/plans/floppy-flipper/art/eh-cover*)
-flipper: $(BUILD)/flipper.o88 $(FF_TBINS)
+flipper: $(BUILD)/flipper.o88 $(FF_TBINS) $(FF_VTBINS)
 	python3 tools/ffsize.py --build $(BUILD) --tables
 $(FF_BINS): $(BUILD)/%.bin: apps/flipper/%.asm $(FF_INC) | $(BUILD)
-	$(NASM) -f bin -w+error $(if $(FFTEST),-DFF_TEST) -I apps/ -I apps/flipper/ -I $(BUILD)/ --before "[map symbols $(BUILD)/$*.map]" -o $@ $<
+	$(NASM) -f bin -w+error $(if $(FFTEST),-DFF_TEST) $(if $(filter steady,$(FF_SPOUT)),-DFFV_STEADY) -I apps/ -I apps/flipper/ -I $(BUILD)/ --before "[map symbols $(BUILD)/$*.map]" -o $@ $<
 # the engine's names by number, for the spine's linker and for every table
 $(BUILD)/ffexpt.inc: $(BUILD)/ffeng.bin tools/fftlink.py
 	python3 tools/fftlink.py --names $(BUILD)/ffeng.map -d $(BUILD)
@@ -23763,6 +23766,9 @@ $(BUILD)/ffsums.inc: $(FF_BINS) tools/ffsize.py
 	python3 tools/ffsize.py --build $(BUILD) --sums $@
 $(FF_TBINS): $(BUILD)/%.bin: apps/flipper/%.asm $(FF_INC) $(BUILD)/ffexpt.inc
 	python3 tools/fftlink.py --code $< -I $(BUILD) $(if $(FFTEST),-D FF_TEST) -o $@ --map $(BUILD)/$*.map
+# ...and a table's code for a VGA alone, where it has one (EIGHT WAYS: its cast there and on the other cards are two; tools/fftable.py code_names)
+$(FF_VTBINS): $(BUILD)/%vga.bin: apps/flipper/%.asm $(FF_INC) $(BUILD)/ffexpt.inc
+	python3 tools/fftlink.py --code $< -I $(BUILD) -D FFT_VGA $(if $(FFTEST),-D FF_TEST) $(if $(filter steady,$(FF_SPOUT)),-D FFV_STEADY) -o $@ --map $(BUILD)/$*vga.map
 # SHELL: the desktop window (FLIPPER-SPEC 57). ffshell.bin is its part: the
 # shared controls and the font tools/ffshart.py writes from tools/ffdmd.py's
 # drawing.
@@ -23770,10 +23776,17 @@ $(BUILD)/ffshell.bin: apps/os88api.inc apps/os88ui.inc $(BUILD)/ffshart.inc
 $(BUILD)/ffshart.inc: tools/ffshart.py tools/ffdmd.py tools/ffpack.py docs/plans/floppy-flipper/art/eh-vga.png | $(BUILD)
 	python3 tools/ffshart.py --selfcheck --inc $@
 $(BUILD)/flipper.bin: apps/flipper/flipper.asm $(FF_INC) drivers/sound/sndpkg.inc apps/os88api.inc apps/os88parts.inc apps/os88partsbody.inc apps/os88fsxw.inc apps/os88data.inc | $(BUILD)
-	$(NASM) -f bin -w+error -I apps/ -I apps/flipper/ -I $(BUILD)/ --before "[map symbols $(BUILD)/flipper.map]" -l $(BUILD)/flipper.lst -o $@ $<
-$(BUILD)/flipper.o88: $(BUILD)/flipper.bin $(FF_BINS) tools/os88pkg.py tools/ffpack.py tools/ffsize.py apps/flipper/ffdup.txt $(PKGZSTAMP)
+	$(NASM) -f bin -w+error $(if $(FFTEST),-DFF_TEST) -I apps/ -I apps/flipper/ -I $(BUILD)/ --before "[map symbols $(BUILD)/flipper.map]" -l $(BUILD)/flipper.lst -o $@ $<
+$(BUILD)/flipper.o88: $(BUILD)/flipper.bin $(FF_BINS) tools/os88pkg.py tools/ffcode.py apps/flipper/ffdiff.asm tools/ffpack.py tools/ffsize.py apps/flipper/ffdup.txt $(PKGZSTAMP)
 	python3 tools/ffsize.py --build $(BUILD)
-	$(OS88PKG) $< -o $@ $(addprefix --part ,$(FF_BINS)) --part-packer tools/ffpack.py
+	$(OS88PKG) $< -o $@ $(addprefix --part ,$(FF_BINS)) --part-packer tools/ffcode.py
+	python3 tools/ffsize.py --keep $@
+# THE SAME GAME PACKED TO LAUNCH SOONER (FLIPPER-SPEC 126.18): 16KB more on the disk, and up to 1.3 s less on a Hercules. The unpacker takes both. Every
+# disk has the room today and has this one; the smaller, $(BUILD)/flipper.o88, is for one that has not (docs/plans/FLOPPY-FLIPPER-NEXT.md)
+$(BUILD)/fffast/flipper.o88: $(BUILD)/flipper.o88 tools/fffast.py
+	@mkdir -p $(@D)
+	$(OS88PKG) $(BUILD)/flipper.bin -o $@ $(addprefix --part ,$(FF_BINS)) --part-packer tools/fffast.py
+	python3 tools/ffsize.py --keep $@
 FF_FFT := tools/fftable.py tools/ffpack.py tools/os88lz.py tools/ffmusic.py tools/ffshart.py tools/ffdmd.py tools/os88vid.py apps/flipper/ffabi.inc $(FF_TABLESRC) $(wildcard apps/flipper/music/*)
 $(BUILD)/EVENTHZN.FFT: $(FF_FFT) $(BUILD)/ffeh.bin docs/plans/floppy-flipper/art/eh-vga.png
 	python3 tools/fftable.py --build $(BUILD) -o $@ --report
@@ -23789,26 +23802,72 @@ flipperdisk: $(FF_DISKS)
 flippertall: $(BUILD)/flip-144.img $(BUILD)/flip-120.img
 # ESCAPEMENT's floppy, with the package beside the table as "Reload tables" wants it (FLIPPER-SPEC 85.5).
 # (Section 117 has how the two came to fit. The game wants one cluster more, for FLIPPER.CFG)
-$(BUILD)/escap360.img: $(BUILD)/flipper.o88 $(BUILD)/ESCAPE.FFT tools/os88disk.py
-	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/ESCAPE.FFT $(BUILD)/flipper.o88
-$(BUILD)/flip-144.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
-	python3 tools/os88disk.py --size 1440 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/flipper.o88
-$(BUILD)/640k-360.img: $(BUILD)/flipper.o88 $(BUILD)/640K.FFT tools/os88disk.py
-	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/640K.FFT $(BUILD)/flipper.o88
-$(BUILD)/flip-120.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
-	python3 tools/os88disk.py --size 1200 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/flipper.o88
-$(BUILD)/event360.img: $(BUILD)/flipper.o88 $(BUILD)/EVENTHZN.FFT tools/os88disk.py
-	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/EVENTHZN.FFT $(BUILD)/flipper.o88
+$(BUILD)/escap360.img: $(BUILD)/fffast/flipper.o88 $(BUILD)/ESCAPE.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/ESCAPE.FFT $(BUILD)/fffast/flipper.o88
+$(BUILD)/flip-144.img: $(BUILD)/fffast/flipper.o88 $(FF_TABLEFILES) $(BUILD)/EIGHTWAY.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 1440 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/EIGHTWAY.FFT $(BUILD)/fffast/flipper.o88
+$(BUILD)/640k-360.img: $(BUILD)/fffast/flipper.o88 $(BUILD)/640K.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/640K.FFT $(BUILD)/fffast/flipper.o88
+$(BUILD)/flip-120.img: $(BUILD)/fffast/flipper.o88 $(FF_TABLEFILES) $(BUILD)/EIGHTWAY.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 1200 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/EIGHTWAY.FFT $(BUILD)/fffast/flipper.o88
+$(BUILD)/event360.img: $(BUILD)/fffast/flipper.o88 $(BUILD)/EVENTHZN.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 360 -o $@ --folder SYSTEM/APPDATA $(BUILD)/EVENTHZN.FFT $(BUILD)/fffast/flipper.o88
 # All three tables and the game on one 720KB floppy (117.6)
-$(BUILD)/flip-720.img: $(BUILD)/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
-	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/flipper.o88
+$(BUILD)/flip-720.img: $(BUILD)/fffast/flipper.o88 $(FF_TABLEFILES) tools/os88disk.py
+	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(FF_TABLEFILES) $(BUILD)/fffast/flipper.o88
+# EIGHT WAYS (FLIPPER-SPEC 120), and its floppy as the other three have theirs. NOT RELEASED YET: what of it stands in is in 120.9, so
+# neither is in FF_TABLEFILES or FF_DISKS
+#> [Applications] flippersurf :: Floppy Flipper with EIGHT WAYS, its fourth table: eight360.img for every card, eightvga360.img for a VGA, eightcga360.img for a CGA, a Hercules or an EGA, and eight-720.img for all of them; in no release yet (Pillow and numpy)
+.PHONY: flippersurf
+flippersurf: $(BUILD)/eight360.img $(BUILD)/eightvga360.img $(BUILD)/eightcga360.img $(BUILD)/eight-720.img
+FF_SURFSRC := tools/ffsurf.py tools/ffspout.py apps/flipper/ffvspout.inc tools/ffsurfc.py tools/ffsurfcast.py tools/ffcast.py tools/ffsurfshow.py tools/ffescshow.py tools/ffpages.py tools/fffins.py tools/ffesc.py tools/ffk640.py apps/flipper/ffocp.inc apps/flipper/ffocs.inc apps/flipper/ffocq.inc $(wildcard docs/plans/floppy-flipper/sim/ffattract.py docs/plans/floppy-flipper/sim/ffhelp.py docs/plans/floppy-flipper/surf/o*.py docs/plans/floppy-flipper/surf/clips/*.json docs/plans/floppy-flipper/surf/clips/*.raw docs/plans/floppy-flipper/surf/music/o*.py docs/plans/floppy-flipper/surf/music/*.bmu docs/plans/floppy-flipper/surf/music/sfx.map docs/plans/floppy-flipper/surf/model/o*.py docs/plans/floppy-flipper/surf/model/eightways.table.* docs/plans/floppy-flipper/surf/cards/out/*-plate.png docs/plans/floppy-flipper/surf/cards/out/ew-props.json docs/plans/floppy-flipper/surf/cards/out/props/*.png docs/plans/floppy-flipper/surf/ball/out/*.json) docs/plans/floppy-flipper/surf/out/eightways.json docs/plans/floppy-flipper/surf/out/eightways-vga.json docs/plans/floppy-flipper/surf/trial/trial.py docs/plans/floppy-flipper/surf/music/bank.bmb
+# TWO 360KB DISKS (FLIPPER-SPEC 125): with every card's pictures it was 363 clusters of 354 (one does since 126.17: eight360.img). The file has one name on every disk, so
+# that the game knows the table again, and each stands in a folder of its own here
+$(BUILD)/eightvga/EIGHTWAY.FFT: FF_CARDS := vga
+$(BUILD)/eightcga/EIGHTWAY.FFT: FF_CARDS := cga,herc
+$(BUILD)/EIGHTWAY.FFT: FF_CARDS := vga,cga,herc
+$(BUILD)/EIGHTWAY.FFT $(BUILD)/eightvga/EIGHTWAY.FFT $(BUILD)/eightcga/EIGHTWAY.FFT: $(FF_FFT) $(FF_SURFSRC) $(BUILD)/ffoc.bin $(BUILD)/ffocvga.bin
+	@mkdir -p $(@D)
+	python3 tools/ffsurf.py --build $(BUILD) -o $@ --cards $(FF_CARDS) --report
+# ...and what a disk says of itself wherever else it is put in: its label, and a line to read
+$(BUILD)/eightvga/README.TXT: Makefile
+	@mkdir -p $(@D)
+	printf 'EIGHT WAYS, a table of Floppy Flipper.\r\nTHIS DISK IS FOR A VGA. A CGA, a Hercules or an EGA has a disk of its own.\r\n' > $@
+$(BUILD)/eightcga/README.TXT: Makefile
+	@mkdir -p $(@D)
+	printf 'EIGHT WAYS, a table of Floppy Flipper.\r\nTHIS DISK IS FOR A CGA, A HERCULES OR AN EGA. A VGA has a disk of its own.\r\n' > $@
+$(BUILD)/eightvga360.img: FF_LABEL := 8WAYS VGA
+$(BUILD)/eightcga360.img: FF_LABEL := 8WAYS CGA
+$(BUILD)/eight%360.img: $(BUILD)/fffast/flipper.o88 $(BUILD)/eight%/EIGHTWAY.FFT $(BUILD)/eight%/README.TXT tools/os88disk.py
+	python3 tools/os88disk.py --size 360 --label "$(FF_LABEL)" -o $@ --folder SYSTEM/APPDATA $(BUILD)/eight$*/EIGHTWAY.FFT $(BUILD)/fffast/flipper.o88 $(BUILD)/eight$*/README.TXT
+# ...and one with every card's, since what they have in common is in the file once (FLIPPER-SPEC 126.17)
+$(BUILD)/eight360.img: $(BUILD)/fffast/flipper.o88 $(BUILD)/EIGHTWAY.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 360 --label "8WAYS" -o $@ --folder SYSTEM/APPDATA $(BUILD)/EIGHTWAY.FFT $(BUILD)/fffast/flipper.o88
+$(BUILD)/eight-720.img: $(BUILD)/fffast/flipper.o88 $(BUILD)/EIGHTWAY.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 720 --label "8WAYS" -o $@ --folder SYSTEM/APPDATA $(BUILD)/EIGHTWAY.FFT $(BUILD)/fffast/flipper.o88
+# THE EIGHT-FLIPPER TEST TABLE (FLIPPER-SPEC 119.6; tests/flipper/ff8.py): on no disk that ships, and built by its rows alone
+FF_8SRC := tests/flipper/ff8table.py tests/flipper/ff8sim.py tools/fffins.py $(wildcard docs/plans/floppy-flipper/surf/model/o*.py docs/plans/floppy-flipper/surf/model/eightways.table.*) docs/plans/floppy-flipper/surf/out/eightways.json
+$(BUILD)/ff8fins.bin: tests/flipper/ff8fins.asm tests/flipper/ff8fins.inc $(FF_INC) $(BUILD)/ffexpt.inc
+	python3 tools/fftlink.py --code $< -I $(BUILD) -I tests/flipper $(if $(FFTEST),-D FF_TEST) -o $@ --map $(BUILD)/ff8fins.map
+$(BUILD)/EIGHT.FFT: $(FF_FFT) $(FF_ESCSRC) $(FF_8SRC) $(BUILD)/ff8fins.bin
+	python3 tests/flipper/ff8table.py --build $(BUILD) -o $@ --report
+$(BUILD)/eight-t720.img: $(BUILD)/flipper.o88 $(BUILD)/EIGHT.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(BUILD)/EIGHT.FFT $(BUILD)/flipper.o88
+# ...and the same with a CAST, poses kept in RAM (FLIPPER-SPEC 121.7; tests/flipper/ff8cast.py)
+FF_8CSRC := tests/flipper/ff8castt.py tools/ffcast.py
+$(BUILD)/ff8cast.bin: tests/flipper/ff8cast.asm tests/flipper/ff8fins.asm tests/flipper/ff8fins.inc $(FF_INC) $(BUILD)/ffexpt.inc
+	python3 tools/fftlink.py --code $< -I $(BUILD) -I tests/flipper $(if $(FFTEST),-D FF_TEST) -o $@ --map $(BUILD)/ff8cast.map
+$(BUILD)/EIGHTC.FFT: $(FF_FFT) $(FF_ESCSRC) $(FF_8SRC) $(FF_8CSRC) $(BUILD)/ff8cast.bin
+	python3 tests/flipper/ff8castt.py --build $(BUILD) -o $@ --report
+$(BUILD)/eightc-t720.img: $(BUILD)/flipper.o88 $(BUILD)/EIGHTC.FFT tools/os88disk.py
+	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(BUILD)/EIGHTC.FFT $(BUILD)/flipper.o88
 # ...and for a 720KB drive, which the rows that began before 117 boot (tests/flipper/ffs1.py)
 $(BUILD)/escape-t720.img: $(BUILD)/flipper.o88 $(BUILD)/ESCAPE.FFT tools/os88disk.py
 	python3 tools/os88disk.py --size 720 -o $@ --folder SYSTEM/APPDATA $(BUILD)/ESCAPE.FFT $(BUILD)/flipper.o88
 # the TEST engine's disks, in its private tree (FFTEST=1), for the suite's
 # rows to declare in wants=: the inner make is what knows whether it is
 # current, so this rule always asks it
-$(BUILD)/fftest/event360.img $(BUILD)/fftest/640k-360.img $(BUILD)/fftest/escape-t720.img: FFTEST-ASK
+$(BUILD)/fftest/event360.img $(BUILD)/fftest/640k-360.img $(BUILD)/fftest/escape-t720.img $(BUILD)/fftest/eight-t720.img $(BUILD)/fftest/eight360.img $(BUILD)/fftest/eightvga360.img $(BUILD)/fftest/eightcga360.img $(BUILD)/fftest/eightc-t720.img: FFTEST-ASK
 	$(MAKE) BUILD=$(BUILD)/fftest FFTEST=1 $@
 .PHONY: FFTEST-ASK
 FFTEST-ASK:

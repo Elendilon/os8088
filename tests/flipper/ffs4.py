@@ -252,17 +252,19 @@ def attract(card):
 # the help pages
 # --------------------------------------------------------------------------
 class Help(ffe11.Help):
+    FILE, NAME, SHOW, DESIGN, PICTURE = "ESCAPE.FFT", "esc", SH, "ehelp", Picture     # (another 640-line table's: ffo4.py)
+
     def __init__(self, g):
         self.g, self.m, self.card = g, g.m, g.card
-        f = (ffe1.B / "ESCAPE.FFT").read_bytes()
+        f = (ffe1.B / self.FILE).read_bytes()
         for i in range(struct.unpack_from("<H", f, A["FFT_NCHUNK"])[0]):
             cid, _, fl, _, off, plen, ulen = struct.unpack_from("<BBBBIHH", f, A["FFT_DIR"] + A["FFD_SIZE"] * i)
             if cid == A["FFC_HELP"]:
                 self.raw = T.unpacked(f[off:off + plen], fl, ulen)
-        assert self.raw == SH.help_words(), "the file's pages are not ehelp.py's"
-        self.eh = SH.module("ehelp", "ehelp.py")
+        assert self.raw == self.SHOW.help_words(), "the file's pages are not %s.py's" % self.DESIGN
+        self.eh = self.SHOW.module(self.DESIGN, self.DESIGN + ".py")
         self.H = self.eh._ffhelp()
-        self.d, self.pic, self.spr = self.H.decode(self.raw), Picture(self.card), T.sprites(self.card)
+        self.d, self.pic, self.spr = self.H.decode(self.raw), self.PICTURE(self.card), T.sprites(self.card)
         n, at = self.raw[1], struct.unpack_from("<H", self.raw, 4)[0]
         self.looks = [self.raw[at + 5 * i:at + 5 * i + 5] for i in range(n)]
         self.tl, self.bad, self.times = {"vga": 640, "cga": 640, "herc": 1000}[self.card], [], []
@@ -322,7 +324,7 @@ class Help(ffe11.Help):
             off = int(((obs[y:y + h, x:x + w] != want) & (obs[y:y + h, x:x + w] != 9)).sum())
             if off:
                 self.fail("%s: %d pixels of the glass are not the reference's" % (what, off))
-        M.write_png_rgb(str(ffe1.OUT / ("help-esc-%s-%d.png" % (self.card, k + 1))), *m.fbuf())
+        M.write_png_rgb(str(ffe1.OUT / ("help-%s-%s-%d.png" % (self.NAME, self.card, k + 1))), *m.fbuf())
 
 
 def pages(card):

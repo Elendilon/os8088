@@ -32,6 +32,7 @@ import fftable as T        # noqa: E402
 B = ROOT / "build"
 OUT = B / "flipper"                # pictures and the figures
 MACHINE = {"vga": "os8088_xt_vga", "cga": "os8088_5150_cga_gla", "herc": "os8088_5150_herc_gla"}
+WAYS = {"vga": "eightvga", "cga": "eightcga", "herc": "eightcga"}        # EIGHT WAYS is two disks (FLIPPER-SPEC 125): build/<this>360.img and build/<this>/EIGHTWAY.FFT
 MODULE = {"vga": "ffvga", "cga": "ffcga", "herc": "ffherc"}
 
 
@@ -48,6 +49,11 @@ def syms(name):
     return out
 
 
+def code(table, card):
+    """The name of a table's code for a card: EIGHT WAYS has two (apps/flipper/ffoc.asm)."""
+    return table + "vga" if table == "ffoc" and card == "vga" else table
+
+
 class Game:
     """A booted machine with the game's window open, and its symbols."""
 
@@ -62,7 +68,7 @@ class Game:
         self.wini = w.i
         self.rebase()
         self.s = syms("flipper")
-        self.e = {**syms("ffeng"), **syms(self.TABLE)}   # (one segment: FLIPPER-SPEC 85)
+        self.e = {**syms("ffeng"), **syms(code(self.TABLE, card))}   # (one segment: FLIPPER-SPEC 85)
         self.v = syms(MODULE[card])
         self.ebase = self.vbase = None
 
@@ -201,7 +207,7 @@ class Picture:
         # the flippers (FLIPPER-SPEC 13): each pose's box, as pixels
         perb = {"vga": 4, "cga": 4, "herc": 8}[card]
         # ...and the props after them (16); a VGA lamp is colour, not pixels
-        self.flips = [None if "lamp" in f else
+        self.flips = [None if "lamp" in f or "loose" in f else
                       (f["x"] * perb, f["y"],
                        [np.array([list(r) for r in box], dtype=np.uint8) for box in f["data"]])
                       for f in T.sprites(card)]
@@ -379,7 +385,7 @@ def check(g, pic, n, fine=False):
         m.run()
         assert m.wait_stop(60) == "breakpoint"
         obs = pic.observed(m)
-        if prev is not None and prev["frames"] > 1:
+        if older is not None and prev["frames"] > 1:     # (the glass may be an image behind: from the second state on there are the two it may show)
             if g.card == "herc" and pic.yoff is None and not fine:
                 pic.wrong(obs, pic.expect(prev, fine), fine)        # (finds where the field sits)
 

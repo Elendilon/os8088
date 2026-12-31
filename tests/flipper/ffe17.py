@@ -213,7 +213,7 @@ class Show:
             if pg == ffe10.THREE:
                 if turned == self.fps and m.read(g.vbase + g.word(g.vat("fd_src")), 384) != ffe10.three(self):
                     self.fail(i, "a second after the turn the text layer is not the three best scores")
-            elif s["pgi"] != pg or ffk2.ffk640.PAGE_ORDER[s["page"]] != pname:
+            elif s["pgi"] != pg or ffk2.ffk640.PAGE_ORDER[s["page"]] != pname and turned:      # (the display asks which it is in its own turn, behind the ball and the flippers: an image later on a VGA)
                 self.fail(i, "page %d (%s), the rule's %s" % (s["pgi"], ffk2.ffk640.PAGE_ORDER[s["page"]], pname))
             if pg != ffe10.THREE and turned >= self.fps and turned % 5 == 0:
                 got = m.read(g.vbase + g.word(g.vat("fd_src")), 384)

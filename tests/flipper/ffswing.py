@@ -330,7 +330,7 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                     held = want
                 keys(int(pat[0]))
                 seq, per, owes, guest, lost = [], [], [], [], 0
-                poses, told, shots, wrong, worst = [], 0, [], 0, 0
+                poses, told, shots, wrong, worst, ups = [], 0, [], 0, 0, []
                 prev = older = None
                 if gl:
                     prev = gl.seen()[1]
@@ -348,7 +348,14 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                     fp = struct.unpack("<4H", m.read(g.eat("ffs_fp"), 8))[:len(fl)]
                     asked = struct.unpack("<%dH" % len(fl), m.read(g.eat("ffe_pose"), 2 * len(fl)))
                     poses.append(asked[i])
-                    told += list(asked) != [(p * 5 + z // 2) // z for p, z in zip(fp, swing)]
+                    # (of the one the ball is on, from the key on: another in the view may be told an image or more later, and is
+                    # out of this ball's way - 123.6. Once the ball has left it a picture may stand for one image more)
+                    was = pose_ if len(poses) > 1 else None
+                    pose_ = (fp[i] * 5 + swing[i] // 2) // swing[i]
+                    # (or the first picture, once, for a tap no image saw half a picture up: 123.6)
+                    first_ = asked[i] == 1 and not any(poses[:-1]) and max(ups + [0]) > 0
+                    ups = (ups + [fp[i]]) if len(poses) > 1 else [fp[i]]
+                    told += asked[i] not in (pose_, was) and not first_
                     if gl:
                         raw = m.fbuf()
                         obs, now = gl.seen()
@@ -363,7 +370,10 @@ def run(card, table, taps, cards=False, turbo=False, machine=None, only=None, ki
                     t1 = tnow()
                     # (the steps an image takes first are the owed ones, three at most, each with the flippers' keys it
                     # was owed with besides: [ffe_okeys], two bits a step - 118.10. An engine without the word: none)
+                    # Since 118.18 ([ffe_ql]) with any owed they all come from the front of the queue, its own behind those owed
                     kin, ex = m.read(g.eat("ffe_in"), 1)[0] & 0x3F, min(3, owes[-1] if owes else owe0, t1 - t0)
+                    if "ffe_ql" in g.e and ex:
+                        ex = t1 - t0
                     for j in range(ex):
                         seq.append((1, kin | oq >> 2 * j & 3))
                     seq.append((t1 - t0 - ex, kin))

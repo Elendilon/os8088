@@ -1,0 +1,396 @@
+diff --git a/crates/marty_core/src/bus/mod.rs b/crates/marty_core/src/bus/mod.rs
+index 1cba5b58..191028fc 100644
+--- a/crates/marty_core/src/bus/mod.rs
++++ b/crates/marty_core/src/bus/mod.rs
+@@ -1436,6 +1436,12 @@ impl BusInterface {
+             };
+ 
+             log::debug!("Creating video card of type: {:?}", card.video_type);
++            if card.vga_waits_named() && !matches!(card.video_type, VideoType::EGA | VideoType::VGA) {
++                panic!(
++                    "waits/read_wait/write_wait on a {:?}: they are a VGA's and an EGA's, whose waits are otherwise 0",
++                    card.video_type
++                );
++            }
+             let video_dispatch = match card.video_type {
+                 VideoType::MDA => {
+                     let mut mda = MDACard::new(
+@@ -1470,6 +1476,7 @@ impl BusInterface {
+                 VideoType::EGA => {
+                     let mut ega = EGACard::new(TraceLogger::None, clock_mode, video_frame_debug, card.dip_switch);
+                     ega.set_monitor_emulation(card.monitor_emulation);
++                    ega.set_waits(card.vga_waits());
+                     add_io_device!(self, ega, IoDeviceType::Video(video_id));
+                     add_mmio_device!(self, ega, MmioDeviceType::Video(video_id));
+                     VideoCardDispatch::Ega(Box::new(ega))
+@@ -1478,6 +1485,7 @@ impl BusInterface {
+                 VideoType::VGA => {
+                     let mut vga = VGACard::new(TraceLogger::None, clock_mode, video_frame_debug, card.dip_switch);
+                     vga.set_monitor_emulation(card.monitor_emulation);
++                    vga.set_waits(card.vga_waits());
+                     add_io_device!(self, vga, IoDeviceType::Video(video_id));
+                     add_mmio_device!(self, vga, MmioDeviceType::Video(video_id));
+                     VideoCardDispatch::Vga(Box::new(vga))
+diff --git a/crates/marty_core/src/device_traits/videocard.rs b/crates/marty_core/src/device_traits/videocard.rs
+index 1b4b433e..6339e268 100644
+--- a/crates/marty_core/src/device_traits/videocard.rs
++++ b/crates/marty_core/src/device_traits/videocard.rs
+@@ -358,6 +358,13 @@ pub trait VideoCard {
+     /// Returns the type of the adapter.
+     fn video_type(&self) -> VideoType;
+ 
++    /// os8088: system ticks a byte read / written is held for, where that is a
++    /// constant the configuration set (devices/vga_waits.rs). (0, 0) elsewhere:
++    /// a CGA's and an MDA's waits are by the phase of the access.
++    fn held_ticks(&self) -> (u32, u32) {
++        (0, 0)
++    }
++
+     /// Returns the rendering mode of the adapter.
+     fn render_mode(&self) -> RenderMode;
+ 
+diff --git a/crates/marty_core/src/devices/ega/mmio.rs b/crates/marty_core/src/devices/ega/mmio.rs
+index ed4388f4..16a06a66 100644
+--- a/crates/marty_core/src/devices/ega/mmio.rs
++++ b/crates/marty_core/src/devices/ega/mmio.rs
+@@ -33,9 +33,30 @@
+ use super::*;
+ use crate::bus::{MemRangeDescriptor, MemoryMappedDevice};
+ 
++impl EGACard {
++    /// os8088: `ticks` (vga_waits.rs) where the card answers the address: its
++    /// memory is enabled and the window the mode has set holds it. A byte no
++    /// card takes is held by none.
++    #[inline]
++    fn held(&self, address: usize, ticks: u32) -> u32 {
++        if ticks != 0
++            && self.misc_output_register.enable_ram()
++            && self
++                .gc
++                .map_address(address, self.misc_output_register.oddeven_page_select())
++                .is_some()
++        {
++            ticks
++        }
++        else {
++            0
++        }
++    }
++}
++
+ impl MemoryMappedDevice for EGACard {
+-    fn get_read_wait(&mut self, _address: usize, _cycles: u32) -> u32 {
+-        0
++    fn get_read_wait(&mut self, address: usize, _cycles: u32) -> u32 {
++        self.held(address, self.waits.read)
+     }
+ 
+     fn mmio_read_u8(&mut self, address: usize, _cycles: u32, _cpumem: Option<&[u8]>) -> (u8, u32) {
+@@ -83,8 +104,8 @@ impl MemoryMappedDevice for EGACard {
+         (self.mmio_peek_u8(address, cpumem) as u16) << 8 | self.mmio_peek_u8(address + 1, cpumem) as u16
+     }
+ 
+-    fn get_write_wait(&mut self, _address: usize, _cycles: u32) -> u32 {
+-        0
++    fn get_write_wait(&mut self, address: usize, _cycles: u32) -> u32 {
++        self.held(address, self.waits.write)
+     }
+ 
+     #[rustfmt::skip]
+diff --git a/crates/marty_core/src/devices/ega/mod.rs b/crates/marty_core/src/devices/ega/mod.rs
+index 5313dc5f..e6f82045 100644
+--- a/crates/marty_core/src/devices/ega/mod.rs
++++ b/crates/marty_core/src/devices/ega/mod.rs
+@@ -69,6 +69,7 @@ use crate::{
+         dipswitch::{DipSwitch, DipSwitchSize},
+         monitors::ega::{EgaMonitor, EgaMonitorMode},
+         pic::Pic,
++    vga_waits::VgaWaits,
+     },
+     video_pll::SyncPolarity,
+ };
+@@ -562,6 +563,7 @@ pub struct EGACard {
+     debug_draw: bool,
+ 
+     dip_sw: DipSwitch,
++    waits: VgaWaits, // os8088: vga_waits.rs
+ 
+     ticks_accum: f64,
+     clock_mode: ClockingMode,
+@@ -709,6 +711,7 @@ impl Default for EGACard {
+             debug_draw: false,
+ 
+             dip_sw: DipSwitch::new(DipSwitchSize::Dip4, DEFAULT_DIP_SWITCH).with_invert_bits(false),
++            waits: VgaWaits::default(),
+ 
+             ticks_accum: 0.0,
+             clock_mode: ClockingMode::Cycle,
+@@ -848,6 +851,11 @@ impl EGACard {
+         }
+     }
+ 
++    /// os8088: what the card holds the processor's bus for (vga_waits.rs).
++    pub fn set_waits(&mut self, waits: VgaWaits) {
++        self.waits = waits;
++    }
++
+     /// Reset the EGA card.
+     fn reset_private(&mut self) {
+         let trace_logger = std::mem::replace(&mut self.trace_logger, TraceLogger::None);
+@@ -855,6 +863,7 @@ impl EGACard {
+         *self = Self {
+             debug: self.debug,
+             dip_sw: self.dip_sw,
++            waits: self.waits,
+             debug_draw: self.debug_draw,
+             clock_mode: self.clock_mode,
+             frame: self.frame,
+diff --git a/crates/marty_core/src/devices/ega/videocard.rs b/crates/marty_core/src/devices/ega/videocard.rs
+index c0c5ac36..77c0a137 100644
+--- a/crates/marty_core/src/devices/ega/videocard.rs
++++ b/crates/marty_core/src/devices/ega/videocard.rs
+@@ -65,6 +65,10 @@ impl VideoCard for EGACard {
+         self.last_card_vsync = false;
+     }
+ 
++    fn held_ticks(&self) -> (u32, u32) {
++        (self.waits.read, self.waits.write)
++    }
++
+     fn video_type(&self) -> VideoType {
+         VideoType::EGA
+     }
+diff --git a/crates/marty_core/src/devices/mod.rs b/crates/marty_core/src/devices/mod.rs
+index ab65ec04..ea68b00a 100644
+--- a/crates/marty_core/src/devices/mod.rs
++++ b/crates/marty_core/src/devices/mod.rs
+@@ -68,5 +68,6 @@ pub mod sound_source;
+ pub mod covox;
+ pub mod zip;
+ pub mod tga;
++pub mod vga_waits;
+ #[cfg(feature = "vga")]
+ pub mod vga;
+diff --git a/crates/marty_core/src/devices/vga/mmio.rs b/crates/marty_core/src/devices/vga/mmio.rs
+index c6794914..1da70b0b 100644
+--- a/crates/marty_core/src/devices/vga/mmio.rs
++++ b/crates/marty_core/src/devices/vga/mmio.rs
+@@ -30,9 +30,30 @@
+ use super::*;
+ use crate::bus::{MemRangeDescriptor, MemoryMappedDevice};
+ 
++impl VGACard {
++    /// os8088: `ticks` (vga_waits.rs) where the card answers the address: its
++    /// memory is enabled and the window the mode has set holds it. A byte no
++    /// card takes is held by none.
++    #[inline]
++    fn held(&self, address: usize, ticks: u32) -> u32 {
++        if ticks != 0
++            && self.misc_output_register.enable_ram()
++            && self
++                .gc
++                .map_address(address, self.misc_output_register.oddeven_page_select())
++                .is_some()
++        {
++            ticks
++        }
++        else {
++            0
++        }
++    }
++}
++
+ impl MemoryMappedDevice for VGACard {
+-    fn get_read_wait(&mut self, _address: usize, _cycles: u32) -> u32 {
+-        0
++    fn get_read_wait(&mut self, address: usize, _cycles: u32) -> u32 {
++        self.held(address, self.waits.read)
+     }
+ 
+     fn mmio_read_u8(&mut self, address: usize, _cycles: u32, _cpumem: Option<&[u8]>) -> (u8, u32) {
+@@ -80,8 +101,8 @@ impl MemoryMappedDevice for VGACard {
+         (self.mmio_peek_u8(address, cpumem) as u16) << 8 | self.mmio_peek_u8(address + 1, cpumem) as u16
+     }
+ 
+-    fn get_write_wait(&mut self, _address: usize, _cycles: u32) -> u32 {
+-        0
++    fn get_write_wait(&mut self, address: usize, _cycles: u32) -> u32 {
++        self.held(address, self.waits.write)
+     }
+ 
+     #[rustfmt::skip]
+diff --git a/crates/marty_core/src/devices/vga/mod.rs b/crates/marty_core/src/devices/vga/mod.rs
+index 0a3ae70a..b8bcb498 100644
+--- a/crates/marty_core/src/devices/vga/mod.rs
++++ b/crates/marty_core/src/devices/vga/mod.rs
+@@ -62,6 +62,7 @@ use crate::devices::vga::crtc::{VgaCrtc, WordOrByteMode};
+ use crate::devices::{
+     dipswitch::{DipSwitch, DipSwitchSize},
+     pic::Pic,
++    vga_waits::VgaWaits,
+ };
+ use graphics_controller::*;
+ use sequencer::*;
+@@ -574,6 +575,7 @@ pub struct VGACard {
+     debug_draw: bool,
+ 
+     dip_sw: DipSwitch,
++    waits: VgaWaits, // os8088: vga_waits.rs
+ 
+     ticks_accum: f64,
+     clock_mode: ClockingMode,
+@@ -726,6 +728,7 @@ impl Default for VGACard {
+             debug_draw: true,
+ 
+             dip_sw: DipSwitch::new(DipSwitchSize::Dip4, DEFAULT_DIP_SWITCH).with_invert_bits(false),
++            waits: VgaWaits::default(),
+ 
+             ticks_accum: 0.0,
+             clock_mode: ClockingMode::Cycle,
+@@ -875,6 +878,11 @@ impl VGACard {
+         }
+     }
+ 
++    /// os8088: what the card holds the processor's bus for (vga_waits.rs).
++    pub fn set_waits(&mut self, waits: VgaWaits) {
++        self.waits = waits;
++    }
++
+     /// Reset the EGA card.
+     fn reset_private(&mut self) {
+         let trace_logger = std::mem::replace(&mut self.trace_logger, TraceLogger::None);
+@@ -882,6 +890,7 @@ impl VGACard {
+         *self = Self {
+             debug: self.debug,
+             dip_sw: self.dip_sw,
++            waits: self.waits,
+             debug_draw: self.debug_draw,
+             clock_mode: self.clock_mode,
+             frame: self.frame,
+diff --git a/crates/marty_core/src/devices/vga/videocard.rs b/crates/marty_core/src/devices/vga/videocard.rs
+index 5b0a8692..e72fb464 100644
+--- a/crates/marty_core/src/devices/vga/videocard.rs
++++ b/crates/marty_core/src/devices/vga/videocard.rs
+@@ -47,6 +47,10 @@ impl VideoCard for VGACard {
+         }
+     }
+ 
++    fn held_ticks(&self) -> (u32, u32) {
++        (self.waits.read, self.waits.write)
++    }
++
+     fn video_type(&self) -> VideoType {
+         VideoType::VGA
+     }
+diff --git a/crates/marty_core/src/devices/vga_waits.rs b/crates/marty_core/src/devices/vga_waits.rs
+new file mode 100644
+index 00000000..37174179
+--- /dev/null
++++ b/crates/marty_core/src/devices/vga_waits.rs
+@@ -0,0 +1,66 @@
++//! os8088: the wait states a VGA or an EGA puts on the processor's bus.
++//!
++//! Upstream's two cards answer every byte in the four clocks of a bare bus
++//! cycle. A real one shares its memory with the picture and holds IOCHRDY until
++//! the processor's turn comes, so every byte read or written costs clocks that
++//! no instruction count shows. This is that hold as a constant a byte, asked
++//! for in a machine's `[[machine.video]]` and 0 where nothing asks:
++//!
++//!     waits      = "pvga1a"   # a named card, below
++//!     read_wait  = 6          # and/or CPU clocks a byte, which win over it
++//!     write_wait = 6
++//!
++//! The unit is a CLOCK OF A 4.77 MHz 8088, 210 ns: a card's hold is a time and
++//! not a count, so it is kept in system ticks (14.318 MHz, three to that clock)
++//! and the bus rounds it up to whole clocks of whatever processor is fitted.
++//! A 16-bit access on an 8-bit bus is two bus cycles and is held twice; a fetch
++//! of code from the card's memory is held as a read is. The card's ROM, its
++//! ports and the debug server's own peeks are not (docs/MARTYPC-DEBUG.md).
++
++use serde_derive::Deserialize;
++
++/// System ticks in one clock of a 4.77 MHz processor.
++const TICKS_A_CLOCK: u32 = 3;
++
++/// A named card. An unknown name is an error in the configuration file.
++#[derive(Copy, Clone, Debug, PartialEq, Eq, Deserialize)]
++#[serde(rename_all = "lowercase")]
++pub enum VgaWaitProfile {
++    /// Paradise PVGA1A on an 8-bit ISA card: MEASURED, fitted to the rows of
++    /// GFXBENCH off a real 5150 in mode 12h (docs/MARTYPC-DEBUG.md).
++    Pvga1a,
++    /// The other three are 86Box's figures for a family of cards, measured on
++    /// none here - and its figure for the PVGA1A is three times the real one.
++    Oti037c,
++    Et4000,
++    IbmVga,
++}
++
++impl VgaWaitProfile {
++    /// CPU clocks at 4.77 MHz a byte is held for (read, written).
++    fn clocks(self) -> (u32, u32) {
++        match self {
++            VgaWaitProfile::Pvga1a => (2, 2),
++            VgaWaitProfile::Oti037c => (6, 6),
++            VgaWaitProfile::Et4000 => (5, 3),
++            VgaWaitProfile::IbmVga => (8, 8),
++        }
++    }
++}
++
++/// What a card holds the bus for, in system ticks a byte.
++#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
++pub struct VgaWaits {
++    pub read:  u32,
++    pub write: u32,
++}
++
++impl VgaWaits {
++    pub fn new(profile: Option<VgaWaitProfile>, read: Option<u32>, write: Option<u32>) -> Self {
++        let (r, w) = profile.map_or((0, 0), VgaWaitProfile::clocks);
++        VgaWaits {
++            read:  read.unwrap_or(r) * TICKS_A_CLOCK,
++            write: write.unwrap_or(w) * TICKS_A_CLOCK,
++        }
++    }
++}
+diff --git a/crates/marty_core/src/machine_config.rs b/crates/marty_core/src/machine_config.rs
+index 4f236d38..0fcd6403 100644
+--- a/crates/marty_core/src/machine_config.rs
++++ b/crates/marty_core/src/machine_config.rs
+@@ -37,7 +37,11 @@ use crate::{
+     cpu_common::CpuType,
+     device_traits::videocard::{VideoCardSubType, VideoType},
+     device_types::keyboard::KeyboardType,
+-    devices::{a0::A0Type, pit::PitType},
++    devices::{
++        a0::A0Type,
++        pit::PitType,
++        vga_waits::{VgaWaitProfile, VgaWaits},
++    },
+     machine_types::{
+         EmsType,
+         FdcType,
+@@ -207,6 +211,22 @@ pub struct VideoCardConfig {
+     pub dip_switch: Option<u8>,
+     #[serde(default = "_default_true")]
+     pub monitor_emulation: bool,
++    /// os8088: a VGA's or an EGA's wait states (devices/vga_waits.rs) - a named
++    /// card, and/or CPU clocks a byte. All three absent is 0, as upstream has it.
++    pub waits: Option<VgaWaitProfile>,
++    pub read_wait: Option<u32>,
++    pub write_wait: Option<u32>,
++}
++
++impl VideoCardConfig {
++    /// Did the configuration say anything about waits, 0 included?
++    pub fn vga_waits_named(&self) -> bool {
++        self.waits.is_some() || self.read_wait.is_some() || self.write_wait.is_some()
++    }
++
++    pub fn vga_waits(&self) -> VgaWaits {
++        VgaWaits::new(self.waits, self.read_wait, self.write_wait)
++    }
+ }
+ 
+ #[derive(Clone, Debug, Deserialize)]

@@ -837,6 +837,7 @@ def own_packer(path: str, where: str):
 def compress_own(i: int, body: bytes, packer):
     """compress_part with the package's own format: the same three refusals."""
     z = packer.part(body, packer.where)
+    z = z[0] if isinstance(z, tuple) else z
     if z is None or len(z) >= len(body):
         fail(f"part {i}: {packer.__name__} makes it no smaller. Take OP_COMP "
              "off the row")
@@ -1146,6 +1147,26 @@ def lay_out_parts(out: bytearray, table: int, rows: int, parts,
         # does not pay is an error and not a line of output (SPEC.md 20.12.7).
         unpacked, packed = len(body), len(body)
         unpacked_body = body
+        if pflags & OPF_COMP and i in getattr(part_fmt, "OF", ()):
+            # A PART TOLD BY THE ONE BEFORE IT (the package's own packer's
+            # OF, SPEC.md 20.12.7.8): its stream begins with that row's, so
+            # the two rows name the same place and this one reads on
+            j, off = part_fmt.OF[i], table + PARTS_HDR + PART_ROW * i
+            z, old = part_fmt.part(body, part_fmt.where, i, [read_file(p) for p in parts])
+            prev = table + PARTS_HDR + PART_ROW * j
+            at, had = struct.unpack_from("<H2xH", out, prev + 2)
+            if (not laid or laid[-1][0] != j or not pflags & OPF_LAZY or had != old
+                    or bytes(out[at * PART_ALIGN:]) != z[:old]):
+                fail(f"part {i}: {part_fmt.__name__} tells it by row {j}, which "
+                     "is not the lazy row laid just before it")
+            if part_fmt.unpack(z, unpacked) != body or part_fmt.ahead(z, unpacked) or len(z) >= unpacked:
+                fail(f"part {i}: {part_fmt.__name__} did not round-trip")
+            out.extend(z[old:])
+            struct.pack_into("<HHH", out, off + 2, at, unpacked, len(z))
+            laid.append((i, pflags, at, (len(z) + PART_ALIGN - 1) // PART_ALIGN))
+            print(f"os88pkg: part {i} packed by {part_fmt.__name__}: {unpacked} -> "
+                  f"{len(z) - old} bytes behind row {j}'s {old}")
+            continue
         if pflags & OPF_COMP:
             dk = dict(dz, prefix=pdict[i]) if i in pdict else dz
             body, packed = compress_part(i, body, part_fmt,

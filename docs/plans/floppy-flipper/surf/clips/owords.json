@@ -1,0 +1,3310 @@
+{
+ "w": 64,
+ "h": 24,
+ "levels": 4,
+ "blink_half_seconds": 0.164,
+ "values": [
+  "SCORE",
+  "HIGH",
+  "POINTS",
+  "BALL",
+  "BALLS",
+  "FINS",
+  "SECS",
+  "FIN",
+  "LEFT",
+  "N",
+  "AIR",
+  "BREATH",
+  "PUSH",
+  "WAY",
+  "FLOW",
+  "PLUS",
+  "WHO"
+ ],
+ "widest": {
+  "SCORE": 9,
+  "HIGH": 9,
+  "POINTS": 9,
+  "BALL": 1,
+  "BALLS": 1,
+  "FINS": 1,
+  "SECS": 2,
+  "FIN": 10,
+  "LEFT": 1,
+  "N": 1,
+  "AIR": 1,
+  "PUSH": 4,
+  "WAY": 3,
+  "FLOW": 7,
+  "PLUS": 1,
+  "WHO": 7
+ },
+ "constant": [
+  "BALLS"
+ ],
+ "sprites": {},
+ "pages": [
+  {
+   "name": "stand",
+   "group": "standing",
+   "display": "television",
+   "when": "nothing else to say: the television's own face; on the blimp by turns with what to do next",
+   "until": "a message",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 1,
+     "s": "{SCORE}",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "bar",
+     "x": 5,
+     "y": 9,
+     "w": 56,
+     "h": 2,
+     "value": "FINS",
+     "max": 8,
+     "level": 3,
+     "ground": 1,
+     "seg": [
+      2,
+      5
+     ]
+    },
+    {
+     "op": "bar",
+     "x": 4,
+     "y": 11,
+     "w": 56,
+     "h": 3,
+     "value": "FINS",
+     "max": 8,
+     "level": 3,
+     "ground": 1,
+     "seg": [
+      4,
+      3
+     ]
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": 2,
+     "y": 16,
+     "s": "BALL {BALL}",
+     "level": 2
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": 30,
+     "y": 16,
+     "s": "{PUSH}",
+     "level": 3
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 16,
+     "s": "{WAY}",
+     "level": 3,
+     "align": "right",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 16,
+     "s": "{WAY}",
+     "level": 1,
+     "align": "right",
+     "blink": "off"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": 60,
+     "y": 1,
+     "s": "{PLUS}",
+     "level": 3
+    },
+    {
+     "op": "bar",
+     "x": 4,
+     "y": 22,
+     "w": 56,
+     "h": 2,
+     "value": "AIR",
+     "max": 8,
+     "level": 2,
+     "ground": 1,
+     "seg": [
+      6,
+      1
+     ]
+    }
+   ],
+   "example": {
+    "SCORE": "402,300",
+    "FINS": 5,
+    "BALL": 2,
+    "PUSH": "PUSH",
+    "WAY": ">>>",
+    "PLUS": "+",
+    "AIR": 6
+   },
+   "note": "The score; his eight feet, those with a fin on lit; the ball; PUSH when he has it, and `IN 3` when he will; which way the current runs; eight seconds of breath. `+` is an extra ball to come."
+  },
+  {
+   "name": "go0",
+   "group": "standing",
+   "display": "both",
+   "when": "fin 0 is the next to win",
+   "until": "it is won",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": 2,
+     "y": 1,
+     "s": "BLUE FIN",
+     "level": 2
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "X{LEFT}",
+     "level": 3,
+     "align": "right"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "HIT THE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "PELICAN",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "LEFT": 2
+   },
+   "note": "LEFT is how many blows it still wants."
+  },
+  {
+   "name": "go1",
+   "group": "standing",
+   "display": "both",
+   "when": "fin 1 is the next to win",
+   "until": "it is won",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": 2,
+     "y": 1,
+     "s": "ORANGE FIN",
+     "level": 2
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "X{LEFT}",
+     "level": 3,
+     "align": "right"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "HIT THE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "BOY",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "LEFT": 2
+   },
+   "note": ""
+  },
+  {
+   "name": "go2",
+   "group": "standing",
+   "display": "both",
+   "when": "fin 2 is the next to win",
+   "until": "it is won",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": 2,
+     "y": 1,
+     "s": "RED FIN",
+     "level": 2
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "X{LEFT}",
+     "level": 3,
+     "align": "right"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "HIT THE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "DIVER",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "LEFT": 2
+   },
+   "note": ""
+  },
+  {
+   "name": "go3",
+   "group": "standing",
+   "display": "both",
+   "when": "fin 3 is the next to win",
+   "until": "it is won",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "DUCK FIN",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "HIT THE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "WRECK",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "go4",
+   "group": "standing",
+   "display": "both",
+   "when": "fin 4 is the next to win",
+   "until": "it is won",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "GREEN FIN",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "INTO THE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "CLAM",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "go5",
+   "group": "standing",
+   "display": "both",
+   "when": "fin 5 is the next to win",
+   "until": "it is won",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "A PADDLE",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "HIT THE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "MORAY",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "how2",
+   "group": "standing",
+   "display": "blimp",
+   "when": "by turns with `go2`: how to get at what is under the water",
+   "until": "3 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "SPACE DUNKS IT",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "DUNK FROM",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "THE MIDDLE",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": "From where the ball floats: ../../../FLOPPY-FLIPPER-SURF.md, 14.1."
+  },
+  {
+   "name": "how3",
+   "group": "standing",
+   "display": "blimp",
+   "when": "by turns with `go3`: how to get at what is under the water",
+   "until": "3 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "SPACE DUNKS IT",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "DUNK FROM",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "FAR RIGHT",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "how4",
+   "group": "standing",
+   "display": "blimp",
+   "when": "by turns with `go4`: how to get at what is under the water",
+   "until": "3 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "SPACE DUNKS IT",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "DUNK OVER",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "LEFT FIN",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "how5",
+   "group": "standing",
+   "display": "blimp",
+   "when": "by turns with `go5`: how to get at what is under the water",
+   "until": "3 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "SPACE DUNKS IT",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "DUNK OVER",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "RIGHT FIN",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "gulls",
+   "group": "standing",
+   "display": "blimp",
+   "when": "a hint, by turns: no mode, and not all three lit",
+   "until": "3 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "SUNDAY SET",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "HIT ALL",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "3 GULLS",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "board",
+   "group": "standing",
+   "display": "blimp",
+   "when": "by turns with `hanging`: the gondola's doors hang open",
+   "until": "3 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "THE DOOR IS OPEN",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "HIT THE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "BLIMP",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "blimp",
+   "group": "standing",
+   "display": "blimp",
+   "when": "a hint, by turns: a top fin is won",
+   "until": "3 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "OFF A TOP FIN",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "HIT THE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "BLIMP",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "wreck",
+   "group": "standing",
+   "display": "television",
+   "when": "a hint, by turns: the duck fin is won, so there is a hole",
+   "until": "3 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "A HOLE IN IT",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "GOLD IN",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "THE WRECK",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "sleeps",
+   "group": "standing",
+   "display": "television",
+   "when": "a hint, by turns",
+   "until": "3 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "IN THE PIT",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "KNOCK",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "TWICE",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "lowair",
+   "group": "standing",
+   "display": "television",
+   "when": "under three seconds of breath, deep",
+   "until": "it is up, or flat",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 3,
+     "s": "COME UP FOR AIR",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 13,
+     "s": "{SECS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 13,
+     "s": "{SECS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "SECS": 3
+   },
+   "note": ""
+  },
+  {
+   "name": "open1",
+   "group": "the throw",
+   "display": "both",
+   "when": "a game's first ball waits: by turns, 2.4 s each",
+   "until": "a key",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 3,
+     "s": "EIGHT",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 13,
+     "s": "WAYS",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "open2",
+   "group": "the throw",
+   "display": "both",
+   "when": "the second of the turns",
+   "until": "a key",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 2,
+     "s": "EIGHT FEET",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 9,
+     "s": "TWO FINS",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 16,
+     "s": "FIND HIM SIX",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "open3",
+   "group": "the throw",
+   "display": "both",
+   "when": "the third",
+   "until": "a key",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "TO THROW",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "HOLD A KEY",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "AND LET GO",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "hold",
+   "group": "the throw",
+   "display": "both",
+   "when": "a later ball waits",
+   "until": "a key",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 1,
+     "s": "{SCORE}",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "box",
+     "x": 2,
+     "y": 9,
+     "w": 60,
+     "h": 1,
+     "level": 1
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 11,
+     "s": "HOLD, LET GO",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 11,
+     "s": "HOLD, LET GO",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 17,
+     "s": "BALL {BALL} OF {BALLS}",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "SCORE": "188,400",
+    "BALL": 2,
+    "BALLS": 3
+   },
+   "note": "BALLS is three or five, and stands while a game does."
+  },
+  {
+   "name": "breathe",
+   "group": "the throw",
+   "display": "both",
+   "when": "a key is down: the pelican takes a breath, in six steps",
+   "until": "it is let go",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 3,
+     "s": "BREATHE IN",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "box",
+     "x": 9,
+     "y": 21,
+     "w": 6,
+     "h": 3,
+     "level": 1
+    },
+    {
+     "op": "box",
+     "x": 17,
+     "y": 20,
+     "w": 6,
+     "h": 4,
+     "level": 1
+    },
+    {
+     "op": "box",
+     "x": 25,
+     "y": 19,
+     "w": 6,
+     "h": 5,
+     "level": 1
+    },
+    {
+     "op": "box",
+     "x": 33,
+     "y": 18,
+     "w": 6,
+     "h": 6,
+     "level": 1
+    },
+    {
+     "op": "box",
+     "x": 41,
+     "y": 17,
+     "w": 6,
+     "h": 7,
+     "level": 1
+    },
+    {
+     "op": "box",
+     "x": 49,
+     "y": 16,
+     "w": 6,
+     "h": 8,
+     "level": 1
+    },
+    {
+     "op": "box",
+     "x": 9,
+     "y": 21,
+     "w": 6,
+     "h": 3,
+     "level": 2,
+     "upto": "BREATH",
+     "step": 1
+    },
+    {
+     "op": "box",
+     "x": 17,
+     "y": 20,
+     "w": 6,
+     "h": 4,
+     "level": 2,
+     "upto": "BREATH",
+     "step": 2
+    },
+    {
+     "op": "box",
+     "x": 25,
+     "y": 19,
+     "w": 6,
+     "h": 5,
+     "level": 2,
+     "upto": "BREATH",
+     "step": 3
+    },
+    {
+     "op": "box",
+     "x": 33,
+     "y": 18,
+     "w": 6,
+     "h": 6,
+     "level": 2,
+     "upto": "BREATH",
+     "step": 4
+    },
+    {
+     "op": "box",
+     "x": 41,
+     "y": 17,
+     "w": 6,
+     "h": 7,
+     "level": 3,
+     "upto": "BREATH",
+     "step": 5
+    },
+    {
+     "op": "box",
+     "x": 49,
+     "y": 16,
+     "w": 6,
+     "h": 8,
+     "level": 3,
+     "upto": "BREATH",
+     "step": 6
+    }
+   ],
+   "example": {
+    "BREATH": 4
+   },
+   "note": "BREATH is 1 to 6, as his pouch: 1 + 6 of the pull, 6 at the most."
+  },
+  {
+   "name": "letgo",
+   "group": "the throw",
+   "display": "both",
+   "when": "he has no room for more",
+   "until": "it is let go",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 3,
+     "s": "LET GO!",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 3,
+     "s": "LET GO!",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    },
+    {
+     "op": "box",
+     "x": 9,
+     "y": 21,
+     "w": 6,
+     "h": 3,
+     "level": 1
+    },
+    {
+     "op": "box",
+     "x": 17,
+     "y": 20,
+     "w": 6,
+     "h": 4,
+     "level": 1
+    },
+    {
+     "op": "box",
+     "x": 25,
+     "y": 19,
+     "w": 6,
+     "h": 5,
+     "level": 1
+    },
+    {
+     "op": "box",
+     "x": 33,
+     "y": 18,
+     "w": 6,
+     "h": 6,
+     "level": 1
+    },
+    {
+     "op": "box",
+     "x": 41,
+     "y": 17,
+     "w": 6,
+     "h": 7,
+     "level": 1
+    },
+    {
+     "op": "box",
+     "x": 49,
+     "y": 16,
+     "w": 6,
+     "h": 8,
+     "level": 1
+    },
+    {
+     "op": "box",
+     "x": 9,
+     "y": 21,
+     "w": 6,
+     "h": 3,
+     "level": 2,
+     "upto": "BREATH",
+     "step": 1
+    },
+    {
+     "op": "box",
+     "x": 17,
+     "y": 20,
+     "w": 6,
+     "h": 4,
+     "level": 2,
+     "upto": "BREATH",
+     "step": 2
+    },
+    {
+     "op": "box",
+     "x": 25,
+     "y": 19,
+     "w": 6,
+     "h": 5,
+     "level": 2,
+     "upto": "BREATH",
+     "step": 3
+    },
+    {
+     "op": "box",
+     "x": 33,
+     "y": 18,
+     "w": 6,
+     "h": 6,
+     "level": 2,
+     "upto": "BREATH",
+     "step": 4
+    },
+    {
+     "op": "box",
+     "x": 41,
+     "y": 17,
+     "w": 6,
+     "h": 7,
+     "level": 3,
+     "upto": "BREATH",
+     "step": 5
+    },
+    {
+     "op": "box",
+     "x": 49,
+     "y": 16,
+     "w": 6,
+     "h": 8,
+     "level": 3,
+     "upto": "BREATH",
+     "step": 6
+    }
+   ],
+   "example": {
+    "BREATH": 6
+   },
+   "note": ""
+  },
+  {
+   "name": "throw",
+   "group": "the throw",
+   "display": "both",
+   "when": "THROW: the lit gull, first off the throw",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "GOOD THROW",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "POINTS": "5,000"
+   },
+   "note": ""
+  },
+  {
+   "name": "more",
+   "group": "fins",
+   "display": "both",
+   "when": "MORE(f): a blow, and one more to come",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "{FIN}",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "ONE MORE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 18,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "FIN": "ORANGE FIN",
+    "POINTS": "1,000"
+   },
+   "note": ""
+  },
+  {
+   "name": "clam",
+   "group": "fins",
+   "display": "both",
+   "when": "SHUT, the first time: she thinks, 1.3 s",
+   "until": "FIN",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 4,
+     "s": "THE CLAM",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 15,
+     "s": "IS THINKING",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "fin",
+   "group": "fins",
+   "display": "both",
+   "when": "FIN(f), but the eighth",
+   "until": "2.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "{FIN}",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "{FINS} OF 8",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "{FINS} OF 8",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 18,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "FIN": "GREEN FIN",
+    "FINS": 5,
+    "POINTS": "25,000"
+   },
+   "note": "sclips.py's `afin`, with the fin's name a value and what it paid."
+  },
+  {
+   "name": "whatride",
+   "group": "fins",
+   "display": "both",
+   "when": "HANGEND",
+   "until": "2.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 2,
+     "s": "WHAT A RIDE!",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 10,
+     "s": "THEY ALL TAKE",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 17,
+     "s": "THEIR FINS BACK",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "upstairs",
+   "group": "fins",
+   "display": "blimp",
+   "when": "TOSS: the pelican, or the boy, puts it on the top fin",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 4,
+     "s": "UPSTAIRS",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 15,
+     "s": "HIT THE BLIMP",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "lit",
+   "group": "the sky",
+   "display": "both",
+   "when": "LIT, but the last",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "GULLS LIT",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "{N} OF 3",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 18,
+     "s": "THEN SUNDAY SET",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "N": 2
+   },
+   "note": ""
+  },
+  {
+   "name": "again",
+   "group": "the sky",
+   "display": "both",
+   "when": "AGAIN: all three lit, and it wants them twice",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "ONCE MORE",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "ALL THREE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "GULLS",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "calm",
+   "group": "the sky",
+   "display": "both",
+   "when": "SUNEND, but when HANG EIGHT ends it",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 4,
+     "s": "FLAT CALM",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 15,
+     "s": "THE SET IS OVER",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "knock",
+   "group": "the sky",
+   "display": "both",
+   "when": "KNOCK: the gondola, off a top fin",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "KNOCK KNOCK",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 18,
+     "s": "BEHIND THE DOOR",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "POINTS": "75,000"
+   },
+   "note": "What is behind the door now; HANG EIGHT opens it."
+  },
+  {
+   "name": "lookout",
+   "group": "the sky",
+   "display": "both",
+   "when": "DROP",
+   "until": "SPLAT",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "LOOK UP!",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "LOOK UP!",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "splat",
+   "group": "the sky",
+   "display": "both",
+   "when": "SPLAT",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 4,
+     "s": "SPLAT",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 15,
+     "s": "HE NOTICED",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "clean",
+   "group": "the sky",
+   "display": "both",
+   "when": "CLEAN",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "THAT IS BETTER",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "POINTS": "2,500"
+   },
+   "note": ""
+  },
+  {
+   "name": "thief",
+   "group": "the sky",
+   "display": "both",
+   "when": "while a gull has the ice cream",
+   "until": "CAUGHT or AWAY",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "STOP THIEF",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "STOP THIEF",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 18,
+     "s": "HIT THAT GULL",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "POINTS": "17,000"
+   },
+   "note": "POINTS is what it would pay now: 20,000 down to 5,000."
+  },
+  {
+   "name": "away",
+   "group": "the sky",
+   "display": "both",
+   "when": "AWAY",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 6,
+     "s": "OVER THE CLIFF",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 14,
+     "s": "AND AWAY",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "caught",
+   "group": "the sky",
+   "display": "both",
+   "when": "CAUGHT, the first two of a game",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "GOT IT BACK",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 18,
+     "s": "{N} MORE: A BALL",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "POINTS": "17,000",
+    "N": 2
+   },
+   "note": ""
+  },
+  {
+   "name": "caught4",
+   "group": "the sky",
+   "display": "both",
+   "when": "CAUGHT, past the third",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "GOT IT BACK",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "POINTS": "17,000"
+   },
+   "note": ""
+  },
+  {
+   "name": "extra",
+   "group": "the sky",
+   "display": "both",
+   "when": "EXTRA: the third one caught",
+   "until": "2.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "THREE THIEVES",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "EXTRA BALL",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "EXTRA BALL",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 18,
+     "s": "IS YOURS",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "bigone",
+   "group": "the sea",
+   "display": "both",
+   "when": "SWELL(2): the big one is on the horizon",
+   "until": "BREAKS",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "THE BIG ONE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "BE AFLOAT",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "BE AFLOAT",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 18,
+     "s": "AND RIDE IT",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "current",
+   "group": "the sea",
+   "display": "both",
+   "when": "TURN, and nothing else to say",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 3,
+     "s": "CURRENT",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 13,
+     "s": "{FLOW}",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "FLOW": "> > > >"
+   },
+   "note": ""
+  },
+  {
+   "name": "shoal",
+   "group": "the sea",
+   "display": "both",
+   "when": "SHOAL, and somebody is hungry",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "A SHOAL",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "FEED THE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "{WHO}",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "WHO": "PELICAN"
+   },
+   "note": ""
+  },
+  {
+   "name": "shoalup",
+   "group": "the sea",
+   "display": "both",
+   "when": "SHOAL, and nobody is",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "A SHOAL",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 18,
+     "s": "GO THROUGH IT",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "POINTS": "10,000"
+   },
+   "note": ""
+  },
+  {
+   "name": "fed0",
+   "group": "the sea",
+   "display": "both",
+   "when": "FED(0)",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 1,
+     "s": "PELICAN",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 9,
+     "s": "IS FED",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 18,
+     "s": "HE SAVES A BALL",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "fed1",
+   "group": "the sea",
+   "display": "both",
+   "when": "FED(1)",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 1,
+     "s": "HOOK IS",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 9,
+     "s": "BAITED",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 18,
+     "s": "IT SAVES A BALL",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "fed2",
+   "group": "the sea",
+   "display": "both",
+   "when": "FED(2)",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "ALL FULL UP",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "POINTS": "10,000"
+   },
+   "note": ""
+  },
+  {
+   "name": "bottle",
+   "group": "the sea",
+   "display": "both",
+   "when": "BOTTLE",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "ON THE CURRENT",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "A BOTTLE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "OPEN IT",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "mail0",
+   "group": "the sea",
+   "display": "both",
+   "when": "LETTER(0)",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "THE LETTER SAYS",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "FISH FOR",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "ALL",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "mail1",
+   "group": "the sea",
+   "display": "both",
+   "when": "LETTER(1)",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "THE LETTER SAYS",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "THE BIG",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "ONE",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "mail2",
+   "group": "the sea",
+   "display": "both",
+   "when": "LETTER(2)",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "THE LETTER SAYS",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 10,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 10,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "POINTS": "50,000"
+   },
+   "note": ""
+  },
+  {
+   "name": "mail3",
+   "group": "the sea",
+   "display": "both",
+   "when": "LETTER(3)",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "THE LETTER SAYS",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "GULLS",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "ARE LIT",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "mail4",
+   "group": "the sea",
+   "display": "both",
+   "when": "LETTER(4)",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "THE LETTER SAYS",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "SOMETHING",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "WAKES",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "stir",
+   "group": "the sea",
+   "display": "both",
+   "when": "STIR: the eye knocked on once",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "SOMETHING MOVED",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "KNOCK",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "AGAIN",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "saved",
+   "group": "the ball",
+   "display": "both",
+   "when": "SAVED, and the ball waits",
+   "until": "2 s, then `hold`",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 4,
+     "s": "SAVED",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 4,
+     "s": "SAVED",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 15,
+     "s": "HAVE IT BACK",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "lost0",
+   "group": "the ball",
+   "display": "both",
+   "when": "LOST(0), and the next ball waits",
+   "until": "2 s, then `hold`",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 4,
+     "s": "URCHINS",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 15,
+     "s": "THEY HAVE IT",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "lost1",
+   "group": "the ball",
+   "display": "both",
+   "when": "LOST(1), and the next ball waits",
+   "until": "2 s, then `hold`",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 4,
+     "s": "THE CRAB",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 15,
+     "s": "HE HAS IT",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "xball",
+   "group": "the ball",
+   "display": "both",
+   "when": "BALL: the extra one is played",
+   "until": "2 s, then `hold`",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "NOT LOST",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "EXTRA BALL",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 8,
+     "s": "EXTRA BALL",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 18,
+     "s": "HERE IT IS",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "high",
+   "group": "the end",
+   "display": "both",
+   "when": "GAMEOVER, by turns with `over`, 4 s each; attract",
+   "until": "a key",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 4,
+     "s": "BEST RIDE",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{HIGH}",
+     "level": 3,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "HIGH": "880,880"
+   },
+   "note": ""
+  },
+  {
+   "name": "newhigh",
+   "group": "the end",
+   "display": "both",
+   "when": "GAMEOVER with a score past the best: the first of the turns",
+   "until": "a key",
+   "elements": [
+    {
+     "op": "frame",
+     "x": 0,
+     "y": 0,
+     "w": 64,
+     "h": 24,
+     "level": 3,
+     "blink": "on"
+    },
+    {
+     "op": "frame",
+     "x": 0,
+     "y": 0,
+     "w": 64,
+     "h": 24,
+     "level": 1,
+     "blink": "off"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 5,
+     "s": "THE BEST RIDE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 13,
+     "s": "{SCORE}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 13,
+     "s": "{SCORE}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "SCORE": "902,900"
+   },
+   "note": ""
+  },
+  {
+   "name": "atitle",
+   "group": "attract",
+   "display": "both",
+   "when": "attract, by turns with `open2`, `open3`, `high`",
+   "until": "3 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 4,
+     "s": "EIGHT WAYS",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 15,
+     "s": "FLOPPY FLIPPER",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "atplay",
+   "group": "attract",
+   "display": "both",
+   "when": "attract, by turns",
+   "until": "3 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 6,
+     "s": "SURF IS UP",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 14,
+     "s": "ANY FIN KEY",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "athelp",
+   "group": "attract",
+   "display": "both",
+   "when": "attract, by turns",
+   "until": "3 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 6,
+     "s": "PRESS H",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 13,
+     "s": "FOR HELP",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "overbord",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `gondola` ends: the ball let go again",
+   "until": "2 s, then `hanging`",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "MAN OVERBOARD",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 8,
+     "s": "BLIMP JACKPOT",
+     "level": 2,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 16,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "POINTS": "125,000"
+   },
+   "note": "The jackpot as it stands, five times over."
+  },
+  {
+   "name": "hanging",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `hang` ends, and all through HANG EIGHT",
+   "until": "the mode's end",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 1,
+     "s": "{SCORE}",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 9,
+     "s": "HANG EIGHT",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": 2,
+     "y": 17,
+     "s": "ALL X5",
+     "level": 2
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 17,
+     "s": "{SECS}",
+     "level": 3,
+     "align": "right"
+    },
+    {
+     "op": "bar",
+     "x": 2,
+     "y": 23,
+     "w": 60,
+     "h": 1,
+     "value": "SECS",
+     "max": 40,
+     "level": 3,
+     "ground": 1
+    }
+   ],
+   "example": {
+    "SCORE": "1,268,150",
+    "SECS": 31
+   },
+   "note": ""
+  },
+  {
+   "name": "blows",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `spout` ends",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "THAR SHE BLOWS",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "POINTS": "25,000"
+   },
+   "note": ""
+  },
+  {
+   "name": "sunday",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `sunset` ends, and all through a SUNDAY SET",
+   "until": "the set's end",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 1,
+     "s": "{SCORE}",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 9,
+     "s": "SUNDAY SET",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": 2,
+     "y": 17,
+     "s": "RIDES X2",
+     "level": 2
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 17,
+     "s": "{SECS}",
+     "level": 3,
+     "align": "right"
+    },
+    {
+     "op": "bar",
+     "x": 2,
+     "y": 23,
+     "w": 60,
+     "h": 1,
+     "value": "SECS",
+     "max": 30,
+     "level": 3,
+     "ground": 1
+    }
+   ],
+   "example": {
+    "SCORE": "402,300",
+    "SECS": 24
+   },
+   "note": ""
+  },
+  {
+   "name": "riding",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `ride` ends",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "RIDING IT",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "POINTS": "30,000"
+   },
+   "note": ""
+  },
+  {
+   "name": "treasure",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `gold` ends",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "GOLD",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "POINTS": "6,000"
+   },
+   "note": ""
+  },
+  {
+   "name": "apearl",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `pearl` ends, the green fin already won",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 1,
+     "s": "A PEARL",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 3,
+     "align": "center",
+     "blink": "on"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 12,
+     "s": "{POINTS}",
+     "level": 2,
+     "align": "center",
+     "blink": "off"
+    }
+   ],
+   "example": {
+    "POINTS": "9,000"
+   },
+   "note": ""
+  },
+  {
+   "name": "goodbird",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `scoop` ends",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 2,
+     "s": "GOOD BIRD",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 14,
+     "s": "HUNGRY AGAIN",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "abite",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `hook` ends",
+   "until": "1.5 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 2,
+     "s": "A BITE",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 14,
+     "s": "IT WANTS BAIT",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "breath",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `flat` ends",
+   "until": "2 s",
+   "elements": [
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 2,
+     "s": "OUT OF",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 9,
+     "s": "BREATH",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 18,
+     "s": "COME UP FOR AIR",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {},
+   "note": ""
+  },
+  {
+   "name": "over",
+   "group": "after a clip",
+   "display": "either",
+   "when": "as `gameover` ends",
+   "until": "a key",
+   "elements": [
+    {
+     "op": "text",
+     "font": "5x7",
+     "x": null,
+     "y": 1,
+     "s": "{SCORE}",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 10,
+     "s": "GAME OVER",
+     "level": 3,
+     "align": "center"
+    },
+    {
+     "op": "text",
+     "font": "3x5",
+     "x": null,
+     "y": 17,
+     "s": "{FINS} OF 8 FINS",
+     "level": 2,
+     "align": "center"
+    }
+   ],
+   "example": {
+    "SCORE": "318,150",
+    "FINS": 5
+   },
+   "note": ""
+  }
+ ]
+}

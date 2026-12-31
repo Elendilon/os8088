@@ -120,8 +120,19 @@ ffv_v_help:
     je .shut
     cmp ah, FFHV_TICK
     je .tick
+%ifdef HP_VGA
+    cmp ah, FFHV_CAST
+    je .cast
+%endif
     call fhp_mend               ; FFHV_MEND
     jmp short .ok
+%ifdef HP_VGA
+.cast:
+    cmp word [ffv_cvb], 0       ; (a cover's map lies over what reads it)
+    jne .ok
+    call ffv_cst_here
+    jmp short .ok
+%endif
 .tick:
     call fhp_tick
 %ifdef HP_VGA
@@ -229,18 +240,12 @@ fhp_poses:
  %if FV_KIND = FFK_CGA
     cmp byte [si + FFJD_KIND], FFJK_MOOD
     jne .box
-    mov al, 30h                 ; the mood: the colour select's intensity
+    mov ax, 302Eh               ; the mood, as FFV_FLIP writes it: bright, or not
     or dl, dl
     jz .in
-    mov al, 20h
+    mov ah, 20h
 .in:
-    mov dx, 3D9h
-    out dx, al
-    cmp byte [ffv_ega], 0       ; (an EGA has no such port: its palette)
-    je .same
-    mov ah, al
-    and ah, 10h
-    call ffv_epal
+    call ffv_cregs              ; (an EGA has no such ports: its palette)
     jmp short .same
 .box:
  %endif
@@ -459,13 +464,9 @@ fhp_colour:
     push ax
     call fhp_blank
     pop ax
-    mov dx, 3D8h
-    out dx, al
-    inc dx
-    xchg al, ah
-    out dx, al
+    call ffv_cregs
     mov bx, 5555h
-    test ah, 10h
+    test al, 10h
     jz .c
     mov bx, 0FFFFh
 .c:

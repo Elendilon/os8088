@@ -854,7 +854,10 @@ correctly (`tests/skies.py --machine os8088_xt_vga`). Three sessions in a
 row concluded from the `5150_*` names that MartyPC had no VGA and reached
 for QEMU; the machine list is `tools/martypc/configs/os8088_machines.toml`,
 and "the three adapters" above means the three 1983 ones, not everything
-the emulator has.
+the emulator has. **Its VGA charges no wait states unless asked**, so a time
+off a plain VGA machine is a floor: `OS88_VGA_WAITS=pvga1a`, or a machine
+named `..._pvga1a`, charges a real card's (docs/MARTYPC-DEBUG.md, *The VGA's
+wait states*).
 
 **"It is quicker to type" is not on it, and neither is "I already know the QMP
 commands."** Everything else that runs on an 8088 — all three of §39's

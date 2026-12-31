@@ -12051,6 +12051,18 @@ SOAK = [
         "BIOS buffer drained, and one more paced key still lands. Red on a "
         "MartyPC built without patch 14 (leg B stops in sch_stkdie).",
         needs=("marty",)),
+    Row("vgawaits", "soak", py("tests/vgawaits.py"), 2.0,
+        "MARTYPC'S VGA CHARGES THE WAIT STATES ITS MACHINE ASKS FOR, AND NONE "
+        "UNASKED (tools/martypc/patches/20-vga-wait-states.patch). Every VGA "
+        "figure taken on it was a floor, because upstream's card answers a "
+        "byte in the four clocks of a bare bus cycle. Seven spans of string "
+        "instructions, before the BIOS runs: on os8088_xt_vga each is to the "
+        "clock what it was before the patch, so no figure moved; on a "
+        "<machine>_<card> twin each is dearer by the card's clocks times the "
+        "bytes on the bus, and RAM and an unmapped window are not. Red on a "
+        "MartyPC built without patch 20, with a twin's `waits` line taken "
+        "out, or with a wait on the plain card",
+        needs=("marty", "nasm")),
     Row("kbdpreempt", "soak", py("tests/kbdpreempt.py"), 35.0,
         "A TICK INSIDE THE ROM'S int 09h MUST NOT SPLIT A KEY FROM ITS "
         "MODIFIER (SPEC.md 9.8.3). pxdecode failed twice with a Ctrl+R that "
@@ -28254,6 +28266,10 @@ _FF_K640_SHIPPED = ("build/640k-360.img", "build/os8088-360.img")
 _FF_BOTH = _FF_SHIPPED + ("build/640k-360.img",)
 _FF_ESC = ("build/escape-t720.img", "build/os8088-360.img", "build/os8088-720.img")
 _FF_ESC_TEST = ("build/fftest/escape-t720.img", "build/os8088-360.img", "build/os8088-720.img")
+_FF_WAYS = ("build/fftest/eightvga360.img", "build/fftest/eightcga360.img", "build/os8088-360.img")
+_FF_WAYS_SHIPPED = ("build/eightvga360.img", "build/eightcga360.img", "build/os8088-360.img")
+_FF_EIGHT = ("build/fftest/eight-t720.img", "build/os8088-360.img", "build/os8088-720.img")
+_FF_CAST = ("build/fftest/eightc-t720.img", "build/os8088-360.img", "build/os8088-720.img")
 
 
 def _ff(name, args, wants, why, secs, needs=()):
@@ -28292,6 +28308,162 @@ SOAK += (
           "and the events after every step: the rail, time turned back, the "
           "wheels, the pendulum, the mice, midnight",
           (("vga", 91), ("cga", 33), ("herc", 30)))
+    + _ff("eight-trace", ("ff8.py",), _FF_EIGHT,
+          "EIGHT flippers of a table's own kind (FLIPPER-SPEC 119): a test "
+          "table's 60,000 steps with fffin.inc's strokes and strikes against "
+          "EIGHT WAYS' own model - a rest part way along the swing, a stroke "
+          "either way, a ball let by from behind, one that is not there. Red "
+          "with --break trace, a front turned round",
+          (("vga", 58), ("cga", 40), ("herc", 40)))
+    + _ff("eight-picture", ("ff8.py", "--picture"), _FF_EIGHT,
+          "The same table's eight on the VGA (FLIPPER-SPEC 119.4, 119.5): "
+          "poses in six bands, a clean copy in bands, two pairs that take "
+          "turns in one place of the store as the view crosses the table; "
+          "every colour of 1,480 images. Red with --break shape (what the "
+          "clean copy is) and --break turn (the coming pair's bytes not written)",
+          (("vga", 60),))
+    + [Row("flipper-cast-tool", "soak", py("tools/ffcast.py", "--selfcheck"), 3.0,
+           "tools/ffcast.py's blocks played back on the host: every pose of "
+           "EIGHT WAYS' five characters to every other, and some begun and "
+           "left (FLIPPER-SPEC 121.2). Red with --break", needs=("numpy",))]
+    + _ff("cast", ("ff8cast.py",), _FF_CAST,
+          "What stands in one place and changes its picture, its poses in RAM "
+          "(FLIPPER-SPEC 121.3): five characters and four flippers won and "
+          "lost, poses asked for at random with the game played over them and "
+          "a ball held on one that changes; every colour of 1,540 images, each "
+          "piece whole. Red with --break beam, under and want",
+          (("vga", 100),))
+    + _ff("cast-every", ("ff8cast.py", "--every"), _FF_CAST,
+          "...with the ball at every refresh",
+          (("vga", 85),))
+    + _ff("cast-cost", ("ff8cast.py", "--cost"), _FF_CAST,
+          "What a piece takes to write against what the tool said of it, 700 "
+          "of them: one that takes longer meets the beam (FLIPPER-SPEC 121.2)",
+          (("vga", 60),))
+    + _ff("cast-help", ("ff8cast.py", "--help-pages"), _FF_CAST,
+          "The help pages over a cast half changed: their own 64KB, and the "
+          "glass right after (FLIPPER-SPEC 121.5)",
+          (("vga", 45),))
+    + _ff("cast-help-short", ("ff8cast.py", "--help-pages", "--short"), _FF_CAST,
+          "...and with the heap full, the cast's own claim lent and read again",
+          (("vga", 45),))
+    + _ff("cast-help-lost", ("ff8cast.py", "--help-pages", "--short", "--break", "read"), _FF_CAST,
+          "...and that read failing: nothing is written out of what is there, "
+          "and a second help gives it back",
+          (("vga", 55),))
+    + _ff("ways-trace", ("ffo2.py",), _FF_WAYS,
+          "Is EIGHT WAYS' step its model's (FLIPPER-SPEC 120)? 60,000 steps on "
+          "the VGA, 40,000 at each other rate, 113 values and the events after "
+          "every step: the sea, the waves, the gulls and their thief, what holds "
+          "and carries a ball, the rules. The three cards' scripts must meet all "
+          "58 events between them or it is refused. Red with --break fy",
+          (("vga", 140), ("cga", 75), ("herc", 75)))
+    + _ff("ways-picture", ("ffo1.py",), _FF_WAYS,
+          "EIGHT WAYS on the glass (FLIPPER-SPEC 120.8): 1,400 images against "
+          "the plate, eight flippers in every pose and the ball; on the VGA "
+          "every colour of both refreshes, over the split palette, in three "
+          "lights and with a wave's 72 pictures, the view sent the length of the "
+          "table at 8, 14 and 24 lines an image. Red with --break shape, wave, turn",
+          (("vga", 350),))
+    + _ff("ways-picture", ("ffo1c.py",), _FF_WAYS,
+          "The same on a CGA and a Hercules, with the cast and the loose things "
+          "in it as the module has them (FLIPPER-SPEC 124.5). Red with --break "
+          "shape, wave, turn",
+          (("cga", 140), ("herc", 130)))
+    + _ff("ways-stage", ("ffo1c.py", "--cast"), _FF_WAYS,
+          "EIGHT WAYS' cast on the small cards' glass (FLIPPER-SPEC 124.5): "
+          "every pose of his face, the pelican, the boy, the clam, the moray, "
+          "the gondola's door, the lamps and the waves, and every loose thing, "
+          "staged forty images each: each refresh pixel by pixel. And his face "
+          "is told no more while his head is under the board. Red with "
+          "--break own, eyes, left",
+          (("cga", 330), ("herc", 340)))
+    + _ff("ways-stage", ("ffo1.py", "--story"), _FF_WAYS,
+          "EIGHT WAYS' cast and loose things on the glass, over ffo3.py's "
+          "staged game (FLIPPER-SPEC 120.19): one image in four, every colour: "
+          "each piece of the cast in the picture its writer says it has, the "
+          "birds, the diver, what splashes and falls; what is felt is seen "
+          "whole, and no view has his head without eyes. Red with --break "
+          "piece, fins",
+          (("vga", 560),))
+    + _ff("ways-race", ("ffo1.py", "--race"), _FF_WAYS,
+          "The view leaves an end of EIGHT WAYS' table as the blank begins "
+          "(FLIPPER-SPEC 120.20): a hundred times, the engine held a little "
+          "longer each time before the flip that puts the other end's colours "
+          "together; no frame has them under the old view. Red with --break race",
+          (("vga", 90),))
+    + _ff("ways-cast", ("ffo6.py",), _FF_WAYS,
+          "Is who looks how, and what goes about where, on the guest what "
+          "surf/ocast.py says, image by image over the same game (FLIPPER-SPEC "
+          "120.16): poses, places, the lift of a wave, his mood, the lamps? "
+          "Red with --break face, gull, peek, feel",
+          (("vga", 400), ("cga", 300), ("herc", 250)))
+    + [Row("flipper-ways-rule-cast", "soak", py("docs/plans/floppy-flipper/surf/ocast.py", "--selfcheck"), 9,
+           "EIGHT WAYS' rule for its cast plays games until all 117 poses, "
+           "pictures and moods have been met (FLIPPER-SPEC 120.16). Host only")]
+    + [Row("flipper-ways-rule", "soak", py("docs/plans/floppy-flipper/surf/oshow.py"), 4,
+           "Seven games of EIGHT WAYS' model through the rule for its show, at "
+           "the three rates: every event, clip, effect, sting, page and song in "
+           "each dress met, no clip cut or over a loose ball, no value wider "
+           "than its page has room for (FLIPPER-SPEC 120.11). Host only"),
+       Row("flipper-ways-pages", "soak", py("tools/ffsurfshow.py", "--selfcheck"), 1,
+           "EIGHT WAYS' 75 pages as packed against owords.py's drawing of them, "
+           "and no song that can be asked for a dress it has not got "
+           "(FLIPPER-SPEC 120.11, 120.12)? Host only",
+           needs=("numpy", "pil"))]
+    + _ff("ways-show", ("ffo3.py",), _FF_WAYS,
+          "EIGHT WAYS' displays and sound on the guest against that rule, one "
+          "staged game of 250 s, key for key: at every image what is said and "
+          "for how long, the words' dots, each clip at its frame, its display "
+          "whole in the view and never over a loose ball, the glass; the effect, "
+          "sting, song and dress asked of the sound (FLIPPER-SPEC 120.11, "
+          "120.12). Red with --break page, side, clip, view, dress, after",
+          (("vga", 170), ("cga", 153), ("herc", 105)))
+    + [Row("flipper-ega-colours", "soak", ["env", "FF_NOBUILD=1"] + py("tests/flipper/ffega.py", "ways", "k640", "esc", "eh"), 110.0,
+           "An EGA's four colours are the CGA's, for every pair of registers a "
+           "table has: EIGHT WAYS' blue sea and its moods, 640K's looks "
+           "(FLIPPER-SPEC 97.6, 124.1). On 86Box. Red with --break ground",
+           needs=("86box", "nasm", "numpy", "pil"),
+           wants=("build/eightcga360.img", "build/640k-360.img", "build/escap360.img", "build/event360.img", "build/os8088-360.img")),
+       Row("flipper-ways-first-image-cga", "soak", ["env", "FF_NOBUILD=1"] + py("tests/flipper/ffega.py", "ways", "--first"), 20.0,
+           "A CGA's first image is in the table's own colours: its sea was black "
+           "in it (FLIPPER-SPEC 124.1)",
+           needs=("marty", "nasm", "numpy", "pil"), wants=_FF_WAYS_SHIPPED)]
+    + _ff("ways-disks", ("ffdisk.py",), _FF_WAYS_SHIPPED,
+          "EIGHT WAYS on two 360KB disks: the other card's in the drive is "
+          "refused at Play with the disk to put in, in the window; Play again "
+          "with it still in, or none, says so again; the right one in, "
+          "the same press plays (FLIPPER-SPEC 125). Red with --break words, again",
+          (("vga", 60), ("cga", 60), ("herc", 60)))
+    + _ff("ways-music", ("ffo5.py",), ("build/os8088-360.img",),
+          "Does ffsnd.inc play EIGHT WAYS' songs as osfx.py's model does: both "
+          "dresses, a sting and a cut in one frame, the way back to where the "
+          "table's own song was, all 76 effects (FLIPPER-SPEC 120.12)?",
+          (("fm", 40), ("spk", 42)))
+    + _ff("ways-attract", ("ffo4.py",), _FF_WAYS_SHIPPED,
+          "EIGHT WAYS' attract, image by image: the pan and both ends' colours, "
+          "a fin more a leg, the lamps' groups, the words, the song in the sea's "
+          "dress, a pause, any key; a game begun has nothing of it and the "
+          "blimp's display whole over the ball (FLIPPER-SPEC 120.13). Red with "
+          "--break lamp, leg",
+          (("vga", 180), ("cga", 46), ("herc", 39)))
+    + _ff("ways-help", ("ffo4.py", "--pages"), _FF_WAYS,
+          "EIGHT WAYS' eight help pages from four states: each against "
+          "sim/ffhelp.py's drawing in its end's colours, and all as it was when "
+          "they shut (FLIPPER-SPEC 120.14). H hung the VGA for want of a tick in "
+          "a run of colours nobody has",
+          (("vga", 72), ("cga", 41), ("herc", 29)))
+    + _ff("ways-first-key", ("ffo4.py", "--first"), _FF_WAYS_SHIPPED,
+          "The same as first-key for EIGHT WAYS",
+          (("cga", 31),))
+    + _ff("ways-scores", ("ffhs.py", "--ways"), _FF_WAYS_SHIPPED,
+          "The best scores' letters, attract's page of the three and the file, "
+          "over EIGHT WAYS' displays (FLIPPER-SPEC 95.3)",
+          (("cga", 63),), needs=("mtools",))
+    + _ff("ways-whole-game", ("ffe18.py", "--ways"), _FF_WAYS_SHIPPED,
+          "A game of EIGHT WAYS' by keys alone to its own end, attract after it, "
+          "and its score kept (FLIPPER-SPEC 97.5)",
+          (("vga", 87), ("cga", 52), ("herc", 70)), needs=("mtools",))
     + _ff("esc-picture", ("ffs1.py",), _FF_ESC,
           "ESCAPEMENT, 640 lines tall (FLIPPER-SPEC 110): both refreshes of "
           "every image against its picture, every colour of the VGA judged",
@@ -28425,6 +28597,13 @@ SOAK += (
            "same on this host. Red with --break offset, end or source",
            needs=("unicorn", "nasm", "numpy", "pil"),
            wants=_FF_BOTH + ("build/escap360.img",))]
+    + [Row("flipper-unpack-code", "soak", py("tests/flipper/ffcode86.py"), 45,
+           "The package's own streams (FLIPPER-SPEC 126.16) under Unicorn: every "
+           "module as its build made it, the Hercules's from the CGA's too, over "
+           "itself and apart; some 2,400 damaged code streams that write and read "
+           "nothing outside their place and end. Red with --break copy or start",
+           needs=("unicorn", "nasm", "numpy"),
+           wants=_FF_BOTH)]
     + [Row("flipper-motor", "soak", py("tests/flipper/ffmotor.py", "k640", "vga"), 40,
            "Does the disk's motor turn through a whole launch, though the "
            "unpacking between two reads is longer than the BIOS's two seconds, "
@@ -28459,6 +28638,22 @@ SOAK += (
           "picture: flippers, props, plunger poses, the ball under the rails "
           "(FLIPPER-SPEC 44, 58.3, 60)",
           (("vga", 63), ("cga", 72), ("herc", 80)))
+    + _ff("ball", ("ffball.py",), _FF_SHIPPED,
+          "What the ring cards' modules make of the ball as they start "
+          "(FLIPPER-SPEC 122): a CGA every frame at four shifts; a Hercules, "
+          "which keeps a roll frame once, its blur frames' strips and, by its "
+          "own routine, 152 frames at each shift - all the file's as the host "
+          "shifts them. Red with --break shift",
+          (("cga", 20), ("herc", 22)))
+    + _ff("mem", ("ffmem.py",), _FF_BOTH + _FF_ESC,
+          "What fits, plays: 454KB free at the desktop, the rest held, and each "
+          "table started; what its file says a launch wants against what one "
+          "takes at its most (FLIPPER-SPEC 122.4). A Hercules started none",
+          (("vga", 85), ("cga", 55), ("herc", 40)))
+    + _ff("mem-refuse", ("ffmem.py", "--refuse", "380"), _FF_BOTH + _FF_ESC,
+          "...and with 380 the window says no before the disk is asked for "
+          "anything",
+          (("herc", 35),))
     + _ff("roll", ("ffroll.py",), _FF_TEST,
           "The ball's animation against its travel, image by image: its speed "
           "whichever way it goes, the blur frame's switch and direction, the "
@@ -28653,6 +28848,35 @@ SOAK += (
     + _ff("k640-swing", ("ffswing.py", "--taps", "1,2,0"), _FF_K640_SHIPPED,
           "The same on 640K's four flippers",
           (("vga", 85),))
+    + _ff("as-played", ("ffplay.py", "eh", "--proof", "--secs", "20"), _FF_SHIPPED,
+          "The instrument of FLIPPER-SPEC 123: a game played by a bot through "
+          "the keyboard, every image logged, and the same game from the same "
+          "frozen machine with nothing logged - the same clock and the same "
+          "640KB of memory, or what it measures is not what a player has",
+          (("vga", 45),))
+    + _ff("ways-there", ("ffthere.py", "--secs", "42"), _FF_WAYS_SHIPPED,
+          "EIGHT WAYS as it is played on a CGA and a Hercules, two games: the "
+          "diver is on the glass whenever half of him is in the view, but for "
+          "10 of a hundred of that time and half a second at once (FLIPPER-SPEC "
+          "126.15). Red on the build before, which had him away whenever the "
+          "ball was near the flippers over his lane: 23 to 59 of a hundred",
+          (("cga", 75), ("herc", 75)))
+    + _ff("ways-raised", ("ffplay.py", "ways", "--secs", "60", "--raised", "--longest", "4", "--between"), _FF_WAYS_SHIPPED,
+          "A minute of EIGHT WAYS as it is played: every flipper in the view "
+          "that a Shift works is seen raised, however short the tap, and none "
+          "more than two images behind the first (FLIPPER-SPEC 123.6). One "
+          "that stands through a tap reads as a key that was lost. Red on the "
+          "engine whose far flippers waited for as long as steps were owed. No "
+          "image stands for more than four refreshes, and EVERY STROKE SHOWS A "
+          "PICTURE BETWEEN ITS ENDS, up and down (123.9: the owner's rule): red "
+          "on the engine that showed one let go at home at once",
+          (("vga", 90),))
+    + _ff("owed-keys", ("ffowed.py", "eh"), _FF_SHIPPED,
+          "A Shift let go with eight steps owed: no step may hear it go down "
+          "again (FLIPPER-SPEC 118.18). Red on the engine before, which took "
+          "three owed steps and then its own with more still owed: 111 0000, "
+          "111 0000, 11 0000, and the flippers fluttered after a tap",
+          (("vga", 30), ("cga", 20), ("herc", 20)))
     + _ff("shift-tap", ("fftap.py", "--table", "eh"), _FF_SHIPPED,
           "A Shift tapped for 5 to 25 ms at 40 places of a frame, the ball on "
           "its flipper, both Shifts and both sets of keys: every one a flip, "

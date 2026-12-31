@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Does the picture fit a VGA: every sprite of ../out/eightways.json that a pose store would hold, in addresses (4 pixels by a line), against what there is.
 A pose is kept as what differs from its set's first one, in at most five bands of lines, each as wide as it needs (FLIPPER-SPEC 80), and the first as one clean box.
-  python3 fit.py"""
+  python3 fit.py
+This was the budget the picture was cut to. What the table then came to is tools/ffsurf.py's to say, as it is packed, and FLIPPER-SPEC 120.17 and 120.18 have it: the gulls, the diver and the shoal
+are drawn again, smaller, for their clocks; and the loose things share one cell."""
 import base64
 import json
 import os
@@ -12,8 +14,12 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = json.load(open(os.path.join(HERE, "out", "eightways.json")))
 S = D["sprites"]
-CLAIM = 60000                                                              # a claim is under 64KB: one for the cast, one for the loose things
+TURNS = 18826                                                              # FLIPPER-SPEC 119.5, as built
+CAST_ROOM, LOOSE_ROOM = 88000, 24000                                       # docs/reports/FLIPPER-MEMORY-2026-12-27.md: with 454KB free before the game, and its changes A and B
 STORE, BESIDE = 107 * 80, 64 * 72                                         # 110: lines 712 to 818; and what lies beside the compose buffer
+
+
+PLATE = None
 
 
 def sheet(name, base=None):
@@ -94,17 +100,32 @@ def whole(names):
     return sum(S[n]["w"] * S[n]["h"] for n in names)
 
 
-def exact(names):
-    """bytes, each pose kept as the runs that differ from the first, four pixels an address and two bytes a line"""
-    A = [sheet(n) for n in names]
+def listed(a, m):
+    """bytes of picture a where m says, as the writer that was timed takes it: a run of addresses, each its commonest colour for all four planes and then the pixels that are another"""
+    a, d = a.reshape(640, 80, 4), m.reshape(640, 80, 4).any(2)
     t = 0
-    for a in A[1:]:
-        d = (a != A[0]).reshape(640, 80, 4).any(2)
-        t += 4 * int(d.sum()) + 2 * int(d.any(1).sum())
+    for y in np.nonzero(d.any(1))[0]:
+        xs = np.nonzero(d[y])[0]
+        t += 2 + 2 * int(1 + (np.diff(xs) > 1).sum())
+        for x in xs:
+            most = int(np.bincount(a[y, x]).max())
+            t += 1 if most == 4 else 2 + 4 - most
     return t
 
 
+def exact(names):
+    """bytes of a set that goes there AND BACK: each picture where it differs from the first, and the first wherever any does"""
+    A = [sheet(n, PLATE) for n in names]                                    # as each stands on the table
+    u = np.zeros((640, 320), bool)
+    for a in A[1:]:
+        u |= a != A[0]
+    return sum(listed(a, a != A[0]) for a in A[1:]) + listed(A[0], u)
+
+
 def main():
+    global PLATE
+    import zlib
+    PLATE = np.frombuffer(zlib.decompress(base64.b64decode(D["idx"])), np.uint8).reshape(640, 320)
     bad = []
     print("THE FINS, in the card's memory: a clean copy and each place it swings to, five bands at most, in addresses")
     f = {}
@@ -112,6 +133,7 @@ def main():
         c, d = group(names)
         f[k] = c + sum(d)
         print("  %-8s %5d + %-24s = %5d" % (k, c, " ".join(map(str, d)), f[k]))
+    # (tools/fffins.py cuts them for the engine: 8,248 at six bands, the six that are not won put there by the cast's writer; 9,022 at seven without it, of the 9,195 there is: FLIPPER-SPEC 119.7)
     ends = max(f["left3"] + f["right3"], f["left4"] + f["right4"])          # the top pair and the bottom are never in one view: they take turns in one place
     fins = f["left"] + f["right"] + f["left2"] + f["right2"] + ends
     size = lambda n: ((S[n]["w"] + 7) // 4) * (S[n]["h"] + 1)                                                  # noqa: E731    a cell: any of four places across
@@ -126,24 +148,26 @@ def main():
     if left < 0:
         bad.append("the card is %d addresses short" % -left)
     lb = sum(S[n]["w"] * S[n]["h"] + 2 * S[n]["h"] for v in LOOSE.values() for n in v if n not in PARTLY) + sum(part(*q) for q in FACES)
-    print("  their pictures, in RAM: %d bytes of a claim's %d" % (lb, CLAIM))
-    if lb > CLAIM:
-        bad.append("the loose pictures are %d bytes over" % (lb - CLAIM))
-    print("THE CAST, in RAM, as what differs:")
+    print("  their pictures, in RAM: %d bytes of %d" % (lb, LOOSE_ROOM))
+    if lb > LOOSE_ROOM:
+        bad.append("the loose pictures are %d bytes over" % (lb - LOOSE_ROOM))
+    print("THE CAST, in RAM, there and back:")
     t = 0
     for k, names in CAST.items():
         n = exact(names)
         t += n
-        A = [sheet(q).reshape(640, 80, 4) for q in names]                    # the dearest change of one picture for another, in images of 25,000 clocks at 68 an address
+        A = [sheet(q).reshape(640, 80, 4) for q in names]                    # the dearest change of one picture for another, in images of 25,000 clocks at the 64 an address that was timed
         w = max(int((a != b).any(2).sum()) for a in A for b in A)
-        print("  %-28s %5d bytes in %d pictures; the dearest change %4d addresses, %d image(s)" % (k, n, len(names) - 1, w, -(-w * 68 // 25000)))
+        print("  %-28s %5d bytes in %d pictures; the dearest change %4d addresses, %d image(s)" % (k, n, len(names) - 1, w, -(-w * 64 // 25000)))
     a = sheet("face-calm").reshape(640, 80, 4).any(2)                      # the plate has his head with no face on it
-    for k, n in (("...no face at all", 4 * int(a.sum()) + 2 * int(a.any(1).sum())), ("...and it is under the board", whole(["peek-l"]) + exact(["peek-l", "peek-r"]))):
+    for k, n in (("...no face at all", listed(PLATE, sheet("face-calm") > 0)), ("...and it is under the board", whole(["peek-l"]) + exact(["peek-l", "peek-r"]))):
         t += n
         print("  %-28s %5d bytes" % (k, n))
-    print("  together %d of a claim's %d" % (t, CLAIM))
-    if t > CLAIM:
-        bad.append("the cast is %d bytes over" % (t - CLAIM))
+    t += TURNS
+    print("  %-28s %5d bytes: the pairs at the top and the bottom, whichever is not in the card" % ("fins that take turns", TURNS))
+    print("  together %d of %d" % (t, CAST_ROOM))
+    if t > CAST_ROOM:
+        bad.append("the cast is %d bytes over" % (t - CAST_ROOM))
     print("IT FITS" if not bad else "DOES NOT FIT: " + "; ".join(bad))
     return 1 if bad else 0
 

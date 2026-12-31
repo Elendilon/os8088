@@ -723,7 +723,7 @@ def kept(g, card):
     bad = looked = 0
     for turn in range(8):
         m.write(g.eat("ffs_score"), struct.pack("<I", 1000 + 1111 * turn))
-        image(at, ffv_dhold=b"\x08", ffv_dmore=b"\1", ffv_dhv=struct.pack("<H", at))
+        image(at, ffv_dhold=b"\x08", ffv_dmore=b"\1", ffv_dfull=b"\1\1")
         for _ in range(1 + turn % 3):
             image(at)
         for _ in range(3):

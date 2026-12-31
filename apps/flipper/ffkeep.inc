@@ -659,11 +659,12 @@ ff_kept:
 ; ff_reload - the button
 ; -----------------------------------------------------------------------------
 ff_reload:
-    mov byte [ff_err], FFERR_NONE
-    mov byte [ff_sh + FFSB_ERR], FFERR_NONE
-    mov byte [ff_sh + FFSB_MSG], 0
-    mov byte [ff_asked], 0
-    mov byte [ff_tabin], 0      ; (whatever stood ready was of the disk before,
+    xor ax, ax
+    mov [ff_err], al            ; (FFERR_NONE)
+    mov [ff_sh + FFSB_ERR], al
+    mov [ff_sh + FFSB_MSG], al
+    mov [ff_asked], al
+    mov [ff_tabin], al          ; (whatever stood ready was of the disk before,
     mov byte [ff_pre], FFPR_DONE ; and nothing is read till a disk's tables are listed)
     call ff_afresh
     xor dx, dx                  ; THE VOLUME AFRESH: whatever is in the drive now
@@ -745,6 +746,72 @@ ff_reload:
     call ff_shlist
     mov byte [ff_pre], FFPR_PIC
     jmp ff_kept
+
+; ff_ours - A TABLE MAY BE TWO DISKS, each with some cards' pictures (FLIPPER-SPEC 125), and
+; its head says 0 for what a launch takes on a card this one has none for. CF = 0: the
+; selected table's file has ours, or it is not known yet. Else [ff_err]: the disk to put in.
+; Clobbers all but BP
+ff_ours:
+    call ff_pick
+    cmc
+    jnc .r                      ; (no display: the launch says so)
+    call ff_shtid
+    cmp al, [ff_needt]
+    jne .ok
+    mov bl, [ff_card]
+    xor bh, bh
+    cmp byte [bx + ff_need], 0
+    jne .ok
+    mov al, FFERR_CARD
+%if FFK_VGA != 0
+ %error "ff_ours"
+%endif
+    or bl, bl
+    jz .no
+    inc ax
+.no:
+    mov [ff_err], al
+    stc
+.r:
+    ret
+.ok:
+    clc
+    ret
+
+; ff_right - ...AND PLAY LOOKS FOR THE OTHER, before it says so: a disk is in, and not the one
+; that was listed, so it is what "Reload tables" is for. CF = 1 with [ff_err], or
+; with FFERR_NONE where the disk has another table: it is listed, and waits for its own press
+ff_right:
+    call ff_ours
+    jnc .r
+    cmp byte [ff_fixed], 0
+    jne .say
+    call ff_shselrec            ; (BX, for:)
+    call ff_there1
+    jnc .say                    ; (the same one, still)
+    call ff_afresh
+    xor dx, dx
+    mov bl, [ff_hdrv]
+    call OSAPI_FILE_GOTO
+    jc .say                     ; (none)
+    call ff_shtid
+    push ax
+    call ff_reload
+    mov byte [ff_err], FFERR_NONE
+    call ff_shselrec            ; (CF = 1: no table)
+    pop cx
+    jc .r
+    call ff_shtid
+    cmp al, cl
+    stc
+    jne .r
+    call ff_shneed
+    jc .r
+.say:
+    mov byte [ff_sh + FFSB_MSG], 0
+    call ff_ours
+.r:
+    ret
 
 ; ff_cfghome - what waits to be written, if the game's disk is in, whosever tables are
 ; listed

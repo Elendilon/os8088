@@ -1146,6 +1146,8 @@ def build(args) -> int:
         kern = read_blob(args.kernel, "kernel")
         ksecs = (len(kern) + SECTOR - 1) // SECTOR
         label = SYS_LABEL
+    if args.label:
+        label = args.label.encode("ascii")[:11].ljust(11)
     if args.hdd:
         label = HDD_LABEL
         lay = hdd_layout(tot)
@@ -1984,6 +1986,8 @@ def main() -> int:
                          "path must also appear as a positional; this flag "
                          "only says which of them skips the check. Nothing "
                          "shipped uses it (--scramble's precedent)")
+    ap.add_argument("--label", default="", help="the volume's label, 11 "
+                    "characters (default: the disk's kind)")
     ap.add_argument("--no-pack", action="store_true",
                     help="lay chains out in argument order exactly, without "
                     "moving a small one ahead to keep a larger one inside a "

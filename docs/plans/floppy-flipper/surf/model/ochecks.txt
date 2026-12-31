@@ -1,0 +1,118 @@
+EIGHT WAYS: checks on the reference model (osim.py). `the page` is ../play/oengine.js and otable.js, played the same way (opage.js)
+
+(a) THE HARD COUNTS: a ball that stays within 3 pixels for 6 seconds; a step that ends inside something solid; a ball out of the case; a ball that is
+    24 units from where it was a step before. Each must be 0. The player misses a quarter; the masher holds keys at random.
+    140 a second, played: STUCK 0  INSIDE 0  OUT 0  JUMPED 0 in 12.0 hours (84 games; pinched for 10 steps at the most; put off a thing by 13.2 units at the most)
+    140 a second, mashed: STUCK 0  INSIDE 0  OUT 0  JUMPED 0 in 12.0 hours (91 games; pinched for 8 steps at the most; put off a thing by 11.0 units at the most)
+    120 a second, played: STUCK 0  INSIDE 0  OUT 0  JUMPED 0 in 12.0 hours (75 games; pinched for 10 steps at the most; put off a thing by 14.1 units at the most)
+    120 a second, mashed: STUCK 0  INSIDE 0  OUT 0  JUMPED 0 in 12.0 hours (109 games; pinched for 29 steps at the most; put off a thing by 12.7 units at the most)
+    100 a second, played: STUCK 0  INSIDE 0  OUT 0  JUMPED 0 in 12.0 hours (60 games; pinched for 8 steps at the most; put off a thing by 16.4 units at the most)
+    100 a second, mashed: STUCK 0  INSIDE 0  OUT 0  JUMPED 0 in 12.0 hours (114 games; pinched for 28 steps at the most; put off a thing by 13.2 units at the most)
+
+(b) THE PLAYERS, the page's own scripts, 160 games each, 15 minutes at the most. LOOPS are ocheck.js's two tests: 5 s inside 45 x 45 with no fin, and one
+    thing struck four times running with none between. (The page says nothing of an extra ball or a pearl: 0.0 there is no count.)
+    aims, and misses 15%
+      the page  a ball  68 s (10th 15, 90th 233, mean 99); a game 10.6 min (111 of 160 ended), score 5889300, fins at its end 6; HANG EIGHT 2.52 a game, SUNDAY SETS 4.42
+                lost: urchins 36%, crab 43%, flat 19%; saved by the clock 2.39 a game, by a friend 4.78, extra balls 0.00 | sky 63, surface 11, sea 27%; nothing touched for 1.5 s 13%, no fin for 3 s 26%
+                hits a minute of having it: his 4.2, 3.5; arms' 2.8, 2.0; top 2.6, 3.0; bottom 2.3, 2.4 | under the television 0.27 s (95th 0.59, longest 1.36)
+                a minute: gull 8.2, gondola 3.7, pelican 3.5, boy 3.3, diver 0.9, shut 1.1, boat 1.3, moray 0.4, boom 2.0, eye 0.4, wave 1.3, ride 0.8, push 2.0, dunk 1.1, dive 6.5, toss 1.8, knock 0.7, spout 0.2, gold 0.8, pearl 0.0, fed 0.7, letter 0.7, steal 1.0, caught 0.3, splat 0.5, clean 0.4
+                first won, s (share of games): left2 33 (99%), right2 28 (99%), left3 82 (92%), right3 56 (98%), left4 71 (97%), right4 109 (91%)
+                loops: in a box (280,190) x2; four in a row 38; stuck 0, out 0 in 26.1 hours
+      at 140    a ball  73 s (10th 16, 90th 239, mean 105); a game 12.2 min (101 of 160 ended), score 5983700, fins at its end 6; HANG EIGHT 2.48 a game, SUNDAY SETS 4.66
+                lost: urchins 42%, crab 40%, flat 17%; saved by the clock 2.56 a game, by a friend 5.28, extra balls 0.39 | sky 61, surface 11, sea 28%; nothing touched for 1.5 s 14%, no fin for 3 s 27%
+                hits a minute of having it: his 4.2, 3.6; arms' 2.8, 1.7; top 2.6, 2.5; bottom 2.5, 2.7 | under the television 0.32 s (95th 0.54, longest 1.16)
+                a minute: gull 7.8, gondola 3.4, pelican 3.4, boy 3.0, diver 0.8, shut 1.1, boat 1.3, moray 0.3, boom 2.2, eye 0.3, wave 1.4, ride 0.9, push 2.1, dunk 1.1, dive 6.9, toss 1.7, knock 0.7, spout 0.2, gold 0.8, pearl 0.8, fed 0.7, letter 0.8, steal 1.0, caught 0.3, splat 0.4, clean 0.4
+                first won, s (share of games): left2 30 (97%), right2 22 (100%), left3 68 (97%), right3 53 (97%), left4 87 (96%), right4 136 (94%)
+                loops: in a box none; four in a row 60; stuck 0, out 0 in 28.2 hours
+      at 120    a ball  69 s (10th 16, 90th 256, mean 106); a game 14.1 min (88 of 160 ended), score 7443900, fins at its end 6; HANG EIGHT 2.81 a game, SUNDAY SETS 4.89
+                lost: urchins 38%, crab 42%, flat 19%; saved by the clock 2.59 a game, by a friend 5.48, extra balls 0.42 | sky 61, surface 11, sea 28%; nothing touched for 1.5 s 14%, no fin for 3 s 27%
+                hits a minute of having it: his 4.3, 3.4; arms' 2.8, 1.8; top 2.5, 2.5; bottom 2.1, 2.6 | under the television 0.32 s (95th 0.51, longest 1.17)
+                a minute: gull 7.8, gondola 3.6, pelican 3.3, boy 3.0, diver 0.9, shut 1.1, boat 1.3, moray 0.3, boom 2.3, eye 0.3, wave 1.3, ride 0.8, push 2.0, dunk 1.1, dive 6.6, toss 1.7, knock 0.8, spout 0.2, gold 0.8, pearl 0.8, fed 0.8, letter 0.8, steal 1.0, caught 0.3, splat 0.4, clean 0.4
+                first won, s (share of games): left2 36 (98%), right2 30 (99%), left3 77 (98%), right3 47 (99%), left4 74 (98%), right4 123 (98%)
+                loops: in a box (280,90) x1; four in a row 75; stuck 0, out 0 in 30.2 hours
+      at 100    a ball  75 s (10th 18, 90th 306, mean 120); a game 15.0 min (70 of 160 ended), score 7513300, fins at its end 6; HANG EIGHT 2.74 a game, SUNDAY SETS 5.21
+                lost: urchins 33%, crab 46%, flat 19%; saved by the clock 2.49 a game, by a friend 5.31, extra balls 0.36 | sky 61, surface 11, sea 28%; nothing touched for 1.5 s 14%, no fin for 3 s 27%
+                hits a minute of having it: his 4.3, 3.3; arms' 2.8, 1.8; top 2.6, 2.5; bottom 2.7, 2.4 | under the television 0.31 s (95th 0.52, longest 1.34)
+                a minute: gull 7.8, gondola 3.5, pelican 3.3, boy 3.0, diver 0.9, shut 1.2, boat 1.2, moray 0.3, boom 2.3, eye 0.3, wave 1.4, ride 0.9, push 2.1, dunk 1.1, dive 6.7, toss 1.7, knock 0.7, spout 0.2, gold 0.7, pearl 0.9, fed 0.7, letter 0.8, steal 1.0, caught 0.3, splat 0.4, clean 0.4
+                first won, s (share of games): left2 31 (98%), right2 23 (100%), left3 64 (97%), right3 70 (99%), left4 101 (97%), right4 138 (96%)
+                loops: in a box none; four in a row 67; stuck 0, out 0 in 31.0 hours
+    aims, and misses 30%
+      the page  a ball  49 s (10th 13, 90th 208, mean 81); a game 6.3 min (141 of 160 ended), score 2879600, fins at its end 5; HANG EIGHT 1.86 a game, SUNDAY SETS 3.29
+                lost: urchins 45%, crab 49%, flat 5%; saved by the clock 2.68 a game, by a friend 4.36, extra balls 0.00 | sky 60, surface 14, sea 26%; nothing touched for 1.5 s 16%, no fin for 3 s 31%
+                hits a minute of having it: his 3.9, 3.2; arms' 2.1, 1.5; top 2.0, 2.3; bottom 1.6, 1.7 | under the television 0.27 s (95th 0.61, longest 1.34)
+                a minute: gull 7.4, gondola 3.4, pelican 3.1, boy 3.0, diver 0.9, shut 0.8, boat 0.9, moray 0.3, boom 1.5, eye 0.3, wave 1.5, ride 1.0, push 2.1, dunk 1.2, dive 7.3, toss 1.7, knock 0.6, spout 0.1, gold 0.5, pearl 0.0, fed 0.7, letter 0.8, steal 1.0, caught 0.3, splat 0.5, clean 0.4
+                first won, s (share of games): left2 32 (98%), right2 30 (100%), left3 65 (96%), right3 70 (94%), left4 81 (92%), right4 114 (88%)
+                loops: in a box none; four in a row 30; stuck 0, out 0 in 20.1 hours
+      at 140    a ball  55 s (10th 13, 90th 198, mean 85); a game 6.9 min (132 of 160 ended), score 2728600, fins at its end 5; HANG EIGHT 1.86 a game, SUNDAY SETS 3.30
+                lost: urchins 46%, crab 48%, flat 5%; saved by the clock 2.53 a game, by a friend 4.79, extra balls 0.26 | sky 58, surface 14, sea 27%; nothing touched for 1.5 s 17%, no fin for 3 s 32%
+                hits a minute of having it: his 3.9, 3.3; arms' 2.1, 1.4; top 2.0, 1.9; bottom 1.8, 1.8 | under the television 0.32 s (95th 0.55, longest 1.29)
+                a minute: gull 6.9, gondola 3.0, pelican 2.9, boy 2.9, diver 0.9, shut 0.8, boat 1.0, moray 0.3, boom 1.7, eye 0.3, wave 1.6, ride 1.0, push 2.1, dunk 1.3, dive 7.6, toss 1.6, knock 0.6, spout 0.1, gold 0.5, pearl 0.5, fed 0.7, letter 0.8, steal 1.1, caught 0.3, splat 0.4, clean 0.4
+                first won, s (share of games): left2 34 (99%), right2 25 (100%), left3 60 (92%), right3 54 (92%), left4 85 (90%), right4 130 (84%)
+                loops: in a box none; four in a row 38; stuck 0, out 0 in 20.7 hours
+      at 120    a ball  51 s (10th 14, 90th 219, mean 88); a game 7.4 min (131 of 160 ended), score 3619600, fins at its end 5; HANG EIGHT 2.08 a game, SUNDAY SETS 3.34
+                lost: urchins 46%, crab 48%, flat 5%; saved by the clock 2.55 a game, by a friend 4.62, extra balls 0.27 | sky 58, surface 15, sea 27%; nothing touched for 1.5 s 17%, no fin for 3 s 32%
+                hits a minute of having it: his 4.0, 3.3; arms' 2.1, 1.4; top 1.9, 1.9; bottom 1.6, 1.6 | under the television 0.31 s (95th 0.57, longest 1.45)
+                a minute: gull 6.9, gondola 3.1, pelican 3.0, boy 2.9, diver 1.0, shut 0.9, boat 0.9, moray 0.3, boom 1.7, eye 0.2, wave 1.6, ride 1.0, push 2.1, dunk 1.2, dive 7.3, toss 1.6, knock 0.5, spout 0.1, gold 0.5, pearl 0.6, fed 0.7, letter 0.8, steal 1.1, caught 0.2, splat 0.4, clean 0.4
+                first won, s (share of games): left2 43 (99%), right2 30 (99%), left3 71 (96%), right3 72 (94%), left4 87 (94%), right4 124 (91%)
+                loops: in a box none; four in a row 45; stuck 0, out 0 in 22.1 hours
+      at 100    a ball  54 s (10th 14, 90th 237, mean 93); a game 9.0 min (122 of 160 ended), score 4071900, fins at its end 5; HANG EIGHT 2.17 a game, SUNDAY SETS 3.64
+                lost: urchins 38%, crab 54%, flat 6%; saved by the clock 2.58 a game, by a friend 5.01, extra balls 0.29 | sky 57, surface 14, sea 28%; nothing touched for 1.5 s 17%, no fin for 3 s 33%
+                hits a minute of having it: his 3.9, 3.2; arms' 2.1, 1.4; top 1.9, 1.9; bottom 1.9, 1.8 | under the television 0.31 s (95th 0.53, longest 1.25)
+                a minute: gull 6.8, gondola 3.0, pelican 2.9, boy 2.8, diver 0.9, shut 0.9, boat 0.9, moray 0.3, boom 1.9, eye 0.2, wave 1.6, ride 1.0, push 2.0, dunk 1.3, dive 7.5, toss 1.6, knock 0.5, spout 0.1, gold 0.5, pearl 0.6, fed 0.8, letter 0.8, steal 1.0, caught 0.3, splat 0.4, clean 0.4
+                first won, s (share of games): left2 35 (99%), right2 27 (100%), left3 57 (95%), right3 60 (96%), left4 87 (92%), right4 127 (86%)
+                loops: in a box none; four in a row 38; stuck 0, out 0 in 23.8 hours
+    aims at nothing, and misses 30%
+      the page  a ball  46 s (10th 13, 90th 184, mean 77); a game 4.3 min (155 of 160 ended), score 595000, fins at its end 6; HANG EIGHT 0.28 a game, SUNDAY SETS 3.09
+                lost: urchins 49%, crab 48%, flat 1%; saved by the clock 1.51 a game, by a friend 2.88, extra balls 0.00 | sky 66, surface 15, sea 19%; nothing touched for 1.5 s 17%, no fin for 3 s 29%
+                hits a minute of having it: his 4.1, 3.8; arms' 2.5, 1.6; top 2.6, 2.8; bottom 1.1, 1.1 | under the television 0.25 s (95th 0.59, longest 1.30)
+                a minute: gull 8.8, gondola 3.9, pelican 3.8, boy 3.6, diver 0.8, shut 0.5, boat 0.4, moray 0.1, boom 0.7, eye 0.2, wave 1.7, ride 1.2, push 2.2, dunk 0.0, dive 7.1, toss 1.9, knock 1.0, spout 0.1, gold 0.2, pearl 0.0, fed 0.6, letter 1.0, steal 1.1, caught 0.4, splat 0.5, clean 0.4
+                first won, s (share of games): left2 34 (98%), right2 25 (99%), left3 81 (79%), right3 66 (72%), left4 94 (65%), right4 124 (34%)
+                loops: in a box (230,330) x1, (90,330) x1; four in a row 27; stuck 0, out 0 in 13.9 hours
+      at 140    a ball  57 s (10th 14, 90th 205, mean 85); a game 4.7 min (156 of 160 ended), score 744500, fins at its end 6; HANG EIGHT 0.24 a game, SUNDAY SETS 3.18
+                lost: urchins 51%, crab 45%, flat 2%; saved by the clock 1.46 a game, by a friend 2.96, extra balls 0.27 | sky 66, surface 15, sea 18%; nothing touched for 1.5 s 16%, no fin for 3 s 28%
+                hits a minute of having it: his 4.0, 3.9; arms' 2.5, 1.6; top 2.8, 2.5; bottom 1.2, 1.1 | under the television 0.28 s (95th 0.56, longest 1.09)
+                a minute: gull 8.4, gondola 3.8, pelican 3.8, boy 3.4, diver 0.7, shut 0.5, boat 0.5, moray 0.1, boom 0.9, eye 0.2, wave 1.8, ride 1.3, push 2.2, dunk 0.0, dive 7.2, toss 2.1, knock 1.0, spout 0.1, gold 0.2, pearl 0.4, fed 0.6, letter 0.9, steal 1.1, caught 0.4, splat 0.5, clean 0.4
+                first won, s (share of games): left2 35 (98%), right2 22 (99%), left3 96 (77%), right3 61 (74%), left4 78 (61%), right4 128 (31%)
+                loops: in a box none; four in a row 35; stuck 0, out 0 in 15.2 hours
+      at 120    a ball  55 s (10th 15, 90th 223, mean 95); a game 5.4 min (149 of 160 ended), score 985400, fins at its end 7; HANG EIGHT 0.29 a game, SUNDAY SETS 3.49
+                lost: urchins 47%, crab 49%, flat 3%; saved by the clock 1.36 a game, by a friend 3.59, extra balls 0.28 | sky 65, surface 15, sea 20%; nothing touched for 1.5 s 17%, no fin for 3 s 29%
+                hits a minute of having it: his 4.0, 3.9; arms' 2.5, 1.5; top 2.6, 2.5; bottom 1.2, 0.9 | under the television 0.23 s (95th 0.54, longest 0.97)
+                a minute: gull 8.1, gondola 3.8, pelican 3.6, boy 3.5, diver 0.8, shut 0.6, boat 0.5, moray 0.1, boom 0.9, eye 0.1, wave 1.7, ride 1.2, push 2.1, dunk 0.0, dive 7.0, toss 2.2, knock 1.1, spout 0.1, gold 0.2, pearl 0.5, fed 0.6, letter 1.0, steal 1.1, caught 0.3, splat 0.5, clean 0.4
+                first won, s (share of games): left2 40 (98%), right2 30 (99%), left3 98 (85%), right3 73 (85%), left4 78 (74%), right4 148 (38%)
+                loops: in a box none; four in a row 31; stuck 0, out 0 in 17.4 hours
+      at 100    a ball  54 s (10th 14, 90th 234, mean 95); a game 5.4 min (146 of 160 ended), score 906900, fins at its end 7; HANG EIGHT 0.22 a game, SUNDAY SETS 3.73
+                lost: urchins 44%, crab 53%, flat 1%; saved by the clock 1.46 a game, by a friend 3.52, extra balls 0.26 | sky 65, surface 15, sea 19%; nothing touched for 1.5 s 16%, no fin for 3 s 28%
+                hits a minute of having it: his 3.9, 3.8; arms' 2.4, 1.6; top 2.8, 2.6; bottom 1.3, 0.7 | under the television 0.24 s (95th 0.54, longest 1.19)
+                a minute: gull 8.2, gondola 3.9, pelican 3.6, boy 3.6, diver 0.8, shut 0.6, boat 0.4, moray 0.1, boom 0.9, eye 0.2, wave 1.7, ride 1.3, push 2.0, dunk 0.0, dive 7.1, toss 2.4, knock 1.1, spout 0.1, gold 0.1, pearl 0.5, fed 0.6, letter 1.0, steal 1.1, caught 0.3, splat 0.5, clean 0.4
+                first won, s (share of games): left2 31 (99%), right2 27 (100%), left3 78 (87%), right3 67 (79%), left4 102 (71%), right4 90 (29%)
+                loops: in a box none; four in a row 44; stuck 0, out 0 in 17.7 hours
+
+(c) A BALL IN THE OPEN, eight throws through the air, the surface and the sea, a second each: never further from the page's than
+    1.2 pixels at 140, 0.7 pixels at 120, 0.9 pixels at 100
+(d) A BALL ON A FIN, struck: how fast and which way it leaves against the page's, over the length of the fin, at rest on it and coming in
+    at 140: left 1.00 of the speed (0.86 to 1.05), 3 degrees off; right 1.00 of the speed (0.86 to 1.05), 3 degrees off; left down 0.93 of the speed (0.85 to 1.11), 5 degrees off; right down 0.93 of the speed (0.85 to 1.11), 5 degrees off; left2 1.02 of the speed (0.84 to 1.09), 4 degrees off; left3 0.96 of the speed (0.66 to 1.06), 5 degrees off; right3 0.96 of the speed (0.88 to 1.06), 5 degrees off; left4 0.95 of the speed (0.83 to 1.08), 3 degrees off; right4 0.94 of the speed (0.83 to 1.08), 3 degrees off
+    at 120: left 0.99 of the speed (0.87 to 1.10), 4 degrees off; right 1.01 of the speed (0.86 to 1.10), 5 degrees off; left down 0.90 of the speed (0.81 to 1.03), 6 degrees off; right down 0.91 of the speed (0.81 to 1.03), 6 degrees off; left2 0.95 of the speed (0.82 to 1.05), 4 degrees off; left3 0.97 of the speed (0.77 to 1.05), 6 degrees off; right3 0.98 of the speed (0.86 to 1.05), 5 degrees off; left4 0.91 of the speed (0.83 to 1.06), 4 degrees off; right4 0.91 of the speed (0.83 to 1.06), 4 degrees off
+    at 100: left 0.96 of the speed (0.66 to 1.05), 5 degrees off; right 1.01 of the speed (0.66 to 1.06), 5 degrees off; left down 0.93 of the speed (0.81 to 1.06), 7 degrees off; right down 0.93 of the speed (0.81 to 1.06), 7 degrees off; left2 0.97 of the speed (0.80 to 1.06), 4 degrees off; left3 0.90 of the speed (0.71 to 1.08), 8 degrees off; right3 0.90 of the speed (0.72 to 1.08), 8 degrees off; left4 0.96 of the speed (0.83 to 1.07), 6 degrees off; right4 0.96 of the speed (0.83 to 1.07), 6 degrees off
+(e) LEFT AND RIGHT: every right fin's sines and cosines are its left one's, to the last bit, one of them turned round: yes
+
+(f) THE STORY, every rule staged: 225 of 225 hold at 140, 207 of 207 hold at 120, 189 of 189 hold at 100
+
+(g) INTEGERS: 1800000 steps with every product inside 32 bits and every constant and every word of the state inside 16, but score, x, y, which are 32. Unsigned: fside, ty, lap, shy, dropy, seed
+    the speeds never past 2093 and 2180; the ball between 18.0 and 302.0 across, lines 12.0 and 617.6
+(h) THE STATE: 113 values: 3 dwords, 69 that a byte holds, 41 words: 232 bytes with every one a word
+(i) THE ARITHMETIC, a step at 140, mean and worst: products of two signed words (not those by a number that is known, nor the row of a line,
+    which the engine has as a table), and cells of the map looked at
+    a fin strikes                            0.3% of steps; 18.2, 35 products; 2.0,  3 cells
+    a gull, the gondola or the moray hit     0.2% of steps; 14.7, 35 products; 2.1,  4 cells
+    a wall or a thing hit                    0.7% of steps;  8.8, 20 products; 3.4, 23 cells
+    a fin near                              29.2% of steps;  6.1, 33 products; 2.0,  5 cells
+    a gull near                              0.4% of steps;  3.0, 16 products; 2.0,  4 cells
+    at the surface                           2.3% of steps;  2.0, 11 products; 2.0,  5 cells
+    in the water                            14.8% of steps;  0.9, 10 products; 2.0,  6 cells
+    nothing near                            36.2% of steps;  1.0, 10 products; 2.0,  5 cells
+    carried                                  5.0% of steps;  1.0, 10 products; 0.0,  0 cells
+    held                                    10.5% of steps;  0.7,  7 products; 0.0,  0 cells
+    waiting                                  0.6% of steps;  0.9,  7 products; 0.0,  0 cells
+    of all steps an event 1.3%, the end of a tenth 6.4%, an image's move of a gull 25%
+
+ALL HARD CHECKS PASS

@@ -78,6 +78,65 @@
     shl ax, 1
     adc dx, 0
 %endmacro
+; A FLIPPER'S FRAME, for the engine's kind and a table's own (ffphys.inc, fffin.inc): the
+; ball from the pivot, BP = rx and DI = ry, turned by its angle, BX = c and CX = s ->
+; DX = u = r14(rx c + ry s), along it, and DI = wv = r14(ry c - rx s), across it.
+; Clobbers AX, SI
+%macro FP_ALONG 0
+    mov ax, bp
+    imul cx
+    push dx
+    mov si, ax
+    mov ax, di
+    imul bx
+    sub ax, si
+    pop si
+    sbb dx, si
+    FP_R14D
+    push dx
+    mov ax, bp
+    imul bx
+    push dx
+    mov si, ax
+    mov ax, di
+    imul cx
+    add ax, si
+    pop si
+    adc dx, si
+    FP_R14D
+    pop di
+%endmacro
+; DX = r14(BX x BP + CX x DI): a speed onto a normal. Clobbers AX, SI
+%macro FP_ONTO 0
+    mov ax, bx
+    imul bp
+    push dx
+    mov si, ax
+    mov ax, cx
+    imul di
+    add ax, si
+    pop si
+    adc dx, si
+    FP_R14D
+%endmacro
+; the ball put DX along the normal BP, DI. Clobbers AX, CX, DX
+%macro FP_PUTOFF 0
+    mov cx, dx
+    mov ax, dx
+    imul bp
+    FP_R14D
+    mov ax, dx
+    cwd
+    add [ffs_x], ax
+    adc [ffs_x + 2], dx
+    mov ax, cx
+    imul di
+    FP_R14D
+    mov ax, dx
+    cwd
+    add [ffs_y], ax
+    adc [ffs_y + 2], dx
+%endmacro
 ; the model's shr(v, n): AX / 2^CL toward zero
 %macro FP_SHRZ 0
     or ax, ax

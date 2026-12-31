@@ -101,7 +101,8 @@ FFV_HOLDN   equ 64              ; ...and the passes ffv_vrcal times
 FFV_MAXCYC  equ 8
 FFV_RH      equ 13              ; the frames this module was built for
 FFV_BH      equ 16
-FFV_R80N    equ 72              ; lines [ffv_r80] has: tools/ffk640.py checks
+FFV_R80N    equ 75              ; lines [ffv_r80] has, all that go before the displays'
+                                ; tables: tools/ffk640.py checks
 FFV_UCOPY   equ 32              ; rows of a wide latch copy in straight code (a
                                 ; power of 2)
 
@@ -153,6 +154,11 @@ ffv_v_init:
     mov [ffv_dseg], ax
     mov ax, [es:di + FFL_BALL1]
     mov [ffv_b2seg], ax
+    mov ax, [es:di + FFL_MAP1]
+    mov [ffv_mseg], ax
+    mov ax, [es:di + FFL_VCS]   ; (a claim's code selector is as far from its data's as ours is)
+    sub ax, [es:di + FFL_VDS]
+    mov [ffv_cstep], ax
     mov bx, [es:di + FFL_DESC]  ; the table's cover (FLIPPER-SPEC 60): its
     push es                     ; block rides the ball's chunk, FFP_COV says
     mov es, [es:di + FFL_EDS]   ; where; it is unpacked last (ffv_covered)
@@ -347,7 +353,8 @@ ffv_v_show:
     mov [ffv_line], ax
     mov word [ffv_cur], 0FFFFh
     call ffv_start
-    xor bx, bx                  ; every sprite in its pose 0: a flipper's
+    xor bx, bx
+    mov [ffv_oln], bx           ; every sprite in its pose 0: a flipper's
 .fl:                            ; whole box on the plate (which has none), a
     mov byte [ffv_pose + bx], 0 ; lamp's colours owed to the palette
     mov si, bx
@@ -372,6 +379,14 @@ ffv_v_show:
 .fbox:
     cmp bx, [ffv_nfl]           ; (a prop's pose 0 IS the plate)
     jae .fn
+    cmp bl, [ffv_nst]           ; (nor is one owed that takes turns in the store, which
+    jb .fown                    ; may not have it: FLIPPER-SPEC 119.5)
+    mov al, [ffv_npl]
+    mov [ffv_pose + bx], al
+    mov [ffv_shown + bx], al
+    jmp short .fn
+.fown:
+    inc word [ffv_oln]
     mov ah, [ffv_fj + FFJ_FLIP + di + FFJF_H]
     mov word [ffv_pp + si], 0
     mov [ffv_pp + si + 1], ah   ; (lines 0 to H, and owed)
@@ -385,8 +400,6 @@ ffv_v_show:
     inc bx
     cmp bx, [ffv_nspr]
     jb .fl
-    mov ax, [ffv_nfl]
-    mov [ffv_oln], ax
     call ffv_lmode
     call ffv_posew
     mov dx, 3CEh
@@ -554,6 +567,17 @@ ffv_v_ballc:
     mov [ffv_under], bl
     mov [ffv_pdue], bl
     mov [ffv_nn], bx
+    cmp cx, FFB_BLUR0           ; (carried up by the whale's column there are images in which it does not turn, nor is it blurred:
+    jae .turns                  ; its box is a third smaller. The picture it has then is the last that was none of a blur)
+    cmp [sp_still], bl
+    jne .stays
+    mov [sp_frame], cx
+.turns:
+    cmp [sp_still], bl
+    je .turned
+.stays:
+    mov cx, [sp_frame]
+.turned:
     mov [ffv_nfr], cx
     test si, FFG_HIDE
     jnz .placed
@@ -1310,6 +1334,11 @@ ffv_dues:
     jae .o1
     mov [ffv_ptop], ax
 .o1:
+    cmp bx, [ffv_nfl]           ; A FLIPPER THAT WAITS IS IN NO BOX OF THE BALL'S: it stands as it was till the
+    jb .nx                      ; view comes, and a box that lies on it keeps, and gives back, what stands. Patched
+                                ; to the pose it waits for, that was read of the store, which at the view's cut from
+                                ; one end to the other had the OTHER pair's by then: a scrap of it stayed on the
+                                ; glass (FLIPPER-SPEC 120.20)
     cmp bx, [ffv_lfst]          ; (A LOOSE THING'S TWO GO TOGETHER, in view or
     jb .near                    ; not: they may be on the same lines, and the
     mov byte [ffv_pq + bx], 1   ; one that waited went down over the other)
@@ -1326,6 +1355,18 @@ ffv_dues:
     cmp ax, [ffv_rx0]
     jbe .nx
     mov bp, [ffv_nn]
+    cmp bx, [ffv_lfst]          ; (a loose thing's before the flippers', as the glass gets them: ffv_posew. The plate
+    jb .put                     ; put back where one was went over a flipper's new pose in the ball's box)
+.up:
+    or bp, bp
+    jz .put
+    mov al, [ds:bp + ffv_nl - 1]
+    cmp al, [ffv_nfl]
+    jae .put
+    mov [ds:bp + ffv_nl], al
+    dec bp
+    jmp short .up
+.put:
     mov [ds:bp + ffv_nl], bl
     inc word [ffv_nn]
 .nx:
@@ -1994,6 +2035,10 @@ ffv_v_ballw:
     out dx, ax
     mov byte [ffv_nw], 0
 .out:
+    cmp byte [sp_up], 0         ; (what is still to come of the whale's column)
+    je .dry
+    call ffv_spafter
+.dry:
 ..@ffv_t_boxw1:
     FF_VERB_OUT
 .boxes:                         ; the CX listed copies
@@ -2019,6 +2064,7 @@ ffv_v_ballw:
 ; to the other it is pointed at and repainted by budget.
 ; =============================================================================
 %define FD_VGA
+%define FD_LATCH                ; (the display shown has its words off the other one)
 %define FD_TABS ffv_dtabs
 %define FV_DMODE fd_vga_mode
 FV_DMODES   equ 2
@@ -2095,11 +2141,47 @@ ffv_v_dshow:
     jne .out
     cmp byte [fd_nd], 0         ; (NOTHING IS OWED, most frames: no look at the ball's
     je .out                     ; box, no writer - FLIPPER-SPEC 118.6)
+    cmp byte [ffv_drest], 0
+    jne .rest
+    or ax, ax
+    jz .out
+    mov bp, ax                  ; (BP = what there is, by the engine)
+    call ffv_dbud
+    cmp word [fd_src], fd_tcv   ; (the words: the display out of the view first, and the one shown off that)
+    jne .clip
+    cmp byte [fd_nd2], 0
+    je .copy
+    call fd_write2
+    mov al, [fd_nd2]
+    mov [ffv_dpart], al
+    mov ax, [fd_bl]
+.copy:
     push ax
     call ffv_dball
     pop ax
     jnz .out
-    call ffv_dbud
+    cmp bp, 7 * 24              ; (the engine's FFE_DLCHUNK: it has the time, or has waited for as long as it may)
+    jae .all
+    cmp byte [ffv_dcage], FFV_DCWAIT
+    jb .fit
+    cmp byte [sp_on], 0         ; (while the whale's column leans a page waits for an image that has the time: its rows
+    je .all                     ; there cost four times those that stand upright)
+    mov ax, [sp_t]
+    cmp ax, [sp_row]
+    ja .fit
+.all:
+    mov ax, FD_ALL
+.fit:
+    call ffv_dcopy
+    jmp short .out
+.rest:                          ; (what it still owes, whatever the image has: ffv_dpick)
+    mov byte [ffv_drest], 0
+    mov ax, FD_ALL * 2
+.clip:
+    push ax
+    call ffv_dball
+    pop ax
+    jnz .out
     call fd_write
 .out:
     mov al, [fd_play]           ; (the clip's state, and the rows still
@@ -2115,9 +2197,12 @@ ffv_v_dshow:
 ; unless DX says so, or the ball on the glass lies over it - then the other. -> AL bit 1: rows were written, bit 2: rows of the display
 ; shown (bit 0 never: nothing is owed to the glass, it is there); AH = the
 ; rows that still wait, both displays
-; FFV_HALF - the ring cards' (FLIPPER-SPEC 67): never called here
-ffv_v_half:
-    retf
+; FFV_HALF - the ring cards' (FLIPPER-SPEC 67)
+ffv_v_half:                     ; (but with a cast, for a piece of it: ffcast.inc)
+    FF_VERB_IN
+    cld
+    call ffv_cst_go
+    FF_VERB_OUT
 
 ffv_v_dlate:
     FF_VERB_IN
@@ -2222,7 +2307,42 @@ ffv_v_pose:
 .loose:
     cmp ah, FFV_SKIN
     je .skin
+    ja .put
     call ffv_loose              ; (FFV_LOOSE: ffloose.inc)
+    jmp short .out
+.cast:
+    call ffv_cst                ; (FFV_CAST: ffcast.inc)
+    jmp short .out
+.put:                           ; INTO THE STORE (FFV_PUT): CX words a plane from ES:SI to
+    cmp ah, FFV_CAST            ; DI, plane after plane. Write mode 0, as it is found
+    je .cast
+    ja .spout
+    jcxz .owes
+    mov bx, cx
+    mov bp, di
+    push es
+    mov es, [ffv_vseg]
+    pop ds                      ; (DS is the caller's segment: ours at .out)
+    mov dx, 3C4h
+    mov ax, 0102h
+.pl:
+    out dx, ax
+    mov di, bp
+    mov cx, bx
+    rep movsw
+    shl ah, 1
+    cmp ah, 10h
+    jb .pl
+    mov ah, 0Fh
+    out dx, ax
+    jmp short .out
+.spout:
+    call ffv_sp                 ; (FFV_SPOUT: ffvspout.inc)
+    jmp short .out
+.owes:                          ; (no words: AL = flipper AL owes lines, not 0)
+    xor ah, ah
+    mov bx, ax
+    mov al, [ffv_po + bx]
     jmp short .out
 .skin:                          ; ANOTHER BALL: its frames' segment, and what is
     mov bx, [ffv_b2seg]         ; there is made again whether or not it moves
@@ -2323,6 +2443,10 @@ ffv_posereq:
     je .b1                      ; pose it showed
     mov byte [ffv_shown + bx], 0FFh
 .b1:
+    test byte [ffv_lhalf], FFLO_REST ; (a cell that is half made has it as it was: dropped)
+    jz .b2
+    call ffv_ldrop
+.b2:
     mov byte [ffv_anyo], 1
     mov si, [ffv_fj + FFJ_FLIP + si + FFJF_ROWS]
     add si, ffv_fj              ; SI = its poses' lines
@@ -2347,6 +2471,13 @@ ffv_posereq:
     shl si, 1
     cmp byte [ffv_po + bx], 0
     je .new
+    cmp bx, [ffv_nfl]           ; (A FLIPPER ASKED BACK to the pose the glass has whole:
+    jae .r5                     ; it owes nothing. Left owed, a ball beside it was given its
+    cmp dl, [ffv_shown + bx]    ; bytes out of the store, which with two pairs in turns had
+    jne .r5                     ; not them: FLIPPER-SPEC 121.6)
+    mov byte [ffv_po + bx], 0
+    ret
+.r5:
     mov cx, [ffv_pp + si]
     cmp cl, al
     jae .r3
@@ -2482,6 +2613,7 @@ ffv_pone:
     jne .chg                    ; was: the glass has it, and a whole box was
     ret                         ; 12k clocks the frame the view came back)
 .chg:
+    call ffv_sppone             ; (the whale's column passes behind it)
     cmp al, 0FFh
     je .none
     mov si, [ffv_bcp]
@@ -2610,16 +2742,13 @@ ffv_bpatch:
     add ax, [ffv_pd]
     mov [ffv_pd2], ax
     push cx
-    xor cl, cl                  ; the clean copy: a band as wide as the box
-    mov ch, [si + FFJF_W]
-    mov dh, [si + FFJF_H]
-    xor dl, dl
-    mov di, [si + FFJF_AT]
-    call .cut
-    pop cx
+    call ffv_bcln               ; the clean copy's bands...
+    call .bands
+    pop cx                      ; ...then the pose's
     mov si, [ffv_bsi]
     mov al, cl
     call ffv_bent
+.bands:
     mov al, [bx + FFBD_N]
     lea bx, [bx + FFBD_B]
 .b:
@@ -2696,6 +2825,8 @@ ffv_bpatch:
 %include "ffband.inc"
 %define FFLO_VGA
 %include "ffloose.inc"
+%include "ffcast.inc"
+%include "ffvspout.inc"
 
 ; -----------------------------------------------------------------------------
 ; ffv_ppatch - BX = a box (B_*), DI = a buffer in VRAM that holds its pixels
@@ -3370,6 +3501,7 @@ ffv_cur:    dw 0FFFFh           ; ...and showing
 ffv_o:      times B_SIZE db 0   ; the box on the glass
 ffv_vseg:   dw 0
 ffv_bseg:   dw 0                ; the ball's frames...
+ffv_mseg:   dw 0                ; ...the pictures' of who stands (FFLP_THERE)...
 ffv_b2seg:  dw 0                ; ...the second ball's (0: there is none)...
 ffv_dseg:   dw 0                ; ...and what else rides the first ball's chunk
 ffv_n:      times B_SIZE db 0
