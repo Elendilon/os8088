@@ -2,11 +2,13 @@
 """Floppy Flipper: a launch timed, and what it leaves in memory held to another build's
 (FLIPPER-SPEC 102).
 
-    python3 tests/flipper/ffload.py [eh|k640|esc ...] [vga|cga|herc ...] [--tree DIR] [--ready]
-                                    [--save DIR] [--against DIR] [--twice]
+    python3 tests/flipper/ffload.py [eh|k640|esc|ways ...] [vga|cga|herc ...] [--tree DIR] [--ready]
+                                    [--save DIR] [--against DIR] [--twice] [--tall]
 
 --tree: where the disks, the maps and the table files are (build/). A build kept aside is a
-directory with the tables' 360KB disks, the .map files and the .FFT files in it.
+directory with the tables' 360KB disks, the .map files and the .FFT files in it. EIGHT WAYS is on
+eight360.img, or, where the tree has none, on the two disks by the card; --tall: on
+eight-720.img, in a machine with a drive for it.
 
 It boots a 360KB game disk, presses Enter as the window comes up (or, --ready, 24 s after
 that), and says in guest seconds the launch, its reads, its unpacking and how many int 13h
@@ -38,7 +40,7 @@ import fftable as T        # noqa: E402
 
 A = T.A
 TABLES = {"eh": ("event360.img", "EVENTHZN.FFT", "ffeh"), "k640": ("640k-360.img", "640K.FFT", "ffk640"),
-          "esc": ("escap360.img", "ESCAPE.FFT", "ffesc")}
+          "esc": ("escap360.img", "ESCAPE.FFT", "ffesc"), "ways": ("eight360.img", "EIGHTWAY.FFT", "ffoc")}
 OLD = "escape-t720.img"            # (what a build before FLIPPER-SPEC 117 has in its place: a 720KB disk and its drives)
 BIG = {"vga": "os8088_xt_vga_720b", "cga": "os8088_5150_cga_720b_gla", "herc": "os8088_5150_herc_720_gla"}
 FFTH_LEN = 4                       # apps/flipper/ffthead.inc: the linked program's bytes
@@ -51,9 +53,11 @@ def sizes(f, card):
     n, = struct.unpack_from("<H", f, A["FFT_NCHUNK"])
     out = {}
     for i in range(n):
-        cid, c, _, seq, _, _, ulen = struct.unpack_from("<BBBBIHH", f, A["FFT_DIR"] + A["FFD_SIZE"] * i)
+        cid, c, _, seq, _, _, ulen, a = struct.unpack_from("<BBBBIHHH", f, A["FFT_DIR"] + A["FFD_SIZE"] * i)
         if c in (A["FFK_" + card.upper()], A["FFK_ALL"]):
             out.setdefault((T.NAMES[cid], seq), ulen)
+            if seq & 0x80:                         # (what goes behind another chunk, from byte `a` on: FLIPPER-SPEC 126.17)
+                out[T.NAMES[cid], seq & 0x7F] = a + ulen
     return out
 
 
@@ -143,8 +147,10 @@ def one(table, card, a):
     out = ROOT / "build/flipper"
     out.mkdir(parents=True, exist_ok=True)
     machine, system = ffe1.MACHINE[card], "build/os8088-360.img"
-    if table == "esc" and not (tree / img).exists():
-        img, machine = OLD, BIG[card]
+    if table == "ways" and not (tree / img).exists() and not a.tall:
+        img, fft = "%s360.img" % ffe1.WAYS[card], "%s/%s" % (ffe1.WAYS[card], fft)
+    if a.tall or table == "esc" and not (tree / img).exists():
+        img, machine = "eight-720.img" if a.tall else OLD, BIG[card]
         system = "build/os8088-720.img" if card == "herc" else system
     home = out / ("load-%s-%s-%d.img" % (table, card, os.getpid()))
     shutil.copy(tree / img, home)
@@ -191,10 +197,13 @@ def main():
     ap.add_argument("--tree", default=str(ROOT / "build"))
     ap.add_argument("--ready", action="store_true")
     ap.add_argument("--twice", action="store_true")
+    ap.add_argument("--tall", action="store_true")
     ap.add_argument("--save")
     ap.add_argument("--against")
     a = ap.parse_args()
     os.chdir(ROOT)
+    if a.tall and "ways" not in a.what:
+        ap.error("--tall is EIGHT WAYS' 720KB disk")
     if set(a.what) - set(TABLES) - set(T.CARDS):
         ap.error("a table is %s, a card %s" % (" or ".join(TABLES), ", ".join(T.CARDS)))
     return 1 if sum(one(t, c, a) for t in TABLES if t in a.what or not set(a.what) & set(TABLES)

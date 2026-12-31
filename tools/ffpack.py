@@ -34,6 +34,10 @@ bits where LZ4 takes 24. What makes it cheap is that a match is still a copy.
 THE PARSE weighs bytes against an 8088's clocks (`CLOCKS`), at what a byte of a table
 file costs a launch: BYTE clocks, its read off a floppy and its place there (the owner's trade,
 FLIPPER-SPEC 102.2). Whole numbers all through: the same bytes on every host.
+
+`before` (FLIPPER-SPEC 126.17): bytes that lie before the output in its segment when it is unpacked, from
+offset 0 on. A copy may reach back into them, and the unpacker needs no word of it: it holds a copy to
+the segment's first byte.
 """
 import argparse
 import hashlib
@@ -225,6 +229,22 @@ def plan_b(offs):
 class Matches:
     """Every match worth weighing, for one input."""
 
+    @classmethod
+    def behind(cls, before, src):
+        """...with `before` in front of it: all of it looked through, and then the input's part."""
+        m, k = cls(before + src), len(before)
+        whole = m.runs
+        m.src, m.n, m.near = src, len(src), m.near[:, k:]
+        m.far = {p - k: v for p, v in m.far.items() if p >= k}
+
+        def runs(offs):
+            m.n += k
+            out = whole(offs)[:, k:]
+            m.n -= k
+            return out
+        m.runs = runs
+        return m
+
     def __init__(self, src):
         import numpy as np
         self.np, self.src = np, src
@@ -352,11 +372,11 @@ def plan(way):
     return (plan_a(lits, lens),) + tuple(plan_b(offs))
 
 
-def pack(src):
+def pack(src, before=b""):
     """bytes -> the stream, or None: these do not pack."""
     src = bytes(src)
     assert 16 <= len(src) < 65536
-    m = Matches(src)
+    m = Matches.behind(before, src) if before else Matches(src)
     la = {s: 6 for s in range(256)}
     la.update({LEN + v: 6 for v in range(2, 34)})
     own, lb = [], {h: 6 for h in range(256)}
@@ -374,7 +394,7 @@ def pack(src):
     # the tail: the last symbols given up for their bytes, a match's end before all of it, until the
     # stream can be unpacked over itself
     tail = 0
-    while tail < TAIL or ahead(z, len(src)):
+    while tail < TAIL or ahead(z, len(src), before):
         v, o = way.pop()
         most = v - (TAIL - tail) if o and tail < TAIL else 0         # (what may stay of a match)
         less = 0 if most < 2 else most if LONG in la else max((k for k in range(2, min(most, TOP) + 1) if LEN + k in la), default=0)
@@ -391,17 +411,21 @@ def pack(src):
 # --------------------------------------------------------------------------
 # kept from build to build
 # --------------------------------------------------------------------------
-def _made(src, where):
+def _name(src, before):
+    return hashlib.sha256(SELF + hashlib.sha256(src).digest() + (hashlib.sha256(before).digest() if before else b"")).hexdigest()
+
+
+def _made(src, where, before=b""):
     """(stream or None, clocks) of `src`, from `where` or made and put there. The name is the input's and
     this file's own sum, so a change of either is another file."""
-    at = where and Path(where) / hashlib.sha256(SELF + hashlib.sha256(src).digest()).hexdigest()
+    at = where and Path(where) / _name(src, before)
     if at and at.exists():
         b = at.read_bytes()
     else:
-        z, t = pack(src), 0
+        z, t = pack(src, before), 0
         if z is not None:
-            assert unpack(z, len(src)) == src and not ahead(z, len(src))
-            t = sum(took(z, len(src)))
+            assert unpack(z, len(src), before=before) == src and not ahead(z, len(src), before)
+            t = sum(took(z, len(src), before))
         b = struct.pack("<I", t) + (z or b"")
         if at:
             at.parent.mkdir(parents=True, exist_ok=True)
@@ -414,10 +438,10 @@ def _made(src, where):
 SELF = hashlib.sha256(Path(__file__).read_bytes()).digest()
 
 
-def packed(src, where=None):
+def packed(src, where=None, before=b""):
     """(the stream, or None where there is none; the clocks it takes to unpack), kept in the
     directory `where`."""
-    return _made(bytes(src), where)
+    return _made(bytes(src), where, bytes(before))
 
 
 def part(src, where):
@@ -426,13 +450,13 @@ def part(src, where):
 
 
 def ahead_of(many, where):
-    """These inputs packed and kept, a process a core: `packed` finds them."""
-    todo = sorted({bytes(b) for b in many if not (Path(where) / hashlib.sha256(
-        SELF + hashlib.sha256(bytes(b)).digest()).hexdigest()).exists()}, key=len, reverse=True)
+    """These inputs - bytes, or (bytes, what lies before them) - packed and kept, a process a core: `packed` finds them."""
+    many = {(bytes(b[0]), bytes(b[1])) if isinstance(b, tuple) else (bytes(b), b"") for b in many}
+    todo = sorted((b for b in many if not (Path(where) / _name(*b)).exists()), key=lambda b: (len(b[0]), b), reverse=True)
     if len(todo) > 1:
         from concurrent.futures import ProcessPoolExecutor
         with ProcessPoolExecutor(min(len(todo), os.cpu_count() or 1)) as ex:
-            list(ex.map(_made, todo, [where] * len(todo)))
+            list(ex.map(_made, [b[0] for b in todo], [where] * len(todo), [b[1] for b in todo]))
 
 
 def clocks(way):
@@ -441,10 +465,10 @@ def clocks(way):
     return sum(c["match"] + copy(v) if o else c["lit"] for v, o in way)
 
 
-def took(z, n):
+def took(z, n, before=b""):
     """What each symbol of a stream takes to unpack, clocks."""
     made, was = [], 0
-    unpack(z, n, made)
+    unpack(z, n, made, before)
     for m, _, coded, *_ in made:
         yield clocks([(m - was, 1) if coded else (0, 0)])
         was = m
@@ -499,8 +523,8 @@ def write(way, la, own, lb, tail=b""):
 # --------------------------------------------------------------------------
 # the reference unpacker
 # --------------------------------------------------------------------------
-def unpack(z, n, trace=None):
-    """The stream's n bytes. trace: a list that gets (bytes made, whole bytes read, a match?) a symbol."""
+def unpack(z, n, trace=None, before=b""):
+    """The stream's n bytes, with `before` before them. trace: a list that gets (bytes made, whole bytes read, a match?) a symbol."""
     at = 0
 
     def bits(k):
@@ -539,8 +563,9 @@ def unpack(z, n, trace=None):
     own = [-bits(16) & 0xFFFF for _ in range(own[0])]
     fb, fa = (bytes(bits(8) for _ in range(8)) for _ in "ba")
     b, a = table(256 + len(own), fb), table(512, fa)
-    out = bytearray()
-    while len(out) < n - t:
+    k = len(before)
+    out = bytearray(before)
+    while len(out) < k + n - t:
         s = symbol(a)
         if s <= RAW:
             out.append(s if s < RAW else bits(8))
@@ -561,17 +586,17 @@ def unpack(z, n, trace=None):
             else:
                 out += (out[-o:] * (v // o + 1))[:v]
         if trace is not None:
-            trace.append((len(out), at >> 3, s > RAW, s == RAW, s == LONG, s > RAW and high))
-    assert len(out) == n - t and (at + 7 >> 3) + t == len(z), (at, len(z))
-    return bytes(out) + z[len(z) - t:]
+            trace.append((len(out) - k, at >> 3, s > RAW, s == RAW, s == LONG, s > RAW and high))
+    assert len(out) == k + n - t and (at + 7 >> 3) + t == len(z), (at, len(z))
+    return bytes(out[k:]) + z[len(z) - t:]
 
 
-def ahead(z, n):
+def ahead(z, n, before=b""):
     """How many bytes further back than its output's end a stream would have to end, to be unpacked over
     itself: 0 of any that `pack` makes. (A symbol's bits are all read before a byte of it is written, and the
     byte the next one begins in is read again.)"""
     made = []
-    unpack(z, n, made)
+    unpack(z, n, made, before)
     return max(0, max((m - (n - len(z) + r) for m, r, *_ in made[:-1]), default=0), made[-1][0] - (n - z[0]) if made else 0)
 
 
