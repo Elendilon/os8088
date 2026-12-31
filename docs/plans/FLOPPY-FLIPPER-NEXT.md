@@ -29,18 +29,18 @@ or to the section it names. Nothing here is promised. "Section N" is FLIPPER-SPE
   [CLOCKWORK](completed/FLOPPY-FLIPPER-CLOCKWORK.md); deep sea and carnival are pitches in
   [the plan](completed/FLOPPY-FLIPPER-PLAN.md), 16.2.
 - **Room for one.** A table of its own needs no room on the disks there are (85.5). On them:
-  the 720KB disk with all three has some 42 of its 713 clusters left, which is no fourth table;
-  ESCAPEMENT's 360KB disk 23 of 354, the other two about 89. A table's code and head
+  the 720KB disk with all three has some 44 of its 713 clusters left, which is no fourth table;
+  ESCAPEMENT's 360KB disk 25 of 354, the other two about 91. A table's code and head
   have 35,328 bytes, of which 640K leaves 230 on the VGA (118.3, 118.13: it was 144, not the
   thousand this said; the build says now when a table is over). ESCAPEMENT's sound is
   24 bytes under what a chunk may be (115.2), its covers 13 to 45 under their rooms (60.9).
 - **Disk room or launch time, a choice for each disk** (126.18, 2026-12-31). The game is packed two
-  ways: small (76KB), or fast (92KB) and up to 1.5 s sooner on a Hercules. Every disk has the fast one
+  ways: small (76KB), or fast (90KB) and up to 1.5 s sooner on a Hercules. Every disk has the fast one
   today, for every one has the room. **When the last tables are in, look at each disk
-  again**: one with 16KB to spare, and two clusters more, can have the fast one; one that is full
-  the small one. EIGHT WAYS' 360KB disk has 7 clusters left with the fast one, 23 with the small.
+  again**: one with 15KB to spare, and two clusters more, can have the fast one; one that is full
+  the small one. EIGHT WAYS' 360KB disk has 9 clusters left with the fast one, 23 with the small.
   The 1.44MB disk: `flip-144.img` (`make flippertall`) has all four tables and the fast
-  game in 922 of its 1,423KB, so two or three tables more. If it is short by a little then, some 5KB are to be had where all tables have the
+  game in 920 of its 1,423KB, so two or three tables more. If it is short by a little then, some 5KB are to be had where all tables have the
   same maps (126.17, "What the four table files share").
 
 ## 3. Known faults

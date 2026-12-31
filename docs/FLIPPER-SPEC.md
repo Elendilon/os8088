@@ -11395,18 +11395,18 @@ Only the three that are the same could go without tying a table to another file:
 
 | | packed by | bytes | on |
 |---|---|---|---|
-| `build/fffast/flipper.o88` | `tools/fffast.py`: `ffpack.py`, each module by itself; the window's part by `ffcode.py` (126.19) | 94,013 | every disk there is: they have the room |
+| `build/fffast/flipper.o88` | `tools/fffast.py`: `ffpack.py`, each module by itself; the VGA's and the window's part by `ffcode.py` (126.19) | 92,141 | every disk there is: they have the room |
 | `build/flipper.o88` | `tools/ffcode.py`, the Hercules's told by the CGA's | 77,346 | none now, but the test disks `escape-t720` and `eight-t720`; it is for a disk that has not the room |
 
 Between them (the Hercules's whole, the rest by `ffcode.py`) is 87,138 bytes, and Event Horizon on a Hercules 0.2 s later than the fast one.
 
 | clusters of 354 | small | fast |
 |---|---|---|
-| `eight360` | 331 | 347 |
-| `escap360` | 315 | 331 |
-| `event360`, `640k-360` | 249 | 265 |
-| `flip-720`, three tables, of 713 | 655 | 671 |
-| `flip-144`, all four, KB of 1,423 | 906 | 922 |
+| `eight360` | 331 | 345 |
+| `escap360` | 315 | 329 |
+| `event360`, `640k-360` | 249 | 263 |
+| `flip-720`, three tables, of 713 | 655 | 669 |
+| `flip-144`, all four, KB of 1,423 | 906 | 920 |
 
 Guest seconds, Enter as the window comes up, one run each: before 126.16 and 126.17 / small / fast.
 
@@ -11425,5 +11425,5 @@ The 270 commits from where `elendilon` was cut (8d657bf1) are replayed onto `ele
 
 - **The ball's lines, held to a claim** (`ffl_v_bsize`, `ffl_sizes`): that code is gone here, for the ball is no longer shifted into a claim, and each module refuses a ball that is not of the lines it was built for (`FFV_INIT`).
 - **The help pages lift the mood on an EGA too**: by `ffv_cregs`, which writes a look for either card (124.1).
-- **"Reload tables" kept nothing on a VGA**: with `main`'s mends the VGA's module and the window's part, packed to launch soon, were 29,184 bytes by whole sectors where `FF_KEEPKB` is 28KB. The window's part is packed the small way in both packages now, which is 28,672, and `ffsize.py --keep` fails the build when a package's do not fit. There is nothing over: the next sector is the VGA's module by `ffcode.py`, or a bigger claim.
+- **"Reload tables" kept nothing on a VGA**: with `main`'s mends the VGA's module and the window's part, packed to launch soon, were 29,184 bytes by whole sectors where `FF_KEEPKB` is 28KB. Both are packed the small way in both packages now: 26,112 bytes, a disk's three clusters less, and 0.1 to 0.2 s more of a VGA's launch. `ffsize.py --keep` fails the build when a package's do not fit.
 - **EIGHT WAYS had two of the faults, and is mended with the others**: `ffow_pageq` ends in `ffg_asked`, so the display is whole again behind a word of the engine's own, and `ffoq_target` keeps SI, the camera's speeds.
