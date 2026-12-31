@@ -85,21 +85,22 @@ class Machine:
             at = max(at, b)
         return hooks
 
-    def run(self, z, n, said=None, over=True):
+    def run(self, z, n, said=None, over=True, before=b""):
         """-> (CF, the n bytes, what it did that it must not). over: in the output's own segment, the stream's end
-        where the output's is (or as low as the stream goes)."""
+        where the output's is (or as low as the stream goes). before: what lies before the output, from the
+        segment's first byte on, which a copy may reach and nothing may write (FLIPPER-SPEC 126.17)."""
         u, X, uc = self.u, self.X, self.uc
-        size = said or n
+        size, k = said or n, len(before)
         u.mem_write(CODE * 16, self.code)
-        seg, at = (DST, max(0, size - len(z))) if over else (SRC, 7)
-        u.mem_write(DST * 16, b"\xA5" * 0x10000)
+        seg, at = (DST, k + max(0, size - len(z))) if over else (SRC, 7)
+        u.mem_write(DST * 16, before + b"\xA5" * (0x10000 - k))
         u.mem_write(seg * 16 + at, z)
-        out, own = (DST * 16, DST * 16 + size), (CODE * 16 + self.sy["fpk_unpack"], CODE * 16 + len(self.code))
+        out, own = (DST * 16 + k, DST * 16 + k + size), (CODE * 16 + self.sy["fpk_unpack"], CODE * 16 + len(self.code))
         stack = (STK * 16, STK * 16 + 0x10000)
         self.bad = None
         # (a hook sees where an access BEGINS: a word at an end's last byte goes over it, which `last` is for)
         hooks = self.watch(uc.UC_HOOK_MEM_WRITE, [out, own, stack], "wrote")
-        hooks += self.watch(uc.UC_HOOK_MEM_READ, [out, (seg * 16 + at, seg * 16 + at + len(z)), (CODE * 16, own[1]), stack], "read")
+        hooks += self.watch(uc.UC_HOOK_MEM_READ, [(DST * 16, out[1]), (seg * 16 + at, seg * 16 + at + len(z)), (CODE * 16, own[1]), stack], "read")
 
         def last(u, k, at, size, value, _):
             if size > 1:
@@ -107,7 +108,7 @@ class Machine:
         hooks.append(u.hook_add(uc.UC_HOOK_MEM_WRITE, last, begin=out[1] - 1, end=out[1] - 1))
         if not over:
             hooks.append(u.hook_add(uc.UC_HOOK_MEM_READ, last, begin=seg * 16 + at + len(z) - 1, end=seg * 16 + at + len(z) - 1))
-        for r, v in dict(CS=CODE, DS=CODE, ES=DST, SS=STK, SP=0xFFFE, BP=seg, SI=at, DI=0, CX=len(z), DX=size, EFLAGS=2).items():
+        for r, v in dict(CS=CODE, DS=CODE, ES=DST, SS=STK, SP=0xFFFE, BP=seg, SI=at, DI=k, CX=len(z), DX=size, EFLAGS=2).items():
             u.reg_write(getattr(X, "UC_X86_REG_" + r), v)
         u.emu_start(CODE * 16, CODE * 16 + 3, count=60 * (size + len(z)) + 100000)
         ip, ds, es, sp = (u.reg_read(getattr(X, "UC_X86_REG_" + r)) for r in ("IP", "DS", "ES", "SP"))
@@ -117,7 +118,7 @@ class Machine:
             self.bad = self.bad or "did not end"
         elif (ds, es, sp) != (CODE, DST, 0xFFFE):
             self.bad = self.bad or "left DS, ES or SP another"
-        return u.reg_read(X.UC_X86_REG_EFLAGS) & 1, bytes(u.mem_read(DST * 16, size)), self.bad
+        return u.reg_read(X.UC_X86_REG_EFLAGS) & 1, bytes(u.mem_read(DST * 16 + k, size)), self.bad
 
 
 def made():
@@ -148,7 +149,10 @@ def files(names):
                 z = f[off:off + plen]
                 if z not in seen:
                     seen.add(z)
-                    yield "%s %s #%d" % (t.stem, T.NAMES[cid], seq), (z, ulen + (fl & A["FFDF_LIST"]))
+                    was = b""
+                    if seq & A["FFDQ_MORE"] and not fl & A["FFDF_LIST"] and (card == A["FFK_VGA"] or cid == A["FFC_CODE"]):   # (fftable.py grouped, `before`)
+                        was = T.chunk(f, cid, T.CARDN[card], seq & ~A["FFDQ_MORE"], False)[:struct.unpack_from("<H", f, A["FFT_DIR"] + A["FFD_SIZE"] * i + A["FFD_A"])[0]]
+                    yield "%s %s #%d" % (t.stem, T.NAMES[cid], seq), (z, ulen + (fl & A["FFDF_LIST"]), was)
 
 
 def damaged(z, n, r):
@@ -190,10 +194,10 @@ def main():
     if own != PACKED:
         say("the packer packs the made streams to %s and not to %s" % (own, PACKED))
     for name, b in [*made(), *files(a.files)]:
-        z, n = b if isinstance(b, tuple) else (ffpack.packed(b, ROOT / "build/ffpack")[0], len(b))
-        b = ffpack.unpack(z, n)
+        z, n, was = b if isinstance(b, tuple) else (ffpack.packed(b, ROOT / "build/ffpack")[0], len(b), b"")
+        b = ffpack.unpack(z, n, before=was)
         for over in (True, False):
-            cf, out, did = m.run(z, n, over=over)
+            cf, out, did = m.run(z, n, over=over, before=was)
             whole += 1
             if cf or out != b or did:
                 say("%s, %s: CF %d, %s%s" % (name, "over itself" if over else "apart", cf, "right" if out == b else "WRONG", ", " + did if did else ""))
@@ -201,7 +205,9 @@ def main():
             for what, y, size in damaged(z, n, r):
                 if over and len(y) > size:
                     continue
-                cf, out, did = m.run(y, size, over=over)
+                if len(was) + size > 0xFFF0:
+                    continue
+                cf, out, did = m.run(y, size, over=over, before=was)
                 hurt += 1
                 refused += cf
                 if did:

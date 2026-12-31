@@ -1735,7 +1735,9 @@ def props_chunk():
 
 def trig_chunk():
     ffsim, t = simmods()
-    out = b"".join(struct.pack("<h", v) for v in ffsim.SIN) + bytes(ffsim.ATAN)
+    s = ffsim.SIN                                  # (one quarter's; a launch makes the others of it, flipper.asm ff_load: FLIPPER-SPEC 126.17)
+    assert len(s) == 1024 and all(s[256 + i] == s[256 - i] for i in range(257)) and all(s[512 + i] == -s[i] for i in range(512)), "the sines are not one quarter's"
+    out = b"".join(struct.pack("<h", v if i <= 256 else 0) for i, v in enumerate(s)) + bytes(ffsim.ATAN)
     out += b"".join(struct.pack("<h", n[0]) for n in t["normals"])
     out += b"".join(struct.pack("<h", n[1]) for n in t["normals"])
     assert len(out) == A["FFG_SIZE"]
@@ -2235,12 +2237,12 @@ def unpacked(z, flags, n, before=b""):
     return unturned(b, rec) if rec else b
 
 
-def chunk(f, cid, card, seq=0):
-    """The bytes a card's launch has in memory of a table file's chunk, what goes behind it with it (FFDQ_MORE); None: it has none."""
+def chunk(f, cid, card, seq=0, all_=True):
+    """The bytes a card's launch unpacks of a table file's chunk, and what goes behind it (FFDQ_MORE; not all_: the chunk alone); None: it has none."""
     n, = struct.unpack_from("<H", f, A["FFT_NCHUNK"])
     e = [struct.unpack_from("<BBBBIHHH", f, A["FFT_DIR"] + A["FFD_SIZE"] * i) for i in range(n)]
     out = None
-    for q in (seq, seq | A["FFDQ_MORE"]):
+    for q in (seq, seq | A["FFDQ_MORE"]) if all_ else (seq,):
         c = next((c for c in e if c[0] == cid and c[3] == q and c[1] in (A["FFK_" + card.upper()], A["FFK_ALL"])), None)
         if c is None:
             break

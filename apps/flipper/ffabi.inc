@@ -13,7 +13,7 @@
 ; load with a sentence.
 ; =============================================================================
 
-FF_ABI      equ 20
+FF_ABI      equ 21
 
 ; WHAT A TABLE ADDS (its constants, props, regions, events) is a file of its own,
 ; FF_TABINC, which the table's program names (ffeh.asm, ffk640.asm) and nothing
@@ -1343,7 +1343,8 @@ FFCE_SIZE   equ 226
 FFCE_RUN    equ 48              ; the longest run
 
 ; --- FFC_TRIG ------------------------------------------------------------------
-FFG_SIN     equ 0               ; 1024 words, 1.14 (COS is SIN a quarter on)
+FFG_SIN     equ 0               ; 1024 words, 1.14 (COS is SIN a quarter on). In the file
+                                ; those past the 256th are 0: a launch makes them
 FFG_ATAN    equ 2048            ; 1024 bytes: [(ay << 5) | ax] -> 0..16
 FFG_NORMX   equ 3072            ; 64 words, 1.14
 FFG_NORMY   equ 3200
