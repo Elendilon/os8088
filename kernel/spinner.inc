@@ -60,8 +60,8 @@ SPL_SPINR   equ 41              ; ...and its rows. WHERE it is is the layout's
     call %1 %+ _clock              ; SPEC.md 15.3.6: the angle is the WALL CLOCK,
     mov cl, SPL_SPINSH          ; and [spl_done] drives the BAR alone
     shr ax, cl
-    and ax, 15
-    mov bx, ax
+    xchg ax, bx                 ; (an exchange and the `and` on BX: a byte
+    and bx, 15                  ; under `and` + `mov` - kernel size pass 25)
     mov al, [cs:%1 %+ _cos_tab + bx]  ; the table is signed BYTES; [spl_cos] stays
     cbw                            ; a word, which spl_xform's imul needs
  %if OS88SPN_MOD
@@ -101,13 +101,13 @@ SPL_SPINR   equ 41              ; ...and its rows. WHERE it is is the layout's
     PUSH_CSDATA                 ; ...the image's DATA segment on kern_mega,
     pop ds                      ; whose CS cannot be written through
  %else
-    mov ax, cs
-    mov ds, ax
+    push cs
+    pop ds
  %endif
 %else
-    mov ax, cs
-    mov ds, ax                  ; ...so the row copy is one `rep movsb`
-%endif
+    push cs                     ; ...so the row copy is one `rep movsb` (the
+    pop ds                      ; pair through the stack: AX is loaded next -
+%endif                          ; kernel size pass 25, -2 a copy)
 
     xor al, al                  ; ...the plain row: verticals only
     mov bx, %1 %+ _rowa
@@ -127,7 +127,10 @@ SPL_SPINR   equ 41              ; ...and its rows. WHERE it is is the layout's
 ; spl_putplain - 19 rows of [spl_rowa].  spl_mkput - build [spl_rowb] with the
 ; bars in AL (spl_rowmk) and put it, one row.  spl_putrow - one row of
 ; [spl_rowb]. All take ES:DI at the row's first byte and leave it at the next
-; row's. clobbers: ax, cx, si (mkput: rowmk's too)
+; row's. clobbers: ax, cx, si (mkput: rowmk's too); spl_prow itself CX and SI
+; alone - spl_putplain counts its rows in AX across it, so the row copy banks
+; neither its count nor a pointer every caller reloads (kernel size pass 25,
+; -3 a copy)
 ;
 ; THE THREE SEQUENCES spl_spin SPELLED OUT ARE THESE TWO ENTRIES (kernel size
 ; pass 18, -14 a copy): each bar row was `mov bx, rowb / call rowmk / call
@@ -136,11 +139,12 @@ SPL_SPINR   equ 41              ; ...and its rows. WHERE it is is the layout's
 ; shutdown's in CTRL.DRV comes with it.
 ; -----------------------------------------------------------------------------
 %1 %+ _putplain:
-    mov cx, 19
+    mov ax, 19
 %%plain:
     mov si, %1 %+ _rowa
     call %1 %+ _prow
-    loop %%plain
+    dec ax
+    jnz %%plain
     ret
 %1 %+ _mkput:
     mov bx, %1 %+ _rowb
@@ -148,14 +152,10 @@ SPL_SPINR   equ 41              ; ...and its rows. WHERE it is is the layout's
 %1 %+ _putrow:
     mov si, %1 %+ _rowb
 %1 %+ _prow:
-    push cx
-    push si
     push di
     mov cx, SPL_SPINB
     rep movsb                   ; DS = CS (spl_spin set it): OPAQUE, and the
     pop di                      ; only write each of these bytes gets
-    pop si
-    pop cx
     add di, [%1 %+ _radd]
     test di, [%1 %+ _rwbit]
     jz .nextrow
@@ -171,10 +171,17 @@ SPL_SPINR   equ 41              ; ...and its rows. WHERE it is is the layout's
 ; A digit's bar runs from its left vertical to its right one, so the two x
 ; values a digit needs are the same three ways up. spl_span does a single
 ; pixel as the degenerate case (x1 == x2), which is why there is no setpixel.
+;
+; THE WALK IS IN REGISTERS (kernel size pass 25, -28 a copy): DI is the
+; digit's box-relative x - 0, 28, 56, 84, where a digit NUMBER in memory was
+; multiplied out each time round - and BP the bars, shifted out a bit a
+; digit where a mask was built from that number and tested against a byte of
+; memory. spl_span and spl_xform keep both. The caller's [%1_rdig] and
+; [%1_rbar] are read by nothing any more.
 ; -----------------------------------------------------------------------------
 %1 %+ _rowmk:
     push di                     ; DI IS THE CALLER'S VRAM ROW POINTER. It is
-    mov [%1 %+ _rbar], al       ; spent below and spl_spin rebuilds the bar
+    xchg ax, bp                 ; spent below and spl_spin rebuilds the bar
     mov di, bx                  ; row twice DURING the walk down the box, so
     mov cx, SPL_SPINB           ; forgetting this drew the whole spinner into
     xor al, al                  ; whatever the zero loop left behind - which
@@ -183,27 +190,19 @@ SPL_SPINR   equ 41              ; ...and its rows. WHERE it is is the layout's
     inc di                      ; would address ES, the framebuffer)
     loop .z
 
-    mov byte [%1 %+ _rdig], 0
+    xor di, di                  ; the first digit's x
 .digit:
-    mov al, 28
-    mul byte [%1 %+ _rdig]      ; AL = the digit's box-relative x
-    push ax
+    mov ax, di
     call %1 %+ _xform
-    mov bp, ax                  ; BP = one end, screen x
-    pop ax
-    add al, 20
-    call %1 %+ _xform              ; AX = the other
-    mov dx, ax
-    mov ax, bp
+    xchg ax, dx                 ; DX = one end, screen x
+    lea ax, [di+20]
+    call %1 %+ _xform              ; AX = the other (DX it keeps)
     cmp ax, dx                  ; a mirrored frame swaps them
     jbe .ordered
     xchg ax, dx
 .ordered:
-    mov cl, [%1 %+ _rdig]
-    mov ch, 1
-    shl ch, cl                  ; CH = this digit's bit
-    test [%1 %+ _rbar], ch
-    jnz .bar
+    shr bp, 1                   ; CF = this digit's bit
+    jc .bar
     push dx                     ; no bar: the two verticals, a pixel each
     mov dx, ax
     call %1 %+ _span
@@ -211,8 +210,8 @@ SPL_SPINR   equ 41              ; ...and its rows. WHERE it is is the layout's
     mov ax, dx
 .bar:
     call %1 %+ _span
-    inc byte [%1 %+ _rdig]
-    cmp byte [%1 %+ _rdig], 4
+    add di, 28
+    cmp di, 4 * 28
     jb .digit
     pop di
     ret
@@ -227,49 +226,43 @@ SPL_SPINR   equ 41              ; ...and its rows. WHERE it is is the layout's
     mov cx, ax
     and cl, 7
     mov si, ax
-    mov ax, 0x00FF
-    shr al, cl                  ; AL = the first byte's mask
+    mov ax, 0xFFFF
+    shr al, cl                  ; AL = the first byte's mask (AH is still FFh)
     mov cx, dx
-    and cl, 7
-    xor cl, 7
-    mov ah, 0xFF
+    not cl
+    and cl, 7                   ; 7 - (x2 mod 8)
     shl ah, cl                  ; AH = the last byte's mask
     mov cl, 3                   ; ...and ONE shift count for both byte indices:
     shr si, cl                  ; SI = the first byte, still unshifted here
     shr dx, cl                  ; DX = the last
     cmp si, dx
-    jne .multi
-    and al, ah                  ; one byte carries both edges
+    je .one
     or [bx+si], al
-    ret
-.multi:
-    or [bx+si], al
-    inc si
 .mid:
+    inc si
     cmp si, dx
     jae .last
     mov byte [bx+si], 0xFF
-    inc si
     jmp short .mid
+.one:
+    and ah, al                  ; one byte carries both edges
 .last:
     or [bx+si], ah
     ret
 
 ; -----------------------------------------------------------------------------
-; spl_xform - coin-flip a spinner x: AL = box-relative x (0..104) ->
-;             AX = [spl_l_cx] + (AL - SPL_HALFW) * cos / 64. clobbers: nothing else
+; spl_xform - coin-flip a spinner x: AX = box-relative x (0..104, so AH = 0) ->
+;             AX = [spl_l_cx] + (AX - SPL_HALFW) * cos / 64. clobbers: CX -
+;             spl_rowmk, its one caller, holds nothing there across it
 ; -----------------------------------------------------------------------------
 %1 %+ _xform:
-    push cx
     push dx
-    xor ah, ah
     sub ax, SPL_HALFW
     imul word [%1 %+ _cos]         ; DX:AX = rel * cos; |result| <= 3328
     mov cl, 6
     sar ax, cl
     add ax, [%1 %+ _l_cx]       ; ...and NOT 320, which is VGA's centre alone
     pop dx
-    pop cx
     ret
 
 %endmacro

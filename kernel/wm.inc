@@ -6315,7 +6315,9 @@ wm_dmg_gray:
 ; in:  BX = window ptr; the list holds at least one rect
 ; out: CF = 1 the list overflowed - nothing about it is valid. CF = 0 and
 ;      [wm_clip_n] = 0 means the seed rect is entirely covered.
-; clobbers: flags
+; clobbers: DX and the flags - all four walks (wm_clip_occl, wm_clip_occlf,
+;      wm_dmg_occl, wm_occl_l): the entry's subtract builds its rect in DX and
+;      no caller holds one across a walk (kernel size pass 25; each was read)
 ;
 ; The walk both callers need, and the reason they can disagree about what an
 ; empty list MEANS: wm_clip_set reads it as "invisible, skip the frame" and
@@ -6368,7 +6370,7 @@ wm_clip_occw:
 ; in:  the list holds at least one rect
 ; out: CF = 1 the list overflowed; CF = 0 and [wm_clip_n] = 0 means the seed
 ;      rect is entirely covered
-; clobbers: flags
+; clobbers: DX and the flags (wm_clip_occl's header)
 ;
 ; wm_clip_occl's walk without the "above us" part, because there is no `us`:
 ; the seed is a damage rect rather than a window. Every visible window that
@@ -6383,7 +6385,7 @@ wm_clip_occw:
 ; window pass then draws back - a window dragged ONTO the cells repainted a
 ; 1-px column of every cell it stopped on. The dither under the L was the same
 ; double draw, and the window pass owes every L the damage reaches anyway
-; (11.91.4). out: CF = 1 overflowed; clobbers flags.
+; (11.91.4). out: CF = 1 overflowed; clobbers DX and the flags.
 wm_occl_l:
     push di
     mov di, wm_clip_subl
@@ -6428,22 +6430,27 @@ wm_occl_go:                     ; SI -> the first entry, CX = how many
     pop di
     ret
 
-; wm_ttl_rect - DI = window -> AX/BX/CX/DX = its TITLE STRIP, inclusive
-; (SPEC.md 11.92). wm_title_set built it three times.
+; wm_ttl_rect - DI = window -> its TITLE STRIP, inclusive (SPEC.md 11.92):
+; AX = x1, CX = x2, DX = y1, SI = y2 - wm_clip_seed's own argument order.
+; Clobbers those four and the flags; BX IS KEPT.
 ;
-; **IT SPENDS BX**, which the block it replaced did not: that one carried y1 in
-; DX and left BX alone, so wm_title_set's window pointer survived across it by
-; accident of register choice. Every caller that still owes BX to something
-; below - wm_clip_occl takes the WINDOW there - must put it back itself.
+; IT ANSWERED IN AX/BX/CX/DX, AND SPENT BX ON y1 (until kernel size pass 25).
+; Both callers then moved it straight out again - wm_title_set into the
+; seed's order, with its window back in BX for wm_clip_occl behind it, and
+; called this twice more for a rect it still held - so the seed's order is
+; the answer's now, and the window a caller holds in BX stands still. The
+; block this replaced carried y1 in DX and never touched BX; the version
+; between spent it, and a caller that forgot handed wm_ptr2idx a y for a
+; window (wm_title_set's note, and the int0sweep row).
 wm_ttl_rect:
     mov ax, [di+W_X]
     mov cx, ax
     add cx, [di+W_W]
     dec cx
-    mov bx, [di+W_Y]
-    mov dx, [di+W_TITLEH]
-    add dx, bx
-    dec dx
+    mov dx, [di+W_Y]
+    mov si, [di+W_TITLEH]
+    add si, dx
+    dec si
     ret
 
 ; wm_seed_frame - BX = window: seed the list with its FRAME, drop shadow
@@ -6500,28 +6507,27 @@ wm_clip_rect:
     mov dx, bx                  ; wm_clip_set's and wm_covered's
     call wm_clip_seed
 
-    mov bx, wm_wins             ; BX walks the table and the END is the bound,
-.win:                           ; the old desk_zone_redraw idiom: wm_clip_sub
-    test byte [bx+W_FLAGS], 2   ; reads through BX and preserves it
-    jz .next
+    mov si, wm_wins             ; SI walks the table and the END is the bound,
+.win:                           ; the old desk_zone_redraw idiom - in SI, which
+    test byte [si+W_FLAGS], 2   ; wm_clip_sub keeps, where it takes the window
+    jz .next                    ; in BX and spends it (kernel size pass 25)
+    mov bx, si
     call wm_clip_sub            ; subtract it, shadow included. An emptied
     jc .over                    ; list needs no early exit - the subtractions
 .next:                          ; that follow walk it zero times
-    add bx, WIN_SIZE
-    cmp bx, wm_wins + MAX_WIN*WIN_SIZE
+    add si, WIN_SIZE
+    cmp si, wm_wins + MAX_WIN*WIN_SIZE
     jb .win
 .done:
 %ifdef DOCK_OPT
     call dock_hole_sub          ; ...and the open dock (SPEC.md 30.6.1)
     jc .over
 %endif
-    cmp word [wm_clip_n], 0     ; ZF = 1: wholly covered. clc leaves it alone,
-    clc                         ; and so does every pop below
-    jmp short .out
-.over:
-    call wm_clip_clear
-    stc
-.out:
+    cmp word [wm_clip_n], 0     ; ZF = 1: wholly covered - and CF = 0, a
+    jmp short .out              ; compare against 0 never borrowing; no pop
+.over:                          ; below writes either. (`jc` arrives with CF =
+    call wm_clip_clear          ; 1 and the body writes no flag: the `clc` and
+.out:                           ; the `stc` that stood here went, pass 25, -2)
     pop si
     pop dx
     pop cx
@@ -6568,15 +6574,14 @@ wm_zone_r:
 %else
 ; wm_clip_subl - subtract window BX's frame moved (1,1) - its frame and its
 ; DROP-SHADOW L, leaving the two corners no window draws - for wm_occl_l
-; (SPEC.md 11.91.6). Clobbers flags; CF = 1 overflowed. A CHROMELESS window
+; (SPEC.md 11.91.6). Clobbers AX, flags; CF = 1 overflowed. A CHROMELESS window
 ; has no L (SPEC.md 11.103.1): its frame alone, or the strip beside a widget
 ; is taken out of the dither and drawn by nobody.
 wm_clip_subl:
     WM_CHROMELESS bx
     jnz wm_clip_subf
-    push ax
-    mov ax, [bx+W_X]
-    inc ax
+    mov ax, [bx+W_X]            ; (AX is the walk's to spend, as it is in
+    inc ax                      ; wm_clip_subg - kernel size pass 25, -2)
     mov [wm_cl_ox1], ax
     add ax, [bx+W_W]
     dec ax
@@ -6587,7 +6592,6 @@ wm_clip_subl:
     add ax, [bx+W_H]
     dec ax
     mov [wm_cl_oy2], ax
-    pop ax
     jmp wm_clip_subr
 %endif
 
@@ -6613,7 +6617,8 @@ wm_clip_clear:
 ; wm_clip_sub - internal: subtract one window's occupied rect from the list
 ; in:  BX = the occluding window ptr; the list holds at least one rect
 ; out: CF = 1 the list overflowed (nothing about it is valid afterwards)
-; clobbers: flags
+; clobbers: AX, BX, DX, flags (wm_clip_subf the same, wm_clip_subl AX and the
+;      flags; wm_clip_subr, entered with wm_cl_o* set, the flags alone)
 ;
 ; The occupied rect is (x, y) to (x+w, y+h) INCLUSIVE - the 1px drop shadow
 ; wm_draw_win puts at (+1,+1) is the caller's problem too, exactly as
@@ -6644,26 +6649,20 @@ wm_clip_subf:                   ; opaque frame (desktop dither)
     jmp short wm_clip_subg
 wm_clip_sub:                    ; occupied rectangle (window occlusion)
     clc
-wm_clip_subg:
-    push ax
-    push bx
-    push cx
-    push dx
-    push si
-    mov si, bx
-    jnc .occupied
-    call wm_frame_rect
-    jmp short .store
-.occupied:
-    call wm_win_rect
-.store:
+wm_clip_subg:                   ; **AX, BX AND DX ARE SPENT** (kernel size pass
+    push cx                     ; 25, -6, and six stack operations off every
+    push si                     ; occluder of every region build): the rect is
+    mov si, bx                  ; built in them, and the two callers read none
+    jnc .occupied               ; of the three after - wm_occl_go's walk loads
+    call wm_frame_rect          ; AL and BX afresh from wm_znext for each
+    jmp short .store            ; window and leaves by its own pops, with DX
+.occupied:                      ; the walk's to spend (its header), and
+    call wm_win_rect            ; kern_small's wm_clip_rect walks in SI. CX
+.store:                         ; and SI are the walk's count and cursor
     call rect_put
     dw wm_cl_ox1
     pop si
-    pop dx
     pop cx
-    pop bx
-    pop ax
 wm_clip_subr:                   ; ...and the walk, from those four words
     push ax
     push si
@@ -6686,18 +6685,21 @@ wm_clip_subr:                   ; ...and the walk, from those four words
     cmp ax, [wm_cl_oy2]
     jg .keep
     call wm_clip_split          ; overlap: up to four fragments replace it
-    jc .out                     ; CF=1: the list is full
-    jmp short .rect             ; slot DI now holds the rect moved down into
-                                ; it, so re-test the same index
-.keep:
-    inc di
-    add si, WCR_SZ
-    jmp short .rect
+    jnc .rect                   ; slot DI now holds the rect moved down into
+                                ; it, so re-test the same index - and CF = 1,
+                                ; the list is full, falls out with it (the
+                                ; `jc .out` / `jmp short .rect` pair as one
+                                ; branch, `.keep` below the exit: kernel size
+                                ; pass 25, -2, and a jump less after a split)
 .out:
     pop di
     pop si
     pop ax
     ret
+.keep:
+    inc di
+    add si, WCR_SZ
+    jmp short .rect
 
 ; -----------------------------------------------------------------------------
 ; wm_clip_split - internal: replace one overlapped rect with its fragments
@@ -6721,14 +6723,13 @@ wm_clip_split:
     call wm_cpy4                ; (SI -> it; wm_cl_r* are x1,y1,x2,y2 in order)
 
     dec word [wm_clip_n]        ; drop it: the last rect moves into its slot
-    mov bx, [wm_clip_n]         ; (a self-copy when it WAS the last)
-    shl bx, 1                   ; WCR_SZ is 8, and it is meant to stay 8
-    shl bx, 1
-    shl bx, 1
-    add bx, wm_clip_tab         ; BX -> the last rect
-    mov di, si
-    mov si, bx
-    call wm_cpy4
+    mov di, si                  ; (a self-copy when it WAS the last)
+    mov si, [wm_clip_n]
+    shl si, 1                   ; WCR_SZ is 8, and it is meant to stay 8
+    shl si, 1
+    shl si, 1
+    add si, wm_clip_tab         ; SI -> the last rect, built where the copy
+    call wm_cpy4                ; wants it (kernel size pass 25, -2)
 
     mov ax, [wm_cl_rx1]         ; above: full width, r.y1 .. o.y1-1
     mov bx, [wm_cl_ry1]
@@ -6778,23 +6779,22 @@ wm_clip_add:
     push di
     mov di, [wm_clip_n]
     cmp di, WM_CLIP_MAX
-    jae .full
-    inc word [wm_clip_n]
-    shl di, 1                   ; WCR_SZ = 8
-    shl di, 1
-    shl di, 1
-    add di, wm_clip_tab         ; DI -> the new slot
+    cmc                         ; CF = 1 exactly when the list is FULL, and
+    jc .pop                     ; that is the answer: one `pop di / ret` for
+    inc word [wm_clip_n]        ; both arms. INC writes no CF, and the append
+    shl di, 1                   ; leaves it 0: an index under WM_CLIP_MAX
+    shl di, 1                   ; shifts no bit out, the `add` of the table's
+    shl di, 1                   ; base does not carry and MOV writes no flag
+    add di, wm_clip_tab         ; DI -> the new slot (kernel size pass 25, -1)
     mov [di+WCR_X1], ax
     mov [di+WCR_Y1], bx
     mov [di+WCR_X2], cx
     mov [di+WCR_Y2], dx
+.pop:
     pop di
+    ret
 .empty:
     clc
-    ret
-.full:
-    pop di
-    stc
     ret
 
 ; -----------------------------------------------------------------------------
@@ -6850,11 +6850,14 @@ wm_clip_test:
     xchg ax, cx                 ; containment with the corners exchanged IS
     xchg bx, dx                 ; overlap - the walk below is four compares
     call wm_clip_t1             ; that read x1 against the fragment's left and
-    pushf                       ; x2 against its right, so swapping the pair
-    xchg ax, cx                 ; asks the other question with no second copy
-    xchg bx, dx                 ; of the arithmetic. Put back, because
-    popf                        ; font_char takes its CX/DX from AX/BX after
-    ret                         ; this returns
+    xchg ax, cx                 ; x2 against its right, so swapping the pair
+    xchg bx, dx                 ; asks the other question with no second copy
+    ret                         ; of the arithmetic. Put back, because
+                                ; font_char takes its CX/DX from AX/BX after
+                                ; this returns - and XCHG WRITES NO FLAG, so
+                                ; the answer needs no bank round the two (the
+                                ; pushf/popf that stood here: kernel size pass
+                                ; 25, -2, and ~26 clocks off every culled cell)
 wm_clip_t1:
 %ifdef KERN_BIG
     cmp byte [gfx_dnest], 0     ; SPEC.md 39.14.4: inside a whole-shape hook
@@ -6894,9 +6897,9 @@ wm_clip_walk:
     dec di
     jnz .frag
     stc
-    jmp short .out
-.in:
-    clc
+    SKIPCY1                     ; (`jnc` over .in's clc, never taken after the
+.in:                            ; stc: kernel size pass 25, -1 against the
+    clc                         ; `jmp short`, and quicker on a refusal)
 .out:
     pop di
     pop si
@@ -7299,18 +7302,15 @@ wm_zabove:
     mov si, wm_zord             ; pass 21, -1). AL = our index
     jcxz .no
 .l:
-    cmp [si], al
-    je .yes
-    inc si
-    loop .l
-.no:
-    stc
-    ret
-.yes:
-    inc si                      ; the first entry ABOVE us...
-    dec cx                      ; ...and how many that is
-    clc
-    ret
+    inc si                      ; (before the compare: INC writes no CF, and
+    cmp [si-1], al              ; its flags are the `cmp`'s to overwrite)
+    loopne .l                   ; FOUND leaves the loop with SI already one
+    je .yes                     ; past our entry - the first one ABOVE us -
+.no:                            ; and CX already less it: how many that is.
+    stc                         ; CF = 0 is the EQUAL compare's own, and
+.yes:                           ; LOOPNE writes no flag (kernel size pass 25,
+    ret                         ; -3: the found arm was `inc si / dec cx /
+                                ; clc / ret` and a second `ret`)
 
 ; -----------------------------------------------------------------------------
 ; wm_znext - the next wm_zord entry of a walk, and is that window on the glass?
@@ -7723,10 +7723,9 @@ wm_draw_title:                  ; Windows, and this body otherwise
                                 ; through it (SPEC.md 11.95.3)
     mov bx, [di+W_Y]
     inc bx
-    mov dx, [di+W_TITLEH]
-    add dx, bx
-    sub dx, 3
-    call gfx_fill
+    mov si, [di+W_TITLEH]       ; (SI is banked and free until .title loads
+    lea dx, [bx+si-3]           ; it: one `lea` for the `add` and the `sub`,
+    call gfx_fill               ; kernel size pass 25, -2)
 
     cmp di, bp                  ; pinstripes + close box: frontmost only
     jne .title
@@ -7762,8 +7761,9 @@ wm_draw_title:                  ; Windows, and this body otherwise
                                 ; (kernel size pass 15, -3)
     inc ax                      ; collapse glyph: black bar across row W_Y+9,
     inc ax                      ; cols W_X+W_W-17 .. W_X+W_W-11 - the frame
-    add bx, 5                   ; wm_tbox leaves in AX..DX, inset 2px and taken
-    mov dx, bx                  ; down to its middle row
+    lea dx, [bx+5]              ; wm_tbox leaves in AX..DX, inset 2px and taken
+                                ; down to its middle row (`lea` for `add` +
+                                ; `mov`: BX is loaded next - pass 25, -2)
     mov bx, cx
     dec bx
     dec bx
@@ -8128,9 +8128,10 @@ wmt_barrect:
 ; flags - the 8086 idiom, and the alternative is a push and a pop.
 ; -----------------------------------------------------------------------------
 wm_chrome_rect_x:
-    WM_TITLE_Y bx, si, 0
-    lea dx, [bx+13]             ; rows W_Y+5 .. W_Y+13 for both boxes (`lea`
-    add bx, 5                   ; for `mov` + `add`: kernel size pass 21, -2)
+    WM_TITLE_Y bx, si, 5        ; rows W_Y+5 .. W_Y+13 for both boxes: the
+    lea dx, [bx+8]              ; first straight from the macro's own constant
+                                ; (kernel size pass 25, -3: it asked for row
+                                ; 0 and added the 5 after)
     cmp ah, 3
     mov ax, [si+W_X]            ; (writes no flags: the cmp above still stands)
     jne .close
@@ -8178,10 +8179,9 @@ wm_chrome_relit_x:
     call wm_chrome_rect_x
     call ct_cw_gfx_xor_fill         ; the caller holds the gfx lock: every
     jmp kretfc_di                   ; wm_draw_title caller does
-.out:
-    retf
 .clear:
     mov byte [ui_armlit], 0
+.out:                               ; (one `retf` for both: pass 25, -1)
     retf
 
 ; -----------------------------------------------------------------------------
@@ -8251,23 +8251,18 @@ wm_title_set:
     WM_CHROMELESS di
     jnz .out                    ; fullscreen has no title bar (SPEC.md 11.2)
 
-    call wm_ttl_rect            ; the strip, and wm_clip_seed takes y1 in DX
-    mov si, dx                  ; and y2 in SI (its own argument order). The
-    mov dx, bx                  ; `mov word [wm_clip_n], 0` that stood above
-    mov bx, di                  ; this was dead - wm_clip_seed writes 1 to it
-                                ; unconditionally.
+    call wm_ttl_rect            ; the strip, in wm_clip_seed's own argument
+                                ; order - y1 in DX, y2 in SI - and BX is
+                                ; STILL THE WINDOW, which wm_clip_occl below
+                                ; takes there. (The `mov word [wm_clip_n], 0`
+                                ; that once stood above this was dead:
+                                ; wm_clip_seed writes 1 to it unconditionally.)
                                 ;
-                                ; **AND BX BACK, because wm_ttl_rect SPENDS IT
-                                ; on y1** and wm_clip_occl below takes the
-                                ; WINDOW there - which is what the banner
-                                ; twelve lines up has always said. The block
-                                ; this call replaced held y1 in DX and never
-                                ; touched BX, so the window survived to
-                                ; wm_clip_occl by standing still; the helper
-                                ; does not leave it standing. Without this the
-                                ; occlusion walk asks wm_ptr2idx for the index
-                                ; of a window at offset [di+W_Y] - 20 on the
-                                ; Disk window - and wm_ptr2idx's `div cl` is an
+                                ; **BX MUST BE THE WINDOW AT THAT WALK.** The
+                                ; helper used to spend it on y1, and the walk
+                                ; then asked wm_ptr2idx for the index of a
+                                ; window at offset [di+W_Y] - 20 on the Disk
+                                ; window - and wm_ptr2idx's `div cl` is an
                                 ; EIGHT-BIT divide, so a pointer that is not
                                 ; one overflows the quotient and raises INT 0.
                                 ; On an IBM 5150/5160 ROM that vector is the
@@ -8280,12 +8275,19 @@ wm_title_set:
                                 ; and invisible
     call wm_clip_seed
     call wm_clip_occl           ; subtract every visible window above us
+    mov bx, [di+W_Y]            ; THE STRIP AGAIN, as AX/BX/CX/DX for the test
+    mov dx, si                  ; and the repaint below: AX, CX and SI are
+                                ; still x1, x2 and y2 (the seed and the walk
+                                ; keep them), y1 is the record's, and MOV
+                                ; WRITES NO FLAG, so CF is still the walk's
+                                ; for the `jc`. It was two more calls of
+                                ; wm_ttl_rect - kernel size pass 25, -7 here
     jc .dmg                     ; overflowed: nothing about the list is valid
     cmp word [wm_clip_n], 0
     je .out                     ; wholly covered: not one pixel of it is ours
                                 ; (and an EMPTY list is already a disarmed one)
 
-    call wm_ttl_rect            ; is the whole strip one fragment? wm_clip_test
+                                ; is the whole strip one fragment? wm_clip_test
                                 ; reads an empty list as "disarmed, draw
                                 ; freely", which is why the covered case had
                                 ; to be answered above it and not here
@@ -8300,9 +8302,8 @@ wm_title_set:
                                 ; (or 0): the pinstripes and the two boxes are
     call wm_draw_title          ; its alone (SPEC.md 11.90)
     jmp short .out
-.paint:
-    call wm_ttl_rect
-    call wm_paint_dmg
+.paint:                         ; (AX..DX are the strip on both arrivals:
+    call wm_paint_dmg           ; wm_clip_test and wm_clip_clear keep them)
 .out:
     jmp kret_bp
 
@@ -8376,13 +8377,12 @@ wm_band:
                                 ; owns its background" a property of the build
                                 ; rather than a rule for a reader to keep
 .idx:
-    lea si, [bx+W_SUEXT]        ; SI = this window's four extents
-    cbw                         ; AX = the edge, so SI names its byte (AL <= 3,
-                                ; the `ja` above: kernel size pass 21, -1)
-    add si, ax
-    cmp cl, [si]
-    je .ok                      ; unchanged: do NOT drop a live cache for it
-    mov [si], cl
+    cbw                         ; AX = the edge (AL <= 3, the `ja` above:
+    xchg ax, si                 ; kernel size pass 21), so with SI it indexes
+    cmp cl, [bx+si+W_SUEXT]     ; this window's four extents - AX is banked
+    je .ok                      ; (kernel size pass 25, -2 against the `lea`
+    mov [bx+si+W_SUEXT], cl     ; and the `add`). Unchanged: do NOT drop a
+                                ; live cache for it
     call wm_su_drop             ; ...and changed, whatever is banked is laid
     CLC_OR_STC .no              ; out for a different set of fragments; the
 .ok:                            ; refusal's `stc` is the swallowed byte, so it
@@ -8422,11 +8422,14 @@ wm_damage:
     push di
     call wm_su_rect_bx          ; the window: wm_su_rect writes all four
                                 ; AX/BX/CX/DX = its content rect
-    xor si, si                  ; ...and SI says whether that rect has been
-                                ; NARROWED by anything below, which is what
-                                ; lets "no sub-rect named" still be an answer
-    test byte [di+W_FLAGS], WF_FULL
-    jnz .whole                  ; ...AND WHOLE ON A FULLSCREEN WINDOW, whatever
+    mov si, [di+W_FLAGS]        ; WF_OWNBG WITHOUT WF_FULL, as one compare -
+    and si, WF_FULL | WF_OWNBG  ; and the `sub` that makes it leaves SI = 0 on
+    sub si, WF_OWNBG            ; the way through, which is what SI is for:
+    jnz .whole                  ; it says whether that rect has been NARROWED
+                                ; by anything below, which is what lets "no
+                                ; sub-rect named" still be an answer (kernel
+                                ; size pass 25, -2: an `xor` and two tests)
+                                ; ...AND WHOLE ON A FULLSCREEN WINDOW, whatever
                                 ; WF_OWNBG says: wm_draw_win's 11.2 branch fills
                                 ; the WHOLE FRAME white and has no opt-out, so a
                                 ; partial answer there leaves the rest blank -
@@ -8435,8 +8438,6 @@ wm_damage:
                                 ; wm_dmg_wins was the only caller that armed a
                                 ; rect and a fullscreen window is rarely marked;
                                 ; wm_front can raise one
-    test byte [di+W_FLAGS], WF_OWNBG
-    jz .whole
     cmp di, [wm_dmg_rzwin]
     jne .notrz                  ; SPEC.md 11.90.3: this window was SHRUNK with
     mov ax, 1                   ; its origin unmoved, so nothing painted over
@@ -8478,15 +8479,14 @@ wm_damage:
 %endif
     cmp word [wm_su_son], 0
     je .nosub                   ; nobody named one
-    push si
-    mov si, wm_su_sx1
-    call gfx_rect_isect
-    pop si
-    clc
-    jmp short .ret
+    mov si, wm_su_sx1           ; (NOT 0, and gfx_rect_isect keeps it: so the
+    call gfx_rect_isect         ; test below answers "a rect" for a named one
+                                ; too, and the bank, the `clc` and the jump
+                                ; that stood here went - pass 25, -5)
 .nosub:
-    or si, si                   ; the band narrowed it, so this is a rect and
-    jnz .ret                    ; not "the whole content" (CF = 0: `or`)
+    or si, si                   ; a named rect or the band narrowed it, so this
+    jnz .ret                    ; is a rect and not "the whole content" (CF =
+                                ; 0: `or`)
 .whole:
     stc
 .ret:
@@ -8709,11 +8709,15 @@ wm_dw_part: db 0                ; the draw in hand is PARTIAL (SPEC.md 11.96.9).
                                 ; nothing and wm_su_bank reads it on the first
                                 ; window the machine ever draws
 wm_su_pn:  dw 0                 ; SPEC.md 11.96.15: pieces of the sub-rect the
-wm_su_pi:  dw 0                 ; restore is walking, and which one it is on -
-wm_su_bx1: dw 0                 ; 0 pieces = the single rect below, unreduced.
-wm_su_by1: dw 0                 ; The caller's rect is banked across the walk
-wm_su_bx2: dw 0                 ; because wm_damage still owes it to the app on
-wm_su_by2: dw 0                 ; a band restore (11.96.11)
+                                ; restore is walking - 0 pieces = the caller's
+                                ; single rect, unreduced (which one it is on
+                                ; is wm_su_try's DI)
+wm_su_bx1: dw 0                 ; ...and THE PIECE IN HAND, rounded and cut
+wm_su_by1: dw 0                 ; back to the caller's rect (wm_su_piece). It
+wm_su_bx2: dw 0                 ; was the caller's rect BANKED, while a piece
+wm_su_by2: dw 0                 ; went into wm_su_s* itself: wm_damage still
+                                ; owes the app that rect on a band restore
+                                ; (11.96.11), so it is never written now
 wm_su_son: dw 0                 ; is a sub-rect named? (in .text: -f bin zeroes
 wm_su_sx1: dw 0                 ; nothing, and wm_su_try reads this before
 wm_su_sy1: dw 0                 ; anything in the machine has written it)
@@ -9042,10 +9046,11 @@ wm_cov_rect:
 wm_su_sub:
     call rect_put
     dw wm_su_sx1
-    jmp wm_su_piece.son         ; `mov word [wm_su_son], 1 / ret`, which is
-                                ; wm_su_piece's tail byte for byte: KERNEL SIZE
-                                ; PASS 24, -4 (the same store and return, and
-                                ; one near jump more, once a window drawn)
+    mov word [wm_su_son], 1     ; (its own store again: it left by
+    ret                         ; wm_su_piece's tail in kernel size pass 24,
+                                ; and pass 25 took that store out of
+                                ; wm_su_piece - a piece is only ever cut from
+                                ; a rect already named - for -6 there)
 
 ; -----------------------------------------------------------------------------
 ; wm_su_srect - which rect is wm_su_try about to put back?
@@ -9113,10 +9118,9 @@ wm_su_vset:
     jmp short .valid
 .single:
 %endif
-    or ax, ax                   ; the same two questions where there is only
-    js .no                      ; ever one display
-    or bx, bx
-    js .no
+    mov si, ax                  ; the same two questions where there is only
+    or si, bx                   ; ever one display, as ONE sign: either origin
+    js .no                      ; negative (SI is loaded next - pass 25, -2)
     mov si, [vid_wm1]           ; single-display desktop bounds
     cmp cx, si
     jle .xok
@@ -9141,6 +9145,7 @@ wm_su_vset:
 
 ; -----------------------------------------------------------------------------
 ; wm_su_srect - the rect this piece of the restore puts back, and its arm
+; in:  SI -> the NAMED rect, wm_su_piece's answer (read only if one is named)
 ; out: CF = 0 and AX..DX the rect (the sub-rect armed, or the whole fragment);
 ;      CF = 1 nothing of it is owed. Clobbers SI: wm_su_try, its one caller,
 ;      holds nothing there across it (kernel size pass 17, -6 with the tail)
@@ -9150,8 +9155,14 @@ wm_su_srect:
     cmp word [wm_su_son], 0
     jne .named
     cmp word [wm_su_von], 0     ; ...the display clip ALONE is still a sub-rect
-    je .whole                   ; (SPEC.md 11.96.14) - and with no named rect
-    jmp short .vis              ; there is nothing to intersect before it
+    jne .clip                   ; (SPEC.md 11.96.14) - and with no named rect
+                                ; there is nothing to intersect before it
+    ret                         ; NEITHER: the whole band, which AX..DX hold
+                                ; already, and CF = 0 - the compare that just
+                                ; said EQUAL. It went round by `.whole` for a
+                                ; second rect_get of the same four words
+                                ; (kernel size pass 25: -1, and ~110 clocks
+                                ; off every band of an unreduced restore)
 .named:
                                 ; THE ONE-SHOT IS NOT SPENT HERE (SPEC.md
                                 ; 11.96.11.1). It used to be, so a skipped
@@ -9165,11 +9176,11 @@ wm_su_srect:
                                 ; armed - the two are independent one-shots and
                                 ; either may be the only one set: .named is
                                 ; reached only with [wm_su_son] set
-    mov si, wm_su_sx1
-    call gfx_rect_isect
-.vis:
+    call gfx_rect_isect         ; (SI = wm_su_piece's: the caller's own rect
+                                ; or the piece of it in hand)
     cmp word [wm_su_von], 0     ; ...and then what is actually ON THE GLASS
     je .isect                   ; (SPEC.md 11.96.14)
+.clip:
     mov si, wm_su_vx1
     call gfx_rect_isect
 .isect:
@@ -9234,7 +9245,8 @@ wm_su_rect:
     mov dx, bx
     add bx, [di+W_TITLEH]
     add dx, [di+W_H]
-    sub dx, 2
+    dec dx                      ; (two `dec`s under a `sub dx, 2`: no caller
+    dec dx                      ; reads a flag - kernel size pass 25, -1)
     ret
 
 ; --- SPEC.md 11.96.11.1: the cached region as up to FOUR FRAGMENTS ----------
@@ -9458,10 +9470,10 @@ wm_su_flay:
 .c1:
     stosb
     sub bx, ax
-    lodsb
-    mov ah, 0
-    cmp ax, bx
-    jbe .c2
+    lodsb                       ; (AH IS STILL 0: AX was the first band
+    cmp ax, bx                  ; clamped, at most 255 either way the clamp
+    jbe .c2                     ; went, and STOSB and the `sub` wrote neither
+                                ; half - kernel size pass 25, -2)
     mov ax, bx
 .c2:
     stosb
@@ -9509,8 +9521,9 @@ wm_su_frag:
 ; follows its own fragment now rather than sitting past all four.
 
 ; wm_su_b0 - start the band walk: fragment 0, window 0, just past the header
-; clobbers AX and the flags - every caller calls wm_su_band next, which
-; answers in AX..DX (size pass vsp1: -5 against four immediate stores)
+; out: AX = 0 (wm_su_take's sizing walk stores it); clobbers the flags - every
+; caller calls wm_su_band next, which answers in AX..DX (size pass vsp1: -5
+; against four immediate stores)
 wm_su_b0:
     xor ax, ax
     mov [wm_su_fn], ax
@@ -9641,15 +9654,12 @@ wm_su_band:
 ; wm_su_bget - CF = 0 if DI named any band at all (SPEC.md 11.96.11)
 ; clobbers: flags only
 wm_su_bget:
-    push ax
-    mov ax, [di+W_SUEXT]        ; the four extent bytes as two words, folded
-    or ax, [di+W_SUEXT+2]       ; to one byte - wm_su_flay's own test of
-    or al, ah                   ; wm_su_kex (kernel size pass 17: -8, and
-    pop ax                      ; no SI bank). ZF = no band, CF = 0 off the
-    jnz .out                    ; `or`, and `pop` writes no flag
-    stc
-.out:
-    ret
+    cmp word [di+W_SUEXT], 0    ; the four extent bytes as two words: LEFT or
+    jne .out                    ; RIGHT named is CF = 0 (a compare against 0
+    cmp word [di+W_SUEXT+2], 1  ; never borrows), and TOP and BOTTOM both 0
+.out:                           ; is the one value under 1 - CF = 1 exactly
+    ret                         ; then. No register, so no bank (kernel size
+                                ; pass 25, -3; both callers read CF alone)
 
 ; wm_su_slot - which cache belongs to a window
 ; in:  BX = window ptr
@@ -9662,12 +9672,11 @@ wm_su_slot_di:
 wm_su_slot:
     push ax
     call wm_ptr2idx             ; AL = slot, AH = 0 (and it IS 0 now)
-    mov si, ax
-    add si, ax                  ; a word per slot
-    add si, wm_su_segs
-    add ax, MEM_P_WSAVE         ; ...and the tag carries it too, so the shed
-    mov bx, ax                  ; can find the word again (mem_pg_own)
-    pop ax
+    xchg ax, bx                 ; BX = the slot (AX is banked: kernel size
+    lea si, [bx+wm_su_segs]     ; pass 25, -2 against building both in AX)
+    add si, bx                  ; a word per slot
+    add bx, MEM_P_WSAVE         ; ...and the tag carries it too, so the shed
+    pop ax                      ; can find the word again (mem_pg_own)
     ret
 
 ; wm_su_drop_all - forget EVERY window's cache (SPEC.md 39.14.8.1)
@@ -9710,10 +9719,12 @@ section .text
 %endif
 
 ; wm_su_drop - forget window BX's cache and give the memory back
-; preserves every register and the flags
+; preserves every register; THE FLAGS ARE SPENT (kernel size pass 25, -4 with
+; the AX bank, which nothing below needed: wm_su_slot keeps AX and mem_free
+; clobbers nothing). Every caller was read: none carries a flag across this
+; but wm_su_stale, which banks its own round the call, and wm_su_drop_all and
+; wm_flag, which bank theirs round everything
 wm_su_drop:
-    pushf
-    push ax
     push bx
     push dx
     push si
@@ -9733,8 +9744,6 @@ wm_su_drop:
     pop si
     pop dx
     pop bx
-    pop ax
-    popf
     ret
 
 ; wm_su_stale - forget window BX's cache, and refuse to take another until it
@@ -9750,10 +9759,10 @@ wm_su_drop:
 ; and a cache taken from them is docs/FIELD-NOTES.md 4's stale listing with a
 ; new way in. The flag is that difference, said out loud.
 wm_su_stale:                    ; FAR-ENTERED (SPEC.md 2.6.1): no near caller
-    pushf                       ; `or` writes flags and wm_su_drop banks its
-    or word [bx+W_FLAGS], WF_STALE  ; OWN caller's, which would be these - so
-    popf                        ; the restore has to happen on this side of it
-    call wm_su_drop             ; ...and this is a CALL and not the tail jump
+    pushf                       ; `or` writes flags and so does wm_su_drop
+    or word [bx+W_FLAGS], WF_STALE  ; (it banked its own until kernel size
+    call wm_su_drop             ; pass 25), so one bank covers both - and this
+    popf                        ; is a CALL and not the tail jump
     retf                        ; it was: wm_su_drop has three other NEAR
                                 ; callers and must keep its near ret, so the
                                 ; far frame has to be popped here.  That is
@@ -9763,11 +9772,10 @@ wm_su_stale:                    ; FAR-ENTERED (SPEC.md 2.6.1): no near caller
 ;            then AX = the claim's segment and wm_su_x1..y2 hold the rect it
 ;            was taken over. AX is scratch on CF=1.
 wm_su_ck:
-    push bx
-    push cx
-    push dx
-    push si
-    push es
+    push bx                     ; (NO DX: nothing below writes it - the slot,
+    push cx                     ; wm_dc_ok, wm_su_flay and the compare each
+    push si                     ; keep it - kernel size pass 25, -2 and two
+    push es                     ; stack operations off every check)
     call wm_su_slot_di
     mov si, [si]                ; SI = the claim, 0 = no cache for this window
     or si, si
@@ -9816,7 +9824,6 @@ wm_su_ck:
 .out:
     pop es                      ; a pop touches no flag, so CF survives
     pop si
-    pop dx
     pop cx
     pop bx
     ret
@@ -9911,13 +9918,12 @@ wm_dc_take:
                                 ; Hercules+CGA can never reach it - both 1bpp,
                                 ; so the two answers are always equal
     mov [wm_dc_win], di         ; ...the waiver, for this window alone
-    mov cx, [di+W_X]            ; wm_su_take reads the geometry, and the pixels
-    mov si, [di+W_Y]            ; are still where the window WAS - so put it
-    mov ax, [ui_origx]          ; back for the length of the save
-    mov [di+W_X], ax
-    mov ax, [ui_origy]
-    mov [di+W_Y], ax
-    call wm_su_take
+    mov cx, [ui_origx]          ; wm_su_take reads the geometry, and the pixels
+    xchg cx, [di+W_X]           ; are still where the window WAS - so put it
+    mov si, [ui_origy]          ; back for the length of the save: CX and SI
+    xchg si, [di+W_Y]           ; carry the new W_X and W_Y across it (two
+    call wm_su_take             ; exchanges with the record for six moves
+                                ; through AX: kernel size pass 25, -4)
     mov [di+W_X], cx
     mov [di+W_Y], si
     call wm_su_slot_di          ; SI = the slot word, and a refusal anywhere in
@@ -9940,7 +9946,7 @@ wm_dc_take:
     add [es:bx+WSU_Y2], ax      ; wm_su_slot left in it is not needed again)
     jmp short .out
 .drop:
-    and word [wm_dc_win], 0
+    mov [wm_dc_win], ax         ; (AX = 0: the `jz` above - pass 25, -2)
 .out:
     pop es
     jmp kret_di
@@ -10042,9 +10048,9 @@ wm_su_take:
     ; Bands keep every buffer inside a window and the size is counted in
     ; windows, so neither can come back: the KB is 64 a window plus the last
     ; one's bytes rounded up, and the claim is asked for exactly that.
-    and word [wm_su_cseg], 0    ; SIZING: the walk leaves ES alone
-    call wm_su_b0
-.size:
+    call wm_su_b0               ; (AX = 0 out)
+    mov [wm_su_cseg], ax        ; SIZING: the walk leaves ES alone (kernel size
+.size:                          ; pass 25, -2 against `and word [m], 0`)
     call wm_su_band
     jnc .size
     mov ax, [wm_su_bo]          ; the KB, ROUNDED UP: ([wm_su_bw]:[wm_su_bo]
@@ -10190,9 +10196,11 @@ wm_su_edge:
                                 ; an `equ` below, and no plane has a tail to
                                 ; step over, so neither word is computed
                                 ; (kernel size pass 13)
-    mov cx, [WM_SU_PW]          ; ...x planes = the bytes gfx_save writes for
-    mul cx                      ; one screen column, so the second column's
+    mul word [WM_SU_PW]         ; ...x planes = the bytes gfx_save writes for
+                                ; one screen column, so the second column's
     mov [wm_su_nrow], ax        ; scratch starts that far past the first
+                                ; (straight from memory, so CL IS STILL 3 for
+                                ; the shifts below - kernel size pass 25, -2)
 
     mov ax, [wm_su_y2]          ; the banked rect's rows, for the thing the
     sub ax, [wm_su_y1]          ; sub-rect cannot answer: how far a plane's
@@ -10232,10 +10240,9 @@ wm_su_edge:
     ; ZF (a `mov` keeps it), and DI is the scratch for both: .col keeps DI
     ; (gfx_save keeps every register), so the right one is DI + [wm_su_nrow]
     ; (vsp1 r2-big: -12 against two compares and three loads of DI).
-    mov di, [wm_su_scr]
-    mov cl, 3
-    mov ax, [WSE_X1]
-    shr ax, cl
+    mov di, [wm_su_scr]         ; (CL = 3, the stride's shift count at the top:
+    mov ax, [WSE_X1]            ; nothing between writes CX on either kernel,
+    shr ax, cl                  ; so its reload here went - pass 25, -2)
     mov bx, [wm_su_x1]
     shr bx, cl
     sub ax, bx
@@ -10305,15 +10312,21 @@ wm_su_edge:
 ; With no sub-rect armed [wm_su_pext] is 0 and [wm_su_srow] is every row, so
 ; this degenerates to the one flat walk it replaced.
 ;
-; SI and DI come back WALKED, BX, CX and DH spent: wm_su_edge, the one
-; caller, reloads SI and DI before its second call and leaves by kret_bp after
-; either (kernel hot-paths pass 1, size: -4 - the bank was dead).
+; SI and DI come back WALKED, AL, BX, CX and DL spent: wm_su_edge, the one
+; caller, reloads SI, DI and DL before its second call and leaves by kret_bp
+; after either (kernel hot-paths pass 1, size: -4 - the bank was dead).
+;
+; THE MERGE IS buf ^= (buf ^ screen) AND NOT keep (kernel size pass 25, -8):
+; where the mask says "screen" the two XORs cancel the buffer's bit and leave
+; the screen's, and where it says "keep" the AND passes nothing and the
+; buffer's stands - (buf AND keep) OR (screen AND NOT keep), bit for bit,
+; which is how it was spelled: two loads, two ANDs, an OR and a store a byte,
+; where this is a LODSB and two XORs (~13 clocks a row less on the 8088).
 wm_su_merge:
 %ifdef KERN_BIG                 ; (kern_small: one plane, so no plane loop -
     push bp                     ; the walk below runs once and the tail step
 %endif                          ; that only fed the next plane goes with it)
-    mov dh, dl
-    not dh                      ; ...and the bits to take from the screen
+    not dl                      ; DL = the bits to take from the screen
     mov bx, [wm_su_bpr]
 %ifdef KERN_BIG
     mov bp, [WM_SU_PW]
@@ -10321,13 +10334,10 @@ wm_su_merge:
 %endif
     mov cx, [wm_su_srow]
 .row:
-    mov al, [es:di]
-    and al, dl
-    mov ah, [es:si]
-    and ah, dh
-    or al, ah
-    mov [es:di], al
-    inc si
+    es lodsb                    ; the screen column's byte (DF = 0, SPEC.md 1)
+    xor al, [es:di]             ; ...where it differs from the buffer's,
+    and al, dl                  ; in the screen's bits alone
+    xor [es:di], al
     add di, bx
     loop .row
 %ifdef KERN_BIG
@@ -10369,11 +10379,26 @@ wm_su_merge:
 ; unreachable rather than merely rare).
 ; -----------------------------------------------------------------------------
 
-; wm_su_piece - name piece [wm_su_pi] as the sub-rect wm_su_srect intersects
-; clobbers: AX, SI, flags - wm_su_try, its one caller, holds nothing in either
-; there: wm_su_srect reloads both next (kernel size pass 17, -4: it banked
-; them. Written at the call it saved 8 and relaxed the fragment walk's three
-; backward jumps past it, +9)
+; wm_su_piece - the NAMED rect wm_su_srect intersects for piece DI
+; in:  DI = which piece of [wm_su_pn] (wm_su_try's counter; not read when
+;      the restore is unreduced)
+; out: SI -> it. Unreduced ([wm_su_pn] = 0) that is wm_su_sx1, the caller's
+;      own rect as it was armed; else piece DI of wm_clip_tab, written to
+;      wm_su_bx1..by2, and SI -> those.
+; clobbers: AX, BX, flags - wm_su_try, its one caller, holds nothing in
+; either there: wm_su_srect reloads both next (kernel size pass 17, -4: it
+; banked them. Written at the call it saved 8 and relaxed the fragment walk's
+; three backward jumps past it, +9)
+;
+; THE CALLER'S RECT IS NEVER WRITTEN (kernel size pass 25). A piece used to
+; go INTO wm_su_sx1..sy2, so wm_su_try banked those four words in
+; wm_su_bx1..by2 before the walk and put them back after it - wm_damage owes
+; the app the rect it was HANDED - sixteen moves round a walk that only ever
+; wanted a second rect to point at. The piece is the second rect now, in the
+; four words that were the bank; the armed rect stands where it was armed,
+; [wm_su_son] with it (a piece is only cut from a rect already named, so the
+; store of 1 that stood at the foot went too), and wm_su_srect is handed
+; whichever of the two this walk is on.
 ;
 ; ITS X EDGES ARE ROUNDED OUTWARD TO WHOLE BYTES, and that is what makes the
 ; pieces composable rather than a tidiness (SPEC.md 11.96.15.1). wm_su_edge
@@ -10390,50 +10415,51 @@ wm_su_merge:
 ; byte column and both put the same cached bytes there, which is idempotent.
 ;
 ; What licenses reaching outward at all is that the piece is CLAMPED BACK to
-; the caller's own rect (wm_su_bx1/bx2), which is what this restore put on
+; the caller's own rect (wm_su_sx1/sx2), which is what this restore put on
 ; screen whole before the reduction existed - so every piece is a subset of it
 ; and the worst case is the behaviour this replaced. The pixels reclaimed from
 ; an occluder belong to a window that overlaps ours and is therefore MARKED
 ; (11.91's transitive pass) and redrawn later in this same back-to-front walk.
 
 wm_su_piece:
+    mov si, wm_su_sx1           ; the caller's own rect...
     cmp word [wm_su_pn], 0
-    je .out                     ; unreduced: the caller's own rect stands
-    mov si, [wm_su_pi]
-    shl si, 1
-    shl si, 1
-    shl si, 1                   ; x 8: four words a rect
-    add si, wm_clip_tab
-    mov ax, [si+WCR_X1]
+    je .out                     ; unreduced: ...and it stands
+    mov bx, di
+    shl bx, 1
+    shl bx, 1
+    shl bx, 1                   ; x 8: four words a rect
+    add bx, wm_clip_tab
+    mov ax, [bx+WCR_X1]
     and ax, 0FFF8h              ; down to the byte, then back inside the rect
-    cmp ax, [wm_su_bx1]         ; the caller handed us
-    jge .x1
-    mov ax, [wm_su_bx1]
+    cmp ax, [si]                ; the caller handed us (SI -> its x1, y1, x2,
+    jge .x1                     ; y2: the RECT4 at the foot of the file)
+    mov ax, [si]
 .x1:
-    mov [wm_su_sx1], ax
-    mov ax, [si+WCR_Y1]
-    mov [wm_su_sy1], ax
-    mov ax, [si+WCR_X2]
+    mov [wm_su_bx1], ax
+    mov ax, [bx+WCR_Y1]
+    mov [wm_su_by1], ax
+    mov ax, [bx+WCR_X2]
     or ax, 7                    ; ...and up to the end of one
-    cmp ax, [wm_su_bx2]
+    cmp ax, [si+4]
     jle .x2
-    mov ax, [wm_su_bx2]
+    mov ax, [si+4]
 .x2:
-    mov [wm_su_sx2], ax
-    mov ax, [si+WCR_Y2]
-    mov [wm_su_sy2], ax
-.son:                           ; (wm_su_sub's tail too)
-    mov word [wm_su_son], 1
+    mov [wm_su_bx2], ax
+    mov ax, [bx+WCR_Y2]
+    mov [wm_su_by2], ax
+    mov si, wm_su_bx1           ; ...or this piece of it
 .out:
     ret
 
 
 ; -----------------------------------------------------------------------------
-; wm_su_tno - the refusal trampoline wm_su_try's four setup tests share.
+; wm_su_tno - the refusal trampoline wm_su_try's three setup tests share.
 ; An 8086 has no near conditional jump, so NASM spells one that cannot reach as
-; `Jcc $+5 / jmp near` - five bytes instead of two - and `.no` is past 180 bytes
-; of fragment walk.  From here each of the four is two bytes and this is the ONE
-; near jump: -9.  It sits after wm_su_piece's `ret`, on a path nothing falls
+; `Jcc $+5 / jmp near` - five bytes instead of two - and `.out` is past 130
+; bytes of fragment walk.  From here each of the three is two bytes and this
+; is the ONE near jump.  Each arrives with the CF = 1 that is the answer, and
+; the exit writes no flag.  It sits after wm_su_piece's `ret`, on a path nothing falls
 ; into, and it is a global rather than a `.local` because a NASM local here
 ; would belong to wm_su_piece; tools/stkbalance.py reads a global that is only
 ; ever jumped to as a continuation and does not walk it from depth zero.
@@ -10442,7 +10468,7 @@ wm_su_piece:
 ; extra taken jump is not measurable against it.  A hit takes none of them.
 ; -----------------------------------------------------------------------------
 wm_su_tno:
-    jmp wm_su_try.no
+    jmp wm_su_try.out
 
 wm_su_try:
     KFZ 20                      ; the reveal, answered from a cache (11.96.18)
@@ -10460,7 +10486,21 @@ wm_su_try:
     call wm_su_ck               ; ...which lays the fragments out and checks
     jc wm_su_tno                ; them against the claim's own header, and
                                 ; answers AX = the claim
-    mov es, ax
+    mov [wm_su_cseg], ax        ; ...which the band walk below sets ES from.
+                                ; STORED HERE, while AX still holds it: the
+                                ; clip below spends AX, and this used to run
+                                ; wm_su_ck a SECOND time after it for the same
+                                ; word - a whole wm_su_flay and a header
+                                ; compare that could not answer differently,
+                                ; nothing between the two writing anything
+                                ; either reads (rect_get loads, and
+                                ; wm_su_vset - EXT_FRAME's clip arm with it -
+                                ; writes wm_su_v* alone). Kernel size pass 25:
+                                ; -7 with the dead `mov es, ax` that stood
+                                ; here, and the second check off every
+                                ; restore. A refusal below leaves the word
+                                ; set, which nothing reads: every band walk
+                                ; stores it first
     call rect_get
     dw wm_su_x1
     call wm_su_vset             ; for a window DRAGGED off the bottom: the
@@ -10470,20 +10510,14 @@ wm_su_try:
                                 ; refuse. An empty intersection is the old
                                 ; answer, and a rect wholly on one display
                                 ; arms a clip that changes nothing
-    call wm_su_ck               ; (the clip spent AX, and the claim is what the
-    jc wm_su_tno                ; band walk below sets ES from)
-    mov [wm_su_cseg], ax
-    mov ax, [wm_su_sx1]         ; THE PIECES OF IT NOTHING ABOVE WILL COVER
-    mov [wm_su_bx1], ax         ; (SPEC.md 11.96.15), and the caller's own rect
-    mov ax, [wm_su_sy1]         ; banked across the walk: wm_damage still owes
-    mov [wm_su_by1], ax         ; it to the app if the bands send us to W_PAINT
-    mov ax, [wm_su_sx2]
-    mov [wm_su_bx2], ax
-    mov ax, [wm_su_sy2]
-    mov [wm_su_by2], ax
 %ifndef NOSUOCCL                ; (NOSUOCCL=1 skips only this - SPEC.md
 .occl:                          ; 11.96.15's A/B; see the block above
     KFZ 21                      ; wm_su_tno) ...and the occluded part of it
+                                ; - THE PIECES OF IT NOTHING ABOVE WILL COVER
+                                ; (SPEC.md 11.96.15). The caller's own rect
+                                ; stays where it was armed across the walk
+                                ; (wm_su_piece): wm_damage still owes it to
+                                ; the app if the bands send us to W_PAINT
     xor ax, ax                  ; AX is reloaded below before it is read
     mov [wm_su_pn], ax
     mov [wm_clip_n], ax
@@ -10503,12 +10537,11 @@ wm_su_try:
                                 ; shadow's two corners are painted by nothing,
                                 ; so claiming them stops this restore putting
                                 ; back a pixel nothing above will write
-    mov ax, [wm_clip_n]         ; (`mov` writes no flags: CF is the walk's)
     jnc .ohave                  ; an empty list is 0 pieces, which is .none's
-    xor ax, ax                  ; answer already - only an OVERFLOW has to be
-    mov [wm_clip_n], ax         ; disarmed here
-.ohave:
-    mov [wm_su_pn], ax
+    call wm_clip_clear          ; answer already - only an OVERFLOW has to be
+.ohave:                         ; disarmed here (by the shared store, and the
+    mov ax, [wm_clip_n]         ; count read after it: kernel size pass 25,
+    mov [wm_su_pn], ax          ; -2, a call dearer on an overflow alone)
 .oout:                          ; AX..DX, BX and SI are spent: everything
 %endif                          ; below reloads what it reads
     call wm_su_b0               ; THE BAND WALK wm_su_take laid the claim out
@@ -10519,8 +10552,14 @@ wm_su_try:
     mov [wm_su_y1], bx          ; WAS LAID OUT FOR, which is what wm_su_srect
     mov [wm_su_x2], cx          ; intersects against and what wm_su_edge takes
     mov [wm_su_y2], dx          ; its stride and its masks from
-    and word [wm_su_pi], 0      ; ...ONCE PER PIECE (SPEC.md 11.96.15): the
-.piece:                         ; buffer offset is the band's and does not move
+    xor di, di                  ; ...ONCE PER PIECE (SPEC.md 11.96.15): the
+.piece:                         ; buffer offset is the band's and does not move.
+                                ; DI = WHICH PIECE: it was [wm_su_pi], a word
+                                ; of .text, and the window it held is done
+                                ; with at `.occl` - the band walk, the piece,
+                                ; the rect, the merge and the restore each
+                                ; keep DI, and kret_di puts the caller's back
+                                ; (kernel size pass 25, -13 with the word)
     call wm_su_piece
     call wm_su_srect
     jc .pnext                   ; only part of the buffer if a rect was named
@@ -10542,20 +10581,55 @@ wm_su_try:
                                 ; content came back as whatever was there,
                                 ; which is the reported blank window
 .pnext:
-    inc word [wm_su_pi]
-    mov ax, [wm_su_pi]
-    cmp ax, [wm_su_pn]
+    inc di
+    cmp di, [wm_su_pn]
     jb .piece
     jmp short .frag
 .fdone:
-    clc                         ; (the walk's end is CF = 1, and so is a miss)
+    ; --- THE HIT, AND EVERYTHING IT ARMED SPENT BEFORE THE ANSWER IS MADE
+    ; (kernel size pass 25, -14). The three one-shots below were spent at
+    ; `.out`, behind a pushf/popf, a `cmp` and a branch, on BOTH exits - and
+    ; the miss owes none of them: every refusal stands ABOVE `.occl` and above
+    ; wm_su_vset's arm (the second wm_su_ck, which refused after it, is gone),
+    ; so a miss arrives with [wm_su_pn] 0 from the last exit here, the region
+    ; exactly as the caller left it and the display clip unarmed. So they are
+    ; plain stores on this arm, the `xor` that feeds them IS the answer (CF =
+    ; 0, and a MOV writes no flag), and a refusal leaves with the CF = 1 its
+    ; own `jc` brought - no `stc`, and nothing between the answer and the
+    ; return that writes a flag. (This tail once lost its answer to a `cmp`
+    ; below the `stc`: every miss read as a hit and every window came up as
+    ; bare chrome. There is no flag-writing instruction below an answer now.)
+    xor ax, ax                  ; (AX is banked: kret_di puts it back)
+%ifndef NOSUOCCL
+    mov [wm_su_pn], ax          ; the pieces spent, and the list disarmed -
+    mov [wm_clip_n], ax         ; WHICH WE ARMED: past `.occl` the two words
+                                ; are equal (it writes both, and nothing in
+                                ; the walk writes either), so this is the
+                                ; store the old `[wm_su_pn] != 0` test guarded
+                                ; and a store of 0 over 0 otherwise. Never on
+                                ; a miss - which is the ONLY path the
+                                ; REDRAWFULL reference build ever takes, since
+                                ; nothing banks there and wm_su_ck always
+                                ; refuses - so the reference's own region is
+                                ; not disarmed by a change meant to be
+                                ; invisible to it. A one-shot is spent by its
+                                ; armer (11.96.14). The caller's rect needs
+                                ; nothing: the walk never wrote it
+                                ; (wm_su_piece)
+%endif
+    mov [wm_su_von], ax         ; THE DISPLAY CLIP DIES WITH THE RESTORE THAT
+                                ; ARMED IT (SPEC.md 11.96.14), and it is spent
+                                ; HERE rather than at wm_draw_win's exit like
+                                ; wm_su_son because this routine is its only
+                                ; armer - a one-shot whose arm and its spend
+                                ; are in one routine cannot be leaked onto the
+                                ; next window by a path that skips, and no
+                                ; path from the arm skips this: wm_su_vset is
+                                ; the last test that can refuse
 %ifndef REDRAWFULL
     mov byte [wm_su_bok], 1     ; the bands are on the glass again - including
 %endif                          ; when nothing was put back, which says the
                                 ; same thing (SPEC.md 11.96.11)
-                                ; (CF = 0 from .fdone, and the test al, imm8
-    db 0xA8                     ; that steps over .no's stc leaves it 0 -
-                                ; kernel size pass 15.)
                                 ; THE CACHE IS NOT SPENT HERE. It used to be
                                 ; dropped on the grounds that this window is
                                 ; about to be the front one and will change
@@ -10564,54 +10638,7 @@ wm_su_try:
                                 ; that stays exactly where it was. wm_su_bank
                                 ; below asks which of the two this is, and
                                 ; drops it only for the first (SPEC.md 11.96.4)
-.no:
-    stc
-.out:
-    pushf                       ; CF IS THIS ROUTINE'S WHOLE ANSWER, and every
-                                ; test below writes flags (SPEC.md 11.96.15).
-                                ; Without this the `cmp` on the next line
-                                ; cleared the `stc` above it, so EVERY cache
-                                ; miss returned "the content is already on
-                                ; screen" - wm_draw_win then skipped both the
-                                ; white fill and W_PAINT, and every window in
-                                ; the machine came up as bare chrome. The
-                                ; hit path survived by luck, `cmp 0,0` leaving
-                                ; the CF that `clc` had just set. wm_snap
-                                ; banks its flags for the same reason (11.94)
-    cmp word [wm_su_pn], 0      ; the caller's rect back, and the list disarmed:
-    je .nopc                    ; wm_damage owes the app the rect it was HANDED
-    mov ax, [wm_su_bx1]         ; and not whichever piece the walk stopped on.
-    mov [wm_su_sx1], ax         ; AX NEEDS NO BANK: this block is the last
-    mov ax, [wm_su_by1]         ; thing before .nopc and the epilogue eleven
-    mov [wm_su_sy1], ax         ; instructions later pops AX off the stack
-    mov ax, [wm_su_bx2]
-    mov [wm_su_sx2], ax
-    mov ax, [wm_su_by2]
-    mov [wm_su_sy2], ax
-    xor ax, ax                  ; (the flags are banked above: popf below)
-    mov [wm_su_pn], ax
-    mov [wm_clip_n], ax         ; ...AND ONLY IF WE ARMED IT. Unconditionally
-                                ; here it also fires on the .no path above -
-                                ; which is the ONLY path the REDRAWFULL
-                                ; reference build ever takes, since nothing
-                                ; banks there and wm_su_ck always refuses - so
-                                ; a change that is meant to be invisible to
-                                ; the reference was disarming a region the
-                                ; reference had armed and never armed itself.
-                                ; A one-shot is spent by its armer (11.96.14)
-.nopc:
-    and word [wm_su_von], 0     ; THE DISPLAY CLIP DIES WITH THE RESTORE THAT
-                                ; ARMED IT (SPEC.md 11.96.14), and it is spent
-                                ; HERE rather than at wm_draw_win's exit like
-                                ; wm_su_son because this routine is its only
-                                ; armer - a one-shot whose arm and its spend
-                                ; are in one routine cannot be leaked onto the
-                                ; next window by a path that skips. Both exits,
-                                ; because .no is reached AFTER the arm on the
-                                ; second wm_su_ck. A `mov` touches no flag - it
-                                ; is the `cmp` above that does, which is what
-                                ; the pushf at .out is for
-    popf
+.out:                           ; (...and the three refusals, by wm_su_tno)
     pop es
     jmp kret_di
 
@@ -10727,10 +10754,18 @@ wm_draw_win:
                                 ; every pixel - and W_PAINT under wm_dw_cull as
                                 ; every window's is
     test byte [di+W_FLAGS], WF_FULL
-    jz .chrome                  ; fullscreen: no chrome at all - the whole
-    mov byte [gfx_color], CWHITE; frame is content, white-filled, then
-    call gfx_fill               ; W_PAINT (SPEC.md 11.2)
-    jmp .paint
+    jnz .wfill                  ; fullscreen: no chrome at all - the whole
+                                ; frame is content, white-filled, then
+                                ; W_PAINT (SPEC.md 11.2). THE FILL IS
+                                ; .content's OWN, entered past its WF_OWNBG
+                                ; test (11.2 has no opt-out): wm_su_rect
+                                ; answers a chromeless window's FRAME, the
+                                ; rect above to the coordinate, so the pen,
+                                ; the fill and the jump that stood here were
+                                ; a second copy (kernel size pass 25, -10 and
+                                ; a taken branch off every windowed draw; a
+                                ; fullscreen one asks wm_su_rect, ~350 clocks
+                                ; before a fill of the whole screen)
 
 .chrome:
 %ifndef REDRAWFULL
@@ -10825,9 +10860,9 @@ wm_draw_win:
                                 ; wm_clip_rows)
     cmp word [wm_clip_n], 0
     je .ttlok                   ; disarmed: draw it (CF = 0, the cmp's)
-    call wm_ttl_rect            ; AX,BX,CX,DX = the strip, inclusive
-    xchg ax, cx
-    xchg bx, dx
+    call wm_ttl_rect            ; the strip, inclusive: AX/CX = x1/x2, DX/SI
+    xchg ax, cx                 ; = y1/y2 - with its corners EXCHANGED for the
+    mov bx, si                  ; walk (SI is dead here, as at .frame2)
     call wm_clip_walk           ; CF = 1: not one fragment touches it
 .ttlok:
  %ifndef KERN_BIG
@@ -10887,6 +10922,7 @@ wm_draw_win:
                                 ; fill would be the first layer of a double
                                 ; draw, and on a window whose W_PAINT takes
                                 ; seconds it is that long as a white hole
+.wfill:                         ; (...and a FULLSCREEN window's, from the top)
     mov byte [gfx_color], CWHITE
     call wm_su_rect             ; content area, filled white before W_PAINT.
                                 ; wm_su_rect IS this rect - its header says so
@@ -11081,8 +11117,10 @@ wm_su_precover:
     push si
     push di
     push bp
-    call wm_top                 ; BP = the frontmost visible window, or 0
-    mov bp, bx
+    call wm_top_bpd             ; BP = the frontmost visible window, or 0 (and
+                                ; BX = DI, which the walk below overwrites:
+                                ; the shared entry for `call wm_top / mov bp,
+                                ; bx` - kernel size pass 25, -2)
     mov si, wm_zord
     mov al, [wm_zn]             ; CX = the count (wm_top's form, kernel size
     cbw                         ; pass 21, -1): AX is banked, and the walk's
@@ -11137,16 +11175,15 @@ wm_su_precover:
 ; wm_grow_rect - DI = window -> AX,BX,CX,DX = its grow box, inclusive
 ; (W_X+W_W-14, W_Y+W_H-14) .. (W_X+W_W-2, W_Y+W_H-2)
 ; -----------------------------------------------------------------------------
-wm_grow_rect:
-    mov ax, [di+W_X]
-    add ax, [di+W_W]
-    sub ax, 14
+wm_grow_rect:                   ; (each far edge once, in BX, and the three
+    mov bx, [di+W_X]            ; corners that are not BX `lea`s off it: kernel
+    add bx, [di+W_W]            ; size pass 25, -2. tests/boratype_target.py
+    lea ax, [bx-14]             ; READS THESE TWO `lea`s for the box's centre -
+    lea cx, [bx-2]              ; respell them and teach it the new spelling)
     mov bx, [di+W_Y]
     add bx, [di+W_H]
+    lea dx, [bx-2]
     sub bx, 14
-    mov cx, ax
-    add cx, 12
-    lea dx, [bx+12]
     ret
 
 ; -----------------------------------------------------------------------------
@@ -11214,20 +11251,22 @@ wm_grow_paint:
                                 ; WIN95.DRV's grip leaves through .out too
 .glyph:                         ; the grow box itself, DI = its window (gates
     call wm_grow_rect           ; passed): 13x13 white square, black frame
-    call .box
+    call .box                   ; (+0,+0)..(+12,+12) - and each square below
+                                ; is cut from the one before, which .box and
+                                ; gfx_frame hand back whole (kernel size pass
+                                ; 25, -8: both far corners were rebuilt from
+                                ; the near ones)
     add ax, 4                   ; the big square of the glyph: 8x8 frame
     add bx, 4                   ; at inset (+4,+4)..(+11,+11)
-    mov cx, ax
-    add cx, 7
-    lea dx, [bx+7]
+    dec cx
+    dec dx
     call gfx_frame
     dec ax                      ; the small square: 7x7 at inset (+2,+2)..
     dec ax
     dec bx                      ; (+8,+8), white-filled (it overlaps the
     dec bx
-    mov cx, ax                  ; big one's top-left), black-framed
-    add cx, 6
-    lea dx, [bx+6]
+    sub cx, 3                   ; big one's top-left), black-framed
+    sub dx, 3
     call .box
 .out:
     pop di
@@ -11308,7 +11347,13 @@ wm_an_ok:
 ;      every outline drawn is XORed off again before this returns
 wm_anim:
     call kent_bp                ; = push ax/bx/cx/dx/si/di/bp
-    mov word [wm_an_i], 1
+    mov di, 1                   ; DI = which frame. It was [wm_an_i], a word
+                                ; of .bss, and the divisor a word of .text:
+                                ; nothing below spends DI - sch_pit_now writes
+                                ; AX and DX, rect_get AX..DX, and task_yield
+                                ; and the outline keep every register - so
+                                ; both are registers (kernel size pass 25:
+                                ; -13 .text, -2 .bss)
 .frame:
     ; THIS FRAME'S DEADLINE, now + WM_AN_FRAME, sampled at the TOP of the
     ; frame, before the outline is drawn, so the drawing is ABSORBED by the
@@ -11327,12 +11372,14 @@ wm_anim:
     ; power of two, so this is a real signed divide - and it cannot overflow:
     ; |d - s| <= 720 and i < N, so the quotient is at most 600.
     mov si, wm_an_s             ; SI walks the source; the destination is 8
+    mov bx, WM_ANIM_N           ; (idiv takes a register, not an immediate;
+                                ; reloaded a frame: the outline spends BX)
     mov cx, 4                   ; past it and the current box 16 (wm_an_s,
 .c:                             ; _d and _c are adjacent - asserted at the foot)
     mov ax, [si+8]              ; the destination coordinate...
     sub ax, [si]                ; ...as a SIGNED delta from the source
-    imul word [wm_an_i]         ; DX:AX
-    idiv word [wm_an_n]         ; AX
+    imul di                     ; DX:AX
+    idiv bx                     ; AX
     add ax, [si]
     mov [si+16], ax
     inc si
@@ -11358,8 +11405,8 @@ wm_anim:
     pop dx
     call wm_an_xor              ; ...and off again: XOR is its own inverse, so
                                 ; nothing underneath it was ever lost
-    inc word [wm_an_i]
-    cmp word [wm_an_i], WM_ANIM_N
+    inc di
+    cmp di, WM_ANIM_N
     jb .frame
     jmp kret_bp
 
@@ -11457,9 +11504,6 @@ wm_an_open:
     mov [si+4], ax
     ret
 
-wm_an_n     dw WM_ANIM_N        ; idiv takes a memory or register operand, not
-                                ; an immediate - and .text, not .bss, because
-                                ; it has a value
 %endif
 
 ;------------------------------------------------------------------------------
@@ -11870,7 +11914,6 @@ wm_cl_ry2:  resw 1
 wm_an_s:    resw 4                  ; SPEC.md 11.99: where the zoom starts...
 wm_an_d:    resw 4                  ; ...where it ends...
 wm_an_c:    resw 4                  ; ...and the interpolated rect between
-wm_an_i:    resw 1                  ; which frame
 wm_an_armed: resb 1                 ; 1 = wm_an_s is a caller's, not a centre
 %endif
 section .text
@@ -11887,6 +11930,8 @@ RECT4 wm_dmg_st1, wm_dmg_sy1, wm_dmg_st2, wm_dmg_sy2
 RECT4 wm_dmg_x1, wm_dmg_y1, wm_dmg_x2, wm_dmg_y2
 RECT4 wm_rz_ox, wm_rz_oy, wm_rz_ow, wm_rz_oh
 RECT4 wm_su_x1, wm_su_y1, wm_su_x2, wm_su_y2
+RECT4 wm_su_sx1, wm_su_sy1, wm_su_sx2, wm_su_sy2    ; wm_su_piece reads the
+RECT4 wm_su_bx1, wm_su_by1, wm_su_bx2, wm_su_by2    ; first and hands out both
 RECT4 wm_cl_rx1, wm_cl_ry1, wm_cl_rx2, wm_cl_ry2
 %ifdef WM_ANIM
 %if wm_an_d - wm_an_s != 8 || wm_an_c - wm_an_s != 16
