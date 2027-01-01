@@ -3326,8 +3326,12 @@ drv_cp_closed:
                                 ; first thing (kernel size pass 14, -6)
     xor di, di                  ; the page ABI's pane origin means nothing
     xor dx, dx                  ; here, and a driver must not read it
-    call drv_cp_call_x
-.next:
+    push cx                     ; THE COUNT IS OURS TO KEEP: the cell promises
+    call drv_cp_call_x          ; a driver nothing about CX (SPEC.md 31.9.1),
+    pop cx                      ; and HTTPFS.DRV's close, writing its settings
+.next:                          ; file, answers CX = 100 - which ended the walk
+                                ; before the joystick's and the Zip's classes
+                                ; were told (kernel size pass 25, +2)
     inc cl
     cmp cl, DRVC_MAX
     jbe .cls

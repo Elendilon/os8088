@@ -76357,6 +76357,9 @@ the one place the Control Panel stops existing while the machine keeps running
 because "the panel is gone" is true for every driver that has one. A class
 with no driver has a zeroed service table, so the published-or-not test is the
 cell itself and there is nothing to keep in step.
+The proc may spend any register: the walk banks its own count (until kernel
+size pass 25 it kept it in CL across the call, and `HTTPFS.DRV` writing its
+settings file on the way out ended the walk at its own class).
 
 **It is not a detach and must not be treated as one.** The driver is still
 loaded, whatever it published is still published, its volumes are still
