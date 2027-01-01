@@ -243,8 +243,7 @@ ext_frame:
     mov dx, ax
 .yok:
     mov ax, si                  ; x1 BACK: the bounds arithmetic above spent AX
-    clc
-    retf
+    SKIPF1                      ; CF = 0 (a `test`), over the stc
 .refuse:
     stc
     retf
@@ -282,17 +281,32 @@ ext_e_display:                  ; EXT_DISPLAY: wm_display's second arm, behind
 .size:
     call wm_disp_now
     push ax                     ; (AL = the display, across the span test)
-    call ext_span               ; CF = 1: a colour display is spanned too
-    pop ax                      ; (SPEC.md 39.16.4.4) - asked while BX is
-    pushf                       ; still the window
-    or al, al
-    jnz .sec
+    ; --- CF = 1 when the frame reaches both displays and either is colour
+    ; (VGA, EGA, VESA): a colour display is spanned too (SPEC.md 39.16.4.4),
+    ; asked while BX is still the window. THE FRAME AS IT IS NOW (wm_strads),
+    ; not the landing's latch: the depth follows the pixels, and a resize
+    ; that took the frame off the colour card leaves nothing of it drawn in
+    ; colour. Two displays at most, so "either is colour" is "the other one
+    ; is" whenever the asker's own display is one bit. (It was ext_span, this
+    ; arm's alone - kernel size pass 25)
+    call wm_strads              ; CF = 1: not straddling...
+    cmc
+    jnc .ns                     ; ...so CF = 0 out
+    mov al, [vid_ctx + VID_CTX_KIND]
+    call ext_colour
+    jc .ns
+    mov al, [vid_ctx + VID_CTX_SZ + VID_CTX_KIND]
+    call ext_colour
+.ns:
+    pop ax                      ; NOTHING FROM HERE WRITES CF - a `dec`, `mov`s
+    dec al                      ; and a `jmp` - so the span rides out as it is
+    jz .sec                     ; (display 1: AL was 1)
     mov ax, [vid_pw]            ; display 0 IS the primary: OSAPI_VIDEO's own
     mov bx, [vid_ph]            ; four loads (kernel.asm's osapi_video), here
     mov cx, [vid_dock_y0]       ; so that this arm answers both cards and the
     mov si, MBAR_H              ; span rides out with them
     mov dl, [vid_kind]
-    jmp short .sp
+    jmp short .p
 .sec:
     mov di, vid_ctx + VID_CTX_SZ ; DI = display 1's record, in line: AL is 1,
                                 ; there being two displays at most (below),
@@ -301,32 +315,11 @@ ext_e_display:                  ; EXT_DISPLAY: wm_display's second arm, behind
     mov ax, [di+VID_CTX_CW]
     mov bx, [di+VID_CTX_CH]
     mov cx, bx                  ; NO DOCK, so the last row is the last row...
-    xor si, si                  ; ...and NO MENU BAR, so the band starts at 0
+    mov si, 0                   ; ...and NO MENU BAR, so the band starts at 0
+                                ; (a `mov`: an `xor` would write CF)
     mov dl, [di+VID_CTX_KIND]
-.sp:
-    popf
 .p: pop di
     retf
-
-; ext_span - CF = 1 when window BX's frame reaches both displays and either
-; is colour (VGA, EGA, VESA); every register kept (SPEC.md 39.16.4.4)
-;
-; THE FRAME AS IT IS NOW (wm_strads), not the landing's latch: the depth
-; follows the pixels, and a resize that took the frame off the colour card
-; leaves nothing of it drawn in colour. Two displays at most, so "either is
-; colour" is "the other one is" whenever the asker's own display is one bit.
-ext_span:
-    push ax
-    call wm_strads              ; CF = 1: not straddling...
-    cmc
-    jnc .r                      ; ...so CF = 0 out
-    mov al, [vid_ctx + VID_CTX_KIND]
-    call ext_colour
-    jc .r
-    mov al, [vid_ctx + VID_CTX_SZ + VID_CTX_KIND]
-    call ext_colour
-.r: pop ax
-    ret
 ext_e_fsrect:                   ; EXT_FSRECT: wm_fs_setrect's arm, UNGATED.
     call ext_one                ; CF = 1: one display, and the caller writes
     jb ext_e_strads.r            ; the primary's rect itself (a bare retf)
@@ -737,12 +730,14 @@ ext_mput:
 ; ext_colour - CF = 1 when kind AL draws colour (VGA, EGA, VESA - not HERC,
 ; CGA or MCGA's one-bit mode 11h); clobbers AL
 ext_colour:
-    cmp al, VID_VGA
-    stc                         ; (writes CF alone: ZF is the compare's)
-    je .r
+    cmp al, VID_VGA + 1         ; VID_VGA is 0: the borrow IS its answer
+    jb .r
     sub al, VID_EGA             ; EGA and VESA are the two kinds after CGA
     cmp al, VID_VESA - VID_EGA + 1
 .r: ret
+%if VID_VGA != 0
+  %error "ext_colour's first compare takes VID_VGA as the one kind below 1"
+%endif
 
 ; ext_one - CF = 1 when there is ONE display ([vid_ndisp] < 2); every register
 ; kept. The test the entries open with, at two bytes a site less than the
@@ -1078,10 +1073,11 @@ ui_drag_size:
                                 ; LATCH: the handler asks OSAPI_WM_DISPLAY and
                                 ; has to be told the card the kernel just sized
                                 ; it for, not the one its new frame sits on
-    push bp                     ; ...AND IT IS A CHANGE even when no word of
-    mov bp, sp                  ; the frame moved (SPEC.md 11.96.12): the
-    not word [bp+2]             ; banked W_X below is made to disagree, so the
-    pop bp                      ; answer is "moved" and ui_drag takes no drag
+    pop ax                      ; ...AND IT IS A CHANGE even when no word of
+    not ax                      ; the frame moved (SPEC.md 11.96.12): the
+    push ax                     ; banked W_X - the stack's top word - is made
+                                ; to disagree (AX is .fin's to zero), so the
+                                ; answer is "moved" and ui_drag takes no drag
                                 ; cache - whose pixels were drawn for the card
                                 ; the window LEFT (a CGA's buttons have 2px
                                 ; sides, every other card's 1px), and replayed
@@ -1116,7 +1112,8 @@ ui_drag_size:
 ; -----------------------------------------------------------------------------
 ; wm_sf_axis - DL = 1 the displays tile SIDE BY SIDE (y is what has to come
 ;              in), 0 STACKED (x does)
-; out:      DL; every other register preserved
+; out:      DL, and ZF = 1 exactly when DL = 0; every other register
+;           preserved
 ; clobbers: DL, flags
 ;
 ; Side by side (39.19.2's Right) they are contiguous in x and overlap in y - so
@@ -1131,8 +1128,9 @@ ui_drag_size:
 wm_sf_axis:
     cmp word [vid_ctx + VID_CTX_SZ + VID_CTX_VX], 1
     sbb dl, dl                  ; DL = -1 Below (VX = 0), 0 Right...
-    inc dl                      ; ...so 0 Below and 1 Right
-    ret
+    inc dl                      ; ...so 0 Below and 1 Right - AND ZF SAYS SO
+    ret                         ; (ZF = 1: DL = 0), which both callers branch
+                                ; on with no test of their own
 
 ; -----------------------------------------------------------------------------
 ; wm_sf_lim - SI = one past the last row (column) BOTH displays have
@@ -1154,10 +1152,9 @@ wm_sf_axis:
   %error "wm_sf_lim reads a record's y words two bytes past its x words"
 %endif
 wm_sf_lim:
-    call wm_sf_axis             ; DL = the axis
-    push ax
+    call wm_sf_axis             ; DL = the axis, ZF = 1 for 0 (no push or
+    push ax                     ; mov below writes a flag)
     mov di, vid_ctx
-    or dl, dl
     jz .ax
     inc di
     inc di
@@ -1443,9 +1440,8 @@ wm_sf_reach:
     add ax, [di+VID_CTX_CH]
     cmp [bx+W_Y], ax
     jae .no                     ; wholly below it
-    clc
-    ret
-.no:
+    SKIPF1                      ; CF = 0 (a `test`), over the stc: CF is all
+.no:                            ; wm_strads and its callers read
     stc
     ret
 
@@ -1594,9 +1590,8 @@ wm_disp_now:
 ; a 348-row Hercules primary offers 304 rows where a 348-row secondary would
 ; offer 348. A tie goes to the primary, which is where windows are born.
 .rest:
-    call wm_sf_axis             ; DL = the axis they tile on
+    call wm_sf_axis             ; DL = the axis they tile on, ZF = 1 for 0
     push cx
-    or dl, dl
     jz .x
     mov cx, [vid_dock_y0]
     sub cx, MBAR_H
@@ -2001,9 +1996,8 @@ ext_bcut:
                                 ; ...and the two-pass cases arrive at .cutd0
     EXK gfx_blit4               ; for their SECOND half, which is the same
     mov byte [gfx_blit_fd], 0   ; three instructions with the same display
-    clc                         ; done: the caller's `jmp .pops` (CF = 0)
-    retf
-.odd:
+    SKIPF1                      ; done: the caller's `jmp .pops` (CF = 0, a
+.odd:                           ; `test`, over the stc)
     stc                         ; ...or refused, and the caller takes
     retf                        ; 39.14.7's path (CF = 1, which is mod_gone's)
 
@@ -2055,12 +2049,10 @@ ext_b1cut:
     pop bx
     pop dx
     pop si
-    pop di
-    clc
-    retf
+    SKIPF1                      ; CF = 0 (a `test`), over the stc
 .no:
-    pop di
     stc
+    pop di
     retf
 
 ; -----------------------------------------------------------------------------

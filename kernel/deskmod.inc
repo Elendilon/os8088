@@ -194,10 +194,13 @@ dkd_verb:
     pop bx
 .ok:
     clc
+.ret:
     retf
-.lib:
-    cmp al, 4                   ; --- LIB (SPEC.md 110.15): DX = the Sticky
-    jne .no                     ; App library's paragraph, at the end of
+.lib:                           ; --- LIB (SPEC.md 110.15), AL = 4, and any
+    cmp al, 5                   ; verb nobody defined: AL > 3 here, so the
+    cmc                         ; compare borrows for 4 alone, and CF = 1 is
+    jc .ret                     ; the refusal as it stands. DX = the Sticky
+                                ; App library's paragraph, at the end of
     mov dx, cs                  ; this image - where its own org 0 is
 %ifdef KERN_MEGA
     test dl, 4                  ; kern_mega in protected mode: CS is the
@@ -219,23 +222,12 @@ dkd_verb:
 .libseg:                        ; real mode: a claim is 512-byte aligned, so
 %endif                          ; CS's bit 2 is clear, and the library is on
     add dx, (dkd_lib - modj_hdr) >> 4 ; a paragraph of the image (below):
-    clc                         ; its segment is a sum
-    retf
-.no:
-    stc
-    retf
+    retf                        ; its segment is a sum, which cannot carry
+                                ; (CF = 0: a claim's paragraph is under 0xA000)
 .drag:                          ; --- DRAG: the caller's window over the
     mov [ui_dragy], bx          ; press's seed (SPEC.md 11.103.6). No test
     jmp short .ok               ; here: the pick-up asks whether it is the
                                 ; window pressed, and a desk one
-.ref:
-    stc
-.pop:
-    pop di
-    pop si
-    pop cx
-    pop ax
-    retf
 .make:
     push ax
     push cx
@@ -271,9 +263,18 @@ dkd_verb:
     jne .rot
     and word [bx+W_FLAGS], 0FFFFh & ~(WF_SAVEU | WF_1BPP)
     or word [bx+W_FLAGS], WF_DESK | WF_NOANIM | WF_OWNBG
-    clc                         ; (no cli round the two stores: the window is
-    jmp short .pop              ; the entry proc's own and no worker of its
+                                ; (no cli round the two stores: the window is
+                                ; the entry proc's own and no worker of its
                                 ; package can exist yet - SPEC.md 20.6)
+    SKIPF1                      ; CF = 0, the `or`'s and this `test`'s, over
+.ref:                           ; the refusal's one byte
+    stc
+.pop:
+    pop di
+    pop si
+    pop cx
+    pop ax
+    retf
 
 ; -----------------------------------------------------------------------------
 ; dkd_hover - the HOVER EDGE's body (SPEC.md 11.103.7), far, from
@@ -364,9 +365,8 @@ dkd_key:
     jz .s
     test byte [si+W_FLAGS+1], WF_DESK >> 8
     jz .s
-    mov bx, si                  ; CF = 0 (the test cleared it): the widget
-    pop si
-    retf
+    mov bx, si                  ; the widget...
+    SKIPF1                      ; ...and CF = 0 (this `test`'s), over the stc
 .s:
     stc
     pop si

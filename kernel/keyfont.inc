@@ -12,21 +12,23 @@ klf_enable:
     call klf_lock
     cmp byte [es:klf_active], 0
     jne .done
-    mov ax, [font_seg]
-    mov [es:klf_saved_seg], ax
-    mov si, [font_base]
-    mov [es:klf_saved_base], si
+    cld
+    mov di, klf_saved_seg           ; the pair banked by two stores through
+    mov ax, [font_seg]              ; ES:DI (klf_saved_base follows)
+    stosw
+    xchg ax, cx                     ; CX = the face's segment
+    mov ax, [font_base]
+    stosw
+    xchg ax, si
     push ds                         ; the kernel's, needed below
-    mov ds, ax
+    mov ds, cx
     mov di, klf_table
     mov cx, FONT_BYTES / 2
-    cld
     rep movsw                       ; retain the selected ASCII face
     pop ds
     pushf
     cli
-    mov ax, es
-    mov [font_seg], ax
+    mov [font_seg], es
     mov word [font_base], klf_table
     mov word [font_last], (223 << 8) | 255
     mov byte [es:klf_active], 1       ; publish only a complete table
@@ -48,10 +50,9 @@ klf_disable:
     push bx
     call klf_lock
     mov al, [es:klf_active]
-    or al, al
-    jz .done
-    cmp al, 2
-    je .off                     ; suspended: the original face is in place
+    cmp al, 1
+    jb .done                    ; 0: nothing to undo
+    jne .off                    ; 2, suspended: the original face is in place
     pushf
     cli
     mov ax, [es:klf_saved_seg]
@@ -122,4 +123,7 @@ section .modqb
 klf_active:     resb 1
 klf_saved_seg:  resw 1
 klf_saved_base: resw 1
+%if klf_saved_base != klf_saved_seg + 2
+  %error "klf_enable banks the face's segment and base with two stosw"
+%endif
 section .text
