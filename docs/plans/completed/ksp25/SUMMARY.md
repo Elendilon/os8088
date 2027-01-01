@@ -180,13 +180,21 @@ granule (m-desk).
 
 ## LEFT FOR THE OWNER
 
-Trades the notes put to the owner, none built (bytes saved, then the price):
+The owner has since decided four of them (2027-01-01), built on
+`ksp25-trades`:
+
+* **The Dock's fourteen far doors as patched jumps** (desk): *"If the self
+  modifying code doesn't cause an issue, this is ok."* BUILT, -42 `.text` on
+  kern_big, kern_emu and kern_mega (kern_small has no such doors). Every place
+  the code runs was checked and none is an issue: SPEC.md 30.5's table.
+
+Trades the notes put to the owner and still open, none built (bytes saved,
+then the price):
 
 * kern_big's blob to six sectors, the status line in `.boot3`: a sector less
   before the bar, +430 `.boot3` and 512 bytes of boot-time lift (boot 1).
 * kmain's tail into `.boot3`: -30 on every kernel, and the first desktop
   frame is drawn before the heap is compacted (core 2).
-* The Dock's fourteen far doors as patched jumps: -42, self-modifying (desk).
 * The `[mem_cp_busy]` guards against a relocation proc that claims or frees:
   -35 (mem 1). The package-argument guards on TASK_SPAWN / TASK_ALIVE /
   FSX_RUN: about -30 (sched 2).

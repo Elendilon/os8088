@@ -940,6 +940,11 @@ cycles** an operation:
 
 #### 7.8.1 The patched far jump — a row to say yes or no to, not a refusal to re-derive
 
+**BUILT, kernel size pass 25** (-42 resident on `kern_big`, `kern_emu` and
+`kern_mega`): the owner allowed it provided the self-modifying code caused no
+issue, and SPEC.md 30.5's table is each case checked. No `NOSMC` arm was kept.
+What follows is the row as it was put.
+
 **Not built, deliberately.** It wins on both axes and the whole of the
 question is whether this project wants self-modifying `.text`.
 

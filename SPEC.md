@@ -74863,16 +74863,33 @@ lock, so drawing callbacks cannot still be executing the module at unload.
 Painting, hit testing and UI ticks never perform disk I/O.
 
 The module owns advanced geometry, tile packing, hover/linger and clip-region
-maintenance, drawing and input. **Every Dock operation is a four-byte far
-indirect jump through its own slot of `dkv`, and there is no dispatcher.** A
-slot at rest is `KERNEL_SEG:<basic body>`; while a module is mounted it is
-that image's segment and body. The jump is a JUMP, so the caller's own near
-return address is never touched, no register is banked and nothing is pushed:
-the basic Dock runs at the stack depth it always had and pays **42 guest
-cycles** for the whole mechanism, measured (the index-in-BP router it replaced
-was 227).
+maintenance, drawing and input. **Every Dock operation is a five-byte `jmp far
+seg:off` whose operand is PATCHED, and there is no dispatcher and no table.** A
+door at rest jumps to `KERNEL_SEG:<basic body>`; while a module is mounted its
+four operand bytes name that image's segment and landing pad. The jump is a
+JUMP, so the caller's own near return address is never touched, no register is
+banked and nothing is pushed: the basic Dock runs at the stack depth it always
+had. The doors were `jmp far [dkv + 4i]` through a 56-byte table until kernel
+size pass 25 (42 resident bytes more, and 42 guest cycles a call, measured,
+where the immediate form is about 22, predicted from its clocks and fetch
+bytes; the index-in-BP router before that was 227). `dkv` is the first door's
+operand now and the rest follow `DKI_STEP` (5) apart.
 
-**The module owns both halves of the table.** `mod_fp` entry 0 is `dkx_hook`,
+**This is self-modifying code, and the owner allowed it on the condition that
+it causes no issue (2027-01-01).** Each place it could have:
+
+| case | why it is clean |
+|---|---|
+| the ROM, the HMA, the mono slide (§2.10) | all three take `.cold`; the doors are `.text`, which is RAM and never moves |
+| kern_mega in protected mode | the writes go through DS, the writable alias over the kernel's segment, never through CS. A module the boot hooked in real mode is renamed at the switch by `mega_mods_fix` and `mega_modhi`, which step the doors by `DKI_STEP` as they step `thv` by 4 |
+| the prefetch queue | the writer is the module's own code in another segment, and its `retf` empties the queue before any door can run |
+| pre-emption | the gfx lock, as for the table: the hook and the unhook run at boot or on the UI task under the lock, every caller of a door holds the lock or is the UI task, and no ISR calls one. Nothing can be at a door between its two word writes |
+| a hibernation image | the same four bytes a slot, in the same segment, that the table held. A live module is a pinned claim saved with them |
+| the module's drop | `dkx_unhook` writes every door back before `mod_drop` frees the claim |
+
+`os88marty.py verify` names the doors when they differ from `kernel.bin`.
+
+**The module owns both halves of a door.** `mod_fp` entry 0 is `dkx_hook`,
 which writes this image's landing pads in, and entry 1 is `dkx_unhook`, which
 writes the kernel's own bodies back and forgets an open strip on its way out;
 `dock_apply` (`dkf_apply` until kernel size pass 13, when it became
@@ -74880,7 +74897,7 @@ writes the kernel's own bodies back and forgets an open strip on its way out;
 calls each directly, so neither needs a kernel entry point. A module is refused unless it was assembled with this very
 kernel — build number and layout stamp both (§2.8.2) — so its copy of the
 basic table is not a guess about the kernel's offsets, it *is* them. That is
-what lets the kernel store the basic table once, as `dkv`'s rest state, with
+what lets the kernel store the basic set once, as the doors at rest, with
 no second copy to restore from and no per-operation trampoline to carry an
 index the module no longer needs. `mod_disarm` rests both entries on
 `mod_gone`, so calling one with nothing mounted is a refusal rather than a
@@ -74893,8 +74910,8 @@ reading a list, and each pad refuses to assemble anywhere but at its own
 index. Only the kernel's half, whose bodies are wherever they are, is a
 table.
 
-**A slot's basic body is the whole guard.** Five operations exist only while a
-module is mounted (a hidden strip's tick, an open hole); their slots rest on
+**A door's basic body is the whole guard.** Five operations exist only while a
+module is mounted (a hidden strip's tick, an open hole); their doors rest on
 `dkb_ret`/`dkb_clc`, so the kernel-side `[dock_auto]` and `[gfx_hole]` tests
 that used to stand in front of them — and which `dkx_pass`, `dkx_hole_sub` and
 `dkx_hole_win` each make again for themselves — are gone. Kernel
@@ -149890,7 +149907,8 @@ the resident bytes — kernsize is the figure to quote (§76.14.11).
 
 #### 76.14.2 Five doors, `thv`
 
-`DOCK.DRV`'s mechanism (§30.5) with the same reasoning. `thv` is a table of
+`DOCK.DRV`'s mechanism as it was before its doors were patched in place
+(§30.5), with the same reasoning. `thv` is a table of
 five far pointers whose resting values are the kernel's own bodies; the
 module's one entry writes its own bodies in (`CF = 0`) or the kernel's back
 out (`CF = 1`) — it knows them because a module is refused unless it was

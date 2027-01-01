@@ -1,7 +1,7 @@
 ; Advanced Dock runtime, optional and pinned while a setting needs it.
 ; DS = KERNEL_SEG. The image publishes TWO entries and neither of them is an
-; operation: dkx_hook points dock.inc's dkv at this image and dkx_unhook puts
-; the kernel's own bodies back. After that the kernel reaches an operation by
+; operation: dkx_hook points dock.inc's doors at this image and dkx_unhook puts
+; the kernel's own bodies back (the doors are far jumps patched in place). After that the kernel reaches an operation by
 ; far-jumping straight at its landing pad, so there is no dispatcher here, no
 ; index to carry and no BP to bank - and the kernel keeps neither a second
 ; copy of the basic table nor a per-operation trampoline, which is where
@@ -23,17 +23,18 @@ modk_hdr:
     dw dkx_hook, dkx_unhook
 
 ; -----------------------------------------------------------------------------
-; dkx_hook / dkx_unhook - take dock.inc's dkv over, and give it back
+; dkx_hook / dkx_unhook - take dock.inc's fourteen doors over, and give them
+; back: their far pointers are code bytes, DKI_STEP apart from dkv
 ; in:  nothing; called during boot or with the graphics lock held by dock_apply's
-;      caller, so no operation can be executing while the table is
+;      caller, so no operation can be executing while the doors are
 ;      rewritten (SPEC.md 30.5)
 ; out: CF = 0; every register preserved
 ;
-; THE TABLE IS WRITTEN FROM HERE BECAUSE THE BASIC ADDRESSES ARE KNOWN HERE.
+; THE DOORS ARE WRITTEN FROM HERE BECAUSE THE BASIC ADDRESSES ARE KNOWN HERE.
 ; A module is refused unless it was assembled with this very kernel - the
 ; build number AND the layout stamp both (SPEC.md 2.8.2) - so dkb_tab below
 ; is not a guess about the kernel's offsets, it is the kernel's own offsets.
-; The kernel therefore stores the basic table ONCE, as dkv's rest state, and
+; The kernel therefore stores the basic set ONCE, as the doors at rest, and
 ; never needs a copy to restore from.
 ;
 ; THIS IMAGE'S HALF IS NOT A TABLE. The landing pads below are DKXPAD_LEN
@@ -70,7 +71,7 @@ dkx_vset:
 .pad:
     mov [di], ax
     mov [di+2], bx
-    add di, 4
+    add di, DKI_STEP
     loop .l
     pop di
     pop cx
@@ -141,7 +142,7 @@ dkb_tab:                        ; the KERNEL's bodies, in dock.inc's DKI_* order
 ; index, so a pad of another length or a reordering is an assembly error.
 DKXPAD_LEN equ 5
 %macro DKXPAD 2
-%if ($ - dkxf_geom) != (%2 / 4) * DKXPAD_LEN
+%if ($ - dkxf_geom) != (%2) * DKXPAD_LEN
   %error "a landing pad is not at its DKI_* index - dkx_hook counts them"
 %endif
     call strict near %1
@@ -164,7 +165,7 @@ dkxf_pass:      DKXPAD dkx_pass, DKI_PASS
 dkxf_hole_arm:  DKXPAD dkx_gfx_hole_arm, DKI_HOLE_ARM
 dkxf_hole_sub:  DKXPAD dkx_hole_sub, DKI_HOLE_SUB
 dkxf_hole_win:  DKXPAD dkx_hole_win, DKI_HOLE_WIN
-%if DKI_HOLE_WIN + 4 != DKI_N * 4
+%if DKI_HOLE_WIN + 1 != DKI_N
   %error "DKI_HOLE_WIN is no longer the last pad - it is the one with no jmp"
 %endif
 dkxf_home:

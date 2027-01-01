@@ -8,7 +8,8 @@
 ; (SPEC.md 2.8) that takes five of the kernel's chrome routines over for as
 ; long as the theme is live.
 ;
-; THE SHAPE IS DOCK.DRV'S (SPEC.md 30.5). The kernel keeps a table of far
+; THE SHAPE IS DOCK.DRV'S (SPEC.md 30.5) before its doors were patched in
+; place. The kernel keeps a table of far
 ; pointers, `thv`, whose resting values are its own bodies, and each door is a
 ; four-byte `jmp far [thv + i]` standing at the routine's old name - so every
 ; caller is untouched and a machine that never picks the theme pays one far

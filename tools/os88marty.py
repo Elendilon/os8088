@@ -6195,6 +6195,20 @@ def cmd_verify(m, args):
     print(f"in {len(runs)} run(s); the largest:")
     for off, ln in sorted(runs, key=lambda r: -r[1])[:8]:
         print(f"  +0x{off:04x} {ln:4d} bytes")
+    # CODE the kernel patches, which would otherwise read as damage: the
+    # Dock's fourteen far jumps, whose four operand bytes are DOCK.DRV's while
+    # a non-default Dock is set (SPEC.md 30.5)
+    try:
+        import os88sym
+        at = os88sym.syms()["dock_geom"]
+        eq = os88sym.equates()
+    except (Exception, SystemExit):     # another kernel's image: no symbols
+        return 0
+    n = sum(ram[at + i * eq["DKI_STEP"]:][:5] != img[at + i * eq["DKI_STEP"]:][:5]
+            for i in range(eq.get("DKI_N", 0)))
+    if n:
+        print(f"  ({n} of them are the Dock's patched doors at +0x{at:04x}: "
+              "DOCK.DRV is mounted)")
     return 0
 
 
