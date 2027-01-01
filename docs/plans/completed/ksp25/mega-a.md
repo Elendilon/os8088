@@ -1,5 +1,20 @@
 # Kernel size pass 25: mega-a
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+All of IN HAND is committed as one batch. Proof: `h_gate.py` (294,912 runs, the
+new stub stride), `h_irqrom.py` (134,144), `h_fkill.py` (8,000), 0 differ;
+`h_t08.py` (5,000) differs only in SP at the redelivered `int` - the watchdog is
+in line now, so the stack is one word shallower. `mega_enterf`, `mega_fkdo`,
+`mega_fkclose`, `mega_i21`, `mega_swc` are by reading. The knobs MEGA_DIAG,
+MEGA_TRAPLOG, MEGA_E9, NO_KBDWD and the DIAG pairs assemble. Two spellings were
+changed so `os88ovlchk` can read them (the `.lowbss` watchdog cell's DS bank is
+declared; the guard expressions are macros): no byte. Gates: `make mega`, `make`,
+stkbalance 0, ovlchk, checkdocs.
+
+kern_mega: `.text` -2, `.cold` -49, `.mega` -164, **all sections -215**; the
+other kernels byte-identical.
+
 Owner of `kernel/mega.inc` lines 1-3061 at the base (`f04724c0a`): kern_mega's
 state, the switch in (`mega_enter`/`mega_enterf`), the GDT/LDT/IDT build
 (`mega_idt_gate`, `mega_irqrom`), the software vectors (`mega_swv`/`swc`/
