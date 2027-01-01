@@ -89,8 +89,11 @@ ffv_pmake:
     jb .m
 .none:
     ret
-.more:                          ; by their number in twelve games (FLIPPER-SPEC's figures; all others are 2 of 100)
-    db 0, 2, 3, 5, 0, 3, 2, 5
+.more:                          ; the commonest in twelve games' late images first (all others: under 3
+    db 0, 2, 3, 5, 2, 5         ; of 100 changes, but 640K's 1 to 3 and 2 to 4)
+%if FV_KIND = FFK_HERC
+    db 0, 3                     ; (a CGA has a step more an image: there it is ESCAPEMENT's alone, and a
+%endif                          ; sixth of a second of every launch)
 .moree:
 .pair:                          ; flipper BX, poses [ffv_pca] and [ffv_pcb]
     call ffv_recsi

@@ -4678,7 +4678,7 @@ ffv_clear:
 
 ; -----------------------------------------------------------------------------
 ; ffv_boxw - the box at DI from its buffer into the ring (bz_boxw): a card
-; row a turn through an unrolled block for its width, FV_RL lines of MOVSW;
+; row a turn of an unrolled block for its width, FV_RL lines of MOVSW;
 ; a row that crosses the ring's end goes by ffv_wrun. Clobbers everything
 ; but DS
 ; -----------------------------------------------------------------------------
@@ -4700,7 +4700,16 @@ ffv_blk%1_%2:                   ; buffer, 80 in the picture
     add di, bp                  ; the same bytes of the next bank
   %endif
  %endrep
-    jmp ffv_boxw.next
+    add di, FV_RB - (FV_RL - 1) * FV_RING - 2 * %1 ; the next row, bank 0
+    and di, FV_RING - 1
+    dec cx
+    jz %%x
+    cmp di, bp
+    jbe ffv_blk%1_%2
+    jmp ffv_boxw.cross
+%%x:
+    pop ds
+    ret
 %endmacro
 ffv_boxw0:
     ret
@@ -4748,13 +4757,6 @@ ffv_boxw:
     cmp di, bp
     ja .cross
     jmp dx                      ; STKBALANCE-OK: into this routine's own block
-.next:
-    sub di, (FV_RL - 1) * FV_RING - FV_RB ; the next row, bank 0
-    sub di, bx
-    dec cx
-    jz .out
-    and di, FV_RING - 1
-    jmp short .row
 .cross:                         ; this row crosses the ring's end
     push cx
     push dx
