@@ -21,6 +21,27 @@ builds the image, map and listing for an arm). A successor building the
 and `mem_can_move` already run under it (the rare door's `int 81h` is
 emulated).
 
+## LANDED (2027-01-01, landing agent land-a) - supersedes BASE AND TIP / IN HAND
+
+Items 1 to 14 of TAKEN landed as written, with TWO never-executed parity pads
+the checkpoint asked for and the earlier agent then placed (`xmem.inc` after
+`xm_stc`, kern_big and kern_emu; `clip.inc` after `clip_size`, the same two).
+Assembled (`secs.py`), `.text` only: **kern_big -48**, **kern_small -32**,
+**kern_emu -48**, **kern_mega -42**. Each pad is one byte held for parity:
+pair it and it goes.
+
+`t_clip.py`, which had not run at the checkpoint, is run: 800 operations
+identical on each of kern_big, kern_small and kern_mega. Every hunk was
+re-read. Gates: the four makes (fast tier, hotpar), stkbalance 0
+unbalanced, checkdocs. **The whole of IDEAS (memory.inc, about 250 bytes of
+`.cold` on kern_big, priced and not built) is still open.**
+
+**megaseg**: on this branch alone `make mega`'s last gate reads 3,393 of the
+3,392 `tests/megaseg.txt` allows, its one red: kern_big's `.text` lost 48 and
+kern_mega's 42, so the DIFFERENCE grew 6 while both kernels shrank. Every
+step before that gate is green. The allowance is the coordinator's to set
+from the merged tree (BRIEF.md section 3); it was not edited here.
+
 ## BASE AND TIP
 
 `python3 /home/user/ksp25/bin/secs.py --diff /home/user/ksp25/base/secs.json`,

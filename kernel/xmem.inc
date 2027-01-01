@@ -404,7 +404,10 @@ xm_dsp:
     push es
     KES
                                 ; ES = KERNEL_SEG: what the image reads the
-    mov ds, [es:xm_row+DRVR_SEG]    ; things it was handed through
+    mov ds, [xm_row+DRVR_SEG]       ; things it was handed through. NO `es:`
+                                ; on this read (kernel size pass 25, -1): DS
+                                ; is still the kernel's, every caller having
+                                ; just read [xm_kb] and [xm_svc] through it
     call COLD_SEG:wm_nest_pushd_x   ; SPEC.md 66.6.3 - .text, so far
     call far [es:xm_row+DRVR_DISP]
     pop es
@@ -414,30 +417,33 @@ xm_dsp:
 %endif
 
 ; -----------------------------------------------------------------------------
-; xm_ownbl - who is asking? (the SPEC.md 34.3 grant-stamping rule, reused)
+; WHO IS ASKING (the SPEC.md 34.3 grant-stamping rule, reused) is stamped HERE
+; and not in the image, for osapi_snd_fm's documented reason: inst_caller
+; reads [snd_inst] and the running task's T_INST, both of which are kernel
+; state, and a loaded image that had to ask would need an API slot of its own
+; to do it. Extended-memory blocks are stamped and force-freed at teardown
+; exactly like a SPEC.md 34.6 sound grant, so they use the same answer to the
+; same question rather than a second implementation that could drift from it.
 ;
-; in:       -
-; out:      BL = the instance slot to stamp: the dispatched callback's stamp
-;           if there is one, else the running task's. 0xFF = the kernel.
-; clobbers: BL (flags)
-;
-; Stamped HERE and not in the image, for osapi_snd_fm's documented reason:
-; snd_req_inst reads [snd_inst] and the running task's T_INST, both of which
-; are kernel state, and a loaded image that had to ask would need an API slot
-; of its own to do it. BL rather than AL because AX is the low half of a
-; 32-bit argument to two of the three callers.
-;
-; Extended-memory blocks are stamped and force-freed at teardown exactly like
-; a SPEC.md 34.6 sound grant, so they use the same answer to the same question
-; rather than a second implementation that could drift from it.
+; It was a routine, xm_ownbl, with two callers here that wanted different
+; halves of it: ALLOC and FREE want the owner in BL and DX (an argument) kept,
+; which is inst_caller_bx behind a DX bank; the COPY has DX dead and stores
+; the owner straight out of DH. Written at both (kernel size pass 25, -6 on
+; kern_big and kern_emu). kern_mega KEEPS the routine: kernel.asm's
+; osapi_xmem_sel and osapi_xmem_run call it, with a BH it must not spend.
 ; -----------------------------------------------------------------------------
+%ifdef KERN_MEGA
+; xm_ownbl - out: BL = the instance slot to stamp: the dispatched callback's
+;            stamp if there is one, else the running task's. 0xFF = the kernel.
+; clobbers: BL (flags). BL rather than AL because AX is the low half of a
+; 32-bit argument to its callers
 xm_ownbl:
     push dx
     call snd_req_inst           ; DH = the requesting instance
     mov bl, dh
     pop dx
     ret
-
+%endif
 ; -----------------------------------------------------------------------------
 ; xm_caps - what is left up there? (osapi slot 0x0106's body)
 ;
@@ -482,9 +488,9 @@ xm_caps:
 ; -----------------------------------------------------------------------------
 osapi_xmem_walk:
     call xm_have
-    mov ax, 1                   ; the refusal's AX, set either way: AX is no
-    je xm_alloc.stc             ; input, and the walk writes its own (size
-                                ; pass 14: xm_free's two-byte `stc / ret`)
+    je xm_e1                    ; no store: AX = 1 and CF = 1, xm_copy's own
+                                ; refusal (kernel size pass 25, -3: it loaded
+                                ; the 1 itself ahead of the test)
     push bp
     push dx
     mov dx, es                  ; xm_dsp hands the image ES = KERNEL_SEG, so
@@ -494,6 +500,30 @@ osapi_xmem_walk:
     pop bp
     ret
 %endif
+
+; -----------------------------------------------------------------------------
+; THE THREE "NO STORE" ANSWERS, one run (kernel size pass 25): xm_copy's and
+; the walk's AX = 1, xm_alloc's AX = 0 and xm_free's CF alone, each entering
+; where its own answer starts and all three leaving through one `stc / ret`.
+; They are still three ANSWERS - the codes differ and callers read them (the
+; file header) - in thirteen bytes less five.
+; -----------------------------------------------------------------------------
+xm_e1:                          ; "no store", AX = 1: nothing else written
+    mov ax, 1
+    SKIPF2                      ; test ax, imm16 over the xor: the flags it
+xm_a0:                          ; writes are the stc's to set. xm_alloc's:
+    xor ax, ax                  ; AX = 0
+xm_stc:                         ; ...and xm_free's own refusal, which is these
+    stc                         ; two bytes and wants AX left alone
+    ret
+%ifndef KERN_MEGA
+    nop                         ; PARITY PAD, never executed (kern_big and
+%endif                          ; kern_emu): this file is 19 bytes shorter
+                                ; there since kernel size pass 25, and
+                                ; gfx_blit4, font_run, the mouse and keyboard
+                                ; ISRs, cur_move, sch_isr and sch_switch sit
+                                ; past it (tests/unit/t_hotpar.py). ONE BYTE
+                                ; HELD FOR PARITY: pair it and it goes
 
 ; -----------------------------------------------------------------------------
 ; xm_alloc - first-fit a run of extended memory (osapi a door cell's body)
@@ -506,20 +536,14 @@ osapi_xmem_walk:
 ; -----------------------------------------------------------------------------
 xm_alloc:
     call xm_have
-    je .none
+    je xm_a0
     push bp
     mov bp, [xm_svc+XMV_ALLOC]  ; the ONE thing that differs from xm_free, so
     jmp short xm_free.stamp     ; it is loaded here and everything after it is
                                 ; shared. The label is xm_free's own local and
                                 ; not a new top-level one on purpose: a bare
                                 ; label between the two routines would
-                                ; re-parent xm_free's `.none` and NASM refuses
-                                ; to assemble the file
-.none:
-    xor ax, ax
-.stc:                           ; ...and xm_free's own refusal, which is these
-    stc                         ; two bytes and wants AX left alone
-    ret
+                                ; re-parent xm_free's locals
 
 ; -----------------------------------------------------------------------------
 ; xm_free - give a block back (osapi a door cell's body)
@@ -531,17 +555,22 @@ xm_alloc:
 ; -----------------------------------------------------------------------------
 xm_free:
     call xm_have
-    je xm_alloc.stc
+    je xm_stc
     push bp
     mov bp, [xm_svc+XMV_FREE]
 .stamp:                         ; ...and xm_alloc arrives HERE, having pushed
                                 ; exactly BP too - the arrival depths match,
                                 ; which is the property stkbalance checks
     push bx
-    call xm_ownbl               ; BL = who is asking. It must not spend BP,
-                                ; and it does not: xm_ownbl -> snd_req_inst ->
-                                ; inst_caller -> sch_currec touches BX and DH
-                                ; and nothing else
+%ifdef KERN_MEGA
+    call xm_ownbl               ; BL = who is asking (it keeps DX and BP)
+%else
+    push dx                     ; (DX:AX is the argument: inst_caller answers
+    call inst_caller_bx         ; in DH). BL = who is asking, BH = 0 - no
+    pop dx                      ; verb reads BH. It must not spend BP, and it
+                                ; does not: inst_caller -> sch_currec touches
+                                ; BX and DH and nothing else
+%endif
     call xm_dsp
     pop bx                      ; pop leaves CF alone, and BX is no output
     pop bp
@@ -579,36 +608,39 @@ xm_free:
 ; error codes, and a second opinion about what is too long is a second place
 ; to disagree.
 ; -----------------------------------------------------------------------------
+%if XMC_INST != XMC_DIR + 1
+  %error "xm_copy stores XMC_DIR and XMC_INST as one word"
+%endif
 xm_copy:
-    call kent_bp                ; KENT: push ax..bp - and the answer is written
-                                ; over the banked AX at .out (kernel size pass
-                                ; 17, -2: six pushes and six pops)
     call xm_have                ; ...and NO `push es`: nothing between here and
                                 ; the return writes ES. The one ES reference in
                                 ; the body is the `mov ax, es` READ below;
-                                ; xm_have, xm_ownbl and its chain never name
-                                ; it; and xm_dsp banks ES itself around the far
-                                ; call into the image, so even a driver that
-                                ; trashes it is covered. THAT IS NOW A
-                                ; DEPENDENCY rather than belt and braces, and
-                                ; it is named at xm_dsp
-    je .e1
+                                ; xm_have and inst_caller never name it; and
+                                ; xm_dsp banks ES itself around the far call
+                                ; into the image, so even a driver that trashes
+                                ; it is covered. THAT IS A DEPENDENCY rather
+                                ; than belt and braces, and it is named at
+                                ; xm_dsp
+    je xm_e1                    ; no store: AX = 1, CF = 1, nothing else written
+    push bp                     ; THREE BANKS AND NOT THE KENT FRAME (kernel
+    push dx                     ; size pass 25, -4, and ~130 clocks a copy):
+    push si                     ; BP, DX and SI are all this body spends. BX,
+                                ; CX and DI come back because nothing writes
+                                ; them - both transports' verbs bank every
+                                ; register but AX (XMV_COPY's contract; the
+                                ; image's xm_copy and kern_mega's mx_copy pop
+                                ; what they push on every path), xm_dsp spends
+                                ; BP alone and kern_mega's mega_selbase DX:AX -
+                                ; and AX is the answer, which the frame had to
+                                ; be written through
     mov bp, si                  ; bank the caller's conventional OFFSET, and
     mov si, xm_cblk             ; point SI at the block: every store below is
                                 ; then a disp8 form instead of a disp16 one.
                                 ; BP is free until the dispatch offset is
-                                ; loaded, and xm_ownbl preserves it (the same
-                                ; chain xm_alloc's tail relies on)
+                                ; loaded, and inst_caller preserves it
     mov [si+XMC_EXT], ax        ; the extended end, as handed to us
     mov [si+XMC_EXT+2], dx
     mov [si+XMC_LEN], cx
-    neg di                      ; DI's direction flag as 0/1 without a branch:
-    sbb al, al                  ; `neg` sets CF iff the operand was non-zero,
-    neg al                      ; `sbb al,al` turns that into 00/FF and `neg`
-                                ; into 0/1. It SPENDS DI, which is banked at
-                                ; entry and read nowhere below - the epilogue
-                                ; pops it.
-    mov [si+XMC_DIR], al
     mov ax, es                  ; the conventional end, as linear ES*16 + SI,
 %ifdef KERN_MEGA
     inc byte [sch_lock]         ; (kern_mega: from BEFORE the base is read -
@@ -631,22 +663,24 @@ xm_copy:
     adc dx, 0
     mov [si+XMC_CONV], ax
     mov [si+XMC_CONV+2], dx
-    call xm_ownbl
-    mov [si+XMC_INST], bl       ; SI is already the block xm_dsp hands the
-%ifndef KERN_MEGA               ; image at ES:SI, ES being KERNEL_SEG
+    call snd_req_inst           ; DH = who is asking (DX is dead: just stored)
+    cmp di, 1                   ; DI's direction flag as 0/1 without a branch
+    sbb al, al                  ; AND WITHOUT SPENDING DI: `cmp` borrows iff
+    inc ax                      ; it is 0, `sbb al, al` makes that FF/00 and
+                                ; `inc` 00/01 (the carry into AH is the next
+    mov ah, dh                  ; line's to overwrite) - and the pair goes
+    mov [si+XMC_DIR], ax        ; down as one word, XMC_DIR and XMC_INST. SI is
+                                ; already the block xm_dsp hands the image at
+%ifndef KERN_MEGA               ; ES:SI, ES being KERNEL_SEG
     inc byte [sch_lock]
 %endif
     mov bp, [xm_svc+XMV_COPY]
     call xm_dsp
-    dec byte [sch_lock]         ; dec leaves CF alone
-    jmp short .out
-.e1:
-    mov ax, 1
-    stc
-.out:
-    mov bp, sp                  ; KENT's frame is [bp][di][si][dx][cx][bx][ax]:
-    mov [bp+12], ax             ; the answer over the banked AX, and the ladder
-    jmp kret_bp                 ; pops it back with CF untouched
+    dec byte [sch_lock]         ; dec leaves CF alone, and so do the pops: the
+    pop si                      ; image's answer, AX and CF, as it gave them
+    pop dx
+    pop bp
+    ret
 
 ; -----------------------------------------------------------------------------
 ; xm_release_rec - force-free every block an instance holds, BY RECORD
@@ -688,11 +722,17 @@ xm_release_rec:
                                 ; AX and BX for this verb; it is HERE and not
                                 ; with the extended-grant sweep for both live
                                 ; teardown and ld_unreserve's abort path
-    push ax
-    KES                         ; ...AND THE NETWORK CARD'S, the same shape
+    push ax                     ; ...AND THE NETWORK CARD'S, the same shape
     mov bx, DRVC_NET * 256 + NETV_GONE ; (SPEC.md 72.13.4): ETHER.DRV drops the
     call drv_pkg_call_x         ; instance's sockets and, if it was the last
-    pop ax                      ; instance using it, gives its ring pool back
+    pop ax                      ; instance using it, gives its ring pool back.
+                                ; ES IS STILL THE KERNEL'S, with no second
+                                ; load (kernel size pass 25, -2, kern_mega
+                                ; -5): drv_pkg_call_x hands the caller's ES
+                                ; through and EMSV_GONE "keeps every register
+                                ; but AX" (drivers/ems/ems.asm's em_gone, the
+                                ; contract the AX bank above already leans
+                                ; on) - and with no EMS.DRV nothing ran
     call xm_have
     je .out                     ; no overlay, so no table and nothing to free
     mov bp, [xm_svc+XMV_RELINST]
@@ -763,10 +803,7 @@ xm_caps:
 ; out:      CF = 1 and AX = 0 - "no store", xm_alloc's .nostore answer
 ; clobbers: nothing else (flags)
 ; -----------------------------------------------------------------------------
-xm_alloc:
-    xor ax, ax
-    stc
-    ret
+; (xm_alloc's body is xm_copy's tail, below: kernel size pass 25, -2)
 
 ; -----------------------------------------------------------------------------
 ; xm_free - give a block back (a door cell). You cannot hold one.
@@ -784,11 +821,18 @@ xm_free         equ osapi_snd_fm    ; `stc` / `ret` - snd.inc's kern_small
 ; in:       ES:SI, DX:AX, CX, DI as SPEC.md 41.8 documents them
 ; out:      CF = 1 and AX = 1 - "no store", xm_copy's .e1 answer
 ; clobbers: nothing else (ES untouched, so restored by construction; flags)
+;
+; ...and xm_alloc's AX = 0 enters at its own `xor`, under a skip byte: the
+; two answers share the `stc / ret` (api_refuse, osapi_fsx_spk and the two
+; mouse cells name xm_copy for its AX = 1, CF = 1 - the flags a `test` writes
+; on the way are the refusal's to lose)
 ; -----------------------------------------------------------------------------
 xm_copy:
     mov ax, 1
+    SKIPF2                      ; test ax, imm16 over the xor
+xm_alloc:
+    xor ax, ax
     stc
-    ret
 
 ; -----------------------------------------------------------------------------
 ; xm_release_rec - free every block an instance holds. It holds none.
@@ -803,7 +847,7 @@ xm_copy:
 ; BUILD IT IS. instance.inc is not a file about extended memory, and a
 ; conditional there is one a fourth teardown site could forget - where a
 ; missing `call` fails silently, which is exactly how these three were lost in
-; the first place (SPEC.md 41.5).
+; the first place (SPEC.md 41.5). (The `ret` is the refusals' own, above.)
 ; -----------------------------------------------------------------------------
 xm_release_rec:
     ret

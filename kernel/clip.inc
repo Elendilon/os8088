@@ -94,7 +94,8 @@ clip_put:
     mov bp, es                  ; bank the caller's segment: the copy runs
                                 ; with DS pointed at it, and by then nothing
                                 ; in this module is readable any more
-    jcxz .empty
+    jcxz .drop                  ; CX = 0 EMPTIES it: the drop below is all of
+                                ; that, and its `jcxz` leaves with its CF = 0
     mov ax, cx                  ; AX = whole kilobytes, rounded up. CX carries
     cmp ax, CLIP_MAXKB * 1024   ; the byte count on, which is why the helper
     ja .toobig                  ; banks it; and the `never 0` clamp cannot
@@ -111,11 +112,17 @@ clip_put:
     cmp al, [clip_kb]           ; a BYTE: mem_bytes_kb answers 1..32 here (the
                                 ; ceiling above bounds it), so AH is 0
     je .room                    ; the same size: reuse the block outright
+.drop:
     call clip_drop              ; ...otherwise free THEN claim, because every
                                 ; byte in the old block is about to be
                                 ; overwritten and a regrow would need both
-                                ; blocks free at once to preserve them
-    mov bx, MEM_K_CLIP
+                                ; blocks free at once to preserve them. BX
+                                ; comes back MEM_K_CLIP, the claim's owner,
+                                ; and CF = 0 (its header)
+    jcxz .out                   ; AN EMPTY PUT ends here, taken: the one drop
+                                ; serves both (kernel size pass 25, -3: it was
+                                ; a second `call clip_drop` and a skip byte
+                                ; past the copy)
 %ifdef OS88_COMPACT
     push word [mem_pinseg]      ; THE SOURCE IS PINNED ACROSS THE CLAIM (SPEC.md
     mov [mem_pinseg], bp        ; 66.3 rule 5): the caller's text is very
@@ -136,7 +143,7 @@ clip_put:
                                 ; claim that outlives the app that filled it -
                                 ; so it is long-lived by design and exactly
                                 ; the shape that ends up mid-arena. BX IS
-                                ; STILL MEM_K_CLIP from the claim above -
+                                ; STILL MEM_K_CLIP from clip_drop above -
                                 ; mem_claim's header is "clobbers: DX (an
                                 ; output) and the flags", and files.inc:399
                                 ; is the worked example that cost SPEC.md
@@ -154,13 +161,10 @@ clip_put:
                                 ; addressing SS and kret_bp being a run of pops
                                 ; and a ret. Do not re-add a `push cs / pop ds`
                                 ; here: it wrote a register nobody read
-    jmp short .out              ; CF = 0: `xor di, di` cleared it and REP
-.empty:                         ; MOVSB writes no flag
-    call clip_drop              ; ...and CF = 0 out of clip_drop too (its
-    db 0xA8                     ; header says so), which test al, imm8 over the
-.toobig:                        ; stc keeps (kernel size pass 15); `.toobig`
-    stc                         ; enters at its own `stc`
-.out:
+    SKIPF1                      ; CF = 0: `xor di, di` cleared it, REP MOVSB
+.toobig:                        ; writes no flag, and nor does test al, imm8
+    stc                         ; over the stc (kernel size pass 15);
+.out:                           ; `.toobig` enters at its own `stc`
     pop es                      ; POP touches no flags, so the answer above
     pop ds                      ; rides out through all nine of them
     jmp kret_bp
@@ -181,34 +185,29 @@ clip_put:
 ; -----------------------------------------------------------------------------
 clip_get:
     push si                     ; NO BX OR DX BANK: nothing below writes
-    push di                     ; either - clip_size spends AX alone and the
-    push ds                     ; copy CX/SI/DI - so the pair pushed for
-                                ; nobody (kernel size pass 10: 4 bytes)
-    call clip_size              ; the slot below IS this test: it answers
-    jc .empty                   ; CF=1 with AX=0 when empty and CF=0 with the
-                                ; length otherwise, which is the pair of facts
-                                ; wanted here. One copy of it, not two
-    cmp cx, ax
-    jbe .fits
-    mov cx, ax                  ; the buffer is bigger than the text
-.fits:
-    push cx
-    mov ds, [clip_seg]          ; DS:SI = the clipboard, ES:DI the caller's
-    xor si, si
-    rep movsb                   ; AX is untouched from clip_size to the ret,
-                                ; so the whole length rides out unbanked; and
-                                ; DS stays the clipboard's for three more
-                                ; instructions - `pop cx` addresses SS, `clc`
-                                ; writes a flag, and .out's own `pop ds` is
-                                ; two lines down. A `push cs / pop ds` here
-                                ; wrote a register nobody read
-    pop cx                      ; CF = 0 from the `xor si, si` above: neither
-    SKIPF2                      ; `rep movsb` nor a pop writes a flag - and
-                                ; nor does test ax, imm16 over .empty's mov
-                                ; write CF (kernel size pass 20, -1)
-.empty:
-    mov cx, ax                  ; 0 - clip_size's AX - and CF is still its 1:
-.out:                           ; `mov` writes no flag (kernel size pass 17, -1)
+    push di                     ; either - the copy spends CX/SI/DI - so the
+    push ds                     ; pair pushed for nobody (kernel size pass 10:
+                                ; 4 bytes)
+    mov ax, [clip_bytes]        ; the WHOLE length, 0 = empty - and AN EMPTY
+    cmp cx, ax                  ; CLIPBOARD TAKES THE SAME PATH (kernel size
+    jbe .fits                   ; pass 25, -2: a `call clip_size`, a `jc` and
+    mov cx, ax                  ; an arm of its own were here): min(capacity,
+.fits:                          ; 0) is 0, so the `rep` moves nothing through
+    mov ds, [clip_seg]          ; a DS of 0 - a null selector on kern_mega,
+    xor si, si                  ; legal to LOAD and never used - and the
+    rep movsb                   ; answers are the empty ones: AX = CX = 0,
+                                ; CF = 1. DS:SI = the clipboard, ES:DI the
+                                ; caller's; AX is untouched from the load to
+                                ; the ret, so the whole length rides out
+                                ; unbanked; and DS stays the clipboard's for
+                                ; two more instructions, neither of which
+                                ; reads it. A `push cs / pop ds` here wrote a
+                                ; register nobody read
+    mov cx, si                  ; the bytes COPIED: SI counted them up from 0
+                                ; (DF = 0, SPEC.md 1 rule 3) - where a push
+                                ; and a pop of CX bracketed the copy
+    cmp ax, 1                   ; CF = 1 exactly when it was empty: clip_size's
+                                ; own answer, by its own compare
     pop ds
     pop di
     pop si
@@ -237,22 +236,30 @@ clip_size:
                                 ; something different; the contract is
                                 ; "clobbers: AX (the output) and the flags",
                                 ; so no caller may read them.
+%ifdef KERN_BIG
+%ifndef KERN_MEGA
+    nop                         ; PARITY PAD, never executed (kern_big and
+%endif                          ; kern_emu): events.inc and this file are 31
+%endif                          ; bytes shorter there since kernel size pass
+                                ; 25, and ui_task sits past them
+                                ; (tests/unit/t_hotpar.py). ONE BYTE HELD FOR
+                                ; PARITY: pair it and it goes
 
 ; -----------------------------------------------------------------------------
 ; clip_drop - give the block back and forget it (module-internal)
-; in:  nothing; out: CF = 0 (every register preserved but BX; the other flags
-;      are not - see the `ret` below, which is where the two call sites are
-;      audited). BX is not banked: clip_put's first call loads BX itself next
-;      and its second (.empty) leaves through kret_bp, which pops it (kernel
-;      hot-paths pass 1, size: -2)
+; in:  nothing; out: CF = 0, BX = MEM_K_CLIP - the owner clip_put's claim wants
+;      next (kernel size pass 25, -3: it loaded it again) - and DX SPENT: both
+;      call sites are clip_put's, whose claim answers in DX and whose `.out`
+;      leaves through kret_bp, which pops it (-2). AX is preserved (the KB
+;      clip_put's claim is about to ask for); the other flags are not - see
+;      the `ret` below, which is where the call site is audited
 ; -----------------------------------------------------------------------------
 clip_drop:
     push ax
-    push dx
+    mov bx, MEM_K_CLIP          ; (mem_free keeps it: "clobbers: nothing else")
     mov dx, [clip_seg]          ; loaded ONCE and tested, where the old code
     or dx, dx                   ; compared the word in memory and then loaded
     je .out                     ; the same word again
-    mov bx, MEM_K_CLIP
     call mem_free               ; a refusal cannot happen (we hold it) and
                                 ; would still leave the three fields below
                                 ; consistent with an empty clipboard
@@ -268,17 +275,14 @@ clip_drop:
                                 ; falls to .toobig with all three just zeroed
                                 ; here, and `je .room` needs [clip_kb] == AL
                                 ; >= 1 which needs a live clip_seg
-    pop dx
     pop ax
-    ret                         ; no pushf/popf: both call sites are in
-                                ; clip_put and neither reads the flags - the
-                                ; first is followed by `mov bx,MEM_K_CLIP` and
-                                ; a mem_claim that sets CF itself, the second
-                                ; (.empty) RETURNS this CF = 0 as clip_put's
-                                ; answer - both paths end on OR or XOR, which
-                                ; clear it. The contract line above is the
-                                ; whole contract, this proc being
-                                ; module-internal
+    ret                         ; no pushf/popf: the one call site is in
+                                ; clip_put, which reads no flag but the CF an
+                                ; EMPTY put RETURNS as its answer - 0 on both
+                                ; paths, which end on OR or XOR (`mov`, `pop`
+                                ; and its `jcxz` write none). The contract
+                                ; line above is the whole contract, this proc
+                                ; being module-internal
 
 section .text
 
