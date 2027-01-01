@@ -44,8 +44,8 @@ Two verdicts, each on a fresh boot of each machine:
 
   iconmove  a fourth boot (Hercules): A:/APPS open, then PAINT.O88 - and
             the icon store and the window's listing SURVIVE the launch that
-            used to evict them (SPEC.md 50.6.13.1): each at a new base, its
-            bytes equal, ico_seg / the window's FS_VSEG (and fm_vseg, when it
+            used to evict them (SPEC.md 50.6.13.1): moved if a claim landed
+            on them (one of the two must be), its bytes equal, ico_seg / the window's FS_VSEG (and fm_vseg, when it
             named it) re-pointed. The moves' guest cycles are printed
   dirwmove  ...and the READ-AHEAD moves too (SPEC.md 50.6.13.2): every
             mem_evmv of the MEM_P_DIRW record copies its 13.5KB to a new
@@ -387,6 +387,7 @@ def move_leg(machine):
                 t0 = None
         bad += dirw_verdict(m, tr, machine)
         bad += if_verdict(tr, machine)
+        moved = 0
         for k, word in (("ICO", "ico_seg"), ("VIEW", "FS_VSEG")):
             if k not in after:
                 bad.append("iconmove (%s): the launch EVICTED the %s cache "
@@ -395,7 +396,14 @@ def move_leg(machine):
                 continue
             b0, d0 = before[k]
             b1, d1 = after[k]
-            ok = (b1 != b0 and d1 == d0 and wa[word] == b1)
+            # A cache the launch's claims never reach has nothing to move for:
+            # since kernel size pass 25 the heap starts 1.5KB lower and
+            # Paint's claims end below the icon store, which stands where it
+            # stood. What the user has is the same - the bytes kept and the
+            # word naming them - and ONE of the two must still have moved, or
+            # this leg has stopped driving mem_evmv
+            moved += b1 != b0
+            ok = (d1 == d0 and wa[word] == b1)
             if k == "VIEW" and wb["fm_vseg"] == b0:
                 ok = ok and wa["fm_vseg"] == b1
             if not ok:
@@ -405,9 +413,14 @@ def move_leg(machine):
                                "equal" if d1 == d0 else "CHANGED", word,
                                wa[word], wa["fm_vseg"]))
             else:
-                print("ok   iconmove (%s): %s moved %04X -> %04X, its %d "
-                      "bytes equal, %s re-pointed" % (machine, k, b0, b1,
-                                                      len(d0), word))
+                print("ok   iconmove (%s): %s %s %04X -> %04X, its %d "
+                      "bytes equal, %s names it" % (
+                          machine, k, "moved" if b1 != b0 else "stood",
+                          b0, b1, len(d0), word))
+        if not moved and len(after) == len(before):
+            bad.append("iconmove (%s): NEITHER cache moved - the launch no "
+                       "longer reaches one, so mem_evmv was not driven"
+                       % machine)
         print("     mem_evmv moves: %s cycles each (%s ms at 4.77 MHz)" % (
             cyc, ["%.1f" % (c / 4772.727) for c in cyc]))
         motor_off(m)
