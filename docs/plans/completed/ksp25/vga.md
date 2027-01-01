@@ -1,5 +1,21 @@
 # ksp25 agent "vga" - kernel/vga12.inc
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+All of IN HAND is committed as one batch. Proof: `t_vga.py`, base bytes against
+tip bytes, over every kind (span, blit4, blitp, fill, gray, pat, save, rest,
+scroll, spans, pts): kern_big 2,200 cases and kern_small, 0 mismatches;
+kern_mega 0 mismatches in every kind but `fill`, which the harness cannot run
+there on the BASE either (same source as kern_big's, which passes). Gates: the
+four builds (hotpar green, t_khpknobs included), stkbalance 0, ovlchk,
+checkdocs.
+
+| kernel | `.text` | `.vga` | `.lowbss` | resident |
+|---|---:|---:|---:|---:|
+| kern_big / kern_emu | -26 | -80 | -2 | **-108** |
+| kern_small | -10 | - | 0 | **-10** |
+| kern_mega | -108 | - | -2 | **-110** |
+
 Kernel size pass 25 ([BRIEF.md](BRIEF.md)), the RESIDENT agent for
 `kernel/vga12.inc` (the VGA planar primitives, SPEC.md 5). Branch
 `ksp25-vga`, base `f04724c0a` (the brief's commit, build 897). Figures are
