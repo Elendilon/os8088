@@ -179,7 +179,11 @@ EMPTY file arrived two bytes long** on kern_big, kern_emu and kern_mega
 stored it, so the create wrote two bytes of the copy buffer). `.cold` -2;
 `fcpcopy` copies an empty file now and compares it.
 
-Nothing of the five is left.
+Nothing of the five is left. One scoped soak of the rows that cover them, once,
+after the last: **78 passed, 0 failed, 0 skipped** (the 1bpp fills and blits,
+the copy engine on all three kernels, the cloner and the image verbs, the
+reflection under Bochs and on 86Box's 286, the timers); `fcpcopy` and
+`mega-fcpcopy` copied the empty file.
 
 And about 700 smaller ideas in the notes' IDEAS lists. The largest single ones,
 all estimates: `mega_claimregrowf` -95 (mega-e 35), `spl_step`'s shared frame
