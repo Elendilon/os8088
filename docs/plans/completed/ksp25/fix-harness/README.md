@@ -18,3 +18,4 @@ the planted bytes. `KSP25_H` names the directory `lst.sh` wrote to (`/tmp/h`).
 
     python3 t_softgfx.py big|small|emu|mega 400 7 --cost
     python3 t_filecp.py big|small|emu|mega 5000 2 --cover
+    python3 t_megasvc.py 6000 9 [--cost]           # needs base-mega and new-mega

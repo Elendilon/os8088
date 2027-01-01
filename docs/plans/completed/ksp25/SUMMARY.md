@@ -165,6 +165,7 @@ Every one is in its area's DEFECTS FOUND, with the routine and the fix.
 |---|---|---|
 | `gfx-softgfx` (softgfx.inc S1-S7) | `.text` -76 big / emu / mega, -70 small; every 1bpp fill, save, restore, span and blit faster | `t_softgfx.py`, 14 planted breaks |
 | `assoc`'s batch B (filecp.inc) | `.cold` -50 big / emu, -59 mega; FILECP.DRV -44 image / -28 packed (kern_small) | `t_filecp.py`, 8 planted breaks |
+| `mega-b` batch 2 (the reflection, R1-R16) | kern_mega -102: `.text` -54, `.mega` -48, `MEGA_RESIDENT` -512; every reflection faster (-50 to -75 clocks on LOW_SEG) | `t_megasvc.py`, 14 planted breaks; `megarmb286` on 86Box's 286 |
 
 And one defect `t_filecp.py` found, fixed in a commit of its own: **a copied
 EMPTY file arrived two bytes long** on kern_big, kern_emu and kern_mega
@@ -176,7 +177,6 @@ What is left has its text in `wip/`, and `wm_timer` is in `wm-a.md`:
 
 | | est. | why not |
 |---|---:|---|
-| `mega-b` batch 2 (the reflection, R1-R16) | -130 kern_mega | the hottest kern_mega path, half applied; R10 runs only on a 286's reset path |
 | `m-disk`'s clone registers (diskops.inc) | -280 of DISKOPS.DRV's image | it writes the user's disks and has no harness |
 | `wm_timer` (wm-a item 18) | -3 | wrong as drafted: it armed the gate before storing the deadline |
 

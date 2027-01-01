@@ -9,7 +9,6 @@ beside the note, which says what each hunk is and what is unproved.
 
 | file | what | est. | read |
 |---|---|---:|---|
-| `mega-b-wip.patch`, `mega-b-r286.old` | the reflection, batch 2 (R1-R16), half applied; R10 needs a real 286 path (86Box `vm/286`) | -130 kern_mega | `../mega-b.md` |
 | `m-disk-wip.patch` | diskops.inc, the disk clone's registers; wants a harness over the clone's read, write and seek first | -280 DISKOPS.DRV | `../m-disk.md` |
 
 Delete a file when its batch lands or is written off.

@@ -8,10 +8,44 @@ note gives; os88ovlchk and stkbalance accept `mega_pcout_n`'s `retf 10`. Gates:
 
 kern_mega: `.cold` **-46**; the other kernels byte-identical.
 
-**DEFERRED: batch 2 (the reflection, R1-R16, about -130 est.)**. It was
-half-applied and unproved, on the hottest kern_mega path, and part of it
-(R10) runs only on a real 286's reset path. It is out of the tree; the text is
-in `docs/plans/completed/ksp25/wip/mega-b-wip.patch` and the table below.
+**Batch 2 (the reflection, R1-R16) is LANDED too** (the harness agent, in a
+commit of its own): all sixteen rows of the table below, R1-R9 as the draft
+had them and R10-R16 written from the table. Five things more:
+
+* `mega_svc_lo`'s two `int 3`s fall into ONE `hlt` loop (`jnc .rsvc`): the
+  drop's address stays its own (`.rdown`, `tests/megarmb286.py`) (`.text` -2);
+* `mega_dsimg`'s `ss:` parity byte went with the odd byte (IDEA 31, `.text` -1);
+* `mega_cs2ds`'s `clc` (IDEA 19, `.mega` -1), `mega_gpw`'s opcode test without
+  CL (IDEA 8, `.mega` -3), and the PARITY PAD in front of `mega_gpfix`
+  (`.mega` -1): an even shift from `mega_gpfix` on without it.
+
+| kern_mega | `.text` | `.mega` | all sections | `MEGA_RESIDENT` |
+|---|---:|---:|---:|---:|
+| | **-54** | **-48** | **-102** | 60,928 -> 60,416 |
+
+No other kernel moves. No hot routine of `mega-e`'s list is at an odd shift
+(`mega_cs2ds`, the fault path's, is).
+
+Proof: `fix-harness/t_megasvc.py` runs both kernels' `mega_svc` in PROTECTED
+MODE under unicorn - a GDT and an LDT as `mega_enter` builds them, the caller
+on LOW_SEG, on a stack of its own with one lent and with none, and on the lent
+one; down by CR0 (a 386) or by the RESET (a 286: every register thrown away, in
+at 40:67, the 8259 re-initialised behind its back or not, the 765 owing its
+four SENSEs or not); a BIOS that answers with other registers, flags, ES, DS,
+ticks and caught IRQs. 12,000 reflections, 0 differ: the registers, IF, SS:SP
+and IVT the BIOS is entered with, every OUT in order, every routine called out
+to, and the registers, FLAGS, stack and kernel words the caller gets. Fourteen
+planted breaks go red. It found the draft's one hole while it was being
+applied: the front half without its reordered pushes (#GP). Not in it: the
+knob arms (`MEGADIAG`, `PICLOSE`, the `MEGATRAP` log: each assembled, and the
+two that read AL after the patches reload it), and IDEAS 8, 19 and 31, which
+are by reading. **R10 on a 286**: `megarmb286` green on 86Box's 286-victory.
+
+286 clocks, by the manual's table, `mega_svc` to its `iret`, a BIOS of none:
+LOW_SEG service 3,900 -> 3,824 (286), 3,697 -> 3,634 (386); IRQ 3,898 -> 3,825
+and 3,289 -> 3,231; a lent stack -36 to -62. One way is slower: a software int
+on a program's own stack with none lent, +38 clocks, which is the fault that
+closes the program.
 
 Kernel size pass 25 (`BRIEF.md`), KERN_MEGA agent `mega-b`. Range:
 `kernel/mega.inc` lines 3062-5562 at the base `f04724c0a` - `mega_pcin_*` /

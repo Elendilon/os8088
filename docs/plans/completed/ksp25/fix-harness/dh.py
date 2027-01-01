@@ -101,6 +101,38 @@ def clocks(ins, cx, cl, taken):
     raise KeyError("no clocks for %s %s" % (m, ins.op_str))
 
 
+def clocks286(ins, cx, cl, taken):
+    """286 clocks in PROTECTED MODE, off the 80286 manual's tables (no wait
+    states, a word at an odd address not charged): kern_mega's own path"""
+    m = ins.mnemonic; ops = ins.operands; o = [x.type for x in ops]
+    mem = X86_OP_MEM in o
+    segs = ("ds", "es", "ss", "cs")
+    sreg = [i for i, x in enumerate(ops) if x.type == X86_OP_REG and ins.reg_name(x.reg) in segs]
+    if m.startswith("rep"): return 5 + 4 * cx
+    if m == "push": return 5 if mem else 3
+    if m == "pop": return 20 if sreg else 5
+    if m == "mov":
+        if sreg and sreg[0] == 0: return 19 if mem else 17
+        if not mem: return 2
+        return 3 if o[0] == X86_OP_MEM else 5
+    if m[0] == "j" and m not in ("jmp", "jcxz"): return 9 if taken else 3
+    t = {"pusha": 17, "pushaw": 17, "popa": 19, "popaw": 19, "pushf": 3, "popf": 5, "jmp": 9, "ljmp": 25, "call": 11 if mem else 9, "lcall": 28, "ret": 13, "retf": 27,
+         "iret": 33, "cli": 3, "sti": 2, "nop": 3, "clc": 2, "stc": 2, "cmc": 2, "cld": 2, "cbw": 2, "cwde": 2, "cwd": 2, "cdq": 2, "in": 5, "out": 3, "les": 21, "lds": 21, "lgdt": 11, "lidt": 12,
+         "smsw": 2, "lmsw": 3, "lldt": 17, "xchg": 5 if mem else 3, "mul": 24 if mem else 21, "int": 40, "int3": 40, "hlt": 2, "jcxz": 10 if taken else 4, "loop": 10 if taken else 4,
+         "loopne": 10 if taken else 4, "lea": 3, "xlatb": 5, "lahf": 2, "sahf": 2}
+    if m in t: return t[m]
+    if m in _SH:
+        n = 1 if len(ops) < 2 or o[1] == X86_OP_IMM and ops[1].imm == 1 else ops[1].imm if o[1] == X86_OP_IMM else cl
+        return (7 if mem else 2) if n == 1 and (len(ops) < 2 or o[1] == X86_OP_IMM) else (8 if mem else 5) + n
+    if m in ("inc", "dec", "not", "neg"): return 7 if mem else 2
+    if m in ("add", "sub", "and", "or", "xor", "adc", "sbb", "cmp", "test"):
+        if mem: return 6 if m in ("cmp", "test") else 7
+        return 3 if o[1] == X86_OP_IMM else 2
+    if m in ("stosw", "stosb"): return 3
+    if m in ("lodsw", "lodsb", "movsw", "movsb"): return 5
+    raise KeyError("no 286 clocks for %s %s" % (m, ins.op_str))
+
+
 class DK(K):
     """kh.K with a cost meter and named stubs."""
     def __init__(self, prefix):
@@ -110,20 +142,21 @@ class DK(K):
         self.meter = False
         self._prev = None
         self.trace = None
+        self.price = lambda ins, cx, cl, taken: max(clocks(ins, cx, cl, taken), 4 * ins.size)
 
     def _cost_hook(self, uc, addr, size, ud):
         p = self._prev
         if p is not None:
             ins, a, cx, cl = p
             taken = addr != a + ins.size
-            self.cost += max(clocks(ins, cx, cl, taken), 4 * ins.size)
+            self.cost += self.price(ins, cx, cl, taken)
             self._prev = None
         ins = self._ic.get(addr)
         if ins is None:
             ins = next(_MD.disasm(bytes(uc.mem_read(addr, 15)), 0))
             self._ic[addr] = ins
         if p is not None and p[1] == addr and ins.mnemonic.startswith("rep"):
-            self.cost -= max(clocks(p[0], p[2], p[3], False), 4 * p[0].size)
+            self.cost -= self.price(p[0], p[2], p[3], False)
             self._prev = p              # a rep is hooked once an element
             return
         cx = uc.reg_read(UC_X86_REG_CX)
