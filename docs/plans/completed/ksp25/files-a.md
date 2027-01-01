@@ -19,6 +19,23 @@ and 0). They were NOT yet gated by `make` when this note was first committed;
 `/home/user/ksp25/handoff/files-a-wip.patch` is the whole diff. The BASE AND
 TIP table and the per-item status are updated by the commits after it.
 
+## LANDED (2027-01-01, landing agent land-a) - supersedes STATE and IN HAND
+
+All 26 items of TAKEN landed as written. Final assembled figures (`secs.py`):
+**kern_big -155** (`.text` -1, `.cold` -154), **kern_small -125** (-1, -124),
+**kern_emu -155**, **kern_mega -160** (-1, -159); boot-once `.ovl` -44 / -44 /
+-44 / -47. Every hunk was re-read with its callers.
+
+What IN HAND still owed: a unicorn run over the base's and the tip's own
+assembled bytes, kern_big, kern_small and kern_mega, 110,400 comparisons, 0
+differ: `pth_pop` / `pth_leaf` / `pth_push` (12,000 random blocks a kernel,
+unterminated ones included), `fm_clamp_scroll`, `fm_brect`, `fmv_winof`,
+`fmv_ifirst` / `fmv_inext`, `fmv_dient`, `fmv_ld_ent`, `fmv_get_icon` with and
+without a listing claim, `fm_measure`, kern_small's `fmv_demote` and
+`fmv_owner`. Item 0's boot read was NOT done (agents run no rows): it stands
+on `.bss` arriving zeroed (`t_bsssentinel`, green), and any boot row covers it.
+Gates: the four makes (fast tier, hotpar), stkbalance 0 unbalanced, checkdocs.
+
 ## BASE AND TIP
 
 `os88rdiff`, working tree against `f04724c0a`:
