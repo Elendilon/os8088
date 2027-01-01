@@ -1507,8 +1507,10 @@ ff_groups:
     push ax                     ; is turned, the VGA's bands and cast, a ring card's first map
     test byte [ff_ent + FFD_FLAGS], FFDF_LIST
     jnz .fr
+%ifdef FF_TEST
     cmp byte [ff_ent + FFD_ID], FFC_CAST
     je .fr
+%endif
     mov al, FFC_ART
     cmp byte [ff_card], FFK_VGA
     je .fc
@@ -1703,7 +1705,9 @@ ff_dest:
     FF_DEST FFC_BALL, 0, FFK_ALL, ff_link + FFL_BALL0
     FF_DEST FFC_BALL, 1, FFK_VGA, ff_link + FFL_BALL1
     FF_DEST FFC_ART, 0, FFK_VGA, ff_scr
+%ifdef FF_TEST
     FF_DEST FFC_CAST, 0, FFK_VGA, ff_scr ; (and it stays there: ff_castin)
+%endif
     FF_DEST FFC_ART, 0, FFK_ALL, ff_link + FFL_IMG0
     FF_DEST FFC_ART, 1, FFK_HERC, ff_hp2
     FF_DEST FFC_ART, 1, FFK_CGA, ff_link + FFL_POSE
@@ -2156,8 +2160,10 @@ ff_ptotal:
     je .e
     cmp byte [ff_ent + FFD_ID], FFC_BALL
     je .e
+%ifdef FF_TEST
     cmp byte [ff_ent + FFD_ID], FFC_CAST
     je .e
+%endif
 .cnt:
     mov al, [ff_ent + FFD_PLEN + 1]
     xor ah, ah
@@ -2277,11 +2283,13 @@ ff_main:
     jnc .art
     jmp .done
 .art:
-    call ff_castin              ; (the staging buffer's work is done: its 64KB
-    jnc .start                  ; go back for the game's length, but where the table's
-    mov dx, [ff_scr]            ; cast was read last and lives there - a mem slot is
-    call ff_dropclaim           ; legal in a bracket, SPEC.md 53.7, and a free
-.start:                         ; moves nothing)
+%ifdef FF_TEST
+    call ff_castin              ; (but where the table's cast was read last and lives there: the test build's table
+    jnc .start                  ; alone has one, FLIPPER-SPEC 121)
+%endif
+    mov dx, [ff_scr]            ; (the staging buffer's work is done: its 64KB go back for the game's length - a mem
+    call ff_dropclaim           ; slot is legal in a bracket, SPEC.md 53.7, and a free moves nothing)
+.start:
     xor ax, ax
     mov [ff_err], al            ; (FFERR_NONE)
     mov [ff_tabin], al          ; (a game writes among the table's code)
@@ -2476,10 +2484,12 @@ ff_main:
     cmp al, FFX_NEW             ; a new game: the table's song from its top
     jne .c5
     call ff_sndsong
+%ifdef FF_TEST
     cmp byte [ff_lent], 0       ; (a cast that help never gave back: asked for again)
     je .c6
     call ff_castrd
 .c6:
+%endif
     jmp .frame
 .c5:
     cmp al, FFX_MUS
@@ -2660,10 +2670,14 @@ ff_help:
     jnc .got
     call ff_dropshell           ; (SHELL: its part, if it stayed, is worth less)
     jnc .ask
+%ifdef FF_TEST
     cmp byte [ff_cast], 1       ; THE CAST'S CLAIM IS LENT, and read again as help shuts
     mov al, FFEN_MEM            ; (FLIPPER-SPEC 121.5): 4.5 s, and only when memory is short
     je .lend
+%endif
+    mov al, FFEN_MEM
     jmp .no
+%ifdef FF_TEST
 .lend:
     xor dx, dx
     call ff_castgo
@@ -2671,6 +2685,7 @@ ff_help:
     mov dx, [ff_scr]
 %if FF_SCRATCH < FFH_VGAB
  %error "ff_help: the cast's claim holds what help keeps of the VGA's memory"
+%endif
 %endif
 .got:
     mov [ff_hclm], dx
@@ -2777,10 +2792,12 @@ ff_help:
     pop es
     ret
 .free:
+%ifdef FF_TEST
     cmp byte [ff_lent], 0
     je .own
     jmp ff_castrd
 .own:
+%endif
     mov dx, [ff_hclm]
     or dx, dx
     jz .f
@@ -3282,6 +3299,7 @@ ff_ballmore:
     xor cx, cx
     ret
 
+%ifdef FF_TEST
 ; ff_castin - WHAT STANDS IN ONE PLACE AND CHANGES ITS PICTURE (FFC_CAST, the VGA's:
 ; FLIPPER-SPEC 121) is at the staging buffer's front: the module is told. CF = 1: the
 ; table has none, and ff_ent is not its entry. Clobbers all but DS, ES
@@ -3326,6 +3344,7 @@ ff_castrd:
 .r:
     pop es
     ret
+%endif
 
 %include "ffunz.inc"            ; fpk_unpack
 %include "ffcode.inc"           ; fpc_unpack: that, and the package's own streams
@@ -3443,8 +3462,10 @@ FFVAR ff_ent, FFD_SIZE          ; a directory entry
 FFVAR ff_hent, FFD_SIZE         ; HELP (ff_help): its chunk's directory entry
 FFVAR ff_hseg, 2                ; ...a segment over the module's room...
 FFVAR ff_hroom, 2               ; ...the room's bytes
+%ifdef FF_TEST
 FFVAR ff_cast, 1                ; this table has a cast (FFC_CAST), and...
 FFVAR ff_lent, 1                ; ...help has its claim, or could not read it again
+%endif
 FFGRP 50
 FFVAR ff_hclm, 2                ; ...the VGA's claim, while help is open
 FFVAR ff_hk, 2                  ; ...its keys, as ff_hread last saw them

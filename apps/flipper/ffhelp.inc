@@ -121,17 +121,21 @@ ffv_v_help:
     cmp ah, FFHV_TICK
     je .tick
 %ifdef HP_VGA
+ %ifdef FF_TEST                 ; (ffcast.inc: the test build's)
     cmp ah, FFHV_CAST
     je .cast
+ %endif
 %endif
     call fhp_mend               ; FFHV_MEND
     jmp short .ok
 %ifdef HP_VGA
+ %ifdef FF_TEST
 .cast:
     cmp word [ffv_cvb], 0       ; (a cover's map lies over what reads it)
     jne .ok
     call ffv_cst_here
     jmp short .ok
+ %endif
 %endif
 .tick:
     call fhp_tick

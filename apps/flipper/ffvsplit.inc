@@ -623,40 +623,43 @@ ffv_zlamps:
     push cx
     push si
     push es
+    push ds
+    push bx
+    push bp
     mov cl, [bx + PG_COST]
     sub cl, FFV_PGC
     xor ch, ch
     mov di, [bx + PG_SRC]
-    mov es, [ffv_cseg]
+    mov ax, [ffv_cseg]
+    mov es, ax
+    mov ds, ax
     mov si, di                  ; (its place in the lists is its place in the room)
-    sub si, [es:FFZB_ROOM]
+    sub si, [FFZB_ROOM]
     sub si, 3 * FFV_ZN
+    mov bp, [FFZB_OFF]
+    mov ax, [FFZB_ON]           ; (SS is not where they are: BP and AX go by way of BX)
+    push ax
 .l:
-    push si
+    pop ax
+    push ax
+    mov bx, bp
     shr dh, 1
-    jnc .c
-    mov ax, 3F3Fh
-    stosw
-    stosb
+    jc .white
     shr dl, 1
-    jmp short .ln
-.c:
-    shr dl, 1
-    mov ax, [es:FFZB_OFF]
     jnc .o
-    mov ax, [es:FFZB_ON]
+    xchg ax, bx
 .o:
-    add si, ax
-    push ds
-    push es
-    pop ds
-    movsw
-    movsb
-    pop ds
+    mov ax, [bx + si]
+    stosw
+    mov al, [bx + si + 2]
+    stosb
 .ln:
-    pop si
-    add si, 3
+    add si, byte 3
     loop .l
+    pop ax
+    pop bp
+    pop bx
+    pop ds
     pop es
     pop si
     pop cx
@@ -670,6 +673,12 @@ ffv_zlamps:
     pop es
     pop si
     ret
+.white:
+    shr dl, 1
+    mov ax, 3F3Fh
+    stosw
+    stosb
+    jmp short .ln
 
 ; ffv_zball - the ball's flare, a frame when it is due, then its own colours again.
 ; Clobbers AX, BX, CX, DX, ES

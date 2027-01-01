@@ -38,12 +38,14 @@ FFOV_STAYS  equ 18              ; images his head stays under the board, once it
 FFOV_EYEY   equ 295             ; units: a ball over this is over his eyes (line 246)
 FFOV_BEAT   equ 28              ; steps from one of a swimmer's pictures to his next, a fifth of a second...
 FFOV_AHEAD  equ 4               ; ...or so many before that, in an image that has all the time...
-FFOV_EASE   equ 160             ; ...PIT counts less that he asks for, for each step he waits...
-FFOV_BEATL  equ 40              ; ...and as many more as he waits for an image with the time, and then no longer
+FFOV_EASE   equ 60              ; ...PIT counts less that he asks for, for each step he waits...
+FFOV_BEATL  equ 36              ; ...and as many more as he waits for an image with the time, and then no longer
 %if FFOV_BEATL * FFOV_EASE > 7200
  %error "ffov_draws: the diver asks for less than nothing"
 %endif
+FFOV_LATEB  equ 12              ; ...who stands, and may
 FFOV_LATED  equ 6               ; (...images for the rest of a picture that is begun)
+FFOV_POSED  equ 900
 FFOV_LOST   equ 4200            ; PIT counts to the sync: AN IMAGE THAT HAS NO MORE when it comes to who is drawn is
                                 ; late whatever is done, and stands a refresh longer: it has all that time
 FFOV_CALM   equ 100             ; steps with no splash, and the next is one again (what bobs makes one)
@@ -81,7 +83,7 @@ FFOVW_SOON  equ 2 * FFOVW_N     ; (from here on they may wait an image: one of t
 
 ; PIT counts to the sync that a piece of work wants, with what comes after it in the image: the
 ; display's look, the ball composed, the frame's end
-FFOV_AFTER  equ 7200
+FFOV_AFTER  equ 6900
 FFOV_DISP   equ 4500            ; ...and as many more while a clip shows or a page is being drawn
 
 ; WHEN: THE WHEEL (Bounce Bonanza has its like). A bit for each of them, in one of 32 words: the word
@@ -530,11 +532,26 @@ ffov_image:
     call ffov_spout
     mov ax, [ffe_cam]
     mov [ffoc_cam0], ax
+    ret
+
+; ffov_drawn - ONE THING DRAWN, whole, in what the image has over: BEHIND ITS COLOURS (ffo_props), which are told
+; whatever it has, and were 4k to 8k clocks nobody had reckoned with when a picture was begun. Clobbers all but DS
+ffov_drawn:
 ..@ffo_t_ov1:
-    ; ONE THING DRAWN, whole, in what the image has over
+    cmp word [ffe_cam], FFOC_HIDES ; HIS HEAD UNDER THE BOARD IS NEVER THERE WITH HIS EYES OVER IT: the view has come up to
+    jae .peek                   ; them, and he goes in this image, whatever it has and whatever is on its way (a page half
+    mov bx, FFOV_SPEEK          ; written had him stand there for eight). The plate is put back behind the sync, and nothing
+    mov al, 0FFh                ; else is asked for; ffov_try_peek brings nobody into such a view
+    cmp [ffov_pic + bx], al
+    je .peek
+    and byte [ffov_need], ~FFOVD_HALF ; (another asking: what is half made is dropped)
+    call ffov_asks
+    FFOV_WAKE GAZE
+    ret
+.peek:
     test byte [ffov_need], 0FFh
     jnz .some
-    cmp ax, FFOV_SWIM1          ; (who swims has no event: him the view alone says)
+    cmp word [ffe_cam], FFOV_SWIM1 ; (who swims has no event: him the view alone says)
     ja .r
 .some:
     jmp ffov_draws
@@ -1450,10 +1467,38 @@ ffov_draws:
     je .dry
     jmp ffov_wet
 .dry:
-    call ffov_time              ; DX = the counts there are to the sync
+    cmp byte [ffe_dage], 2      ; (THE DISPLAY in the view has all of a page's rows in this image, 48k clocks, and that is
+    jb .page0                   ; all it can hold: FLIPPER-SPEC 126.4. But whom the ball met waits no image for it, nor the
+    test byte [ffov_need], FFOVD_MOUTH | FFOVD_PUFF | FFOVD_RUSH ; diver one more than he may)
+    jnz .page0
+    call ffow_halved
+    je .page0
+    mov ax, [ffs_t]
+    sub ax, [ffov_dnext]
+    cmp ax, FFOV_BEATL
+    jge .page0
+    ret
+.page0:
+    call ffov_sync              ; DX = the counts there are to the sync
     cmp dx, FFOV_LOST
+    jae .sync
+    mov dx, [ffe_k + FFK_REFP]  ; (it is late, and has till the next one)
+    mov cx, dx
+    shl dx, 1
+    add dx, cx
+    sub dx, ax
+    jae .next
+    xor dx, dx
+.next:
+    call ffov_shows
+    jmp short .left
+.sync:
+    call ffov_shows
+    cmp byte [ffe_posed], 0     ; (a flipper under the ball, or beside it, is so much more behind this)
+    je .left
+    sub dx, FFOV_POSED
     jae .left
-    mov dx, FFOV_CWHOLE
+    xor dx, dx
 .left:
     mov [ffov_left], dx
     test byte [ffov_need], FFOVD_MOUTH
@@ -1483,8 +1528,15 @@ ffov_draws:
 .half2:
     jmp .half
 .late:
-    test byte [ffov_need], FFOVD_RUSH ; WHOM THE BALL HAS JUST MET
-    jz .late1
+    mov al, [ffov_need]
+    test al, FFOVD_RUSH         ; WHOM THE BALL HAS JUST MET
+    jnz .rush
+    test al, FFOVD_BOX          ; ...and who stands and has waited FFOV_LATEB images: nobody and nothing goes before him then
+    jz .late1                   ; (he had no longest wait, and was 0.7 s and more behind what he was asked to be)
+    inc byte [ffov_bwait]
+    cmp byte [ffov_bwait], FFOV_LATEB
+    jb .late1
+.rush:
     call ffov_try_box
     jc .r
 .late1:                         ; THE DIVER, when he has waited too long: whatever the time, and whoever else
@@ -1492,17 +1544,14 @@ ffov_draws:
     sub ax, [ffov_dnext]
     cmp byte [ffov_pic], 0FFh   ; (the view has just come to him: he is not there yet, and waits for nobody)
     je .late2
-    sub ax, FFOV_BEATL
-    js .puff
-    cmp byte [ffe_hot], 0       ; (a flipper is at work: as long again)
-    je .late2
-    sub ax, FFOV_BEATL
-    js .puff
+    sub ax, FFOV_BEATL          ; (a flipper at work or not: he asks for less than he takes no longer, and would
+    js .puff                    ; stand there longer than he did)
 .late2:
     xor bx, bx                  ; (FFOV_SDIVER)
     call ffov_try
     jc .r
-    mov ax, [ffs_t]             ; (he is out of the view, or where he should be, or something lies there)
+    mov ax, [ffs_t]             ; (he is out of the view, or where he should be, or something lies there: two images on. It was
+    sub ax, FFOV_BEATL - 8      ; all he waits once more, and a flipper under him had him stand for 0.6 s)
     mov [ffov_dnext], ax
 .puff:
     test byte [ffov_need], FFOVD_PUFF
@@ -1595,17 +1644,30 @@ ffov_draws:
     je .wait
     mov al, FFOV_LATED + 1
     cmp byte [ffov_half], 80h
-    jb .wait
+    jae .loosed
+    cmp byte [ffov_bwait], FFOV_LATEB ; (his next part at once, when he has waited so long already)
+    jae .rest
+    jmp short .wait
+.loosed:
     mov al, FFOV_LATE + 1
     cmp byte [ffov_pic], 0FFh
     je .wait
     mov al, FFOV_LATED + 1      ; (a swimmer's: and what goes with the ball does not wait for him)
-    cmp byte [ffe_hot], 0
+    cmp byte [ffe_hot], 0       ; (...but the diver's no longer than else)
+    je .cold
+    cmp byte [ffov_half], 80h | FFOV_SDIVER
     je .cold
     add al, FFOV_LATED
 .cold:
     test byte [ffov_need], FFOVD_PUFF
-    jz .wait
+    jnz .puffs
+    cmp byte [ffov_half], 80h | FFOV_SDIVER ; (one who was begun because he had waited so long waits no longer for the rest)
+    jne .wait
+    mov dx, [ffs_t]
+    sub dx, [ffov_dnext]
+    cmp dx, FFOV_BEATL
+    jl .wait
+.puffs:
     mov al, FFOV_LATE + 1       ; (but his own rest goes first: dropped for every splash, he was begun four times)
     cmp byte [ffov_half], 80h | FFOV_SDIVER
     je .wait
@@ -1632,6 +1694,7 @@ ffov_draws:
     or bl, bl
     js .loose
     mov [ffov_bshow + bx], al
+    mov byte [ffov_bwait], 0
     cmp bl, FFOV_BLID           ; (WHAT LIES OVER HIM, and he shut his mouth again before it was whole: 0 was asked for,
     jb .his                     ; for nothing lay there yet, and 0's picture is not of him as he is now. The one of this
     cmp byte [ffov_bwant + bx], 0 ; pair in which he is as he was drawn)
@@ -1655,13 +1718,15 @@ ffov_draws:
     mov si, bx
     shl si, 1
     jmp ffov_asks.shown
-; PIT counts that each wants to have before the sync: measured on a card that holds the bus as a PVGA1A does, two
-; clocks a byte (FLIPPER-SPEC 126.5)
-FFOV_CMOUTH equ FFOV_AFTER + 5800
+; PIT counts that each wants to have before the sync: what it takes nine times of ten ON AN OTI-037C, which holds the bus
+; six clocks a byte, and what comes after it (FLIPPER-SPEC 126.5). They were a PVGA1A's, with a third over for most
+FFOV_CMOUTH equ FFOV_AFTER + 3600
 FFOV_CWHOLE equ FFOV_AFTER + 9800 ; ...a loose thing's making, in one image...
-FFOV_CHALF  equ FFOV_AFTER + 6200 ; ...its cell alone; the plate kept, and it drawn
-FFOV_CREST  equ FFOV_AFTER + 6000
-FFOV_CPART  equ FFOV_AFTER + 4500 ; ...a part of who stands
+FFOV_CHALF  equ FFOV_AFTER + 5000 ; ...its cell alone; the plate kept, and it drawn
+FFOV_CREST  equ FFOV_AFTER + 5100
+FFOV_CBOX   equ FFOV_AFTER + 4800 ; ...who stands, begun: his cell, off the glass. IT TAKES 7,200, and an image that begins
+                                ; one with less is late: with 7,200 asked for the boy stood for 0.97 s where he had for 0.69...
+FFOV_CPART  equ FFOV_AFTER + 4500 ; ...and a part of him
 
 ; ffov_try_mouth - his mouth as [ffov_mouth] has it, whole. CF = 1: it was drawn. Clobbers all but DS
 ffov_try_mouth:
@@ -1701,7 +1766,9 @@ ffov_try_mouth:
 ffov_try_box:
     test byte [ffov_need], FFOVD_RUSH
     jnz .now
-    cmp word [ffov_left], FFOV_CPART
+    cmp byte [ffov_bwait], FFOV_LATEB
+    jae .now
+    cmp word [ffov_left], FFOV_CBOX
     jb .no
 .now:
     xor bx, bx
@@ -1714,6 +1781,8 @@ ffov_try_box:
     cmp bl, FFOV_NBOX
     jb .b
     and byte [ffov_need], ~(FFOVD_BOX | FFOVD_RUSH)
+.idle:
+    mov byte [ffov_bwait], 0
 .no:
     clc
     ret
@@ -1728,7 +1797,11 @@ ffov_try_box:
     je .met
 .calm:
     and byte [ffov_need], ~FFOVD_RUSH
-    cmp word [ffov_left], FFOV_CPART
+    cmp word [ffov_left], FFOV_CBOX
+    jae .met
+    cmp bl, FFOV_BCRAB
+    jae .idle
+    cmp byte [ffov_bwait], FFOV_LATEB
     jb .no
 .met:
     mov [ffov_bnew], al
@@ -1744,7 +1817,9 @@ ffov_try_box:
     mov si, [ffov_boxat + 2 + si]
     mov ax, FFV_LOOSE << 8 | FFLO_HALF | FFOV_SBOX
     push bx
+..@ffo_t_bo0:
     FFE_VCALL FFV_POSE
+..@ffo_t_bo1:
     pop bx
     cmp al, 1
     jne .next                   ; (something lies on it: it waits)
@@ -1841,9 +1916,15 @@ ffov_try_peek:
 .have:
     cmp al, 0FFh
     je .ask
+    cmp al, ah                  ; (as he is: nothing to wait for)
+    je .no
     cmp word [ffov_left], FFOV_CHALF
-    jb .no
+    jae .ask
+    inc byte [ffov_kwait]       ; (HE WAITS AS WHAT GOES WITH THE BALL DOES: he comes on its way down and no other time. He
+    cmp byte [ffov_kwait], FFOV_LATE + 1 ; had no longest wait, and what let him come in most of his dives was an image
+    jb .no                      ; told wrongly that it was late)
 .ask:
+    mov byte [ffov_kwait], 0
     mov cx, 144
     mov dx, 322
     call ffov_asks
@@ -2161,29 +2242,39 @@ ffov_meets:
     pop bx
     ret
 
-; ffov_time - DX = the PIT counts there are to this frame's sync, 0 if none; AX = those gone since
-; the last. Clobbers nothing else
+; ffov_time - DX = the PIT counts there are to this frame's sync, 0 if none, less the display's own; AX = those gone
+; since the last. Clobbers nothing else
 ffov_time:
+    call ffov_sync
+ffov_shows:                     ; (DX, less that: a clip or a page that is being drawn is still to have its part
+    cmp word [ffe_clipq], 0FFFFh ; of the image)
+    jne .less
+    cmp byte [ffg_st], FFG_LIVE
+    je .r
+.less:
+    sub dx, FFOV_DISP
+    jae .r
+    xor dx, dx
+.r:
+    ret
+; ffov_sync - ...and all of them
+ffov_sync:
     call ffe_wnow
-    mov dx, 0
-    jc .r
+    jc .far
     mov dx, [ffe_k + FFK_REFP]
     test byte [ffe_set], FFS_RATE2
     jnz .one
     shl dx, 1
 .one:
-    cmp word [ffe_clipq], 0FFFFh ; (a clip or a page that is being drawn is still to have its part
-    jne .less                   ; of the image)
-    cmp byte [ffg_st], FFG_LIVE
-    je .all
-.less:
-    sub dx, FFOV_DISP
-.all:
     sub dx, ax
     jae .r
+.none:
     xor dx, dx
 .r:
     ret
+.far:
+    mov ax, 0FFFFh              ; (over a tick)
+    jmp short .none
 
 ; ffov_turns - ffturn.inc's: the same, less what the whale's column is still to take of the image
 FFOV_TURNS  equ 208
@@ -2275,6 +2366,8 @@ ffov_lap:   db 0FFh             ; where they are on the glass
 ffov_feather: db 0
 ffov_fin:   db 0FFh             ; a flipper's bit is 0: it is won, and who had it still shows it (fin_show)
 ffov_mwait: db 0                ; images his mouth has waited,
+ffov_bwait: db 0                ; ...who stands,
+ffov_kwait: db 0                ; ...his head,
 ffov_hwait: db 0                ; ...the rest of what is begun,
 ffov_pwait: db 0                ; ...what goes with the ball
 ffov_need:  db 0                ; FFOVD_*
