@@ -18,7 +18,7 @@ asked): `font_ink`'s unreachable `[vid_mono]` test is gone with the routine.
 
 **DEFERRED: the softgfx.inc items S1-S7** are not in the tree: written, never
 assembled or harnessed (about -73 kern_big est.). Their text is the
-`kernel/softgfx.inc` half of `docs/plans/completed/ksp25/wip/gfx-wip.patch`.
+patch `docs/plans/completed/ksp25/wip/gfx-softgfx-wip.patch`.
 
 Kernel size pass 25 ([BRIEF.md](BRIEF.md)), section 2's `gfx` row:
 `kernel/softgfx.inc`, `kernel/font.inc`, `kernel/icons.inc`,
