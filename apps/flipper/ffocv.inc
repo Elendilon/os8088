@@ -1531,6 +1531,8 @@ ffov_draws:
     mov al, [ffov_need]
     test al, FFOVD_RUSH         ; WHOM THE BALL HAS JUST MET
     jnz .rush
+    test al, FFOVD_PUFF         ; (what goes with the ball waits for none of those below)
+    jnz .late1
     test al, FFOVD_BOX          ; ...and who stands and has waited FFOV_LATEB images: nobody and nothing goes before him then
     jz .late1                   ; (he had no longest wait, and was 0.7 s and more behind what he was asked to be)
     inc byte [ffov_bwait]
