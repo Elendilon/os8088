@@ -14,6 +14,25 @@ contract, no structure a package reads, no file format. `.text` is unchanged
 on every kernel, so `os88megaseg`'s overhead does not move (`.bss` is -2 on
 kern_big and kern_mega alike).
 
+## LANDED (2027-01-01, landing agent land-a) - supersedes IN HAND
+
+All 34 items of TAKEN landed as written. Assembled (`secs.py`): **kern_big
+-174** (`.cold` -172, `.bss` -2), **kern_small -136** (-134, -2), **kern_emu
+-174**, **kern_mega -205** (-203, -2). Every hunk was re-read.
+
+The harness is complete: every routine the checkpoint named as worth one now
+has one, base's bytes against the tip's, 0 differences everywhere on
+kern_big, kern_small and kern_mega - the data walk, `dskw_setfat`,
+`dskw_flush_x` over every range with bottom <= top (4,000 cases: the 17
+differences were the unreachable inverted range), `dskw_gate`, `dskw_commit`,
+`dskw_ent_store`, `dskw_find`, `dskw_name83` / `dskw_char_x`,
+`dskw_dotents`, `dskw_dfree_x`, `dskw_pmask`, `dws_hmine`, and
+`dskw_wabody` and `dskw_read_at_x` (2,500 each a kernel; on kern_small
+through a copy that skips the cells it has not got). By reading only:
+`dskw_rbody`'s `.pair` (9), `dskw_rmbody_n83` (17), `dskw_fsop` / `dskw_fsstat`
+(14, 15) and kern_mega's above-1MB steps (34). Gates: the four makes (fast
+tier, hotpar, kern_dos inside `make`), stkbalance 0 unbalanced, checkdocs.
+
 ## BASE AND TIP
 
 | kernel | `.cold` base -> tip | `.bss` base -> tip | resident delta |
