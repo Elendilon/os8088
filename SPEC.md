@@ -120011,8 +120011,10 @@ nothing. Then it repeats §54.4.3's sweep (`assoc_tryext`). Whatever slot
 that answers goes back through `.known`, so the program it names is located
 by the same rungs.
 
-**Once a run.** Bit 7 of `[assoc_dead]` marks it. Volumes are 0..5 in that
-byte, and `.located` clears it per run. A second miss toasts `Needs` as
+**Once a run.** `[assoc_once]` marks it, a byte of its own beside
+`[assoc_dead]` and cleared with it per run. (It was bit 7 of `[assoc_dead]`
+from when volumes were 0..5; since `DVOL_MAX` is 8 that bit is volume 7's,
+and the two meanings crossed until kernel size pass 25.) A second miss toasts `Needs` as
 before. Its `assoc_fnb` is rebuilt by the locate that missed, so a refused
 flush - which stages `ASSOC.DAT`'s own name in that buffer - cannot leak
 into the toast. A flush that fails (a write-protected floppy, a module that

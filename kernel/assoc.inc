@@ -959,8 +959,10 @@ assoc_go:
     jnz .stc
     xchg bx, ax                 ; dsk_goto takes AL = volume, BX = cluster -
     mov al, dl                  ; and reads no AH (`xchg`, -1)
-    call dsk_goto
-    jnc .out
+    push di                     ; the sweep's app slot: a redirected volume's
+    call dsk_goto               ; driver may spend DI (SPEC.md 19.2.2), and
+    pop di                      ; assoc_tryvol reads it after us (kernel size
+    jnc .out                    ; pass 25, +2)
     dec ax                      ; FERR_NODISK, which is 1 - AX is a clobber
     jnz .stc                    ; (-2 against a `cmp ax, imm8`)
     or [assoc_dead], ch
@@ -1373,6 +1375,7 @@ assoc_run_x:
                                 ; (a volume is < DVOL_MAX, so `cbw` is the
                                 ; zero - one byte, and what keeps dsk_xfer
                                 ; behind this on an EVEN shift, t_hotpar):
+    mov [assoc_once], ah        ; ...and the rebuild's once, the byte after it
     mov [assoc_dclus], dx       ; every volume may be asked, once (assoc_go) -
 %ifdef OS88_FAT32
     mov ax, [dsk_ch]            ; (AX: .home's lnk_is reads none, and the
@@ -1389,10 +1392,8 @@ assoc_run_x:
                                 ;   unwound, standing anywhere by then. The
                                 ;   locator is banked ALREADY, so only what
                                 ;   .located's word store did beside it is
-                                ;   done here: assoc_dead cleared - and the
-                                ;   word's high byte is [assoc_pwin]'s low,
-                                ;   which the store after it writes whole
-                                ;   (kernel size pass 18: -3)
+                                ;   done here: assoc_dead and [assoc_once]
+                                ;   cleared, a word (kernel size pass 18: -3)
 .home:
 %ifdef OS88_SHORTCUTS
     call lnk_is                 ; A LINK opens what it names, and no program
@@ -1486,7 +1487,11 @@ assoc_run_x:
     ; and the re-absorb re-points the extension at whoever declares it now.
     ; The second miss falls through to the toast with assoc_fnb rebuilt by
     ; the locate that missed, so a refused flush cannot leave it naming
-    ; ASSOC.DAT. Bit 7 of [assoc_dead] is the once.
+    ; ASSOC.DAT. [assoc_once] is the once - a byte of its own: it was bit 7
+    ; of [assoc_dead], which is VOLUME 7's bit too, so an eighth volume that
+    ; would not mount read as "tried already" and skipped the rebuild, and a
+    ; rebuild told the resweep that volume 7 was dead (kernel size pass 25,
+    ; +4 and a byte of .bss).
     ;
     ; TESTED AND SET BY ONE `add` (kernel size pass 25, -5): 80h into a byte
     ; whose bit 7 is clear sets it and carries nothing; into one whose bit 7
@@ -1495,7 +1500,7 @@ assoc_run_x:
     ; .located or .banked stores the byte whole. It is set BEFORE the
     ; extension is asked now, where it was set after; a run the ask refuses
     ; ends at .needs the same way.
-    add byte [assoc_dead], 0x80
+    add byte [assoc_once], 0x80
     jc .needs
     ; ONLY FOR THE EXTENSION'S OWN PROGRAM (54.4.2.4): does the extension of
     ; assoc_doc name the slot banked on top of the stack? One
@@ -1598,13 +1603,9 @@ assoc_run_x:
 ; remount leaves that volume mount-failed at its root with the write gate
 ; shut, which is survivable and is exactly ui_tm_back's contract.
 ;
-; clobbers AX and BX. Two callers, both in assoc_run_x, and NEITHER is
-; followed by the epilogue - so this one is argued site by site rather than by
-; assoc_handover's rule: AX and BX are dead at both. After the first, the only
-; instructions before .out are `cmp byte [ld_painted],0` and a call to
-; assoc_handover (no register inputs), or nothing. After the second, `pop ax`
-; kills AX before any read, and assoc_progname takes AL and preserves
-; everything; BX is unread throughout.
+; clobbers AX and BX. Five callers, four in assoc_run_x and lnk_open
+; (desksc.inc), and both registers are dead at every one: the run's four go on
+; to a load of their own or to .out's `pop ax`.
 ;
 ; dsk_goto and not dsk_chdir_q, for assoc_go's reason: when the program was
 ; found on the document's own volume, coming back is a folder move inside a
@@ -1669,6 +1670,8 @@ assoc_dead:  resb 1             ; volumes whose mount failed in this locate,
                                 ; one bit each (assoc_go). The byte after
                                 ; assoc_ddrv: assoc_run_x clears it as the
                                 ; high half of that store
+assoc_once:  resb 1             ; 80h = .nofile's rebuild has been tried this
+                                ; run (SPEC.md 54.4.2.4)
 %if assoc_dead - assoc_ddrv != 1
   %error "assoc_run_x stores assoc_ddrv and clears assoc_dead as one word"
 %endif
@@ -1679,8 +1682,8 @@ ASSOC_PWBANK equ 0xFFFF         ; [assoc_pwin]: no window, the locator banked
 assoc_pwin:  resw 1             ; the posting Disk window's STATE BLOCK, not
                                 ; its window record - FS_DRV/FS_CWD are read
                                 ; off it (SPEC.md 54.9.1), as ld_pwin is
-%if assoc_pwin - assoc_dead != 1
-  %error "assoc_run_x's .banked clears assoc_dead by a word whose high byte is assoc_pwin's"
+%if assoc_once - assoc_dead != 1
+  %error "assoc_run_x's .banked clears assoc_dead and assoc_once by one word"
 %endif
 section .cold                   ; ...and back to cold code
 
