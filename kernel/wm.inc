@@ -2184,25 +2184,29 @@ wm_apply_out:                   ; NOT a local label: wm_apply_pf sits between
 ; -----------------------------------------------------------------------------
 wm_timer:
     push ax
-    or ax, ax
-    jz .cancel
+    or ax, ax                   ; 0, a cancel: its store is the sentinel's,
+    jz .set                     ; and ZF says so past it
     add ax, [ticks]
     jnz .set                    ; ...and never 0, which means disarmed
     inc ax
-.set:
-    mov [bx+W_TIMER], ax
+.set:                           ; ONE store for both, and it comes BEFORE the
+    mov [bx+W_TIMER], ax        ; gate goes up: the scan must not find the
+    jz .out                     ; gate without the deadline (`mov` keeps ZF;
+                                ; kernel size pass 25, -3). A cancel leaves
+                                ; [wm_tarm] alone - the scan owns that, and
+                                ; clearing it here would need to know whether
+                                ; any OTHER window still has one
     mov al, 1                   ; AX is dead - the pop below settles it - and
     mov [wm_tarm], al           ; a register store is two bytes less than
     mov [ui_post], al           ; `mov byte [m], 1`. ...and SAY SO once (13.13)
-    clc                         ; CF = 0 is the cell's ANSWER, and here it would
-    pop ax                      ; be the carry out of [ticks] + delay
+.out:
+    clc                         ; CF = 0 is the cell's ANSWER, and an arm's
+    pop ax                      ; would be the carry out of [ticks] + delay
     ret
-.cancel:
-    mov [bx+W_TIMER], ax        ; AX is 0 here: cancel is a store of the
-    pop ax                      ; sentinel and nothing else. [wm_tarm] is NOT
-    ret                         ; cleared - the scan owns that, and clearing it
-                                ; here would need to know whether any OTHER
-                                ; window still has one
+    nop                         ; PARITY PAD, never executed: the routine is 3
+                                ; shorter since kernel size pass 25, and the
+                                ; clip walks and wm_pkgcall sit past it. ONE
+                                ; BYTE HELD FOR PARITY: pair it and it goes
 %endif                          ; KERN_BIG
 
 ; -----------------------------------------------------------------------------

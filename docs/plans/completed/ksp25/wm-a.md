@@ -14,10 +14,13 @@ stkbalance 0, ovlchk, checkdocs.
 | kern_big / kern_emu / kern_mega | **-118** each |
 | kern_small | **-128** |
 
-**DEFERRED: item 18, `wm_timer`** (-3 kern_big): it armed `[wm_tarm]` and
-`[ui_post]` BEFORE storing `W_TIMER`. A worker preempted between the two lets
-the UI task's scan clear `[wm_tarm]` having found no deadline, and the timer is
-then stored with the gate down: it never fires. The store must come first.
+**Item 18, `wm_timer`, is LANDED in a form that stores the deadline FIRST**
+(the harness agent, its own commit): one `mov [bx+W_TIMER], ax` for the arm
+and the cancel, its ZF deciding whether the gate goes up after it. -3, and a
+parity byte behind it (the clip walks and `wm_pkgcall` follow): **`.text` -2**
+on kern_big, kern_emu and kern_mega; +4 clocks an arm, +18 a cancel, beside a
+far API call. Proof: `fix-harness/t_wmtimer.py`, 8,911 delays and tick counts
+a kernel, the order of the three stores included; its planted break is red.
 
 Kernel size pass 25 (`docs/plans/completed/ksp25/BRIEF.md`), RESIDENT. Branch
 `ksp25-wm-a`, base `f04724c0a` (build 897). Owned: `wm.inc` lines 1 to about

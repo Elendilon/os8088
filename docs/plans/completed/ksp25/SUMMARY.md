@@ -159,7 +159,11 @@ Every one is in its area's DEFECTS FOUND, with the routine and the fix.
 ## DEFERRED (sound or nearly, not built)
 
 **LANDED AFTER THE CLOSE**, each in a commit of its own with its harness in
-`fix-harness/` (the figures above are the close's and do not include them):
+`fix-harness/` (the figures at the top are the close's and do not include
+them). Together, the defect below included: **kern_big and kern_emu -130,
+kern_small -70, kern_mega -241 in every section** (`MEGA_RESIDENT` -512, to
+60,416; `tests/megaseg.txt`'s reading 3,350 to 3,296), DISKOPS.DRV -340
+(-312 on kern_small) and kern_small's FILECP.DRV -44.
 
 | batch | assembled | proof |
 |---|---|---|
@@ -167,6 +171,7 @@ Every one is in its area's DEFECTS FOUND, with the routine and the fix.
 | `assoc`'s batch B (filecp.inc) | `.cold` -50 big / emu, -59 mega; FILECP.DRV -44 image / -28 packed (kern_small) | `t_filecp.py`, 8 planted breaks |
 | `mega-b` batch 2 (the reflection, R1-R16) | kern_mega -102: `.text` -54, `.mega` -48, `MEGA_RESIDENT` -512; every reflection faster (-50 to -75 clocks on LOW_SEG) | `t_megasvc.py`, 14 planted breaks; `megarmb286` on 86Box's 286 |
 | `m-disk`'s clone registers (diskops.inc) | DISKOPS.DRV -340 image / -220 to -235 packed (big, emu, mega), -312 / -223 on kern_small and its claim 16 -> 15 granules | `t_clone.py`: the real kernel over floppy images, every `int 13h` and sector compared, 14 planted breaks |
+| `wm_timer` (wm-a item 18) | `.text` -2 big / emu / mega (-3 and a parity byte) | `t_wmtimer.py`, the order of the stores included |
 
 And one defect `t_filecp.py` found, fixed in a commit of its own: **a copied
 EMPTY file arrived two bytes long** on kern_big, kern_emu and kern_mega
@@ -174,8 +179,7 @@ EMPTY file arrived two bytes long** on kern_big, kern_emu and kern_mega
 stored it, so the create wrote two bytes of the copy buffer). `.cold` -2;
 `fcpcopy` copies an empty file now and compares it.
 
-What was deferred and is left: `wm_timer` (wm-a item 18, -3): wrong as
-drafted, it armed the gate before storing the deadline.
+Nothing of the five is left.
 
 And about 700 smaller ideas in the notes' IDEAS lists. The largest single ones,
 all estimates: `mega_claimregrowf` -95 (mega-e 35), `spl_step`'s shared frame

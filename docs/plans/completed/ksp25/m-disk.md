@@ -46,9 +46,10 @@ failing LBA 0 or FAT, a drive that empties under the prompt. Compared: EVERY
 of every disk afterwards, each verb's answer and the registers its contract
 keeps. 2,500 operations on each of kern_big, kern_small and kern_mega, 458,075
 `int 13h` calls a side: 0 differ. Fourteen planted breaks go red.
-Not reached: `clo_geom`'s refusal of a source that is no floppy, a claim of no
-sectors (`clo_size`, `clo_imgsize` `.nomem`), a target FULL at a later chunk
-and the image close's own failure: read, and each is a tail the base had.
+Not reached (`--cover`): `clo_geom`'s refusal of a source that is no floppy,
+an extent past 65,535 sectors, a geometry of 0 and the image close's own
+failure - read, and each ends as the base's did. kern_small's Rename and its
+empty-folder delete (`dmo_*`, unchanged) are not driven.
 kern_mega runs here in REAL MODE, as it does on an 8088; its protected-mode
 arms are the rows'.
 
