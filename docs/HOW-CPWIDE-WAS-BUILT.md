@@ -199,7 +199,8 @@ should "live scroll". An audit of every wide control against `os88ui`
 - **Window animations was an On / Off tab strip.** It is a check box now, like
   every other on/off setting.
 - **The tables' thumb did nothing.** `cpk_tbclick` takes it with
-  `os88ui_sbgrab`, and `cpk_tbdrag`/`cpk_tbdrop` follow the hand at one commit
+  `os88ui_sbgrab`, and `cpk_tbdrag`/`cpk_tbdrop` (`cpw_edge` itself since kernel
+  size pass 25) follow the hand at one commit
   a tick (the Disk window's rate), landing where the hand stops.
 
 Seen on QEMU's VGA at 640x480: Ports... pressed, slid off (up), back on

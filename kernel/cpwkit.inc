@@ -61,7 +61,6 @@ CPK_S_X     equ CPW_W_KIT + 0
 CPK_S_Y     equ CPW_W_KIT + 2
 CPK_S_R     equ CPW_W_KIT + 4
 CPK_S_B     equ CPW_W_KIT + 6
-CPK_S_I     equ CPW_W_KIT + 8
 
 ; =============================================================================
 ; The four primitives
@@ -197,8 +196,7 @@ cpk_band:
     sub bx, CPK_BANDH - 4       ; ...the left margin
     mov cx, di
     dec cx
-    mov dx, bx
-    add dx, 7
+    lea dx, [bx + 7]
     call cpw_fill
     mov cx, di                  ; ...the text
     mov dx, bx
@@ -359,38 +357,31 @@ cpk_tabs:
     add cx, 3
     add dx, CPK_TABH - 1
     call cpw_fill
-    mov cx, ax                  ; the label, three rows down
-    add cx, 4
-    mov dx, bx
-    add dx, 3
+    lea cx, [bp + 4]            ; the label, three rows down
+    lea dx, [bx + 3]
     mov ax, di
     push bx
     xor bl, bl
     call cpw_run                ; CX = past it
     pop bx
-.sk:                            ; (SI past the label: the next one)
-    inc si
-    cmp byte [cs:si-1], 0
-    jne .sk
+.sk:                            ; (SI past the label: the next one; AX is
+    cs lodsb                    ; loaded again below)
+    or al, al
+    jnz .sk
     mov ax, di                  ; the rows above and below the label
     mov [gfx_color], ah
-    mov ax, bp
-    add ax, 4
+    lea ax, [bp + 4]
     dec cx                      ; (CX = its last column)
-    mov dx, bx
-    inc dx
-    inc dx
+    lea dx, [bx + 2]
     call cpw_fill
     add bx, 11
-    mov dx, bx
-    add dx, CPK_TABH - 12
+    lea dx, [bx + CPK_TABH - 12]
     call cpw_fill
     mov ax, cx                  ; the right margin, full height
     inc ax
     sub bx, 11                  ; (BX = the strip's top again)
     add cx, 3
-    mov dx, bx
-    add dx, CPK_TABH - 1
+    lea dx, [bx + CPK_TABH - 1]
     call cpw_fill
     mov byte [gfx_color], CWHITE    ; ...and the gap after it
     inc cx
@@ -483,7 +474,16 @@ cpk_tbrows:
     jl .out
     cmp byte [es:CPW_W_GND], 0  ; on a ground laid this paint (CPW_W_GND):
     je .all                     ; a row the damage misses is already right
-    call .vis
+    push ax                     ; (CF = 0 the row meets this paint's damage,
+    push bx                     ; cpw_dhit)
+    push cx
+    push dx
+    call .rect
+    call cpw_dhit
+    pop dx
+    pop cx
+    pop bx
+    pop ax
     jc .next
 .all:
     cmp ax, [es:bx+CPKT_N]
@@ -504,21 +504,15 @@ cpk_tbrows:
     cmp byte [es:CPW_W_GND], 0
     jne .next                   ; (the ground laid it already)
     push ax                     ; past the last row: the ground
+    push bx
     push cx
     push dx
-    push bx
     mov byte [gfx_color], CWHITE
-    mov ax, cx
-    add cx, di
-    dec cx
-    push dx
-    add dx, [es:bx+CPKT_RH]
-    dec dx
-    pop bx
+    call .rect
     call cpw_fill
-    pop bx
     pop dx
     pop cx
+    pop bx
     pop ax
 .next:
     add dx, [es:bx+CPKT_RH]
@@ -532,23 +526,14 @@ cpk_tbrows:
     pop bx
     pop ax
     ret
-.vis:                           ; CF = 0 the row at CX/DX, DI wide, meets
-    push ax                     ; this paint's damage (cpw_dhit); keeps all
-    push bx
-    push cx
-    push dx
-    mov ax, cx
-    add cx, di
-    dec cx
+.rect:                          ; the row at CX/DX, DI wide, as a rect:
+    mov ax, cx                  ; AX/BX/CX/DX (the damage test's and the
+    add cx, di                  ; blank row's fill, one copy - kernel size
+    dec cx                      ; pass 25)
     mov bx, [es:bx+CPKT_RH]
     add bx, dx
     dec bx
     xchg bx, dx                 ; BX = its top, DX = its bottom
-    call cpw_dhit
-    pop dx
-    pop cx
-    pop bx
-    pop ax
     ret
 
 ; cpk_tbsb - a table block's scroll bar into os88ui_ksb, absolute
@@ -625,7 +610,13 @@ cpk_tbclick:
     add ax, [es:si+CPKT_TOP]    ; a row
     cmp ax, [es:si+CPKT_N]
     jae .no                     ; past the last: the ground
-    jmp short .ok
+.ok:                            ; (the exits HERE, in the tests' short reach:
+    CLC_OR_STC .no              ; four of them were near jumps to the foot -
+    pop si                      ; kernel size pass 25)
+    pop dx
+    pop cx
+    pop bx
+    ret
 .bar:
     mov bx, si
     call cpk_tbsb               ; BX = os88ui_ksb
@@ -648,8 +639,8 @@ cpk_tbclick:
     je .dn
 %ifdef OS88UI_SBDRAG
     cmp al, OS88UI_SBTHUMB      ; the thumb: TAKEN, and the view follows the
-    jne .done                   ; hand (SPEC.md 13.10.5) - cpk_tbdrag and
-    call cpk_tbsb               ; cpk_tbdrop, through cpw_edge. BX = the bar,
+    jne .done                   ; hand (SPEC.md 13.10.5) - cpw_edge's
+    call cpk_tbsb               ; .thumb has the rest of it. BX = the bar,
     mov dx, si                  ; DX = the press's y, ABSOLUTE
     mov al, CPK_SBRATE
     CPWC os88ui_sbgrab          ; CF = 1: no thumb after all - nothing armed
@@ -681,44 +672,12 @@ cpk_tbclick:
     CPWC os88ui_sbmove
 .done:
     mov ax, 0FFFFh
-.ok:
-    CLC_OR_STC .no
-    pop si
-    pop dx
-    pop cx
-    pop bx
-    ret
+    jmp .ok
 
-%ifdef OS88UI_SBDRAG
-; -----------------------------------------------------------------------------
-; cpk_tbdrag / cpk_tbdrop - a thumb drag's movement and its release (SPEC.md
-; 13.10.5), cpw_edge's while os88ui_sbdragging says one is live
-; in:  BX = the table's block; DX = the pointer's y, ABSOLUTE. out: nothing
-;
-; The element moves the thumb under the hand on every movement and answers
-; when the RATE (CPK_SBRATE) owes the view a commit; a commit is the new top
-; and the rows - the thumb is already there. The release commits where the
-; hand stopped, unconditionally, so a position the rate refused is never lost.
-; -----------------------------------------------------------------------------
-cpk_tbdrag:
-    push bx
-    call cpk_tbsb               ; BX = the bar, the hand's pos in it
-    CPWC os88ui_sbtrack         ; CF = 1: nothing owed yet
-    jmp short cpk_tbgo
-cpk_tbdrop:
-    push bx
-    call cpk_tbsb
-    CPWC os88ui_sbdrop          ; CF = 1: not this bar's - spent, and nothing
-cpk_tbgo:                       ; to land
-    pop bx
-    jc .r
-    cmp ax, [es:bx+CPKT_TOP]
-    je .r
-    mov [es:bx+CPKT_TOP], ax    ; the view follows: the rows alone
-    jmp cpk_tbrows
-.r:
-    ret
-%endif
+; (A thumb drag's movement and its release - SPEC.md 13.10.5, cpk_tbdrag and
+; cpk_tbdrop until kernel size pass 25 - are written in at their one caller,
+; cpw_edge's .thumb in cpwide.inc: BX = the table's block, DX = the pointer's
+; y, ABSOLUTE.)
 
 ; cpk_ds - DS = the segment BL names (0 this image, 1 the kernel's - DS as it
 ; is - 2 ES, the image's data view). The caller pushes DS first and pops it

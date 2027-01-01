@@ -38,7 +38,6 @@ CPT_R       equ CPW_W_PAGE + 16 ; dw the far edge: x of the last column ...
 CPT_B       equ CPW_W_PAGE + 18 ; dw ... y of the last row (origin-relative)
 CPT_PX      equ CPW_W_PAGE + 20 ; dw a press: x ...
 CPT_PY      equ CPW_W_PAGE + 22 ; dw ... y
-CPT_CI      equ CPW_W_PAGE + 29 ; db the card being drawn
 CPT_ROW     equ CPW_W_PAGE + 30 ; 10 bytes: the theme row being drawn
 %if CPT_ROW + 10 > CPW_W_PAGE + CPW_W_PAGEN
   %error "cpw_thm: the Theme page outgrew the page's working bytes"
@@ -241,18 +240,21 @@ cpt_arect:
 
 ; -----------------------------------------------------------------------------
 ; cpt_card - one preview card
-; in:  AL = 0..3 (a THM_*), [CPT_X0] = its left; its top is CPT_TOP
+; in:  AL = 0..3 (a THM_*), [CPT_X0] = its left; its top is CPT_TOP. Spends
+;      every register but ES and DS
 ; The ring (blue 2px when it is the live theme, black 1px), the miniature, the
 ; name. The row is thm_tab's, or the live Color row for Color and Windows.
 ; -----------------------------------------------------------------------------
 cpt_card:
-    mov [es:CPT_CI], al
+    cbw                         ; (a THM_*: under 128)
+    push ax                     ; the card, for its taskbar and its name
+    mov dl, al                  ; ...and in DL as far as the ring
     call cpt_rowp               ; (a Windows card wears the Color row)
     mov di, CPT_ROW
     mov cx, THM_ROW_BYTES
     rep movsb                   ; DS = the kernel's, ES = the view's
     mov al, CWHITE              ; byte 9 (the menu's XOR mask) is the window
-    cmp byte [es:CPT_CI], THM_WIN   ; FACE here: white, grey on the Windows
+    cmp dl, THM_WIN             ; FACE here: white, grey on the Windows
     jne .face                   ; card
     mov al, CLGRAY
 .face:
@@ -268,8 +270,7 @@ cpt_card:
     stosw                       ; CPT_B
     mov al, CBLACK              ; --- the ring
     mov bp, 1                   ; BP = its width: 2 is the live theme's
-    mov ah, [es:CPT_CI]
-    cmp ah, [thm_kind]
+    cmp dl, [thm_kind]
     jne .ring
     mov al, CBLUE
     inc bp
@@ -286,13 +287,14 @@ cpt_card:
     call cpt_frame
     mov si, cpt_ct              ; --- the miniature (cpt_elems keeps BP)
     call cpt_elems
-    cmp byte [es:CPT_CI], THM_WIN
+    pop bx                      ; BX = the card
+    cmp bl, THM_WIN
     jne .name
+    push bx
     call cpt_elems              ; ...and the Windows card's taskbar
+    pop bx
 .name:
-    mov bl, [es:CPT_CI]         ; --- its name, centred
-    xor bh, bh
-    shl bx, 1
+    shl bx, 1                   ; --- its name, centred
     mov si, [cs:cpt_nm + bx]
     mov di, [cs:cpt_ntw + bx]   ; DI = its width
     mov cx, [es:CPT_W]
@@ -604,14 +606,17 @@ cpw_thm_click:
     jae .r                      ; the gap
     mov ah, CPG_THMSET
     jmp cpw_gate
-.pre:
-    mov bx, [es:CPT_PY]         ; --- a swatch
+%ifndef WM_ANIM
+.eff:
+%endif
+.r:                             ; (in the middle: every test reaches it short -
+    ret                         ; kernel size pass 25)
+.pre:                           ; --- a swatch (AX = x - CPT_L and BX = y -
+    add bx, CPT_TOP - 16        ; CPT_TOP still: the card tests moved neither)
     sub bx, [es:CPT_TG]
-    sub bx, 16
     cmp bx, 39
     ja .eff
-    mov ax, [es:CPT_PX]
-    sub ax, CPT_L + 10
+    sub ax, 10
     jl .r
     mov cl, 38
     div cl
@@ -651,23 +656,17 @@ cpw_thm_click:
     mov cl, 1
     mov [es:CPW_W_LIT], cl
     jmp cpt_anim
-%else
-.eff:
 %endif
-.r:
-    ret
 
 ; -----------------------------------------------------------------------------
 ; cpw_thm_up / cpw_thm_drag - the release of a wide control on this page, and
 ; the pointer moving with one pressed (cpw_edge's, which has laid the content
 ; box out already): a button through cpt_up / cpt_drag, the Window animations
 ; box here (SPEC.md 13.8.2)
-; in:  AX = what was armed; CX/DX = the point - the SCREEN's for the release,
-;      content-relative for the drag
+; in:  AX = what was armed; CX/DX = the point, content-relative (cpw_edge
+;      makes it so for the release as for the drag)
 ; -----------------------------------------------------------------------------
 cpw_thm_up:
-    sub cx, [es:CPW_W_OX]
-    sub dx, [es:CPW_W_OY]
     mov di, cpt_edge.bup
     jmp short cpt_edge
 cpw_thm_drag:

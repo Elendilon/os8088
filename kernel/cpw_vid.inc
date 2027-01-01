@@ -506,18 +506,16 @@ cpv_click:
 ; -----------------------------------------------------------------------------
 ; cpv_up - a wide control's release (cpw_edge's dispatch): it acts when the
 ; release is on the control the press armed
-; in:  CX/DX = the SCREEN point. out: nothing
+; in:  AX = what was armed (cpw_edge's os88ui_fire); CX/DX = the point,
+;      content-relative; the content box laid out (cpw_edge's cpw_org).
+; out: nothing
 ; -----------------------------------------------------------------------------
 cpv_up:
-    call cpw_org
-    CPWC os88ui_fire            ; AX = what was armed
     sub ax, CPW_ID0
     jb .r
     cmp ax, CPV_NCTL
     jae .r
     push ax
-    sub cx, [es:CPW_W_OX]       ; the point, content-relative
-    sub dx, [es:CPW_W_OY]
     call cpv_hit                ; AX = the control under the release
     pop bx                      ; BX = the one armed
     jc .up
@@ -911,15 +909,11 @@ cpv_build:
     and word [es:CPV_MSEL], byte 0
 .m:
     xchg ax, di
-    sub ax, [es:CPV_TB + CPKT_NV]
-    jge .tp
-    xor ax, ax
-.tp:
-    cmp [es:CPV_TB + CPKT_TOP], ax
-    jle .out
-    mov [es:CPV_TB + CPKT_TOP], ax
-.out:
-    ret
+    jmp cpd_build.clamp         ; ...the top: the Drivers page's clamp, on
+                                ; the one block both tables are (CPV_TB)
+%if CPV_TB != CPD_TB
+  %error "cpw_vid: cpv_build ends in cpd_build's clamp, so the two tables are one block"
+%endif
 .lab:                           ; CS:SI's label onto the image at ES:BX,
     push ax                     ; both advanced
 .lc:

@@ -272690,7 +272690,7 @@ after a run (VESA.DRV does): a proc sets `[gfx_color]` before every fill.
 | `cpk_table` | BX = its block in the working area | - | a scrolling table: the visible rows through the page's ROW PAINTER, then `os88ui_sbar` (§13.10) with the block copied absolute into `os88ui_ksb` |
 | `cpk_tbrows` | BX = the block | - | the rows alone (a scroll) |
 | `cpk_tbclick` | BX = the block; CX/DX = a press | CF = 1 outside; CF = 0, AX = the row pressed, or 0FFFFh for the bar - ACTED ON: an arrow is one row, the track a page, the view redrawn by its rows and `os88ui_sbmove`; the THUMB is taken (`os88ui_sbgrab`, §13.10.5) | the table's press |
-| `cpk_tbdrag` / `cpk_tbdrop` | BX = the block; DX = the pointer's y, SCREEN | - | a thumb drag's movement and release (`os88ui_sbtrack` / `os88ui_sbdrop`): the element moves the thumb under the hand, and the view FOLLOWS LIVE at `CPK_SBRATE` = 1 tick - the Disk window's rate - by its rows alone; the release lands it where the hand stopped. `cpk_tbsb` ends in `os88ui_sbfix`, so a repaint mid-drag draws the thumb where the hand is. `cpw_edge` routes a drag and a release here while `os88ui_sbdragging` says one is live, and `cpw_click` clears a live record a lost release left (§13.10.5.7's net) |
+| a thumb drag's edges (`cpw_edge`'s `.thumb`, in the shell: `cpk_tbdrag` / `cpk_tbdrop` until kernel size pass 25, written in at their one caller) | BX = the block; DX = the pointer's y, SCREEN | - | a thumb drag's movement and release (`os88ui_sbtrack` / `os88ui_sbdrop`): the element moves the thumb under the hand, and the view FOLLOWS LIVE at `CPK_SBRATE` = 1 tick - the Disk window's rate - by its rows alone; the release lands it where the hand stopped. `cpk_tbsb` ends in `os88ui_sbfix`, so a repaint mid-drag draws the thumb where the hand is. `cpw_edge` runs them itself while `os88ui_sbdragging` says one is live, and `cpw_click` clears a live record a lost release left (§13.10.5.7's net) |
 | `cpk_text` | CX/DX; SI = a string in segment BL; DI = a width in cells (1-95); AX = ink/paper | DX = the row under the last line | long text: lines broken at the last space that fits (hard at the width when a word is longer), each padded with spaces to the full width - one opaque run a line, 10 px apart |
 
 **The table block** (`CPKT_*`, 18 bytes in the working area): x, y, width
@@ -272807,7 +272807,7 @@ first goal.
 
 **On a byte, the same key goes on PLANES** (135.3.3). `cpw_iplan` reads four
 stored bytes (eight pixels) at a time: `cpw_tp`, a 256-byte table built in
-the image's bss at open (`cpw_tbuild`), gives a byte's two pixels as four
+the image's bss at open (`cpw_open`), gives a byte's two pixels as four
 2-bit fields, plane 0's highest; four of those are a 4x4 matrix of fields,
 and two swaps (the 2x2 blocks, then inside each) transpose it into the eight
 pixels' four plane bytes. The key then goes on whole planes: with m = the OR
