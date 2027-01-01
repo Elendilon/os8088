@@ -268611,7 +268611,13 @@ takes 48KB off the top of memory and int 12h, then:
    they stand still while a program holds the screen (`[fsx_task]`). Each
    field is written as it happens, so **a freeze with interrupts off leaves
    its place on the glass**;
-5. **the report**, on a text screen: 30 s without a step or a BIOS call in the
+5. **the HLT test** (`H` on the menu; `N` is its control, a `nop` for the
+   `hlt`): before a byte of os8088 is read, with every vector the ROM's own but
+   the CPU faults', `sti` / `hlt` for ever, each register and the 32 words
+   above SP checked after every wake, for four minutes with the 8253 as the
+   ROM left it and then in os8088's mode 2. It says whether a machine that
+   dies out of the idle `hlt` does so without us (docs/FIELD-NOTES.md 79);
+6. **the report**, on a text screen: 30 s without a step or a BIOS call in the
    boot (3 minutes without a step), 2 minutes without an `int 16h` poll once
    `ui_task` ran, a CPU fault (0, 6, 7, 0Dh told from IRQ5 by the 8259), a
    stray `INT 3`, or Ctrl and both Shifts. Four pages, then written to
