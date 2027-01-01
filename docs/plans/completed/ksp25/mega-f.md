@@ -1,5 +1,14 @@
 # ksp25 agent "mega-f" - images, regions, OSAPI_SEG and claim pairs above 1MB
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+The defect fix (TAKEN 1) is committed: `mega_wset` no longer calls `mega_bown`
+with DS on the tables' tail, where its `inst_tab` read is past the segment's
+limit - a #GP in the kernel when a BOUND window is re-aimed into a conventional
+claim the package made itself. 0 bytes (one byte shorter, one parity pad).
+Re-read: both callers pop BX, and `mega_wbind` already runs with DS = KDATA at
+its other site. Gates: `make mega`, `make`, stkbalance 0, ovlchk, checkdocs.
+
 Kernel size pass 25 (BRIEF.md), agent **mega-f**: `kernel/mega.inc` lines
 12524-15273 at the base `f04724c0a`, from `mega_imghif`'s `section .text` to
 the line above the `SEG_FLAT32 / SEG_CALL32` banner. Branch `ksp25-mega-f`.

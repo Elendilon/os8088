@@ -13822,18 +13822,24 @@ mega_wset:
     push ds
     push word MEGA_SEL_MXT
     pop ds
-    cmp [di+2], bl
-    jne .wx
-    cmp byte [di+3], 0              ; ...and UNBOUND, or BOUND and aimed
-    je .wx                          ; INSIDE a block OF ITS OWNER'S: re-bound
-    call mega_bown                  ; there, reach clipped and the block
-    jc .wn                          ; flagged as SEG_BWIN's. Another's block,
-    call mega_wbind                 ; or outside every block, where it would
-.wn:                                ; be freed and moved with no block
-    sbb bh, bh                      ; (14.135), gets a fresh window
-.wx:
-    pop ds
-    jne .nown                       ; (14.137: WIN16's GlobalReAlloc carries
+    cmp [di+2], bl                  ; ZF = the owner's...
+    mov bh, [di+3]                  ; BH = its BOUND byte (`mov` and `pop`
+    pop ds                          ; write no flag). DS IS KDATA AGAIN before
+    jne .nown                       ; mega_bown: its package-segment test
+    or bh, bh                       ; reads inst_tab through DS, and through
+    jz .own                         ; the tables' tail that was past the
+                                    ; segment's limit - a #GP in the kernel
+                                    ; for a BOUND window re-aimed into a
+                                    ; conventional claim the package made
+                                    ; itself (kernel size pass 25)
+    call mega_bown                  ; ...and UNBOUND, or BOUND and aimed
+    jc .nown                        ; INSIDE a block OF ITS OWNER'S: re-bound
+    call mega_wbind                 ; there, reach clipped and the block
+    jc .nown                        ; flagged as SEG_BWIN's. Another's block,
+.own:                               ; or outside every block, where it would
+                                    ; be freed and moved with no block
+                                    ; (14.135), gets a fresh window
+                                    ; (14.137: WIN16's GlobalReAlloc carries
     pop di                          ; a program's window to another arena)
     mov di, si                      ; (the match: not wanted)
     and di, 0xFFF8
@@ -13858,6 +13864,10 @@ mega_wset:
     mov ax, di
     clc
     ret
+    db 0                            ; PARITY PAD, never executed (the `ret`
+                                    ; above it): the DS fix above is one byte
+                                    ; shorter, and mx_inblk, mega_segaim and
+                                    ; mega_rseg stay EVEN (kernel size pass 25)
 .new:
     mov bh, 0                       ; not bound (BX: the callers' to keep)
                                     ; ...and on into mega_wnew
