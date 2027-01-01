@@ -11461,7 +11461,7 @@ As played (`ffplay.py`, half refresh), late images a minute, before (1e8503ccb, 
 
 The diver on a Hercules (`ffthere.py`, six games of 42 s, before / now): not there 4 of 100 of the time he should be, both; the longest at once 0.63 / 0.55 s, where the view comes down upon him while somebody flips. The row's half a second was too little for either: 0.7.
 
-**The shipped engine is 64,000 bytes, a whole number of sectors, and EIGHT WAYS on a VGA at 454KB free has nothing to spare**: a byte more in `ffeng.asm` and that launch is refused. `ffmem.py vga --tables ways` says so.
+**The shipped engine is 64,000 bytes at most, a whole number of sectors (they are all used), and EIGHT WAYS on a VGA at 454KB free has nothing to spare**: a byte over and that launch is refused. `ffmem.py vga --tables ways` says so.
 
 ### 126.22 EIGHT WAYS on a VGA pays for less
 
@@ -11630,8 +11630,8 @@ most; and one that was late waited for the third.
 
 #### A frame's sound in its own wait (`ffdisp.inc` `ffe_snda`, `ffe_sndo`; `flipper.asm` `ff_sndcb`; `ffsnd.inc` `fs_ahead`)
 
-Behind an image's work and the wheel, before the displays' late pass, in goes, each begun only where the clock says it
-ends `FFE_NEAR` (1,536 counts) before the rise:
+Behind an image's work and the wheel, before the displays' late pass (but for a page that is on its way, below), in
+goes, each begun only where the clock says it ends `FFE_NEAR` (1,536 counts) before the rise:
 
 1. the song the state wants (`FFTH_MUSWANT`; `ffe_mwant` leaves it out behind the flip, `[ffe_mwd]`);
 2. the frame's events heard and its sub-ticks stepped. The period is known though the frame is not over: two refreshes,
@@ -11650,9 +11650,58 @@ byte what they had.
 hangs and fittings twice, as it was and with random frames of it ahead, with late frames and waits that were too short
 among them. Every register in its order, every tone, and the song's clock to the count are the same.
 
-**What it costs**: the looks at the clock and the sums, 2k to 3k clocks of an image's wait. The engine is at 64,000
-bytes, a whole number of sectors: one byte more is 512 more of every launch, and EIGHT WAYS on a VGA at 454KB free is
+**What it costs**: the looks at the clock and the sums, 2k to 3k clocks of an image's wait. The engine is at most 64,000
+bytes, a whole number of sectors: one byte over is 512 more of every launch, and EIGHT WAYS on a VGA at 454KB free is
 then refused ("wants 323, has 322"). `ffmem.py vga --tables ways` says so.
+
+#### A page on its way has the wait before the sound (`ffeng.asm`, `..@ffe_t_snda`)
+
+With the sound always first a display came late: what the sound left was under the least a page's next piece asks for,
+image after image, and a page went on by its forced turns alone, one piece in four images; one that stood and had a
+figure to change waited twelve for each look. `ffo3.py vga`, the same 8,165 images, how many images the layer's words are
+behind what is said:
+
+| EIGHT WAYS, PVGA1A | 13 and more | over half a second (18 and more) | the worst | late images |
+|---|---|---|---|---|
+| before the round (1e8503ccb), two runs | 25, 26 | 2, 6 | 18, 21 | 182, 184 |
+| the sound always first, two runs | 103, 125 | 35, 58 | 32, over 40 | 130 (one run) |
+| ...the same build with the sound not ahead at all | 20 | 3 | 20 | 137 |
+| the sound left out of an image whose rows had waited for two (`[ffe_dage]`) | 66 | 23 | 30 | 143 |
+| the sound left out while a page is on its way | 22 | 0 | 17 | 138 |
+| **the sound behind the page**, three runs alike | 12 | 0 | 16 | 127 |
+| ...and the faces' normals made in `ffe_sndo`, below, two runs | 13, 18 | 0 | 17 | 134 (one run) |
+
+So it was the sound: with it alone off the counts are no worse than before the round. The round's other changes were not
+turned off one by one for that reason (`[ffe_dslow]` is 243 of 256 on this card, 5%).
+
+An image whose page is on its way (`[ffe_owns]`, which a table sets while it draws one) or whose last had no time for a
+look (`[ffe_dst]`) has the late pass first and `ffe_snda` behind it. What that leaves the sound no time for goes behind the
+flip, as all of it did. Every other image has the order it had. Late images, the same keys, flipping (`ffclocks.py`),
+before / now, and with the normals of below: on an OTI-037C 100 / 101 / 95 (seed 5) and 99 / 88 / 90 (seed 11), on a CGA
+(seed 5) 18, 9, 12 / 17, 10, 13, 15, 17 / 14.
+With the sound left out of such images and not behind the page, 116 and 114 on the OTI.
+
+It is paid for in `ffe_dline1`, which takes a line's counts once for all four kinds and gives them back in one place, and
+in `ffe_display`'s six times the wait's age: the engine was 63,984 bytes with it, 16 under its 125 sectors.
+
+#### The wait for the batch's time makes the faces' normals (`ffe_sndo`)
+
+`ffp_nfill` was called in `ffe_kwait`'s rounds and nowhere else at half refresh, and `ffe_sndo` waits that wait itself when
+there is a batch to send: on Event Horizon, a VGA, two of three flippers had their places 40 s on, where all had been there
+in 2 s, and a strike worked its normal out in its own image. A round of `ffe_sndo`'s loop makes a place as `ffe_kwait`'s
+does, while `FFE_SNDFILL` (2,048 counts) or more stay to the batch's time; all there, it is two compares. From the end of
+the launch to all places, to the second:
+
+| | VGA | CGA | Hercules |
+|---|---|---|---|
+| Event Horizon | 3 | 5 | 5 |
+| 640K | 3 | 5 | 6 |
+| ESCAPEMENT | 3 | 6 | 5 |
+
+In the first two or three of them no place is made yet. A round that makes a place is 1,000 counts and 1,945 with a timer's tick in it
+(Event Horizon, a VGA and a Hercules, 2,657 such rounds; 1,024 had been the guard first, by 1.7k clocks a place, and
+was too little), so a batch is never sent later for one: with places always to make 7 of 160 and 7 of 150 batches found no
+time in the wait, with none made 8 of 55 and 6 of 72.
 
 #### The late pass knows a slow VGA
 
