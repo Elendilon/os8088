@@ -13,6 +13,7 @@
 ; known, and so the frame's period; what the frame asks of the music is asked here
 ; (FFTH_MUSWANT, once: ffe_mwant). The spine says whether it has the time (flipper.asm
 ; ff_sndcb). A frame that is late waits for the third rise and has the time as well.
+; A table's page that is on its way has the wait first (..@ffe_t_snda): this is behind the displays then.
 ; Not in attract (its images are made in MUSWANT) nor over a game's end (ffn_end is before
 ; the song). Clobbers all but DS, ES
 ; -----------------------------------------------------------------------------
@@ -79,6 +80,7 @@ ffe_torise:
 ; and it goes behind the rise as it did. The Shifts are sampled while it waits (27).
 ; Clobbers all but DS, ES
 ; -----------------------------------------------------------------------------
+FFE_SNDFILL equ 2048            ; counts: a round that makes a place is 1,000, and 1,950 with a timer's tick in it
 ffe_sndo:
     xor si, si
     xchg si, [ffe_sndw]
@@ -92,6 +94,11 @@ ffe_sndo:
     or bh, bh                   ; (256 counts: over a round of this)
     jz .go
     call ffe_ksamp
+    cmp bh, FFE_SNDFILL >> 8    ; A PLACE OF THE FACES' NORMALS A ROUND, as ffe_kwait makes them (37, 92.3): this is
+    jb .l                       ; that wait, and with a batch in most images it never came to one. Not so near the
+    push si                     ; batch's time that it would be sent later. All there: two compares
+    call ffp_nfill
+    pop si
     jmp short .l
 .go:
     or byte [ffe_dlw], 4        ; (the wait has been waited)
@@ -486,12 +493,10 @@ ffe_display:
     cmp byte [ffe_dwait], 0
     je .s3
     inc byte [ffe_dage]
-    mov cl, [ffe_dage]
-    xor ch, ch
-    mov dx, cx
-    shl cx, 1
-    add cx, dx
-    shl cx, 1                   ; (x 6 against three seconds of images: half
+    xchg ax, cx
+    mov al, 6
+    mul byte [ffe_dage]
+    xchg ax, cx                 ; (x 6 against three seconds of images: half
     cmp byte [ffe_dhalf], 0     ; (A PAGE THAT STANDS HALF NEW on a VGA's glass goes on in every third image,
     je .s0                      ; whatever that has: FLIPPER-SPEC 126.4)
     cmp byte [ffe_dpend], 2
@@ -582,9 +587,9 @@ ffe_dline1:
 .d0:
     cmp word [ffe_dleft], FFE_DLINEC
     jb .dno
+    sub word [ffe_dleft], FFE_DLINEC ; (every one of them; .dno1 gives it back)
     test al, 1
     jz .d1
-    sub word [ffe_dleft], FFE_DLINEC
     and byte [ffe_dpend], ~1    ; the score
     call ffn_big                ; (or what stands in its place: 95)
     jc .dno
@@ -598,12 +603,12 @@ ffe_dline1:
     je .len                     ; it waits for an image that has the time, and the words
     cmp word [ffe_dleft], FFE_DWIDEC ; do not wait for it
     jae .len
-    add word [ffe_dleft], FFE_DLINEC
     mov al, [ffe_dpend]
     or byte [ffe_dpend], 1
     or al, al
     jnz .d1
 .dno1:
+    add word [ffe_dleft], FFE_DLINEC
     ret
 .len:
     mov [ffe_dlen], cl
@@ -626,20 +631,18 @@ ffe_dline1:
     mov al, ' '
     rep stosb
     mov ax, 0300h
-    call ffe_dsend
-    ret
+    jmp ffe_dsend
 .d1:
     test al, 16
     jz .d1p
-    sub word [ffe_dleft], FFE_DLINEC
     and byte [ffe_dpend], ~16   ; the page's picture, or its rows dark
     jmp [ffth + FFTH_PAGE]
 .d1p:
     test al, 6
     jz .d3
-    cmp word [ffe_dleft], FFE_DWORDC
+    cmp word [ffe_dleft], FFE_DWORDC - FFE_DLINEC
     jb .dno1
-    sub word [ffe_dleft], FFE_DWORDC
+    sub word [ffe_dleft], FFE_DWORDC - FFE_DLINEC
     mov si, [ffe_l + FFL_TEXT]  ; SI = the text's two lines: an objective's or
     mov bx, [si + FFW_OBJ]      ; a message's, by the signature's high byte
     cmp byte [ffe_dsig + 1], 0
@@ -683,10 +686,8 @@ ffe_dline1:
     push ax
     call ffe_dcomp
     pop ax
-    call ffe_dsend
-    ret
+    jmp short ffe_dsend
 .d3:
-    sub word [ffe_dleft], FFE_DLINEC
     and byte [ffe_dpend], ~8    ; the mode's clock
     mov cx, [ffe_dbar]
     mov al, 3

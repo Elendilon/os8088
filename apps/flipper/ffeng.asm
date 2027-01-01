@@ -484,9 +484,16 @@ ffe_v_frame:
     call ffe_wheel              ; THE WHEEL: the time left before the sync
 .nowheel:
 ..@ffe_t_snda:
+    mov al, [ffe_dst]           ; A TABLE'S PAGE THAT IS ON ITS WAY, or had no time in the last image, goes before the
+    or al, [ffe_owns]           ; sound, which has what that leaves and is else made behind the flip (FLIPPER-SPEC 126.25:
+    pushf                       ; with the sound first a display was up to 40 images behind what was said)
+    jnz ..@ffe_t_dlate
     call ffe_snda               ; (the frame's sound, all but what is sent: ffdisp.inc)
 ..@ffe_t_dlate:
     call ffe_dlate              ; ...and THE DISPLAYS, in what is left of it
+    popf
+    jz ..@ffe_t_dlate1
+    call ffe_snda
 ..@ffe_t_dlate1:
     call ffe_ahead              ; ...and the ring's rows beside the view (90)
 ..@ffe_r_ahead1:
