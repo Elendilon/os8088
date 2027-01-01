@@ -167,7 +167,24 @@ fpg_baron:
 ; runs and gates it off (12.8.4). toast_now (SPEC.md 59) and the menu drop
 ; take the same three steps round menu_draw_bar for the same reason.
 ; -----------------------------------------------------------------------------
+; fpg_gbare, HERE (kernel size pass 25, -3): it was below fpg_ring, 184 bytes
+; from fpg_bare, where its `jnz fpg_bare` was NASM's five-byte inverted pair.
+; The shown arm FALLS INTO fpg_bare now - no jump at all - and the other one
+; steps back over two words to the four instructions it always ran.
+fpg_gskip:
+    pop bx                      ; step past the painter's inline word: a
+    inc bx                      ; painter while a toast holds the bar draws
+    inc bx                      ; nothing, and the state it would have drawn
+    jmp bx                      ; is what fpg_paint restores from
+fpg_gbare:
+    call fpg_bare               ; on the glass if it may be (the hand-back)
+    dw fpg_show                 ; ...ZF = 0 when it is (fpg_show's exit)
+    jz fpg_gskip           ; ...then this painter, through no region:
+.fall:                          ; fpg_bare, the next line
 fpg_bare:
+%if fpg_bare - fpg_gbare.fall != 0
+  %error "fpg_gbare falls into fpg_bare: nothing may sit between them"
+%endif
     pop bx                      ; the inline word...
     inc bx
     inc bx
@@ -276,16 +293,17 @@ fpg_show:
     sub bx, FPG_W               ; composition settled: the toast this hands
     cmp bx, FPG_MINX            ; back from held the clock's field, and its
     jl .x0                      ; going moves [vid_clk_hx] under a clock line
-    xchg bx, [fpg_x0]           ; past 22 cells (SPEC.md 12.8, 34.15). BX =
-    cmp bx, [fpg_x0]            ; the old one, and the reservation was just
-    je .x0                      ; composed at the new
+    mov dx, bx                  ; past 22 cells (SPEC.md 12.8, 34.15). DX =
+    xchg bx, [fpg_x0]           ; the new one and BX the old, and the
+                                ; reservation was just composed at the new
     or al, al                   ; the overdraw arm painted at the OLD one:
     jz .x0                      ; its band is lettered over already, and the
-    mov ax, bx                  ; rows above and below it that the new box
-    lea cx, [bx+FPG_W-1]        ; does not cover are the ground again
-    mov dx, [fpg_x0]
-    cmp dx, bx
-    jb .lt
+    cmp dx, bx                  ; rows above and below it that the new box
+    je .x0                      ; does not cover are the ground again - ONE
+    mov ax, bx                  ; compare for "did it move" and "which way"
+    lea cx, [bx+FPG_W-1]        ; (`mov` and `lea` write no flag), and the new
+    jb .lt                      ; origin out of DX where it was compared in
+                                ; memory and loaded again (size pass 25, -6)
     mov cx, dx                  ; moved right: old .. new - 1
     dec cx
     jmp short .rg
@@ -339,14 +357,7 @@ fpg_ring:
     jmp menu_inval              ; so it is written in place, as it was)
 %endif
 
-fpg_gbare:
-    call fpg_bare               ; on the glass if it may be (the hand-back)
-    dw fpg_show                 ; ...ZF = 0 when it is (fpg_show's exit)
-    jnz fpg_bare                ; ...then this painter, through no region
-    pop bx                      ; ...else step past its inline word: a
-    inc bx                      ; painter while a toast holds the bar draws
-    inc bx                      ; nothing, and the state it would have drawn
-    jmp bx                      ; is what fpg_paint restores from
+; (fpg_gbare is above fpg_bare, which it falls into: kernel size pass 25)
 
 ; -----------------------------------------------------------------------------
 fpg_begin:
@@ -1040,26 +1051,36 @@ fpg_stepb:
     FPG_BARON                   ; SPEC.md 7.4.3, as at fpg_begin
     cmp word [fpg_total], 0     ; fpg_step's gate, for fpg_step's reason
 %ifdef FPG_FEEDS
-    je .feed                    ; ...unless the owner FEEDS its operation
-    call .body
-.out:
-    jmp short fpg_step.out      ; the same three instructions, fpg_step's
-.feed:                          ; BETWEEN PHASES (SPEC.md 12.8.12): the
+    jne .body                   ; ...unless the owner FEEDS its operation
+                                ; BETWEEN PHASES (SPEC.md 12.8.12): the
     test byte [fpg_on], FPG_FEED ; owner's phase resumed - fpg_begin's own
-    jz .out                     ; owner test and fpg_arm's refusals - and
+    jz fpg_step.out             ; owner test and fpg_arm's refusals - and
     TEXTCALL fpg_begin          ; stepped, then no scale again, so nothing
     cmp word [fpg_total], 0     ; else between phases is counted
-    je .out                     ; (not the owner, or refused)
-    call .body
+    je fpg_step.out             ; (not the owner, or refused)
+    call fpg_stepb              ; THIS ROUTINE, for the phase just resumed: it
+                                ; finds the scale now and takes `.body`. The
+                                ; body was a subroutine with two calls; in
+                                ; line, a phase's report - the common one, a
+                                ; driver's OSAPI_FS_PROG - pays no call, no
+                                ; `ret` and no jump round this arm, and the
+                                ; feed pays a second pushf/popf and bar flag,
+                                ; once per 4KB of stream (lz.inc's LZ_FEEDN):
+                                ; kernel size pass 25, -4. It cannot recurse
+                                ; further: the compare above has just said
+                                ; the scale is not 0
     TEXTCALL fpg_end            ; [fpg_total] = 0 again
-    jmp short .out
+    jmp short fpg_step.out
 .body:
 %else
     je .out
 %endif
-    push ax
-    push cx
-    push dx
+    push ax                     ; fpg_step's FIVE, in its order - BX and SI
+    push bx                     ; are not spent here, and are banked so that
+    push cx                     ; its epilogue is this routine's too: the three
+    push dx                     ; pops and the jump to `.out` were five bytes
+    push si                     ; where the jump to `.done` is two (kernel
+                                ; size pass 25, -1; fpg_finish's own trick)
     add ax, [fpg_frac]          ; DX:AX = the carried remainder + this report,
     sbb dx, dx                  ; exact in 32 bits, so nothing is lost at a
     neg dx                      ; chunk boundary: DX = -CF negated is the carry
@@ -1069,19 +1090,14 @@ fpg_stepb:
     div cx                      ; AX = whole units (<= 256, so the quotient
     mov [fpg_frac], dx          ; cannot overflow), DX = the new remainder
     xchg ax, cx                 ; AX is dead (popped at .done) and CX's
-    jcxz .done                  ; FPG_UNIT is read by nothing below
+    jcxz fpg_step.done          ; FPG_UNIT is read by nothing below
 .each:
     call fpg_step
     loop .each
 .done:
-    pop dx
-    pop cx
-    pop ax
-%ifdef FPG_FEEDS
-    ret
-%else
-.out:
-    jmp short fpg_step.out      ; the same three instructions, fpg_step's
+    jmp short fpg_step.done     ; pop si..ax, CURBAR_OFF, popf, ret: fpg_step's
+%ifndef FPG_FEEDS
+.out equ fpg_step.out           ; (the unarmed gate's way out, past the pops)
 %endif
 
 %ifdef FPG_FEEDS
@@ -1270,9 +1286,11 @@ fpg_finish:
     cmp word [fpg_on], 0
     jne .slow
     jmp fpg_step.out            ; CURBAR_OFF, popf, ret
-    nop                         ; PARITY, never executed: the test above is
-                                ; odd, and ui_task after it keeps its measured
-                                ; parity on both kernels
+                                ; (a PARITY `nop` stood here for ui_task,
+                                ; which aligns itself now - ui.inc's `times`
+                                ; in front of it - so the pad was a byte of
+                                ; its own and, on kern_mega, a second one
+                                ; there: kernel size pass 25)
 .slow:
 %endif
     FPG_BARON                   ; SPEC.md 7.4.3, as at fpg_begin
@@ -1323,8 +1341,10 @@ fpg_finish:
                                 ; everything between this and the pop destroys
                                 ; it. The jump above is above the push, so the
                                 ; stack balances on both exits
-    xor cx, cx                  ; ...and no phase survives the widget either.
-    mov [fpg_total], cx         ; BELOW the `je`, so the unarmed path - which
+    and word [fpg_total], 0     ; ...and no phase survives the widget either
+                                ; (`and`, a byte under `xor cx` and its store:
+                                ; no flag is read before fpg_bare's - kernel
+                                ; size pass 25). BELOW the `je`, so the unarmed path - which
                                 ; gfx_unlock runs on every drawing burst in the
                                 ; machine - does exactly the work it did before
 
@@ -1370,7 +1390,8 @@ fpg_finish:
 ;      is thm_bg's (gfx_fill keeps every register)
 fpg_bed:
     call fpg_span
-    xor bx, bx
+.rows:                          ; (menu_draw_bar's field enters HERE with its
+    xor bx, bx                  ; own AX and CX: the whole bar's - size pass 25)
     mov dx, MBAR_H - 2
     call thm_bg
     jmp gfx_fill

@@ -149,12 +149,23 @@ toast_die:   dw 0               ; the tick it expires at
 toast_ttl:   dw TOAST_TICKS     ; ...and how long it was asked for
 %endif
 toast_scell: dw 0               ; the strip's first bar cell (toast_place),
-toast_scn:   dw 0               ; how many cells it takes, 0 = no strip,
+toast_scn:   db 0               ; how many cells it takes, 0 = no strip,
 toast_scov:  db 0               ; and 1 = it is over the CLOCK and hides the
                                 ; speaker (SPEC.md 34.15). In .text with real
                                 ; initialisers for [toast_on]'s reason:
                                 ; menu_draw_bar runs during drv_boot, before
-                                ; any init routine of ours
+                                ; any init routine of ours.
+                                ; **ONE WORD, (cells, over-the-clock)** -
+                                ; toast_place zeroes the pair with one store
+                                ; and writes it with one, out of CL and CH
+                                ; (kernel size pass 25, -6: the count is at
+                                ; most TOAST_MAX + 1 and was a word of its own)
+%if (toast_scov - toast_scn) != 1
+  %error "toast.inc: toast_place stores [toast_scn] and [toast_scov] as ONE word, cells in the low byte"
+%endif
+%if TOAST_MAX + 1 > 0xFF
+  %error "toast.inc: [toast_scn] is a byte: the strip's cells are the message and one space"
+%endif
 
 ; -----------------------------------------------------------------------------
 ; toast_show - say one line in the menu bar for a few seconds (a door cell)
@@ -301,9 +312,53 @@ toast_show:
 %endif
     mov byte [toast_want], 1
     popf
-    call toast_now              ; ...and if the caller can be shown to hold
-    jmp short .out              ; the lock, it reaches the glass NOW rather
-                                ; than on the next idle pass (SPEC.md 59.4)
+    ; --- toast_now, WRITTEN HERE (kernel size pass 25, -4: its one call, its
+    ; `ret` and the jump round the retire below). Its banner is further down.
+    ; The name is an `equ`, which re-parents no local: tests/assocwake.py
+    ; stops a breakpoint on it, the message staged and the flags the caller's.
+toast_now equ $
+    cmp word [gfx_lock_flag], 1 ; HELD (flag = 1) **and owned by task 0** (own
+    jne .out                    ; = 0) in ONE word read: the two bytes are
+                                ; declared adjacent in vga12.inc and a 0-byte
+                                ; %if there holds them to it. The flag is
+                                ; strictly 0 or 1 - every writer was read, and
+                                ; the comment beside the declaration says so.
+                                ; Torn reads cannot happen either: gfx_lock's
+                                ; .take and gfx_unlock each write flag and
+                                ; owner in ONE word store (vga12.inc), so no
+                                ; half-written pair is ever visible; and an 8086 takes
+                                ; interrupts only at instruction boundaries, so
+                                ; the word read is atomic
+    cmp byte [sch_cur], 0       ; ...and task 0 - ui_task (kernel.asm's kmain
+    jne .out                    ; tail) - is the one asking, not a bystander
+                                ; running while a pre-empted worker owns the
+                                ; glass
+    mov al, [gfx_color]         ; the caller is mid-callback: its pen and its
+    push ax                     ; clip region are ITS, and the bar is inside
+                                ; no window's region ever - drawn through an
+    call fpg_bare               ; armed one the strip's cells would be dropped
+    dw toast_ad                 ; on the glass while menu_bcell records them
+                                ; composed, and no later pass would repair it.
+                                ; fpg_bare banks the region, clears it, runs
+                                ; the painter and puts it back: the three
+                                ; steps this wrote out itself (kernel size
+                                ; pass 14: 6 bytes; fpg_bare spends BX).
+                                ; Done now because the idle pass that would
+                                ; draw it does not come until the
+                                ; operation this announces is over (SPEC.md
+                                ; 59.4) - fpg_begin's reasoning exactly.
+                                ; AX and BX, which this spends, are NOT
+                                ; banked: kret_di below puts them back
+    pop ax
+    mov [gfx_color], al
+.out:
+    clc                         ; ONE `clc`: nothing here refuses today, and
+                                ; `.out` is reached from the three paths above
+                                ; and the retire below and nothing else. A
+                                ; failure path added later must jump PAST this.
+    jmp kret_di                 ; pops di, si, dx, cx, bx, ax - this routine's
+                                ; push run. `pop` and `ret` write no flag, so
+                                ; the `clc` still reaches the caller
 .kill:
     call toast_kill             ; preserves the flags, so the popf below is
 %ifdef TOAST_Q                  ; still the caller's
@@ -317,14 +372,7 @@ toast_show:
 .kq:
 %endif
     popf                        ; still the caller's
-.out:
-    clc                         ; ONE `clc`: nothing here refuses today, and
-                                ; `.out` is reached from those two paths and
-                                ; nothing else. A failure path added later
-                                ; must jump PAST this.
-    jmp kret_di                 ; pops di, si, dx, cx, bx, ax - this routine's
-                                ; push run. `pop` and `ret` write no flag, so
-                                ; the `clc` still reaches the caller
+    jmp short .out
 
 ; -----------------------------------------------------------------------------
 ; toast_say - say entry AL of a word table of NUL strings
@@ -381,7 +429,7 @@ toast_say:
 ; -----------------------------------------------------------------------------
 ; toast_now - draw a staged toast on the spot, IF the caller provably holds
 ;             the gfx lock (SPEC.md 59.4)
-; in:       a toast staged; called from toast_show only
+; in:       a toast staged; a STEP of toast_show's, written there
 ; out:      nothing; AX and BX are SPENT - toast_show leaves by kret_di
 ;           straight after, which puts them back (kernel hot-paths pass 1,
 ;           size: -2; kernel size pass 18, BX, -2)
@@ -404,45 +452,8 @@ toast_say:
 ; is a fact, not an inference. Anybody else takes the staged path and is one
 ; tick late, which is right for a background job and costs nothing.
 ; -----------------------------------------------------------------------------
-toast_now:
-    cmp word [gfx_lock_flag], 1 ; HELD (flag = 1) **and owned by task 0** (own
-    jne .outa                   ; = 0) in ONE word read: the two bytes are
-                                ; declared adjacent in vga12.inc and a 0-byte
-                                ; %if there holds them to it. The flag is
-                                ; strictly 0 or 1 - every writer was read, and
-                                ; the comment beside the declaration says so.
-                                ; Torn reads cannot happen either: gfx_lock's
-                                ; .take and gfx_unlock each write flag and
-                                ; owner in ONE word store (vga12.inc), so no
-                                ; half-written pair is ever visible; and an 8086 takes
-                                ; interrupts only at instruction boundaries, so
-                                ; the word read is atomic
-    cmp byte [sch_cur], 0       ; ...and task 0 - ui_task (kernel.asm's kmain
-    jne .outa                   ; tail) - is the one asking, not a bystander
-                                ; running while a pre-empted worker owns the
-                                ; glass
-    mov al, [gfx_color]         ; the caller is mid-callback: its pen and its
-    push ax                     ; clip region are ITS, and the bar is inside
-                                ; no window's region ever - drawn through an
-    call fpg_bare               ; armed one the strip's cells would be dropped
-    dw toast_ad                 ; on the glass while menu_bcell records them
-                                ; composed, and no later pass would repair it.
-                                ; fpg_bare banks the region, clears it, runs
-                                ; the painter and puts it back: the three
-                                ; steps this wrote out itself (kernel size
-                                ; pass 14: 6 bytes; fpg_bare spends BX).
-                                ; Done now because the idle pass that would
-                                ; draw it does not come until the
-                                ; operation this announces is over (SPEC.md
-                                ; 59.4) - fpg_begin's reasoning exactly.
-                                ; BX, which fpg_bare spends, is NOT banked:
-                                ; toast_show leaves by kret_di straight after,
-                                ; which puts it back as it does AX (kernel
-                                ; size pass 18, -2)
-    pop ax
-    mov [gfx_color], al
-.outa:
-    ret
+; (toast_now's body is written into toast_show, its one caller: kernel size
+; pass 25. toast_now is an `equ` there.)
 
 toast_ad:                       ; toast_now's painter: arm, then the bar
     call toast_arm
@@ -488,7 +499,7 @@ toast_arm:
 ; toast_place - decide where the strip goes (SPEC.md 59.9)
 ; in:       [menu_bend], [menu_bc0] - called from menu_bar_text, after the
 ;           menus are composed when they are
-; out:      [toast_scn]   = the strip's cells, 0 = no strip
+; out:      [toast_scn]   = the strip's cells, 0 = no strip (a BYTE)
 ;           [toast_scell] = its first cell (0 = x MENU_TXT_X0)
 ;           [toast_scov]  = 1 when it is over the clock, which hides the
 ;                           speaker (SPEC.md 34.15) and is menu_ckend's cue
@@ -518,9 +529,9 @@ toast_arm:
 ; and goes underneath its operation, where it used to be shunted along.
 ; -----------------------------------------------------------------------------
 toast_place:
-    xor ax, ax
-    mov [toast_scn], ax
-    mov [toast_scov], al        ; menu_ckend below asks it: the speaker SHOWS
+    xor ax, ax                  ; no strip, and not over the clock - the pair
+    mov [toast_scn], ax         ; in one store: menu_ckend below asks
+                                ; [toast_scov], and the speaker SHOWS
     call toast_up               ; CF = 1: a strip is up and within its time
     jnc .out
     call menu_ckend             ; AX = the field's end, speaker showing
@@ -544,11 +555,13 @@ toast_place:
     add ax, bx
     jmp short .set
 .clk:
-    inc byte [toast_scov]       ; over the clock, from the field's left end
-    mov ax, [menu_bc0]
+    inc ch                      ; over the clock, from the field's left end:
+    mov ax, [menu_bc0]          ; CH is [toast_scov] in the store below
 .set:
     mov [toast_scell], ax
-    mov [toast_scn], cx
+    mov [toast_scn], cx         ; CL = the cells, CH = 1 over the clock, else
+                                ; the 0 the count left there (a message is
+                                ; TOAST_MAX characters at most)
 .out:
     ret
 

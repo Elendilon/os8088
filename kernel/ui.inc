@@ -109,14 +109,15 @@ ui_task:
 .nokept:                        ; may be in. NOFLUSH goes near no disk at all
 
     cmp al, UI_RBQ_HIBER        ; a hibernate, a resume or the question
-    jb .restart                 ; (SPEC.md 87): these DO return - on a
-    call COLD_SEG:hbf_perform   ; refusal, a Discard, or once the question
-    jmp .keys                   ; is on the screen
-.restart:
+    jae .hiber                  ; (SPEC.md 87), below - the restart first:
 %endif
     sub al, UI_RBQ_FLUSH        ; 0 = flush the panel first, non-0 = do not
-    call ui_cmd_reboot
-.keys:
+    call ui_cmd_reboot          ; ...WHICH DOES NOT RETURN, so nothing runs on
+%ifdef KERN_BIG                 ; into the arm below, and that arm falls into
+.hiber:                         ; `.keys` where it jumped round the restart
+    call COLD_SEG:hbf_perform   ; (kernel size pass 25, -2). These DO return -
+%endif                          ; on a refusal, a Discard, or once the
+.keys:                          ; question is on the screen
 %ifdef KERN_MEGA
     test byte [mega_tellq], 0x7F    ; an NMI, a reset path: say so here,
     jz .nonmi                   ; where a toast may be staged (mega.inc)
@@ -281,17 +282,21 @@ ui_task:
                                 ; wm_wake_redo (wm.inc's banner), written HERE:
     cmp byte [wm_wkdef], 0
     je  .wr_done                ; the whole cost on every other pass
-    mov byte [wm_wkdef], 0
+    dec byte [wm_wkdef]         ; ...cleared: it is 0 or 1 at every writer -
+                                ; the store below and evq_mup's, each a 1 - so
+                                ; the `dec` of a byte just found non-zero IS
+                                ; the store of 0, a byte less (kernel size
+                                ; pass 25; a set landing between the compare
+                                ; and this is cleared, as it was)
     mov bx, wm_wins
     mov cx, MAX_WIN
 .wr_l:
     pushf                       ; the test and the clear are ONE decision, and
     cli                         ; wm_wake runs on WORKERS (OSAPI_WM_WAKE): a
     cmp byte [bx+W_WKQ], WKQ_EATEN ; switch between them lets one post a
-    je  .wr_redo                   ; record and set WKQ_RING for this slot, and
-    popf                        ; the clear would then drop that record's flag
-    jmp short .wr_n                ; on the floor and post a SECOND for it
-.wr_redo:
+    jne .wr_p                      ; record and set WKQ_RING for this slot, and
+                                ; the clear would then drop that record's flag
+                                ; on the floor and post a SECOND for it
     mov byte [bx+W_WKQ], WKQ_NONE  ; ...so wm_wake below really posts
     popf                            ; released BEFORE the call below, which
                                     ; takes its own guard
@@ -299,6 +304,11 @@ ui_task:
     jnc .wr_n
     mov byte [bx+W_WKQ], WKQ_EATEN ; the ring was full: still owed, and the
     mov byte [wm_wkdef], 1          ; next pass tries again
+    SKIPF1                      ; (over the other arm's `popf`: flags only,
+.wr_p:                          ; and the `add` below writes them - kernel
+    popf                        ; size pass 25, -1, paired with the `dec`
+                                ; above so that the idle pass's own
+                                ; instructions keep their parity)
 .wr_n:
     add bx, WIN_SIZE
     loop .wr_l
@@ -340,8 +350,11 @@ ui_task:
     ;                package decides identity, having no widget layer to ask.
     ;
     ; The arm is spent either way.
-    cmp word [ui_armw], 0
-    je .yj2                     ; nothing armed: one compare, and the release
+    mov si, [ui_armw]           ; the armed window, loaded ONCE - for the
+    or si, si                   ; test and for everything below, where it was
+    jz .yj2                     ; compared in memory and then loaded (kernel
+                                ; size pass 25, -3: ui_lit_off keeps SI).
+                                ; Nothing armed: one test, and the release
                                 ; is ignored exactly as it always was. CX/DX
                                 ; are the release point, loaded at .evloop.
                                 ; NO [ui_click_t] STORE HERE, and that is
@@ -360,7 +373,6 @@ ui_task:
                                 ; and every other path here jumps to .yield
                                 ; without passing this point again
 %endif
-    mov si, [ui_armw]
     mov ah, [ui_armr]
     and word [ui_armw], 0       ; spent: every path below leaves it clear
                                 ; (`and`, a byte under `mov`: the `or` below
@@ -427,12 +439,16 @@ ui_task:
                                 ; needs nothing here: it is WKQ_EATEN, and
                                 ; wm_wake_redo at the top of the pass already
                                 ; put it back in the ring (SPEC.md 74.1.1)
-    mov cx, [ui_ev + EV_A]      ; THE POINT, loaded once for every species -
-    mov dx, [ui_ev + EV_B]      ; a press's, a release's, the right button's,
+    mov cx, [di + EV_A]         ; THE POINT, loaded once for every species -
+    mov dx, [di + EV_B]         ; a press's, a release's, the right button's,
                                 ; and a wake's window in CX. It was three
                                 ; copies of these two loads, one per handler
-                                ; (kernel size pass 10, -18)
-    mov ax, [ui_ev + EV_TYPE]   ; EVT_MDOWN..EVT_WAKE are 1..4, so the
+                                ; (kernel size pass 10, -18). THROUGH DI, which
+                                ; is ui_ev still - evq_pop keeps it: a byte a
+                                ; load under the direct form (kernel size pass
+                                ; 25, -3; a clock more each on an 8088, per
+                                ; event dispatched, never on a pass with none)
+    mov ax, [di + EV_TYPE]      ; EVT_MDOWN..EVT_WAKE are 1..4, so the
     dec ax                      ; dispatch is a `dec` a type: a byte where
     jz .mdown                   ; `cmp ax, imm` is three, and every handler
     dec ax                      ; in SHORT reach - the mouse-up above, the
@@ -722,10 +738,9 @@ ui_task:
 
 
 .title_bar:
-    mov si, bx                  ; keep the hit window; wm_top returns in BX
-    call ui_tdbl                ; the second press on THIS title bar inside
-    jnc .tb_raise               ; UI_TDBLT ticks ZOOMS it (SPEC.md 11.95)
-    test byte [si+W_FLAGS], WF_SIZABLE
+    call ui_tdbl                ; the second press on THIS title bar - BX's -
+    jnc .tb_raise               ; inside UI_TDBLT ticks ZOOMS it (SPEC.md 11.95)
+    test byte [bx+W_FLAGS], WF_SIZABLE
     jz .tb_raise                ; ...if it is resizable. A fixed-layout window
                                 ; has nothing to zoom into, so the press stays
                                 ; an ordinary one and drags as before. BX is
@@ -818,8 +833,10 @@ ui_task:
                                 ; box stays inverted for the session with
                                 ; nothing left that would ever put it back up
 %endif
-    mov word [ui_armw], 0       ; the button is up and nothing is pending, so
-                                ; the release is never going to arrive
+    and word [ui_armw], 0       ; the button is up and nothing is pending, so
+                                ; the release is never going to arrive (`and`,
+                                ; a byte under `mov`: the next step's compare
+                                ; writes the flags - kernel size pass 25)
 .arm_done:
 %ifdef KERN_BIG
     cmp byte [wm_tarm], 0       ; ...and any window whose one-shot timer has
@@ -827,7 +844,11 @@ ui_task:
                                 ; on a machine with none armed, which is nearly
                                 ; always - and the compare is HERE, so that is
                                 ; all it is. ui_timer_pass, written here
-    mov byte [wm_tarm], 0       ; THE FLAG IS ITS OWN ACCUMULATOR, and that is
+    dec byte [wm_tarm]          ; (0: it is 0 or 1 at every writer - wm_timer,
+                                ; the store below - and was just found not 0,
+                                ; so the `dec` is the clear, a byte less:
+                                ; kernel size pass 25, with [cur_shchk]'s
+                                ; below.) THE FLAG IS ITS OWN ACCUMULATOR, and that is
                                 ; what keeps a live value out of a register
                                 ; across the dispatch below - ui_bill
                                 ; clobbers AX, BX and DI, and CX/DX are the
@@ -848,7 +869,9 @@ ui_task:
     js .tp_armed                   ; MODULAR arithmetic between two free-running
                                 ; words, so the SIGN decides - sch_isr's wake
                                 ; scan, SPEC.md 45.15 and 59's toast
-    mov word [si+W_TIMER], 0    ; due: disarm FIRST, so the handler can re-arm.
+    and word [si+W_TIMER], 0    ; due: disarm FIRST, so the handler can re-arm
+                                ; (`and`, a byte under `mov`: no flag is read
+                                ; before the lock's - kernel size pass 25).
                                 ; The handler word is read UNDER the lock and
                                 ; only there: armed with no handler is a legal
                                 ; no-op, and costs one lock round trip rather
@@ -856,7 +879,10 @@ ui_task:
     push cx                     ; the loop counter and the walk cursor are the
     push si                     ; only things that must survive a callback that
     xor cx, cx                  ; can do anything a window callback can
-    xor dx, dx                  ; (a timer has no point - SPEC.md 13.9)
+    cwd                         ; (a timer has no point - SPEC.md 13.9: CX =
+                                ; DX = 0, and DX by `cwd` - AX is the ticks
+                                ; past the deadline, which the `js` above has
+                                ; just found not negative: kernel size pass 25)
     call gfx_lock
 .tp_locked:                        ; (tests/timerrace.py's breakpoint)
     mov bp, WC_ONTIMER          ; ...AND ASKED AGAIN UNDER THE LOCK (13.9.2):
@@ -923,10 +949,9 @@ ui_task:
     add bx, WIN_SIZE            ; 75.2.1), so any number of closes can wait:
     shl ax, 1                   ; BX and its bit walk the slots together, the
     jnz .cl_scan                ; lowest first
-    call gfx_unlock
-    jmp short .clr_done
+    jmp short .cl_spent         ; none left: AX = 0, the bit shifted out
 .cl_slot:
-    not ax
+    not ax                      ; (never 0: one bit clear)
     and [wm_clreq], ax          ; spent BEFORE the close
     test byte [bx+W_FLAGS], 1   ; still a live record? A minimized window is
     jz .cl_spent                ; closable, so this is bit 0 and not bit 1
@@ -937,8 +962,13 @@ ui_task:
                                 ; record word to retire). Preserves every
                                 ; register
 .cl_spent:
-    call gfx_unlock             ; the lock again for the next, so a burst of
-    jmp short .cl_next          ; closes does not hold it across all of them
+    call gfx_unlock             ; ONE unlock for both ways out of the scan
+    or ax, ax                   ; (gfx_unlock keeps AX): a slot was spent, so
+    jnz .cl_next                ; the lock again for the next - a burst of
+                                ; closes does not hold it across all of them
+                                ; - and AX = 0 is the scan that found none
+                                ; (kernel size pass 25, -1 against an unlock
+                                ; and a jump on each arm)
 .clr_done:
     xor ax, ax                  ; deferred instance launch (posted by
     xchg al, [inst_launch]      ; lock-held handlers via inst_launch_post);
@@ -1037,7 +1067,14 @@ ui_task:
     ; SPEC.md 7.2.2: the pass that has nothing to do - which is nearly every
     ; pass, 671 times a second on an idle desktop - pays one compare and
     ; banks nothing.
+%ifdef KERN_BIG
+    dec byte [cur_shchk]        ; (0: every writer stores 1 and it was just
+                                ; found not 0 - [wm_tarm]'s `dec`, above, and
+                                ; the pair keeps .posted_done's parity; on
+                                ; kern_small it would be alone there)
+%else
     mov byte [cur_shchk], 0
+%endif
     mov cx, [mouse_x]           ; straight into wm_hit's own registers (they
     mov dx, [mouse_y]           ; went through AX/BX until size pass 9)
     call wm_hit                 ; BX = the topmost visible window over the
@@ -1317,8 +1354,11 @@ ui_task:
 ; are deliberately the same, so what is lit is exactly what would fire.
 ; -----------------------------------------------------------------------------
 ui_arm_trk:                     ; ui_task tests [ui_armw] before calling
-    mov cx, [mouse_x]
-    mov dx, [mouse_y]
+    call osapi_mouse.live       ; CX = [mouse_x], DX = [mouse_y]: OSAPI_MOUSE's
+                                ; own tail is those two loads, the buttons'
+                                ; (AL, spent here) and a `ret` - three bytes
+                                ; for the eight (kernel size pass 25, -5;
+                                ; ~50 clocks a pass while a box is HELD)
     cmp byte [ui_armr], 0
     jne .chrome                 ; region 0 is a package's press: no
                                 ; kernel-drawn box, and 13.7's contract is that
@@ -1632,7 +1672,9 @@ section .text
 
 ; -----------------------------------------------------------------------------
 ; ui_tdbl - was this title-bar press the second half of a double-click?
-; in:  SI = the window the press landed on; [ui_click_t] = its birth tick
+; in:  BX = the window the press landed on (wm_hit's own register: it took
+;      the window in SI, a `mov` its one caller made for it alone - kernel
+;      size pass 25, -2); [ui_click_t] = its birth tick
 ; out: CF = 1 double-click (and the pair is spent), CF = 0 first click (and
 ;      it is recorded)
 ; clobbers: AX
@@ -1656,7 +1698,7 @@ ui_tdbl:
     mov ax, [ui_click_t]
     sub ax, [ui_tclkt]          ; wrap-safe - the difference is what matters,
                                 ; and it is taken FIRST, for both arms below
-    cmp si, [ui_tclkw]
+    cmp bx, [ui_tclkw]
     jne .first                  ; a different window: this is a first click
     cmp ax, UI_TDBLT
     jae .first                  ; too slow: it restarts the pair below
@@ -1669,7 +1711,7 @@ ui_tdbl:
                                 ; the delta both arms hold, where a reload and
                                 ; its store were 6 bytes (kernel size pass 21,
                                 ; -2). AX is the documented clobber either way
-    mov [ui_tclkw], si
+    mov [ui_tclkw], bx
     clc
     ret
 
@@ -2008,13 +2050,28 @@ ui_drag:
                                 ; place, which is what a merge is for catching
 
     mov si, bx                  ; SI = the window: BX still is, here
+    ; WHERE IT WAS, x/y/w/h, loaded ONCE for the two things below that want
+    ; it (kernel size pass 25, -13): it was loaded for wm_dg_precover, which
+    ; spends SI, AX, BX and CX, and then all over again - six loads and adds
+    ; and the window - for the damage rect. The three and the window ride the
+    ; stack across the call instead (DX it keeps), and x and y come through
+    ; wm.inc's rect_get - ui_origx/ui_origy are the first two of four
+    ; adjacent words - once a drop (~+99 cycles against its repaint).
+    call rect_get               ; AX = ui_origx, BX = ui_origy (CX and DX are
+    dw ui_origx                 ; the outline's origin, unwanted)
+    mov cx, [ui_dragw]
+    mov dx, [ui_dragh]
 %ifndef REDRAWFULL
-    mov ax, [ui_origx]          ; ...AND WHAT THE DROP IS ABOUT TO LAND ON
-    mov bx, [ui_origy]          ; (SPEC.md 11.96.16.2): banked here, judged
-    mov cx, [ui_dragw]          ; against the glass, which still shows this
-    mov dx, [ui_dragh]          ; window where it was. wm_rz_paint is the
+    push ax                     ; ...AND WHAT THE DROP IS ABOUT TO LAND ON
+    push bx                     ; (SPEC.md 11.96.16.2): banked here, judged
+    push cx                     ; against the glass, which still shows this
+    push si                     ; window where it was. wm_rz_paint is the
                                 ; funnel for every GEOMETRY change and a drag
     call wm_dg_precover         ; is not one of them
+    pop si                      ; (tests/dockmark.py went red on a straddle
+    pop cx                      ; when SI was not put back)
+    pop bx
+    pop ax
 %endif
 
     ; It moved. Only two rects changed: the one it left and the one it now
@@ -2022,15 +2079,8 @@ ui_drag:
     ; so this is wm_paint_dmg's case, not wm_paint_all's (SPEC.md 11.91). The
     ; union rather than two passes because the two overlap on any short drag,
     ; and a rect that big is still a fraction of the screen.
-    mov ax, [ui_origx]          ; where it was, drop shadow included
-    mov cx, ax
-    add cx, [ui_dragw]
-    mov bx, [ui_origy]
-    mov dx, bx
-    add dx, [ui_dragh]
-    mov si, [ui_dragwin]        ; ...AGAIN: wm_dg_precover spends SI, AX,
-                                ; BX and CX (its banner; tests/dockmark.py
-                                ; went red on a straddle without this reload)
+    add cx, ax                  ; where it was, drop shadow included: x2 and
+    add dx, bx                  ; y2 = the origin plus the size
     call wm_dmg_vacate          ; WHERE IT WAS is the whole of what can have
                                 ; gone stale (SPEC.md 11.91.2) - recorded
                                 ; BEFORE the union below grows AX..DX past it.
@@ -2054,10 +2104,10 @@ ui_drag:
     ; keeps what was banked - an ordinary raise cache now, correctly
     ; labelled; one that does not loses it here, or the next raise would put
     ; back a picture its worker has moved on from.
-    mov bx, [wm_dc_win]
-    or bx, bx
+    xor bx, bx                  ; taken and cleared in ONE exchange (kernel
+    xchg bx, [wm_dc_win]        ; size pass 25, -3: it was a load, a test and
+    or bx, bx                   ; an `and` of the word)
     jz .done
-    and word [wm_dc_win], 0
     test byte [bx+W_FLAGS], WF_SAVEU
     jnz .done
     call wm_su_drop
@@ -2172,7 +2222,7 @@ ui_drag_xor:
 ; in:  BX = window ptr (frontmost, WF_SIZABLE), CX = mousedown x, DX = " y
 ; out: nothing; W_W/W_H updated (clamped WMIN_W/H .. screen edge), and the
 ;      union of the old and new rects repainted
-; clobbers: AX, BX, CX, DX, DI (internal helper of the UI task)
+; clobbers: AX, BX, CX, DX, SI, DI, ES (internal helper of the UI task)
 ;
 ; Reuses ui_drag's statics - one tracker runs at a time on the single UI
 ; task: ui_curx/ui_cury hold the FIXED outline origin (W_X/W_Y),
@@ -2334,18 +2384,25 @@ ui_grow:
     push ax
     xor ax, ax                  ; (AX is banked and reloaded next: a 3-byte
     mov [wm_dmg_rzwin], ax      ; accumulator store, kernel size pass 18, -1)
-    mov ax, [bx + W_X]
-    cmp ax, [ui_rzx]
-    jne .norz                   ; the origin moved: the content went with it
-    mov ax, [bx + W_Y]
-    cmp ax, [ui_rzy]
+    push ds                     ; THE RECORD'S X, Y, W, H AGAINST THE BANK'S,
+    pop es                      ; word for word (kernel size pass 25, -11):
+    lea si, [bx + W_X]          ; both are four adjacent words (the %ifs under
+    mov di, ui_rzx              ; the .bss), so the walk is SI and DI - two
+    cmpsw                       ; `cmpsw` and two `lodsw` where each word was
+    jne .norz                   ; a load and a compare against a named word.
+                                ; DF = 0, the system contract; SI, DI and ES
+                                ; are dead here (ui_task holds none of them
+                                ; across a grow, and the union below loads
+                                ; DI). The origin moved: the content went
+    cmpsw                       ; with it - x, then y
     jne .norz
-    mov ax, [bx + W_W]
-    sub ax, [ui_rzw]            ; `sub` sets the flags `cmp` would, and keeps
-    ja .norz                    ; the difference: wider means the new columns
+    lodsw                       ; W_W...
+    sub ax, [di]                ; ...less [ui_rzw]: `sub` sets the flags `cmp`
+    ja .norz                    ; would, and keeps the difference: wider means
+                                ; the new columns
     xchg cx, ax                 ; were never drawn, and ZERO means this axis
-    mov ax, [bx + W_H]          ; did not move at all. CX is dead here - the
-    sub ax, [ui_rzh]            ; union below reloads it
+    lodsw                       ; did not move at all. CX is dead here - the
+    sub ax, [di+2]              ; union below reloads it. W_H less [ui_rzh]
     ja .norz
     or cx, ax                   ; ...AND A RESIZE THAT CHANGED NOTHING VACATES
     jz .nodmg                   ; NOTHING (SPEC.md 11.91.5): all four words as
@@ -2502,11 +2559,16 @@ ui_dispatch:
                                 ; below touches DX (gfx_lock and wm_strseg
                                 ; preserve it), and the three .app tails are
                                 ; one guard now (kernel size pass 9)
-    mov bx, [menu_abcell]       ; the app-NAME cell (SPEC.md 12.7)? It is
-    or bx, bx                   ; APPENDED after the app's own menus, so it
-    jz .notab                   ; is tested before the set - and it is legal
-    cmp bl, ah                  ; on a window that has no menu set at all,
-    jne .notab                  ; which the test below would have dropped
+    cmp ah, [menu_abcell]       ; the app-NAME cell (SPEC.md 12.7)? It is
+    jne .notab                  ; APPENDED after the app's own menus, so it
+                                ; is tested before the set - and it is legal
+                                ; on a window that has no menu set at all,
+                                ; which the test below would have dropped.
+                                ; ONE compare: AH is not 0 here (cell 0 left
+                                ; above), so it cannot match a [menu_abcell]
+                                ; of 0, "no such cell" - the load, the test
+                                ; for 0 and its jump went (kernel size pass
+                                ; 25, -6; the index is a byte, MENU_BARMAX)
     inc dx                      ; DL = 1, the About handler...
     cmp al, [menu_abclose]      ; ...unless it is the bottom item, Close, and
     jne .app                    ; that one is the KERNEL's whatever the
@@ -2955,8 +3017,8 @@ ui_sys_open:
                                 ; it leaves AH = 0 for the index below
                                 ; (`cbw` for the zero: AL is an LD_E* code,
                                 ; 1..6 - kernel size pass 18, -1)
-    mov bx, ax
-    shl bx, 1
+    xchg ax, bx                 ; (AX is dead: ui_tm_back below spends it -
+    shl bx, 1                   ; kernel size pass 25, -1)
     mov si, [bx+fm_stattab]     ; the Disk window's verdicts (SPEC.md 21)
 .fail:
                                 ; the volume FIRST, then the toast: putting
