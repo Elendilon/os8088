@@ -20,6 +20,7 @@ def job(q):
 if __name__ == '__main__':
     import comp; os.makedirs(comp.TP + 'st', exist_ok=True)
     from PIL import Image; m = comp.groups()['m'][..., 0]; np.save(comp.TP + 'mask.npy', np.asarray(Image.fromarray(m).resize((320, 640), Image.BOX)))
+    if os.path.exists(comp.TP + 'g_over.exr'): np.save(comp.TP + 'over.npy', np.asarray(Image.fromarray(np.clip(comp.stretch(comp.exr('over'), 960, 2304)[..., 0], 0, 1)).resize((320, 640), Image.BOX)))
     quick = len(sys.argv) > 1
     jobs = [(m, 0, w) for m in MOODS for w in ('off', 'on', 'A', 'B', 'W', 'WA', 'WB')] + ([] if quick else [(m, f, 'off') for m in MOODS for f in range(1, 16)])
     with Pool(4) as p:

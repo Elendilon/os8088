@@ -14,6 +14,7 @@ perspective is fine; it may be a little wider than the table, and should impose.
 | 7 | `photo.py` | 256 colours: a json a table. Ten seconds. A lamp and a drop target is a colour or two of its own, off and on; rain keeps inside the rails |
 
 **The hardware comes from `../play/layouts.json`** (`export.js` there writes it out of the same source the ball meets), `TABLE` says which of the four, and `runall.sh` is steps 2, 3, 4, 6 and 7 of the tables it is given. COUNTY ROAD has a field of its own: `ROADX=1.5 HOUSE=-13.3,50 FIELD=froad field.py`. The second COUNTY ROAD (`TABLE=county`) has `HOUSE=-10.4,51 FIELD=fcounty`, its house's outline and windows by `../play/house.py`, and the small things of `things.py` (a minute), which `photo.py` gives the table's palette and four colours more.
+The designs (`../play/designs/`) take the same steps: HAILSTONE has a field of its own, `ROADX=1.5 HOUSE=-5.4,46 FIELD=fhail`; INFLOW is on the first one. A deck is a clear sheet on `proof.py`'s table, a rail a trough and then wires; `g_over.exr` is what a ball on the floor is drawn under, and the json's `over` is that, a bit a pixel.
 The page that plays them is `../play/page.src.html`, put together by `../play/mksite.sh`.
 
 A Python with `bpy numba scipy OpenEXR numpy Pillow`; `STORM_WORK` is where the work goes (`work/` here if not said). Three fonts of Google's (OFL) go in `fonts/` there: Anton as `Anton-Regula.ttf`, Bowlby One as `BowlbyOne-Re.ttf`, Racing Sans One as `RacingSansOn.ttf`.

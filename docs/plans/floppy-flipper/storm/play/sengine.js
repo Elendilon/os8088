@@ -3,10 +3,13 @@
 //   states    'ride', 'road', 'cloud', 'serve': the ball is somebody else's; a table's tick() moves it. b.r is its size, b.hide that it is behind something
 //   wind      T.wind(g, x, line) -> a push across, in true units a second a second
 //   weather   lightning is FLASH TO BANG: a flash lights a place, and there are so many seconds until the thunder; rain floods the ditches: an outlane gives the ball back
+//   levels    on(1) ... on(0): what is built between is on a raised deck (b.z 1). A ball meets its own level's things and no others; off a deck's edge it drops to the floor.
+//             deck(poly) is clear plastic: the picture shows through it, and so does a ball on the floor
+//   rails     rail(id, [[x, line, h], ...]): a ramp and the wires after it, as ONE track. h is its height in pixels (a deck is at 26). It climbs on the ball's own speed and rolls back if that is not enough
 // Like its parent it proves a layout, not the 8088. World pixels and LINES in, true units inside.
 (function (root) {
 const FF = typeof module !== 'undefined' ? require('../../retro/play/engine.js') : root.FF;
-const {A, HZ, R} = FF, D = Math.PI / 180;
+const {A, HZ, R} = FF, DT = 1 / HZ, D = Math.PI / 180;
 const arc = (cx, cy, r, a0, a1, n = 14) => Array.from({length: n + 1}, (_, k) => { const a = (a0 + (a1 - a0) * k / n) * D; return [cx + r * Math.cos(a), cy + r * Math.sin(a) / A] });
 const SH = {arrow: [[1.35, 0], [0, .95], [0, .42], [-1.15, .42], [-1.15, -.42], [0, -.42], [0, -.95]], bolt: [[.35, -1.3], [-.62, .15], [-.05, .15], [-.35, 1.3], [.66, -.25], [.08, -.25]],
   drop: [[0, -1.35], ...Array.from({length: 20}, (_, k) => { const a = (-28 + k * 12.4) * D; return [.78 * Math.cos(a), .28 + .78 * Math.sin(a)] })], chev: [[0, -.9], [1, .1], [1, .75], [0, -.2], [-1, .75], [-1, .1]],
@@ -66,6 +69,41 @@ class Game extends FF.Game {
 }
 // the script that plays: FF.Auto, and what to do while the ball is somebody else's
 class Hand extends FF.Auto { keys() { const b = this.g.b; if (b.st === 'serve') { if (!this.p) this.p = 20 + this.rnd() * 150 | 0; if (--this.p > 1) return 1; this.p = 0; return 0 } if (b.st === 'ride') return this.rnd() < .004 ? 1 + (this.rnd() * 2 | 0) : 0; if (b.st !== 'free') return 0; return super.keys() } }
-const api = {...FF, arc, COL, Builder, Game, Hand};
+// ---- levels and rails
+const DECK = 26, STEEP = 7.2 * 306;                                        // a slope up costs what gravity takes, not the table's own lean
+const blank = () => ({guides: [], dividers: [], posts: [], bumpers: [], slings: [], banks: [], standups: [], holes: [], spinners: [], gi: [], inserts: [], text: [], flippers: [], bands: []});
+Object.assign(Builder.prototype, {
+  on(z) { this.floorart ??= this.art; this.upart ??= blank(); this.lv = z; this.art = z ? this.upart : this.floorart; return this },
+  line(p, o = {}) { return FF.Builder.prototype.line.call(this, p, {z: this.lv || 0, ...o}) },
+  disc(x, y, r, o = {}) { return FF.Builder.prototype.disc.call(this, x, y, r, {z: this.lv || 0, ...o}) },
+  zone(id, a, b, c, d, o = {}) { return FF.Builder.prototype.zone.call(this, id, a, b, c, d, {z: this.lv || 0, ...o}) },
+  flip(...a) { FF.Builder.prototype.flip.apply(this, a); this.flips[this.flips.length - 1].z = this.lv || 0; return this },
+  deck(pts) { (this.decks ??= []).push(pts.map(q => [q[0], q[1] * A])); ((this.floorart ?? this.art).decks ??= []).push(pts); return this },
+  // o.wire: the point its wires begin at (before it, a solid ramp). o.to: the level it ends on. o.from: the level it begins on. o.min: the speed it takes to get in. The way in is the first stretch's
+  rail(id, pts, o = {}) { const p = pts.map(q => [q[0], q[1] * A, q[2] || 0]), L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+    const d = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]); (this.rails ??= []).push({id, p, L, dir: [(p[1][0] - p[0][0]) / d, (p[1][1] - p[0][1]) / d], from: 0, to: 0, min: 60, w: 11, on: true, ...o});
+    ((this.floorart ?? this.art).rails ??= []).push({id, pts, wire: o.wire ?? 0}); return this }});
+const within = (P, x, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > y !== P[j][1] > y && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c };
+const outer0 = Builder.prototype.outer; Builder.prototype.outer = function (p) { const z = this.lv; this.lv = 2; outer0.call(this, p); this.lv = z; return this };                                // the cabinet stands on both levels
+const G0 = {sub: Game.prototype.sub, free: FF.Game.prototype.free};
+Object.assign(Game.prototype, {
+  free(x, l, vx, vy, z = 0) { G0.free.call(this, x, l, vx, vy); this.b.z = z; this.b.h = z ? DECK : 0 },
+  set(id, on) { const T = this.T; for (const w of T.all?.walls ?? T.walls) if (w.id === id) w.on = on; for (const c of T.all?.circles ?? T.circles) if (c.id === id) c.on = on; for (const r of T.rails ?? []) if (r.id === id) r.on = on },
+  enter(r, v) { const b = this.b; b.st = 'rail'; this.on = {r, s: 0, v, top: false, hm: Math.max(...r.p.map(q => q[2]))}; this.emit2('rail'); this.emit(r.id + ':in') },
+  sub(keys) { const T = this.T, b = this.b;
+    if (!T.decks && !T.rails) return G0.sub.call(this, keys);
+    if (b.st === 'rail') { const o = this.on, {r} = o, D_ = DT / 3, n = r.p.length; let i = 1; while (i < n - 1 && r.L[i] < o.s) i++; const a = r.p[i - 1], c = r.p[i], l = r.L[i] - r.L[i - 1];
+      o.v += (306 * (c[1] - a[1]) / l - STEEP * (c[2] - a[2]) / l - .25 * o.v) * D_; o.s += o.v * D_; const f = Math.max(0, Math.min(1, (o.s - r.L[i - 1]) / l)); b.x = a[0] + (c[0] - a[0]) * f; b.y = a[1] + (c[1] - a[1]) * f; b.h = a[2] + (c[2] - a[2]) * f; b.z = b.h > 9 ? 1 : 0;
+      if (!o.top && b.h >= o.hm - .5) { o.top = true; this.emit2('top'); this.emit(r.id) }
+      if (o.s < 0) { const v = Math.max(50, -o.v); this.emit(r.id + ':back'); G0.free.call(this, r.p[0][0] - r.dir[0] * 2, (r.p[0][1] - r.dir[1] * 2) / A, -r.dir[0] * v, -r.dir[1] * v); b.z = r.from; b.h = r.from ? DECK : 0; r.cool = this.t + .25 }
+      else if (o.s >= r.L[n - 1]) { const v = Math.max(60, o.v), q = r.p[n - 1], p = r.p[n - 2], d = Math.hypot(q[0] - p[0], q[1] - p[1]); G0.free.call(this, q[0], q[1] / A, (q[0] - p[0]) / d * v, (q[1] - p[1]) / d * v); b.z = r.to; b.h = r.to ? DECK : 0; this.emit2('off'); this.emit(r.id + ':end') }
+      const was = b.st; b.st = 'rail*'; G0.sub.call(this, keys); b.st = was; return }                  // the flippers move meanwhile
+    const z = b.z || 0, all = T.all = {walls: T.walls, circles: T.circles, zones: T.zones}, mine = q => q.z === 2 || (q.z || 0) === z; T.walls = all.walls.filter(mine); T.circles = all.circles.filter(mine); T.zones = all.zones.filter(mine); for (const f of T.flips) if ((f.z || 0) !== z) f.px += 9999;
+    try { G0.sub.call(this, keys) } finally { Object.assign(T, all); T.all = null; for (const f of T.flips) if (f.px > 5000) f.px -= 9999 }
+    if (b.st !== 'free') return;
+    if (b.z === 1 && !(T.decks ?? []).some(P => within(P, b.x, b.y))) { b.z = 0; b.h = 0; this.emit2('fell'); this.emit('fell') }
+    for (const r of T.rails ?? []) { if (!r.on || (b.z || 0) !== r.from || this.t < (r.cool || 0)) continue; const dx = b.x - r.p[0][0], dy = b.y - r.p[0][1], u = dx * r.dir[0] + dy * r.dir[1], w = Math.abs(dx * r.dir[1] - dy * r.dir[0]), v = b.vx * r.dir[0] + b.vy * r.dir[1];
+      if (u > 0 && u < 12 && w < r.w && v > r.min) { this.enter(r, v); return } } }});
+const api = {...FF, DECK, arc, COL, Builder, Game, Hand};
 if (typeof module !== 'undefined') module.exports = api; else root.SF = api;
 })(typeof window !== 'undefined' ? window : globalThis);

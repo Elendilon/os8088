@@ -26,12 +26,13 @@ def flipper(piv, deg, L, r0=6.6, r1=4.2):
     return os_
 hh = 768 * math.cos(math.radians(TILT))
 box = {}
-for f in LY.FLIPPERS:
-    x, l = f['piv']; x0, x1 = (x - 12, x + 52) if f['rest'] < 90 else (x - 52, x + 12); y0, y1 = l - 36, l + 28
+for f, dz in [(f, q.z) for q in LY.PARTS for f in q.FLIPPERS]:
+    x, l = f['piv']; l = l - dz * math.tan(math.radians(TILT)) / A; x0, x1 = (x - 12, x + 52) if f['rest'] < 90 else (x - 52, x + 12); y0, y1 = l - 36, l + 28
     x0, x1, y0, y1 = [int(round(v / 4) * 4) for v in (x0, x1, y0, y1)]
     sc.render.border_min_x, sc.render.border_max_x = x0 / 320, x1 / 320; sc.render.border_min_y, sc.render.border_max_y = 1 - y1 / 640, 1 - y0 / 640
     for k in range(5):
         keep = set(bpy.data.objects); flipper(f['piv'], f['rest'] + (f['up'] - f['rest']) * k / 4, f['len'])
+        for o in set(bpy.data.objects) - keep: o.location.z += dz
         for g, li, am in (('key', ('key', 'strip'), 0), ('fill', ('fill', 'rim', 'strip'), 0.05), ('gi', ('gi',), 0)): shoot(TP + 'fl_%s%d_%s.exr' % (f['key'], k, g), li, amb=am)
         for o in set(bpy.data.objects) - keep: bpy.data.objects.remove(o)
     box[f['key']] = [x0, y0, x1, y1]

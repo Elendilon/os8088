@@ -30,6 +30,33 @@ game's size with the storm, the lamps, rain, lightning and four lights done by t
 
 The first pass's layouts are `floppy-flipper/storm/*.py`, stopped half painted, and kept for their numbers.
 
+## 0.3 Four more designs (2027-01-01)
+
+The owner, of 0.2: "something busier (and newer, using some of the ideas here but with a layered top, rails, etc) and a few other options. I liked those lights when they were lined up on the road better. I still like the knockdowns in a line, with a ball catch above them."
+Four designers who had not seen each other's work, each with a direction (`floppy-flipper/storm/play/designs/BRIEF.md`); a file and a test each in `designs/`. COUNTY ROAD's lamps are down the middle of its road again (`kit.js`).
+
+| | what is new in it | shape |
+|---|---|---|
+| **HOOK ECHO** (`hook`), the busy one | the track goes right round the storm: a ramp up its right, a whole second storey, wires down its left and under it to a flipper whose long shot is the lift up again. Rounds without coming down to the main pair are the storm's strength, to EF5 | two storeys, the upper a full table: two flippers, three bumpers, the line and its catch, two sets. 5 flippers, 1 deck, 2 rails |
+| **INFLOW** (`inflow`), flow | one net of wire with two ways on and two off; a key throws the points while the ball rides, so a shot hands the ball to the flipper that has the next | a hook of steel in the middle, the line at the right, wire all round. 3 flippers, 3 rails, no deck |
+| **SQUALL LINE** (`squall`), the classic | the player builds the line: every finished set stands one more knockdown in it, to five; the catch pays the miles on the road times the number that fell | one level; one long lane leaning across the sky, a flipper at its foot, pins at the left |
+| **HAILSTONE** (`hail`), the wild card | the ball has a temperature, in its own colours. Warm it is lifted to the deck; frozen up there it drops a coat of ice bigger, and goes through the knockdowns cold | a deck at the right, a solid house, the line at the left wall with the freezer over it. 6 flippers |
+
+By script, 24 games each (`scheck.js`), nothing stuck, looped or got out:
+
+| of 100 | nothing touched for over 1.5 s | waits over 3 s | a ball, middle |
+|---|---|---|---|
+| COUNTY ROAD | 25 | 19 to 30 | 37 to 54 s |
+| HOOK ECHO | 26 | 24 | 41 s |
+| INFLOW | 21 | 41 | 61 s |
+| SQUALL LINE | 29 | 54 | 62 s |
+| HAILSTONE | 27 | 43 | 43 s |
+
+**What the model has for them** (`sengine.js`): two levels, a clear deck, and rails: a ramp and the wires behind it are one track with a height, climbed on the ball's own speed, and it rolls back if that is not enough (`lvcheck.js`). `kit.js` is the road and the line-up, for any table. `cols.js` refuses a table whose lamps want more colours than there are; `sketch.py` draws one as lines.
+**What the picture has**: a deck is clear, so what is under it is the picture, and a floor ball shows through it; rails, a deck's edge and what stands on it are in front of a floor ball (a bit a pixel, as 60's cover of EVENT HORIZON).
+
+**What each asks of the 8088, none of it priced.** HOOK ECHO: a level, the cover, two tracks. INFLOW: the same, three tracks with points, and three winds of its own that its side shots need. SQUALL LINE: nothing that is not there, but slanted targets. HAILSTONE: a level, the cover, 16 colours of the ball by its heat, a lift.
+
 ## 0.2 COUNTY ROAD, second version (2026-12-30)
 
 The owner on the four of 0.1: ROUND THE STORM is "almost exactly, with a few minor changes, event horizon"; CROSSWIND "probably too open, though I like the two flippers on the sides"; ABOVE THE WEATHER "I like the idea of the second top, though not much to do"; COUNTY ROAD has "more unique ideas": the road, "the center knockdowns/grabber at the end"; not the house, "but that might just be the white line"; its right flipper "has no reason to exist".

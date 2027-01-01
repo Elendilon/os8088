@@ -1,5 +1,5 @@
 // node scheck.js [table|all] [games]: plays each layout by script and says what happens on it. Not whether it is fun. Games stop at four minutes.
-const {Game, Hand, HZ} = require('./sengine.js'), T = {...require('./stables.js'), ...require('./county.js')}, {fork} = require('child_process');
+const {Game, Hand, HZ} = require('./sengine.js'), {T} = require('./export.js'), {fork} = require('child_process');
 const names = process.argv[2] && process.argv[2] !== 'all' ? [process.argv[2]] : Object.keys(T), games = +process.argv[3] || 24;
 function run(name, from, to) { const c = {}, band = [], gaps = [], quiet = [], balls = [], stuck = [], loops = {}; let out = 0, play = 0, score = [];
   for (let s = from; s <= to; s++) { const g = new Game(T[name], s), a = new Hand(g, s); let last = null, lq = null, bt = 0, sx = 0, sy = 0, st = 0, box = null;

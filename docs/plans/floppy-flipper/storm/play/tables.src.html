@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Supercell: new designs</title>
+<meta name="claude:search" content="New playable layouts for Supercell, a thunderstorm pinball table in the Floppy Flipper game, beside County Road: a busy two-storey table, wire rails, an inventive classic and a wild card. Play with arrow or shift keys or on-screen buttons, or watch a script play.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Figtree:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#1d1a3d;color:#f6ecdf;font:17px/1.55 Figtree,"Segoe UI",sans-serif;overflow-x:clip}
+.in{max-width:1280px;margin:auto;padding-inline:max(16px,3vw)}
+h1,h2{font:400 clamp(30px,4vw,44px)/1.05 Anton,Impact,sans-serif;margin:0}h2{font-size:clamp(26px,3vw,36px)}p{margin:8px 0 0;max-width:66ch}
+header{padding:18px 0 12px}
+canvas{display:block;image-rendering:pixelated;background:#0b0a18;border-radius:6px}
+button{font:700 16px/1.2 Figtree,sans-serif;color:#f6ecdf;background:#393267;border:0;border-radius:8px;min-height:44px;padding:9px 15px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+button:hover{background:#483f80}button[aria-pressed=true]{background:#f0a35c;color:#1d1a3d}
+button:focus-visible,canvas:focus-visible{outline:3px solid #f6ecdf;outline-offset:3px}
+#pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:14px 0}
+#pick button{text-align:start;min-height:64px}#pick small{display:block;font:500 14px/1.35 Figtree,sans-serif;margin-top:3px}
+#rig{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 30px;align-items:start}
+#left{max-width:calc((100vh - 170px)*4/3)}
+#view{width:100%;aspect-ratio:4/3;touch-action:none}
+#whole{height:min(92vh,900px);aspect-ratio:320/768;touch-action:none;cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#pads{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}#pads button{min-height:64px;font-size:19px}
+kbd{font:700 14px Figtree,sans-serif;background:#393267;border-radius:4px;padding:2px 7px}
+#about{background:#f0a35c;color:#1d1a3d;margin-top:26px;padding:clamp(24px,3.4vw,46px) 0}
+#about .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:20px 48px}
+#todo{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px 32px}#todo b{display:block}
+@media(max-width:900px){#about .in{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){#pick{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#pick button{min-height:44px}#pick small{display:none}#rig{grid-template-columns:minmax(0,1fr) 74px;gap:10px}#whole{height:auto;width:100%}}
+</style></head><body>
+<header><div class="in"><h1>New designs for Supercell</h1><p>All playable, with rough physics. Hold a flipper key and let go to launch.</p>
+<div id="pick" role="group" aria-label="Design"></div></div></header>
+<main><div class="in"><div id="rig">
+<div id="left"><canvas id="view" width="320" height="200" tabindex="0" aria-label="The game. Left and right arrow keys, or the shift keys, work the flippers."></canvas>
+<div id="pads"><button id="pl" type="button">Left</button><button id="pr" type="button">Right</button></div>
+<div class="row"><button id="again" type="button">New game</button><button id="auto" type="button" aria-pressed="false">Watch it play</button><button id="slow" type="button" aria-pressed="false">Half speed</button><button id="mute" type="button" aria-pressed="true">Sound</button></div>
+<div class="row"><button id="rain" type="button">Make it rain</button><button id="storm" type="button">Start the lightning</button><button id="mood" type="button">Light: Dusk</button></div>
+<p><kbd>←</kbd> <kbd>→</kbd> or the <kbd>Shift</kbd> keys flip. <span id="how"></span></p></div>
+<canvas id="whole" width="320" height="640" aria-label="The whole table. Hold to look round it."></canvas>
+</div></div>
+<section id="about"><div class="in"><div><h2 id="name"></h2><p id="idea"></p></div><ul id="todo"></ul></div></section></main>
+<script>var TABLES={};</script><script src="engine.js"></script><script src="sengine.js"></script><script src="stables.js"></script><script src="house.js"></script><script src="kit.js"></script><script src="county.js"></script><!--DESIGNS--><script src="info.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),mod=(a,n)=>((a%n)+n)%n,b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),W=320,H=640,A=1.2;
+const inflate=async s=>new Uint8Array(await new Response(new Blob([b64(s)]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let D=null,g=null,bot=null,id='county',moodn=0,cam=440,clock=0,last=0,acc=0,held=0,look=null,slow=false,sound=true,ac=null,strike=null,seed=Date.now()%9999,quake=0;const spin={};
+const vc=$('view').getContext('2d'),wc=$('whole').getContext('2d'),wi=new ImageData(W,H),wo=new Uint32Array(wi.data.buffer),vi=new ImageData(W,200),vo=new Uint32Array(vi.data.buffer),buf=new Uint8Array(W*H),dots=new Uint8Array(64*24);
+const mix=(p,i,q,j,n,f)=>{for(let k=0;k<n;k++)p[i+k]=p[i+k]*(1-f)+q[j+k]*f};
+// the stroke now showing: [which light inside, how strong, step of the bolts' own story]
+function stroke(){if(strike){const s=Math.floor((clock-strike.t)*1000/D.seqms);if(s<12){const q=D.seq[strike.at+s];return[q?(q[0]=='A'?1:2):0,q?q[1]*(calm?.35:1):0,strike.at+s]}strike=null}
+if(g&&g.b.st==='cloud'){const v=.22+.14*Math.sin(clock*31)*Math.sin(clock*17);return[g.b.x<165?2:1,calm?.2:v,-1]}return[0,0,-1]}
+function colours(zone,st){const p=new Float32Array(768),t=clock*1000,wet=g&&g.wx.rain>0,s=D.states[D.moods[moodn][0]][+!!wet],[k,f,step]=st;
+p.set(D.pal);p.set(s.art[0]);if(zone=='low')p.set(s.low[0],144);if(k){mix(p,0,s.art[k],0,192,f);if(zone=='low')for(let i=0;i<48;i++)p[144+i]=s.low[0][i]*(1-f)+s.low[k][i]*f}
+for(const r of D.runs){if(r.zone&&r.zone!=zone)continue;const q=s.runs[r.name],o=s.bolts[r.name];
+if(o){p.set(o[step>=0?step:0],r.start*3);if(k&&step<0)mix(p,r.start*3,q[k][0],0,r.n*3,f);continue}
+if(r.name.startsWith('lamps')){const z=r.name.slice(6);for(const n in D.lamp){const L=D.lamp[n];if(L[0]!=z)continue;let v=g?g.lit[n]??0:0;if(/^b\d$/.test(n))v=g&&g.struck&&'b'+g.struck[0]==n&&g.t-g.struck[1]<.18?1:.25;const a=(r.start+L[1])*3,b=L[1]*3,m=L[2]*3;for(let i=0;i<m;i++){let c=q[0][0][b+i]*(1-v)+q[0][1][b+i]*v;if(k)c=c*(1-f)+(q[k][0][b+i]*(1-v)+q[k][1][b+i]*v)*f;p[a+i]=c}}continue}
+const i=mod(Math.floor(t/r.ms),q[0].length);p.set(q[0][i],r.start*3);if(k)mix(p,r.start*3,q[k][i],0,r.n*3,f)}
+if(g&&id==='hail'){const c=g.heat?[255,112,8]:[96,196,255],f=g.heat?.5+.14*g.heat:.5+.08*(g.size||0);for(let i=64;i<80;i++){const y=(p[i*3]+p[i*3+1]+p[i*3+2])/765;for(let j=0;j<3;j++)p[i*3+j]=p[i*3+j]*(1-f)+Math.min(255,c[j]*(.25+1.05*y))*f}}
+const l=new Uint32Array(256);for(let i=0;i<256;i++)l[i]=0xff000000|p[i*3+2]<<16|p[i*3+1]<<8|p[i*3];return l}
+function stamp(x,y,w,h,px){for(let j=0;j<h;j++)for(let i=0;i<w;i++){const c=px[j*w+i];if(c&&x+i>=0&&x+i<W&&y+j>=0&&y+j<H)buf[(y+j)*W+x+i]=c}}
+const mul=(a,b)=>[0,1,2].map(i=>[0,1,2].map(j=>a[i][0]*b[0][j]+a[i][1]*b[1][j]+a[i][2]*b[2][j]));
+const R0=mul([[.8,-.6,0],[.6,.8,0],[0,0,1]],[[1,0,0],[0,.62,-.78],[0,.78,.62]]);
+function roll(b){const s=spin;s.R??=R0;if(!s.at||Math.hypot(b[0]-s.at[0],b[1]-s.at[1])>60){s.at=b;return}const dx=b[0]-s.at[0],dy=(b[1]-s.at[1])*A,q=Math.hypot(dx,dy);if(q<.01)return;
+const a=q/8,ux=-dy/q,uy=dx/q,c=Math.cos(a),n=Math.sin(a),k=1-c;s.R=mul([[c+ux*ux*k,ux*uy*k,uy*n],[ux*uy*k,c+uy*uy*k,-ux*n],[-uy*n,ux*n,c]],s.R);s.at=b}
+function ball(b,r){const X=Math.round(b[0]),Y=Math.round(b[1]),R=spin.R,put=(i,j,c)=>{const x=X+i,y=Y+j;if(x>=0&&x<W&&y>=0&&y<H)buf[y*W+x]=c},n=Math.ceil(r)+2;
+for(let j=-n;j<n;j++)for(let i=-n;i<n;i++){const x=(i+.5)/r,y=(j+.5)*A/r,k=x*x+y*y;if(k>=1){if(Math.sqrt(k)*r<r+1.1)put(i,j,D.ball_edge);continue}const z=Math.sqrt(1-k),u=x*R[0][0]+y*R[1][0]+z*R[2][0],v=x*R[0][1]+y*R[1][1]+z*R[2][1],w=x*R[0][2]+y*R[1][2]+z*R[2][2];
+const c=D.ball_map[Math.min(31,Math.acos(Math.max(-1,Math.min(1,v)))/Math.PI*32|0)*64+Math.min(63,mod(Math.atan2(u,w)/6.283185,1)*64|0)],l=-.42*x-.62*y+.66*z;put(i,j,64+c*4+(l<.05?0:l<.42?1:l<.95?2:3))}}
+// the display: 64 x 24 dots
+function word(s,y,f,v,z=1){const F=D.fonts[f],G=[...s].map(c=>F[c]||F[' ']),w=G.reduce((a,q)=>a+q[0].length*z+z,-z);let x=Math.round(32-w/2);for(const q of G){q.forEach((row,j)=>[...row].forEach((c,i)=>{if(c==='1')for(let a=0;a<z;a++)for(let b=0;b<z;b++){const X=x+i*z+a,Y=y+j*z+b;if(X>=0&&X<64&&Y>=0&&Y<24)dots[Y*64+X]=v}}));x+=q[0].length*z+z}}
+function screen(){dots.fill(0);const wrap=(s,n)=>{const o=[''];for(const w of s.split(' ')){if((o[o.length-1]+' '+w).trim().length>n)o.push(w);else o[o.length-1]=(o[o.length-1]+' '+w).trim()}return o};
+if(g.strike){const s=g.strike;word(s.q.name,1,s.q.name.length>10?0:1,9);word(String(Math.max(1,Math.ceil(s.t))),10,1,15,2);const n=Math.round(20*s.t/s.of);for(let i=0;i<n;i++)for(const x of[2+i,61-i])dots[16*64+x]=dots[17*64+x]=8;return}
+if(g.msg){let l=wrap(g.msg,10),f=1;if(l.length>2||l.some(x=>x.length>10)){l=wrap(g.msg,15);f=0}const h=f?9:7,y=Math.round(12-l.length*h/2);l.forEach((x,i)=>word(x,y+i*h,f,i?11:15));return}
+word(g.score.toLocaleString('en-US'),4,g.score>9999999?0:1,15);word('BALL '+Math.min(3,g.ballno)+(g.mult>1?'  X'+g.mult:''),15,0,9)}
+function draw(){buf.set(D.idx);const b=[g.b.x,g.b.y/A],st=g.b.st;screen();for(const[x,y]of D.displays)for(let j=0;j<48;j++)for(let i=0;i<128;i++)buf[(y+j)*W+x+i]=80+dots[(j>>1)*64+(i>>1)];
+const away=st==='road'||st==='ride';
+if(D.things?.length){const at=n=>D.things.findIndex(q=>q.name===n),put=(q,x,y)=>stamp(Math.round(x-q.w/2),Math.round(y-q.h),q.w,q.h,q.px),R=g.T.art.road;for(const q of[...g.things].sort((a,b)=>b.s-a.s)){const p=R.spots[q.s];put(D.things[at(q.k)+q.s],p.x[q.rut>0?1:0],p.y+1-(g.t-(q.hit??-9)<.3?2:0))}
+if(g.weed){const w=g.weed;put(D.things[at('weed0')+mod(Math.floor(w.t*9*w.d),4)],w.x,w.y+7)}}const LV=!g.b.z?0:1,LY=b[1]-(g.b.h||0)*.1924,cov=!LV&&!away&&D.over;if(!g.b.hide&&st!=='over'&&away){roll(b);ball(b,Math.max(1.6,g.b.r||8))}
+const fl=u=>{for(const q of D.flippers)if(!!q.up===u){const f=g.T.flips.find(z=>z.name===q.key),p=q.poses[Math.round(f.t*4)];stamp(p.x,p.y,p.w,p.h,p.px)}};fl(false);if(LV)fl(true);
+if(!g.b.hide&&st!=='over'&&!away){roll(b);if(cov){const x0=Math.max(0,Math.round(b[0])-10),y0=Math.max(0,Math.round(b[1])-9),w=Math.min(20,W-x0),h=Math.min(18,H-y0),keep=[];for(let y=y0;y<y0+h;y++)for(let x=x0;x<x0+w;x++){const k=y*W+x;if(D.over[k>>3]>>(7-(k&7))&1)keep.push(k,buf[k])}ball(b,8);for(let k=0;k<keep.length;k+=2)buf[keep[k]]=keep[k+1]}else ball([b[0],LY],8)}
+if(!LV)fl(true);
+if(look!=null)cam+=(look-cam)*.4;else{const y=b[1]-cam;cam+=((y<66?b[1]-66:y>134?b[1]-134:cam)-cam)*.2}cam=Math.max(0,Math.min(H-200,cam));const top=Math.round(cam),z=stroke(),a=colours('top',z),B=colours('low',z),V=top<212?a:B;
+for(let i=0;i<buf.length;i++)wo[i]=(i<312*W?a:B)[buf[i]];wc.putImageData(wi,0,0);wc.strokeStyle='#ffffff70';wc.strokeRect(.5,top+.5,319,199);for(let i=0,j=top*W;i<64000;i++,j++)vo[i]=V[buf[j]];vc.putImageData(vi,0,0)}
+// sound, made here
+function tone(f,t,v=.12,type='square',to=f){if(!ac||!sound)return;const o=ac.createOscillator(),q=ac.createGain(),n=ac.currentTime;o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(Math.max(20,to),n+t);q.gain.setValueAtTime(v,n);q.gain.exponentialRampToValueAtTime(.0001,n+t);o.connect(q).connect(ac.destination);o.start();o.stop(n+t)}
+function noise(t,v,lp){if(!ac||!sound)return;const n=ac.sampleRate*t|0,B=ac.createBuffer(1,n,ac.sampleRate),d=B.getChannelData(0);let x=0;for(let i=0;i<n;i++){x=x*.985+(Math.random()*2-1)*.12;d[i]=x*Math.pow(1-i/n,1.6)*(1+.8*Math.sin(i/2300))}const s=ac.createBufferSource(),f=ac.createBiquadFilter(),q=ac.createGain();s.buffer=B;f.type='lowpass';f.frequency.value=lp;q.gain.value=v;s.connect(f).connect(q).connect(ac.destination);s.start()}
+const zap=x=>{strike={t:clock,at:x<150?92:8}};
+const SFX={bumper:n=>tone([330,392,494][n%3],.12,.12,'square',180),sling:()=>tone(180,.07,.1),drop:n=>tone(520+60*n,.09,.1,'triangle'),lamp:()=>tone(880,.12,.08,'sine'),spin:v=>{for(let i=0;i<Math.min(6,v);i++)setTimeout(()=>tone(1200-60*i,.03,.05),i*45)},flash:x=>zap(x),thunder:x=>{zap(x);noise(2.6,1.6,420)},made:()=>[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.16,.1),i*70)),rain:()=>noise(1.2,.25,5000),storm:()=>{zap(90);noise(2,.9,300)},launch:()=>tone(110,.2,.14,'sawtooth',420),turn:n=>tone(262*Math.pow(1.26,n),.2,.08,'sine'),out:()=>tone(300,.5,.12,'sawtooth',1300),letgo:()=>tone(700,.12,.09,'triangle',350),kick:()=>tone(140,.12,.16),mile:m=>tone(392*Math.pow(1.19,m),.12,.09,'triangle'),cloud:()=>noise(1,.5,500),drain:()=>tone(300,.7,.12,'sawtooth',60),saved:()=>tone(392,.3,.1,'triangle',784),ditch:()=>noise(.8,.3,1800),grow:()=>tone(196,.5,.1,'triangle',392),knock:()=>tone(240,.05,.08),road:()=>tone(150,.4,.08,'sawtooth',260),step:n=>tone(150+20*n,.05,.12,'triangle',90),door:()=>{tone(90,.18,.2,'square',60);tone(600,.1,.05,'sawtooth',420)},weed:()=>noise(.3,.3,3000),rail:()=>tone(170,.5,.07,'sawtooth',420),top:()=>tone(660,.16,.08,'triangle',880),off:()=>tone(420,.14,.08,'triangle',210),fell:()=>tone(260,.3,.09,'triangle',90),points:()=>{tone(900,.03,.08);tone(300,.06,.08)},warm:()=>tone(220,.4,.1,'triangle',520),cold:()=>{tone(1900,.25,.05,'sine',1300);noise(.2,.3,6000)},van:()=>{tone(311,.16,.09);setTimeout(()=>tone(311,.2,.09),190)},cow:()=>{tone(150,.7,.14,'sawtooth',105)},can:()=>[262,330,392,523].forEach((f,i)=>setTimeout(()=>tone(f,.08,.1),i*50)),grab:()=>{tone(80,.5,.2,'sawtooth',40);noise(.5,.4,900)}};
+function step(){const k=bot?bot.keys():held;g.step(k);for(const[e,n]of g.fx)SFX[e]?.(n);if(g.ev.some(e=>e[0]==='flip'))tone(95,.04,.08)}
+function tick(now){requestAnimationFrame(tick);if(!D||!g)return;const dt=Math.min(.06,(now-last)/1000);if(dt<.012)return;last=now;clock+=dt;acc+=dt*140*(slow?.5:1);while(acc>=1){step();acc--}if(g.over&&bot){g.overt??=clock;if(clock-g.overt>3)fresh()}draw()}
+function fresh(){const auto=!!bot;g=new SF.Game(STABLES[id],++seed);bot=auto?new SF.Hand(g,seed):null}
+const press=(e,v)=>e.setAttribute('aria-pressed',v);
+async function show(n){id=INFO[n]?n:Object.keys(INFO)[0];const w=id;for(const b of $('pick').children)press(b,b.dataset.k===id);$('name').textContent=INFO[id].n;$('idea').textContent=INFO[id].idea;$('how').textContent=INFO[id].how||'';$('todo').replaceChildren(...INFO[id].t.map(([a,b])=>{const l=document.createElement('li'),q=document.createElement('b');q.textContent=a;l.append(q,b);return l}));
+if(!TABLES[id]){D=null;vc.fillStyle='#0b0a18';vc.fillRect(0,0,320,200);vc.fillStyle='#f6ecdf';vc.font='14px sans-serif';vc.fillText('Loading the table...',95,100);await new Promise((ok,no)=>{const s=document.createElement('script');s.src=id+'-art.js';s.onload=ok;s.onerror=no;document.body.append(s)})}
+const d=TABLES[w];if(!d.ready){d.idx=await inflate(d.idx);d.pal=b64(d.pal);d.ball_map=b64(d.ball_map);for(const m of Object.values(d.states))for(const q of m){q.art=q.art.map(b64);q.low=q.low.map(b64);for(const o in q.runs)q.runs[o]=q.runs[o].map(x=>x.map(b64));for(const o in q.bolts)q.bolts[o]=q.bolts[o].map(b64)}for(const q of d.flippers)for(const p of q.poses)p.px=b64(p.px);for(const p of d.things||[])p.px=b64(p.px);d.over=d.over?await inflate(d.over):null;d.ready=1}
+if(id!==w)return;D=d;strike=null;fresh()}
+for(const k in INFO){const b=document.createElement('button'),s=document.createElement('small');b.type='button';b.dataset.k=k;b.textContent=INFO[k].n;s.textContent=INFO[k].s;b.append(s);b.onclick=()=>{try{history.replaceState(null,'','#'+k)}catch{}show(k)};$('pick').append(b)}
+const wake=()=>{if(!ac){try{ac=new AudioContext}catch{}}else if(ac.state==='suspended')ac.resume()};
+const KEY={ArrowLeft:1,ArrowRight:2,ShiftLeft:1,ShiftRight:2,KeyZ:1,Slash:2,Space:4},code=e=>KEY[e.code]??KEY[e.key];
+const hand=()=>{wake();if(bot){bot=null;press($('auto'),false)}if(g&&g.over)fresh()};
+addEventListener('keydown',e=>{const k=code(e);if(!k||e.target.tagName==='BUTTON'&&e.code==='Space')return;e.preventDefault();if(!e.repeat){hand();held|=k}});addEventListener('keyup',e=>{const k=code(e);if(k)held&=~k});addEventListener('blur',()=>held=0);
+for(const[i,k]of[['pl',1],['pr',2]]){const b=$(i);b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);hand();held|=k};b.onpointerup=b.onpointercancel=()=>held&=~k;b.oncontextmenu=e=>e.preventDefault()}
+$('again').onclick=()=>{wake();fresh()};$('auto').onclick=()=>{wake();bot=bot?null:new SF.Hand(g,++seed);press($('auto'),!!bot);if(bot&&g.over)fresh()};$('slow').onclick=()=>{slow=!slow;press($('slow'),slow)};$('mute').onclick=()=>{sound=!sound;press($('mute'),sound);wake()};
+$('rain').onclick=()=>{wake();g.rainOn(25)};$('storm').onclick=()=>{wake();g.stormOn()};$('mood').onclick=()=>{moodn=(moodn+1)%D.moods.length;$('mood').textContent='Light: '+D.moods[moodn][1]};
+const w=$('whole'),at=e=>{const r=w.getBoundingClientRect();look=(e.clientY-r.top)/r.height*H-100};w.onpointerdown=e=>{w.setPointerCapture(e.pointerId);at(e)};w.onpointermove=e=>look!=null&&at(e);w.onpointerup=w.onpointercancel=()=>look=null;
+addEventListener('hashchange',()=>show(location.hash.slice(1)));show(location.hash.slice(1)).catch(console.error);requestAnimationFrame(tick);
+}
+</script></body></html>

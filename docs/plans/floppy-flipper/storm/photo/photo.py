@@ -59,11 +59,14 @@ print('loading'); OFF = {m: load(m, 'off') for m in MOODS}; ON = {m: load(m, 'on
 _yy, _xx = np.mgrid[0:H, 0:W]
 def _in(pts):
     im = Image.new('L', (W * 4, H * 4)); ImageDraw.Draw(im).polygon([(x * 4, y * 4) for x, y in pts], fill=255); return np.asarray(im.resize((W, H), Image.BOX)) > 100
+_up = lambda p, z: [(x, y - z * math.tan(math.radians(13)) / 1.2) for x, y in p]                  # a deck's things are seen higher   # noqa: E731
 for m in MOODS if LY.HOUSE else ():                                   # a window is a lamp: brighter at the foot of it
     for p_ in LY.HOUSE['windows']: k_ = _in(p_); ON[m][k_] = np.array((1.0, .74, .34), np.float32)
 for m in MOODS:                                                       # a lit lens keeps its hue
     y = ON[m].mean(-1, keepdims=True); ON[m] = np.clip(y + (ON[m] - y) * 1.75, 0, 1)
-    for _, p_, c_, _ in LY.INSERTS: k_ = _in(p_); ON[m][k_] = ON[m][k_] * .10 + .90 * np.array(c_, np.float32) ** .62; OFF[m][k_] = OFF[m][k_] * .25 + .75 * np.median(OFF[m][k_], 0)
+    for p_, c_ in [(_up(p, q.z), c) for q in LY.PARTS for _, p, c, _ in q.INSERTS]: k_ = _in(p_); ON[m][k_] = ON[m][k_] * .10 + .90 * np.array(c_, np.float32) ** .62; OFF[m][k_] = OFF[m][k_] * .25 + .75 * np.median(OFF[m][k_], 0)
+for m in MOODS:                                                       # what is cold is blue
+    for n_, x_, l_, z_ in [(*s[:3], q.z) for q in LY.PARTS for s in q.STANDUPS if s[0][:3] == 'col']: k_ = (np.abs(_xx + .5 - x_) < 2.0) & (np.abs(_yy + .5 - l_ + (12 + z_) * math.tan(math.radians(13)) / 1.2) < 9); ON[m][k_] = ON[m][k_].max(-1, keepdims=True) * np.array((.30, .66, 1.0), np.float32)
 WET = {m: (load(m, 'W'), load(m, 'WA'), load(m, 'WB')) for m in MOODS}
 SRC = {(m, w, k): ((OFF[m],) + ST[m])[k] if not w else WET[m][k] for m in MOODS for w in (0, 1) for k in (0, 1, 2)}      # mood, raining, stroke (none, A, B)
 T = {m: np.stack([load(m, 'off', f) for f in range(NF)]) for m in MOODS}                         # mood -> turn, line, x, rgb
@@ -85,15 +88,16 @@ lift = lambda z: z * math.tan(math.radians(13)) / 1.2                           
 inside = poly(LY.OUTER + [(LY.OUTER[-1][0], 640), (LY.OUTER[0][0], 640)])                    # the playfield, and nothing round it
 if LY.LANE: inside &= xx < LY.LANE[0][0] - 1
 one = lambda m: 1 if 200 <= yy[m].max() and yy[m].min() < 424 else 2                          # a colour is dear in the middle    # noqa: E731
-L = [(n, poly(p), 0) for n, p, _, _ in LY.INSERTS]
-for at, n, _, _ in LY.BUMPERS: L.append((n, np.hypot(xx + .5 - at[0], (yy + .5 - at[1] + lift(28)) * 1.2) < 14.6, 6))
-for n, x, l, d in LY.STANDUPS: L.append((n, (np.abs(xx + .5 - x) < 2.0) & (np.abs(yy + .5 - l + lift(12)) < 9), 1))
+L = [(n, poly(_up(p, q.z)), 0) for q in LY.PARTS for n, p, _, _ in q.INSERTS]
+for at, n, z_ in [(b[0], b[1], q.z) for q in LY.PARTS for b in q.BUMPERS]: L.append((n, np.hypot(xx + .5 - at[0], (yy + .5 - at[1] + lift(28 + z_)) * 1.2) < 14.6, 6))
+for n, x, l, z_ in [(*s[:3], q.z) for q in LY.PARTS for s in q.STANDUPS]: L.append((n, (np.abs(xx + .5 - x) < 2.0) & (np.abs(yy + .5 - l + lift(12 + z_)) < 9), 1))
 if LY.HOUSE: L += [('win%d' % k, poly(p_), 1) for k, p_ in enumerate(LY.HOUSE['windows'])]
 DOWN = set()
-for bid, a_, b_, word, d in LY.BANKS:
+ALLBANKS = [(*b, q.z) for q in LY.PARTS for b in q.BANKS]
+for bid, a_, b_, word, d, z_ in ALLBANKS:
     for k in range(len(word)):
         f0, f1 = (k + .07) / len(word), (k + .93) / len(word); p = lambda f: (a_[0] + (b_[0] - a_[0]) * f, a_[1] + (b_[1] - a_[1]) * f)      # noqa: E731
-        q = [p(f0), p(f1), (p(f1)[0] - d[0] * 5.4, p(f1)[1] - d[1] * 5.4 / 1.2), (p(f0)[0] - d[0] * 5.4, p(f0)[1] - d[1] * 5.4 / 1.2)]; L.append((bid + str(k), poly([(x, y - lift(15.5)) for x, y in q]), 1)); DOWN.add(bid + str(k))
+        q = [p(f0), p(f1), (p(f1)[0] - d[0] * 5.4, p(f1)[1] - d[1] * 5.4 / 1.2), (p(f0)[0] - d[0] * 5.4, p(f0)[1] - d[1] * 5.4 / 1.2)]; L.append((bid + str(k), poly([(x, y - lift(15.5 + z_)) for x, y in q]), 1)); DOWN.add(bid + str(k))
 L = [(n, m_, k or one(m_)) for n, m_, k in L]
 zone = lambda m: 'top' if yy[m].max() < 200 else 'low' if yy[m].min() >= 424 else None            # noqa: E731
 NEXT = {None: 96, 'top': 192, 'low': 192}; LIM = {None: 192, 'top': 256, 'low': 256}
@@ -102,7 +106,7 @@ def run(name, n, z, ms, at, kind='cycle', **k):
     i = NEXT[z]; NEXT[z] += n; assert NEXT[z] <= LIM[z], (name, z, NEXT[z])
     RUNS.append(dict(name=name, start=i, n=n, zone=z, ms=ms, kind=kind, at={q: at(*q) for q in SRC}, **k)); return i
 LAMP = {}
-PAINT = lambda n: np.array((1.0, .62, .14) if n[:3] in ('sun', 'ks0', 'ks2', 'ks4', 'lin') else (.22, .50, 1.0) if n[:2] == 'ha' else (1.0, .20, .15))      # noqa: E731
+PAINT = lambda n: np.array((1.0, .62, .14) if n[:3] in ('sun', 'ks0', 'ks2', 'ks4', 'lin', 'eye') else (.22, .50, 1.0) if n[:2] == 'ha' or n[:3] in ('anv', 'ice', 'col') else (1.0, .20, .15))      # noqa: E731
 def lampgroup(z, members):
     base = 0; put = []
     for n, m_, k in members:
@@ -236,9 +240,9 @@ for n_, p_, _, _ in LY.INSERTS:                                       # a windmi
     if n_.startswith('mill') and n_[4:].isdigit() and LY.NAME == 'wind':
         x, y = np.mean([q[0] for q in p_]), np.mean([q[1] for q in p_]); u, v_ = xx + .5 - x, (yy + .5 - y) * 1.2; q_ = np.hypot(u, v_); th = (np.arctan2(v_, u) / (2 * math.pi) * 8) % 1
         idx[((q_ > 3.2) & (q_ < 10.4) & (th < .42)) | (q_ < 1.6)] = darkk
-for bid, a_, b_, word, d in LY.BANKS:                                 # a letter on each target
+for bid, a_, b_, word, d, z_ in ALLBANKS:                             # a letter on each target
     for k, t_ in enumerate(word):
-        m_ = EH.text_mask(t_, EH.F3); f = (k + .5) / len(word); x, y = a_[0] + (b_[0] - a_[0]) * f - d[0] * 2.7, a_[1] + (b_[1] - a_[1]) * f - d[1] * 2.7 / 1.2 - lift(15.5)
+        m_ = EH.text_mask(t_, EH.F3); f = (k + .5) / len(word); x, y = a_[0] + (b_[0] - a_[0]) * f - d[0] * 2.7, a_[1] + (b_[1] - a_[1]) * f - d[1] * 2.7 / 1.2 - lift(15.5 + z_)
         x0, y0 = int(round(x - m_.shape[1] / 2)), int(round(y - m_.shape[0] / 2)); v = idx[y0:y0 + m_.shape[0], x0:x0 + m_.shape[1]]; v[m_] = light
 # ---- flippers, in the still picture's 47
 import OpenEXR
@@ -249,7 +253,7 @@ fl = []
 comp.groups()
 RAW = {k: np.percentile(comp.stretch(comp.exr(k), 480, 1152)[comp.stretch(comp.exr('mask'), 480, 1152)[..., 0] > .99].mean(-1), 60) if k != 'gi' else 0.014683 for k in ('key', 'fill', 'gi')}
 BOX = json.load(open(TP + 'box.json'))
-for q in LY.FLIPPERS:
+for q, z_ in [(f, p.z) for p in LY.PARTS for f in p.FLIPPERS]:
     x0, y0, x1, y1 = BOX[q['key']]; poses = []
     for k in range(5):
         g = {n: ex(TP + 'fl_%s%d_%s.exr' % (q['key'], k, n)) for n in ('key', 'fill', 'gi')}; al = g['key'][..., 3]
@@ -259,7 +263,7 @@ for q in LY.FLIPPERS:
             kk, ff, b, _ = comp.MOOD[m]; c = g['key'][..., :3] / RAW['key'] * .35 * np.array(kk) + g['fill'][..., :3] / RAW['fill'] * .35 * np.array(ff) + g['gi'][..., :3] / RAW['gi'] * .35 * b
             c = np.stack([sz(c[..., j]) for j in range(3)], -1) / np.maximum(A_, .2)[..., None] * 1.15; p_ = c.max(-1, keepdims=True) + 1e-6; c = np.clip(c / p_ * (p_ * (1 + p_ / 5) / (1 + p_) * 1.45), 0, 1) ** (1 / 2.2); src[m] = c * .55 + .45 * c * c * (3 - 2 * c)
         on = A_ > .5; px = np.zeros(on.shape, np.uint8); px[on] = near(np.concatenate([lab(src[m][on]) * w * np.array((1.0, 1.15, 1.15), np.float32) for m, w in zip(MOODS, MW)], -1), C0[:, :12]) + 1; poses.append(dict(x=x0, y=y0, w=x1 - x0, h=y1 - y0, px=base64.b64encode(px.tobytes()).decode()))
-    fl.append(dict(key=q['key'], poses=poses))
+    fl.append(dict(key=q['key'], up=int(z_ > 0), poses=poses))
 # ---- write it
 dac = lambda c: np.round(np.round(np.clip(c, 0, 1) * 63) * 255 / 63).astype(np.uint8)            # noqa: E731
 b6 = lambda c: base64.b64encode(dac(np.asarray(c)).tobytes()).decode()                          # noqa: E731
@@ -288,7 +292,8 @@ def boltframes(r, m, w):
         out.append(c)
     return out
 font = lambda f_: {c: g.split('/') for c, g in f_.items()}                                     # noqa: E731
-doc = dict(things=THINGS if LY.ROAD else [], name=LY.NAME, title=LY.J['title'], displays=LY.DISPLAYS, lamp=LAMP, fonts=[font(EH.F3), font(EH.F5)], w=W, h=H, idx=base64.b64encode(zlib.compress(idx.astype(np.uint8).tobytes(), 9)).decode(), pal=b6(pal), seq=SEQ, seqms=40,
+OV = np.load(TP + 'over.npy') > .45 if LY.DECKS or LY.RAILS else None                        # a ball on the floor is drawn under these
+doc = dict(over=base64.b64encode(zlib.compress(np.packbits(OV).tobytes(), 9)).decode() if OV is not None else '', things=THINGS if LY.ROAD else [], name=LY.NAME, title=LY.J['title'], displays=LY.DISPLAYS, lamp=LAMP, fonts=[font(EH.F3), font(EH.F5)], w=W, h=H, idx=base64.b64encode(zlib.compress(idx.astype(np.uint8).tobytes(), 9)).decode(), pal=b6(pal), seq=SEQ, seqms=40,
            runs=[dict(name=r['name'], start=r['start'], n=r['n'], zone=r['zone'], ms=r['ms']) for r in RUNS], moods=[[m, NAMES[m]] for m in MOODS],
            # states[mood][raining 0/1]: art and art_low for (no stroke, A, B); each run's frames for the same three; the bolts' own
            states={m: [dict(art=[b6(ARTS[m, w, k][0]) for k in range(3)], low=[b6(ARTS[m, w, k][1]) for k in range(3)],
