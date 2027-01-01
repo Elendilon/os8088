@@ -14369,19 +14369,19 @@ spend, and their samples dominate.
   only via `task_exit` (usually through `inst_task_die`, §29) or loops
   forever.
 - `task_exit` — terminate the CURRENT task; self-exit only, never returns.
-  In: BX = pointer to a release byte zeroed atomically with the task's
-  death (an instance record's I_STATE, §29), or 0 for none. Body runs
+  In: nothing. (It took BX = a release byte to zero with the task's death
+  until kernel size pass 25; both callers — `inst_task_die` and a driver
+  worker's exit — had passed 0, "none", since a worker's teardown moved to
+  the UI task (§20.6, BR-4), so the arm was deleted.) Body runs
   entirely under IF=0 (`cli` with no matching `popf` — control never
-  returns): charge the final slice via `sch_account`, store 0 to the
-  release byte, store 0 to the own slot's T_STATE, then `jmp sch_switch`.
-  Because the release byte and T_STATE are cleared inside one IF=0 window,
-  an instance slot and its task slot free at the same instant — "instance
-  free but task table still holding the zombie" is unobservable. The
+  returns): charge the final slice via `sch_account`, store 0 to the own
+  slot's T_STATE, lower `[sch_top]`, then `jmp sch_switch`. It lives in
+  `instance.inc`, directly under `inst_task_die`, which falls into it. The
   freed record parks a meaningless SP (harmless); the round-robin scan
   skips it (T_STATE=0), and the "nothing ready" fallback cannot pick a dead
   task because it picks `[sch_idleslot]`, a task that is always READY and
-  never exits; the resume-the-outgoing-task arm survives only before
-  `sch_idle_start`, when nothing can have exited. `task_exit` also lowers
+  never exits (the resume-the-outgoing-task arm is gone: §8.1.2).
+  `task_exit` also lowers
   `[sch_top]` past every free slot at the top (§8.1.3). PLACEMENT: the
   routine must sit outside the `sch_isr` → `sch_switch` → `sch_resume`
   fall-through run (it reaches sch_switch by explicit `jmp` only).
@@ -14553,8 +14553,12 @@ there names slot 0, the UI task, which the scan below would then skip for ever.
 
 `sch_switch` treats it as a floor rather than a peer: the round-robin scan
 **skips** the idle slot, and picks it in place of the "nothing ready, resume
-the outgoing task" fallback. With 0xFF in `sch_idleslot` — before boot has
-started it, or if no slot was free — that fallback is exactly what it was.
+the outgoing task" fallback. The fallback does not test for 0xFF (it did
+until kernel size pass 25): `kmain` calls `sch_idle_start` straight after
+`sched_init`, nothing between the two sleeps, and until the slot is stored
+task 0 is the only task and READY — so the scan has picked it and the
+fallback is not reached; and the spawn, into an empty table, cannot be
+refused.
 
 **It was inert on a kernel where `ui_task` never sleeps**, and that was not an
 accident of the build it arrived on, it is why it could ship on its own as
@@ -15490,8 +15494,10 @@ have left it is three things, and each is one instruction:
 - **A stack that is not the dead one.** `SP` is below the dead canary,
   scribbling on the slot underneath. So `SP` moves first — to
   task 0's, the largest in the machine and, at `IF` = 0 for ever, owned by
-  nobody — and the evidence (the slot, its parked SP, its instance) is then
-  pushed there straight out of the task table. If task 0
+  nobody — and the evidence is then read straight out of the task table:
+  the slot and its parked SP are written as hex INTO the sentence (over two
+  runs of placeholder zeros in `sch_s_over`, which is `.text` and DS's to
+  write), and the instance is pushed there for the name. If task 0
   *is* the corpse, the evidence came from the table and not from its stack,
   so overwriting that stack costs the panel nothing.
 - **No armed clip region.** `font_run` honours one (§11.3), and a package that
@@ -15516,9 +15522,10 @@ lands nowhere. It is not guarded: the guard would cost bytes to turn a panel
 that may not be visible into one that certainly is not, in the one window
 where nothing else can report either.
 
-**It cost 209 bytes when it landed** (`.text` +201, `.bss` +8 — the `.bss` is 4
-now, `sch_dpcol` and `sch_dphc`, since the evidence moved into registers) and
-it is **unconditional**, not a knob. `KFZTRACE`'s black bar (§8.3.1) is the thing it replaces in
+**It cost 209 bytes when it landed** (`.text` +201, `.bss` +8 — none now: the
+pen and the one-digit string it kept went in kernel size pass 25, when the
+line became one sentence drawn by two `font_run` calls at constant x, the
+owner's name after it) and it is **unconditional**, not a knob. `KFZTRACE`'s black bar (§8.3.1) is the thing it replaces in
 practice and that one is still there, still knob-only: it answers *"the canary
 died"* on a machine whose adapter cannot be photographed usefully, where this
 answers *"which task, whose, how far"* on one that can. The argument for paying
@@ -74030,8 +74037,9 @@ without its twin, which is the standing arrangement `MAX_TASKS`, `INST_MAX` and
    is freed the same way once its task has left — the task writes
    `I_TASK` ← 0xFF, posts its window's close and `task_exit`s with no
    release byte in one IF=0 window, and `app_close_now`'s `.dying` arm frees
-   it (§20.6, BR-4). `task_exit`'s release byte remains for any other task
-   that owns a record and passes it. For a package the free also frees its
+   it (§20.6, BR-4). (`task_exit` took a release byte for any other task
+   that owned a record; nothing passed one, and it went in kernel size pass
+   25.) For a package the free also frees its
    region (rule 7), so a worker-owning package's region is released on the
    UI task under the lock, never on its own worker.
 3. **Lock-held readers** (dock, wm paint paths) may only dereference
