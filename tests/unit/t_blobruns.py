@@ -115,10 +115,16 @@ IMAGES = {
     # sectors and kernel.asm's BLOB_LIFT rounds it up onto the page when it
     # would straddle one (its page term; at wave 4's lift it would have sat at
     # 0xF800 and read 4 + 2 + 1), so it is read at 0x10000 as 6 + 1
-    "small360.img":   (2, "6 + 1 at 7, the blob at 0x10000 - on the DMA page "
-                          "rather than across it (6 + 1 + 4 at 11, at "
-                          "0xF600, was the third call)"),
-    "small720.img":   (2, "6 + 1 at 7, the 360KB small disk's shape"),
+    # ...AND KERNEL SIZE PASS 25 TOOK THE SECOND (2027-01-01): kern_small's
+    # blob is SIX sectors (kernel.asm's BOOT2_SMALLSEC) once the 223 bytes
+    # only drv_boot_x reaches - which kern_small does not have - stopped being
+    # assembled into it, and six from LBA 12 is the rest of the first track:
+    # one int 13h, at 0xF200, under the page and not across it
+    "small360.img":   (1, "6 at 6, the whole blob on the first track "
+                          "(6@C0H1S4) and under the DMA page at 0xF200 - a "
+                          "SEVENTH sector is the second call again (6 + 1 at "
+                          "7; 6 + 1 + 4 at 11, at 0xF600, was the third)"),
+    "small720.img":   (1, "6 at 6, the 360KB small disk's shape"),
     # the sound debug disk (SPEC.md 127): each geometry's system disk shape,
     # its kernel at the same LBA, so the same calls
     "debug-sound-360.img": (2, "os8088-360.img's shape"),

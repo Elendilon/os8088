@@ -4747,6 +4747,31 @@ the packed file, so moving them back into it moves no stage 2 call: 10 / 10 /
 `font_init` is `.boot3`'s on every kernel again, `B3CALL`ed by `kmain_o`, and
 `RESIDUE_MAX` is 1 / 1 / 1 / 0 (`ovl_fdd_cylok` is the one row left).
 
+**...and kernel size pass 25 (2027-01-01) made kern_small's SIX**
+(docs/plans/completed/ksp25/boot.md). Its blob carried 223 bytes no
+kern_small machine can run: `spl_reset` with `ovl_spl_redraw`, and the status
+line's `ovl_spl_msg_cfg`, `ovl_spl_msg_boot`, `ovl_spl_msg_drv`, `spl_mnum`
+and their three captions. Every one is reached only from `drv_boot_x`'s real
+body, which is `OS88_DRIVERS`' (kern_big's); kern_small's `drv_boot_x` is one
+`retf`. They are assembled under `OS88_DRIVERS` now, so that blob is 2,954
+bytes and **`BOOT2_SMALLSEC` is back, for one sector**: `BOOT2_SECS` is
+`7 + BOOT2_KNOBSEC - BOOT2_SMALLSEC`, 6 on kern_small (7 with a knob), and
+the Makefile takes the sector off in the block that adds the knob's. What it
+buys is stage 1's second `int 13h`: both kern_small disks put KERNEL.SYS at
+LBA 12, so six sectors are the rest of the first track (`6@C0H1S4`) where
+seven were 6 + 1 - a whole call before the bar to move one sector. The blob
+sits at 0xF200 and ends under the DMA page, so the lift's page term (§2.9.15.3)
+has nothing to round there any more. Stage 2 is still 7 calls, KERNEL.SYS
+52,560 → 52,048 bytes (103 → 102 sectors), and `tools/os88ksig.py` chooses
+the canary for that arm's own length. `t_blobruns`' two small rows are 1.
+kern_big, kern_emu and kern_mega stay at seven (3,444, 3,440 and 3,336 bytes
+used). The same pass made the probe ONE blob entry: `vid_detect` banks ES
+alone (neither caller read the other seven back) and FALLS INTO `bvs_apply`,
+which both callers called next, so `spl_chrome` and `vid_init` make one
+`BLOBCALL` each and `vid_init` clobbers what the probe does (its one caller,
+`kmain_o`, holds nothing across it); `.boot3`'s two `B2CALL bvs_apply` enter
+below the probe as before. 25 bytes of blob on every kernel.
+
 #### 2.9.15 `.boot3`: the boot's third home
 
 **The contract for docs/plans/completed/BOOT3-PLAN.md.** The boot has three boot-only

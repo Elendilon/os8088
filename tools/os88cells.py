@@ -407,9 +407,9 @@ def kernel_table(kbin=None, defines=(), mega=False):
     import os88layout
     import os88sym
     path = kbin or os88build.at("build/kernel.bin")
-    blob = open(path, "rb").read()[os88layout.boot2_pad(ROOT):]
     off = os88sym.syms(defines)
     equ = os88sym.equates(defines)
+    blob = open(path, "rb").read()[os88layout.boot2_pad(ROOT, equ):]
     cold_seg = equ["COLD_SEG"]
     bodies = {b: off[b] for b in BODIES if b in off}
     cells = walk(blob, bodies, cold_seg, off["osapi_table_end"])

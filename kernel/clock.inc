@@ -1894,33 +1894,37 @@ clk_bios_read:
 ; -----------------------------------------------------------------------------
 ; clk_bcd - packed BCD byte to binary
 ; in:  AL = BCD
-; out: AL = value, CF = 1 if either nibble is not a decimal digit
-; clobbers: nothing else
+; out: AL = value, CF = 1 if either nibble is not a decimal digit (AL is then
+;      the low nibble)
+; clobbers: nothing else (AH is banked in CH round the AAD)
+;
+; AAD is the multiply-by-ten-and-add this spelled out in seven adds (kernel
+; size pass 25, -10): D5 0A, the one base a V20 honours. Both compares reach
+; `.bad` with CF = 0 (`jae`), and the good path sets it, so one `cmc` answers
+; for both. The RTC rungs are its only callers, so a build with none
+; (kern_small, SPEC.md 37.0.1) does not assemble it: it was 38 bytes of that
+; kernel's `.ovl` with no caller.
 ; -----------------------------------------------------------------------------
+%ifdef OS88_RTC
 clk_bcd:
     push cx
-    mov ch, al
-    and al, 0x0F
+    mov ch, ah
+    mov ah, al
+    mov cl, 4
+    shr ah, cl                  ; AH = the tens digit
+    and al, 0x0F                ; AL = the units
     cmp al, 10
     jae .bad
-    mov cl, 4
-    shr ch, cl
-    cmp ch, 10
+    cmp ah, 10
     jae .bad
-    mov cl, ch                  ; AL += CH * 10
-    add ch, ch
-    add ch, ch
-    add ch, ch                  ; CH * 8
-    add ch, cl
-    add ch, cl                  ; + CH * 2
-    add al, ch
-    clc
-    jmp .out
-.bad:
+    aad                         ; AL = AH * 10 + AL
     stc
-.out:
+.bad:
+    cmc                         ; CF = 1 from a `jae`, 0 from the stc
+    mov ah, ch
     pop cx
     ret
+%endif
 section .text
 
 ; -----------------------------------------------------------------------------

@@ -535,7 +535,8 @@ section .text                   ; AND spend KERN_CODE_MAX, which is the guard
 ;
 ; in:       -
 ; out:      [vid_kind]
-; clobbers: flags
+; clobbers: ax, bx, cx, dx, si, di, bp, flags (whatever the BIOS leaves of
+;           them: int 10h AX=1A00h and AH=12h answer in BX and CX)
 ;
 ; Order is binding.
 ;
@@ -566,132 +567,9 @@ section .text                   ; AND spend KERN_CODE_MAX, which is the guard
 ; escape hatch. The target is period XT hardware, where a real EGA is the
 ; common case this trades for.
 ; -----------------------------------------------------------------------------
-section .boot2                    ; IN THE BLOB (SPEC.md 2.5.3.3): BOTH callers are
-vid_detect:                     ; in it - the splash's first tick, and vid_init
-    push ax
-    push bx
-    push cx
-    push dx
-    push si
-    push di
-    push bp
-    push es
-%if VID_FORCE != 0              ; SPEC.md 39.1: the override is applied at
-    mov al, VID_FORCE - 1       ; ASSEMBLY time, so a shipped kernel carries
-    jmp short .set              ; neither the test nor a byte to test. The
-%endif                          ; 1/2/3/4/6 the Makefile passes are
-.probe:                         ; VID_VGA/VID_HERC/VID_CGA/VID_EGA
-%ifdef GFX_VGA
-    mov ax, 0x1A00              ; VGA/MCGA: read Display Combination Code.
-    int 0x10                    ; A pre-VGA BIOS ignores AH=1Ah and leaves
-    cmp al, 0x1A                ; AL as we set it, which is 00h.
-    je .vga
-    mov ah, 0x12                ; "get EGA info" overwrites BL with the card's
-    mov bl, 0x10                ; memory size. An XT BIOS leaves 10h alone.
-    int 0x10                    ; Step 1 already claimed every VGA, so a card
-    test bl, 3                  ; that answers HERE is an EGA - and an EGA has
-    jz .equip                   ; no mode 12h, only mode 10h (SPEC.md 39.24).
-                                ; BL 0..3 is 64/128/192/256KB, and `test bl,3`
-                                ; is "10h OR 0" in the bytes `cmp bl,10h` was:
-                                ; a 64KB EGA's mode 10h is TWO planes, which
-                                ; the four-plane writer collapses toward black,
-                                ; so it goes to the equipment word and runs in
-                                ; mode 6 like a CGA (SPEC.md 39.1, BR-56)
-    mov al, VID_EGA             ; ...BUT THE SAME CALL SAYS WHICH DISPLAY IT
-    or bh, bh                   ; DRIVES, and it is free: BH = 0 colour (3Dx),
-    jz .set                     ; 1 monochrome (3Bx). AL is set BEFORE the
-                                ; test - `or bh,bh` does not touch it - which
-                                ; deletes the two-instruction .ega island the
-                                ; taken branch used to land on; on the
-                                ; fall-through .equip's own `int 0x11`
-                                ; overwrites AL, which is what the code below
-                                ; already relies on. An EGA on a 5151 has
-                                ; modes 7 and 0Fh and NOT 10h, so claiming it
-                                ; would set a mode the card does not have and
-                                ; then paint A000 - a BLANK TUBE, not a
-                                ; degraded one. It falls through to the
-                                ; equipment word instead (SPEC.md 39.1's
-                                ; third scope cut).
-%endif                          ; WITHOUT A VGA IN THE BUILD there is nothing
-                                ; to ask - and that now covers the EGA probe
-                                ; too, EGA being the same planar path: a card
-                                ; this kernel cannot drive is not a card it
-                                ; wants to find. The walk goes straight to the
-                                ; equipment word, which a VGA or an EGA in
-                                ; colour mode answers 10b - so the machine
-                                ; comes up as a CGA and runs the card in BIOS
-                                ; mode 6, which every VGA and EGA BIOS serves
-                                ; (docs/plans/MONO-RECLAIM-PLAN.md 2.4)
-.equip:
-    int 0x11                    ; equipment word, bits 5:4
-    and al, 0x30
-    cmp al, 0x30                ; 11b = a monochrome card at B000
-    mov al, VID_CGA
-    jne .set
-%if VID_CGA != 2
-  %error "vid_detect's `dec ax` makes the 3BFh value 1 out of VID_CGA = 2"
-%endif
-    dec ax                      ; AL = 1: 3BFh bit 0, graphics allowed and
-    mov dx, 0x3BF               ; page 1 (B8000, a CGA's) left off - and an
-    out dx, al                  ; MDA has no 3BFh, so this writes to nothing
-    xor di, di                  ; .mchk's offset base
-    mov ax, VID_HERC_SEG
-    call .mchk
-    mov al, VID_HERC
-    je .set                     ; 0 and 1000h kept apart: a Hercules
-    mov ax, 0xB800              ; ...aliased: a PLAIN MDA. Is there a CGA?
-    call .mchk
-    mov al, VID_CGA
-    je .set                     ; yes: run there (vid_setmode's cga_equip)
-    push cs                     ; no: say so on the MDA's own text screen -
-    pop ds                      ; the BIOS is still in mode 7, nothing has
-    mov si, vid_mdamsg          ; touched a CRTC - and stop, through the
-    jmp read_run.halt           ; loader's own teletype-and-halt (boot2.asm)
-
-; .mchk - AX = a segment; ZF = 1 when RAM there keeps offsets 0 and 1000h
-; apart: vid_memchk's two-offset idiom (vidsel.inc), which an empty bus (it
-; answers 0xAA or 0xFF) and an aliasing MDA both fail. Nothing is put back:
-; every answer is followed by a mode set or by the halt. Clobbers ES.
-.mchk:
-    mov es, ax
-    mov byte [es:di], 0x55
-    mov byte [es:di+0x1000], 0xAA
-    cmp byte [es:di], 0x55
-    ret
-%ifdef GFX_VGA
-.vga:
-    cmp bl, 1                   ; A MONO CARD IS THE ACTIVE DISPLAY (SPEC.md
-    jne .act                    ; 39.35.1): a PS/2 Model 30 BIOS that finds an
-    mov bl, bh                  ; ISA Hercules POSTs on it and answers BL = 01h,
-.act:                           ; BH = 0Ch - and 01h - 0Ah wraps to VGA, whose
-                                ; mode 12h an MCGA refuses. Classify the
-                                ; ALTERNATE, the colour card the DCC is about
-                                ; (a VGA+mono machine: BH = 08h, VGA as before)
-    sub bl, 0x0A                ; BL = the ACTIVE display's code: 0Ah..0Ch is
-    cmp bl, 3                   ; an MCGA (PS/2 Models 25 and 30) - no mode
-    mov al, VID_MCGA            ; 12h, no GC or Sequencer - which runs mode
-    jb .set                     ; 11h on the 1bpp renderer (SPEC.md 39.35;
-                                ; it was a CGA in mode 6 until then, 39.1,
-                                ; BR-55). `mov` sets no flag, so the compare
-                                ; still decides. Below 0Ah wraps high: every
-                                ; other code is a VGA
-    mov al, VID_VGA
-%endif
-.set:
-    mov [vid_kind], al
-    pop es                      ; its own epilogue: vid_pop8 is `.text`'s
-    pop bp
-    pop di
-    pop si
-    pop dx
-    pop cx
-    pop bx
-    pop ax
-    retf                        ; BLOBCALL's far frame. It used to `jmp
-                                ; vid_pop8`, the shared epilogue, which is
-                                ; `.text`'s and so out of reach from the blob
-vid_mdamsg: db 13, 10, 'MDA cannot run os8088', 0 ; SPEC.md 39.1
-section .text
+; (vid_detect's body is with vid_init and bvs_apply below, in `.boot2`: it
+; FALLS INTO bvs_apply, so it has to sit directly above that expansion -
+; kernel size pass 25)
 
 ; -----------------------------------------------------------------------------
 ; vid_apply - publish [vid_kind]'s geometry into the live and derived blocks
@@ -1733,7 +1611,9 @@ vid_ink_apply:
 ;
 ; in:       -
 ; out:      as the three below
-; clobbers: flags
+; clobbers: ax, bx, cx, dx, si, di, bp, flags - vid_detect's, since kernel
+;           size pass 25. Its one caller is kmain_o (B2CALL, MARK 7), between
+;           two calls, with nothing in a register; ES and DS are kept
 ;
 ; Idempotent, and deliberately re-run by kmain after the splash already did
 ; it - but the MODE SET is now skipped while the splash is still on screen.
@@ -1749,12 +1629,13 @@ vid_ink_apply:
 ; -----------------------------------------------------------------------------
 section .boot2                    ; kmain_o's alone (SPEC.md 2.5.3.3), out through
 vid_init:                       ; the spw_near door the splash already needs
-    BLOBCALL vid_detect
-    push bp                     ; BP names the routine to spw_near, and this
-                                ; routine clobbers only flags
-    BLOBCALL bvs_apply          ; (the blob's own copy: VID_APPLY, below - FAR)
+    BLOBCALL vid_detect         ; ...the probe AND the publish: vid_detect
+                                ; falls into bvs_apply (below). BP is not
+                                ; banked any more (kernel size pass 25): this
+                                ; routine's one caller is kmain_o, which holds
+                                ; nothing across it, and the header says so
 %ifdef DOCK_OPT
-    mov bp, dock_geom           ; (BP is banked above for spw_near already)
+    mov bp, dock_geom
     call KERNEL_SEG:spw_near    ; ...and the strip where the user put it
                                 ; (SPEC.md 30.5). HERE and never from
                                 ; vid_apply, which the splash reaches before
@@ -1765,7 +1646,6 @@ vid_init:                       ; the spw_near door the splash already needs
     mov bp, vid_setmode
     call KERNEL_SEG:spw_near
 .keep:
-    pop bp
     retf
 ; BSPW - the blob's way into a `.text` routine that is aboard on the splash's
 ; first tick: spw_near, as vid_init and spl_chrome already use it. BP banked.
@@ -1775,8 +1655,135 @@ vid_init:                       ; the spw_near door the splash already needs
     call KERNEL_SEG:spw_near
     pop bp
 %endmacro
-VID_APPLY bvs, BSPW             ; bvs_apply, FAR: the splash and vid_init
-                                ; (BLOBCALL) and, on kern_big, the boot's
+vid_mdamsg: db 13, 10, 'MDA cannot run os8088', 0 ; SPEC.md 39.1
+; vid_det_mchk - AX = a segment; ZF = 1 when RAM there keeps offsets 0 and
+; 1000h apart: vid_memchk's two-offset idiom (vidsel.inc), which an empty bus
+; (it answers 0xAA or 0xFF) and an aliasing MDA both fail. Nothing is put
+; back: every answer is followed by a mode set or by the halt. Clobbers ES.
+; vid_detect's alone, and ABOVE it rather than inside it since kernel size
+; pass 25: vid_detect falls into bvs_apply and owns no return of its own, so
+; a `ret` inside its extent would read as its return kind (os88ovlchk)
+vid_det_mchk:
+    mov es, ax
+    mov byte [es:di], 0x55
+    mov byte [es:di+0x1000], 0xAA
+    cmp byte [es:di], 0x55
+    ret
+; vid_detect - the adapter probe (its header is above vid_apply's, further up
+; this file). IN THE BLOB (SPEC.md 2.5.3.3): BOTH callers are in it - the
+; splash's first tick, and vid_init - and it is DIRECTLY ABOVE bvs_apply
+; because it falls into it
+vid_detect:
+    push es                     ; ES ALONE (kernel size pass 25, -14): it banked
+                                ; all eight and neither caller reads one back.
+                                ; spl_chrome's contract spends the seven, and
+                                ; vid_init's one caller is kmain_o, between two
+                                ; calls, holding nothing (vid_init's header).
+                                ; ES stays because every init after it in
+                                ; kmain_o inherits kmain's ES = KERNEL_SEG
+%if VID_FORCE != 0              ; SPEC.md 39.1: the override is applied at
+    mov al, VID_FORCE - 1       ; ASSEMBLY time, so a shipped kernel carries
+    jmp short .set              ; neither the test nor a byte to test. The
+%endif                          ; 1/2/3/4/6 the Makefile passes are
+.probe:                         ; VID_VGA/VID_HERC/VID_CGA/VID_EGA
+%ifdef GFX_VGA
+    mov ax, 0x1A00              ; VGA/MCGA: read Display Combination Code.
+    int 0x10                    ; A pre-VGA BIOS ignores AH=1Ah and leaves
+    cmp al, 0x1A                ; AL as we set it, which is 00h.
+    je .vga
+    mov ah, 0x12                ; "get EGA info" overwrites BL with the card's
+    mov bl, 0x10                ; memory size. An XT BIOS leaves 10h alone.
+    int 0x10                    ; Step 1 already claimed every VGA, so a card
+    test bl, 3                  ; that answers HERE is an EGA - and an EGA has
+    jz .equip                   ; no mode 12h, only mode 10h (SPEC.md 39.24).
+                                ; BL 0..3 is 64/128/192/256KB, and `test bl,3`
+                                ; is "10h OR 0" in the bytes `cmp bl,10h` was:
+                                ; a 64KB EGA's mode 10h is TWO planes, which
+                                ; the four-plane writer collapses toward black,
+                                ; so it goes to the equipment word and runs in
+                                ; mode 6 like a CGA (SPEC.md 39.1, BR-56)
+    mov al, VID_EGA             ; ...BUT THE SAME CALL SAYS WHICH DISPLAY IT
+    or bh, bh                   ; DRIVES, and it is free: BH = 0 colour (3Dx),
+    jz .set                     ; 1 monochrome (3Bx). AL is set BEFORE the
+                                ; test - `or bh,bh` does not touch it - which
+                                ; deletes the two-instruction .ega island the
+                                ; taken branch used to land on; on the
+                                ; fall-through .equip's own `int 0x11`
+                                ; overwrites AL, which is what the code below
+                                ; already relies on. An EGA on a 5151 has
+                                ; modes 7 and 0Fh and NOT 10h, so claiming it
+                                ; would set a mode the card does not have and
+                                ; then paint A000 - a BLANK TUBE, not a
+                                ; degraded one. It falls through to the
+                                ; equipment word instead (SPEC.md 39.1's
+                                ; third scope cut).
+%endif                          ; WITHOUT A VGA IN THE BUILD there is nothing
+                                ; to ask - and that now covers the EGA probe
+                                ; too, EGA being the same planar path: a card
+                                ; this kernel cannot drive is not a card it
+                                ; wants to find. The walk goes straight to the
+                                ; equipment word, which a VGA or an EGA in
+                                ; colour mode answers 10b - so the machine
+                                ; comes up as a CGA and runs the card in BIOS
+                                ; mode 6, which every VGA and EGA BIOS serves
+                                ; (docs/plans/MONO-RECLAIM-PLAN.md 2.4)
+.equip:
+    int 0x11                    ; equipment word, bits 5:4
+    and al, 0x30
+    cmp al, 0x30                ; 11b = a monochrome card at B000
+    mov al, VID_CGA
+    jne .set
+%if VID_CGA != 2
+  %error "vid_detect's `dec ax` makes the 3BFh value 1 out of VID_CGA = 2"
+%endif
+    dec ax                      ; AL = 1: 3BFh bit 0, graphics allowed and
+    mov dx, 0x3BF               ; page 1 (B8000, a CGA's) left off - and an
+    out dx, al                  ; MDA has no 3BFh, so this writes to nothing
+    xor di, di                  ; .mchk's offset base
+    mov ax, VID_HERC_SEG
+    call vid_det_mchk
+    mov al, VID_HERC
+    je .set                     ; 0 and 1000h kept apart: a Hercules
+    mov ax, 0xB800              ; ...aliased: a PLAIN MDA. Is there a CGA?
+    call vid_det_mchk
+    mov al, VID_CGA
+    je .set                     ; yes: run there (vid_setmode's cga_equip)
+    push cs                     ; no: say so on the MDA's own text screen -
+    pop ds                      ; the BIOS is still in mode 7, nothing has
+    mov si, vid_mdamsg          ; touched a CRTC - and stop, through the
+    jmp read_run.halt           ; loader's own teletype-and-halt (boot2.asm)
+
+%ifdef GFX_VGA
+.vga:
+    cmp bl, 1                   ; A MONO CARD IS THE ACTIVE DISPLAY (SPEC.md
+    jne .act                    ; 39.35.1): a PS/2 Model 30 BIOS that finds an
+    mov bl, bh                  ; ISA Hercules POSTs on it and answers BL = 01h,
+.act:                           ; BH = 0Ch - and 01h - 0Ah wraps to VGA, whose
+                                ; mode 12h an MCGA refuses. Classify the
+                                ; ALTERNATE, the colour card the DCC is about
+                                ; (a VGA+mono machine: BH = 08h, VGA as before)
+    sub bl, 0x0A                ; BL = the ACTIVE display's code: 0Ah..0Ch is
+    cmp bl, 3                   ; an MCGA (PS/2 Models 25 and 30) - no mode
+    mov al, VID_MCGA            ; 12h, no GC or Sequencer - which runs mode
+    jb .set                     ; 11h on the 1bpp renderer (SPEC.md 39.35;
+                                ; it was a CGA in mode 6 until then, 39.1,
+                                ; BR-55). `mov` sets no flag, so the compare
+                                ; still decides. Below 0Ah wraps high: every
+                                ; other code is a VGA
+    mov al, VID_VGA
+%endif
+.set:
+    mov [vid_kind], al
+    pop es                      ; ...and ON INTO bvs_apply, the publish: both
+                                ; callers made that call next, so the probe's
+                                ; `retf` and their two BLOBCALLs are one
+                                ; fall-through (kernel size pass 25, -9).
+                                ; bvs_apply banks what IT spends and owns the
+                                ; `retf`; `.boot3`'s two B2CALLs enter it below
+                                ; this line as they always did
+VID_APPLY bvs, BSPW             ; bvs_apply, FAR: vid_detect falls into it,
+                                ; for the splash and vid_init (one BLOBCALL
+                                ; each) and, on kern_big, the boot's
                                 ; vid_switch/vid_disp_init (`.boot3`'s since
                                 ; BOOT3-PLAN wave 4, B2CALL). It had a 4-byte
                                 ; far door, bvs_apply_f, for those two until

@@ -465,8 +465,9 @@ def check_kernel(kernel, kbin, maps):
     blob = open(os.path.join(ROOT, kbin), "rb").read()
     # ...and drop stage 2, so every address below is an offset into `.text`
     # exactly as it was before SPEC.md 2.9 (tools/os88layout.py)
-    blob = blob[os88layout.boot2_pad(ROOT):]
+    # - THIS arm's stage 2: kern_small's is a sector under kern_big's
     off, sect, equ = maps
+    blob = blob[os88layout.boot2_pad(ROOT, equ):]
     cold_seg = equ["COLD_SEG"]
     # (section, offset) -> the labels there, for the two sections a cell can
     # name. Several labels can share an offset (an entry point and its

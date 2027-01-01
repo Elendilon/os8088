@@ -644,28 +644,30 @@ SPL_MSG_Y     equ 288           ; VGA: under the bar trough (rows 262..281) and
 ; spl_mcs reads every string - the driver titles too - through the blob's CS:
 ; so the call is a 5-byte B2CALL (`call BLOB_SEG_AT:`, still not SPLCALL's 20)
 ; and they answer it with `retf`, kmain_o's other two's shape. kern_small has
-; no drv_boot and so no caller, and keeps its `ret`s byte for byte.
+; no drv_boot and so no caller: it assembles none of the three, nor
+; ovl_spl_redraw (kernel size pass 25 - they were 223 bytes of its blob with
+; spl_reset, which is what let that blob be six sectors, SPEC.md 2.9.14.2).
 ; ovl_spl_redraw below keeps its `retf` - spl_reset is in `.boot2` and reaches
 ; it through SPLCALL still.
 ; -----------------------------------------------------------------------------
-%ifdef OS88_DRIVERS
- %define SPL_MRET retf          ; (B2CALL from drv_boot_x, `.boot3`)
-%else
- %define SPL_MRET ret
-%endif
+%ifdef OS88_DRIVERS             ; drv_boot_x's two (B2CALL from `.boot3`), and
 ovl_spl_msg_cfg:                ; 'Loading SYSTEM.CFG'
     push si
     mov si, spl_s_cfg
     call spl_msg_cs
     pop si
-    SPL_MRET
+    retf
 
 ovl_spl_msg_boot:               ; 'Starting os8088'
     push si
     mov si, spl_s_boot
     call spl_msg_cs
     pop si
-    SPL_MRET
+    retf
+%endif                          ; ...a kernel with no drv_boot (kern_small) has
+                                ; no caller for either: not assembled there
+                                ; (kernel size pass 25; they kept a `ret`
+                                ; apiece until then, for nobody)
 
 ; ...and the two kmain reaches, for the phases that are NOT disk and are the
 ; longest things on a hard-disk boot's bar (SPEC.md 15.6.4). Each is composed
@@ -687,9 +689,11 @@ ovl_spl_msg_fdd:                ; 'Looking for Drives' - SPEC.md 18.97's TRACK
     pop si
     retf
 
-ovl_spl_redraw:                 ; put the composed line back after a mode set
-    call spl_mdraw
+%ifdef OS88_DRIVERS             ; (spl_reset's, which is drv_boot_x's: the
+ovl_spl_redraw:                 ; boot's adapter switch, splash.inc)
+    call spl_mdraw              ; put the composed line back after a mode set
     retf
+%endif
 
 ; -----------------------------------------------------------------------------
 ; spl_msg_cs - compose a whole literal line, from a string in THIS section
@@ -716,8 +720,11 @@ spl_msg_cs:
 ; THE ENTRY IS THE BODY: drv_boot_x is its one caller, so the `call
 ; spl_msg_drv / ret` stub that stood in front of it was four bytes of the blob
 ; spent on a name (SPEC.md 125.1 took them back). FAR since BOOT3-PLAN wave 2
-; (SPL_MRET, above): drv_boot_x is `.boot3`'s, and hands SI as a BLOB offset
+; (`retf`): drv_boot_x is `.boot3`'s, and hands SI as a BLOB offset. With
+; spl_mnum and the three captures below it is drv_boot_x's alone, so a kernel
+; with no drv_boot assembles none of them (kernel size pass 25)
 ; -----------------------------------------------------------------------------
+%ifdef OS88_DRIVERS
 ovl_spl_msg_drv:
     pushf
     push ax
@@ -750,7 +757,8 @@ ovl_spl_msg_drv:
     pop bx
     pop ax
     popf
-    SPL_MRET
+    retf
+%endif
 
 ; -----------------------------------------------------------------------------
 ; The composer. DI walks spl_mline and every store goes through spl_mput,
@@ -790,6 +798,7 @@ spl_mcs:                        ; CS:SI ASCIIZ -> the line (one of ours)
     pop ax
     ret
 
+%ifdef OS88_DRIVERS             ; (ovl_spl_msg_drv's alone)
 spl_mnum:                       ; AL = 0..99 -> the line, no leading zero
     push ax
     push dx
@@ -809,6 +818,7 @@ spl_mnum:                       ; AL = 0..99 -> the line, no leading zero
     pop dx
     pop ax
     ret
+%endif
 
 spl_mend:
     mov al, ' '                 ; the padding IS the erase - see the header
@@ -893,12 +903,14 @@ spl_mgeom:
                                 ; is still a second copy with an assertion on
                                 ; it and this is not
 
+%ifdef OS88_DRIVERS             ; (drv_boot_x's three lines)
 spl_s_drv:  db 'Loading Driver ', 0
 spl_s_cfg:  db 'Loading SYSTEM.CFG', 0
+spl_s_boot: db 'Starting os8088', 0
+%endif
 spl_s_mouse: db 'Looking for Mouse', 0      ; 17 and 18 cells - both inside
 spl_s_fdd:  db 'Looking for Drives', 0      ; SPL_MSG_CELLS, so neither is
                                             ; truncated by spl_mput's bound
-spl_s_boot: db 'Starting os8088', 0
 
 spl_mdirty: db 0                ; ...and the line itself. Both `cs:`, both in
 ; ...and the two constants splash.inc had to carry a second copy of, because

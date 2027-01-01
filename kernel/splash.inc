@@ -444,7 +444,11 @@ spl_finish:
 ; anywhere: after spl_finish the splash owns nothing and drawing a dialog
 ; over the desktop would be a bug. The Control Panel's switch therefore
 ; never calls it and would be harmless if it did.
+;
+; drv_boot_x's ALONE, so a kernel with no drv_boot (kern_small) does not
+; assemble it (kernel size pass 25): 63 bytes of its blob, with no caller.
 ; -----------------------------------------------------------------------------
+%ifdef OS88_DRIVERS
 spl_reset:
     cmp byte [spl_live], 0
     je .out
@@ -487,6 +491,7 @@ spl_reset:
     pop ax
 .out:
     retf                        ; FAR: SPEC.md 15.3.9 deleted the splf_ shim
+%endif
 
 ; -----------------------------------------------------------------------------
 ; spl_chrome - first tick only: mode 12h, the double-framed welcome dialog,
@@ -497,8 +502,11 @@ spl_chrome:
     BLOBCALL vid_detect         ; the adapter probe happens HERE, before any
                                 ; other kernel module is even resident: the
                                 ; splash owns the first mode set, and kmain's
-    BLOBCALL bvs_apply          ; (the blob's own copy, viddet.inc's VID_APPLY: FAR)
-    mov bp, vid_setmode         ; vid_init later re-runs all three (SPEC 39.1).
+                                ; vid_init later re-runs all three (SPEC 39.1).
+                                ; ...AND THE PUBLISH WITH IT: vid_detect falls
+                                ; into bvs_apply, the blob's own VID_APPLY
+                                ; (viddet.inc; kernel size pass 25)
+    mov bp, vid_setmode
     call KERNEL_SEG:spw_near    ; BP names the routine (viddet.inc's door)
 
 ; ...and the same chrome onto a mode SOMEBODY ELSE has just set. TWO callers
