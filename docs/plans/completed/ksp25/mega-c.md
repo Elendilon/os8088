@@ -1,5 +1,18 @@
 # ksp25 agent "mega-c": `mega.inc` 5563-6994, the reflection's mask and the huge claims
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+All of IN HAND (1-14) is committed as one batch. Proof: `harness.py`, base bytes
+against new, 200 cases for each of the fourteen entries (claim, query, bridge,
+code, regrow, the window refits, the run verbs, `mega_rmaskf`, `mega_hibnc`): 0
+differ. `mega_hugergf`'s skip is SKIPCX2 where the draft had SKIPAX2
+(stkbalance does not read the latter). Gates: `make mega`, `make`, stkbalance 0,
+ovlchk, checkdocs.
+
+kern_mega: `.cold` -224, `.mega` -56, **all sections -280**; the other kernels
+byte-identical. `mega_rmaskf` (every reflection) is faster; it now spends AX,
+DX, SI and ES.
+
 Kernel size pass 25 (`docs/plans/completed/ksp25/BRIEF.md`), a KERN_MEGA
 agent. Branch `ksp25-mega-c`, base `f04724c0a`.
 
