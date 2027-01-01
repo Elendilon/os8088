@@ -1116,12 +1116,17 @@ mem_claim_x:
     jz .big                     ; and nothing else does the rounding. 0 asks
 .retry:                         ; for nothing and gets nothing
 %ifdef OS88_COMPACT
+ %ifdef PKG_GUARDS              ; (`make PKG_GUARDS=1`, SPEC.md 34.11.1.2)
     cmp byte [mem_cp_busy], 0   ; INSIDE A COMPACTION - a relocation proc that
     jne .big                    ; claimed (SPEC.md 66.3 rule 3 forbids it) -
                                 ; the map is mid-walk and first fit would hand
                                 ; it the very run the walk is about to copy
                                 ; the next block onto. Refuse, and refuse the
-                                ; shed too, which frees records the walk holds
+                                ; shed too, which frees records the walk holds.
+                                ; Not for a WORKER's claim in the park's gap
+                                ; (inst_park_req): no walk is standing there,
+                                ; and .plan starts from a fresh one
+ %endif
 %endif                          ; ...and with no compactor there is no walk to
                                 ; be inside, so kern_small has no such state
                                 ; and asks nothing
@@ -4234,9 +4239,10 @@ mem_compact:
 
 
 
+%ifdef PKG_GUARDS
     cmp byte [mem_cp_busy], 0
     jne .none                   ; a relocation proc that claimed would arrive
-                                ; here inside the walk it is being driven by,
+%endif                          ; here inside the walk it is being driven by,
                                 ; and the walk's own map would move under it
                                 ; (SPEC.md 66.3 rule 3 forbids it; this is what
                                 ; makes the forbidden thing bounded)
@@ -4694,8 +4700,10 @@ mem_free_x:
     pushf
     cli
 %ifdef OS88_COMPACT
+ %ifdef PKG_GUARDS
     cmp byte [mem_cp_busy], 0   ; a relocation proc may not free (SPEC.md 66.3
     jne .busy                   ; rule 3): the walk is standing on the record
+ %endif
 %endif                          ; ...and kern_small has no walk to be inside
     call mem_find_own
     jc .busy
@@ -4815,8 +4823,10 @@ mem_regrowp:                    ; register, no flag (kernel size pass 20, -1,
     and ax, -MEM_GRAN           ; before the shift is this jz now)
     jz .fail
 %ifdef OS88_COMPACT
+ %ifdef PKG_GUARDS
     cmp byte [mem_cp_busy], 0   ; not from inside a relocation proc either
     jne .fail                   ; (SPEC.md 66.3 rule 3): path 3 would claim
+ %endif
 %endif                          ; ...and kern_small has no walk to be inside
 
     call mem_find_own           ; it must be a base, and yours
@@ -5201,7 +5211,14 @@ mem_avail_lvl_p:                ; AX/BX in PARAGRAPHS, otherwise the same
                                 ; walk below would reset [mem_cp_key] and
                                 ; [mem_wpin] under the walk driving it. Zero
                                 ; is the honest answer to a holder that has no
-                                ; business sizing anything mid-move
+                                ; business sizing anything mid-move. NOT ONE OF
+                                ; PKG_GUARDS' (SPEC.md 34.11.1.2): a WORKER
+                                ; with every right to ask arrives here too, in
+                                ; the park's gap (inst_park_req runs the
+                                ; machine with this up) - the Task Manager's
+                                ; sample does - and the stores below would
+                                ; hand the pass its rank and a walk turned
+                                ; round would answer it wrong
 %endif
     mov [mem_pg_rank], al       ; inside the window, with the other three
 %ifdef OS88_COMPACT
@@ -6658,7 +6675,9 @@ mem_cp_busy: resb 1             ; the compactor is running (SPEC.md 66.4): a
                                 ; relocation proc that claims - which 66.3
                                 ; rule 3 forbids - would otherwise re-enter
                                 ; the walk that is driving it and move the map
-                                ; under itself. Bounded rather than trusted
+                                ; under itself. Bounded by PKG_GUARDS alone,
+                                ; but for mem_avail's test; the rows' harness
+                                ; reads it on every kernel
 mem_cp_msk:  resw 1             ; THE COMPACTION PASS'S DIRECTION (SPEC.md 66.4),
                                 ; as a MASK: 0 = the original ascending pass,
                                 ; packing the data arena DOWN against

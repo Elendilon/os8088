@@ -51120,8 +51120,10 @@ own segment, put there by the X stub of §20.3 — matching `[I_SPTR]`, plus
 AX < I_SIZE); the instance already owns a task (`I_TASK != 0xFF`); or the task table is full. Else CF=0 and AL = the task slot. Preserves every register except AL and the flags. |
 | 0x0158 | `inst_pkg_alive` | in BX = the package's own window ptr; **called from the worker**, with the gfx lock **NOT** held. Returns with every register **and the flags** preserved while the owning instance is live — and also, unconditionally, when the caller is the UI task (§8: task 0 never exits, so a wrong-context call is refused rather than obeyed). Otherwise **never returns**: the worker leaves via `inst_task_die` — `I_TASK` ← 0xFF, its window's close request posted (`wm_close_req`, §75.2), `task_exit` with BX = 0, all inside one IF=0 window — and ui_task's close pass tears the instance down on its own stack (`app_close_now`: `toast_owner_gone`, `inst_rel_rec`, `wm_destroy`, `mem_free_rec` — every heap claim, region included (§50.4) — `desk_drop_x`, `I_STATE` ← 0). |
 
-`inst_wchk` (module-internal, in BX; out CF=1 if BX is not a
-record-aligned pointer inside `wm_wins`) fences both. These are the first
+`inst_wchk` (module-internal, in BX; out CF=1 if no live instance owns the
+window) fronts both, and on a `PKG_GUARDS=1` kernel (§34.11.1.2) it first
+fences the pointer: CF=1 if BX is not a record-aligned pointer inside
+`wm_wins`. A shipped kernel trusts it. These are the first
 slots that hand a *package-supplied* pointer to `inst_of_win`, and
 `inst_of_win` is not defensive: `wm_ptr2idx`'s `div cl` faults with no int 0
 handler once `BX − wm_wins` exceeds 255 × `WIN_SIZE`, and the `wm_owner`
@@ -51148,7 +51150,8 @@ exclusion is `task_spawn`'s own IF=0 window (§8), which is what makes the
 slot scan and the publish one step. Before §20.6 every caller was UI-task
 only and single-threading did the job; it no longer does.
 
-**The ownership fence.** BX is package input, so "it names *a* live
+**The ownership fence, on a `PKG_GUARDS=1` kernel (§34.11.1.2); a shipped one
+trusts the package and asks only who owns BX.** BX is package input, so "it names *a* live
 instance" is not enough. The record `inst_of_win` returns must additionally
 be a **package** instance (`I_KIND` bit 7) whose own region contains the
 entry point: the calling segment (ES, stamped by the API stub) is
@@ -51372,8 +51375,8 @@ on its canvas rather than half-rendering: with no frame buffer, a fallback
 that renders under the *caller's* lock either loses its band to the next
 repaint or holds the lock for a whole frame, which rule 3 forbids.
 
-**The entry point in AX is bounded, not verified.** The ownership fence
-above requires AX to lie inside the calling record's own region, so
+**The entry point in AX is bounded at most, and never verified.** The ownership
+fence above, where it is assembled, requires AX to lie inside the calling record's own region, so
 `task_spawn` cannot be made to `iret` into kernel code — but *which* byte of
 the region it lands on is the package's business, exactly like the
 `W_PAINT`/`W_ONKEY`/`W_ONCLICK` near pointers a package plants in its own
@@ -74193,8 +74196,8 @@ its own (Hibernate's follows it on kern_big):
 | `inst_minimize` | in BX = window ptr, lock held: set I_FLAGS bit0 (unowned → skip), wm_hide. |
 | `inst_restore` | in DI = record, lock held: clear I_FLAGS bit0, wm_show I_WIN. |
 | `inst_task_die` | in DI = the CURRENT task's instance record; no lock held; **never returns**, and **tears nothing down**: `cli`, I_TASK ← 0xFF, `wm_close_req` on I_WIN (never 0 for a worker's record, §20.6), then `jmp task_exit` with BX = 0 — one IF=0 window, so the UI task's close pass, which does the teardown on its own stack, cannot run while this task does (BR-4). Until BR-4 it ran `inst_rel_rec`, `toast_owner_gone`, gfx_lock, `inst_unwin`, `desk_drop_x`, gfx_unlock and `mem_free_rec` on the worker's slice and passed the record as `task_exit`'s release byte. Reached from `inst_pkg_alive` (§20.6) and from kern_mega's fault-kill of a worker (`mega_fkill`, on the stack that faulted). |
-| `inst_wchk` | module-internal (§20.6). in BX = an untrusted window ptr; out CF=0 if BX lies inside `wm_wins`, is record-aligned and is owned by a live (I_STATE 1) instance, with DI = that record; CF=1 otherwise. Clobbers DI and the flags. The fence in front of `inst_of_win` for package-supplied pointers, whose `div cl` would otherwise fault. |
-| `inst_pkg_fence` | module-internal (§20.6, §53.1). in AX = a near entry offset, BX = an untrusted window ptr, ES = the caller's DS; out CF=1 refused, or CF=0 and DI = the instance record. `inst_wchk`, `inst_of_win`, I_STATE = 1, I_KIND bit 7, `ES == I_SPTR`, `AX < I_SIZE`. Clobbers DX (the ES scratch) and DI; both callers write DX immediately after it, which is why the scratch costs no bank. Written out twice until size pass 2 — `inst_pkg_spawn` below and `fsx_run` (§53.1), whose copy carried the comment "the fence is `inst_pkg_spawn`'s, verbatim". `inst_pkg_spawn`'s own `I_TASK = 0xFF` test is NOT part of it and now runs after it rather than between the I_STATE and I_KIND arms; every arm answers the same CF=1 with nothing changed, so the order is not observable. |
+| `inst_wchk` | module-internal (§20.6). in BX = a package's window ptr; out CF=0 if BX is owned by a live (I_STATE 1) instance, with DI = that record; CF=1 otherwise. Clobbers DI and the flags. On a `PKG_GUARDS=1` kernel (§34.11.1.2) BX must also lie inside `wm_wins` and be record-aligned, or `inst_of_win`'s `div cl` could fault on it. |
+| `inst_pkg_fence` | module-internal (§20.6, §53.1). **`inst_wchk` itself on a shipped kernel**; on a `PKG_GUARDS=1` kernel (§34.11.1.2): in AX = a near entry offset, BX = an untrusted window ptr, ES = the caller's DS; out CF=1 refused, or CF=0 and DI = the instance record. `inst_wchk`, `inst_of_win`, I_STATE = 1, I_KIND bit 7, `ES == I_SPTR`, `AX < I_SIZE`. Clobbers DX (the ES scratch) and DI; both callers write DX immediately after it, which is why the scratch costs no bank. Written out twice until size pass 2 — `inst_pkg_spawn` below and `fsx_run` (§53.1), whose copy carried the comment "the fence is `inst_pkg_spawn`'s, verbatim". `inst_pkg_spawn`'s own `I_TASK = 0xFF` test is NOT part of it and now runs after it rather than between the I_STATE and I_KIND arms; every arm answers the same CF=1 with nothing changed, so the order is not observable. |
 | `inst_pkg_spawn` | a door cell (§20.6). in AX = near worker entry, BX = the package's own window ptr; **caller holds the gfx lock** (exclusion against another *spawner* is `task_spawn`'s own IF=0 window, §8, not this lock). Refuses (CF=1, nothing created) when BX fails `inst_wchk`, names no owner, names a record with I_STATE ≠ 1, that record already has I_TASK ≠ 0xFF, or the **ownership fence** rejects it — the record must be a package (I_KIND bit 7) and the caller's segment (ES, the stub's stamp) must be I_SPTR with AX < I_SIZE, which is what ties the spawn to the *calling* instance — or when `task_spawn` finds the table full. Else `task_spawn` (AX = entry, DX = instance index, off `inst_fhome_idx` — the one place that `(record − inst_tab) >> 5` lives), I_TASK ← slot, CF=0, AL = slot. Preserves every register but AL and the flags. No rollback exists or is needed — the instance is already published and stays live on refusal. |
 | `inst_pkg_alive` | API slot 0x00E1 (§20.6). in BX = the package's own window ptr; **gfx lock NOT held**; called from the worker only. Returns with every register and the flags preserved while BX names a record with I_STATE = 1 — and returns unconditionally, without exiting anything, when `sch_cur` = 0: the UI task must never `task_exit` (§8), so a wrong-context call is refused. Otherwise recovers the *running task's* record from `T_INST` (§8) and `jmp inst_task_die` — never returns; the record is closed whatever BX said, by the close it posts. T_INST ≥ INST_MAX exits straight to `task_exit` with BX = 0 and posts nothing — there is no record — the `sbl_refill_task` precedent (§34.5). |
 | `inst_launch_post` | written in at its one caller, `fm_newwin`, since PR 490's size pass (it was a far-entered `.text` thunk: -10 `.text`, +3 `.cold`); no input: one atomic byte store of `KIND_FILES`+1 into `inst_launch` — the deferred launch channel for lock-held posters (drained by ui_task step 3, §13), which since §14.8 is the Disk window's New Window alone, so the kind is a constant (kernel size pass 13: it took AL = kind and stored a word while the Builtins menu posted the Timer and Bounce through it). Rapid double posts coalesce. |
@@ -79938,6 +79941,46 @@ divisor 0 before it leaves protected mode and puts `[spk_n]` back when it
 returns: the play pauses for the call, as it must, since its ISR cannot run
 in real mode. The native floppy path and HDD.DRV's PIO stay in protected
 mode with interrupts on, so the play goes on through those.
+
+##### 34.11.1.2 `PKG_GUARDS=1`: the guards a trusted package does not need
+
+**No shipped kernel checks what a package passes it, and one define puts the
+checks back.** The owner, 2027-01-01: *"Gate them instead of removing them
+entirely; since we control all of our code so far, we can fix our bugs instead
+of needing to guard against bad code, but if the OS ever does start getting
+external apps it would be nice to have a single define to flip instead of
+having to go rewrite them all."* `make PKG_GUARDS=1` is that define
+(`-DPKG_GUARDS`, every kernel). With it, every routine of all four kernels
+assembles to the bytes it had before kernel size pass 25; the `buildmatrix`
+row builds kern_big, kern_small and kern_mega that way. Without it the kernels
+are smaller by 80 (kern_big, kern_emu, kern_mega) and 40 (kern_small).
+
+Behind it:
+
+| guard | where | what a shipped kernel does instead |
+|---|---|---|
+| `OSAPI_TASK_SPAWN`, `OSAPI_TASK_ALIVE`, `OSAPI_FSX_RUN`: BX is inside `wm_wins` and record-aligned | `inst_wchk` | asks `inst_of_win` whose window it is, and that the owner is live. A BX that is no window can fault in `wm_ptr2idx`'s `div` or name another window |
+| `OSAPI_TASK_SPAWN`, `OSAPI_FSX_RUN`: the window's owner is the caller's own segment, and the entry is inside its image and bss | `inst_pkg_fence` | nothing: the name is `inst_wchk`'s |
+| `OSAPI_FSX_RUN`: the `FSXF_RATE` hook is inside the same image and bss | `fsx_run` | nothing |
+| a relocation proc that claims, frees, regrows or compacts inside the walk that called it (§66.3 rule 3) | `mem_claim_x`, `mem_free_x`, `mem_regrowp`, `mem_compact` | nothing: the proc breaks the map. The calls of every proc under `apps/` and `drivers/` were walked when the guards went, and none makes such a call |
+
+**`mem_avail`'s `[mem_cp_busy]` test looks like the last row's and is not.**
+The compactor runs the machine with that byte up while it waits for the
+workers to park (`inst_park_req`), so a worker with every right to ask arrives
+there, as the Task Manager's sample does. Without the test its question would
+overwrite the pass's rank, and a walk already turned round would answer it
+wrong. It stays in every kernel. A worker's claim, free or regrow in that gap
+was refused too, a free leaving its claim behind until the package closed;
+those succeed now. No walk is standing in the gap, and the pass plans again
+after it.
+
+**Not behind it, and never to be**: a check on a byte read off a disk, out of
+`SYSTEM.CFG` or out of a package's FILE (§19, §20.2); a guard on the kernel's
+own mistakes, such as the stack canary; and a refusal that is an answer, such
+as a full task table, a second worker, an undefined `OSAPI_FSX_RUN` flag (how
+a package asks whether this kernel has one) or a window already closed.
+
+A new check on a package's arguments goes behind this define or is not written.
 
 #### 34.11.2 The library
 
@@ -117219,9 +117262,9 @@ everything (§53.6) and returns CF=0 to the callback.
 
 Refusals, CF=1, one predicate each: already inside a bracket; the file
 dialog is up (`[fdlg_win]`); the running task is not task 0 (a worker may
-not enter); the ownership fence — the same test as `inst_pkg_spawn`'s: BX
-must be a live package instance's window whose segment is the caller's own
-DS, and AX must lie inside its image+bss. Undefined flag bits in CX also
+not enter); BX not a live instance's window - and, on a `PKG_GUARDS=1` kernel
+(§34.11.1.2), the whole of `inst_pkg_spawn`'s ownership fence: a package's
+window whose segment is the caller's own DS, and AX inside its image+bss. Undefined flag bits in CX also
 refuse, so the word stays extensible.
 
 Why a bracket and not an enter/exit pair like `wm_fullscreen`: a latch that
@@ -129750,7 +129793,8 @@ package worker is not. NO-PINNING-PLAN K9 is that case.
    keep it in** — and, between calls, re-read your base at each use rather
    than carrying a derived pointer across a claim.
 3. **Do not claim, free, resize, yield, draw, sleep or touch a file slot.** It
-   runs inside the allocator, with task switching paused, mid-walk. The
+   runs inside the allocator, with task switching paused, mid-walk. A shipped
+   kernel does not check (§34.11.1.2). On a `PKG_GUARDS=1` kernel the
    `[mem_cp_busy]` re-entry guard makes the first three *bounded* rather than
    permitted: while it is raised `mem_claim` (every entry, and the shed behind
    it), `mem_free` and `mem_regrow` all answer CF=1 without touching the map.

@@ -403,10 +403,13 @@ fsx_run:
     jne fsx_rfail
     call inst_pkg_fence         ; the ownership fence (SPEC.md 53.1), which is
     jc fsx_rfail                    ; inst_pkg_spawn's and now shared with it: BX
-                                ; bounded, a live package instance whose
-                                ; segment is the caller's own DS, and AX an
-                                ; entry inside its image+bss.  DI = the record
+                                ; a live instance's window, DI = its record -
+                                ; and under PKG_GUARDS=1, BX bounded, its
+                                ; segment the caller's own DS, and AX an
+                                ; entry inside its image+bss
 %ifdef KERN_BIG
+ %ifdef PKG_GUARDS              ; (SPEC.md 34.11.1.2: a shipped kernel trusts
+                                ; the hook, as it does the entry)
     test cl, FSXF_RATE
     jz .nohook
     pop dx                      ; the hook - the caller's DI, which is the
@@ -414,6 +417,7 @@ fsx_run:
     cmp dx, [di+I_SIZE]         ; as the entry is: inside the SAME instance's
     jae fsx_rfail                   ; image+bss (DX is the fence's scratch, dead
 .nohook:                        ; here)
+ %endif
 %endif
 %ifdef KERN_MEGA
     cmp byte [ss:mega_pm], 0    ; THE REAL-MODE BRACKET (SPEC.md 53.2.3): its

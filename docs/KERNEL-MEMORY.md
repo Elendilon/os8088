@@ -356,6 +356,10 @@ Three things about the tool:
   passed through, and `--bless` refuses it — a baseline should describe a
   binary that exists on a disk. The module and theme tables are the default
   variant's alone.
+- **`PKG_GUARDS=1` is the one knob that is a policy** (SPEC.md 34.11.1.2): it
+  puts back the checks on what a package passes the kernel, which no shipped
+  kernel carries. It costs 80 resident bytes on `kern_big`, `kern_emu` and
+  `kern_mega` and 40 on `kern_small`. Shipping it is the owner's decision.
 - **A rung crossed on one variant is not crossed on the other, and this tool
   prints ONE variant a run.** `make` prints `kern_big`'s lines and `make
   small` prints `kern_small`'s; nothing prints both, so *"it fits under the
