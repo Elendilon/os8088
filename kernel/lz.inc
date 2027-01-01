@@ -269,20 +269,23 @@ lz_decomp_big:
     or dx, dx
     jz .esok
 .esbig:                         ; ...BUT ONLY ABOVE 1MB: an LDT selector over
-    call COLD_SEG:mega_s2segc   ; CONVENTIONAL memory has a segment, and
+    COLDCALL mega_s2segc        ; CONVENTIONAL memory has a segment, and
     inc ax                      ; lz_dbump bumps it as one - a parts carve or
     jnz .esok                   ; a fetch past 64KB, which is always
     pop ax                      ; conventional (SPEC.md 20.12.15). 0xFFFF,
-    jmp .early                  ; no segment, is the refusal; (near: the
-                                ; huge read's test below)
+.ej:                            ; no segment, is the refusal; (near: the
+    jmp .early                  ; huge read's test below - and the format's
+                                ; refusal, just under it, leaves by this jump)
 .esok:
     pop ax
-%endif
     cmp al, LZ_LZB
-    ja .early                   ; neither format (the dispatch below is left
+    ja .ej                      ; neither format (the dispatch below is left
                                 ; one of two, and needs no refusal of its own
-                                ; in the build that carries both)
-%ifdef KERN_MEGA
+                                ; in the build that carries both). `.early`
+                                ; is out of a byte's reach from here and the
+                                ; jump above is not: NASM had spelt this one
+                                ; `jbe $+5 / jmp near` (kernel size pass 25,
+                                ; -3, and a taken jump less a decode)
     cmp byte [ss:mega_pm], 0    ; THE FILE LAYER'S HUGE READ (LZ_HZ above):
     je .nhz                     ; ES is the output it named, and the name is
     mov bp, es                  ; spent here, so one decode has it. BP is
@@ -295,6 +298,20 @@ lz_decomp_big:
     mov bp, cx                  ; AH:BP = the length (BP is scratch until the
     add bp, si                  ; frame: .early pops the caller's back)...
     adc ah, 0                   ; ...and now the stream's END, from DS:0
+%ifndef KERN_MEGA
+    cmp al, LZ_LZB              ; NEITHER FORMAT (the dispatch below is left
+    ja .early                   ; one of two, and needs no refusal of its own
+                                ; in the build that carries both) - asked
+                                ; HERE, three instructions later than it was:
+                                ; with the cell's feed (FPG_FEEDS) `.early`
+                                ; had gone out of a byte's reach of the entry,
+                                ; and NASM spelt the jump `jbe $+5 / jmp near`,
+                                ; taken on every decode. From here it is in
+                                ; reach (kernel size pass 25: -3, and ~12
+                                ; clocks a decode). The three instructions
+                                ; above read no format and a refusal undoes
+                                ; them: BP is popped, AX is this routine's
+%endif
     xchg ax, cx                 ; (AL the format and AH the end's high byte,
     lodsw                       ; out of lodsw's way) T: how much of the
     cmp ax, LZ_ESC              ; output is stored raw - unless it is the
@@ -387,8 +404,14 @@ lz_decomp_big:
 %ifdef FPG_FEEDS
     test byte [bp+LZ_F_FMT], LZ_FED
     jz .nr
-    mov ax, [bp+LZ_F_T]         ; the raw tail, the last bytes not reported:
-    call KERNEL_SEG:fpg_lzfeed  ; lz_at's last report reached its start
+    call lz_rep                 ; the raw tail, the last bytes not reported:
+                                ; lz_at's last report reached its start and
+                                ; left LZ_F_PSI there, and lz_tail's copy has
+                                ; moved SI on by exactly T (mod 64KB, should
+                                ; the copy have wrapped it) - so it is lz_at's
+                                ; own `SI - PSI`, in its own words (kernel
+                                ; size pass 25, -1: it was `mov ax, [bp+
+                                ; LZ_F_T]` and a second far call)
 .nr:                            ; (CF = 0 kept: fpg_lzfeed keeps the flags
 %endif                          ; but ZF, and `test` cleared CF)
     test byte [bp+LZ_F_FMT], LZ_FILT
@@ -440,13 +463,24 @@ lz_decomp_big:
 ; never reached, and the stream runs out of declared output first, which
 ; lz_take refuses.
 ; -----------------------------------------------------------------------------
+%ifdef FPG_FEEDS
+; lz_rep - a FED frame's report (SPEC.md 12.8.12): the source since the last
+; one, `SI - LZ_F_PSI`, both offsets from the same DS, to fpg_lzfeed
+; (module internal: lz_at at every checkpoint, before any slide, and
+; lz_decomp_big's end for the raw tail)
+; out: ZF = 1 no operation feeds (fpg_lzfeed's answer), CF = 0. clobbers: AX
+lz_rep:
+    mov ax, si
+    sub ax, [bp+LZ_F_PSI]
+    call KERNEL_SEG:fpg_lzfeed
+    ret
+%endif
 lz_at:
 %ifdef FPG_FEEDS
     test byte [bp+LZ_F_FMT], LZ_FED
     jz .nf                      ; a FED frame reports the source since the
-    mov ax, si                  ; last checkpoint, before any slide - both
-    sub ax, [bp+LZ_F_PSI]       ; offsets from the same DS (SPEC.md 12.8.12)
-    call KERNEL_SEG:fpg_lzfeed  ; ZF = 1: no operation feeds, so this
+    call lz_rep                 ; last checkpoint, before any slide.
+                                ; ZF = 1: no operation feeds, so this
     jnz .nf                     ; frame reports no more and its checkpoint
     and byte [bp+LZ_F_FMT], ~LZ_FED & 0FFh ; stays where it always was
 .nf:
@@ -565,13 +599,13 @@ lz_dbump:
     call mega_hzbump            ; its map (mega_hzbump)
     jmp short .set
 .seg:
-    call COLD_SEG:mega_s2segc   ; kern_mega: ES is a selector - the segment it
+    COLDCALL mega_s2segc        ; kern_mega: ES is a selector - the segment it
     inc ax                      ; stands for, 64KB on, and a selector for THAT,
     jz .stay                    ; which may be the scratch one (mega.inc). A
     add ax, 0x1000 - 1          ; base above 1MB has no segment and keeps ES:
                                 ; (0FFFFh by `inc / jz`, the +1 folded into
                                 ; the add: size pass vsp1, -1)
-    call COLD_SEG:mega_oddsegc  ; the entry let exactly 64KB in, and its last
+    COLDCALL mega_oddsegc       ; the entry let exactly 64KB in, and its last
 .set:
     mov es, ax                  ; byte is what wraps DI here
 .stay:
@@ -589,25 +623,28 @@ lz_dbump:
 ; lz_slide / lz_back / lz_bkaim - kern_mega's three segment motions, asked of
 ; mega_slidec / mega_backf / mega_bkaimf as they always were, or of mega_hz*'s
 ; when the frame says LZ_HZ (MEGA-HUGE-PLAN F4). AX = the selector (DX the
-; paragraphs, for the slide) -> AX = the one to load; BP = the frame
+; paragraphs, for the slide) -> AX = the one to load; BP = the frame. The
+; three far bodies - and mega_s2segc / mega_oddsegc above - are `.cold`'s, as
+; this is, so each is a COLDCALL (`push cs` + near, a byte under `call
+; COLD_SEG:` and no segment load in protected mode: kernel size pass 25, -6)
 lz_slide:
     test byte [bp+LZ_F_FMT], LZ_HZ
     jnz .hz
-    call COLD_SEG:mega_slidec
+    COLDCALL mega_slidec
     ret
 .hz:
     jmp mega_hzslide
 lz_back:
     test byte [bp+LZ_F_FMT], LZ_HZ
     jnz .hz
-    call COLD_SEG:mega_backf
+    COLDCALL mega_backf
     ret
 .hz:
     jmp mega_hzback
 lz_bkaim:
     test byte [bp+LZ_F_FMT], LZ_HZ
     jnz .hz
-    call COLD_SEG:mega_bkaimf
+    COLDCALL mega_bkaimf
     ret
 .hz:
     jmp mega_hzbkaim

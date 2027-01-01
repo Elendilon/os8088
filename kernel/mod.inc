@@ -337,7 +337,38 @@ MOD_TAB_OFF equ mod_tab - $$    ; mod_tab AS A NUMBER. .text has vstart=0
                                 ; 3.02 refuses `mod_tab*7` in mod_fpr below
                                 ; as an invalid operand, in every spelling
 
+; MOD_HCMP_BODY - "is the header at ES:0 THIS kernel's, for the id in AL?":
+; the magic, MOD_VER, the id, the BUILD and the layout STAMP (SPEC.md 2.8.2),
+; four words against mod_hdrt with the id stamped into it. ZF = 1 yes; spends
+; SI, DI, CX. mod_check asks it of every image mod_need reads, and - on the
+; kernels that have the cell - so does FSCHECK.DRV's door, of an image no
+; mod_need loads (fsck.inc's osapi_vol_check): there it is ONE routine,
+; mod_hcmp, which banks DI for both (kernel size pass 25, -7; each had the
+; six instructions and its own bank written out)
+%macro MOD_HCMP_BODY 0
+    mov [mod_hdrt + MOD_H_ID], al
+    mov si, mod_hdrt
+    xor di, di
+    mov cx, 4
+    cld
+    repe cmpsw
+%endmacro
+%ifdef OS88_FSCK
+  %define MOD_HCMP_SHARED 1
+%endif
+
 section .cold                   ; ...and the loader itself
+
+%ifdef MOD_HCMP_SHARED
+; mod_hcmp - MOD_HCMP_BODY as a routine: AL = the id, ES = the image. ZF = 1
+; it is this kernel's. Clobbers SI, CX and the flags; DI kept (mod_check's id,
+; and the door's caller's)
+mod_hcmp:
+    push di
+    MOD_HCMP_BODY
+    pop di                      ; (a pop keeps ZF)
+    ret
+%endif
 
 ; -----------------------------------------------------------------------------
 ; mod_gone - what every unloaded entry slot points at
@@ -541,20 +572,30 @@ mod_need:
     call mod_fpr                ; DI = its slot block. LIVE: the slots name
 %ifdef KERN_MEGA                ; its segment, and that is the whole test -
     COLDSEG_TO ax               ; no walk on a thunk's hot path. KEPT: they
-    cmp [di+2], ax              ; read mod_gone's, `.cold`'s. kern_mega asks
+    xor ax, [di+2]              ; read mod_gone's, `.cold`'s. kern_mega asks
 %else                           ; the KEPT question (mod_live's note): a
     cmp [di+2], dx              ; live slot there names a code half, which is
-%endif                          ; MODR_SEG or MODR_SEG - 8
+%endif                          ; MODR_SEG or MODR_SEG - 8 - and asks it with
+                                ; an `xor`, whose CF is 0 whatever it finds:
+                                ; the `clc` a `cmp` wanted before the LIVE
+                                ; answer is gone (kernel size pass 25, -1; AX
+                                ; is the ladder's to restore)
 %ifdef KERN_BIG
     pop di                      ; (a pop keeps the flags)
 %endif
 %ifdef KERN_MEGA
     je .kept
-    clc
-%else
+    jmp kretc_es                ; LIVE: CF = 0, the `xor`'s
+%elifdef KERN_BIG
     jne .kept
-%endif
     jmp kretc_es                ; LIVE: CF = 0
+%else
+    je .out                     ; LIVE: CF = 0 (equal) - and on kern_small
+                                ; `.out`'s own `jmp kretc_es` is inside a
+                                ; byte's reach of here, where the two bigger
+                                ; kernels' arms put it 146 bytes on (kernel
+                                ; size pass 25, -3)
+%endif
 .kept:
     pushf                       ; AN IF = 0 WINDOW from the check to the re-tag
     cli                         ; (SPEC.md 2.8.3): a mod_need on ANY task may
@@ -564,25 +605,26 @@ mod_need:
                                 ; or a move (another base) since the read
                                 ; above is seen here and read again, and
                                 ; none can land between this and the tag
+    push bx                     ; THE ROW, across either arm's spend of BX
+                                ; (kern_mega: one bank for both, where each
+                                ; arm had its own - kernel size pass 25, -2;
+                                ; mem_ishidx reads DX and keeps BX)
 %ifdef KERN_MEGA
     call mem_ishidx             ; A POOL PAIR (SPEC.md 2.8.3.3), or the
     jc .hlow                    ; conventional claim every other kernel keeps
-    push bx                     ; THE POOL PAIR: its block's
-    xchg ax, dx                 ; purgeable mark comes off - BX = 0 - so no
-    xor bx, bx                  ; shed can take it from here; still under
-    call MEGA_SEL_CODE:mega_modkeepf ; the IF = 0 the shed's whole scan runs
-    xchg ax, dx                 ; under (mx_shedf). DX = the code selector
-    pop bx
+    xchg ax, dx                 ; THE POOL PAIR: its block's purgeable mark
+    xor bx, bx                  ; comes off - BX = 0 - so no shed can take it
+    call MEGA_SEL_CODE:mega_modkeepf ; from here; still under the IF = 0 the
+    xchg ax, dx                 ; shed's whole scan runs under (mx_shedf). DX
+                                ; = the code selector
     add dx, 8                   ; ...and ES its DATA half: .arming stores
     jmp short .hset             ; ES - 8, the code half, in every slot
 .hlow:                          ; BELOW 1MB in protected mode: MODR_SEG is
                                 ; already the record's DATA selector, and the
                                 ; re-adopt is every kernel's, below
 %endif
-    push bx
     mov bx, dx                  ; mem_find_own's own-segment arm: the record
     call mem_find_own           ; AT that base - a held MODR_SEG names one
-    pop bx
     mov word [ss:si+MC_OWN], MEM_K_MOD ; PINNED again before a slot names it
                                 ; - by the TAG: mem_can_move refuses
                                 ; MEM_K_MOD whatever MC_RLOC says, so the
@@ -593,6 +635,7 @@ mod_need:
 %ifdef KERN_MEGA
 .hset:
 %endif
+    pop bx                      ; the row (a pop keeps the flags; none is read)
     popf
     mov es, dx
 %ifdef KERN_MEGA
@@ -798,19 +841,22 @@ mod_need:
     mov al, MOD_CTRL
 .id:
 %endif
-    mov [mod_hdrt + MOD_H_ID], al ; bytes of arithmetic recovered a number the
-%ifdef OS88_SHORTCUTS           ; caller was holding. If DI were ever
-    push di                     ; clobbered on the way here the failure is a
-%endif                          ; REFUSAL and not a wrong dispatch, which is
-    mov si, mod_hdrt            ; the safe direction. The magic, the version,
-    xor di, di                  ; the id, the BUILD and the layout STAMP
-    mov cx, 4                   ; (SPEC.md 2.8.2) in one compare against
-    cld                         ; mod_hdrt; SI and CX are this routine's to
-    repe cmpsw                  ; spend (the arming below reloads both).
-%ifdef OS88_SHORTCUTS           ; The id in DI is read again only by the
-    pop di                      ; settings core's two tests below, so a
-%endif                          ; kernel with no shortcuts banks nothing
-    jne .freefail               ; (kernel size pass 17: kern_small -2)
+                                ; bytes of arithmetic recovered a number the
+                                ; caller was holding. If DI were ever
+                                ; clobbered on the way here the failure is a
+                                ; REFUSAL and not a wrong dispatch, which is
+                                ; the safe direction. The magic, the version,
+                                ; the id, the BUILD and the layout STAMP
+                                ; (SPEC.md 2.8.2) in one compare against
+                                ; mod_hdrt; SI and CX are this routine's to
+                                ; spend (the arming below reloads both)
+%ifdef MOD_HCMP_SHARED
+    call mod_hcmp               ; ...the compare FSCHECK.DRV's door makes too,
+                                ; once for both (below; DI, the id, kept)
+%else
+    MOD_HCMP_BODY               ; (kern_small: one asker, so written in, and
+%endif                          ; DI is not read again there)
+    jne .freefail
 %ifdef OS88_SHORTCUTS
     or di, di                   ; CTRL.DRV's PANEL row (MOD_CTRL is 0; the
     jnz .one                    ; settings core's is MOD_SETS): ITS OWN CORE
@@ -823,7 +869,14 @@ mod_need:
                                 ; 0 for a file it refuses - which the compare
                                 ; below refuses in turn
 %endif
+%ifdef OS88_SHORTCUTS
     mov ax, [es:MOD_H_IMG]
+%else
+    mov ax, [es:di]             ; MOD_H_IMG: DI is 8, one past the four words
+ %if MOD_H_IMG != 8             ; `repe cmpsw` has just found equal (kernel
+  %error "mod_check reads MOD_H_IMG through the DI its header compare leaves"
+ %endif                         ; size pass 25, -1; a kernel with shortcuts
+%endif                          ; has popped the id back into DI by here)
     cmp ax, bp                  ; the image IS the file
 %ifdef OS88_SHORTCUTS
     je .img
@@ -847,10 +900,10 @@ mod_need:
     ; itself, from the bytes alone: the ROM and the HMA image used to carry
     ; every module's list and a door to apply it (ROMF_FIX), and a kernel
     ; that moved `.cold` by itself would have needed both resident. BX is the
-    ; ROW, BP the bytes the claim holds (the settings core reads a PART, and
-    ; a word past BP is not in this claim). AX, CX, DX, DI and ES are dead
-    ; here (mod_check clobbers them, kentc_bp/kretc_es banked and restore
-    ; them; ES comes back the image's, the scan's own). kern_small keeps the
+    ; ROW, ES the image - as it has been since the read - and BP the bytes
+    ; the claim holds (the settings core reads a PART, and a word past BP is
+    ; not in this claim). AX, CX, DX and DI are dead here (mod_check clobbers
+    ; them, kentc_bp/kretc_es banked and restore them). kern_small keeps the
     ; ROM's door below instead: it has no slide, and SPEC.md 39.27.4 spends
     ; nothing there
     call mod_cfix               ; (it answers in no flag: the arm's `add`
@@ -942,8 +995,8 @@ mod_need:
 ; -----------------------------------------------------------------------------
 ; mod_cfix - re-point a just-loaded module's far calls into `.cold`
 ; (MOVABLE-COLD-PLAN 4; module internal)
-; in:  BX = the ROW ([bx+MODR_SEG] is the claim), BP = the bytes it holds
-; out: nothing. clobbers: AX, CX, DX, DI, ES and the flags
+; in:  BX = the ROW, ES = its claim ([bx+MODR_SEG]), BP = the bytes it holds
+; out: nothing. clobbers: AX, CX, DX, DI and the flags
 ;
 ; NO TABLE. A module names `.cold` only as the SEGMENT HALF OF A FAR CALL OR
 ; JMP IMMEDIATE (9A/EA ofs seg) - tools/os88rom.py proves that for every image
@@ -961,7 +1014,12 @@ mod_cfix:
     mov dx, [api_coldseg]
     cmp dx, COLD_HOME
     je .ret                     ; `.cold` is where the module was built for
-    mov es, [bx+MODR_SEG]
+                                ; (ES IS THE IMAGE ALREADY - the read's, which
+                                ; mod_check's own `[es:MOD_H_IMG]` two
+                                ; instructions above the call reads through -
+                                ; so the `mov es, [bx+MODR_SEG]` that stood
+                                ; here loaded what it held: kernel size pass
+                                ; 25, -2)
     mov di, 3                   ; a site's opcode is 3 bytes before it...
     mov cx, bp
     sub cx, 4                   ; ...and its word ends inside the claim: the
@@ -1065,11 +1123,12 @@ mod_hi:
     cmp byte [ss:mega_pm], 0
     je .out
     mov cx, bx
-    sub cx, mod_tab
- cpu 286                        ; (protected mode only: [mega_pm] tested
-    shr cx, 2                   ; above - an immediate shift, -1) CL = the
- cpu 8086                       ; id...
-    inc cx                      ; ...plus one, so the LAST bit the shift
+    sub cx, mod_tab - MODR_SIZE ; (one row short, so the shift below gives
+ cpu 286                        ; the id PLUS ONE with no `inc` - kernel
+    shr cx, 2                   ; size pass 25, -1. Protected mode only:
+ cpu 8086                       ; [mega_pm] tested above - an immediate
+                                ; shift, -1) CL = the id plus one, so the
+                                ; LAST bit the shift below
     mov ax, MOD_HIOK            ; puts out is the id's: CF = its census bit
     shr ax, cl                  ; (id 0 included - kern_mega size pass 3,
     jnc .out                    ; -2)
@@ -1091,11 +1150,13 @@ mod_hi:
     pop dx                      ; DX = the conventional pair's data half
     jc .out
     push dx
-    push ax
     sub dx, 8                   ; DX = the code half mod_check armed with
-    call mod_fpr                ; DI = the slot block, CX = its count
-    pop ax
-    jcxz .free
+    call mod_fpr                ; DI = the slot block, CX = its count - at
+                                ; least one (kernel.asm's MODFP refuses a
+                                ; module with none), and AX is not mod_fpr's
+                                ; to touch: the `jcxz` over the loop and the
+                                ; bank of AX round the call are gone (kernel
+                                ; size pass 25, -4)
 .slot:
     cmp [di+2], dx
     jne .next
@@ -1103,7 +1164,6 @@ mod_hi:
 .next:
     add di, 4
     loop .slot
-.free:
     pop dx                      ; the conventional claim's selector
     mov [bx+MODR_SEG], ax       ; MODR_SEG = the selector
 %ifdef MEGA_E9
