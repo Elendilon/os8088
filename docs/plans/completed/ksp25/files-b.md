@@ -17,6 +17,22 @@ Figures are ASSEMBLED (`/home/user/ksp25/bin/secs.py --diff`, and
 mega. No ABI moved: nothing under `apps/` or `drivers/` is touched, no
 `OSAPI_*` contract, no module header or entry, no file format.
 
+## LANDED (2027-01-01, landing agent land-a) - supersedes TAKEN / IN HAND
+
+All 38 items of IN HAND are TAKEN as written. Assembled (`secs.py`):
+**kern_big -215** (`.text` -10, `.cold` -205), **kern_small -186** (`.cold`),
+**kern_emu -215**, **kern_mega -224** (`.text` -10, `.cold` -214). Every hunk
+was re-read. The checks the table calls owed were run: a unicorn harness over
+the base's and the tip's own assembled bytes on kern_big, kern_small AND
+kern_mega, 111,000 comparisons, 0 differ - `fm_hasdot`, `fm_extkeep`,
+`fm_edit_seed`, `fm_ultoa_x`, `fm_szfig_x`, `fm_szfig_k`, `fm_utoa`,
+`fm_cellxy`, and the status line both ways in (`fm_staty2`, `fm_stat_line`)
+with `fm_brun`'s registers and the padded buffer compared. (The earlier
+`uh.py` overlaid sections read off a listing and answered nonsense; it was
+not used.) The mode ladder, `.replace` and the drag threshold were walked by
+hand. Gates: the four makes (fast tier, hotpar, megaseg), stkbalance 0
+unbalanced, ovlchk, checkdocs.
+
 ## BASE AND TIP
 
 See the end of this note (TIP, filled in by the closing commit). At the
