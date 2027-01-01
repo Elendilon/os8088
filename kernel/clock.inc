@@ -1980,7 +1980,10 @@ clk_tick:
     xchg cx, ax                 ; CX = the seconds (one byte: AX is zeroed
     xor ax, ax                  ; next anyway - kernel size pass 18, -1);
                                 ; AL = the mask being built, AH = the minute
-    jcxz .pend
+    jcxz .pend0                 ; (AH is 0 already: PAST .pend's `xor ah, ah`,
+                                ; ~8 cycles off the pass that owes no second -
+                                ; seventeen in eighteen; kernel size pass 25,
+                                ; no byte either way)
     inc ax                      ; a second passed (AX was 0: `inc ax` is the
                                 ; `or al, 1` in one byte, kernel size pass 18)
     mov ah, [clk_min]           ; the minute to compare against afterwards
@@ -2035,20 +2038,27 @@ clk_tick:
                                 ; three absolutely - 4 bytes for an
                                 ; `inc byte [abs]`, 5 for a `cmp`, 5 for a
                                 ; `mov` - and was called from here and from
-                                ; nowhere else in the tree
-    inc byte [bx+1]             ; clk_day
-    mov al, [bx+2]              ; clk_mon
+                                ; nowhere else in the tree. BX WALKS ON, a
+                                ; field at a time, as it did for the three
+                                ; before: each field's three accesses lose
+                                ; their displacement byte to one `inc bx`
+                                ; (kernel size pass 25, -4; .secd pops BX)
+    inc bx                      ; BX = clk_day
+    inc byte [bx]
+    mov al, [bx+1]              ; clk_mon
     call clk_mlen               ; AL = this month's length; banks BX, and its
                                 ; AH is the caller's either way
-    cmp [bx+1], al
+    cmp [bx], al
     jbe .secd
-    mov byte [bx+1], 1
-    inc byte [bx+2]
-    cmp byte [bx+2], 12
+    mov byte [bx], 1
+    inc bx                      ; BX = clk_mon
+    inc byte [bx]
+    cmp byte [bx], 12
     jbe .secd
-    mov byte [bx+2], 1
-    inc word [bx+5]             ; clk_year - hour+5 since the pad above it
-                                ; went (see the .bss declarations)
+    mov byte [bx], 1
+    inc word [bx+3]             ; clk_year - month+3, past clk_rtc and
+                                ; clk_dirty (see the .bss declarations)
+                                ; (asserted beside the declarations)
 .secd:
     popf
     pop bx
@@ -2066,6 +2076,7 @@ clk_tick:
     or al, 2
 .pend:
     xor ah, ah                  ; TEST AND CLEAR IN ONE INSTRUCTION: the
+.pend0:
     xchg ah, [clk_barq]         ; pending request comes back in AH and the
     add ah, ah                  ; flag is left 0. The DOUBLE is what puts it
     or al, ah                   ; in bit 1 - which is why [clk_barq]'s domain
@@ -2335,17 +2346,19 @@ clk_put2:
 ; out: BX advanced by 4
 ; clobbers: CX (kernel size pass 17, -2: clk_fmt's CX is an OUTPUT it sets
 ;           after this, and ctrl.inc's clk_fld_str, the other caller, banks it
-;           round the call in the module, where a byte is not resident)
+;           round the call in the module, where a byte is not resident) and
+;           AX (pass 25, -4: clk_fmt loads AH and AL afresh straight after,
+;           and clk_fld_str's own `pop ax` follows at its .done - the bank
+;           was nobody's, and without it the second pair is a tail)
 ; -----------------------------------------------------------------------------
 clk_put4:
-    push ax
     mov cl, 100
     div cl                      ; AL = hundreds, AH = remainder
     call clk_put2               ; the century pair - and no bank around it:
     mov al, ah                  ; clk_put2 pushes AX itself ("clobbers:
-    call clk_put2               ; nothing else"), so AH is still the remainder
-    pop ax
-    ret
+    jmp short clk_put2          ; nothing else"), so AH is still the remainder
+                                ; - and the year's own pair is clk_put2's
+                                ; `ret` (the routine just above)
 
 
 ; =============================================================================
@@ -2441,6 +2454,9 @@ clk_barq:   resb 1              ; sticky: the bar's text is stale (an edit or a
                                 ; words below even-aligned" - see clk_year)
 clk_last:   resw 1              ; last [ticks] sample
 clk_acc:    resw 1              ; tick remainder, in 1/CLK_TMUL ticks
+%if clk_day - clk_hour != 1 || clk_mon - clk_day != 1 || clk_year - clk_mon != 3
+  %error "clock: clk_tick's carry walks hour, day, month on BX and reaches the year at month+3"
+%endif
 %if clk_mon - clk_day != 1 || (clk_acc + 2 - clk_sec) & 1 || clk_rtc < clk_sec || clk_rtc > clk_acc || clk_dirty < clk_sec || clk_dirty > clk_acc || clk_year < clk_sec || clk_year > clk_acc || clk_h12 < clk_sec || clk_h12 > clk_acc || clk_secs < clk_sec || clk_secs > clk_acc || clk_barq < clk_sec || clk_barq > clk_acc || clk_last < clk_sec
   %error "clock: clk_init zeroes clk_sec..clk_acc as one even run of words and stores day+month as one word"
 %endif

@@ -32,10 +32,14 @@
 ; task-side writers are atomic with respect to the tick.
 ;
 ; Boot gate (SPEC.md 34.7, binding): int 08h is hooked seconds before
-; snd_init runs, when .bss holds only the load's zeros, so snd_tick's first
-; instruction tests snd_live - a db 0 in initialised .text data, set to 1 as
-; snd_init's LAST act. Every byte snd_tick can read is either initialised
-; .text data or sits behind that gate.
+; snd_init runs, when .bss holds only the load's zeros, and every byte
+; snd_tick reads is one whose zero means "nothing to do" - no driver tick
+; published, no tone expiring. What keeps it so until snd_init is snd_live, a
+; db 0 in initialised .text data set to 1 as snd_init's LAST act: snd_tone_req
+; refuses while it is clear, so no expiry can be armed early. snd_tick itself
+; tests the byte on kern_mega alone, where kmain clears it across the switch
+; to protected mode (kernel size pass 25 took the test off the other kernels'
+; ticks: it could not fail there once either word was non-zero).
 ;
 ; Port ownership (SPEC.md 34.1): PIT channel 2 + port 61h have one owner and
 ; one mode at a time (snd_ch2mode: 0 free / 1 tone / 2 PWM); every 61h access
@@ -304,8 +308,9 @@ snd_tone_req:
     pushf                       ; it (DL, for the sink) banked round its call
                                 ; (kernel size pass 17, -4)
     cli
-    cmp byte [snd_live], 0      ; not initialised: .bss is garbage - refuse
-    je .refuse
+    cmp byte [snd_live], 0      ; not initialised: refuse - which is also why
+    je .refuse                  ; no expiry is ever armed before snd_init, and
+                                ; snd_tick needs no test of its own (34.7)
     cmp byte [snd_town_act], 0  ; steal policy: >= takes the channel,
     je .free                    ; < is refused (SPEC.md 34.3)
     cmp dl, [snd_town_pri]
@@ -432,9 +437,10 @@ snd_beep:
 ; Called from sch_isr immediately after sch_account - a leaf, never part of
 ; the sch_isr -> sch_switch fall-through. Entered at IF=0 with DS=KERNEL_SEG
 ; and a complete saved frame, so AX/CX/DX/BP are free - sch_isr's one call
-; site reads none of them after it and its resume restores the frame. First instruction is the
-; snd_live gate (SPEC.md 34.7, binding): until snd_init publishes, every
-; .bss byte below is garbage and this routine reads none of it.
+; site reads none of them after it and its resume restores the frame. Until
+; snd_init publishes, the two .bss words below are the load's zeros and this
+; returns through both tests (SPEC.md 34.7, binding): the snd_live test that
+; used to stand in front of them is kern_mega's alone now (see the body).
 ;
 ; Duty: count a duration-limited tone down and, at zero, silence it on the
 ; sink it is sounding on. A tick can never silence a tone granted after the
@@ -446,8 +452,23 @@ snd_beep:
 ; every tick that ever read them (kernel size pass 10).
 ; -----------------------------------------------------------------------------
 snd_tick:
-    cmp byte [snd_live], 0      ; the boot gate - nothing else is readable
-    je .done
+%ifdef KERN_MEGA
+    cmp byte [snd_live], 0      ; kern_mega's SWITCH gate: kmain clears the
+    je .done                    ; byte across mega_enter, with a sound driver
+                                ; already published, so that this makes no
+                                ; driver call while claims are still named by
+                                ; paragraph (kernel.asm, KERN-MEGA-PLAN 14.111)
+%endif                          ; NO BOOT GATE ON THE OTHER KERNELS (kernel
+                                ; size pass 25, -7 and ~28 cycles a tick off
+                                ; IRQ0): before snd_init the two words this
+                                ; reads are the load's zeros - `.bss` is zero
+                                ; when kmain runs (docs/KERNEL-MEMORY.md) - no
+                                ; driver publishes until drv_boot, which is
+                                ; after snd_init, and snd_tone_req, the one
+                                ; writer of a non-zero expiry, refuses until
+                                ; [snd_live] is set. So it fell through both
+                                ; tests to .done on every early tick with the
+                                ; gate or without (SPEC.md 34.7)
 %ifdef OS88_SNDCARD
     cmp word [drv_svc+DSV_TICK], 0
     je .tone                    ; a loaded driver may want the tick too; it
@@ -487,10 +508,13 @@ snd_tick:
 ; release ignores priority: the owner is gone.
 ; -----------------------------------------------------------------------------
 snd_release_inst:
-    pushf
-    cli
-    cmp byte [snd_live], 0
-    je .done
+    pushf                       ; (NO [snd_live] TEST: an instance is torn
+    cli                         ; down by the UI task, long after snd_init -
+                                ; and on kern_mega never inside kmain's switch
+                                ; window, which is the other place the byte
+                                ; is 0. Before snd_init it would have found
+                                ; DSV_RELINST and [snd_town_act] both 0 and
+                                ; done nothing - kernel size pass 25, -7)
 %ifdef OS88_DRIVERS             ; (kern_small: no driver, so no grants)
     push ax                     ; a loaded driver's grants go first: its FM
     push bp                     ; channels and streams are stamped with the
@@ -799,10 +823,14 @@ osapi_snd_fm:
 ; -----------------------------------------------------------------------------
 %ifdef OS88_SNDCARD
 osapi_snd_stream:
-    cmp word [drv_svc+DSV_STREAM], 0
-    jne .have
+    cmp word [drv_svc+DSV_STREAM], 1 ; CF = 1 exactly when the cell is 0 - the
+    jnc .have                   ; refusal's own carry, so it needs no `stc`
+                                ; (kernel size pass 25, -1; the other flags
+                                ; on this path are the compare's now, where
+                                ; they were a compare-with-0's: the slot
+                                ; publishes CF and AX)
     mov ax, 4                   ; NO STREAMING SINK, said in the stream verbs'
-    stc                         ; own vocabulary. drv_svc_call's generic
+.ret:                           ; own vocabulary. drv_svc_call's generic
     ret                         ; refusal answers AX = 0 - which is a fine
                                 ; "nothing happened" for the FM and tone
                                 ; slots, whose contract is CF alone, and is
@@ -821,9 +849,10 @@ osapi_snd_stream:
     cmp byte [mega_on], 0       ; PLAN 14.160): a plain one may move under
     je .ringok                  ; the chip (SND_OPENF_EXT = 2). ASKED
     call MEGA_SEL_CODE:snd_ringhif ; OF THE DESCRIPTOR'S BASE (snd_ringhif,
-    jnc .ringok                 ; below). In real mode DI is a paragraph and
-    ret                         ; nothing is asked. CF = 1, AX = 2: refused
-.ringok:
+    jc .ret                     ; below). In real mode DI is a paragraph and
+                                ; nothing is asked. CF = 1, AX = 2: refused,
+                                ; through the `ret` just above (kernel size
+.ringok:                        ; pass 25, -1)
 %endif
     push bx
     push bp
@@ -922,7 +951,9 @@ osapi_snd_tone:
 ;
 ; in:  AL = 0 GRANT. UI task only (a callback); CF = 1 AX = 1 busy (a clip,
 ;           or a PCM_BG stream, SPEC.md 34.9) / 3 disabled by the user / 4
-;           nothing can sound. CF = 0: channel 2 is the PWM (mode 0,
+;           nothing can sound (kern_small's whole answer; here it was the
+;           "not initialised" arm, which no caller could reach - the body).
+;           CF = 0: channel 2 is the PWM (mode 0,
 ;           lobyte, gate and speaker high) and the caller's, a lower tone
 ;           stolen; sch_lock is RAISED and the fsx sub-tick parked; BX = the
 ;           offset in KERNEL_SEG of the mouse button byte the click-abort
@@ -937,12 +968,15 @@ osapi_snd_tone:
 osapi_snd_play:
     cmp al, 1
     jae .rel
-    mov ax, 4                   ; THE CODE FIRST, then the test: AL is the
-    cmp byte [snd_live], 0      ; answer of every refusal it reaches (4: not
-    je .err                     ; initialised, nothing can sound; 3: the
-    dec ax                      ; user said no, SPEC.md 34.4)
-    cmp byte [snd_excl_ok], 0
-    je .err
+    mov ax, 3                   ; THE CODE FIRST, then the test: AL is the
+    cmp byte [snd_excl_ok], 0   ; answer of the refusal it reaches (3: the
+    je .err                     ; user said no, SPEC.md 34.4). NO "4, not
+                                ; initialised" ARM (kernel size pass 25, -8):
+                                ; a GRANT is the UI task's, from a package's
+                                ; callback, and no package runs before
+                                ; snd_init has set [snd_live] - nor inside
+                                ; kern_mega's switch window, the one other
+                                ; place it is 0
     push dx
     call snd_req_inst           ; DH = the requesting instance (SPEC.md 34.3)
     mov dl, 1                   ; the OTHER tier, asked BEFORE the grant
@@ -984,7 +1018,7 @@ osapi_snd_play:
     pop dx
     mov al, 1                   ; busy
 .err:                           ; AH IS ALREADY 0 on all three arms: `mov ax,
-    stc                         ; 4` above wrote it, and nothing between
+    stc                         ; 3` above wrote it, and nothing between
     ret                         ; writes AH - snd_req_inst is DH's, snd_str_busy
                                 ; and snd_town_off bank AX, and the priority is
                                 ; built in AL (kernel size pass 18: the
@@ -1277,7 +1311,7 @@ section .text
 %endif
 
 ; =============================================================================
-; state (SPEC.md 34.7) - all stored by snd_init, unreadable until snd_live
+; state (SPEC.md 34.7) - all stored by snd_init; zero, the load's, until then
 ; =============================================================================
 section .bss
 
