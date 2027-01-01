@@ -219,7 +219,8 @@ fsx_caps:
 ; FSXM_VBE8's BIT IS STRUCK HERE (SPEC.md 120.16), for fsx_caps' answer and
 ; fsx_mode's test alike: it sits in the VGA's and VESA's rows, and it is a
 ; fact only while VID_A_VBE8 is lit - ONE bit of [vid_avail], lit by the
-; attach's VXV_FSX ask and cleared by the detach with VID_A_VESA. Asked of
+; attach's VXV_FSX ask and cleared by the detach with VID_A_VESA - and, on
+; kern_mega, while no real-mode bracket is up. Asked of
 ; every row: no other row has bit 9, so the `and` changes none of them.
 ; (fsx_vbeok and the 7-byte fsx_vbe it read went in size pass vsp1 round 2;
 ; the two row fetches and the two strikes became this in kernel size pass
@@ -239,7 +240,14 @@ fsx_krow:
     mov bx, [bx+fsx_capstab]
  %ifdef VID_EXT
     test byte [vid_avail], VID_A_VBE8
-    jnz .nv
+%ifdef KERN_MEGA
+    jz .strike
+    cmp byte [fsx_rmode], 0     ; ...and in a REAL-MODE bracket, which cannot
+    je .nv                      ; reach the image (SPEC.md 120.16 - a gap said
+.strike:                        ; where it is): fsx_mode's own test until
+%else                           ; kernel size pass 25, so fsx_caps offered an
+    jnz .nv                     ; id there that fsx_mode refused
+%endif
     and bh, ~(1 << (FSXM_VBE8 - 8)) & 0xFF
 .nv:
  %endif
@@ -744,16 +752,8 @@ fsx_mode:
                                 ; pass 25, -1; CL <= 10, so CH is untouched
                                 ; and a 286's five-bit count is the same).
                                 ; Id 9's bit is a FACT by now: fsx_krow
-                                ; struck it without the driver
-%ifdef VID_EXT
-%ifdef KERN_MEGA
-    cmp al, FSXM_VBE8           ; (kern_mega: and not in a REAL-MODE bracket,
-    jne .fact                   ; which cannot reach the image - SPEC.md
-    cmp byte [fsx_rmode], 0     ; 120.16 - a gap said where it is)
-    jne fsx_mfail
-.fact:
-%endif
-%endif
+                                ; struck it without the driver, and on
+                                ; kern_mega inside a real-mode bracket
 
                                 ; **NO KERNEL CHROME SURVIVES INTO A FOREIGN
                                 ; MODE** (SPEC.md 12.8.5) - and nothing has to

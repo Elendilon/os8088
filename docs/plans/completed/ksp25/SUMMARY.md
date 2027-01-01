@@ -192,6 +192,11 @@ The owner has since decided four of them (2027-01-01), built on
   reads one of them: -12 on kern_big, kern_emu and kern_small, -16 on
   kern_mega (its real-mode tick counted too). No row read either; the field
   note that tells a reader to watch `[sch_chskip]` names the knob now.
+* **`fsx_caps` inside kern_mega's real-mode bracket** (vid): TAKEN, -4 `.text`
+  on kern_mega, because it makes the answer MORE truthful: id 9 is struck from
+  `fsx_caps`' mask where `fsx_mode` refuses it, by one test for both. No
+  shipped package uses id 9 or can ask there (`OSAPI_FSX_CAPS` is not a kept
+  cell of that bracket).
 
 Trades the notes put to the owner and still open, none built (bytes saved,
 then the price):
@@ -209,7 +214,5 @@ then the price):
   (wm-b); kern_mega's 4-byte exception stubs -16 (mega-a 1), the floppy's
   write-flag mirror -10 (mega-d 1), `mega_ldt_alloc` and `mx_maxrun` -13
   (mega-e); HIBER.DRV `hbm_extat` -6 for 32 to 129 ms a resume (m-hiber).
-* `fsx_caps` offering a mode `fsx_mode` refuses inside a real-mode bracket:
-  -4 on kern_mega and a changed answer (vid).
 * Whether kern_mega's parity should be gated in `t_hotpar.py`: every later
   cut would then owe it a pad.

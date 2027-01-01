@@ -118316,7 +118316,11 @@ a 640x480x8 record (`kern_big`, `kern_emu` and `kern_mega`; `kern_small` has
 no VESA). It is the one id whose bit is not a function of `[vid_kind]` alone:
 `fsx_caps` strikes bit 9 from the VGA and VESA rows unless `[vid_avail]`'s
 `VID_A_VBE8` is lit - the fact `vx_boot_x` publishes at attach (SPEC.md
-120.16).
+120.16). On kern_mega it is struck inside a real-mode bracket too (53.2.3),
+where `fsx_mode` refuses it: one strike, in `fsx_krow`, for both answers.
+Until kernel size pass 25 `fsx_mode` refused it there and `fsx_caps` did not.
+`OSAPI_FSX_CAPS` is not one of a real-mode bracket's kept cells, so no package
+could read the old answer.
 
 The EGA column is the **CGA-compatible modes and its own mode 0Dh**
 (§39.24). Mode 10h has no `FSXM_*` id — a fullscreen mode the desktop is
@@ -118354,7 +118358,7 @@ nothing a 0Dh bracket did to an EGA outlives it.
 id n; bit 15 is `FSXC_PAGE1`, §53.10.2, not an id), DL = `vid_kind`; callable from any context, lock held or not (the
 `osapi_video` precedent), so an app can grey its mode menu per §47
 *before* entering. The masks: VGA 0x1EF (0x3EF with VESA.DRV attached and a 640x480x8 mode in
-its table, 120.16), CGA 0x00F, HERC 0x011, EGA 0x02F.
+its table, 120.16, and on kern_mega no real-mode bracket up), CGA 0x00F, HERC 0x011, EGA 0x02F.
 On kern_small, which has no VGA renderer and never answers `VID_VGA` (a VGA
 card runs there as a CGA), the table's VGA slot holds the CGA's 0x00F, so no
 kind offers ids 5-8 and `fsx_mode`'s row and BIOS-mode tables stop at id 4
@@ -249298,7 +249302,8 @@ its fill past the row copy, at `FSI_MODE`; on kern_mega it then puts A000h's
 selector (`[k_vsa]`) over `FSI_SEG`, as `mega_vwalk` does for every row of
 `fsx_mtab`. Pages: one (`FSI_PAGES` = 1);
 `OSAPI_FSX_PAGE` refuses it. **kern_mega, bracket in REAL mode
-(`FSXF_REAL`, 53.2.3): id 9 refuses (CF = 1)** - the image is reached through
+(`FSXF_REAL`, 53.2.3): id 9 refuses (CF = 1)**, its bit struck from
+`fsx_caps`' mask with it (`fsx_krow`) - the image is reached through
 an LDT selector pair that real mode cannot load, and the kernel's own `4F02h`
 would run on the task stack above. This is a GAP and not a design: closing it
 is a real-mode hop for the call (the driver's `vx_stktop` idiom in `.text`)
