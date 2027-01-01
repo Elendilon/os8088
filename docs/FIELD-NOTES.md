@@ -3565,7 +3565,8 @@ the tier is in every `SOUND.DRV` - but need the rows ticked.
    it issued the software `int`. With nothing else in service it is a no-op;
    if the multiplexer interrupted a handler that had re-enabled interrupts
    (the ROM's `int 08h` inside `sch_isr`'s chain), it ends THAT one's service
-   early. `[sch_chskip]` counting up during playback would be the sign.
+   early. `[sch_chskip]` counting up during playback would be the sign - on a
+   `STKDIAG=1` kernel, the only one that counts it (SPEC.md 8.5.1).
 4. **The USB mouse** goes through an OTG adapter on a 1.x and uses the same
    backend the 2.x confirmed (SPEC.md 9.12.7). The card's USB host and mouse
    must be on in its setup. A mouse that loads and does not move, on a card

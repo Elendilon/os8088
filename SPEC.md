@@ -14835,7 +14835,8 @@ sch_hold     resb 1       ; ticks of watchdog budget LEFT to the running task:
                           ; armed to SCH_WD_TICKS on every entry to sch_switch
                           ; and counted DOWN, so the test is the decrement's
                           ; own ZF and needs no second read and no compare
-sch_wd_hits  resw 1       ; diagnostic count of watchdog-forced switches;
+sch_wd_hits  resw 1       ; STKDIAG=1 KERNELS ONLY (kernel size pass 25): a
+                          ; diagnostic count of watchdog-forced switches;
                           ; wraps mod 65536, never reset after init, read
                           ; only by a debugger (QMP `xp` on segment 0x0060)
 ```
@@ -14858,7 +14859,7 @@ and can never trip the watchdog. The tail of the ISR is exactly:
     je .sw                      ; pre-emptive: switch every tick
     dec byte [sch_hold]         ; cooperative: only the watchdog switches
     jnz sch_resume
-    inc word [sch_wd_hits]
+                                ; (STKDIAG=1: inc word [sch_wd_hits])
 .sw:
     ; fall through into sch_switch
 ```
@@ -15128,8 +15129,10 @@ this loses at most one more. `[ticks]`, the OS's own clock, is incremented on
 this path either way and is unaffected, and §37's RTC ladder does not read the
 BIOS count.
 
-`[sch_chskip]` counts the skips so the claim above is a reading rather than an
-argument; `STKDIAG=1` publishes it (docs/plans/completed/STACK-SLOTS-PLAN.md 10).
+On a `STKDIAG=1` kernel `[sch_chskip]` counts the skips and the panel shows it,
+so the claim above is a reading rather than an argument. No shipped kernel
+counts: the owner gated it, and `[sch_wd_hits]` with it, in kernel size pass 25
+(docs/plans/completed/STACK-SLOTS-PLAN.md 10).
 
 **If the ROM's handler never returns, the flag stays set and no tick chains
 again.** That is a machine that has already stopped, and the alternative — a
@@ -37616,8 +37619,8 @@ suspect. The cell rides in **BP** now, across both the fetch and the eight rows.
     In cooperative mode Timers keep ticking, Bounce keeps moving, menus
     still pull down and Note Pad still types — every wait loop yields
     (§8.2) — and a runaway package's callback is still cut off after
-    `SCH_WD_TICKS` ticks (`sch_wd_hits` advances, readable with QMP `xp` on
-    segment 0x0060).
+    `SCH_WD_TICKS` ticks (on a `STKDIAG=1` kernel `sch_wd_hits`
+    advances, readable with QMP `xp` on segment 0x0060).
 12. **Writing works and the volume stays a legal FAT volume** (§18.4/§27.1):
     type into Note Pad, `Ctrl-S` saves ("Saved NOTES.TXT"), `Ctrl-O` in a *second*
     Note Pad instance loads the same text back; the Disk window's Refresh
@@ -41044,9 +41047,9 @@ So the transfer loop reads such a disk that way:
 - Resident: **52 bytes of `.cold`** in `dsk_xfer` (the `jmp .attempt` it relaxes to near and its parity pad among them) and the byte in `.text`.
   18.95.12's no-fill test is 10 more of `.cold`.
   The probe is window-half code and costs no resident byte - but the window
-  half was full (5,119 of 5,120), so the DSK_PMHD builds drop four of
+  half was full (5,119 of 5,120), so the DSK_PMHD builds drop
   `sched_init`'s zero stores (its slot-clearing and cycle-clearing loops,
-  `sch_wd_hits`, `sch_pit_last`'s high word), which wrote zero over zero:
+  `sch_wd_hits`, since gone from shipped kernels, and `sch_pit_last`'s high word), which wrote zero over zero:
   `.bss` lies wholly in the file's zero gap between `.text` and `.ovl` and
   stage 2's one read lands it (SPEC.md 10's `evq_init` went on the same fact). The
   window half is 5,112 now; the boot blob and its read are as they were.

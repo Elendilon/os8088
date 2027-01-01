@@ -650,6 +650,11 @@ endif
 # 57's registry as 'SD' as well, so an emulator run is read rather than
 # photographed (tools/stkdiagread.py).
 #
+# It also carries the scheduler's two diagnostic counters, which no shipped
+# kernel does since kernel size pass 25: [sch_chskip], the ticks that did not
+# chain (the panel's row for it), and [sch_wd_hits], the cooperative
+# watchdog's forced switches, for a debugger (SPEC.md 8.2, 8.5.1).
+#
 # It REFUSES to coexist with QUANTUM= for BOOTPROF's reason one step removed:
 # the phase clock is counted in system ticks and 53.2.1 divides the very period
 # those are, so every phase would end early by a ratio.

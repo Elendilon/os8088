@@ -341,8 +341,8 @@ sched_init:
     push cx
     push es
 
-    ; (ON A DSK_PMHD BUILD THESE ZERO STORES ARE GONE - this one, .zcyc's,
-    ; sch_wd_hits' and sch_pit_last's high word - for the window half's room,
+    ; (ON A DSK_PMHD BUILD THESE ZERO STORES ARE GONE - this one, .zcyc's
+    ; and sch_pit_last's high word - for the window half's room,
     ; SPEC.md 18.91.7. They wrote zero over zero: `.bss` (9D94h-B28Ah of
     ; KERNEL_SEG on kern_big) lies wholly in the file's gap between `.text`'s
     ; end and `.ovl`'s start, emitted as zero bytes, and stage 2's one
@@ -382,17 +382,10 @@ sched_init:
                                 ; = 1: only slot 0 is live (SPEC.md 8.1.3),
                                 ; one word store for the two (the %if at the
                                 ; foot of this file keeps them adjacent)
-%ifndef DSK_PMHD
-    mov word [sch_wd_hits], 0   ; zeroed HERE by hand, like the four bytes
-                                ; above it: .bss arrives as the image's zero
-                                ; padding (SPEC.md 12.8.5.1, checked on the
-                                ; kern_big binary), but sched_init is boot-
-                                ; overlay code, so storing these costs no
-                                ; resident byte and they are stored rather
-                                ; than assumed. (This comment used to explain
-                                ; sch_coop, which is set three lines up - and
-                                ; a store whose comment justifies a DIFFERENT
-                                ; store is a store somebody deletes)
+%ifdef STK_DIAG
+ %ifndef DSK_PMHD
+    mov word [sch_wd_hits], 0   ; STKDIAG=1's count of forced switches (below)
+ %endif
 %endif
     push es                     ; TASK 0 HAS A CANARY NOW, and it is checked on
     push ax                     ; every switch like everybody else's - see
@@ -2230,8 +2223,9 @@ sch_isr:
                                 ; clocks on the plain arm (kernel size pass 16,
                                 ; -10)
 .chskip:
+%ifdef STK_DIAG
     inc word [sch_chskip]       ; the claim in SPEC.md 8.5.1 is a READING, not
-                                ; an argument: STKDIAG publishes this
+%endif                          ; an argument: STKDIAG=1 counts and shows it
     mov al, 0x20                ; ...and a skipped chain owes the EOI itself,
     out 0x20, al                ; exactly as the sub-tick above does
 .chained:
@@ -2425,7 +2419,9 @@ sch_isr:
                                 ; common tick (no lock, no coop) now takes no
                                 ; branch at all until .sw
 .wd:
+%ifdef STK_DIAG
     inc word [sch_wd_hits]      ; forced switch - diagnostic only
+%endif
 .sw:
 %ifdef KHP_FSXSOLO
     ; --- A BRACKET WITH ONE ELIGIBLE TASK (SPEC.md 53.2.4) -----------------
@@ -3079,16 +3075,19 @@ sch_old08:  resb 4                      ; saved BIOS int 08h vector (off:seg)
                                         ; api_name since kernel size pass 20:
                                         ; kernel.asm)
 %ifndef NO_CHAINPRIV
+ %ifdef STK_DIAG
 sch_chskip: resw 1                      ; how many chains a nested tick has
-                                        ; skipped (SPEC.md 8.5.1), so the
+ %endif                                 ; skipped (SPEC.md 8.5.1), so the
                                         ; "one transfer in 280" claim is a
-                                        ; reading. STKDIAG publishes it.
-                                        ; [sch_chbusy] is below, beside the lock
+                                        ; reading: STKDIAG=1's panel (kernel
+                                        ; size pass 25: no shipped kernel
+                                        ; counts). [sch_chbusy] is below,
+                                        ; beside the lock
 %endif
 ticks:      resw 1                      ; public tick count, wraps at 65536
 %ifndef NO_CHAINPRIV
 sch_chbusy: resb 1                      ; non-zero while the ROM has the chain
-%endif                                  ; (8.5, sch_chskip above)
+%endif                                  ; (SPEC.md 8.5)
 %ifdef KERN_BIG
 sch_rbusy:  resb 1                      ; FSXF_RATE's hook is running (53.2.2)
 %endif
@@ -3203,9 +3202,11 @@ sch_top:    resb 1                      ; ONE PAST the highest slot that can
                                         ; instead of at MAX_TASKS. Raised by
                                         ; task_spawn before the publish,
                                         ; lowered by task_exit after the free
-sch_wd_hits: resw 1                     ; watchdog-forced switches; diagnostic
-                                        ; only (QMP xp on segment 0x0800),
-                                        ; wraps mod 65536, never reset
+%ifdef STK_DIAG
+sch_wd_hits: resw 1                     ; watchdog-forced switches, for a
+                                        ; debugger on a STKDIAG=1 kernel (KERNEL_
+                                        ; SEG); wraps mod 65536, never reset
+%endif
 
 ; sch_wake_ui sets BOTH wake bytes with one `mov word [sch_uiwake], 0x0101`.
 ; The labels cannot be folded at the store's own line, so the guard lives here,

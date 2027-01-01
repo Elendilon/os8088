@@ -187,6 +187,11 @@ The owner has since decided four of them (2027-01-01), built on
   modifying code doesn't cause an issue, this is ok."* BUILT, -42 `.text` on
   kern_big, kern_emu and kern_mega (kern_small has no such doors). Every place
   the code runs was checked and none is an issue: SPEC.md 30.5's table.
+* **The two diagnostic counters behind their knob** (sched 1): *"They can be
+  gated off from released kernels yes."* BUILT behind `STKDIAG=1`, whose panel
+  reads one of them: -12 on kern_big, kern_emu and kern_small, -16 on
+  kern_mega (its real-mode tick counted too). No row read either; the field
+  note that tells a reader to watch `[sch_chskip]` names the knob now.
 
 Trades the notes put to the owner and still open, none built (bytes saved,
 then the price):
@@ -198,7 +203,6 @@ then the price):
 * The `[mem_cp_busy]` guards against a relocation proc that claims or frees:
   -35 (mem 1). The package-argument guards on TASK_SPAWN / TASK_ALIVE /
   FSX_RUN: about -30 (sched 2).
-* Two diagnostic counters behind their knobs: -12 on every kernel (sched 1).
 * Speed for bytes: `drv_blk_call_x` -12 for 51 cycles a block call (drv);
   `dsk_clus2lba_x` -6 for 60 clocks (disk-a); the decoder's feed tests -13
   (load); three UI-pass tests -15 (ui); `wm_clip_t1` -10 and `wm_su_owed` -5

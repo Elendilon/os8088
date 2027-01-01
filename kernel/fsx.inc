@@ -1694,7 +1694,9 @@ fsx_rtick:
 .tskip:                         ; a NESTED tick: no chain, no driver tick (the
                                 ; tails sit here, inside every jump's short
                                 ; reach - kern_mega size pass 3)
+%ifdef STK_DIAG
     inc word [sch_chskip]
+%endif
     inc word [ticks]            ; ...and falls into its own EOI
 %endif
 .eoi:
