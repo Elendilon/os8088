@@ -1174,16 +1174,9 @@ modc_unz_no:
 modc_unz_r:
     retf
 modc_unz:
-%ifdef KERN_MEGA
     cmp bp, MODC_SIZE           ; U, the image (this assembly's, as the
-%else                           ; header's MOD_H_IMG is)
-    mov cx, MODC_SIZE
-    cmp bp, cx
-%endif
+                                ; header's MOD_H_IMG is)
     je modc_unz_r               ; whole: the ROM's copy, or a PLAIN file
-%ifndef KERN_MEGA
-    xchg ax, cx                 ; AX = U
-%endif
     mov cx, bp
     sub cx, MODC_SPLIT          ; CX = S, the stream's bytes
     jbe modc_unz_no             ; nothing past the plain part
@@ -1214,19 +1207,17 @@ modc_unz_end:                   ; (mod_need's floor on the file: the checks
 %else
     push es
     pop ds                      ; DS = the image
-    mov dx, cx
+    push cx
     lea si, [bp-2]              ; the stream's last word...
-    mov di, ax
-    dec di
-    dec di                      ; ...to the image's
+    mov di, MODC_SIZE - 2       ; ...to the image's
     std
     inc cx                      ; an odd S takes one byte more, the core's
     shr cx, 1                   ; last, to U - S - 1: in the panel, under the
     rep movsw                   ; stream, so written before it is ever read
     cld
-    mov si, ax
-    sub si, dx                  ; DS:SI = U - S, the stream ending at U
-    mov cx, dx                  ; CX = S
+    pop cx                      ; CX = S
+    mov si, MODC_SIZE
+    sub si, cx                  ; DS:SI = U - S, the stream ending at U
     mov ax, es
     add ax, MODC_SPLIT >> 4
     mov es, ax                  ; ES:0 = the panel's first byte
@@ -1238,13 +1229,11 @@ modc_unz_end:                   ; (mod_need's floor on the file: the checks
     call KERNEL_SEG:rmk_10e     ; OSAPI_DECOMP (0x01D7, whose label rmk_10e
                                 ; is, ending fsx_rkeep's run in front of it):
                                 ; DS and ES come back
-    mov bp, MODC_SIZE           ; the image, whole
-    jnc .out
-    xor bp, bp                  ; refused
-.out:
-    pop bx
-    pop es
+    pop bx                      ; (no `pop` writes a flag: CF is the
+    pop es                      ; decoder's)
     pop ds
+    jc modc_unz_no              ; refused
+    mov bp, MODC_SIZE           ; the image, whole
     retf
 %if modc_unz_end - modc_hdr > 127
   %error "mod_check's far call into modc_unz loads its offset as a BYTE, and mod_need's floor on a module file is an imm8"
@@ -1341,9 +1330,8 @@ modc_e_drvup:
     cmp [bx+DRVR_SEG], ax
     jne .out                    ; up already: the tick's own first test
     call cdl_load               ; CF = 1 and [row+DRVR_ERR] on a refusal
-    mov al, [bx+DRVR_ERR]       ; (neither MOV touches CF)
-    mov ah, 0
-.out:
+    mov al, [bx+DRVR_ERR]       ; (a MOV keeps CF; AH is still the 0 above:
+.out:                           ; cdl_load keeps AX)
     pop dx
     pop bx
     retf
@@ -1406,7 +1394,7 @@ modc_e_dlg:
 .out:
     jmp kretf_bp
 .disarm:
-    mov word [drv_dlg_row], 0
+    and word [drv_dlg_row], 0   ; (the flags are the `stc`'s below)
 .no:
     stc
     jmp short .out
@@ -1593,9 +1581,8 @@ cp_wall_gate:
     CPXC mod_need               ; CHOOSE: the module first
     pop ax
     jc .nomod
-    clc
-    call far [WLFP]             ; CF = 0: a verb, AL = WLV_CHOOSE/HERE/MEM
-    jc .fail
+    call far [WLFP]             ; CF = 0 (the `jc` fell through): a verb, AL
+    jc .fail                    ; = WLV_CHOOSE/HERE/MEM
     mov byte [drv_cfg+CFG_WP], 1
     jmp cp_repost               ; ...remembered on close and every window
                                 ; repainted (CF = 0 kept: `mov`, `inc`)
@@ -1612,9 +1599,9 @@ cp_wall_gate:
 .none:
     mov byte [drv_cfg+CFG_WP], 0
     call cp_wdset               ; None is a choice: remembered, shown or not
-    clc
-    call far [WLFP]             ; AL = WLV_NONE: unhooked (mod_gone: CF = 1,
-    jc .zero                    ; nothing was loaded)
+                                ; (neither writes a flag: CF = 0 is the `je`'s
+    call far [WLFP]             ; EQUAL compare) AL = WLV_NONE: unhooked
+    jc .zero                    ; (mod_gone: CF = 1, nothing was loaded)
     push ax
     mov al, MOD_WALL
     CPXC mod_drop
@@ -1644,13 +1631,9 @@ cp_wall_gate:
     push di
     xor si, si                  ; no default: SPEC.md 38.10's remembered name
     xor ax, ax                  ; AL = 0: Open
-    call cp_fdlg                ; ...[fdlg_rqcb] = cpf_cp_ondrag: ARMED
-    jc .bno
-    xor ax, ax                  ; CF = 0, AL = 0
-    jmp short .bout
-.bno:
-    mov al, WLR_OP
-    stc
+    call cp_fdlg                ; ...[fdlg_rqcb] = cpf_cp_ondrag: ARMED. It
+    jnc .bout                   ; keeps AX: CF = 0, AL = 0
+    mov al, WLR_OP              ; (a `mov`: CF = 1 stands)
 .bout:
     pop di
     pop si
@@ -2119,7 +2102,10 @@ cp_onclick_x:
     call cp_pgprobe             ; acting on nothing but a row that SELECTS -
     or al, al                   ; mode 2, and only this caller passes it
     jz .done
-    xor ah, ah
+    cbw                         ; (a control id is under 128, the %if below)
+ %if CP_DIDPORT >= 128
+  %error "cp_onclick_x widens a control id with cbw: every id must sit under 128"
+ %endif
     call COLD_SEG:os88ui_arm_f
     call cp_setdown             ; ...and the pressed look
     jmp short .done
@@ -2168,16 +2154,16 @@ cp_onup_x:
     CPXC os88ui_fire             ; AX = what the press armed, and it is CLEARED
     or ax, ax
     jz .done
-    mov bx, ax                  ; BL = the armed control (cp_setdown keeps
-    xor al, al                  ; every register)
+    xchg ax, bx                 ; BL = the armed control (cp_setdown keeps
+    xor al, al                  ; every register, and reads AL alone)
     call cp_setdown             ; ...upright FIRST and unconditionally, before
                                 ; anything acts (SPEC.md 13.8.2)
     mov al, 1                   ; AL = what the RELEASE is over, and nothing
     call cp_pgprobe             ; on the page may act from inside it
     cmp al, bl
     jne .done                   ; a different control, or none: CANCELLED
-    call cp_pgact               ; ...and only now does anything happen
-%endif
+    call cp_item_click          ; ...and only now does anything happen: the
+%endif                          ; ladder for real, [cp_probe] 0 (cp_pgprobe)
 .done:
     call cp_key_apply
     jmp kretf_bp
@@ -2217,7 +2203,7 @@ cp_ondrag_x:
     CPXC os88ui_armed
     or ax, ax
     jz .ddone
-    mov bx, ax
+    xchg ax, bx                 ; BL = the armed control
     mov al, 1                   ; AL = what the pointer is over now, and the
     call cp_pgprobe             ; same: identify only
     cmp al, bl
@@ -2295,11 +2281,10 @@ cp_setdown:
     push ax
     cmp al, [cp_down]
     je .out                     ; (the tail below: pop ax / ret)
-    push bx
     mov ah, al                  ; AH = the control coming UP, and AL the one
     xchg ah, [cp_down]          ; going down, written
-                                ; ...and INTO cp_ctlpaint, which pops BX and
-                                ; AX and returns
+                                ; ...and INTO cp_ctlpaint, which pops AX and
+                                ; returns
 
 ; -----------------------------------------------------------------------------
 ; cp_ctlpaint - redraw the CONTROLS the down state just moved between
@@ -2331,30 +2316,30 @@ cp_setdown:
 ; control that is not one of them. The pages whose ladders draw a whole set in
 ; one loop still do; the Drivers page names the two controls that moved.
 ; -----------------------------------------------------------------------------
-; (cp_setdown, above, is its one caller and RUNS IN, having pushed AX and
-; BX: cp_ctlpaint is cp_setdown's back half - its local `.paint` - since
-; driver size pass 2: a call, a return and a push pair fewer on every press
-; edge, -10)
+; (cp_setdown, above, is its one caller and RUNS IN, having pushed AX:
+; cp_ctlpaint is cp_setdown's back half - its local `.paint` - since driver
+; size pass 2: a call, a return and a push pair fewer on every press edge,
+; -10. Each half is cp_ctl1, below, which keeps every register - so AL and AH
+; swap round it and BX is never borrowed: kernel size pass 25, -10)
 .paint:                         ; cp_ctlpaint
-    mov bx, ax                  ; BL = coming down, BH = going up - banked
-                                ; because AL is about to be the page
-    mov [cp_only], bh           ; --- the one coming UP, and nothing else
-    or bh, bh                   ; (SPEC.md 31.1.3). Zero is "no control", not
-    jz .down                    ; "all of them", so it draws nothing at all
-    call cp_ctlgroup
-.down:
-    mov [cp_only], bl           ; --- then the one going DOWN
-    or bl, bl
-    jz .done
-    call cp_ctlgroup
-.done:
-    mov word [cp_only], 0       ; ...and back to "all", which is what every
+    xchg al, ah                 ; --- the one coming UP, and nothing else
+    call cp_ctl1                ; (SPEC.md 31.1.3)
+    xchg al, ah                 ; --- then the one going DOWN
+    call cp_ctl1
+    and word [cp_only], 0       ; ...and back to "all", which is what every
                                 ; other caller of these painters wants - and
                                 ; [cp_skip] with it, the next byte
-    pop bx
 .out:                           ; (the no-change exit, AX pushed)
     pop ax
     ret
+
+; cp_ctl1 - [cp_only] = AL, and the page's control set through that filter -
+; unless AL is 0, which is "no control" and not "all of them", so it draws
+; nothing at all. Every register kept. FALLS INTO cp_ctlgroup
+cp_ctl1:
+    mov [cp_only], al
+    or al, al
+    jz cp_ret
 
 ; -----------------------------------------------------------------------------
 ; cp_ctlgroup - the current page's control set, filtered by [cp_only]
@@ -2397,7 +2382,7 @@ cp_time_ctls:
     call cp_timechk             ; the two checks...
     xor al, al
     call cp_timebtn             ; ...and the two buttons
-    mov al, 1
+    inc ax                      ; (AL = 1: cp_timebtn keeps AX - kentm_bp)
     jmp cp_timebtn
 cp_drv_ctls:
     mov al, [cp_only]           ; the Drivers page got here first (SPEC.md
@@ -2459,21 +2444,13 @@ cp_pgprobe:
     mov [cp_probe], ah
     call cp_item_click
     mov byte [cp_probe], 0
-    mov al, [cp_ctlid]
-    ret
-.none:
-    xor al, al
+.none:                          ; (outside the pane: [cp_ctlid] is the 0
+    mov al, [cp_ctlid]          ; stored above, and nothing was probing)
     ret
 
-; -----------------------------------------------------------------------------
-; cp_pgact - run it for real, on control AL of the current page
-; in:  DI/BP = pane origin, CX/DX = the point that resolved to it
-; out: nothing kept; the page may repaint or destroy things
-; -----------------------------------------------------------------------------
-cp_pgact:
-    mov byte [cp_probe], 0      ; belt to cp_pgprobe's braces: this is the one
-    jmp cp_item_click           ; path that must not be probing, and the store
-                                ; is two bytes
+; (cp_pgact was here: "run it for real" is cp_item_click itself. Its store
+; of 0 into [cp_probe] was dead - cp_pgprobe above is the byte's ONLY other
+; writer and clears it on its one way out of the ladder - kernel size pass 25)
 
 %endif
 
@@ -2668,15 +2645,14 @@ cp_item_name:
     ret
 %endif
 .static:
-    cmp al, CP_ITEMS            ; a vanished driver's row has no name; the
-    jae .gone                   ; empty string letters as a blank row
+    CPOFF cp_s_gone, si         ; a vanished driver's row has no name; the
+    cmp al, CP_ITEMS            ; empty string letters as a blank row
+    jae .stage
     call cp_entry
-    CPSTAGEX cp_items + CP_I_NAME ; staged: the name is the image's (2.8.6)
-    pop ax
-    ret
-.gone:
-    CPSTAGE cp_s_gone
-    pop ax
+    mov si, [cs:si + cp_items + CP_I_NAME] ; the name is the image's (2.8.6)
+.stage:
+    call cp_stage               ; ...staged, whichever (one tail: kernel size
+    pop ax                      ; pass 25, -5)
     ret
 
 %ifdef OS88_DRIVERS
@@ -2687,7 +2663,8 @@ cp_item_name:
 ; -----------------------------------------------------------------------------
 cpg_line:
     call cp_dwide               ; CF = 1: wide face, a driver page with the bit
-    jnc .none
+    cmc
+    jc .r                       ; ...else none: CF = 1
     push bx
     push cx
     push di
@@ -2712,17 +2689,14 @@ cpg_line:
     cmp byte [es:si], 1         ; empty: CF = 1 (a 0 byte)
     jc .no
     mov ax, es                  ; AX = the segment again: the walk spent AL
-    clc
-    CP_SKIPNC1                  ; (over the stc: CF = 0 just set)
-.no:
+    CP_SKIPNC1                  ; (over the stc: CF = 0, the `jc .no` above
+.no:                            ; having fallen through - a `mov` keeps it)
     stc
     pop es
     pop di
     pop cx
     pop bx
-    ret
-.none:
-    stc
+.r:
     ret
 
 ; cp_dfseg - class AL's dispatch segment (drv_fseg) into ES, and ZF = 1 when
@@ -3090,9 +3064,9 @@ cp_ctl:
 ; cp_ctli - cp_ctl for control AL + 1, AL kept: a row whose value is 0-based
 ; and whose id is 1-based (`dec` writes no CF, so cp_ctl's answer stands)
 cp_ctli:
-    inc al
-    call cp_ctl
-    dec al
+    inc ax                      ; (AX whole: the `dec` puts back exactly what
+    call cp_ctl                 ; this took, and cp_ctl reads AL alone)
+    dec ax
     ret
 
 ; -----------------------------------------------------------------------------
@@ -3147,12 +3121,11 @@ cp_skipset:
     mov ah, [cp_only]
     or ah, ah
     jz .want                    ; 0 = every control, which is what a full page
-    cmp ah, al                  ; paint and every setting change leave it at
-.want:                          ; ZF = 1: draw it. A `mov` writes no flag, so
-    mov byte [cp_skip], 0       ; the store is the answer's for both, and a
-    je .out                     ; skip is the one byte more - so [cp_skip] is
-    inc byte [cp_skip]          ; only ever 0 or 1, which cp_gemit's `shr` reads
-.out:
+    sub ah, al                  ; paint and every setting change leave it at
+    jz .want                    ; ...or this very one: AH = 0, draw it
+    mov ah, 1                   ; another's: skip - so [cp_skip] is only ever
+.want:                          ; 0 or 1, which cp_gemit's `shr` reads (one
+    mov [cp_skip], ah           ; store: kernel size pass 25, -3)
     pop ax
     ret
 %endif
@@ -3175,7 +3148,7 @@ cp_pick:
     push dx
     sub dx, CP_I0Y
     jl .miss                    ; signed: above the first row
-    mov ax, dx
+    xchg ax, dx                 ; (DX is banked)
     mov bl, CP_IROWH
     div bl                      ; AL = the ROW on screen
     mov bh, al
@@ -3281,7 +3254,7 @@ cp_lscroll:
     jl .yes
     cmp cx, CP_LAX0 + CP_DSW - 1
     jle .go
-    inc al                      ; ...or the down one's
+    inc ax                      ; ...or the down one's (AL was 0)
     cmp cx, CP_LAX1
     jl .yes
     cmp cx, CP_LAX1 + CP_DSW - 1
@@ -3330,7 +3303,7 @@ cp_larrows:
     push ax
     xor al, al
     call cp_larrow
-    inc al
+    inc ax                      ; (AL was 0)
     call cp_larrow
     pop ax
     jmp cp_black
@@ -3414,9 +3387,8 @@ cp_listrow:
 %endif
     mov cl, CP_IROWH
     mul cl                      ; AX = ordinal * pitch (8086: mul r/m8)
-    add ax, bp
-    add ax, CP_I0Y
-    mov si, ax                  ; SI = this row's top, and it has to be SI:
+    xchg si, ax
+    lea si, [bp+si+CP_I0Y]      ; SI = this row's top, and it has to be SI:
                                 ; cw_gfx_fill's four arguments are AX, BX, CX
                                 ; and DX, DI is the content left and BP the
                                 ; content top, so SI is the only register a
@@ -3492,8 +3464,8 @@ cp_list:
     call cp_lfix                ; the scroll inside the list (SPEC.md 31.1.5)
     call cp_lvis                ; AL = rows shown, CF = it scrolls
     pushf
-    mov cl, al
-    xor ch, ch                  ; CX = how many rows are drawn
+    cbw                         ; (nine rows at the most)
+    xchg ax, cx                 ; CX = how many rows are drawn
     jcxz .arrows
     mov byte [cp_lfull], 1      ; ...each on the ground laid above, so no
     mov bl, [cp_ltop]           ; BL = the ORDINAL being drawn
@@ -3521,8 +3493,8 @@ cp_list:
     call cp_wfill
 
     call cp_nitems
-    mov cx, ax
-    and cx, 0x00FF              ; CX = how many rows there are
+    cbw                         ; (far short of 128 rows)
+    xchg ax, cx                 ; CX = how many rows there are
     jcxz .out
     mov byte [cp_lfull], 1      ; ...each on the ground laid above, so no
     xor bx, bx                  ; BL = the ORDINAL being drawn
@@ -3863,14 +3835,14 @@ cp_krect:
 %endif
 %endif
     add ax, di
-    mov [os88ui_krect+0], ax
     add dx, bp
-    mov [os88ui_krect+2], dx
     add cx, di
-    mov [os88ui_krect+4], cx
     add bx, bp
-    mov [os88ui_krect+6], bx
-    mov bx, os88ui_krect
+    mov [os88ui_krect+6], bx    ; the bottom first: BX is the pointer for the
+    mov bx, os88ui_krect        ; other three, a byte shorter each (kernel
+    mov [bx], ax                ; size pass 25, -3)
+    mov [bx+2], dx
+    mov [bx+4], cx
     ret
 
 ; --- cp_kgo / cp_cgo - CPXK's and CPXC's far hop, built by hand (kernel.asm's
@@ -4333,7 +4305,7 @@ cp_thm_click:
     xor al, al                  ; --- lower band = Off
     cmp dx, CPH_A0Y2
     jg .aset
-    inc al                      ; upper band = On
+    inc ax                      ; upper band = On (AL was 0)
 .aset:
     mov ah, al
 %ifdef KERN_BIG
@@ -4498,10 +4470,13 @@ cp_dock_click:
     mov al, DOCK_P_BOTTOM
     cmp dx, CPK_B0Y2
     jle .pset
-    mov al, DOCK_P_LEFT
+    inc ax                      ; DOCK_P_LEFT
     cmp dx, CPK_B1Y2
     jle .pset
-    mov al, DOCK_P_RIGHT
+    inc ax                      ; DOCK_P_RIGHT
+%if DOCK_P_BOTTOM != 0 || DOCK_P_LEFT != 1 || DOCK_P_RIGHT != 2
+  %error "cp_dock_click steps the three edges with inc: they must be 0, 1 and 2"
+%endif
 .pset:
     mov ah, al
 %ifdef KERN_BIG
@@ -4625,26 +4600,20 @@ cp_wal_ctls:
     call kentm_si
     call cp_wal_live            ; BL = the live row (0FFh: none of them)
     inc bl                      ; ...as a control id, 1..7 (0FFh -> 0: none)
-    lea dx, [bp+CPW_R0Y]
-    xor al, al
-.row:
-    push ax
-    push bx
-    push dx
-    lea cx, [di+CP_PGX]
-    mov bh, al
-    inc bh                      ; control id 1..7
+    lea cx, [di+CP_PGX]         ; every glyph's x, once: the glyph path keeps
+    lea dx, [bp+CPW_R0Y]        ; BX, CX and DX (cp_dngly and os88ui_glyph
+    mov bh, 1                   ; bank what they spend), so the row's control
+.row:                           ; id, 1..7, is the loop's own count in BH
+    mov al, bh                  ; (kernel size pass 25: -9, and three push
+    dec ax                      ; pairs off every row). AL = the row, 0..6
     call cp_wal_ok              ; CF = greyed: the dot is drawn, dimmed
     mov ax, OS88UI_GRADIO
     adc ah, 0                   ; ...AH = OS88UI_DIS (1) or 0
     cmp bh, bl
     call cp_gz
-    pop dx
-    pop bx
-    pop ax
     add dx, CPW_ROWH
-    inc al
-    cmp al, CPW_NROW
+    inc bh
+    cmp bh, CPW_NROW + 1
     jb .row
     call cp_wal_btn             ; ...and Browse... (SPEC.md 136.12.5)
     jmp kretm_si
@@ -4705,8 +4674,7 @@ cp_wal_live:
 ; in:  DI = pane left, BP = pane top, CX = pane-relative x (ignored),
 ;      DX = pane-relative y; gfx lock held by the caller
 ; out: nothing (flags only)
-cp_wal_click:
-    push ax
+cp_wal_click:                   ; (NO BANK: cp_item_click's is the page's)
     cmp cx, CPW_BX1             ; --- Browse..., claimed only INSIDE its
     jl .rows                    ; rectangle and BEFORE the bands, which
     cmp cx, CPW_BX2             ; ignore x and run under it (136.12.5)
@@ -4721,7 +4689,7 @@ cp_wal_click:
     mov al, WLG_BROWSE
     jmp short .go
 .rows:
-    mov ax, dx
+    xchg ax, dx
     sub ax, CPW_B0Y1
     jl .done                    ; SIGNED, as every page (cp_onclick_x)
     mov cl, 4
@@ -4730,31 +4698,24 @@ cp_wal_click:
     jae .done
     call cp_wal_ok
     jc .done                    ; greyed is inert, press and release (47 rule 2)
-    inc al                      ; control id 1..7
-    call cp_ctl
+    call cp_ctli                ; control id 1..7 (AL kept)
     jc .done
-    dec al
-    push ax
-    call cp_wal_live            ; BL = the live row
-    pop ax
+    call cp_wal_live            ; BL = the live row (it keeps AX)
     cmp al, bl
     je .done                    ; already live: draw nothing, read nothing
     or al, al
     jz .none
     call cp_wal_path            ; SI = 'NAME.WAL', staged
     mov al, 1
-    jmp short .go
+    SKIPF2                      ; (over the `mov`: the flags are nobody's)
 .none:
     mov al, 2
 .go:
     call cp_wall_gate           ; the read, the write and the repost are its
     jnc .done
-    push si
     CPSTAGE cp_wal_fail
     call cp_toast
-    pop si
 .done:
-    pop ax
     ret
 
 ; cp_wal_path - row AL (1..6)'s file, as the gate takes it: its name upper-cased
@@ -4764,11 +4725,9 @@ cp_wal_path:
     CPSTAGEN cp_wal_nm
     mov bx, si
 .u:
-    mov al, [bx]
-    or al, al
-    jz .e
-    and al, 0DFh
-    mov [bx], al
+    cmp byte [bx], 0
+    je .e
+    and byte [bx], 0DFh
     inc bx
     jmp short .u
 .e:
@@ -4946,7 +4905,7 @@ cp_brw_done:
     mov [assoc_dapp], bl        ; POSTED: ui_task's next pass runs assoc_run,
     mov word [assoc_pwin], ASSOC_PWBANK ; which finds the program (54.4.2) or
     inc byte [ui_post]          ; says 'Needs WALLIMP.O88' (54.4.1)
-    jmp kretf_bp
+    jmp .out                    ; (kretf_bp, by a short jump where one reaches)
 
 TOASTSTR cp_wal_fail, 'Wallpaper unavailable'
 TOASTSTR cp_brw_nty, 'Not a PNG, JPG or WAL'
@@ -5033,7 +4992,7 @@ cp_key_ctls:
     xor al, al
 .row:
     call cp_key_dot
-    inc al
+    inc ax                      ; (AL 0..4: cp_key_dot keeps AX)
     cmp al, CPQ_NROW
     jb .row
     jmp kretm_si
@@ -5044,8 +5003,8 @@ cp_key_dot:
     mov bh, al
     mov ah, CPQ_ROWH
     mul ah
-    lea dx, [bp+CPQ_R0Y]
-    add dx, ax
+    xchg si, ax                 ; (SI is banked)
+    lea dx, [bp+si+CPQ_R0Y]
     lea cx, [di+CP_PGX]
     mov al, bh
     inc bh                      ; control IDs 1..5
@@ -5085,23 +5044,30 @@ cp_key_click:
     jl .out
     cmp dx, CPQ_NROW * CPQ_ROWH
     jae .out
-    mov ax, dx
+    xchg ax, dx
     mov bl, CPQ_ROWH
     div bl
 %ifdef KERN_BIG
     call cp_ctli                ; arm on press, choose only on matching release
     jc .out
 %endif
-    inc al                      ; zero means no staged transaction
+    inc ax                      ; zero means no staged transaction (AL 0..4)
     CSDO mov [CSEG cp_key_pending], al
 .out:                           ; NO BANK: cp_item_click's is the page's
     ret                         ; (driver size pass 2)
 
 cp_key_apply:
-    mov bl, [cs:cp_key_pending]
-    or bl, bl
+%ifdef KERN_MEGA                ; (kern_mega keeps the read alone on the path
+    mov bl, [cs:cp_key_pending] ; every press and release takes: a write there
+    or bl, bl                   ; is CSDO's door)
     jz .out
     CSDO mov byte [CSEG cp_key_pending], 0
+%else
+    xor bl, bl                  ; the pick read and cleared in one: it is 0
+    CSDO xchg bl, [CSEG cp_key_pending] ; already when none is staged
+    or bl, bl                   ; (kernel size pass 25, -4)
+    jz .out
+%endif
     dec bl
     xor ax, ax
     call COLD_SEG:kl_control_x
@@ -5161,12 +5127,11 @@ cp_key_key:
     inc bl
     mov [CSEG cp_key_len], bl
     CSDO_OFF
-    jmp cp_key_sample
+    jmp short .draw
 .back:
-    or bl, bl
-    jz .out
-    dec bl
-    jmp short .cut
+    dec bl                      ; (an empty sample: FFh, and nothing to cut -
+    js .out                     ; the length is CPQ_CELLS at the most)
+    SKIPF2                      ; (over the `xor`: the flags are nobody's)
 .clear:
     xor bl, bl
 .cut:
@@ -5279,7 +5244,7 @@ cp_fdd_paint:
 cp_fdd_click:
     cmp cx, CPF_BX2
     jg .done
-    mov ax, dx
+    xchg ax, dx
     sub ax, CPF_R0Y
     jl .done
     mov bl, CPF_ROWH
@@ -5304,28 +5269,25 @@ cp_fdd_click:
     pop bx
     jc .done
 
-    mov ah, al                  ; AH = the pick
-    cmp bl, 4
+    cmp bl, 4                   ; AL = the pick
     jne .drv
-    cmp ah, [drv_cfg+CFG_FDR]
+    cmp al, [drv_cfg+CFG_FDR]
     je .done
-    mov [drv_cfg+CFG_FDR], ah
+    mov [drv_cfg+CFG_FDR], al
     mov byte [cp_fdbsd], 1   ; ...and the boot sector's byte is owed too
     jmp short .changed
 .drv:
+    mov ah, al
     mov cl, bl
     shl cl, 1                   ; CL = this unit's shift
+    shl ah, cl                  ; AH = the pick, in place
     mov al, 3
     shl al, cl                  ; AL = its mask
-    shl ah, cl                  ; AH = the pick, in place
-    mov dl, [drv_cfg+CFG_FDD]
-    mov dh, dl
-    not al
-    and dl, al
-    or dl, ah
-    cmp dl, dh
-    je .done
-    mov [drv_cfg+CFG_FDD], dl
+    xor ah, [drv_cfg+CFG_FDD]   ; the bits the pick differs from the byte by...
+    and ah, al                  ; ...in this unit's pair: none, and it is the
+    jz .done                    ; setting already
+    xor [drv_cfg+CFG_FDD], ah   ; ...else those flip, which makes the pair the
+                                ; pick (a pick is 0..3: kernel size pass 25, -8)
 .changed:
     call cp_wdset               ; remembered on close (SPEC.md 31.8)
     stc                         ; the old caption may be longer
@@ -5385,9 +5347,8 @@ cp_fdy:
     push ax
     mov al, CPF_ROWH
     mul bl
-    add ax, bp
-    add ax, CPF_R0Y
-    xchg dx, ax
+    lea dx, [bp+CPF_R0Y]
+    add dx, ax
     pop ax
     ret
 
@@ -5469,7 +5430,7 @@ cp_fdstg:
     mov al, 4                   ; AL = the count, and the row it starts at
     cmp bl, al
     jb .c
-    mov si, CPF_MRO
+    mov si, cx                  ; CPF_MRO, which IS CPF_MDN (the %if below)
     mov cx, CPF_MRN
     mov al, 3
 .c:
@@ -5505,6 +5466,9 @@ CPF_MRO   equ cp_fdmr - cp_fdmd
 CPF_MRN   equ cp_fdend - cp_fdmr
 %if CPF_MDN > CP_SBUF || CPF_MRN > CP_SBUF
 %error "ctrl: a Floppy page menu does not fit cp_sbuf (SPEC.md 31.14)"
+%endif
+%if CPF_MRO != CPF_MDN
+%error "cp_fdstg takes the Reads menu's offset from the drives menu's length"
 %endif
 
 CPS cp_s_fdrv,  'Drive A:'
@@ -5572,8 +5536,8 @@ cp_sched_click:
 cp_radios:
     call kentm_si                ; KENT: push ax..si
 
-    mov al, [sch_coop]          ; AL = 0 pre-emptive, 1 cooperative
-    mov bl, al                  ; BL = the row whose glyph is filled
+    mov bl, [sch_coop]          ; BL = the row whose glyph is filled: 0
+                                ; pre-emptive, 1 cooperative
 
     lea cx, [di+CP_PGX]         ; the pen is os88ui_glyph's now, taken from
                                 ; AH so the colour and [gfx_dis] cannot be set
@@ -5688,19 +5652,15 @@ cpf_vidok:
     jne .plain                  ; running - and Auto (0) is never "not": the
     mov al, [drv_cfg+CFG_VE]    ; driver's pick for Auto IS what runs
     or al, al
-    jz .same
-    cmp al, [vx_class]
-    je .same
-    pop ax
-    clc
-    ret
-.same:
-    pop ax
-    stc
-    ret
+    jz .same                    ; Auto: AL = 0
+    sub al, [vx_class]          ; 0 = the class that is running...
+    jmp short .same             ; (one tail for both: kernel size pass 25, -6)
 .plain:
 %endif
     sub al, [vid_kind]          ; 0 = the running adapter...
+%ifdef VID_EXT
+.same:
+%endif
     cmp al, 1                   ; ...which is CF = 1, and nothing else is
     pop ax                      ; POP does not touch flags
     ret
@@ -5824,9 +5784,9 @@ cp_vid_vxlabel:
 %endif
 .put:
     call .decx                  ; W
-    mov ax, bx
-    call .decx                  ; H
-    mov ax, cx
+    xchg ax, bx                 ; (.dec keeps BX and CX, and neither is read
+    call .decx                  ; H   again)
+    xchg ax, cx
     call .dec                   ; B
     jmp short .end
 .auto:
@@ -6226,8 +6186,7 @@ cp_pc1_glyphs:
     cmp byte [drv_cfg+CFG_PC1], 60  ; 50 Hz is ON unless the override says
     mov ax, OS88UI_GRADIO       ; 60 - no override is the documented BIOS
     call cp_gnz                 ; default - so it is the radio set on NZ
-    lea cx, [di+CPV_P1X1]
-    lea dx, [bp+CPV_P1Y]
+    lea cx, [di+CPV_P1X1]       ; (DX is still the row: the glyph keeps it)
     mov bh, 7
     cmp byte [drv_cfg+CFG_PC1], 60
     call cp_rad
@@ -6328,7 +6287,7 @@ cp_vid_click:
     mov al, 6
     cmp cx, CPV_P1HIT
     jl .pid
-    inc al
+    inc ax
 .pid:
     call cp_ctl
     jc .pdone
@@ -6411,7 +6370,7 @@ cp_vid_click:
     jl .done
     cmp dx, CPV_B2Y2
     jg .done
-    mov ax, dx                  ; AH = 0: the band check above bounds this
+    xchg ax, dx                 ; AH = 0: the band check above bounds this
     sub ax, CPV_B0Y1
     mov cl, CPV_ROWH
     div cl                      ; AL = slot, AH = the remainder
@@ -6472,7 +6431,7 @@ cp_vid_click:
     jg .done
     CPXK vid_dual_ok
     jc .done                    ; not drawn on this machine, so not clickable
-    mov ax, cx                  ; AH = 0: cx is pane-relative and CP_PRGT is
+    xchg ax, cx                 ; AH = 0: cx is pane-relative and CP_PRGT is
     sub ax, CP_PGX              ; 221, so this cannot carry
     jl .done
     mov cl, CPV_MSTEP
@@ -6630,14 +6589,14 @@ cp_time_paint:
     call cp_timechk
 %endif
 
-    call cp_black
 %ifdef OS88_RTC                 ; the caption: read live from the probe's
                                 ; verdict (SPEC.md 37.90) - informative only,
                                 ; since editing works either way. TWO RUNS,
-    CPSTAGE cp_s_thw            ; 'Hardware clock: ' and then the rung's name
-    mov cx, CP_PMX              ; on the same 8px grid - the same cells as one
-    mov dx, CPT_CAP2Y           ; string and the prefix stored once, not five
-    call cp_runp                ; times. CX/DX come back absolute
+    call cp_blbl                ; 'Hardware clock: ' and then the rung's name
+    dw cp_s_thw, CP_PMX, CPT_CAP2Y ; on the same 8px grid - the same cells as
+                                ; one string and the prefix stored once, not
+                                ; five times. CX/DX come back absolute (cp_lbl
+                                ; is the stage and cp_runp these lines spelt)
     mov al, [clk_tier]          ; INDEXED BY THE RUNG ALONE: clk_probe stores
                                 ; CLK_T_NONE (0, cp_rtcnam's first row) before
                                 ; it walks and the rung only on the path that
@@ -6645,10 +6604,9 @@ cp_time_paint:
     add cx, CPT_HWN * 8         ; disagree
     jmp cp_run
 %else                           ; kern_small: no rung is assembled at all
-    CPSTAGE cp_s_tnrt           ; (SPEC.md 37.0.1), so clk_probe can only answer
-    mov cx, CP_PMX              ; CF = 1 and [clk_tier] is CLK_T_NONE for ever
-    mov dx, CPT_CAP2Y
-    jmp cp_runp
+    call cp_blbl                ; (SPEC.md 37.0.1), so clk_probe can only answer
+    dw cp_s_tnrt, CP_PMX, CPT_CAP2Y ; CF = 1 and [clk_tier] is CLK_T_NONE for
+    ret                         ; ever
 %endif
 
 ; -----------------------------------------------------------------------------
@@ -6695,10 +6653,8 @@ cp_time_click:
     ; [cp_tsel] MOVES FIRST, because cp_time_fld reads it to decide which way
     ; round a field goes: the old field then tests as plain and gets the white
     ; box, which is exactly what is wanted.
-    mov ah, [cp_tsel]           ; AH = the field the caret is LEAVING
-    mov [cp_tsel], al
+    xchg al, [cp_tsel]          ; AL = the field the caret is LEAVING
     mov byte [cp_tfull], CPT_FBOX
-    mov al, ah
     call cp_time_fld            ; the field that loses the box...
     mov al, [cp_tsel]
     call cp_time_fld            ; ...and the one that gains it
@@ -6821,8 +6777,10 @@ cp_tick_x:
     call cp_drv_ev              ; CX/BX the size, SI the window (cp_drv_sz)
     jmp short .out
 .clock:
-%endif
+    cmp al, CP_ITIME            ; (AL is [cp_sel], read above)
+%else
     cmp byte [cp_sel], CP_ITIME
+%endif
     jne .out
     mov al, KIND_CTRL
     KDOOR inst_find_kind                      ; CF = 1: no live Control Panel
@@ -6883,7 +6841,7 @@ cp_time_rows:
     xor al, al                  ; then every field, the selected one barred
 .fld:
     call cp_time_fld
-    inc al
+    inc ax                      ; (AL 0..6: no carry reaches AH, the count)
     cmp al, ah
     jb .fld
 
@@ -6916,9 +6874,8 @@ CPT_NFLD  equ (cp_tflds_end - cp_tflds) / 4
 cp_time_fld:
     call kentm_si                ; KENT: push ax..si
 
-    mov ah, al                  ; AH = the field index; AL is needed below
-    mov bl, al
-    mov bh, 0
+    cbw                         ; AL = the field index, 0..6, and stays it to
+    mov bx, ax                  ; the formatter below (kernel size pass 25, -7)
     shl bx, 1
     shl bx, 1                   ; BX = the record's offset in cp_tflds
 
@@ -6929,7 +6886,7 @@ cp_time_fld:
     mov dh, 0
     add dx, bp
 
-    cmp ah, [cp_tsel]
+    cmp al, [cp_tsel]
     jne .plain
 
     ; --- selected: white text on a black box ---------------------------------
@@ -6952,9 +6909,9 @@ cp_time_fld:
 .box:
     push cx
     push dx
-    push bx
-    push ax                     ; the box math below runs through AX, and AH
-                                ; still has to name the field afterwards
+    push ax                     ; the box math below runs through AX, and AL
+                                ; still has to name the field afterwards (BX
+                                ; is spent: .text loads it before it reads)
     mov si, cx
     lea ax, [si-2]              ; x1 = x - 2
     mov cl, [cs:bx+cp_tflds+1]  ; the field's width
@@ -6967,16 +6924,14 @@ cp_time_fld:
     add dx, 9                   ; y2 = y + 9
     call cp_fill                ; the pen was set by whichever arm arrived here
     pop ax
-    pop bx
     pop dx
     pop cx
 .text:
     mov bx, (CWHITE << 8) | CBLACK  ; the run's pair, AL = ink and AH = paper:
-    cmp ah, [cp_tsel]               ; black on white, or white on the selected
+    cmp al, [cp_tsel]               ; black on white, or white on the selected
     jne .pair                       ; field's black - decided HERE, in a
     xchg bl, bh                     ; register, where it used to be a word of
 .pair:                              ; .text written at the two arms above
-    mov al, ah                  ; AL = field index for the formatter
     call clk_fld_str            ; SI = that field's text (SPEC.md 37) - near,
                                 ; same image (SPEC.md 37.93)
     ; ...and the field is drawn OPAQUE (SPEC.md 6.1). Every field's text is
@@ -7237,7 +7192,23 @@ clk_fld_adj:
     mov ch, al
 .have:
     mov al, [bx+clk_sec]
-    call clk_step
+    ; clk_step, at its one call (kernel size pass 25, -3): the signed step
+    ; AH added to the byte, wrapped into the closed range CL..CH. Values are
+    ; small unsigned bytes, so stepping down from 0 lands on 0xFF - above the
+    ; max - and the step's sign is what tells the two overflows apart
+    add al, ah
+    cmp al, ch
+    jbe .lo
+    test ah, ah
+    jl .under                   ; 0xFF from a -1: wrap to the top
+    mov al, cl                  ; past the max: wrap to the bottom
+    jmp short .put
+.lo:
+    cmp al, cl
+    jae .put
+.under:                         ; (the two wraps to the top are one: driver
+    mov al, ch                  ; size pass 2) below the min, or 0xFF
+.put:
     mov [bx+clk_sec], al
     jmp short .fixday           ; a month may have got shorter under the day;
                                 ; after any other field it is already inside
@@ -7275,22 +7246,17 @@ clk_fld_adj:
 .done:
     mov ax, [ticks]             ; the new second starts now
     mov [clk_last], ax
-    mov word [clk_acc], 0
-    mov byte [clk_dirty], 1     ; the panel's close writes the RTC (SPEC.md 37.94)
-    mov byte [clk_barq], 1      ; ...and ui_task step 4 refreshes the bar,
+    and word [clk_acc], 0       ; (the flags are the popf's)
+    mov al, 1
+    mov [clk_dirty], al         ; the panel's close writes the RTC (SPEC.md 37.94)
+    mov [clk_barq], al          ; ...and ui_task step 4 refreshes the bar,
                                 ; which may otherwise be a minute from
                                 ; noticing
     popf
     jmp kretm_dx
 
-; -----------------------------------------------------------------------------
-; clk_step - add a signed step to a byte, wrapping into a closed range
-; in:  AL = value, AH = step (+1 / -1), CL = range min, CH = range max
-; out: AL = the wrapped value
-; clobbers: nothing else (flags)
-; Values are small unsigned bytes, so stepping down from 0 lands on 0xFF -
-; above the max - and the step's sign is what tells the two overflows apart.
-; -----------------------------------------------------------------------------
+; (clk_step - a signed step added to a byte, wrapped into a closed range -
+; is written in at clk_fld_adj's `.have`, its one caller.)
 ; clk_fld_adj's plain fields' ranges, {min, max} by offset past clk_sec
 ; (sec, min, hour, day, mon); a max of 0 = the month's length.
 clk_frng:
@@ -7299,22 +7265,6 @@ clk_frng:
     db 0, 23                    ; hour
     db 1, 0                     ; day
     db 1, 12                    ; month
-
-clk_step:
-    add al, ah
-    cmp al, ch
-    jbe .lo
-    test ah, ah
-    jl .under                   ; 0xFF from a -1: wrap to the top
-    mov al, cl                  ; past the max: wrap to the bottom
-    ret
-.lo:
-    cmp al, cl
-    jae .out
-.under:                         ; (the two wraps to the top are one: driver
-    mov al, ch                  ; size pass 2) below the min, or 0xFF
-.out:
-    ret
 
 section .modc                   ; the on-demand image (SPEC.md 2.8): a segment
                                 ; of its own with DS still KERNEL_SEG, so
@@ -7371,8 +7321,9 @@ cp_flush_x:
     push ax
     push bx
     push cx
+    xor bx, bx                  ; BL = the verdict, stored once below, and BH
+                                ; = 0 for its table (cp_cfg_save keeps BX)
     call cp_cfg_save            ; SPEC.md 51.5.3: the writer is in THIS image
-    mov bl, 0                   ; BL = the verdict, stored once below
     jnc .have
     mov bl, 2                   ; the write itself failed: full, protected, I/O
     cmp ax, FERR_NODISK         ; ...as against no disk in A: at all, or a disk
@@ -7380,8 +7331,8 @@ cp_flush_x:
     cmp ax, FERR_NOENT          ; which is one thing the user can act on and so
     jne .have                   ; earns a message that says what to do
 .wrongdisk:
-    mov bl, 1
-.have:
+    dec bx                      ; BL = 1
+.have:                          ; (sc_m_pdel's `.say` joins here, BX = 1)
     mov [cp_dsave], bl
     push si
     push es
@@ -7414,10 +7365,10 @@ cp_flush_x:
     mov al, [cp_s_nodrv]        ; [cp_s_nodrv], which the mount stamps
     CSDO mov [CSEG cp_s_dsdrv], al ; (disk.inc, SPEC.md 52.10.3; the line was
     mov bl, 4                   ; resident for it until kernel size pass 16)
-.tab:
-    mov bh, 0                   ; 0, 2 or 4: the verdict IS the table's offset -
-    mov si, [cs:bx+cp_dsvt]     ; a POINTER to image data, read `cs:` (SPEC.md
-                                ; 2.8.6, cp_fdnop's shape)
+.tab:                           ; BX = 0, 2 or 4 (BH is 0 from the top): the
+    mov si, [cs:bx+cp_dsvt]     ; verdict IS the table's offset - a POINTER to
+                                ; image data, read `cs:` (SPEC.md 2.8.6,
+                                ; cp_fdnop's shape)
 .tell:
     xor cx, cx                  ; a toast COPIES its line, so image data is
     KDOOR toast_show                ; fine for the drop that follows
@@ -7955,7 +7906,7 @@ cp_snd_click:
     ret                         ; (driver size pass 2)
 
 .rows:
-    mov ax, dx                  ; --- the four tier rows --------------------
+    xchg ax, dx                 ; --- the four tier rows --------------------
     sub ax, CP_B0Y1             ; (the SUB's flags are CMP's: above the first
     jl .done                    ; row's band is not a press)
     mov dl, CP_PROWH            ; BL = the row the y lands in: each band ends
@@ -7977,9 +7928,8 @@ cp_snd_click:
     add al, 2                   ; ids 2..5, the Test button being 1
     call cp_ctl
     jc .done
-    mov al, bl
-%endif
-    xor bh, bh
+%endif                          ; (AL is nobody's from here: cdl_tier takes
+    xor bh, bh                  ; the tier in AH and answers in AL)
     mov ah, [cs:bx+cp_snd_tiers] ; the SND_RT_* that row asks for
 .ask:
     mov byte [cp_snd_err], 0
@@ -7999,7 +7949,7 @@ cp_snd_click:
 .done:
     ret
 .lpt:                           ; --- the Covox row (SPEC.md 34.14) ---------
-    mov ax, cx                  ; on a PORT radio: that port, if it answered.
+    xchg ax, cx                 ; on a PORT radio: that port, if it answered.
     sub ax, CPS_LX0 - 2         ; On the label: the port already chosen, or
     jl .lab                     ; the first that answered - a Covox tier is
     mov dl, CPS_LDX             ; SND_RT_LPT + n, LPTn+1, and the byte that
@@ -8038,7 +7988,7 @@ cp_snd_click:
     mov al, bl
     call cp_snd_rowok
     jnc .got
-    inc bl
+    inc bx
     cmp bl, CPS_NROW + 3
     jb .first
     ret                         ; (cp_snd_rowok passed, so one answered)
@@ -8095,8 +8045,7 @@ cp_pty:
 ; row's blob and row 1 the sound row's, which is the byte ABOVE it (the
 ; mixer's levels follow the sound pin, SPEC.md 34.15.2)
 cp_ppin:
-    mov si, drv_cfg + CFG_EPIN
-    add si, bx
+    lea si, [bx + drv_cfg + CFG_EPIN]
     ret
                                 ; (driver.inc asserts it, at CFG_EPIN)
 
@@ -8212,7 +8161,7 @@ cp_pval:
 ; a cell is greyed (SPEC.md 47 rule 3: a fact), and its press does nothing.
 ; -----------------------------------------------------------------------------
 cp_port_click:
-    mov ax, dx
+    xchg ax, dx
     sub ax, CPP_R0Y
     jl .done
     mov bl, CPP_ROWH
@@ -8327,30 +8276,29 @@ cp_drv_paint:
 .row:
     push bx
     mov al, bl
-    call cp_drvrow              ; BX = the drv_tab row
+    call cp_drvrow              ; BX = the drv_tab row. AL IS THE ROW'S INDEX
+                                ; from here to `.next`, and BX its record:
+                                ; every call below keeps both (drv_row,
+                                ; cp_stage, cp_drv_rowy, cp_run, cp_drv_mem1
+                                ; and drv_status_x each bank what they spend),
+                                ; so nothing is reloaded between them (kernel
+                                ; size pass 25: -8, four push pairs a row)
     cmp word [bx+DRVR_FILE], 0
     je .next                        ; an empty table row draws nothing
     mov si, [bx+DRVR_TITLE]         ; an offset into DRV_TITLES, in THIS
     add si, drvt_base               ; image (kernel size pass 14) - staged,
     call cp_stage                   ; as any image string font_run is handed
-    pop ax
-    push ax                         ; AX = the row index again
-    push bx
     call cp_drv_rowy                ; DX = this row's glyph top
     lea cx, [di+CP_PLX]
     add dx, CP_PLDY
     call cp_run                                   ; the driver's name
-    pop bx
 
-    pop ax                          ; ...roughly what it costs to run, right of
-    push ax                         ; the name on the name's own line
-    call cp_drv_mem1                ; (SPEC.md 31.6.2). BX survives it, and the
-                                    ; status call below still wants the row
+    call cp_drv_mem1                ; ...roughly what it costs to run, right of
+                                    ; the name on the name's own line (SPEC.md
+                                    ; 31.6.2)
 
     call drv_status_x                             ; ...and what it is doing right now
                                                   ; NEAR: the body is in this image
-    pop ax
-    push ax
     call cp_drv_rowy
     add dx, CP_DSTDY
     lea cx, [di+CP_PLX]
@@ -8364,7 +8312,7 @@ cp_drv_paint:
     jb .row
     xor al, al                      ; ...and the two that move the window: the
     call cp_drv_arrowx              ; UP arrow, at the top of the column...
-    mov al, 1
+    inc ax                          ; (AL = 1: cp_drv_arrowx keeps AX)
     call cp_drv_arrowx              ; ...and the DOWN one (cp_drv_arrows'
                                     ; body, written at its one caller; its
                                     ; closing black pen was cp_drv_box1's
@@ -8474,9 +8422,8 @@ cp_drv_rowy:
                                 ; rest of the page has ever used
     mov ah, CP_DROWH
     mul ah                      ; 0..CP_DVIS-1 rows: a byte multiply is room
-    add ax, CP_DR0Y
-    add ax, bp
-    xchg dx, ax
+    lea dx, [bp+CP_DR0Y]
+    add dx, ax
     pop ax
     ret
 
@@ -8495,7 +8442,7 @@ cp_drv_end:
 ; -----------------------------------------------------------------------------
 ; cp_drv_mempar - is there room for the brackets? (SPEC.md 31.6.2)
 ; in:  nothing
-; out: [cp_dmpar] = 1 = yes; all registers preserved
+; out: [cp_dmpar] non-zero = yes (0FFh); all registers preserved
 ;
 ; Over the WHOLE table and not the four rows on screen, so the answer cannot
 ; change under a scroll: a column that gained brackets halfway down the list
@@ -8568,27 +8515,48 @@ cp_drv_mempar:
     mov al, [cp_dmnw]
     add al, [cp_dmdg]
     cmp al, (CP_DMKX - CP_PLX - CP_DMGAP) / 8 - 2 + 1
-    sbb al, al                  ; 0xFF when it fits...
-    neg al                      ; ...and so 1, else 0
-    mov [cp_dmpar], al
+    sbb al, al                  ; 0xFF when it fits, else 0: its two readers
+    mov [cp_dmpar], al          ; (cp_drv_mem1) ask zero or not
     ret                         ; NO BANK: its one caller is cp_drv_paint, a
                                 ; page proc, which reads only DI/BP after it
                                 ; (driver size pass 2)
 
 ; -----------------------------------------------------------------------------
-; cp_drv_memstr - one drv_memk word as text (module internal)
-; in:  AX = the drv_memk word, [cp_dmpar]
-; out: cp_dmbuf = the NUL string, [cp_dmkc] = cells up to and including the
-;      'K'; all registers preserved
+; cp_drv_mem1 - one driver row's memory column (SPEC.md 31.6.2)
+; in:  AL = row index, DI = pane left, BP = pane top, [cp_dmpar]; gfx lock held
+; out: nothing (all registers preserved; leaves [gfx_color] = CBLACK)
 ;
-; '(~34K)', or '~34K' where cp_drv_mempar found no room, or '(~21K+)' for the
-; RAM disk - whose store is the USER's number and is shown where it is chosen
-; (SPEC.md 62.9.10.1), so its row prices the driver and says '+' for the rest.
+; Called from cp_drv_paint's row loop and from nowhere else. The figure is a
+; constant, so a load or an unload cannot change it and cp_drv_click still
+; redraws exactly the checkbox and the reason line (SPEC.md 31.6.1) - which is
+; the whole reason this can be five or six glyph cells without showing up in
+; the click budget.
+;
+; THE FIGURE AS TEXT is composed here, in cp_dmbuf (it was cp_drv_memstr, a
+; routine with this one caller and a KENT frame of its own - kernel size pass
+; 25, -21): '(~34K)', or '~34K' where cp_drv_mempar found no room, or
+; '(~21K+)' for the RAM disk - whose store is the USER's number and is shown
+; where it is chosen (SPEC.md 62.9.10.1), so its row prices the driver and
+; says '+' for the rest. DRVM_PLUS rides the stack across the divide and the
+; cells up to the 'K' ride AX to the column's arithmetic: neither is a byte
+; of scratch any more.
 ; -----------------------------------------------------------------------------
-cp_drv_memstr:
-    call kentm_bp
-    mov [cp_dmplus], ah         ; the flag rides bit 15, out of the way of the
-    and ah, 0x7F                ; divide below
+cp_drv_mem1:
+    call kentm_bp               ; KENT: push ax..bp
+    push ax
+    call cpg_drvmem             ; (the wide face's: AX = the word)
+    xchg bx, ax
+    pop ax                      ; AL = the row again
+    or bx, bx
+    jz .out                     ; a row with no figure says nothing rather
+                                ; than '~0K'
+    call cp_drv_rowy            ; DX = this row's glyph top (AL = the row)
+    add dx, CP_PLDY             ; ...and the NAME's baseline: this is a column
+                                ; on that line, not a second caption
+    xchg ax, bx                 ; AX = the word
+    push di                     ; the pane's left, for the column below
+    push ax                     ; DRVM_PLUS, bit 15, out of the divide's way
+    and ah, 0x7F
     mov di, cp_dmbuf
     cmp byte [cp_dmpar], 0
     je .tilde
@@ -8603,7 +8571,8 @@ cp_drv_memstr:
     mov bp, fm_utoa             ; the figure in decimal: the KERNEL's
     call COLD_SEG:wm_cbd        ; formatter (a zero still emits one '0'),
                                 ; DI past it - and on the NUL it leaves, which
-                                ; the tail below writes over. SI kept.
+                                ; the tail below writes over. SI and DX kept
+                                ; (fm_utoa spends DI alone).
                                 ; fm_utoa is a `.cold` near proc, so the door
                                 ; is wm_cbd's `call bp` in COLD_SEG, as
                                 ; FORMAT.DRV reaches it (diskw.inc) - NOT
@@ -8619,11 +8588,13 @@ cp_drv_memstr:
 .whole:
     mov byte [di], 'K'
     inc di
-    mov cx, di
-    sub cx, cp_dmbuf            ; ...the alignment column, banked before the
-    mov [cp_dmkc], cl           ; two that may follow it
-    test byte [cp_dmplus], 0x80
-    jz .close
+    mov ax, di
+    sub ax, cp_dmbuf            ; AX = the cells up to and including the 'K':
+                                ; the alignment column, before the two that
+                                ; may follow it
+    pop cx                      ; the word again
+    or ch, ch
+    jns .close                  ; no DRVM_PLUS
     mov byte [di], '+'
     inc di
 .close:
@@ -8633,43 +8604,16 @@ cp_drv_memstr:
     inc di
 .term:
     mov byte [di], 0
-    jmp kretm_bp
-
-; -----------------------------------------------------------------------------
-; cp_drv_mem1 - one driver row's memory column (SPEC.md 31.6.2)
-; in:  AL = row index, DI = pane left, BP = pane top; gfx lock held
-; out: nothing (all registers preserved; leaves [gfx_color] = CBLACK)
-;
-; Called from cp_drv_paint's row loop and from nowhere else. The figure is a
-; constant, so a load or an unload cannot change it and cp_drv_click still
-; redraws exactly the checkbox and the reason line (SPEC.md 31.6.1) - which is
-; the whole reason this can be five or six glyph cells without showing up in
-; the click budget.
-; -----------------------------------------------------------------------------
-cp_drv_mem1:
-    call kentm_si                ; KENT: push ax..si
-    push ax
-    call cpg_drvmem             ; (the wide face's: AX = the word)
-    xchg bx, ax
-    pop ax                      ; AL = the row again
-    or bx, bx
-    jz .out                     ; a row with no figure says nothing rather
-                                ; than '~0K'
-    call cp_drv_rowy            ; DX = this row's glyph top (AL = the row)
-    add dx, CP_PLDY             ; ...and the NAME's baseline: this is a column
-                                ; on that line, not a second caption
-    mov ax, bx
-    call cp_drv_memstr
-    mov al, [cp_dmkc]
-    mov ah, 8
-    mul ah                      ; the cells up to the 'K', in pixels...
+    pop di                      ; the pane's left again
+    mov cl, 3
+    shl ax, cl                  ; the cells up to the 'K', in pixels...
     mov cx, CP_DMKX + 8
     sub cx, ax                  ; ...so every row's 'K' lands on one column
     add cx, di
     mov si, cp_dmbuf
     call cp_brun
 .out:
-    jmp kretm_si
+    jmp kretm_bp
 
 ; -----------------------------------------------------------------------------
 ; cp_drv_box1 - one driver row's checkbox, drawn from the live table
@@ -8703,13 +8647,13 @@ cp_drv_box1:
                                     ; AX becomes the glyph's argument, because
                                     ; both want AL (the row index)
 %ifdef KERN_BIG
-    mov ah, al                      ; ...and the row is this control's ID
-    inc ah                          ; (SPEC.md 13.8.3), one per driver ROW,
-%endif                              ; 1-based
+    inc ax                          ; ...and the row is this control's ID
+%endif                              ; (SPEC.md 13.8.3), one per driver ROW,
+                                    ; 1-based: AL, for BH below
     lea cx, [di+CP_PGX]
     cmp word [bx+DRVR_SEG], 0       ; AH = 0 to the glyph: a driver row never
 %ifdef KERN_BIG                     ; greys - what it cannot do, its caption
-    mov bh, ah                      ; says
+    mov bh, al                      ; says (a `mov`: the compare's flags stand)
 %endif
     call cp_chk
 .out:
@@ -8747,46 +8691,6 @@ cp_drv_pbtn:
     CPBTN CPD_PBX1, CPD_PBY1, CPD_PBX2, CPD_PBY2, cp_s_dback, CP_DIDPORT
 .port:
     CPBTN CPD_PBX1, CPD_PBY1, CPD_PBX2, CPD_PBY2, cp_s_dport, CP_DIDPORT
-
-; -----------------------------------------------------------------------------
-; cp_drv_ctl1 - redraw the ONE control the down state moved to or from
-; in:  AL = a control id on this page (0 = none), DI/BP = pane origin; lock held
-; out: nothing (all registers preserved)
-;
-; The Drivers page's half of cp_ctlpaint (SPEC.md 31.1.2). Every other page
-; redraws its whole control set on both edges of a press, which is affordable
-; where a page has three or four of them and is not here: a row's checkbox is
-; os88ui_glyph, a measured 4.3-6.4 ms of the field machine's time, and it
-; WHITE-FILLS its
-; box before it draws a pixel - so redrawing the four that did not change is
-; a visible blink of the whole list. Pressing an ARROW redrew all four and not
-; the arrow, which is the reported defect in one sentence: two flashes of the
-; list, and then the scroll.
-;
-; A row id can only ever be one that is on screen - cp_drv_click assigns them
-; from the bands it hit, and cp_onup_x takes the down state OFF before
-; anything acts, so [cp_dtop] cannot move under a held row.
-; -----------------------------------------------------------------------------
-cp_drv_ctl1:
-    cmp al, CP_DIDPORT
-    je cp_drv_pbtn              ; the Ports / Back button above the rows: its
-                                ; painter keeps every register but BX, which
-                                ; cp_ctlgroup banks
-    push ax
-    or al, al
-    jz .out                     ; nothing was down, or nothing is: the common
-                                ; half of every edge
-    cmp al, DRV_MAX
-    ja .arrow
-    dec al                      ; ids are 1-based: row 0 is id 1
-    call cp_drv_box1
-    jmp short .out
-.arrow:
-    sub al, CP_DIDUP            ; ...and the two above the rows are the arrows,
-    call cp_drv_arrowx          ; in cp_drv_arrow1's own 0 = up / 1 = down
-.out:
-    pop ax
-    ret
 %endif
 
 ; -----------------------------------------------------------------------------
@@ -8800,13 +8704,6 @@ cp_drv_ctl1:
 ; 1bpp adapter the arrow dithers instead of coming out solid black and
 ; identical to a live one.
 ; -----------------------------------------------------------------------------
-; --- cp_drv_arrowx - one arrow, greyed or not by its own end stop -----------
-; in:  AL = 0 up / 1 down, DI/BP = pane origin; gfx lock held
-; out: nothing (all registers preserved)
-cp_drv_arrowx:
-    call cp_drv_arrowok             ; CF straight into the pen (below)
-    jmp cp_drv_arrow1
-
 ; --- cp_drv_arrowok - may arrow AL be used? (module internal) ---------------
 ; in:  AL = 0 up / 1 down
 ; out: CF = 0 live, CF = 1 disabled; every register preserved
@@ -8838,7 +8735,54 @@ cp_drv_arrowok:
     cmp al, DRV_MAX                 ; CF = 1 while a row is still below...
     cmc                             ; ...which is the LIVE answer, so flipped
     pop ax
+.r:
     ret
+
+%ifdef KERN_BIG
+; -----------------------------------------------------------------------------
+; cp_drv_ctl1 - redraw the ONE control the down state moved to or from
+; in:  AL = a control id on this page (0 = none), DI/BP = pane origin; lock held
+; out: nothing; AX spent - its one caller is cp_drv_ctls, the page's
+;      CP_I_CTLS painter, under cp_ctlgroup's bank of AX, SI and BX - and every
+;      other register kept. It ENDS IN the two painters rather than calling
+;      them (kernel size pass 25, -8): a row's box is a jump, and an arrow
+;      FALLS INTO cp_drv_arrowx below
+;
+; The Drivers page's half of cp_ctlpaint (SPEC.md 31.1.2). Every other page
+; redraws its whole control set on both edges of a press, which is affordable
+; where a page has three or four of them and is not here: a row's checkbox is
+; os88ui_glyph, a measured 4.3-6.4 ms of the field machine's time, and it
+; WHITE-FILLS its
+; box before it draws a pixel - so redrawing the four that did not change is
+; a visible blink of the whole list. Pressing an ARROW redrew all four and not
+; the arrow, which is the reported defect in one sentence: two flashes of the
+; list, and then the scroll.
+;
+; A row id can only ever be one that is on screen - cp_drv_click assigns them
+; from the bands it hit, and cp_onup_x takes the down state OFF before
+; anything acts, so [cp_dtop] cannot move under a held row.
+; -----------------------------------------------------------------------------
+cp_drv_ctl1:
+    cmp al, CP_DIDPORT
+    je cp_drv_pbtn              ; the Ports / Back button above the rows: its
+                                ; painter keeps every register but BX, which
+                                ; cp_ctlgroup banks
+    or al, al
+    jz cp_drv_arrowok.r         ; nothing was down, or nothing is: the common
+                                ; half of every edge
+    cmp al, DRV_MAX
+    ja .arrow
+    dec ax                      ; ids are 1-based: row 0 is id 1
+    jmp cp_drv_box1
+.arrow:
+    sub al, CP_DIDUP            ; ...and the two above the rows are the arrows,
+                                ; in cp_drv_arrow1's own 0 = up / 1 = down
+%endif
+; --- cp_drv_arrowx - one arrow, greyed or not by its own end stop -----------
+; in:  AL = 0 up / 1 down, DI/BP = pane origin; gfx lock held
+; out: nothing (all registers preserved). FALLS INTO cp_drv_arrow1
+cp_drv_arrowx:
+    call cp_drv_arrowok             ; CF straight into the pen (below)
 
 ; --- cp_drv_arrow1 - AL = 0 up / 1 down, CF = 1 if it can be used -----------
 ; in:  DI = pane left, BP = pane top; gfx lock held
@@ -8851,11 +8795,11 @@ cp_drv_arrow1:
     call kentm_si                ; KENT: push ax..si
     pushf                           ; ...CF is the ARGUMENT, and the branch
     xor si, si                      ; below spends it (CP_TRI_UP)
-    mov dx, CP_DBY1
+    lea bx, [bp+CP_DBY1]            ; BX = y1 (LEA writes no flag)
     or al, al
     jz .have
     mov si, CP_TRI_DN
-    mov dx, CP_DBYN - CP_DSAH
+    lea bx, [bp+CP_DBYN - CP_DSAH]
 .have:
 %ifdef KERN_BIG
     push ax                         ; IS THIS THE ARROW BEING HELD? (SPEC.md
@@ -8866,43 +8810,11 @@ cp_drv_arrow1:
     mov [cp_darr_dn], al            ; down: FFh held, 0 not (cp_isdown's
     pop ax                          ; question, answered as a byte)
 %endif
-    add dx, bp
-    mov bx, dx                      ; BX = y1
-    add dx, CP_DSAH - 1             ; DX = y2
+    lea dx, [bx+CP_DSAH - 1]        ; DX = y2
     lea ax, [di+CP_DSX1]
     lea cx, [di+CP_DSX2]
     popf
     call cp_arrcell
-    jmp kretm_si
-
-; --- cp_drv_arrfill - the cell's interior, so an arrow is IDEMPOTENT --------
-; in:  AX/BX/CX/DX = the cell; gfx lock held
-; out: nothing (all registers preserved; leaves the pen LIVE)
-;
-; The cell used to be a frame and a triangle drawn onto whatever was there,
-; which is sound only while the only thing that ever draws it is a repaint of
-; a pane that was just erased white. A DOWN state is not that: the black has
-; to come off again at the release, and the erase is the only thing that takes
-; it off.
-;
-; The pen is set here rather than inherited, and it is the LIVE one on both
-; branches: a greyed arrow's dither belongs to its outline and its triangle,
-; not to the paper behind them - inheriting cw_gfx_pen_cf's [gfx_dis] would
-; dither the background itself.
-cp_drv_arrfill:
-    call kentm_si
-    inc ax                          ; ...inside the frame, which is drawn after
-    inc bx
-    dec cx
-    dec dx
-    call cp_penlive
-%ifdef KERN_BIG
-    cmp byte [cp_darr_dn], 0
-    jne .go                         ; held: CBLACK, which pen_live just set
-%endif
-    mov byte [gfx_color], CWHITE    ; ...otherwise the pane's own background
-.go:
-    call cp_fill
     jmp kretm_si
 
 ; --- cp_arrcell - ONE arrow cell, whole: interior, frame and triangle ------
@@ -8916,7 +8828,33 @@ cp_drv_arrfill:
 ; cp_drv_tri, which is why it sits here.
 cp_arrcell:
     pushf                           ; CF is the pen's: the fill spends flags
-    call cp_drv_arrfill             ; ...the interior, BEFORE the pen is set
+    ; --- THE INTERIOR FIRST, before the pen is set, so an arrow is IDEMPOTENT
+    ; (it was cp_drv_arrfill, a KENT frame with this one caller: kernel size
+    ; pass 25, -5, and a prologue and a call off every arrow). The cell used
+    ; to be a frame and a triangle drawn onto whatever was there, which is
+    ; sound only while the only thing that ever draws it is a repaint of a
+    ; pane that was just erased white. A DOWN state is not that: the black has
+    ; to come off again at the release, and the erase is the only thing that
+    ; takes it off. The pen is set here rather than inherited, and it is the
+    ; LIVE one on both branches: a greyed arrow's dither belongs to its
+    ; outline and its triangle, not to the paper behind them - inheriting
+    ; cw_gfx_pen_cf's [gfx_dis] would dither the background itself.
+    inc ax                          ; ...inside the frame, which is drawn after
+    inc bx
+    dec cx
+    dec dx
+    call cp_penlive
+%ifdef KERN_BIG
+    cmp byte [cp_darr_dn], 0
+    jne .go                         ; held: CBLACK, which pen_live just set
+%endif
+    mov byte [gfx_color], CWHITE    ; ...otherwise the pane's own background
+.go:
+    call cp_fill
+    dec ax                          ; ...and the cell itself again: the fill
+    dec bx                          ; and the pen keep all four (a kernel
+    inc cx                          ; primitive preserves what it does not
+    inc dx                          ; document, SPEC.md 1)
     popf
     call cp_pencf                   ; the pen AND the disabled flag together
     call KERNEL_SEG:cw_gfx_frame
@@ -8951,9 +8889,8 @@ cp_drv_tri:
     xor ah, ah
     mov cx, di
     add cx, ax                      ; CX = x2
-    mov dx, di
-    sub dx, ax
-    mov ax, dx                      ; AX = x1
+    neg ax
+    add ax, di                      ; AX = x1
     mov dx, bx                      ; DX = y2 = y1
     call cp_fill
     inc si
@@ -9095,11 +9032,11 @@ cp_drv_click:
     ret                         ; between the two: there is no track to click.
                                 ; NO BANK: cp_item_click's is the page's
                                 ; (driver size pass 2)
-.up:
-    xor al, al                  ; ...in cp_drv_arrow1's own 0 = up / 1 = down,
-    jmp short .arrow            ; so the refusal below and the greying are one
-.down:                          ; question asked once (SPEC.md 47 rule 2)
-    mov al, 1
+.down:                          ; ...in cp_drv_arrow1's own 0 = up / 1 = down,
+    mov al, 1                   ; so the refusal below and the greying are one
+    SKIPF2                      ; question asked once (SPEC.md 47 rule 2). (The
+.up:                            ; skip is over the `xor`: the flags are
+    xor al, al                  ; nobody's)
 .arrow:
     call cp_drv_arrowok
     jc .donej                   ; at that end: the arrow is already drawn
@@ -9124,23 +9061,22 @@ cp_drv_click:
     jmp cp_drv_pane             ; the whole pane: every row moved
 
 .rows:
-    mov ax, dx                  ; which band, by division rather than by a
+    xchg ax, dx                 ; which band, by division rather than by a
     sub ax, CP_DBY1             ; constant per row: DRV_MAX has changed twice
     js .donej                   ; and a hand-written ladder does not follow it
     mov bl, CP_DROWH            ; (a pane is 132 rows: a byte divide)
     div bl                      ; AL = the visible row, AH = where in it
     cmp al, CP_DVIS
-    jae .done                   ; past the last band the pane shows
-    add al, [cp_dtop]           ; ...and THEN into the table (SPEC.md 31.1.1)
-    xor ah, ah
-    cmp al, DRV_MAX
-    jae .done
+    jae .donej                  ; past the last band the pane shows
+    add al, [cp_dtop]           ; ...and THEN into the table (SPEC.md 31.1.1).
+    cmp al, DRV_MAX             ; (AH is nobody's: the row is AL to every
+    jae .donej                  ; reader below, drv_row's byte multiply first)
     call cp_drvrow              ; BX = the row, from here to the end: drv_row,
     cmp word [bx+DRVR_FILE], 0  ; cp_ctl and drv_unload all preserve it
-    je .done                    ; an empty table row is not a control
+    je .donej                   ; an empty table row is not a control
 %ifdef KERN_BIG
     call cp_ctli                ; one id per driver ROW (SPEC.md 13.8.3)
-    jc .done
+    jc .donej
 %endif
 
     call cp_drv_tog             ; the row's state change (below)
@@ -9159,9 +9095,7 @@ cp_drv_click:
                                 ; a failed write is a toast at the close,
                                 ; SPEC.md 59.6.)
     call cp_drv_box1
-    call cp_drv_line1
-.done:
-    ret
+    jmp cp_drv_line1            ; (the refusals' `ret` is .donej, above)
 
 ; -----------------------------------------------------------------------------
 ; cp_drv_tog / cp_drv_off / cp_drv_on - one drv_tab row's state change, with
@@ -9204,8 +9138,11 @@ cp_drv_off:
 %endif
     CPXC drv_unload_x           ; it is up: take it down...
 .off:                           ; ...and nothing failed - it was turned off.
-    mov byte [bx+DRVR_WANT], 0  ; Without this the boot notice could not be
-    mov byte [bx+DRVR_ERR], DRVE_OK ; silenced at all, because retrying re-set
+    mov word [bx+DRVR_WANT], 0  ; DRVR_WANT 0 and DRVR_ERR DRVE_OK, one word
+                                ; (driver.inc's %if, beside drv_memk, holds
+                                ; the two adjacent - kernel size pass 25, -3).
+                                ; Without this the boot notice could not be
+                                ; silenced at all, because retrying re-set
     jmp short cp_drv_ans        ; the want on every click; clicking AGAIN
                                 ; retries the load, so nothing is lost
 cp_drv_on:
@@ -9299,7 +9236,7 @@ cp_vx_attach:
     CP_VX_RM                    ; ATTACH, arm, VXV_INIT, light the bit
 .refuse:                        ; BX = vesa_row on every way in (vsp1)
     mov byte [bx+DRVR_ERR], DRVE_HW ; 'No hardware found': no VBE here
-    mov word [vx_ep+2], 0
+    and word [vx_ep+2], 0       ; (the flags are the `stc`'s below)
     CPXC drv_release
     stc
 .out:
@@ -9358,7 +9295,7 @@ cp_vx_attach:
     MEGA_SEG0 es
     push word [es:0x18*4]       ; IVT 18h banked...
     push word [es:0x18*4+2]
-    mov word [es:0x18*4], 0     ; ...and on the trampoline
+    and word [es:0x18*4], 0     ; ...and on the trampoline
     mov [es:0x18*4+2], ax
     mov bp, [bx+DRVR_ENT]
     mov cl, [drv_cfg+CFG_VE]
@@ -9442,7 +9379,7 @@ cp_vx_attach:
                                 ; the pop round the claim, mega_useg's (it
                                 ; banks BX) and the reloads (-3, vsp1)
     mov byte [bx+DRVR_ERR], DRVE_HW ; 'No hardware found': no VBE here
-    mov word [vx_ep+2], 0
+    and word [vx_ep+2], 0       ; (the flags are the `stc`'s below)
     CPXC drv_release
     stc
 .out:
@@ -9551,7 +9488,7 @@ cp_drv_linex:
     push cx                     ; the clear's last column, pane-relative
 
     add ax, di                  ; AX = the line's left, in screen x
-    mov bx, ax                  ; BX = it, kept clear of the calls below
+    xchg bx, ax                 ; BX = it, kept clear of the calls below
     or si, si
     jz .clear                   ; no string: the whole line is the tail
 
@@ -9570,7 +9507,7 @@ cp_drv_linex:
 .clear:
     pop cx
     add cx, di                  ; the caller's last column, in screen x
-    mov ax, bx
+    xchg ax, bx                 ; (BX is reloaded, or done with)
     cmp ax, cx
     ja .out                     ; the string filled the line: nothing to clear
     mov bx, dx

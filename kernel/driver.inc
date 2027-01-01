@@ -2038,6 +2038,9 @@ drv_memk:                       ; one word per drv_tab row, in the same order
   %error "drv_memk has drifted from drv_tab: one word per row, same order"
 %endif
     DRV_TITLES drvt             ; ...and the rows' names, for the same page
+%if DRVR_ERR != DRVR_WANT + 1 || DRVE_OK != 0
+  %error "cp_drv_off (ctrl.inc) clears DRVR_WANT and DRVR_ERR, DRVE_OK, as one word"
+%endif
 section .text
 
 ; --- ...AND THE OTHER QUESTION A CLASS CAN BE ASKED (SPEC.md 51.12.1) -------

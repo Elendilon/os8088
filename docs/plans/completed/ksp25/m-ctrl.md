@@ -1,5 +1,22 @@
 # ksp25 agent "m-ctrl" - CTRL.DRV (the Control Panel and the settings core)
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+All of IN HAND (1-49) is committed as one batch, item 4's `.drop` helper left
+out as the note asks. No harness: every hunk was re-read against its callers
+(`fm_utoa` keeps DX under the merged `cp_drv_mem1`, `cp_wdset` writes no flag,
+`cp_stage` / `cp_run` / `cp_black` keep what the page loops now hold in
+registers, menus' control ids stay under 128), so a LOOK at every page of the
+panel is owed beside the rows. Gates: the four builds (hotpar green),
+stkbalance 0, ovlchk, checkdocs. No resident byte moves.
+
+| CTRL.DRV | image | file (packed) |
+|---|---:|---:|
+| kern_big | **-237** | **-209** |
+| kern_emu | **-237** | **-204** |
+| kern_mega | **-230** | **-200** |
+| kern_small | **-65** | **-53** |
+
 Kernel size pass 25, MODULES, branch `ksp25-m-ctrl`, cut from `f04724c0a`.
 Scope (BRIEF.md section 2): every `.modc` / `.modcb` / `.modu` hunk in any
 kernel file, `cpwlay.inc`, `pc1video.inc`.
