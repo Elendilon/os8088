@@ -861,7 +861,7 @@ ffe_poses:
 .near:
     or byte [ffe_nr + bx], 1
     mov byte [ffe_nc], 4
-    call .side                  ; (its Shift is answered)
+    mov al, [ffp_fkey + bx]                  ; (its Shift is answered)
     not al
     and [ffe_ans], al
     call .show
@@ -886,7 +886,7 @@ ffe_poses:
     mov cx, [ffe_bcy]
     sub cx, dx
 .dist:
-    call .side                  ; (the nearest of each Shift's too)
+    mov al, [ffp_fkey + bx]     ; (the nearest of each Shift's too)
     mov si, ax
     and si, 2
     cmp cx, [ffe_sd + si]
@@ -974,17 +974,6 @@ ffe_poses:
 .toprops:
     jmp ..@ffe_r_props
 
-.side:                          ; AL = the Shift of flipper BX / 2, FFI_LEFT or FFI_RIGHT
-    mov al, [ffp_fkey + bx]
-    cmp word [ffe_nfl2], 8
-    jbe .sd1
-    mov al, bl                  ; (left and right by turns)
-    and al, 2
-    shr al, 1
-    inc ax
-.sd1:
-    ret
-
 .show:                          ; flipper BX / 2 is shown as it is, or as it is owed. Keeps BX, BP
     mov cx, [ffs_fp + bx]
     mov ax, [ffe_pk + bx]
@@ -1009,34 +998,41 @@ ffe_poses:
     ret
 
 .pose:                          ; AX = flipper BX / 2's place -> its pose; CF = 1: it has none
-    mov cx, [ffq + FFQ_SWING0 + bx]
-    stc
+    mov cx, [ffq + FFQ_SWING0 + bx] ; round(AX x [ffe_np1] / CX): the product by shifts, for [ffe_np1]
+    stc                         ; is 4 or 5 (the tables' tools), the quotient, 5 at the most, by subtracting
     jcxz .pr
+    mov di, ax
+    shl di, 1
+    shl di, 1
+    test byte [ffe_np1], 1
+    jz .np4
+    add di, ax
+.np4:
+    mov dx, cx
+    shr dx, 1
+    add di, dx
     ; ON A TABLE WITH EIGHT, one whose key is down is in the nearest pose to a quarter of one further on
     ; (119; FLIPPER-SPEC 123.6). So two steps of any of them show that it moved, and the image of the key need
     ; not have three (ffe_play's .full1)
-    xor di, di                  ; DI = the quarter, or none
     cmp word [ffe_nfl2], 8
     jbe .round
-    push ax
-    call .side
-    test [ffe_in], al
-    pop ax
+    mov dh, [ffp_fkey + bx]
+    test [ffe_in], dh
     jz .round
-    mov di, cx
-    shr di, 1
-    shr di, 1
-    cmp ax, [ffe_pfp + bx]
-    jae .round
-    neg di
-.round:
-    mul word [ffe_np1]
     mov dx, cx
     shr dx, 1
-    add ax, dx
-    add ax, di
-    xor dx, dx
-    div cx
+    shr dx, 1
+    cmp ax, [ffe_pfp + bx]
+    jae .on
+    neg dx
+.on:
+    add di, dx
+.round:
+    mov ax, 0FFFFh
+.q:
+    inc ax
+    sub di, cx
+    jnc .q
     clc
 .pr:
     ret
@@ -1527,9 +1523,23 @@ ffe_rowsw:
 ; is past a word. Ancestor: bzwheel.inc bz_wnow / bz_elap. Clobbers DX
 ; -----------------------------------------------------------------------------
 ffe_wnow:
-    call ffe_clk
+    pushf                       ; (ffe_clk's own lines, for who asks at every step)
+    cli
+    xor al, al
+    out 43h, al                 ; latch channel 0
+    in al, 40h
+    mov ah, al
+    in al, 40h
+    popf
+    xchg al, ah
+    cmp ax, [ffe_pitl]
+    jbe .same
+    inc word [ffe_subs]         ; the count went UP: one reload
+.same:
+    mov [ffe_pitl], ax
+    xchg ax, dx
     mov ax, [ffe_ppit]          ; (the count runs down)
-    sub ax, [ffe_pitl]
+    sub ax, dx
     mov dx, [ffe_subs]
     sbb dx, [ffe_psubs]
     jz .ok
@@ -1869,12 +1879,8 @@ FFE_DLMARG  equ 4608            ; counts kept before the sync (the flip on a
                                 ; clocks and measures 86 to 218, which is the
                                 ; rest of the margin)
 ffe_dtime:
-    call ffe_clk
-    mov ax, [ffe_ppit]          ; counts since the last present (they run DOWN)
-    sub ax, [ffe_pitl]
-    mov dx, [ffe_subs]
-    sbb dx, [ffe_psubs]
-    jnz .none
+    call ffe_wnow               ; counts since the last present
+    jc .none
     mov dx, [ffe_k + FFK_REFP]
     test byte [ffe_set], FFS_RATE2
     jnz .r1
@@ -2274,13 +2280,9 @@ ffe_vout:
 ; -----------------------------------------------------------------------------
 FFE_BAND    equ 512             ; PIT counts: over R5's 3 lines, under a sync
 ffe_passed:
-    call ffe_clk
-    mov ax, [ffe_ppit]          ; the count runs DOWN
-    sub ax, [ffe_pitl]
-    mov dx, [ffe_subs]
-    sbb dx, [ffe_psubs]
+    call ffe_wnow
     mov word [ffe_kel], 0FFFFh  ; (ffe_kwait's: over a tick, no reckoning)
-    jnz .yes
+    jc .yes
     mov [ffe_kel], ax
     mov dx, [ffe_k + FFK_REFP]
     add dx, FFE_BAND
@@ -2354,20 +2356,9 @@ ffe_period:
 ; -----------------------------------------------------------------------------
 ffe_clk:
     push ax
-    pushf
-    cli
-    xor al, al
-    out 43h, al                 ; latch channel 0
-    in al, 40h
-    mov ah, al
-    in al, 40h
-    xchg al, ah
-    popf
-    cmp ax, [ffe_pitl]
-    jbe .same
-    inc word [ffe_subs]         ; the count went UP: one reload
-.same:
-    mov [ffe_pitl], ax
+    push dx
+    call ffe_wnow
+    pop dx
     pop ax
     ret
 
@@ -2794,6 +2785,14 @@ ffe_homes:
     mov [ffe_fy1 + di], ax
     mov word [ffe_lfp + di], 0FFFFh
     mov word [ffe_pk + di], 0FFFFh
+    cmp word [ffe_nfl2], 8      ; (with eight, left and right by turns; the engine's own have theirs of ffp_setup)
+    jbe .sd
+    mov ax, di
+    and al, 2
+    shr al, 1
+    inc ax
+    mov [ffp_fkey + di], al
+.sd:
     add si, FFJF_SIZE
     inc di
     inc di
@@ -3476,38 +3475,31 @@ ffe_play:
     mov byte [ffe_stu], 1
     jmp .take
 .looks:
-    push cx
-    call ffe_wnow               ; AX = now, CX = what a step takes
+    call ffe_wnow               ; AX = now, SI = what a step takes
     mov dl, 0                   ; (DL = 1: without this step the image is on time)
-    mov cx, ax
-    xchg ax, [ffe_st]
-    pushf
-    neg ax
-    add ax, cx
-    xchg ax, cx
-    popf
+    mov si, ax
+    xchg si, [ffe_st]
     jc .full
+    sub si, ax
+    neg si
     shr byte [ffe_stu], 1       ; (what the last took is not known: [ffe_st] is an older look's)
     jnc .cost
-    mov cx, FFE_DEARST
+    mov si, FFE_DEARST
 .cost:
     mov bx, [ffe_nc]            ; (what is still to come after them: ffe_need)
     add ax, [ffe_need + bx]
     jc .full
-    sub ax, FFE_SMARG - FFE_SMARGL ; (on time by less: the margin is for a step whose time is
-    jnc .useful                 ; not known, and this one would be put off)
-    xor ax, ax
-.useful:
-    cmp ax, [ffe_slim]
-    ja .full
+    mov di, [ffe_slim]          ; DI = what is over, this step not taken
+    sub di, ax
+    jnc .room
+    add di, FFE_SMARG - FFE_SMARGL ; (on time by less: the margin is for a step whose time is
+    adc dl, dl                  ; not known, and this one would be put off)
+    jmp short .full
+.room:
     inc dx
-    add ax, FFE_SMARG - FFE_SMARGL
-    add ax, cx
-    jc .full
-    cmp ax, [ffe_slim]
-    jbe .fits
+    sub di, si
+    jnc .fits
 .full:
-    pop cx
     mov al, [ffe_sn]
     cmp byte [ffe_onq], 0       ; EVERY REFRESH'S FIRST IMAGE HAS NO ROOM FOR THIS STEP: the
     je .full1                   ; frame is ONE image, and has two refreshes (118.12). (From
@@ -3583,19 +3575,16 @@ ffe_play:
     mov word [ffe_okeys + 2], 0
 .toplace:
     jmp .place
-.fits:
-    pop cx                      ; ...AND FOR ALL THAT ARE TO COME, at FFE_SURE each: no more looks, which are 600
+.fits:                          ; ...AND FOR ALL THAT ARE TO COME, at FFE_SURE each: no more looks, which are 600
     cmp byte [ffe_nk], 0        ; (one has struck, and the next may again, at twice that)
-    jne .take
-    sub ax, [ffe_slim]          ; clocks a step, unless one of them strikes
-    neg ax
+    jne .take                   ; clocks a step, unless one of them strikes
     mov bh, cl
     add bh, cl
     add bh, cl
     shl bh, 1
     shl bh, 1
     xor bl, bl
-    cmp ax, bx
+    cmp di, bx
     jb .take
     mov byte [ffe_sure], 1
 .take:
@@ -3789,18 +3778,13 @@ ffe_play:
     or bx, dx
     jz .hid                     ; (no travel to turn by: its place alone)
 .mv:
-    push es
-    push ds
-    pop es
-    mov di, ffe_x
-    movsw
-    movsw
-    movsw
-    movsw
-    pop es
+    call .drawn
     call ffe_turn               ; --- the pole: turned by the travel ---------------------
     jmp ffe_path.on             ; (ffe_place, ffe_pick)
 .hid:
+    call .drawn
+    jmp short .still
+.drawn:                         ; the place at SI is the one the ball is drawn from
     push es
     push ds
     pop es
@@ -3810,7 +3794,7 @@ ffe_play:
     movsw
     movsw
     pop es
-    jmp short .still
+    ret
 
 ; ffe_one1 - THIS FRAME IS ONE IMAGE (FLIPPER-SPEC 118.12): every refresh's first image
 ; takes the frame's other steps too. FFS_RATE2 is out of [ffe_set] until FFE_FRAME's end,
@@ -4557,7 +4541,6 @@ ffp_ry:     dw 0
 ffp_c:      dw 0
 ffp_s:      dw 0
 ffp_u:      dw 0
-ffp_wv:     dw 0
 ffp_du:     dw 0
 ffp_vn0:    dw 0
 ffp_frest:  db 0                ; the three flippers are at rest

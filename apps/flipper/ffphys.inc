@@ -28,19 +28,14 @@
 ;
 ; ARITHMETIC, as the model's header pins it: positions are 32-bit signed
 ; 16.8, velocities signed 8.8 words, a product is 16 x 16 -> 32 signed
-; (IMUL) and is scaled down ROUNDED - ffp_r14, ffp_r16, ffp_r8 add half and
+; (IMUL) and is scaled down ROUNDED - ffp_r14, ffp_r8 add half and
 ; shift arithmetically - or toward zero where the model says shr().
 ; =============================================================================
 
 
-; (v + 8192) >> 14, (v + 32768) >> 16, (v + 128) >> 8 of DX:AX -> AX
+; (v + 8192) >> 14, (v + 128) >> 8 of DX:AX -> AX
 ffp_r14:
     FP_R14D
-    mov ax, dx
-    ret
-ffp_r16:
-    add ax, 8000h
-    adc dx, 0
     mov ax, dx
     ret
 ffp_r8:
@@ -470,22 +465,17 @@ ffp_dir64:
 
 ; ffp_fnorm - a flipper's FACE's normal (Sim.flipper_hit's own lines): the
 ; angle's cosine and sine in [ffp_c], [ffp_s], BX = the flipper's record, CX =
-; the side (1 or -1) -> [ffp_nx], [ffp_ny], and AX = ny. Clobbers DX, SI, DI
+; the side (1 or -1) -> [ffp_nx], [ffp_ny], and AX = ny. Clobbers CX, DX, SI, DI
 ffp_fnorm:
-    or cx, cx
-    jl .fneg
-    FP_DOTS [ffp_c], word [bx + FFF_TSIN], [ffp_s], word [bx + FFF_TCOS]
+    or cx, cx                   ; (the side -1 is the other's with TCOS's sign turned)
+    mov cx, [bx + FFF_TCOS]
+    jge .pos
+    neg cx
+.pos:
+    FP_DOTS [ffp_c], word [bx + FFF_TSIN], [ffp_s], cx
     call ffp_r14
     mov [ffp_nx], ax
-    FP_DOT [ffp_s], word [bx + FFF_TSIN], [ffp_c], word [bx + FFF_TCOS]
-    call ffp_r14
-    mov [ffp_ny], ax
-    ret
-.fneg:
-    FP_DOT [ffp_c], word [bx + FFF_TSIN], [ffp_s], word [bx + FFF_TCOS]
-    call ffp_r14
-    mov [ffp_nx], ax
-    FP_DOTS [ffp_s], word [bx + FFF_TSIN], [ffp_c], word [bx + FFF_TCOS]
+    FP_DOT [ffp_s], word [bx + FFF_TSIN], [ffp_c], cx
     call ffp_r14
     mov [ffp_ny], ax
     ret
@@ -496,7 +486,7 @@ ffp_fnorm:
 ; count - so that a launch does not wait for the table (1,064 normals were
 ; 0.25 s of one) and a strike finds its entry made. The angle is the hit's
 ; (.near's lines), the normal ffp_fnorm's. Clobbers everything but DS; the
-; hit's own [ffp_c], [ffp_s], [ffp_nx], [ffp_ny] are put back
+; model's own [ffp_nx], [ffp_ny] are put back
 ffp_nfill:
     mov si, [ffp_nfi]           ; SI = 2 i, the flipper
     cmp si, [ffe_nfl2]
@@ -512,14 +502,7 @@ ffp_nfill:
     shl ax, 1
     shl ax, 1
     add di, ax
-    mov ax, si
-    shr ax, 1
-    mov bl, FFF_SIZE
-    mul bl
-    add ax, ffo + FFO_FLIP
-    mov bx, ax                  ; BX = the flipper's record
-    push word [ffp_c]
-    push word [ffp_s]
+    mov bx, [ffp_ftab + si]     ; BX = the flipper's record
     push word [ffp_nx]
     push word [ffp_ny]
     mov ax, bp                  ; a = (rest + dir x p) & 1023
@@ -560,8 +543,6 @@ ffp_nfill:
     pop si
     pop word [ffp_ny]
     pop word [ffp_nx]
-    pop word [ffp_s]
-    pop word [ffp_c]
     inc bp
     cmp bp, [ffq + FFQ_SWING0 + si]
     jbe .keep
@@ -598,118 +579,155 @@ ffp_norm:
 ; them stopped the step is two compares: at rest, and with a ball CRADLED on a
 ; flipper held up, which ran the whole of it
 ; =============================================================================
+; Clobbers all but DS, ES
 ffp_flippers_move:
     and al, FFI_LEFT | FFI_RIGHT
     cmp word [ffs_tilted], 0    ; (a tilt holds them down)
     jne .tilt
 .nt:
     cmp al, [ffp_fkeys]
-    jne .slow
+    jne .keys
     cmp byte [ffp_frest], 0
-    je .slow
+    je .go
     ret
 .tilt:
     xor al, al
     jmp short .nt
-    ; WHAT A STROKE'S STEP DOES NOT TAKE is out of its line (FLIPPER-SPEC 118.4): a
-    ; flipper that moves up, short of its end and of its rate's end, falls through
-    ; from .run to .p4 with one jump taken, the loop's own
-.soft:
-    add ax, [ffq + FFQ_ACC_UP]
-    jmp short .up
-.wmax:
+.keys:                          ; those whose key changed have the rule asked
+    mov ah, al
+    xor ah, [ffp_fkeys]
+    mov [ffp_fkeys], al
+    xor bx, bx                  ; BX = 2 i
+.k:
+    test ah, [ffp_fkey + bx]    ; (its key's bit, the flipper's own: ffp_setup)
+    jz .kn
+    mov word [ffp_fst + bx], 0
+.kn:
+    inc bx
+    inc bx
+    cmp bx, [ffe_nfl2]
+    jb .k
+    mov byte [ffp_frest], 0
+    ; A STROKE FROM REST IS THE SAME RATES EVERY TIME: a flipper that leaves an end of its
+    ; swing standing takes them from a list ([ffp_fst] is where in it: a rate, and where the
+    ; next one is; the last is its own next) and is asked of it again only where it would be
+    ; past an end. The places are added up, never kept. What is NOT from rest - turned on its way, or slowed
+    ; by the ball (ffp_flipper_cap) - has [ffp_fst] 0 and the model's rule, .slow
+.go:
+    xor bx, bx
+.a:
+    mov si, [ffp_fst + bx]
+    cmp si, 1
+    je .n                       ; (it stands)
+    jb .slow
+    lodsw                       ; AX = its rate
+    mov si, [si]
+    mov [ffp_fst + bx], si
+    mov [ffs_fw + bx], ax
+    mov [ffs_fd + bx], ax
+    add ax, [ffs_fp + bx]
+    jle .end
+    cmp ax, [ffq + FFQ_SWING0 + bx]
+    jge .end
+    mov [ffs_fp + bx], ax
+.n:
+    inc bx
+    inc bx
+    cmp bl, 2 * FFE_NFLMAX      ; (2 x the table's flippers: ffp_setup writes it
+..@ffp_fmn equ $ - 1            ; here)
+    jb .a
+    ret
+.end:                           ; the list's rate goes past an end: the rule puts it there
+    mov word [ffp_fst + bx], 0
+    mov ax, [ffs_fw + bx]
+    mov di, [ffs_fp + bx]
+    jmp .go1
+.rest:
+    mov [ffp_fst + bx], si
+    jmp short .a
+.slow:                          ; THE RULE: DI = p0, AX = w
+    mov ax, [ffs_fw + bx]
+    mov di, [ffs_fp + bx]
+    mov dl, [ffp_fkeys]
+    test dl, [ffp_fkey + bx]
+    jz .down
+    mov si, ffp_fup             ; still, at its rest and not capped: the list's
+    mov dx, ax
+    or dx, di
+    or dx, [ffs_fcap + bx]
+    jz .rest
+    mov dx, [ffq + FFQ_ACC_UP]
+    cmp ax, [ffq + FFQ_W_SOFT]
+    jl .up
+    mov dx, [ffq + FFQ_ACC_UP2]
+.up:
+    add ax, dx
+    cmp ax, [ffq + FFQ_W_UP]
+    jle .wc
     mov ax, [ffq + FFQ_W_UP]
-    jmp short .wc
+.wc:
+    cmp word [ffs_fcap + bx], 0 ; a capped stroke is a slow stroke: the rate
+    je .go1                     ; held to cap x WCAP_K / 1024, WCAP_MIN at
+    cmp ax, [ffp_wcl + bx]      ; least - worked out ONCE, where the cap was
+    jle .go1                    ; set (ffp_flipper_cap: 7FFFh with WCAP_K 0),
+    mov ax, [ffp_wcl + bx]      ; not multiplied every step of the stroke
+    jmp short .go1
 .down:
     or ax, ax
-    jle .d1
-    xor ax, ax                  ; let go: the drive is gone at once
+    jl .d1
+    mov ax, 0                   ; let go: the drive is gone at once
+    jg .d1
+    or di, di                   ; still, at its swing's end: the list's
+    jz .d1
+    cmp di, [ffq + FFQ_SWING0 + bx]
+    jne .d1
+    mov [ffs_fcap + bx], ax
+    mov si, ffp_fdn
+    jmp short .rest
 .d1:
     sub ax, [ffq + FFQ_ACC_DN]
     mov dx, [ffq + FFQ_W_DN]
     neg dx
     cmp ax, dx
-    jge .go
+    jge .go1
     mov ax, dx
-    jmp short .go
-.slow:
-    mov ah, al                  ; AH = the keys that changed
-    xor ah, [ffp_fkeys]
-    mov [ffp_fkeys], al
-    mov cx, ax                  ; CL = the keys, CH = those that changed
-    mov bp, 1                   ; BP = 0: one of them is moving
-    xor bx, bx                  ; BX = 2 i
-.f:
-    cmp byte [ffp_fst + bx], 0
-    je .run
-    test ch, [ffp_fkey + bx]    ; (its key's bit, the flipper's own: ffp_setup)
-    jz .p4
-    mov byte [ffp_fst + bx], 0
-.run:
-    mov ax, [ffs_fw + bx]       ; w
-    test cl, [ffp_fkey + bx]
-    jz .down
-    cmp ax, strict word 0       ; W_SOFT, ACC_UP2 and W_UP: constants, which
-..@ffp_i_ws equ $ - 2           ; ffp_setup writes here (a stroke's every step
-    jl .soft                    ; reads the three)
-    add ax, strict word 0
-..@ffp_i_a2 equ $ - 2
-.up:
-    cmp ax, strict word 0
-..@ffp_i_wu equ $ - 2
-    jg .wmax
-.wc:
-    cmp word [ffs_fcap + bx], 0 ; a capped stroke is a slow stroke: the rate
-    je .go                      ; held to cap x WCAP_K / 1024, WCAP_MIN at
-    cmp ax, [ffp_wcl + bx]      ; least - worked out ONCE, where the cap was
-    jle .go                     ; set (ffp_flipper_cap: 7FFFh with WCAP_K 0),
-    mov ax, [ffp_wcl + bx]      ; not multiplied every step of the stroke
-.go:
-    mov di, [ffs_fp + bx]       ; p0
+.go1:
     mov dx, di
     add dx, ax                  ; p
     cmp dx, [ffq + FFQ_SWING0 + bx]
-    jge .ptop
+    jl .lo
+    mov dx, [ffq + FFQ_SWING0 + bx]
+    xor ax, ax
+.lo:
     or dx, dx
-    jle .pbot
+    jg .p2
+    xor dx, dx
+    xor ax, ax
 .p2:
     mov [ffs_fp + bx], dx
     mov [ffs_fw + bx], ax
     sub dx, di
     mov [ffs_fd + bx], dx
-    jle .p3
-.p5:
-    xor bp, bp
-.p4:
-    inc bx
-    inc bx
-    cmp bx, strict byte 2 * FFE_NFLMAX ; (2 x the table's flippers: ffp_setup
-..@ffp_fmn equ $ - 1            ; writes it here)
-    jb .f
-    mov ax, bp
-    mov [ffp_frest], al
-    ret
-.ptop:
-    mov dx, [ffq + FFQ_SWING0 + bx]
-    xor ax, ax
-    or dx, dx
-    jg .p2
-.pbot:
-    xor dx, dx
-    xor ax, ax
-    jmp short .p2
-.p3:
+    jg .n
     mov word [ffs_fcap + bx], 0 ; p <= p0: the stroke is over, and the next
-    jl .p5                      ; one sets its own cap
+    jl .n                       ; one sets its own cap
     or ax, ax                   ; it did not move and has no speed: stopped, if
-    jnz .p5                     ; it is at an end (a stroke turned in the air
+    jnz .n                      ; it is at an end (a stroke turned in the air
     or di, di                   ; passes through a step like this)
     jz .st
     cmp di, [ffq + FFQ_SWING0 + bx]
-    jne .p5
+    jne .n
 .st:
-    mov byte [ffp_fst + bx], 1
-    jmp short .p4
+    mov word [ffp_fst + bx], 1
+    mov di, [ffe_nfl2]          ; (all of them: a place in the list is even)
+    mov al, 1
+.s:
+    and al, [ffp_fst - 2 + di]
+    dec di
+    dec di
+    jnz .s
+    mov [ffp_frest], al
+    jmp .n
 
 ; -----------------------------------------------------------------------------
 ; THE FLIPPER'S RANGE (the model's CAP0 rule). Three pieces, all here and in
@@ -771,6 +789,9 @@ ffp_flipper_cap:
     mov bx, [ffq + FFQ_WCAP_MIN]
 .wl:
     mov [ffp_wcl + si], bx
+    cmp bx, [ffq + FFQ_W_UP]    ; (a stroke the ball slows is not the list's)
+    jge .r
+    mov word [ffp_fst + si], 0
 .r:
     ret
 
@@ -1876,23 +1897,13 @@ ffp_setup:
     jmp .own
 .ours:
     ; EACH FLIPPER'S BOX, [ffp_fbox]: x lo, x hi, y lo, y hi from its pivot.
-    ; The model's FBOX either side - or, with its switch FBOX_FIT, the box
-    ; that fits the flipper's sweep (Sim.__init__: the tip at every fourth
-    ; pose and the last, with the pivot, FBOX_PAD round them)
+    ; The box that fits the flipper's sweep (Sim.__init__, its switch FBOX_FIT: the tip at
+    ; every fourth pose and the last, with the pivot, FBOX_PAD round them). The model's other
+    ; box, FBOX either side, is not here, and a table's tool refuses a model that asks for it
     mov si, ffo + FFO_FLIP
     mov di, ffp_fbox
     xor bx, bx                  ; BX = 2 i
 .bx:
-    cmp word [ffq + FFQ_FBOX_FIT], 0
-    jne .bfit
-    mov ax, [ffq + FFQ_FBOX]
-    mov [di + 2], ax
-    mov [di + 6], ax
-    neg ax
-    mov [di], ax
-    mov [di + 4], ax
-    jmp .bnext
-.bfit:
     xor ax, ax                  ; (the pivot itself)
     mov [di], ax
     mov [di + 2], ax
@@ -1943,7 +1954,6 @@ ffp_setup:
     add [di + 2], ax
     sub [di + 4], ax
     add [di + 6], ax
-.bnext:
     mov ax, [ffq + FFQ_K_W]     ; dir x K_W, the flipper's own (the hit's wk)
     cmp word [si + FFF_DIR], 0
     jg .bkw
@@ -1962,12 +1972,18 @@ ffp_setup:
     mov ax, [ffq + FFQ_E_FLIP]  ; a strike's bounce: 256 + E_FLIP
     inc ah
     mov [ffp_efl], ax
-    mov ax, [ffq + FFQ_W_SOFT]  ; the stroke's three constants, into its lines
-    mov [..@ffp_i_ws], ax
-    mov ax, [ffq + FFQ_ACC_UP2]
-    mov [..@ffp_i_a2], ax
-    mov ax, [ffq + FFQ_W_UP]
-    mov [..@ffp_i_wu], ax
+    mov di, ffp_fup             ; A STROKE'S RATES FROM REST (ffp_flippers_move), up and
+    mov bp, [ffq + FFQ_ACC_UP]  ; back: the rule's own, to the one that stays
+    mov dx, [ffq + FFQ_ACC_UP2]
+    mov cx, [ffq + FFQ_W_UP]
+    call .list
+    mov di, ffp_fdn
+    xor bp, bp
+    sub bp, [ffq + FFQ_ACC_DN]
+    mov dx, bp
+    xor cx, cx
+    sub cx, [ffq + FFQ_W_DN]
+    call .list
     mov word [ffp_fany], 0FFFFh
     mov word [ffp_fany + 2], 0
     mov si, ffo + FFO_FLIP
@@ -2198,6 +2214,40 @@ ffp_setup:
 .b2:
     stosw
     ret
+; the rates of a stroke from rest at DI: BP the first's gain, DX that of one at FFQ_W_SOFT or
+; over, CX the rate that stays. Each is its rate and where the next is; with no room for all of them
+; the rule goes on behind the last. Clobbers AX, BX, BP, DI
+.list:
+    push si
+    lea si, [di + 4 * FFP_NRATE - 4]
+    xor ax, ax
+.l1:
+    cmp ax, [ffq + FFQ_W_SOFT]
+    jl .l2
+    mov bp, dx
+.l2:
+    add ax, bp
+    mov bx, ax                  ; there? (AX - CX has not CX's other sign)
+    sub bx, cx
+    xor bx, cx
+    js .l3
+    xchg ax, cx
+    stosw
+    lea ax, [di - 2]
+    stosw
+    pop si
+    ret
+.l3:
+    stosw
+    lea bx, [di + 2]
+    mov [di], bx
+    inc di
+    inc di
+    cmp di, si
+    jbe .l1
+    mov word [di - 2], 0
+    pop si
+    ret
 ; AX = an angle: AX = r14(len x SIN[AX]), the flipper at SI. Clobbers DX
 .tip:
     push bx
@@ -2239,7 +2289,10 @@ ffp_reset:
 ; what the flippers' two routines remember (set by ffp_setup and ffp_reset; the
 ; rest of the physics' words are ffeng.asm's)
     align 2, db 0
-ffp_fst:    times FFE_NFLMAX dw 0       ; a byte in each: this flipper has stopped
+ffp_fst:    times FFE_NFLMAX dw 0       ; 1: this flipper has stopped; else where in the lists it is, or 0: the rule
+FFP_NRATE   equ 7                       ; (six at 140 steps a second; with more the rule goes on)
+ffp_fup:    times 2 * FFP_NRATE dw 0    ; a stroke's rates from rest, up...
+ffp_fdn:    times 2 * FFP_NRATE dw 0    ; ...and back
 ffp_cp:     times FFE_NFLMAX dw 0       ; the place whose angle's cosine and sine
 ffp_cc:     times FFE_NFLMAX dw 0       ; these are
 ffp_cs:     times FFE_NFLMAX dw 0
@@ -2248,7 +2301,7 @@ ffp_gr3:    dw 0                        ; FFFFh with FRIC_N 3
 ffp_vlim:   dw 0                        ; the usual speed's end
 ffp_kwd:    times FFE_NFLMAX dw 0       ; dir x K_W, a flipper
 ffp_efl:    dw 0                        ; 256 + E_FLIP
-ffp_fkey:   times FFE_NFLMAX dw 0       ; a byte in each: the flipper's key (FFF_KEY)
+ffp_fkey:   times FFE_NFLOWN dw 0       ; a byte in each: the flipper's key (FFF_KEY; a table's own flippers: ffe_homes)
 ffp_mst:    dw 0                        ; ffp_mhit: where the move's start is kept
 ffp_rows:   dw 0                        ; the map's rows, and the regions grid's bytes
 ffp_regb:   dw 0
