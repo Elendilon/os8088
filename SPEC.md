@@ -12523,9 +12523,10 @@ or generation service is part of a guest load or a build.
 - **Cursor vs ISR**: the mouse ISR never draws while `gfx_lock_flag` is set
   **or while `cur_level` < 0** (cursor refcount-hidden — the save-under
   buffer is only valid while the cursor is drawn); in either case it only
-  updates `mouse_x/mouse_y`, sets `cur_dirty`, and returns. `cursor_show`
-  (called from gfx_unlock or directly) redraws at the latest position,
-  clearing `cur_dirty`. Only when the lock is free AND `cur_level` >= 0 does
+  updates `mouse_x/mouse_y` and returns: the position is the whole of the
+  catch-up (`cur_dirty` was stored beside it and read by nothing, and went in
+  kernel size pass 25). `cursor_show` (called from gfx_unlock or directly)
+  redraws at the latest position. Only when the lock is free AND `cur_level` >= 0 does
   the ISR itself move the cursor (restore save-under at old position, save +
   draw at new). The ISR runs with IF=0 throughout — it cannot race a task
   that is *inside* the lock's cli window (and nothing it calls may `sti`,
@@ -15641,7 +15642,7 @@ this test, and its rows 0-3 are clear of everything §88.14.3 puts at row 4.
   the fix is an early `test byte [mouse_btn], 2` / `jz` in `ui_rdown`.
   Move the cursor per §7 (draw only when
   `gfx_lock_flag` is clear AND `cur_level` >= 0; otherwise just update
-  position and set `cur_dirty`). Send EOI (AL=0x20 → port 0x20) — the BIOS
+  the position). Send EOI (AL=0x20 → port 0x20) — the BIOS
   handles neither IRQ4 nor IRQ3 for us, and both are on the master 8259, so
   it is the same non-specific EOI either way. `cld` before any string op;
   never `sti`.
@@ -30745,7 +30746,7 @@ launch.
 
 **One compare in `mou_apply`.** The ISR already defers on two conditions — the
 lock held, or `cur_level` < 0 — and this is the third: while `[fpg_on]` is set
-it sets `[cur_dirty]` and returns, exactly as it does under a lock. Nothing
+it updates the position and returns, exactly as it does under a lock. Nothing
 this module draws can then interleave with anything the cursor does, on any
 adapter, because the cursor does nothing.
 
@@ -274344,7 +274345,8 @@ paragraph padding), and `make budget-check` passes on all four kernels. So
 the merge keeps main's code and none of the pass: the VMware pointer code
 is main's byte for byte, and the rows that covered the cuts (`vmmouse`,
 `vblkemu`, `pxsmove`, `autostart`) now cover main's code, unchanged by this
-feature.
+feature. (Kernel size pass 25 took `vmm_poll`'s half of the cuts again, on
+main's code: the one bracket and `vmm_dsp` written in line, -44.)
 
 **kern_mega's size pass at the merge with main's joystick (the owner's
 choice, D10, 2026-11-30).** Main at `492027cb4` (#410, §137) left kern_mega's

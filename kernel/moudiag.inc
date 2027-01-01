@@ -684,6 +684,8 @@ mdb_step:
 ; -----------------------------------------------------------------------------
 mdb_enter:
     push ax
+    push bx                     ; mou_pall spends BX and DX (kernel size pass
+    push dx                     ; 25), and mdb_step's caller is promised both
     cmp byte [mdb_ph], 1
     jne .c
     mov byte [mdb_hold], 1
@@ -707,6 +709,8 @@ mdb_enter:
     mov word [mdb_low], MOU_RSTLOW
     call mdb_pin
 .out:
+    pop dx
+    pop bx
     pop ax
     ret
 %endif
