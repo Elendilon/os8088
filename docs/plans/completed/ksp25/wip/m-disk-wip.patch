@@ -1,0 +1,2659 @@
+diff --git a/kernel/compress.inc b/kernel/compress.inc
+index 86c8b67ef..d791b7ce8 100644
+--- a/kernel/compress.inc
++++ b/kernel/compress.inc
+@@ -310,7 +310,7 @@ cmz_pack:
+     cld                         ; head clear below wants AX for the fill
+ %ifdef KERN_MEGA
+     push ax                     ; kern_mega: the tables through MEGA_SEL_K2,
+-    push di                     ; aimed ONCE - cmz_probe and cmz_fill load
++    push di                     ; aimed ONCE - cmz_probe and .fill load
+     mov ax, bx                  ; [cmz_tseg] at every position, so it holds
+     mov di, MEGA_SEL_K2         ; the selector. The source is K0 and the
+     call COLD_SEG:mega_kaimf    ; output K1 (KSEG, KERN-MEGA-MEMORY-PLAN
+@@ -351,32 +351,22 @@ cmz_pack:
+     pop es
+     mov di, cmz_nabs
+     mov ax, cx
+-    stosw                       ; cmz_nabs
+-    xchg ax, si
+-    stosw
+-    xchg ax, si
+-    stosw                       ; cmz_rn
+-    xchg ax, si
+-    stosw
+-    xchg ax, si
+-    stosw                       ; cmz_rstop
+-    xchg ax, si
++    mov cx, 3
++.len3:
++    stosw                       ; cmz_nabs, cmz_rn and cmz_rstop: the length,
++    xchg ax, si                 ; three times
+     stosw
+     xchg ax, si
++    loop .len3
+     sub ax, CMZ_SLACK
+     sbb si, 0
+     stosw                       ; cmz_rlim
+     xchg ax, si
+     stosw
+     xor ax, ax
+-    mov cx, (cmz_koa - cmz_dl) / 2
++    mov cl, (cmz_koa + 4 - cmz_dl) / 2  ; (CH is 0: the loop's)
+     rep stosw                   ; cmz_dl, cmz_sbase, cmz_obase, cmz_mx, cmz_ksa
+-    inc ax
+-    inc ax
+-    stosw                       ; cmz_koa = 2
+-    dec ax
+-    dec ax
+-    stosw
++    mov byte [es:di-4], 2       ; ...and cmz_koa with them, which is 2
+ 
+     ; --- head[] starts EMPTY, and prev[] DOES NOT NEED TO -------------------
+     ; A head slot left from the last file names a position in a buffer that is
+@@ -484,36 +474,62 @@ cmz_pack:
+     jae .oend                   ; the bail - or 32KB, and a slide
+ 
+     call cmz_probe              ; AX = the match length, DX = its offset
+-    or ax, ax
+-    jz .lit
++    mov bp, ax                  ; BP = the positions this symbol covers, to
++    or ax, ax                   ; .fill: BP is free - cmz_pack's own value
++    jnz .match                  ; went into DS at the first KSEG above
++
++    ; --- a literal: a 0 bit (CF = 0, the `or`'s) and the byte ---------------
++    call cmz_bit
++    movsb                       ; DS:SI -> ES:DI IS source -> output...
++    dec si                      ; ...and SI back on the position, which goes
++    inc bp                      ; into the table below: one of them
++
++    ; --- every position the symbol covers goes into the chain (SPEC.md
++    ; 20.15.1), a literal's one as a match's many. It is worth 2.5 points of
++    ; the 5.7 this encoder beats the build's LZ4 by: nothing else would ever
++    ; put them there, and a later position matching INTO the middle of an
++    ; earlier match is common. A hash and two stores a position and no walk.
++    ; Written in at its one site (kernel size pass 25: it was cmz_fill, with
++    ; cmz_ins under it - seven pushes and pops a symbol and a call and a
++    ; return a position, for registers the loop does not hold: AX, BX, CX and
++    ; DX are all rewritten at .next and by the probe). ES is the table for
++    ; the run and the output again after it
++.fill:
++    push es
++    mov dx, [cs:cmz_n]
++    sub dx, CMZ_MIN             ; the last position a three-byte hash exists
++    mov es, [cs:cmz_tseg]       ; at, and cmz_n is over CMZ_SLACK so this
++.one:                           ; cannot borrow
++    cmp si, dx
++    ja .filled                  ; ...the tail, where cmz_probe would refuse too
++    call cmz_hash               ; BX = &head[h]
++    mov cx, [es:bx]
++    mov [es:bx], si             ; head[h] = SI...
++    mov bx, si
++    and bx, [cs:cmz_mask]
++    add bx, bx
++    mov [es:bx+CMZ_PREV], cx    ; ...and prev[SI] = what head[h] was
++    inc si
++    dec bp
++    jnz .one
++.filled:
++    add si, bp                  ; past what the tail left out (BP, 0 without
++    pop es                      ; one): SI is the symbol's end either way
++    jmp .next
+ 
+     ; --- the match: a 1 bit, gamma(len), gamma((off>>8)+2), off's low byte ---
++.match:
+     stc                         ; (os88lz.py's lzb_compress, in that order)
+-    call cmz_bit                ; cmz_bit and cmz_gamma both keep AX and DX,
+-    call cmz_gamma              ; so AX is still the length and DX the offset
+-    xchg ax, dx                 ; AX = the offset, DX = the length
+-    push ax
+-    mov al, ah                  ; off >> 8 - under 0x40, the offset being at
++    call cmz_bit                ; cmz_bit keeps AX and DX; cmz_gamma spends
++    call cmz_gamma              ; AX and CX and keeps DX, the offset
++    mov al, dh                  ; off >> 8 - under 0x40, the offset being at
+     cbw                         ; most the window's mask, so CBW zeroes AH
+     inc ax
+     inc ax                      ; (off >> 8) + 2, which is >= 2 by
+     call cmz_gamma              ; construction - a gamma cannot code 1
+-    pop ax
++    xchg ax, dx
+     stosb                       ; ...and the offset's low byte, raw
+-    xchg ax, dx                 ; AX = the length again
+-    call cmz_fill               ; every position the match covers goes in
+-    add si, ax
+-    jmp .next
+-
+-.lit:
+-    clc
+-    call cmz_bit
+-    mov al, [si]
+-    stosb
+-    mov ax, 1                   ; ...and this one position goes in, through
+-    call cmz_fill               ; the same routine: a literal is a match of
+-    inc si                      ; length one as far as the table cares
+-    jmp .next
++    jmp short .fill
+ 
+ .send:
+     or si, si
+@@ -552,12 +568,14 @@ cmz_pack:
+     mov ax, [cs:cmz_nabs]
+     mov dx, [cs:cmz_nabs+2]
+     sub ax, [cs:cmz_ksa]
+-    sbb dx, [cs:cmz_ksa+2]      ; T
+-    or dx, dx
++    sbb dx, [cs:cmz_ksa+2]      ; T (and ZF = its high word is 0)
+     jnz .tail                   ; a tail the T word cannot count
+-    cmp ax, LZ_ESC
+-    je .tail                    ; ...or one it cannot say: 0xFFFF is the
+-                                ; filter's escape (SPEC.md 20.13.9.4)
++    inc ax
++    jz .tail                    ; ...or one it cannot say: 0xFFFF is the
++    dec ax                      ; filter's escape (SPEC.md 20.13.9.4)
++%if LZ_ESC != 0xFFFF
++  %error "cmz_pack tests the T word against LZ_ESC with an inc"
++%endif
+ %ifdef CMZ_STREAM
+     CSDO mov [CSEG cmz_tl], ax   ; (the streamed ending's: the whole one has CX)
+ %endif
+@@ -624,8 +642,8 @@ cmz_pack:
+     xchg di, ax                 ; ...or still in the window: DI goes back to
+     jmp short .src              ; it and what was past it is simply dropped
+ .cutout:
+-    mov cx, di                  ; EVERYTHING to the disk, then back to the
+-    add cx, 8                   ; cluster below the cut: re-read from there,
++    lea cx, [di+8]              ; EVERYTHING to the disk, then back to the
++                                ; cluster below the cut: re-read from there,
+     call cmz_oflush             ; truncate there (OSAPI_FILE_WRITE_AT with a
+     mov ax, [cs:cmz_clb]        ; count of 0, 18.4.7.5), and the window
+     neg ax                      ; starts again at it
+@@ -658,8 +676,9 @@ cmz_pack:
+     mov cx, CMZ_SBUF
+     call cmz_sfetch
+     mov cx, [cs:cmz_tl]
++    jcxz .tend
+ .tb:                            ; the tail, a byte at a time: the source
+-    jcxz .tend                  ; window slides and refills under it, the
++                                ; window slides and refills under it, the
+     or si, si                   ; output window slides and flushes under it
+     jns .t1
+     push cx
+@@ -673,23 +692,22 @@ cmz_pack:
+     pop cx
+ .t2:
+     movsb
+-    dec cx
+-    jmp short .tb
++    loop .tb
+ .tend:
+     cmp byte [cs:cmz_wrote], 0
+     jne .late
+     mov ax, [cs:cmz_tl]         ; nothing written yet: the T word goes in
+     mov [es:0], ax              ; with the stream's first bytes
+ .late:
+-    mov cx, di                  ; ...and the last of it, header's 8 bytes
+-    add cx, 8                   ; included while nothing has been written
++    lea cx, [di+8]              ; ...and the last of it, header's 8 bytes
++                                ; included while nothing has been written
+     push word [cs:cmz_wrote]
+     call cmz_oflush
+     pop ax
+     or al, al
+     jz .popj                    ; (the `jmp .pop` below: a free trampoline)
+     xor ax, ax                  ; the T word was written as 0 with the first
+-    xor dx, dx                  ; 16KB, so the first sector comes back, takes
++    cwd                         ; 16KB, so the first sector comes back, takes
+     mov cx, [cs:cmz_clb]        ; it, and goes out again IN PLACE
+     mov bx, dwf_dskw_read_at
+     call cmz_tio
+@@ -840,7 +858,7 @@ cmz_move:
+ ; clobbers: AX, flags
+ ;
+ ; cmz_n is the source's end from DS, clamped to 0xFFFF - what cmz_probe and
+-; cmz_fill measure "bytes left" against, and a clamp is exact for both because
++; .fill measure "bytes left" against, and a clamp is exact for both because
+ ; neither asks past SI + CMZ_MAXM. cmz_nchk is where the parse STOPS - the end,
+ ; clamped to 32KB: SI reaching it is either the stop or the
+ ; moment to slide. cmz_lim is the bail from ES, clamped to 32KB the same way.
+@@ -1232,24 +1250,35 @@ cmz_prog:
+ ; in:  DS = the source, SI = the position
+ ; out: AX = the match length (0 = none, else >= CMZ_MIN), DX = its offset
+ ;      when AX is not 0
+-; clobbers: AX BX CX DX, flags. SI, DI, DS, ES and BP come back.
++; clobbers: AX BX CX DX BP, flags. SI, DI, DS and ES come back. (BP is not
++;      banked: cmz_pack, the one caller, holds nothing in it - its own value
++;      went into DS before the loop - and loads the symbol's length there next.)
+ ;
+-; IT DOES NOT INSERT. The caller does, through cmz_fill, after the symbol is
++; IT DOES NOT INSERT. The caller does, at .fill, after the symbol is
+ ; emitted - which is what makes a position findable from the NEXT one and
+ ; keeps the chain in strictly decreasing order.
+ ;
+ ; The walk is hand-rolled and not `repe cmpsb`, because BOTH operands are in
+ ; the SOURCE and that instruction compares DS:SI with ES:DI - ES is the table
+-; here, DI the output's write pointer, and giving either up would cost a
+-; segment load per candidate. An 8088's `cmpsb` is ~22 cycles an iteration
+-; anyway, so the trade is small and it is paid where the registers are scarce.
++; here, and a segment load per candidate would cost more than it saved.
++;
++; THE WALK'S STATE IS ALL REGISTERS (kernel size pass 25): BP the position,
++; DX where a walk must stop (the position plus the most a match could be), DI
++; where the best walk so far stopped - so "longer than the best" is one
++; compare of two registers and the length is never counted, it is SI less BP
++; at the end - AH the candidates left, and AL the byte under `lodsb`. It was
++; three cells of this image (the position, the most, the best) read or
++; written through CS at every candidate and a fourth compare through CS at
++; every BYTE. The decisions are the same ones in the same order - the first
++; of the longest candidates wins, a walk that reaches the end of what could
++; match ends the chain - which tests/lzcomp.py holds to the host's model
++; byte for byte.
+ ;
+ ; FEWER THAN THREE BYTES LEFT is asked FIRST, before anything is banked, and
+ ; answered by the two instructions above the label (driver size pass 2): the
+ ; answer at .none was out of a short jump's reach, so the test was a `jnc`
+ ; over a near jmp - taken, at every position the pack makes. Now it is a
+-; short `jb` not taken, the same bytes. cmz_pos is the walk's alone and is
+-; written only when there is a walk; mega_dsimg keeps AX and the flags.
++; short `jb` not taken, the same bytes. mega_dsimg keeps AX and the flags.
+ ; -----------------------------------------------------------------------------
+ cmz_short:
+     xor ax, ax
+@@ -1259,62 +1288,58 @@ cmz_probe:
+     sub ax, si
+     cmp ax, CMZ_MIN
+     jb cmz_short                ; fewer than three bytes left to match
+-    push si
+-    push bp
++    push di
+     push es
+-    CSDO_ON                     ; (per POSITION: ONE far call on kern_mega,
+-    mov [CSEG cmz_pos], si      ; where this was three - DISKOPS.DRV has no
+-    cmp ax, CMZ_MAXM            ; door, so it is inline as CSDOF's was)
++    mov bp, si                  ; BP = the position, for every walk's start
++    mov di, si                  ; DI = where the BEST walk so far stopped:
++    cmp ax, CMZ_MAXM            ; nothing yet
+     jbe .most
+     mov ax, CMZ_MAXM            ; ...and never past SI + 32KB (SPEC.md
+ .most:                          ; 20.15.4), which the slide relies on
+-    mov [CSEG cmz_most], ax     ; ...and the most a match here could be
+-
++    add ax, si
++    xchg ax, dx                 ; DX = where a walk must stop: the position
++                                ; plus the most a match here could be
+     mov ax, si                  ; lo = SI - mask: the oldest position still in
+     sub ax, [cs:cmz_mask]       ; the window. It borrows for the whole of the
+     jnc .havelo                 ; first window, where every position qualifies
+     xor ax, ax
+ .havelo:
+-    mov [CSEG cmz_lo], ax
+-    mov word [CSEG cmz_best], 0
+-    CSDO_OFF
++    CSDOF mov [CSEG cmz_lo], ax ; (per POSITION: the far call inline)
+ 
+     call cmz_hash               ; BX = &head[h], a word into the block
+     mov es, [cs:cmz_tseg]
+     mov cx, [es:bx]             ; the newest position with this hash
+-    mov bp, CMZ_DEPTH
++    mov ah, CMZ_DEPTH           ; AH = candidates left: AL is the walk's
+ .chain:
+-    cmp cx, CMZ_NIL
+-    je .fin
++    inc cx                      ; CMZ_NIL is 0xFFFF: the chain's end
++    jz .fin
++    dec cx
+     cmp cx, [cs:cmz_lo]
+     jb .fin                     ; out of the window, and so is everything
+                                 ; behind it - the chain descends
+     mov bx, cx                  ; DS:BX = the candidate
+-    xor ax, ax
+-    mov si, [cs:cmz_pos]
++    mov si, bp
+ .walk:
+-    mov dl, [bx]                ; DL, which nothing in the walk holds: DX is
+-    cmp dl, [si]                ; the OUTPUT and is written at .fin/.none.
+-    jne .stop                   ; It was AL behind a push/pop of AX - two
+-                                ; bytes and ~27 cycles a compared byte more
++    lodsb                       ; ovlchk: lods DS = the source
++    cmp al, [bx]
++    jne .stop
+     inc bx
+-    inc si
+-    inc ax
+-    cmp ax, [cs:cmz_most]
++    cmp si, dx
+     jb .walk
+-.stop:
+-    cmp ax, [cs:cmz_best]
+-    jbe .nextc
+-    CSDO_ON
+-    mov [CSEG cmz_best], ax
+-    mov dx, [cs:cmz_pos]        ; DX, free once the walk is done: AX is
+-    sub dx, cx                  ; still the length, for the test below
+-    mov [CSEG cmz_boff], dx
+-    CSDO_OFF
+-    cmp ax, [cs:cmz_most]
+-    jae .fin                    ; it reached the end of the input: nothing
+-.nextc:                         ; behind it in the chain can beat that
+-    dec bp
++    mov ah, 1                   ; it reached the end of what could match:
++    SKIPF1                      ; nothing behind it in the chain can beat
++.stop:                          ; that, so it is the last candidate - and SI
++    dec si                      ; is past DI, so it is taken below.
++                                ; (.stop: SI back on the byte that differed,
++                                ; the position plus this walk's length)
++    cmp si, di
++    jbe .nextc                  ; no longer than the best: the FIRST wins
++    mov di, si
++    mov bx, bp                  ; (BX is free once the walk is done)
++    sub bx, cx
++    CSDOF mov [CSEG cmz_boff], bx
++.nextc:
++    dec ah
+     jz .fin
+     mov bx, cx
+     and bx, [cs:cmz_mask]
+@@ -1322,17 +1347,18 @@ cmz_probe:
+     mov cx, [es:bx+CMZ_PREV]
+     jmp .chain
+ .fin:
+-    mov ax, [cs:cmz_best]
++    mov ax, di
++    sub ax, bp                  ; the best walk's length
+     cmp ax, CMZ_MIN
+     jb .none
+     mov dx, [cs:cmz_boff]
+-    jmp short .out
++    SKIPCX2                     ; (CX is this routine's to spend)
+ .none:
+     xor ax, ax                  ; (DX is then not an offset: the one caller
+-.out:                           ; reads it only after a match)
++                                ; reads it only after a match)
++    mov si, bp
+     pop es
+-    pop bp
+-    pop si
++    pop di
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+@@ -1354,153 +1380,69 @@ cmz_hash:
+     xchg bx, ax
+     ret
+ 
+-; -----------------------------------------------------------------------------
+-; cmz_ins - record the position at SI in the chain (module internal)
+-; in:  DS = the source, ES = the table block, SI = a position with at least
+-;      CMZ_MIN bytes left
+-; clobbers: AX BX CX, flags
+-; -----------------------------------------------------------------------------
+-cmz_ins:
+-    call cmz_hash
+-    mov cx, [es:bx]
+-    mov [es:bx], si             ; head[h] = SI...
+-    mov bx, si
+-    and bx, [cs:cmz_mask]
+-    add bx, bx
+-    mov [es:bx+CMZ_PREV], cx    ; ...and prev[SI] = what head[h] was
+-    ret
+-
+-; -----------------------------------------------------------------------------
+-; cmz_fill - record AX positions from SI (module internal)
+-; in:  DS = the source, SI = the first, AX = how many (a match's length, or 1
+-;      for a literal)
+-; clobbers: the flags. Every register comes back, ES included.
+-;
+-; EVERY POSITION A MATCH COVERS GOES IN, and it is worth 2.5 points of the 5.7
+-; this encoder beats the build's LZ4 by: nothing else would ever put them
+-; there, and a later position matching INTO the middle of an earlier match is
+-; common. It costs a hash and two stores per byte and no walk, so it is paid
+-; where the parse was already free.
+-;
+-; ES is swapped ONCE for the whole run rather than per position, which is the
+-; only reason this is a routine and not three lines at the call site.
+-; -----------------------------------------------------------------------------
+-cmz_fill:
+-    push ax
+-    push bx
+-    push cx
+-    push dx
+-    push si
+-    push bp
+-    push es
+-    mov bp, ax
+-    or bp, bp
+-    jz .out
+-    mov dx, [cs:cmz_n]
+-    sub dx, CMZ_MIN             ; the last position a three-byte hash exists
+-    mov es, [cs:cmz_tseg]       ; at, and cmz_n is over CMZ_SLACK so this
+-.one:                           ; cannot borrow
+-    cmp si, dx
+-    ja .out                     ; ...the tail, where cmz_probe would refuse too
+-    call cmz_ins
+-    inc si
+-    dec bp
+-    jnz .one
+-.out:
+-    pop es
+-    pop bp
+-    pop si
+-    pop dx
+-    pop cx
+-    pop bx
+-    pop ax
+-    ret
+-
+ ; -----------------------------------------------------------------------------
+ ; cmz_bit - append one bit to the output, CF = its value (module internal)
+-; clobbers: the flags, and DI advances when a tag byte is opened
++; clobbers: BX and the flags, and DI advances when a tag byte is opened. AX,
++;           CX and DX come back: cmz_gamma counts in CX across it, and the
++;           match's length and offset ride AX and DX
+ ;
+ ; TAG BYTES, MSB FIRST - os88lz.py's _BitOut, which is that way round so the
+ ; 8086 READER can carry the tag in DL behind a guard bit and spend no register
+-; on a counter (kernel/lz.inc's LZ_GETBIT).
++; on a counter (kernel/lz.inc's LZ_GETBIT). [cmz_tbit] is the NEXT bit's MASK
++; in the open tag byte - 80h down to 01h, and 0 when none is open - so a 1 is
++; an OR of that byte and no bit is shifted into place (kernel size pass 25:
++; it was a count, shifted by CL for every 1, with cmz_room under it as a
++; second call and AX, CX and BX banked round the pair - per BIT).
+ ; -----------------------------------------------------------------------------
+ cmz_bit:
+-    push ax
+-    push cx
+-    sbb cx, cx                  ; CX = 0 for a 0, nonzero for a 1 (cmz_room
+-    call cmz_room               ; keeps CX; its `cmp` spends CF)
+-    CSDOF dec byte [CSEG cmz_tbit] ; (per BIT: the far call inline)
+-    jcxz .out
+-    mov cl, [cs:cmz_tbit]
+-    mov al, 1
+-    shl al, cl
+-    push bx
+-    mov bx, [cs:cmz_tofs]
+-    or [es:bx], al              ; ...INTO THE STREAM, where the tag byte lives:
+-    pop bx                      ; cmz_room wrote it 0 and only a 1 changes it,
+-                                ; so a stream that ends mid-tag is still whole
+-                                ; and a 0 writes nothing at all. (It was a CS
+-                                ; copy, OR'd and then stored back on EVERY
+-                                ; bit, 0s included.) Both slides carry the
+-.out:                           ; open byte with them - cmz_oslide's banner
+-    pop cx
+-    pop ax
+-    ret
+-
+-; cmz_room - make sure a tag byte is open (module internal)
+-cmz_room:
+-    cmp byte [cs:cmz_tbit], 0
++    sbb bx, bx                  ; BX = -1 for a 1, 0 for a 0 (the `cmp` spends
++    cmp byte [cs:cmz_tbit], 0   ; CF): is a tag byte open?
+     jne .have
+     CSDO_ON
+     mov [CSEG cmz_tofs], di
+-    mov byte [CSEG cmz_tbit], 8
++    mov byte [CSEG cmz_tbit], 0x80
+     CSDO_OFF
++    mov byte [es:di], 0         ; ...reserved in the output, written 0: only a
++    inc di                      ; 1 changes it, so a stream that ends mid-tag
++.have:                          ; is still whole and a 0 writes nothing at all
++    inc bx                      ; ZF = this bit is a 1
++    jnz .adv
++    mov bx, [cs:cmz_tofs]
+     push ax
+-    xor al, al
+-    stosb                       ; ...reserved in the output, filled in above
+-    pop ax
+-.have:
+-    ret
++    mov al, [cs:cmz_tbit]       ; ...INTO THE STREAM, where the tag byte
++    or [es:bx], al              ; lives. Both slides carry the open byte with
++    pop ax                      ; them - cmz_oslide's banner
++.adv:
++    CSDOF shr byte [CSEG cmz_tbit], 1 ; (per BIT: the far call inline) 0 after
++    ret                         ; the eighth: no tag byte is open
+ 
+ ; -----------------------------------------------------------------------------
+ ; cmz_gamma - the interlaced Elias code os88lz.py writes (module internal)
+-; in:  AX = the value, >= 2
+-; clobbers: the flags, and DI through cmz_bit
++; in:  AX = the value, >= 2 (both sites: a length of CMZ_MIN or more, and an
++;      offset's high byte plus two)
++; clobbers: AX BX CX, the flags, and DI through cmz_bit
+ ;
+ ; Bits of the value from one below the top down to 0, each followed by a
+ ; continuation bit - 1 while more follow, 0 on the last. The top bit is
+-; implicit, which is why the value may not be 1.
++; implicit, which is why the value may not be 1. The value is shifted LEFT
++; until its top bit falls out, which leaves the bits to send at AX's top and
++; their count in CX: each is then one `shl` away (kernel size pass 25 - it
++; searched for the top bit with a shift by CL a turn, and shifted again by CL
++; for every bit sent).
+ ; -----------------------------------------------------------------------------
+ cmz_gamma:
+-    push ax
+-    push cx
+-    push dx
+-    mov dx, ax
+-    mov cl, 15                  ; find the top bit
++    mov cx, 16
+ .top:
+-    mov ax, dx
+-    shr ax, cl
+-    test al, 1
+-    jnz .got
+-    dec cl
+-    jnz .top
+-.got:
+-    or cl, cl
+-    jz .out                     ; a value of 1: nothing after the implicit bit
+-    dec cl
++    dec cx
++    shl ax, 1
++    jnc .top                    ; CX = the bits under the top one, 1..15
+ .emit:
+-    mov ax, dx
+-    shr ax, cl
+-    shr ax, 1                   ; CF = bit CL of the value
++    shl ax, 1                   ; CF = the next bit down
++    call cmz_bit                ; (keeps AX and CX)
++    cmp cx, 2                   ; CF = 1 on the last bit...
++    cmc                         ; ...so CF = more follow: the continuation
+     call cmz_bit
+-    add cl, 0xFF                ; CF = more bits follow (CL was not 0), and
+-    call cmz_bit                ; CL is one less: the continuation bit
+-    cmp cl, 0xFF
+-    jne .emit                   ; ...and CL wrapped exactly when that was a 0
+-.out:
+-    pop dx
+-    pop cx
+-    pop ax
++    loop .emit
+     ret
+ 
+ 
+@@ -1831,8 +1773,60 @@ cmz_compress:
+                                     ; or CLEARS it, which is what a package
+                                     ; needs: a `.o88` begins 'O8' and carries
+                                     ; its own
++.pct:                           ; (cmz_stream's ending too)
+     call cmz_drop
+-    call cmz_pct                ; 'Compressed to 47%'
++    ; ...and into cmz_pct: 'Compressed to 47%', CF = 0
++
++; -----------------------------------------------------------------------------
++; cmz_pct - 'Compressed to 47%' (SPEC.md 22.22)
++; in:  [cs:cmz_z] = the packed length, [cs:cmz_p] = what the file occupied
++; out: CF = 0 - the verb's "the file changed", which both arms end on
++; clobbers: AX BX CX DX DI, flags. Nothing is banked (kernel size pass 25):
++;      both arms end here and return into cmz_verb, whose epilogue (clo_x6)
++;      restores BX, CX, DX and DI, and a CF = 0 answer carries no AX
++;
++; THE PERCENTAGE AND NOT THE TWO SIZES, because the sizes are on the listing
++; behind the toast and the ratio is what the operation was for. Neither the
++; multiply nor the divide can overflow: both halves are brought under 65,536
++; first, and the quotient is under 100, by the `jae .rworse` that got us here
++; - which is also why two digits is the whole of the conversion.
++; -----------------------------------------------------------------------------
++cmz_pct:
++    mov di, cmz_buf             ; ...which FOLLOWS cmz_s_done (asserted at the
++                                ; scratch), so the digits complete the sentence
++                                ; in place and nothing is copied
++    mov ax, [cs:cmz_z]          ; the FILE, header included: both arms store
++    mov dx, [cs:cmz_z+2]        ; the whole length rather than the stream's
++    mov bx, [cs:cmz_p]
++    mov cx, [cs:cmz_p+2]
++.fit:                           ; both halves shifted together until the old
++    jcxz .fits                  ; size is one word: the ratio is what is
++    shr cx, 1                   ; printed, and two digits of it survive any
++    rcr bx, 1                   ; shift this can make (SPEC.md 22.22.4)
++    shr dx, 1
++    rcr ax, 1
++    jmp short .fit
++.fits:
++    mov cx, 100
++    mul cx                      ; DX:AX = the new size in hundredths...
++    div bx                      ; ...over the old, so AX is the percentage
++    cmp ax, 99
++    jbe .pct
++    mov ax, 99                  ; the shift can round the two to one number;
++.pct:                           ; the file DID get smaller, so it says 99
++    aam                         ; AH = tens, AL = units: AX is under 100
++    add ax, '00'
++    CSDO_ON
++    cmp ah, '0'
++    je .ones
++    mov [CSEG di], ah
++    inc di
++.ones:
++    mov [CSEG di], al
++    mov word [CSEG di+1], '%'   ; ...and the NUL, the word's high byte
++    CSDO_OFF
++    mov ax, cmz_s_done
++    call cmz_say
+     clc
+     ret
+ 
+@@ -1973,27 +1967,20 @@ cmz_stream:
+     call COLD_SEG:dwf_dskw_rename
+     jc .ferr                    ; the result is on the disk, under the
+                                 ; temporary name - which the listing shows
+-    call cmz_drop
+-    call cmz_pct
+-    clc
+-    ret
++    jmp cmz_compress.pct        ; the claim back, the ratio said, CF = 0
+ 
+ .pfail:
+     cmp ax, 2
+     je .ioerr
+-    push ax                     ; a refusal at the END of the pass: whatever
+-    call .rmnew                 ; went to the disk goes
+-    pop ax
+-    or ax, ax
++    call .rmnew                 ; a refusal at the END of the pass: whatever
++    or ax, ax                   ; went to the disk goes (AX kept)
+     jz .worse
+     mov ax, cmz_s_tail
+     jmp short .rsay
+ .ioerr:
+     mov ax, [cs:cmz_err]
+ .rmtmp:
+-    push ax
+     call .rmnew
+-    pop ax
+ .ferr:
+     call cmz_drop               ; (flags only: AX, the error, survives)
+     stc                         ; AX = FERR_*, said by the caller
+@@ -2002,12 +1989,12 @@ cmz_stream:
+     mov ax, cmz_s_worse
+     jmp short .rsay
+ .rmnew:                         ; the new file, if one was started: it is
+-    cmp byte [cs:cmz_wrote], 0  ; not the user's and it is not finished
+-    je .rmno
+-    push si
++    cmp byte [cs:cmz_wrote], 0  ; not the user's and it is not finished.
++    je .rmno                    ; AX kept - both callers' answer; SI spent,
++    push ax                     ; which cmz_verb's epilogue restores
+     mov si, fm_ebuf
+     call COLD_SEG:dwf_dskw_delete
+-    pop si
++    pop ax
+ .rmno:
+     ret
+ .rsay:
+@@ -2020,7 +2007,7 @@ cmz_stream:
+ ; cmz_czhdr - the 'CZ' container's eight bytes at ES:8 (SPEC.md 20.14.1): the
+ ; magic, LZ_LZB and the reserved zero, and U from [cs:cmz_u]. Both Compress
+ ; arms build it, the stream's in front of its output window and the whole
+-; one's in front of its stream. clobbers: AX, DI, flags
++; one's in front of its stream. clobbers: AX, SI, DI, flags
+ cmz_czhdr:
+     cld
+ %ifdef KERN_MEGA
+@@ -2032,10 +2019,9 @@ cmz_czhdr:
+     stosw
+     mov ax, LZ_LZB              ; ...in the low byte, the reserved 0 in the high
+     stosw
+-    mov ax, [cs:cmz_u]
+-    stosw
+-    mov ax, [cs:cmz_u+2]
+-    stosw
++    mov si, cmz_u               ; ...and U's two words, a word a turn (no
++    cs movsw                    ; `rep` under an override: the 8086 loses it
++    cs movsw                    ; to an interrupt)
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+@@ -2087,19 +2073,16 @@ cmz_uncomp:
+ .rplain:
+     mov ax, cmz_s_plain
+     jmp short .rsay
+-.rnomem:
++.nomem:                         ; (a first claim refused holds neither block,
++.rnomem:                        ; and cmz_ufree gives back what is held)
+     mov ax, cmz_s_nomem
+ .rsay:
+     call cmz_ufree              ; (flags only)
+-    jmp short .say
++    jmp cmz_jret                ; ...said, and the caller says nothing
+ .plain:
+     jmp cmz_join                ; ...or a PART of a split set, which says
+                                 ; `Not compressed` itself when it is not one
+                                 ; (SPEC.md 22.23.5)
+-.nomem:
+-    mov ax, cmz_s_nomem
+-.say:
+-    jmp cmz_jret                ; ...said, and the caller says nothing
+ 
+     ; --- a package (SPEC.md 20.13): read it as it lies, then expand -------
+ .pkg:
+@@ -2163,7 +2146,8 @@ cmz_uncomp:
+ ; cmz_uclaim - one block big enough to expand DX:AX bytes into
+ ; in:  DX:AX = the unpacked size, under 16MB (the hint's 24 bits)
+ ; out: CF=0 with DX = the base and [cs:cmz_k] = the block's KB; CF=1 = no room
+-; clobbers: CX, DX (an output), flags
++; clobbers: AX, BX, CX, DX (an output), flags - no caller holds AX or BX
++;           across it (each reloads both before its next read of them)
+ ;
+ ; ONE KB OVER, for the round-up, and no more: a 'CZ' read expands in place
+ ; inside exactly U (SPEC.md 20.14.2). NOT through mem_bytes_kb_x, which takes
+@@ -2172,14 +2156,9 @@ cmz_uncomp:
+ ; over DX:AX cannot.
+ ; -----------------------------------------------------------------------------
+ cmz_uclaim:
+-    push ax
+-    push bx
+     call cmz_kb
+     CSDO mov [CSEG cmz_k], ax
+-    call cmz_mclaim
+-    pop bx
+-    pop ax
+-    ret
++    ; ...and into cmz_mclaim
+ 
+ ; cmz_mclaim - mem_claim AX KB as MEM_K_CMPR: the four claims this file
+ ;              makes, every one of them its own. out: mem_claim's (CF, DX =
+@@ -2284,7 +2263,10 @@ cmz_upkg:
+     test al, 0x10               ; still the source segment here
+     mov al, LZ_LZ4
+     jz .fmt
+-    mov al, LZ_LZB
++    inc ax                      ; LZ_LZB
++%if LZ_LZB != LZ_LZ4 + 1
++  %error "cmz_upkg makes LZ_LZB of LZ_LZ4 with an inc"
++%endif
+ .fmt:
+     xor bx, bx                  ; BX:DX = the expected output, 16 bits by
+                                 ; ld_check_hdr's own bound on an image
+@@ -2524,12 +2506,12 @@ cmz_jstart:
+ ;              set knows. A tail, reached by a jump; the frame is banked
+ cmz_jnotcs:
+     cmp word [cs:cmz_jk], 1
+-    ja cmz_jwrong
+-    mov ax, cmz_s_plain
+-    jmp cmz_jerr
++    mov ax, cmz_s_plain         ; (`mov` keeps the compare's flags)
++    jbe cmz_jwrong.err
+ cmz_jwrong:
+     mov si, cmz_s_wrong
+     call cmz_jmsg
++.err:
+     jmp cmz_jerr
+ 
+ ; -----------------------------------------------------------------------------
+@@ -2853,13 +2835,14 @@ cmz_jsel2on:                    ; ...the name alone, for a join that pauses
+     mov di, fm_onam
+     jmp short cmz_cs13
+ 
+-; cmz_jrmtmp - CMPRESS~.TMP goes, if this join created it. clobbers: SI
++; cmz_jrmtmp - CMPRESS~.TMP goes, if this join created it. clobbers: AX BX
++; SI (cmz_jerr banks its AX round this, and the abort zeroes it next)
+ cmz_jrmtmp:
+     cmp byte [cs:cmz_jwrote], 0
+     je .no
+ %ifdef KERN_BIG
+-    push ax                     ; NOT `CMZ_GO dst`: this runs INSIDE cmz_jerr,
+-    push bx                     ; and cmz_go's failure path IS cmz_jerr - so a
++                                ; NOT `CMZ_GO dst`: this runs INSIDE cmz_jerr,
++                                ; and cmz_go's failure path IS cmz_jerr - so a
+ %ifdef OS88_FAT32
+     mov ax, [cs:cmz_jtgth]      ; hop that failed here went back round with
+     mov [dsk_ch], ax            ; [cmz_jwrote] still set, for ever (SPEC.md
+@@ -2867,9 +2850,7 @@ cmz_jrmtmp:
+     mov al, [cs:cmz_jtgtd]      ; its CMPRESS~.TMP, as a failed rename does.
+     mov bx, [cs:cmz_jtgtc]      ; (BX:[dsk_ch], SPEC.md 19.12.3: the high word
+     call COLD_SEG:dskf_dsk_goto ; through AX, whose AH dsk_goto never reads -
+-    pop bx                      ; kern_mega size pass 3)
+-    pop ax
+-    jc .no
++    jc .no                      ; kern_mega size pass 3)
+ %endif
+     call cmz_jtmpn
+     mov si, fm_ebuf
+@@ -2955,9 +2936,8 @@ cmz_jisname:
+     pop es                      ; - each reloads it next)
+     mov di, cmz_jsel
+     mov cx, 13
+-    rep movsb
+-    clc
+-    ret
++    rep movsb                   ; (CF = 0 still: the NUL's compare was equal,
++    ret                         ; and nothing since writes a flag)
+ .no:
+     stc
+     ret
+@@ -2995,9 +2975,8 @@ cmz_jclaim:
+     dec ax
+     stosw
+     stosw
+-    stosw
+-    clc
+-.no:
++    stosw                       ; (CF = 0: the `xor` above cleared it and
++.no:                            ; inc, dec, stosw and the moves leave it)
+     ret
+ 
+ ; cmz_jslice - the window and the output block, off [cmz_b]. clobbers: DX
+@@ -3085,9 +3064,7 @@ cmz_jneed:
+     CSDO mov byte [CSEG cmz_jeof], 1 ; a short take is the end of the part
+     jmp .more
+ .got:
+-    pop ax
+-.ok:
+-    clc
++    pop ax                      ; (CF = 0, off the `jae`)
+     ret
+ .short:
+     pop ax
+@@ -3096,9 +3073,9 @@ cmz_jneed:
+ .err:
+     cmp ax, FERR_NOENT
+     jne .fail
+-    mov ax, [cs:cmz_jfo]
+-    or ax, [cs:cmz_jfo+2]
+-    jnz .gone                   ; it was there a moment ago: say the FERR
++    mov bx, [cs:cmz_jfo]        ; (through BX, this routine's to clobber: AX
++    or bx, [cs:cmz_jfo+2]       ; stays the FERR)
++    jnz .fail                   ; it was there a moment ago: say the FERR
+ %ifdef KERN_BIG
+     call cmz_jfloppy            ; a floppy that is not the target's drive:
+     jc .miss                    ; ASK for it (SPEC.md 22.23.6)
+@@ -3107,9 +3084,6 @@ cmz_jneed:
+ %endif
+     mov si, cmz_s_miss
+     call cmz_jmsg
+-    jmp cmz_jerr
+-.gone:
+-    mov ax, FERR_NOENT
+ .fail:
+     jmp cmz_jerr
+ 
+@@ -3157,17 +3131,14 @@ cmz_jsum:
+     pushf                       ; CF = the odd byte
+     jcxz .odd
+ .w:
+-    mov ax, [si]
+-    inc si
+-    inc si
++    lodsw                       ; ovlchk: lods DS = the block (the caller's)
+     add bx, ax
+     add dx, bx
+     loop .w
+ .odd:
+     popf
+     jnc .done
+-    mov al, [si]                ; (DS, deliberately: os88ovlchk)
+-    inc si
++    lodsb                       ; ovlchk: lods DS = the block (the caller's)
+     xor ah, ah
+     add bx, ax
+     add dx, bx
+@@ -3441,7 +3412,7 @@ cmz_jdisp:
+     push es                     ; and what is written, into its scale and
+     PUSH_CSDATA                     ; its progress - both pairs adjacent, in the
+     pop ds                      ; same order (asserted)
+-    PUSH_CSDATA
++    push ds
+     pop es
+     mov si, cmz_jtot
+     mov di, cmz_utot
+@@ -3574,70 +3545,13 @@ cmz_jsayx:
+     mov si, [fm_errtab+si]
+     jmp short cmz_say.tail
+ 
+-; -----------------------------------------------------------------------------
+-; cmz_pct - 'Compressed to 47%' (SPEC.md 22.22)
+-; in:  [cs:cmz_z] = the packed length, [cs:cmz_p] = what the file occupied
+-;
+-; THE PERCENTAGE AND NOT THE TWO SIZES, because the sizes are on the listing
+-; behind the toast and the ratio is what the operation was for. Neither the
+-; multiply nor the divide can overflow: both halves are brought under 65,536
+-; first, and the quotient is under 100, by the `jae .rworse` that got us here
+-; - which is also why two digits is the whole of the conversion.
+-; -----------------------------------------------------------------------------
+-cmz_pct:
+-    push ax
+-    push bx
+-    push cx
+-    push dx
+-    push di
+-    mov di, cmz_buf             ; ...which FOLLOWS cmz_s_done (asserted at the
+-                                ; scratch), so the digits complete the sentence
+-                                ; in place and nothing is copied
+-    mov ax, [cs:cmz_z]          ; the FILE, header included: both arms store
+-    mov dx, [cs:cmz_z+2]        ; the whole length rather than the stream's
+-    mov bx, [cs:cmz_p]
+-    mov cx, [cs:cmz_p+2]
+-.fit:                           ; both halves shifted together until the old
+-    jcxz .fits                  ; size is one word: the ratio is what is
+-    shr cx, 1                   ; printed, and two digits of it survive any
+-    rcr bx, 1                   ; shift this can make (SPEC.md 22.22.4)
+-    shr dx, 1
+-    rcr ax, 1
+-    jmp short .fit
+-.fits:
+-    mov cx, 100
+-    mul cx                      ; DX:AX = the new size in hundredths...
+-    div bx                      ; ...over the old, so AX is the percentage
+-    cmp ax, 99
+-    jbe .pct
+-    mov ax, 99                  ; the shift can round the two to one number;
+-.pct:                           ; the file DID get smaller, so it says 99
+-    aam                         ; AH = tens, AL = units: AX is under 100
+-    add ax, '00'
+-    CSDO_ON
+-    cmp ah, '0'
+-    je .ones
+-    mov [CSEG di], ah
+-    inc di
+-.ones:
+-    mov [CSEG di], al
+-    mov word [CSEG di+1], '%'   ; ...and the NUL, the word's high byte
+-    CSDO_OFF
+-    mov ax, cmz_s_done
+-    call cmz_say
+-    pop di
+-    pop dx
+-    pop cx
+-    pop bx
+-    pop ax
+-    ret
+-
+ ; -----------------------------------------------------------------------------
+ ; cmz_claim - ONE block for the source, the output and the tables
+ ; in:  [cs:cmz_u] = U
+ ; out: CF=0 with DX = the base segment, [cs:cmz_k] = the source's KB and
+ ;      [cs:cmz_w] = the window that fitted; CF=1 = not at any window size
+-; clobbers: DX (an output) and the flags
++; clobbers: AX, BX, CX, SI, DX (an output) and the flags - cmz_wclaim's,
++;      which it falls into; its one caller reloads every one of them
+ ;
+ ;   base + 0                 the source,  KU KB
+ ;   base + KU*64             the output,  KU+1 KB - the odd KB is what the
+@@ -3655,9 +3569,6 @@ cmz_pct:
+ ; want it (SPEC.md 20.15.1).
+ ; -----------------------------------------------------------------------------
+ cmz_claim:
+-    push ax
+-    push bx
+-    push cx
+     call cmz_ukb                ; the source's KB, ROUNDED UP - and NOT through
+                                 ; mem_bytes_kb_x, which takes 16 bits where U
+                                 ; is 24 (and which, until SPEC.md 20.1.1,
+@@ -3668,20 +3579,15 @@ cmz_claim:
+                                 ; the output region is glad of anyway
+     add ax, ax                  ; the source and output regions...
+     add ax, CMZ_PREV / 1024 + 1 ; ...plus head[]'s 8, and the header's KB
+-    call cmz_wclaim
+-    pop cx
+-    pop bx
+-    pop ax
+-    ret
++    ; ...and into cmz_wclaim
+ 
+ ; cmz_wclaim - the claim with the window in it, LARGEST WINDOW FIRST: halved
+ ;              from CMZ_WMAX until a claim fits or CMZ_WMIN does not
+ ; in:  AX = the claim's KB less the window's own prev[] (window/512 KB)
+ ; out: CF=0 with DX = the base and [cs:cmz_w] = the window; CF=1 none fits
+-; clobbers: AX, BX, DX, flags (both arms' loop - cmz_claim's and cmz_stream's)
++; clobbers: AX, BX, CX, SI, DX, flags (both arms' loop - cmz_claim's and
++;      cmz_stream's, and neither holds CX or SI across it)
+ cmz_wclaim:
+-    push cx
+-    push si
+     xchg si, ax
+     CSDO mov word [CSEG cmz_w], CMZ_WMAX
+ .try:
+@@ -3695,8 +3601,6 @@ cmz_wclaim:
+     cmp word [cs:cmz_w], CMZ_WMIN
+     jae .try                    ; ...and below it CF is set: the refusal
+ .out:
+-    pop si
+-    pop cx
+     ret
+ 
+ ; cmz_drop - give the block back, and end the bar (module internal)
+@@ -3727,7 +3631,7 @@ cmz_drop:
+ ; cmz_pkg - may this `.o88` be compressed, and what must stay clear?
+ ; in:  ES = the source segment, the whole file at ES:0; [cs:cmz_u] = its size
+ ; out: CF=0 and [cs:cmz_x] = the clear prefix; CF=1 with AX = its refusal string
+-; clobbers: AX (the output), flags
++; clobbers: AX (the output), BX, DX, flags - its one caller reloads both
+ ;
+ ; os88pkg.py's `compress_pkg` refusals, on the machine, and they are the same
+ ; refusals for the same reasons - a package this verb writes has to be one
+@@ -3735,8 +3639,6 @@ cmz_drop:
+ ; wave 2 (SPEC.md 20.13). Nothing new is being defined here.
+ ; -----------------------------------------------------------------------------
+ cmz_pkg:
+-    push bx
+-    push dx
+     cmp word [cs:cmz_u+2], 0
+     jne .no1                    ; over 64KB: not an image ld_check_hdr takes
+     mov al, [es:LD_H_FLAGS]
+@@ -3762,12 +3664,9 @@ cmz_pkg:
+     ja .big                     ; ...so cmz_hdr's two roundups cannot carry
+     call cmz_cpre               ; DX = [cs:cmz_x] = the CLEAR prefix
+     add dx, CMZ_SLACK
+-    cmp dx, [cs:cmz_u]
+-    jae .no1                    ; near enough all prefix: there is no body
+-    pop dx
+-    pop bx
+-    clc
+-    ret
++    cmp [cs:cmz_u], dx
++    jbe .no1                    ; near enough all prefix: there is no body
++    ret                         ; (CF = 0: U is above it)
+ .no1:
+     mov ax, cmz_s_pkg
+     jmp short .no
+@@ -3777,8 +3676,6 @@ cmz_pkg:
+ .already:
+     mov ax, cmz_s_alr
+ .no:
+-    pop dx
+-    pop bx
+     stc
+     ret
+ 
+@@ -3908,7 +3805,7 @@ cmz_s_jkeys: db 'Enter=ready  Esc=stop', 0
+ ; caller's buffers. A few dozen bytes; the 40KB that is NOT here is the
+ ; caller's.
+ ;
+-; EVEN, ALL OF THEM (driver size pass 2): cmz_pack, cmz_probe and cmz_fill
++; EVEN, ALL OF THEM (driver size pass 2): cmz_pack (its .fill included) and cmz_probe
+ ; read and write two dozen of these words for every byte they pack, and every
+ ; one is at an even distance from here, so the run starts even and each of
+ ; them costs one bus cycle and not two on an 8086, a V30 or kern_mega's 286.
+@@ -4030,11 +3927,8 @@ cmz_koa:    resd 1                ; position in the file, and the stream
+ cmz_oseg:   resw 1                ; the output's FIRST segment: the T word's
+ cmz_mask:   resw 1                ; the window, less one (the caller's dial)
+ cmz_tseg:   resw 1                ; the caller's head[]/prev[] block
+-cmz_pos:    resw 1                ; cmz_probe's position, which its walk moves SI
+-cmz_most:   resw 1                ; ...the longest match it could return
+-cmz_lo:     resw 1                ; ...and the oldest position in the window
+-cmz_best:   resw 1                ; the best length found so far, and
+-cmz_boff:   resw 1                ; the offset that produced it
++cmz_lo:     resw 1                ; cmz_probe's oldest position in the window
++cmz_boff:   resw 1                ; ...and the offset of the best match so far
+ cmz_sseg:   resw 1                ; the source's FIRST segment
+ %ifdef CMZ_STREAM
+ cmz_mode:   resb 1                ; 0 whole, 1 and 2 the streamed passes
+@@ -4047,7 +3941,7 @@ cmz_clb:    resw 1                ; the volume's cluster, bytes (streamed)
+ %endif ; CMZ_STREAM: the streamed pass's own, read on no whole one
+ cmz_nextp:  resw 1                ; the SI the next progress report is owed at
+ cmz_tofs:   resw 1                ; where the tag byte being filled lives
+-cmz_tbit:   resb 1                ; ...and the bits still free in it
++cmz_tbit:   resb 1                ; ...and the next bit's MASK in it, 0 = none
+ cmz_pend:
+ section .modl
+ %if cmz_pend > cmz_jovl_end
+diff --git a/kernel/diskops.inc b/kernel/diskops.inc
+index abc4c252a..1cf524e18 100644
+--- a/kernel/diskops.inc
++++ b/kernel/diskops.inc
+@@ -447,6 +447,7 @@ clo_start:
+     call clo_nextvol            ; AL = the volume AFTER the source, wrapping:
+     mov [es:CL_TGT], al         ; the OTHER drive on a two-drive machine, and
+                                 ; the only answer there is on a one-drive one
++.ok:                            ; (clo_wimg's success too)
+     pop ax
+     clc
+     jmp short .out
+@@ -461,11 +462,85 @@ clo_start:
+ .out:
+     jmp clo_x6                 ; (the shared epilogue, below clo_cat)
+ 
++; -----------------------------------------------------------------------------
++; clo_wimg - the Open dialog answered: size that file and ask (SPEC.md 18.99.8)
++; in:  AL = the target volume (the acting window's), **BX:CX** = the file's
++;      size as the dialog reported it, [fdlg_name] the box's answer, the
++;      FILE's volume mounted and current; gfx lock held
++;
++; BX:CX and not DX:CX, which is what the dialog hands its callback and what
++; every other 32-bit count in this tree uses (SPEC.md 18.4.1): **DL is the
++; VERB**. `mov dl, CLV_WIMG` over the high half of a size turns 737,280 into
++; 344,064, which is not one of the four layouts and so refuses a perfectly
++; good 720KB image - a wrong answer that looks like a deliberate one.
++; out: CF=0 with [clo_seg] published and CL_STEP = CLS_WIMG; CF=1 with
++;      AX = CERR_* and nothing claimed
++; clobbers: AX (the output), flags
++;
++; ITS ENDINGS ARE clo_start's, which is why it sits under it (kernel size
++; pass 25): the same seven words are banked in the same order, so the busy
++; refusal, the free-and-fail, the fail and the success are that routine's own
++; tail, a short jump away - they were a second copy of it.
++;
++; **The GEOMETRY comes from the SIZE, and that is the whole validation.** The
++; disk in the drive may be blank, so there is nothing to probe; what a raw
++; write needs is a sectors-per-track and a head count, and the only honest
++; source for them is the image itself. clo_imgtab pins the four
++; standard layouts (SPEC.md 18.96), so a file whose length is one of those
++; four is a disk image and a file whose length is not is CERR_NOTIMG - which
++; also refuses, for free, every ordinary document somebody picks by mistake.
++; -----------------------------------------------------------------------------
++clo_wimg:
++    push bx
++    push cx
++    push dx
++    push si
++    push di
++    push es
++    call clo_fnget              ; the box's answer, where the file API reads
++                                ; it - CX is the size and comes back intact
++    mov dx, bx                  ; ...and DX:CX from here on, which is what
++                                ; clo_geom_img reads and what the rest of the
++                                ; tree means by a 32-bit count
++    push ax                     ; the target volume, across the claim
++
++    cmp word [clo_seg], 0
++    jne clo_start.busy          ; ...said as itself and not as 'Out of
++                                ; memory' (SPEC.md 22.21.2)
++    call clo_plan               ; CF=1 with AX = CERR_MEM; CF=0 with ES = the
++    jc clo_start.fail                    ; claim and [clo_seg] live
++    pop ax
++    push ax
++    KSEGD es, [clo_seg], MEGA_SEL_K4, ksg_es_clo
++    mov ah, al
++    mov [es:CL_SRC], ax         ; ...both, so clo_free and the verdict have a
++    mov byte [es:CL_END], 2     ; volume to name either way
++    mov byte [es:CL_STEP], CLS_WIMG ; (CL_FOFF: clo_plan's zero)
++
++    call clo_geom_img           ; DX:CX -> CL_SPT/CL_HDS/CL_TOT, or CERR_NOTIMG
++                                ; (DX:CX survives clo_plan, which preserves
++                                ; every register but DX - and DX is re-read
++                                ; from the stack below, not from clo_plan)
++    jc clo_start.freefail
++    call clo_size               ; CL_BUFSG / CL_STAGE / CL_CHUNK, which the
++    jc clo_start.freefail                ; clone side gets from CLV_START and this side
++                                ; has to ask for itself: there was no probe
++                                ; here, so nothing has sized the buffer yet
++    call clo_fbank
++    jc clo_start.freefail
++    call clo_fsame
++    jc clo_start.freefail
++    call clo_imgsize
++    jc clo_start.freefail
++    jmp short clo_start.ok      ; CF = 0 and the banked AX back
++
+ ; -----------------------------------------------------------------------------
+ ; clo_fits - can the TARGET DRIVE hold what the source is? (SPEC.md 18.99.6)
+ ; in:  ES = the claim, CL_TOT and CL_TGT set
+ ; out: CF=0 = yes, or the question cannot be answered; CF=1 with AX =
+-;      CERR_SMALL. Clobbers AX, flags.
++;      CERR_SMALL. Clobbers AX BX CX DX DI, flags - nothing is banked (kernel
++;      size pass 25): clo_key, the one caller, holds none of them at .picdisk
++;      (its own epilogue restores CX, DX and DI, and BX is its to spend)
+ ;
+ ; Nothing is READ off the target and no attempt is made to match its geometry
+ ; to the source's: an exact clone writes the source's LBAs under the source's
+@@ -481,10 +556,6 @@ clo_start:
+ ; construction the one the source came out of.
+ ; -----------------------------------------------------------------------------
+ clo_fits:
+-    push bx
+-    push cx
+-    push dx
+-    push di
+     call clo_same
+     je .ok
+     mov bl, [es:CL_TGT]
+@@ -511,24 +582,18 @@ clo_fits:
+     or dx, dx
+     jnz .ok
+     cmp ax, [es:CL_TOT]
+-    jb .small
++    jae .ok
++    mov ax, CERR_SMALL          ; too small: CF = 1, the compare's (`mov`
++    SKIPCY1                     ; keeps it)
+ .ok:
+     clc
+-    jmp short .out
+-.small:
+-    mov ax, CERR_SMALL
+-    stc
+-.out:
+-    pop di
+-    pop dx
+-    pop cx
+-    pop bx
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_plan - claim the buffer and publish [clo_seg] (SPEC.md 18.99.4)
+ ; out: CF=0 with [clo_seg] live and its header ZEROED; CF=1 with AX = CERR_MEM
+-; clobbers: AX (the output), ES, flags
++; clobbers: AX (the output), BX, DI, ES, flags - CX and DX come back, which
++;      is clo_wimg's size (neither caller holds BX or DI across it)
+ ;
+ ; The size the disk needs is not known yet - clo_geom has not run - so this
+ ; takes the biggest run it can and clo_size decides afterwards how much of it
+@@ -538,10 +603,8 @@ clo_fits:
+ ; the one where they do not.
+ ; -----------------------------------------------------------------------------
+ clo_plan:
+-    push bx
+     push cx
+     push dx
+-    push di
+     call COLD_SEG:mmf_osapi_mem_avail ; AX = the largest free run, in KB:
+                                 ; the withdrawn OSAPI_MEM_AVAIL's own body,
+                                 ; far-called as mmf_mem_claim is below (it
+@@ -576,21 +639,21 @@ clo_plan:
+     KSEG es, dx, MEGA_SEL_K4
+     call clo_zerohdr            ; BLANK FIRST. CL_KB is inside the block this
+     mov [es:CL_KB], di          ; zeroes, so writing it first writes it and
+-    clc                         ; then throws it away - and a claim of 0 KB is
++                                ; then throws it away - and a claim of 0 KB is
+                                 ; a buffer of no sectors, which clo_size
+                                 ; reports as CERR_MEM on a machine with 400KB
+-                                ; free. Measured, on exactly that machine
++                                ; free. Measured, on exactly that machine.
++                                ; CF = 0 here: clo_zerohdr's `xor` cleared it
++                                ; and nothing since writes a flag
+ .out:
+-    pop di
+     pop dx
+     pop cx
+-    pop bx
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_zerohdr - blank the job block, CL_BOOT included (module internal)
+ ; in:  ES = the claim
+-; out: nothing (all registers preserved)
++; out: CF = 0 (its `xor`; clo_plan returns it); all registers preserved
+ ;
+ ; -f bin zeroes nothing and neither does mem_claim: the header arrives as
+ ; whatever the last owner of that heap left, and CL_KB is written by the
+@@ -616,7 +679,12 @@ clo_zerohdr:
+ ;      stack with AH = 1 if the volume MOUNTED
+ ; out: CF=0 with CL_SPT/CL_HDS/CL_TOT filled and the live geometry set to
+ ;      them; CF=1 with AX = CERR_*, and the caller's geometry put back
+-; clobbers: AX (the output), flags
++; clobbers: AX (the output), BX CX DX SI DI, flags (THE CLONE'S REGISTERS,
++;      kernel size pass 25: every verb of this image banks what its caller
++;      keeps at its own head - clo_start and clo_wimg all six, clo_key and
++;      clo_saved CX DX SI DI - and holds nothing but ES = the claim across
++;      the routines it calls. So those routines bank only what one of them
++;      holds across another, and each header says what comes back)
+ ;
+ ; **A source that MOUNTED has already answered.** [dsk_totsec], [disk_spt]
+ ; and [disk_heads] came off its BPB through SPEC.md 18.2's one hostile
+@@ -632,12 +700,6 @@ clo_zerohdr:
+ ; a disk produces a target that mounts and lies.
+ ; -----------------------------------------------------------------------------
+ clo_geom:
+-    push bx
+-    push cx
+-    push dx
+-    push si
+-    push di
+-
+     mov bx, CL_BSPT             ; bank the caller's live geometry before
+     call clo_gget               ; anything is aimed anywhere: a refusal below
+                                 ; must leave the machine as it found it, and
+@@ -735,7 +797,7 @@ clo_geom:
+ .ok:
+     call clo_live               ; the live geometry IS the clone's from here
+     clc                         ; to the re-mount the caller owes
+-    jmp short .out
++    ret
+ .io:
+     mov ax, CERR_IO
+ .bad:
+@@ -745,7 +807,7 @@ clo_geom:
+                                 ; a raw transfer would read it
+     stc
+ .out:
+-    jmp clo_x5                 ; (the shared epilogue, below clo_cat)
++    ret
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_flop - is volume BL a BIOS FLOPPY? (SPEC.md 18.7: DV_KIND is the
+@@ -775,15 +837,16 @@ clo_flop:
+ ; out: CF=1 the ROM will not say (CX as the ROM left it); CF=0 with AX = the
+ ;      cylinders, CL = the answer's CL (sectors per track in bits 5:0) and
+ ;      BH = the answer's DH (heads - 1)
+-; clobbers: AX BX CX, flags - DX, DI, BP and ES come back
++; clobbers: AX BX CX DX, flags - DI, BP and ES come back
+ ;
+ ; **AH=08h SPENDS BX, CX, DX, DI and ES** - and BP on some BIOSes. ES is the
+-; job block in both callers, and DX is theirs: the answer's DH is banked in BH
+-; BEFORE the pop that hands the caller's DX back, because read after it, DH
+-; was the CALLER's and a 720KB target sized at one head slipped clo_fits.
++; job block in both callers, and DI is clo_geom's answer for a ROM that will
++; not say. DX is not handed back: neither caller reads the unit again (it was
++; banked until kernel size pass 25, and the answer's DH had to be taken into
++; BH BEFORE the pop - read after it, DH was the CALLER's and a 720KB target
++; sized at one head slipped clo_fits).
+ ; -----------------------------------------------------------------------------
+ clo_ask08:
+-    push dx
+     push di
+     push es
+     push bp
+@@ -793,17 +856,15 @@ clo_ask08:
+     pop es
+     pop di
+     mov bh, dh
+-    pop dx
+     jc .r
+     mov ah, cl
+-    and ah, 0xC0                ; cylinder bits 9:8 live in CL bits 7:6...
++    rol ah, 1                   ; cylinder bits 9:8 live in CL bits 7:6: round
++    rol ah, 1                   ; to AH's bits 1:0, a count of 256s...
++    and ah, 3                   ; (...and CF = 0, which `mov` and `inc` keep)
+     mov al, ch                  ; ...and the low eight in CH, UNSHIFTED - a
+-    push cx                     ; shift of the whole of AX moved them too and
+-    mov cl, 6                   ; sized an 80-cylinder disk at 2
+-    shr ah, cl                  ; AH -> those two bits as a count of 256s
+-    pop cx
++                                ; shift of the whole of AX moved them too and
++                                ; sized an 80-cylinder disk at 2
+     inc ax                      ; AX = cylinders
+-    clc                         ; (the shift left CF as its last bit out)
+ .r:
+     ret
+ 
+@@ -811,10 +872,9 @@ clo_ask08:
+ ; clo_extent - is spt x heads x DI cylinders really there? (module internal)
+ ; in:  DI = cylinders, ES = the claim with CL_SPT/CL_HDS set
+ ; out: CF=0 with CL_TOT set and the last sector proven readable; CF=1 = it is
+-;      not there. Clobbers AX, flags.
++;      not there. Clobbers AX BX CX DX, flags.
+ ; -----------------------------------------------------------------------------
+ clo_extent:
+-    push dx
+     mov ax, [es:CL_SPT]
+     mul word [es:CL_HDS]
+     mul di                      ; DX:AX = the extent. A floppy is well under
+@@ -825,20 +885,17 @@ clo_extent:
+     mov [es:CL_TOT], ax
+     call clo_live
+     dec ax
+-    call clo_read1
+-    jc .no
+-    pop dx
+-    ret
++    jmp clo_read1               ; ...whose CF is the answer
+ .no:
+-    pop dx
+     stc
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_live - make the machine's live geometry the clone's (module internal)
+ ; in:  ES = the claim
+-; out: nothing (all registers preserved) - and clo_asrc / clo_atgt / clo_aim
+-;      point [disk_drive] at the source, the target or AL first, clobbering AL
++; out: nothing; BX = CL_SPT, every other register preserved - and clo_asrc /
++;      clo_atgt / clo_aim point [disk_drive] at the source, the target or AL
++;      first, clobbering AL. It falls into clo_gput, below
+ ;
+ ; Both ends of the copy are addressed with the SOURCE's geometry, because an
+ ; exact clone writes the source's LBAs under the source's CHS mapping. The
+@@ -853,11 +910,8 @@ clo_atgt:
+ clo_aim:
+     mov [disk_drive], al
+ clo_live:
+-    push bx
+     mov bx, CL_SPT
+-    call clo_gput
+-    pop bx
+-    ret
++    ; ...and into clo_gput
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_gget - the live geometry - [disk_spt], [disk_heads], [dsk_totsec] - into
+@@ -868,15 +922,7 @@ clo_live:
+ ; the image file's volume: CL_SPT, CL_BSPT and CL_FSPT each lead three words
+ ; in this order (asserted below).
+ ; -----------------------------------------------------------------------------
+-clo_gget:
+-    mov ax, [disk_spt]
+-    mov [es:bx], ax
+-    mov ax, [disk_heads]
+-    mov [es:bx+2], ax
+-    mov ax, [dsk_totsec]
+-    mov [es:bx+4], ax
+-    ret
+-clo_gput:
++clo_gput:                       ; (clo_live falls in, BX = CL_SPT)
+     push ax
+     mov ax, [es:bx]
+     mov [disk_spt], ax
+@@ -886,6 +932,14 @@ clo_gput:
+     mov [dsk_totsec], ax
+     pop ax
+     ret
++clo_gget:
++    mov ax, [disk_spt]
++    mov [es:bx], ax
++    mov ax, [disk_heads]
++    mov [es:bx+2], ax
++    mov ax, [dsk_totsec]
++    mov [es:bx+4], ax
++    ret
+ %if CL_HDS - CL_SPT != 2 || CL_TOT - CL_SPT != 4 || CL_BHDS - CL_BSPT != 2 || CL_BTOT - CL_BSPT != 4 || CL_FHDS - CL_FSPT != 2 || CL_FTOT - CL_FSPT != 4
+     %error "CL_SPT, CL_BSPT and CL_FSPT must each lead spt, heads, total in three words: clo_gget/clo_gput copy them as a block"
+ %endif
+@@ -893,12 +947,9 @@ clo_gput:
+ ; -----------------------------------------------------------------------------
+ ; clo_read1 - read LBA AX into dsk_secbuf (module internal)
+ ; in:  AX = LBA, [disk_drive] and the geometry aimed
+-; out: CF as disk_read; every register but the flags preserved
++; out: CF as disk_read. clobbers: AX BX CX, flags - ES comes back
+ ; -----------------------------------------------------------------------------
+ clo_read1:
+-    push ax
+-    push bx
+-    push cx
+     push es
+     push ss                     ; dsk_secbuf is .lowbss (SPEC.md 2.1), so it
+     pop es                      ; is reached through ES and never through DS -
+@@ -907,9 +958,6 @@ clo_read1:
+     mov cx, 1
+     call COLD_SEG:dskf_disk_read
+     pop es
+-    pop cx
+-    pop bx
+-    pop ax
+     ret
+ 
+ %ifdef KERN_MEGA
+@@ -927,8 +975,9 @@ clo_kpara:
+     push ax
+     mov ax, dx
+     call COLD_SEG:mega_s2segc
+-    cmp ax, 0xFFFF
+-    je .hi
++    inc ax                      ; 0xFFFF: it has none
++    jz .hi
++    dec ax
+     xchg dx, ax
+     pop ax
+     clc
+@@ -951,7 +1000,7 @@ clo_kfree:
+ ; clo_size - how much of the disk does one trip move? (SPEC.md 18.99.4)
+ ; in:  ES = the claim, CL_TOT known, CL_SRC/CL_TGT set to the same drive
+ ; out: CF=0 with CL_BUFSG, CL_STAGE, CL_CHUNK and (maybe) the XMS block set;
+-;      CF=1 with AX = CERR_MEM. Clobbers AX, flags.
++;      CF=1 with AX = CERR_MEM. Clobbers AX BX CX DX SI, flags.
+ ;
+ ; **The buffer's base is rounded up to 32 paragraphs**, because SPEC.md 2.4
+ ; wants every disk-visible base 512-byte aligned and mem_claim only promises
+@@ -964,12 +1013,6 @@ clo_kfree:
+ ; through a second copy to buy nothing is the wrong trade.
+ ; -----------------------------------------------------------------------------
+ clo_size:
+-    push bx
+-    push cx
+-    push dx
+-    push si
+-    push di
+-
+     mov ax, es                  ; the buffer: the claim's base plus the
+     KPARA                       ; (kern_mega: ES's real paragraph, K4's base)
+     add ax, CL_HDRPARA          ; 1KB header, rounded UP to 32 paragraphs
+@@ -1001,20 +1044,16 @@ clo_size:
+     mov ax, si
+ .setchunk:
+     mov [es:CL_CHUNK], ax
+-    clc
+-    jmp short .out
+-.nomem:
+-    mov ax, CERR_MEM
+-    stc
+-.out:
+-    jmp clo_x5                 ; (the shared epilogue, below clo_cat)
++    CLC_OR_STC .nomem           ; (CF = 0 past it, 1 into it)
++    mov ax, CERR_MEM            ; ...AX on both: the code, or spent - no
++    ret                         ; caller reads AX after a CF = 0
+ 
+ %ifdef CLO_XMS
+ ; -----------------------------------------------------------------------------
+ ; clo_xmsup - one trip instead of many, if the store can pay for it (18.99.4)
+ ; in:  ES = the claim, CL_TOT known and CL_TGT finally chosen
+-; out: nothing (AX clobbered, every other register preserved - its one
+-;      caller reloads AL next). It either upgrades the plan or leaves it
++; out: nothing (clobbers AX BX CX DX DI - its one caller, clo_key, holds
++;      none of them). It either upgrades the plan or leaves it
+ ;      exactly as clo_size left it - there is no failure to report, because
+ ;      the conventional plan is a working plan.
+ ;
+@@ -1033,11 +1072,6 @@ clo_size:
+ ; to ask of xm_caps and never of the CPU tier.
+ ; -----------------------------------------------------------------------------
+ clo_xmsup:
+-    push bx
+-    push cx
+-    push dx
+-    push si
+-    push di
+     call clo_same
+     jne .out
+     cmp byte [es:CL_XON], 0
+@@ -1065,7 +1099,7 @@ clo_xmsup:
+     mov ax, [es:CL_TOT]
+     mov [es:CL_CHUNK], ax       ; ONE trip: read it all, swap once, write it
+ .out:                           ; all - the buffer above merely stages it
+-    jmp clo_x5
++    ret
+ %endif ; CLO_XMS
+ 
+ ; =============================================================================
+@@ -1105,11 +1139,9 @@ clo_xmsup:
+ ; in:  ES = the claim; the file's volume is mounted and current, because the
+ ;      dialog that named the file left it that way
+ ; out: CF=0 with CL_FDRV/CL_FSPT/CL_FHDS/CL_FTOT and CL_SPC filled;
+-;      CF=1 with AX = CERR_*. Clobbers AX, flags.
++;      CF=1 with AX = CERR_*. Clobbers AX BX DX, flags.
+ ; -----------------------------------------------------------------------------
+ clo_fbank:
+-    push bx
+-    push dx
+     mov al, [disk_drive]
+     mov [es:CL_FDRV], al
+     mov ax, [dsk_cwd]           ; ...AND THE FOLDER. [dsk_cwd] is one global
+@@ -1132,19 +1164,14 @@ clo_fbank:
+     or bx, bx
+     jz .bad
+     mov [es:CL_SPC], bx
+-    jmp short .out
+-.bad:
+-    mov ax, CERR_NODISK
+-    stc
+-.out:
+-    pop dx
+-    pop bx
++    CLC_OR_STC .bad             ; (CF = 0 past it, 1 into it)
++    mov ax, CERR_NODISK         ; ...AX on both: the code, or spent
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_fend - point the shared geometry words at the FILE end (module internal)
+ ; in:  ES = the claim
+-; out: nothing (all registers preserved)
++; out: nothing. clobbers: AX BX (all three callers load both next)
+ ;
+ ; The disk end has no routine of its own: `clo_rd` and `clo_wr` already set
+ ; `[disk_drive]` and call `clo_live` as their first act, because they did that
+@@ -1155,7 +1182,6 @@ clo_fbank:
+ ; Every chunk crosses the pair twice.
+ ; -----------------------------------------------------------------------------
+ clo_fend:
+-    push ax
+     mov al, [es:CL_FDRV]
+     mov [disk_drive], al
+     mov ax, [es:CL_FCLUS]       ; ...and the folder, which a raw transfer on
+@@ -1166,18 +1192,14 @@ clo_fend:
+ %endif
+                                 ; word is cheaper to restore than to reason
+                                 ; about (clo_imgrun's own note)
+-    pop ax
+-    push bx
+     mov bx, CL_FSPT
+-    call clo_gput
+-    pop bx
+-    ret
++    jmp clo_gput
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_fput - put the run in hand into the image file (module internal)
+ ; in:  ES = the claim, CL_HELD sectors at CL_BUFSG, CL_FOFF = where they go
+ ; out: CF=0 with CL_FOFF advanced; CF=1 with AL = CERR_*
+-; clobbers: AX, flags
++; clobbers: AX BX CX DX SI DI, flags
+ ;
+ ; The FIRST chunk is a `dskw_write` and every one after it a `dskw_append`,
+ ; which is fcp_xfer's own shape (SPEC.md 22.5) and for its reason: creating
+@@ -1190,32 +1212,22 @@ clo_fend:
+ ; and its own length says so.
+ ; -----------------------------------------------------------------------------
+ clo_fput:
+-    push bx
+-    push cx
+-    push dx
+-    push si
+-    push di
+     call clo_fend
+     mov ax, [es:CL_HELD]
+     mov cl, 9
+     shl ax, cl                  ; AX = the chunk in bytes, which fits 16 bits
+-    mov di, ax                  ; because clo_imgsize caps it at CLO_IMGMAX
+-    mov ah, 1                   ; AH = "this is an append"...
+-    mov cx, [es:CL_FOFF]
+-    or cx, [es:CL_FOFF+2]
+-    jnz .isapp
+-    xor ah, ah                  ; ...unless nothing has been written yet
+-.isapp:
+-    mov cx, di                  ; CX = the count, DX:CX for the write
+-    xor dx, dx
++    xchg ax, cx                 ; because clo_imgsize caps it at CLO_IMGMAX:
++                                ; CX = the count
+     mov si, clo_fnbuf
+     xor bx, bx                  ; ES:BX = the buffer at offset 0
+-    push es
++    mov dx, [es:CL_FOFF]        ; DX = 0 and ZF = 1 while nothing has been
++    or dx, [es:CL_FOFF+2]       ; written: the WRITE, whose count is DX:CX.
++                                ; Else an append, which reads no DX. (Nothing
++    push es                     ; to the `jnz` writes a flag: KSEG keeps them)
+ %ifdef KERN_BIG
+     mov di, [es:CL_FTOK]
+ %endif
+     KSEG es, [es:CL_BUFSG], MEGA_SEL_K5
+-    or ah, ah
+     jnz .append
+     call COLD_SEG:dwf_dskw_write
+     jmp short .did
+@@ -1236,37 +1248,21 @@ clo_fput:
+     mov [es:CL_FTOK], di        ; (`mov`: CF stays the answer)
+ %endif
+     jc .bad
+-    call clo_fadv
+-    clc
+-    jmp short .out
+-.bad:
+-    call clo_ferr               ; AL = CERR_*, out of the FERR_* the file API
+-    stc                         ; answered
+-.out:
+-    jmp clo_x5                 ; (the shared epilogue, below clo_cat)
+-
+-; -----------------------------------------------------------------------------
+-; clo_fadv - CL_FOFF += CL_HELD sectors (module internal)
+-; in:  ES = the claim
+-; out: nothing (all registers preserved)
+-; -----------------------------------------------------------------------------
+-clo_fadv:
+-    push ax
+-    push dx
+-    mov ax, 512
+-    mul word [es:CL_HELD]       ; DX:AX = the bytes
++    mov ax, 512                 ; CL_FOFF += CL_HELD sectors (AX and DX are
++    mul word [es:CL_HELD]       ; free here: DX:AX = the bytes)
+     add [es:CL_FOFF], ax
+-    adc [es:CL_FOFF+2], dx
+-    pop dx
+-    pop ax
++    adc [es:CL_FOFF+2], dx      ; ...and CF = 0: no image is 4GB
+     ret
++.bad:
++    jmp clo_ferr                ; AL = CERR_*, out of the FERR_* the file API
++                                ; answered, and CF = 1
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_fget - read the next chunk OUT of the image file (module internal)
+ ; in:  ES = the claim, CL_FOFF = where to read from
+ ; out: CF=0 with CL_HELD = the sectors delivered (0 = the file is finished);
+ ;      CF=1 with AL = CERR_*
+-; clobbers: AX, flags
++; clobbers: AX BX CX DX SI DI, flags - BP comes back
+ ;
+ ; The offset is still the whole argument (SPEC.md 18.4.4): the WRITE half
+ ; between two reads walks directories and the FAT, so a resume token living in
+@@ -1276,11 +1272,6 @@ clo_fadv:
+ ; 18.4.8.1).
+ ; -----------------------------------------------------------------------------
+ clo_fget:
+-    push bx
+-    push cx
+-    push dx
+-    push si
+-    push di
+     push bp
+     call clo_fend
+     mov ax, [es:CL_CHUNK]
+@@ -1306,11 +1297,10 @@ clo_fget:
+     clc                         ; is not a whole sector is DROPPED, which a
+     jmp short .out              ; validated image cannot have (SPEC.md 18.99.8)
+ .bad:
+-    call clo_ferr
+-    stc
++    call clo_ferr               ; (CF = 1)
+ .out:
+     pop bp                      ; the stream reader's cursor segment (18.4.8.1)
+-    jmp clo_x5                  ; ...then the shared epilogue, below clo_cat
++    ret
+ 
+ %ifdef KERN_BIG
+ ; -----------------------------------------------------------------------------
+@@ -1347,7 +1337,7 @@ clo_rseq:
+ ; -----------------------------------------------------------------------------
+ ; clo_ferr - a FERR_* from the file API, as a CERR_* (module internal)
+ ; in:  AX = FERR_*
+-; out: AL = CERR_*
++; out: AL = CERR_*, and CF = 1: every caller is answering a refusal
+ ; clobbers: AX, flags
+ ; -----------------------------------------------------------------------------
+ clo_ferr:
+@@ -1356,25 +1346,23 @@ clo_ferr:
+     cmp ax, FERR_WPROT
+     je .wprot
+     mov al, CERR_IO             ; everything else the file layer can answer -
+-    ret                         ; a bad name, a protected file, a short read -
++    SKIPF2                      ; a bad name, a protected file, a short read -
+ .full:                          ; reaches the user as 'Disk error', which is
+     mov al, CERR_FULL           ; what it is from here
+-    ret
++    SKIPF2
+ .wprot:
+     mov al, CERR_WPROT
++    stc
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_nextvol - the floppy volume after AL, wrapping (module internal)
+ ; in:  AL = a volume index
+ ; out: AL = the next DVK_BIOS floppy volume, which is AL itself when it is the
+-;      only one. Clobbers AX (the output), flags.
++;      only one. Clobbers AX (the output), BX CX DX, flags.
+ ; -----------------------------------------------------------------------------
+ clo_nextvol:
+-    push bx
+-    push cx
+-    push dx
+-    mov dl, al                  ; DL = where we started
++    mov dh, al                  ; DH = where we started (DL is clo_flop's)
+     mov cx, DVOL_MAX + 1        ; ...one more stop than there are volumes: the
+                                 ; image file is on the ring (SPEC.md 18.99.8)
+     cmp al, CLE_IMG
+@@ -1385,28 +1373,18 @@ clo_nextvol:
+     cmp al, DVOL_MAX
+     jb .test
+     mov al, CLE_IMG             ; past the last volume comes the image file,
+-    jmp short .done             ; and it is always offerable - what it lands
++    ret                         ; and it is always offerable - what it lands
+                                 ; on is the Save dialog's business
+ .test:
+-    cmp al, dl
++    cmp al, dh
+     je .done                    ; all the way round: AL is the only floppy
+     push ax
+     mov bl, al
+-    call COLD_SEG:dskf_dsk_vol_row
+-    jc .next
+-    cmp byte [bx+DV_KIND], DVK_BIOS
+-    jne .next
+-    test byte [bx+DV_UNIT], 0x80
+-    jnz .next
+-    pop ax
+-    jmp short .done
+-.next:
++    call clo_flop               ; CF = 0: a BIOS floppy (clobbers BX, DL)
+     pop ax
++    jnc .done
+     loop .step
+ .done:
+-    pop dx
+-    pop cx
+-    pop bx
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+@@ -1478,6 +1456,7 @@ clo_key:
+ .wimg:
+     cmp al, 13
+     jne .line
++.imgrun:                        ; (clo_saved's ending: the same five banked)
+     call clo_imgrun
+     jc .err
+     jmp short .done
+@@ -1651,107 +1630,21 @@ clo_saved:
+     jc .err
+     call clo_imgsize
+     jc .err
+-    call clo_imgrun
+-    jc .err
+-    mov al, CLA_DONE
+-    mov bl, [es:CL_SRC]
+-    mov bh, [es:CL_TGT]
+-    jmp short .out
++    jmp clo_key.imgrun          ; ...and the run, its verdict (CLA_DONE with
++                                ; the two volumes, or CLA_ERR), the CF = 0 of
++                                ; an ANSWER and the epilogue are clo_key's
++                                ; own: the same five registers are banked in
++                                ; the same order (kernel size pass 25)
+ .err:
+-    mov ah, al
+-    mov al, CLA_ERR
+-.out:
+-    clc                         ; an ANSWER, never the other alphabet - see
+-    pop es                      ; clo_key's own exit, and the resident .save
+-    pop di                      ; half that repacks a CF=1
+-    pop si
+-    pop dx
+-    pop cx
+-    ret
+-
+-; -----------------------------------------------------------------------------
+-; clo_wimg - the Open dialog answered: size that file and ask (SPEC.md 18.99.8)
+-; in:  AL = the target volume (the acting window's), **BX:CX** = the file's
+-;      size as the dialog reported it, [fdlg_name] the box's answer, the
+-;      FILE's volume mounted and current; gfx lock held
+-;
+-; BX:CX and not DX:CX, which is what the dialog hands its callback and what
+-; every other 32-bit count in this tree uses (SPEC.md 18.4.1): **DL is the
+-; VERB**. `mov dl, CLV_WIMG` over the high half of a size turns 737,280 into
+-; 344,064, which is not one of the four layouts and so refuses a perfectly
+-; good 720KB image - a wrong answer that looks like a deliberate one.
+-; out: CF=0 with [clo_seg] published and CL_STEP = CLS_WIMG; CF=1 with
+-;      AX = CERR_* and nothing claimed
+-; clobbers: AX (the output), flags
+-;
+-; **The GEOMETRY comes from the SIZE, and that is the whole validation.** The
+-; disk in the drive may be blank, so there is nothing to probe; what a raw
+-; write needs is a sectors-per-track and a head count, and the only honest
+-; source for them is the image itself. clo_imgtab pins the four
+-; standard layouts (SPEC.md 18.96), so a file whose length is one of those
+-; four is a disk image and a file whose length is not is CERR_NOTIMG - which
+-; also refuses, for free, every ordinary document somebody picks by mistake.
+-; -----------------------------------------------------------------------------
+-clo_wimg:
+-    push bx
+-    push cx
+-    push dx
+-    push si
+-    push di
+-    push es
+-    call clo_fnget              ; the box's answer, where the file API reads
+-                                ; it - CX is the size and comes back intact
+-    mov dx, bx                  ; ...and DX:CX from here on, which is what
+-                                ; clo_geom_img reads and what the rest of the
+-                                ; tree means by a 32-bit count
+-    push ax                     ; the target volume, across the claim
+-
+-    cmp word [clo_seg], 0
+-    jne .busy
+-    call clo_plan               ; CF=1 with AX = CERR_MEM; CF=0 with ES = the
+-    jc .fail                    ; claim and [clo_seg] live
+-    pop ax
+-    push ax
+-    KSEGD es, [clo_seg], MEGA_SEL_K4, ksg_es_clo
+-    mov ah, al
+-    mov [es:CL_SRC], ax         ; ...both, so clo_free and the verdict have a
+-    mov byte [es:CL_END], 2     ; volume to name either way
+-    mov byte [es:CL_STEP], CLS_WIMG ; (CL_FOFF: clo_plan's zero)
+-
+-    call clo_geom_img           ; DX:CX -> CL_SPT/CL_HDS/CL_TOT, or CERR_NOTIMG
+-                                ; (DX:CX survives clo_plan, which preserves
+-                                ; every register but DX - and DX is re-read
+-                                ; from the stack below, not from clo_plan)
+-    jc .freefail
+-    call clo_size               ; CL_BUFSG / CL_STAGE / CL_CHUNK, which the
+-    jc .freefail                ; clone side gets from CLV_START and this side
+-                                ; has to ask for itself: there was no probe
+-                                ; here, so nothing has sized the buffer yet
+-    call clo_fbank
+-    jc .freefail
+-    call clo_fsame
+-    jc .freefail
+-    call clo_imgsize
+-    jc .freefail
+-    pop ax
+-    jmp short .out
+-.busy:
+-    mov ax, CERR_BUSY           ; ...said as itself and not as 'Out of
+-    jmp short .fail             ; memory' (SPEC.md 22.21.2)
+-.freefail:
+-    call clo_free               ; (every register preserved)
+-.fail:
+-    pop bx                      ; the banked volume, discarded
+-    stc
+-.out:
+-    jmp clo_x6                 ; (the shared epilogue, below clo_cat)
++    jmp clo_key.err
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_geom_img - which standard floppy is a file of DX:CX bytes? (18.99.8)
+ ; in:  DX:CX = the file's size, ES = the claim
+ ; out: CF=0 with CL_SPT/CL_HDS/CL_TOT filled - and the LIVE geometry left
+ ;      exactly as it was, which is the file volume's; CF=1 with AX =
+-;      CERR_NOTIMG. Clobbers AX, flags.
++;      CERR_NOTIMG. Clobbers AX BX DX SI DI, flags (CX, the size's low word,
++;      comes back untouched: nothing here writes it).
+ ;
+ ; The four layouts are THIS IMAGE's own (size, spt) pairs, read through CS.
+ ; They were dskw_fmt_tab's rows, read through DS from `.text` - 56 resident
+@@ -1760,32 +1653,25 @@ clo_wimg:
+ ; FORMAT.DRV now, and these sixteen bytes are the whole of what this needed.
+ ; -----------------------------------------------------------------------------
+ clo_geom_img:
+-    push bx
+-    push cx
+-    push dx
+-    push si
+-    push di
+-    mov di, 4
++    mov bx, dx                  ; BX:CX = the size: DX is the multiply's
+     mov si, clo_imgtab
+ .row:
+-    mov ax, [cs:si]             ; sectors -> bytes, as DX:AX
+-    push dx
+-    push cx
+-    mov bx, dx
++    cs lodsw                    ; a layout's sectors...
++    mov di, ax
+     mov dx, 512
+-    mul dx                      ; DX:AX = this layout's whole size
+-    pop cx
++    mul dx                      ; DX:AX = its whole size
+     cmp ax, cx
+     jne .next
+     cmp dx, bx
+     jne .next
+-    pop dx
+-    mov ax, [cs:si+2]
++    mov [es:CL_TOT], di
++    mov al, [cs:si]             ; ...and its sectors per track
++    cbw
+     mov [es:CL_SPT], ax
+     mov word [es:CL_HDS], 2     ; every row in the table is double-sided, and
+-    mov ax, [cs:si]             ; dskw_format_x hard-codes the same 2
+-    mov [es:CL_TOT], ax
+-    clc                         ; ...and THE LIVE WORDS ARE NOT TOUCHED, which
++                                ; dskw_format_x hard-codes the same 2
++    ret                         ; CF = 0, the equal compare's - and THE LIVE
++                                ; WORDS ARE NOT TOUCHED, which
+                                 ; cost a debugging session: this runs while the
+                                 ; FILE's volume is the current one, clo_fbank
+                                 ; banks those words two calls later, and an
+@@ -1799,22 +1685,24 @@ clo_geom_img:
+                                 ; set them at the moment of use - clo_live in
+                                 ; clo_rd/clo_wr, clo_fend on the file side -
+                                 ; so nothing here needs to
+-    jmp short .out
+ .next:
+-    pop dx
+-    add si, 4
+-    dec di
+-    jnz .row
++    inc si                      ; (past the row's third byte)
++    cmp si, clo_imgtab.end
++    jb .row
+     mov ax, CERR_NOTIMG
+     stc
+-.out:
+-    jmp clo_x5                 ; (the shared epilogue, below clo_cat)
++    ret
+ 
+-clo_imgtab:                     ; (sectors, sectors per track), SPEC.md 18.96
+-    dw 2880, 18                 ; 1.44MB
+-    dw 2400, 15                 ; 1.2MB
+-    dw 1440, 9                  ; 720KB
+-    dw 720, 9                   ; 360KB
++clo_imgtab:                     ; (sectors, sectors per track), SPEC.md 18.96:
++    dw 2880                     ; 1.44MB - a word and a byte a row
++    db 18
++    dw 2400                     ; 1.2MB
++    db 15
++    dw 1440                     ; 720KB
++    db 9
++    dw 720                      ; 360KB
++    db 9
++.end:
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_fsame - is the image on the very disk it is about to be written to?
+@@ -1838,27 +1726,20 @@ clo_imgtab:                     ; (sectors, sectors per track), SPEC.md 18.96
+ ; imaged. A wrong message on the commonest refusal is worth a string.
+ ; -----------------------------------------------------------------------------
+ clo_fsame:
+-    push bx
+-    mov bl, [es:CL_SRC]
++    mov al, [es:CL_SRC]
+     cmp byte [es:CL_END], 2
+     jne .have
+-    mov bl, [es:CL_TGT]
++    mov al, [es:CL_TGT]
+ .have:
+-    cmp bl, [es:CL_FDRV]
+-    je .no
+-    pop bx
+-    clc
+-    ret
+-.no:
+-    pop bx
+-    mov ax, CERR_SAME
+-    stc
++    sub al, [es:CL_FDRV]        ; 0: the same volume...
++    cmp al, 1                   ; ...which is CF = 1, the refusal
++    mov ax, CERR_SAME           ; (AX is spent either way; `mov` keeps CF)
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_froom - will the image FIT on the volume it is going to? (18.99.8)
+ ; in:  ES = the claim, the file volume current
+-; out: CF=0; CF=1 with AX = CERR_FULL. Clobbers AX, flags.
++; out: CF=0; CF=1 with AX = CERR_FULL. Clobbers AX BX CX DX SI, flags.
+ ;
+ ; fcp_room's argument (SPEC.md 22.5.2) at the only moment it can be made: the
+ ; file volume is current, so the check costs no switch of its own, and it is
+@@ -1867,10 +1748,6 @@ clo_fsame:
+ ; through a two-minute operation.
+ ; -----------------------------------------------------------------------------
+ clo_froom:
+-    push bx
+-    push cx
+-    push dx
+-    push si
+     call clo_fend
+     call COLD_SEG:dwf_dskw_dfree    ; DX:AX = free bytes
+     jc .bad
+@@ -1878,29 +1755,19 @@ clo_froom:
+     mov cx, ax                  ; SI:CX = free
+     mov ax, 512
+     mul word [es:CL_TOT]        ; DX:AX = what the image needs
+-    cmp si, dx
+-    ja .ok
+-    jb .bad
+     cmp cx, ax
+-    jb .bad
+-.ok:
+-    clc
+-    jmp short .out
++    sbb si, dx                  ; CF = 1: the free space is below it
++    jnc .out
+ .bad:
+-    mov ax, CERR_FULL
+-    stc
++    mov ax, CERR_FULL           ; (CF = 1 on both ways in, and `mov` keeps it)
+ .out:
+-    pop si
+-    pop dx
+-    pop cx
+-    pop bx
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_imgsize - the chunk, for an operation with a FILE at one end (18.99.8)
+ ; in:  ES = the claim, CL_STAGE (the buffer's capacity) and CL_SPC known
+ ; out: CF=0 with CL_CHUNK set; CF=1 with AX = CERR_MEM
+-; clobbers: AX, flags
++; clobbers: AX BX DX, flags
+ ;
+ ; TWO caps that clo_size does not have. `dskw_append` takes a 16-bit byte
+ ; count, so a chunk is at most CLO_IMGMAX sectors; and both it and
+@@ -1910,8 +1777,6 @@ clo_froom:
+ ; buffer that cannot hold one whole cluster cannot do this at all.
+ ; -----------------------------------------------------------------------------
+ clo_imgsize:
+-    push bx
+-    push dx
+ %ifdef CLO_XMS
+     mov byte [es:CL_XON], 0     ; the store is no use here: the file API reads
+                                 ; and writes conventional memory, and there is
+@@ -1932,29 +1797,21 @@ clo_imgsize:
+     jz .nomem
+     mul bx                      ; ...and back to sectors, now a multiple
+     mov [es:CL_CHUNK], ax
+-    clc
+-    jmp short .out
+-.nomem:
+-    mov ax, CERR_MEM
+-    stc
+-.out:
+-    pop dx
+-    pop bx
++    CLC_OR_STC .nomem           ; (CF = 0 past it, 1 into it)
++    mov ax, CERR_MEM            ; ...AX on both: the code, or spent
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_imgrun - the whole operation, with a FILE at one end (SPEC.md 18.99.8)
+ ; in:  ES = the claim, CL_END 1 or 2, everything planned
+ ; out: CF=0; CF=1 with AL = CERR_*
+-; clobbers: AX, flags
++; clobbers: AX BX CX DX SI DI, flags
+ ;
+ ; clo_both's twin, and the only difference is which end each half talks to.
+ ; No prompt between the chunks, because nothing has to move; no sector 0 held
+ ; back on the FILE side, because a file's length is what says it is finished.
+ ; -----------------------------------------------------------------------------
+ clo_imgrun:
+-    push bx
+-    push cx
+ %ifdef FPG_PARK
+     call clo_opgo               ; ONE bar for the whole image, both ends
+ %endif
+@@ -1982,10 +1839,10 @@ clo_imgrun:
+     xor cx, cx                  ; THE CLOSE: the image's link, FAT and size,
+     call COLD_SEG:dwf_dskw_write_seq    ; once - the last clo_fput left the
+     jnc .out                    ; file end standing
+-    call clo_ferr
+-    stc
++    jmp clo_ferr                ; (AL = CERR_*, CF = 1)
++%else
++    ret
+ %endif
+-    jmp short .out
+ .write:                         ; file -> disk
+     call clo_fget
+     jc .out
+@@ -1993,9 +1850,15 @@ clo_imgrun:
+     je .wdone                   ; the file ran out early: what is on the disk
+                                 ; is what the file had, and sector 0 is still
+                                 ; unwritten (SPEC.md 18.99.2)
+-    call clo_wpos               ; CL_HLBA/CL_NEXT, from the offset the read
+-    xor bl, bl                  ; ...and the KEEP of sector 0, which on this
+-    mov ax, [es:CL_HLBA]        ; side has to be asked for here: clo_rd never
++    mov ax, [es:CL_FOFF]        ; CL_HLBA and CL_NEXT, from the offset the
++    mov dx, [es:CL_FOFF+2]      ; read left behind: an image's byte offset IS
++    mov cx, 512                 ; the disk's LBA times 512, so this is that
++    div cx                      ; division, backwards (under 2,880 x 512: the
++    mov [es:CL_NEXT], ax        ; quotient fits) - clo_wpos, written in at
++    sub ax, [es:CL_HELD]        ; its one site
++    mov [es:CL_HLBA], ax        ; AX = the chunk's first LBA, for...
++    xor bl, bl                  ; ...the KEEP of sector 0, which on this
++                                ; side has to be asked for here: clo_rd never
+     call clo_boot0              ; runs, so clo_move's own call never fires and
+                                 ; clo_fin would put 512 zero bytes down as the
+                                 ; boot sector - a disk that will not mount, at
+@@ -2010,60 +1873,29 @@ clo_imgrun:
+     mov ax, [es:CL_FOFF]        ; NOT ONE BYTE was read, so nothing was
+     or ax, [es:CL_FOFF+2]       ; written and no boot sector is owed: CL_BOOT
+     jz .empty                   ; is still clo_zerohdr's 512 zeroes, and
+-    call clo_fin                ; clo_fin would lay THOSE down as LBA 0 and
+-.out:                           ; the verdict would call it 'Wrote A:'
+-    pop cx                      ; (SPEC.md 18.99.8)
+-    pop bx
+-    ret
++    jmp clo_fin                 ; clo_fin would lay THOSE down as LBA 0 and
++                                ; the verdict would call it 'Wrote A:'
++                                ; (SPEC.md 18.99.8)
+ .badgo:
+     mov al, CERR_NODISK         ; the file's volume will not mount any more -
+-    stc                         ; the disk was swapped, or it failed
+-    jmp short .out
++    SKIPF2                      ; the disk was swapped, or it failed
+ .empty:
+     mov al, CERR_NOTIMG         ; a file of no bytes is not a picture of a
+     stc                         ; floppy either
+-    jmp short .out
+-
+-; -----------------------------------------------------------------------------
+-; clo_wpos - where does the chunk just READ belong? (module internal)
+-; in:  ES = the claim, CL_HELD = the sectors in hand, CL_FOFF = the file
+-;      offset AFTER them
+-; out: CL_HLBA and CL_NEXT set
+-; clobbers: flags
+-;
+-; The file's byte offset IS the disk's LBA, times 512 - an image is the disk
+-; and nothing else - so this is that division, done backwards from the offset
+-; the read left behind.
+-; -----------------------------------------------------------------------------
+-clo_wpos:
+-    push ax
+-    push cx
+-    push dx
+-    mov ax, [es:CL_FOFF]
+-    mov dx, [es:CL_FOFF+2]
+-    mov cx, 512
+-    div cx                      ; AX = the LBA one past this chunk. DX:AX is
+-                                ; under 2,880 x 512, so the quotient fits
+-    mov [es:CL_NEXT], ax
+-    sub ax, [es:CL_HELD]
+-    mov [es:CL_HLBA], ax
+-    pop dx
+-    pop cx
+-    pop ax
++.out:
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_both - the whole cross-drive clone, in one keystroke (module internal)
+ ; in:  ES = the claim
+ ; out: CF=0 done; CF=1 with AL = CERR_*
+-; clobbers: AX, flags
++; clobbers: AX BX CX DX SI DI, flags
+ ;
+ ; No prompt between the halves because no disk has to move: both are in the
+ ; machine, so the buffer size decides how many int 13h calls this is and
+ ; never how many times the user gets up.
+ ; -----------------------------------------------------------------------------
+ clo_both:
+-    push cx
+ .pass:
+     call clo_rd
+     jc .out
+@@ -2072,9 +1904,8 @@ clo_both:
+     mov cx, [es:CL_NEXT]
+     cmp cx, [es:CL_TOT]
+     jb .pass
+-    call clo_fin
++    jmp clo_fin
+ .out:
+-    pop cx
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+@@ -2082,20 +1913,21 @@ clo_both:
+ ; in:  ES = the claim
+ ; out: CF=0 with CL_HLBA/CL_HELD describing what is in hand and CL_NEXT moved
+ ;      on; CF=1 with AL = CERR_*
+-; clobbers: AX, flags
++; clobbers: AX BX CX DX SI DI, flags
+ ;
+ ; The first run carries LBA 0, and its 512 bytes are kept in CL_BOOT before
+ ; anything else happens to them: they are what SPEC.md 18.99.2 writes last and
+ ; what SPEC.md 18.99.3 compares the target against.
+ ; -----------------------------------------------------------------------------
+ clo_rd:
+-    push bx
+-    push cx
+-    push dx
+-    push si
+-    push di
+     call clo_asrc
+-    call clo_want               ; CX = sectors this run, SI = its first LBA
++    mov si, [es:CL_NEXT]        ; SI = the run's first LBA, CX = its sectors:
++    mov cx, [es:CL_TOT]         ; a chunk, or what is left of the disk (never
++    sub cx, si                  ; 0 - the caller has tested CL_NEXT against
++    cmp cx, [es:CL_CHUNK]       ; CL_TOT). clo_want, written in at its one
++    jbe .want                   ; site
++    mov cx, [es:CL_CHUNK]
++.want:
+     mov [es:CL_HLBA], si
+     mov [es:CL_HELD], cx
+     mov ax, si
+@@ -2103,18 +1935,16 @@ clo_rd:
+     mov [es:CL_NEXT], ax
+     xor bl, bl                  ; read...
+     xor dx, dx                  ; ...from the buffer's own origin. The keep of
+-    call clo_move               ; sector 0 happens INSIDE, per transfer: on
++    jmp clo_move                ; sector 0 happens INSIDE, per transfer: on
+                                 ; the XMS path the buffer holds the LAST
+                                 ; staging load by the time this returns, not
+                                 ; the first (SPEC.md 18.99.2). Its CF is ours
+-.out:
+-    jmp clo_x5                 ; (the shared epilogue, below clo_cat)
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_wr - write the run in hand to the TARGET (module internal)
+ ; in:  ES = the claim, CL_HLBA/CL_HELD live
+ ; out: CF=0; CF=1 with AL = CERR_*
+-; clobbers: AX, flags
++; clobbers: AX BX CX DX SI DI, flags
+ ;
+ ; LBA 0 IS SKIPPED (SPEC.md 18.99.2). The run that holds it is written from
+ ; LBA 1 up, and one sector further into the buffer - which is 32 paragraphs,
+@@ -2122,11 +1952,6 @@ clo_rd:
+ ; given none: there the LBA walker IS the offset into the store.
+ ; -----------------------------------------------------------------------------
+ clo_wr:
+-    push bx
+-    push cx
+-    push dx
+-    push si
+-    push di
+     call clo_atgt
+     mov si, [es:CL_HLBA]
+     mov cx, [es:CL_HELD]
+@@ -2135,28 +1960,19 @@ clo_wr:
+     jnz .go
+     inc si                      ; skip LBA 0...
+     dec cx                      ; ...and the sector of buffer under it
+-    jz .none
+-    mov dx, 32
++    jz clo_ret               ; nothing else in the run: CF = 0, the `or`'s
++    mov dx, 32                  ; (inc and dec keep it)
+ .go:
+     mov bl, 1                   ; write
+-    call clo_move
+-    jmp short .out
+-.none:
+-    clc
+-.out:
+-    jmp clo_x5                 ; (the shared epilogue, below clo_cat)
++    jmp clo_move
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_fin - put the source's sector 0 down, last (SPEC.md 18.99.2)
+ ; in:  ES = the claim
+ ; out: CF=0; CF=1 with AL = CERR_*
+-; clobbers: AX, flags
++; clobbers: AX BX CX SI DI, flags - ES and DS come back
+ ; -----------------------------------------------------------------------------
+ clo_fin:
+-    push bx
+-    push cx
+-    push si
+-    push di
+     push es
+     push ds                     ; ON TOP, so the copy below gets it back with
+     call clo_atgt               ; a pop and a push
+@@ -2188,15 +2004,11 @@ clo_fin:
+     mov cx, 1
+     call COLD_SEG:dskf_disk_write
+     jnc .out
+-    call clo_ioerr              ; AL = CERR_IO / CERR_WPROT
+-    stc
++    call clo_ioerr              ; AL = CERR_IO / CERR_WPROT, CF = 1
+ .out:
+     pop ds
+     pop es
+-    pop di
+-    pop si
+-    pop cx
+-    pop bx
++clo_ret:                     ; (clo_wr's empty run returns through here)
+     ret
+ 
+ clo_volid:                      ; the target's own serial: diskw.inc's
+@@ -2206,26 +2018,11 @@ clo_volid:                      ; the target's own serial: diskw.inc's
+ .out:
+     ret
+ 
+-; -----------------------------------------------------------------------------
+-; clo_want - how many sectors does this run move? (module internal)
+-; in:  ES = the claim
+-; out: SI = the first LBA, CX = the count (never 0 - the caller has tested
+-;      CL_NEXT against CL_TOT). Clobbers CX, SI, flags.
+-; -----------------------------------------------------------------------------
+-clo_want:
+-    mov si, [es:CL_NEXT]
+-    mov cx, [es:CL_TOT]
+-    sub cx, si
+-    cmp cx, [es:CL_CHUNK]
+-    jbe .out
+-    mov cx, [es:CL_CHUNK]
+-.out:
+-    ret
+-
+ ; -----------------------------------------------------------------------------
+ ; clo_move - CX sectors at LBA SI, between the drive and the buffer
+ ; in:  SI = first LBA, CX = sectors, BL = 0 read / 1 write, ES = the claim
+-; out: CF=0; CF=1 with AL = CERR_*. Clobbers AX, flags.
++; out: CF=0; CF=1 with AL = CERR_*. Clobbers AX BX CX DX SI DI, flags -
++;      BP and ES come back.
+ ;
+ ; The one place the XMS split lives. Without a block up there the buffer IS
+ ; the run and this is a single clo_span; with one, the run is walked through
+@@ -2234,11 +2031,6 @@ clo_want:
+ ; unchanged at one (SPEC.md 18.99.4).
+ ; -----------------------------------------------------------------------------
+ clo_move:
+-    push bx
+-    push cx
+-    push dx
+-    push si
+-    push di
+     push bp
+     push es
+ %ifdef FPG_PARK
+@@ -2279,7 +2071,7 @@ clo_move:
+     mov bp, si                  ; BP = the LBA walker, CX = sectors left
+ .sload:
+     or cx, cx
+-    jz .sok
++    jz .done                    ; all of it moved: CF = 0, the `or`'s
+     mov ax, cx
+     cmp ax, [es:CL_STAGE]
+     jbe .sgo
+@@ -2310,15 +2102,13 @@ clo_move:
+     add bp, dx
+     sub cx, dx
+     jmp short .sload
+-.sok:
+-    clc
+ %endif
+ .done:
+     call KERNEL_SEG:fpg_end     ; ...which writes no flag (a `mov` and a
+                                 ; `retf`): CF is still the answer
+     pop es
+     pop bp
+-    jmp clo_x5                 ; (the shared epilogue, below clo_cat)
++    ret
+ 
+ %ifdef FPG_PARK
+ ; -----------------------------------------------------------------------------
+@@ -2333,10 +2123,10 @@ clo_move:
+ ;            end. Called by every pass: past the first it is the caller's
+ ;            own operation already, which the cell refuses as NESTING and
+ ;            leaves alone. Advisory: refused, each pass is its own bar as
+-;            before. in: ES = the claim. Every register kept
++;            before. in: ES = the claim. clobbers AX (neither caller
++;            holds it at its head); every other register kept
+ ; -----------------------------------------------------------------------------
+ clo_opgo:
+-    push ax
+     push cx
+     push dx
+     mov ax, [es:CL_TOT]
+@@ -2346,7 +2136,6 @@ clo_opgo:
+     KDOOR osapi_fs_op
+     pop dx
+     pop cx
+-    pop ax
+     ret
+ %endif
+ 
+@@ -2354,7 +2143,9 @@ clo_opgo:
+ ; clo_span - CX sectors from LBA AX, between the drive and ES:0
+ ; in:  AX = first LBA, CX = sectors, ES = the buffer's first segment,
+ ;      BL = 0 read / 1 write
+-; out: CF=0; CF=1 with AL = CERR_*. Clobbers AX, flags.
++; out: CF=0; CF=1 with AL = CERR_*. Clobbers AX, ES, flags - both callers
++;      bank the claim's ES round it. BX (the direction), CX, DX, SI, DI and
++;      BP come back: clo_move's staged walk holds them across it.
+ ;
+ ; **64KB of OFFSET per int 13h window**, because dsk_xfer advances BX and
+ ; never ES (SPEC.md 18.4) - and the window is CLO_WINSEC rounded DOWN to a
+@@ -2389,7 +2180,7 @@ clo_span:
+     push si
+     push di
+     push bp                     ; the LBA walker on clo_move's staged path,
+-    push es                     ; which calls this
++                                ; which calls this
+     mov si, ax                  ; SI = LBA, DI = sectors left
+     mov di, cx
+ 
+@@ -2409,31 +2200,28 @@ clo_span:
+     ; MOUNTED volume's and this file serves three floppy geometries and a
+     ; partition. The direction goes on the stack across it: `div` and `mul`
+     ; both want DX.
+-    push bx
+ %ifdef TRACK_RUN
+-    mov bx, [disk_spt]
++    mov cx, [disk_spt]
+ %else
+     mov ax, [disk_spt]
+     mul word [disk_heads]       ; DX = 0: 255*63 is all CHS can name
+-    mov bx, ax
++    xchg ax, cx                 ; (through CX, free until .win loads it)
+ %endif
+     mov ax, CLO_WINSEC
+-    or bx, bx
+-    jz .whole                   ; no geometry to divide by
++    jcxz .whole                 ; no geometry to divide by
+     xor dx, dx
+-    div bx                      ; AX = whole cylinders that fit the window
+-    mul bx                      ; ...and back to sectors
++    div cx                      ; AX = whole cylinders that fit the window
++    mul cx                      ; ...and back to sectors
+     or ax, ax
+     jnz .have
+ .whole:
+     mov ax, CLO_WINSEC          ; a cylinder LONGER than the window - possible
+ .have:                          ; on nothing this ships, and the old behaviour
+     mov bp, ax                  ; BP = the window, in sectors
+-    pop bx
+     mov dl, bl                  ; DL = the direction; BX is the buffer offset
+ .win:
+     or di, di
+-    jz .ok
++    jz .out                     ; all of it moved: CF = 0, the `or`'s
+     mov cx, di
+     cmp cx, bp
+     jbe .go
+@@ -2467,14 +2255,9 @@ clo_span:
+ %endif
+     mov es, ax
+     jmp short .win
+-.ok:
+-    clc
+-    jmp short .out
+ .bad:
+-    call clo_ioerr
+-    stc
++    call clo_ioerr              ; (CF = 1)
+ .out:
+-    pop es
+     pop bp
+     jmp clo_x5                 ; (the shared epilogue, below clo_cat)
+ 
+@@ -2517,31 +2300,23 @@ clo_xms:
+ 
+     KSEG es, di, MEGA_SEL_K5    ; ES:SI = the CONVENTIONAL end: the staging
+     xor si, si                  ; buffer, at offset 0
+-    xor di, di                  ; DI = the direction, which is what the
+-    or bl, bl                   ; register means from here on
+-    jz .go
+-    mov di, 1                   ; a WRITE pass wants it brought down
+-.go:
++    xor bh, bh                  ; DI = the direction, which is what the
++    mov di, bx                  ; register means from here on: 1 brings it
++                                ; down, for a WRITE pass (BL is 0 or 1, and
++                                ; BX is restored below)
+     call KERNEL_SEG:CLO_XCOPY
+-    jc .bad
+-    jmp clo_x6                 ; (the shared epilogue, below clo_cat)
+-.bad:
+-    pop es
+-    pop di
+-    pop si
+-    pop dx
+-    pop cx
+-    pop bx
++    jnc .x
+     mov al, CERR_MEM            ; the store refused, which on this path is
+-    stc                         ; the same class of failure as never having
+-    ret                         ; had it (SPEC.md 41.5's codes are its own)
++                                ; the same class of failure as never having
++.x:                             ; had it (SPEC.md 41.5's codes are its own).
++    jmp clo_x6                  ; CF is the answer: `mov` and the pops keep it
+ %endif ; CLO_XMS
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_boot0 - was that the transfer carrying sector 0? (module internal)
+ ; in:  AX = the LBA the transfer started at, BL = 0 read / 1 write,
+ ;      ES = the claim
+-; out: nothing (all registers preserved)
++; out: nothing. clobbers AX SI (clo_keepboot's); the rest preserved
+ ;
+ ; Asked per TRANSFER rather than per run, because on the XMS path a run is
+ ; many transfers and only the first carries LBA 0 - by the time clo_move
+@@ -2559,16 +2334,15 @@ clo_boot0:
+ ; -----------------------------------------------------------------------------
+ ; clo_keepboot - stash the source's sector 0 (module internal)
+ ; in:  ES = the claim, the first run in the buffer
+-; out: nothing (all registers preserved)
++; out: nothing. clobbers AX SI (no caller of clo_boot0 holds either past
++;      it); CX, DI, DS and ES come back - clo_move's staged walk holds them
+ ;
+ ; From the CONVENTIONAL buffer either way, at offset 0: clo_boot0 is what
+ ; establishes that the transfer just done started at LBA 0, so the sector is
+ ; the first one in the buffer on both paths.
+ ; -----------------------------------------------------------------------------
+ clo_keepboot:
+-    push ax
+     push cx
+-    push si
+     push di
+     push ds
+     push es
+@@ -2583,16 +2357,15 @@ clo_keepboot:
+     pop es
+     pop ds
+     pop di
+-    pop si
+     pop cx
+-    pop ax
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_issrc - is the disk in the TARGET drive the SOURCE disk? (18.99.3)
+ ; in:  ES = the claim
+ ; out: CF=0 = yes, it is (or it looks exactly like it); CF=1 = it is not, or
+-;      the question does not arise. Clobbers AX, flags.
++;      the question does not arise. Clobbers AX BX CX SI DI, flags (and ZF:
++;      clo_key reads CF alone) - DS and ES come back.
+ ;
+ ; Only for a same-drive clone: one disk cannot be in two drives, so a
+ ; cross-drive one has nothing to confuse.
+@@ -2605,10 +2378,6 @@ clo_keepboot:
+ ; ordinary case, and the source is by construction one we have just read.
+ ; -----------------------------------------------------------------------------
+ clo_issrc:
+-    push bx
+-    push cx
+-    push si
+-    push di
+     push ds
+     push es
+     call clo_same
+@@ -2640,22 +2409,15 @@ clo_issrc:
+     popf
+ %endif                          ; DS back before the flags are read: `mov`
+     jne .no                     ; leaves them alone, and this is the one
+-    clc                         ; every byte the same: it IS the source disk
+-    jmp short .out
+-.no:
+-    stc
+-.out:
++    CLC_OR_STC .no              ; every byte the same: it IS the source disk
+     pop es
+     pop ds
+-    pop di
+-    pop si
+-    pop cx
+-    pop bx
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+ ; clo_ioerr - dskw_fmt_ioerr's two compares, in this image
+-; out: AL = CERR_IO or CERR_WPROT
++; out: AL = CERR_IO or CERR_WPROT, and CF = 1: both callers are answering
++;      a failed transfer
+ ; clobbers: AL, flags
+ ;
+ ; Duplicated rather than far-entered, on docs/plans/completed/HDD-SPLIT-PLAN.md 3.2's rule: a
+@@ -2668,6 +2430,7 @@ clo_ioerr:
+     jne .out
+     mov al, CERR_WPROT
+ .out:
++    stc
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+@@ -2968,8 +2731,7 @@ clo_ds13:
+ ; is in is a property of the string and not of the moment.
+ ; -----------------------------------------------------------------------------
+ clo_dscat:
+-    mov al, [si]
+-    inc si
++    lodsb                       ; ovlchk: lods DS = the kernel (the file name)
+     mov [di], al
+     or al, al
+     jz .done
+@@ -3271,10 +3033,10 @@ clo_mount:
+     ; --- every refusal, between the checks above and the build below --------
+ .notimg:
+     mov al, CERR_NOTIMG         ; 'Not a disk image'
+-    jmp short .cerr
++    SKIPF2
+ .nomem:
+     mov al, CERR_MEM
+-    jmp short .cerr
++    SKIPF2
+ .ioerr:
+     mov al, CERR_IO
+ .cerr:
+@@ -3348,7 +3110,7 @@ clo_mount:
+     mov si, IMG_M_NAME          ; ES:SI = the label: the claim's own copy of
+     mov byte [dsk_vcls], DRVC_IMG   ; the name, cut at its dot below
+     xor ax, ax                  ; AL = the handle: unused, an image's row is
+-    xor dx, dx                  ; found by IMG_DVSEG and never by DV_UNIT
++    cwd                         ; found by IMG_DVSEG and never by DV_UNIT
+     CLO_KCALL dsk_vol_add       ; AL = the volume, CF = no row free
+     jc .full
+     CSDO mov [CSEG clo_mvol], al

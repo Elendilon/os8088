@@ -1,0 +1,1085 @@
+diff --git a/kernel/vga12.inc b/kernel/vga12.inc
+index d1993028d..ef88a44fc 100644
+--- a/kernel/vga12.inc
++++ b/kernel/vga12.inc
+@@ -1268,20 +1268,19 @@ gfx_pt_miss:
+     KSEGR ax
+     mov ds, ax
+     call gfx_ls_box
+-    mov ds, [gfx_pt_cseg]
+-    GFXPT_RTAB
+-    cmp si, [cs:gfx_ls_bx1]
+-    jl .out
+-    cmp si, [cs:gfx_ls_bx2]
+-    jg .out
+-    cmp dx, [cs:gfx_ls_by1]
+-    jl .out
+-    cmp dx, [cs:gfx_ls_by2]
+-    jg .out
+-    clc
+-    ret
++    mov bx, [gfx_pt_rtab]       ; GFXPT_RTAB's, and the four compares, while
++    cmp si, [gfx_ls_bx1]        ; DS IS STILL THE KERNEL'S: it went back to the
++    jl .out                     ; array first, so all five read through `cs:`
++    cmp si, [gfx_ls_bx2]        ; (kernel size pass 25: -5). The array's
++    jg .out                     ; segment goes back LAST, and a `mov` into a
++    cmp dx, [gfx_ls_by1]        ; segment register writes no flag, so the
++    jl .out                     ; answer is made first and rides over it:
++    cmp dx, [gfx_ls_by2]        ; SKIPF1's `test` is the CF = 0 (its operand is
++    jg .out                     ; the `stc`), which is one exit where the two
++    SKIPF1                      ; answers each had a `ret` (-1)
+ .out:
+     stc
++    mov ds, [gfx_pt_cseg]
+     ret
+ 
+ %endif
+@@ -1971,10 +1970,12 @@ gfx_blit4:
+                                 ; does not clip - which is the picture drawn
+                                 ; over the window on top of it
+ %endif
+-    or cx, cx                   ; an empty block leaves through the stub
+-    jz vga_b4out                ; ABOVE the entry: a short jz there is 4
+-    or dx, dx                   ; clocks not taken, where the five-byte form
+-    jz vga_b4out                ; .out needs is 16 - on every non-empty blit
++    jcxz vga_b4out              ; an empty block leaves through the stub
++    or dx, dx                   ; ABOVE the entry: a short jump there is 4 to
++    jz vga_b4out                ; 6 clocks not taken, where the five-byte form
++                                ; .out needs is 16 - on every non-empty blit.
++                                ; (`jcxz` for the width's `or` and `jz`: kernel
++                                ; size pass 25, -2 bytes and ~9 clocks a blit)
+ 
+ %ifdef KERN_BIG
+     ; --- A REGION IS ARMED: WALK IT (SPEC.md 5.4.1.5) ------------------------
+@@ -2427,34 +2428,44 @@ section .vga
+ ;
+ ; Enable Set/Reset (GC1) is NOT written here: it does not change between runs,
+ ; and hoisting it is the difference between two `out`s a run and three.
++;
++; THE COLOUR STAYS IN AH FROM THE DOOR TO ITS `out` (kernel size pass 25): x1
++; is clipped where it arrives, in DI, so GC0 is written off the register the
++; caller handed over - it was stored, and loaded back out of [gfx_color] after
++; the clip had spent AX. SI IS NEVER WRITTEN: both mask lookups index through
++; DI, which is free between the clip and the row base, and the byte span is
++; counted where the `sub` left it, in CX, with that `sub`'s own ZF (the two
++; `mov`s of VSEG between write no flag). One byte across is the right edge's
++; write under both masks. 142 bytes -> 119, and 80 to 90 clocks off every run.
+ ; -----------------------------------------------------------------------------
+ vga_blit_span:
+     push bx
+     push dx
+-    push si
+     push es
+-    mov al, ah                  ; the documented contract: gfx_blit4 leaves
+-    mov [gfx_color], al         ; [gfx_color] holding the last colour drawn
+-    mov ax, di                  ; AX = x1
++    mov [gfx_color], ah         ; the documented contract: gfx_blit4 leaves
++                                ; [gfx_color] holding the last colour drawn
+     mov cx, [gfx_blit_x]
+     add cx, dx
+     dec cx                      ; CX = x2, the last pixel drawn
+-    or ax, ax                   ; x1 < 0 -> 0
++    or di, di                   ; x1 < 0 -> 0
+     jns .x1ok
+-    xor ax, ax
++    xor di, di
+ .x1ok:
+     cmp cx, [vid_cw]            ; x2 past the last column -> the last column
+     jl .x2ok
+     mov cx, [vid_cwm1]
+ .x2ok:
+-    cmp cx, ax
++    cmp cx, di
+     jl .out                     ; entirely off the screen (or an empty run)
+-    mov si, ax                  ; BH = left edge mask, BL = right, by table
+-    and si, 7
+-    mov bh, [si + gfx_lmtab]
+-    mov si, cx
+-    and si, 7
+-    mov bl, [si + gfx_rmtab]
++    mov dx, VGA_GC
++    xor al, al                  ; GC0: Set/Reset = this run's colour, AH's
++    out dx, ax                  ; since the door
++    mov ax, di                  ; AX = x1
++    and di, 7                   ; BH = left edge mask, BL = right, by table
++    mov bh, [di + gfx_lmtab]
++    mov di, cx
++    and di, 7
++    mov bl, [di + gfx_rmtab]
+     shr cx, 1                   ; CX = right byte column
+     shr cx, 1
+     shr cx, 1
+@@ -2463,43 +2474,30 @@ vga_blit_span:
+     shr ax, 1
+     mov di, [gfx_blit_ro]
+     add di, ax                  ; DI = the run's first byte
+-    sub cx, ax
+-    mov si, cx                  ; SI = byte span; 0 = inside one byte
+-    mov dx, VGA_GC
+-    mov ah, [gfx_color]
+-    xor al, al                  ; GC0: Set/Reset = this run's colour
+-    out dx, ax
+-    VSEG ax, VGA_SEG
++    sub cx, ax                  ; CX = byte span; 0 = inside one byte (ZF)
++    VSEG ax, VGA_SEG            ; (a `mov`, on every build: ZF is the sub's)
+     mov es, ax                  ; ...and only NOW is ES not the source
+-    or si, si
+     jnz .multi
+-    mov ah, bh                  ; one byte: the two edges are one mask
+-    and ah, bl
+-    mov al, 8
+-    out dx, ax
+-    xchg [es:di], al            ; the read loads the latches; the write is what
+-                                ; the ALU and the bit mask act on
+-    jmp short .out
++    and bl, bh                  ; one byte: the two edges are one mask, and
++    jmp short .right            ; the right edge's write is the write
+ .multi:
+     mov ah, bh                  ; --- the left edge byte
+     mov al, 8
+     out dx, ax
+     xchg [es:di], al            ; latch load and masked write in ONE instruction
+     inc di
+-    dec si
++    dec cx
+     jz .right
+     mov ax, 0xFF08              ; --- whole bytes: latches irrelevant, and the
+     out dx, ax                  ; CPU byte with them - Set/Reset supplies all
+-    mov cx, si                  ; four planes, so AL's value does not matter
+-    rep stosb
++    rep stosb                   ; four planes, so AL's value does not matter
+ .right:
+-    mov ah, bl                  ; --- and the right edge byte
+-    mov al, 8
+-    out dx, ax
++    mov ah, bl                  ; --- and the right edge byte: the read loads
++    mov al, 8                   ; the latches; the write is what the ALU and
++    out dx, ax                  ; the bit mask act on
+     xchg [es:di], al            ; latch load and masked write in ONE instruction
+ .out:
+     pop es
+-    pop si
+     pop dx
+     pop bx
+     ret
+@@ -2637,22 +2635,35 @@ vga_blit_prow:
+     push ds
+     push es
+ 
++    call vga_gc_reset           ; the CPU byte supplies the plane here, so
++                                ; Set/Reset comes OFF for the whole of this
++                                ; row - and back on at the end, because the
++                                ; next row may be a run's again. (First, while
++                                ; the stack is at the nine words banked above:
++                                ; it keeps every register)
++
+     mov bx, ax                  ; --- the two edge masks and the byte span
+     add bx, cx
+     dec bx                      ; BX = the last pixel's x
++    mov dx, ax                  ; DX = x: the phase, the first column and the
++                                ; rcr pass's question are all its
+     mov di, bx                  ; ...and CX is spent from here, so it can
+     mov cl, 3                   ; carry the shift count for both columns
+     shr di, cl                  ; DI = its byte column
+     and bx, 7
+-    mov bl, [bx + gfx_rmtab]
+-    mov [ss:vga_pr_rm], bl
+-    mov bx, ax
+-    and bx, 7
+-    mov bp, bx                  ; BP = p, the destination phase
+-    mov bl, [bx + gfx_lmtab]
+-    mov [ss:vga_pr_lm], bl
++    mov ah, [bx + gfx_rmtab]    ; AH = the right edge's mask...
++    mov bx, dx
++    and bx, 7                   ; BX = p, the destination phase
++    mov al, [bx + gfx_lmtab]    ; ...AL the left's, and both in ONE store
++    mov [ss:vga_pr_lm], ax      ; (vga_pr_rm is the next byte, by assertion
++                                ; at the .lowbss: gfx_blitp's shape, where
++                                ; this was two loads into BL and two byte
++                                ; stores - kernel size pass 25)
++    push dx                     ; x, banked for the rcr pass below: an odd x
++                                ; is one bit left until then. It was a .lowbss
++                                ; word, `and`ed out of a copy of p and written
++                                ; every row for that one test
+ 
+-    mov dx, ax
+     shr dx, cl                  ; DX = the first byte's column
+     sub di, dx
+     inc di
+@@ -2660,16 +2671,8 @@ vga_blit_prow:
+     add dx, [gfx_blit_ro]
+     mov [ss:vga_pr_o], dx       ; ...starting here in the framebuffer
+ 
+-    mov bx, bp
+-    shr bx, 1
++    shr bx, 1                   ; (BX is still p: the masks went to AX)
+     sub si, bx                  ; the decode starts p >> 1 bytes EARLY
+-    and bp, 1
+-    mov [ss:vga_pr_sh], bp      ; an odd x is one bit left until the rcr pass
+-
+-    call vga_gc_reset           ; the CPU byte supplies the plane here, so
+-                                ; Set/Reset comes OFF for the whole of this
+-                                ; row - and back on at the end, because the
+-                                ; next row may be a run's again
+ 
+ %ifdef KERN_MEGA
+     mov ax, [mega_vbsel]        ; ovlchk: DS = VGABUF_SEG
+@@ -2749,15 +2752,15 @@ vga_pr_bufw equ $ - 2           ; os88ovlchk reads source, not %ifdef)
+     dec bp
+     jnz .g
+ 
+-    cmp word [ss:vga_pr_sh], 0  ; --- an odd x, put back one bit right. `inc`
+-    je .noshift                 ;     and `loop` both leave CF alone, so the
+-    mov si, vga_pbuf            ;     chain runs the length of a plane row
+-    mov bp, 4
+-.shp:
+-    mov cx, [ss:vga_pr_n]
+-    mov di, si
+-    clc
+-.shb:
++    pop ax                      ; --- an odd x (banked above), put back one bit
++    test al, 1                  ;     right. `inc` and `loop` both leave CF
++    jz .noshift                 ;     alone, so the chain runs the length of a
++    mov si, vga_pbuf            ;     plane row - and CF IS CLEAR AT EACH ROW'S
++    mov bp, 4                   ;     FIRST BYTE with no `clc`: the `test` cleared
++.shp:                           ;     it for the first plane, and the `add si`
++    mov cx, [ss:vga_pr_n]       ;     below, which cannot carry (a plane row is
++    mov di, si                  ;     84 bytes from the last), for the rest -
++.shb:                           ;     `dec` and `mov` write no carry
+     rcr byte [di], 1            ; in memory: 2 bytes and ~20 clocks where the
+     inc di                      ; load, the rcr and the store were 6 and ~29,
+     loop .shb                   ; and the carry chains through it the same
+@@ -2774,8 +2777,9 @@ vga_pr_bufw equ $ - 2           ; os88ovlchk reads source, not %ifdef)
+     mov ax, 0x0F02              ; (Map Mask all four)...
+     out dx, ax
+     mov dl, VGA_GC & 0xFF       ; ...and Enable Set/Reset back on, for the run
+-    mov ax, 0x0F01              ; path's next row: the SEQ and GC ports share
+-    out dx, ax                  ; their high byte, and AX and DX are dead
++    dec ax                      ; path's next row: the SEQ and GC ports share
++    out dx, ax                  ; their high byte, 0F01h is one under the
++                                ; 0F02h just written, and AX and DX are dead
+     pop es
+     pop ds                      ; ovlchk: DS restored
+     jmp kret_bp
+@@ -2931,16 +2935,28 @@ gfx_blitp_v:
+                                 ; would bring down a nest nobody put up, and
+                                 ; [gfx_dnest] goes to 255 (the warning at the
+                                 ; store above, one call deeper)
++%ifdef VID_EXT
++.packed:                        ; A PACKED DISPLAY (SPEC.md 120.11.2): every
++    or di, di                   ; guard has been answered - the probe here,
++    js .probe                   ; where a planar block asks it in line - and
++    pop ax                      ; nothing has touched a port: the driver
++    VXCALL VX_BLITP             ; draws the planes as pixels, AX = x again,
++    jmp short .exit             ; CF its answer, through the common teardown
++%endif
+ .probe:                         ; (THE EXITS ARE UP HERE, below the one
+     pop ax                      ; unconditional jump in reach of the guards:
+-    clc                         ; a guard's `jcc` is then two bytes and a
+-    jmp short .exit             ; not-taken 4 clocks, where down at .out it
++    SKIPF2                      ; a guard's `jcc` is then two bytes and a
++                                ; not-taken 4 clocks, where down at .out it
+ .nopop:                         ; was `j<not> +3 / jmp near`, five bytes and
+     pop ax                      ; 16 clocks on the path every block takes.)
+ .no:                            ; .probe pops the x, which .nopop pops for
+     stc                         ; the same reason: the guard is INSIDE the
+ .exit:                          ; geometry's own push and one is outstanding
+-    jmp .out
++    jmp .out                    ; - and .probe's CF = 0 is SKIPF2's `test`,
++                                ; whose operand is .nopop's `pop` and `.no`'s
++                                ; `stc` (it was `clc / jmp short .exit`,
++                                ; kernel size pass 25: the answer is CF alone,
++                                ; and .out banks it with a `pushf`)
+ .clipok:
+     test al, 7
+     jz .xal                     ; x off the byte grid - refused, but for a
+@@ -2995,20 +3011,9 @@ gfx_blitp_v:
+     ; OUTSIDE the %endif rather than inside it: GFX_PLANE implies KERN_BIG
+     ; today, so both spellings assemble, and this one stays right if that ever
+     ; stops being true.
+-%ifdef VID_EXT
+-    cmp byte [vid_planes], 4    ; FOUR PLANES OR MORE: a 1bpp display is 1 and
+-    jb .no                      ; refuses (SPEC.md 120.3.1) - four planes mean
+-                                ; nothing to it - and a packed one its depth, 8
+-                                ; or 16, which VESA.DRV draws by translating the
+-                                ; planes to pixels (VX_BLITP, SPEC.md 120.11.2,
+-                                ; at the hook below the probe). It was `jne`:
+-                                ; both refused, and Paint kept its gfx_blit4
+-                                ; fallback for the answer. vid_depth_set writes
+-                                ; the bytes together, so this is "not 1bpp" in
+-                                ; one compare (kernel size pass 14)
+-%else
+-    cmp byte [vid_mono], 0
+-    jne .no
++%ifndef VID_EXT
++    cmp byte [vid_mono], 0      ; (a VID_EXT build asks [vid_planes] once,
++    jne .no                     ; below the right-edge test)
+ %endif
+     ; --- the geometry, once for the whole block. (The first version of this
+     ; shifted with `mov cl, 3` and then popped x into CX - a count destroyed by
+@@ -3020,6 +3025,25 @@ gfx_blitp_v:
+     dec ax                      ; AX = the last pixel's x
+     cmp ax, [vid_cw]
+     jae .nopop                  ; ...off the right edge (and a wrap with it)
++%ifdef VID_EXT
++    cmp byte [vid_planes], 4    ; FOUR PLANES OR MORE: a 1bpp display is 1 and
++    jb .nopop                   ; refuses (SPEC.md 120.3.1) - four planes mean
++    ja .packed                  ; nothing to it - and a packed one its depth, 8
++                                ; or 16, which VESA.DRV draws by translating the
++                                ; planes to pixels (VX_BLITP, SPEC.md 120.11.2,
++                                ; at .packed, up among the exits). It was `jne`:
++                                ; both refused, and Paint kept its gfx_blit4
++                                ; fallback for the answer. vid_depth_set writes
++                                ; the bytes together, so this is "not 1bpp" in
++                                ; one compare (kernel size pass 14) - and ONE
++                                ; COMPARE FOR ALL THREE since kernel size pass
++                                ; 25: it was asked above the geometry's push
++                                ; for the refusal and again below the probe for
++                                ; the packed arm. The refusal is the same one
++                                ; from here (.nopop, which pops the x), a
++                                ; planar block pays one compare, and a packed
++                                ; one asks the probe's question at .packed
++%endif
+     or di, di                   ; **THE PROBE** (SPEC.md 5.4.3.2): bit 15 IS the
+     js .probe                   ; sign bit, so the test is two bytes. Every guard
+                                 ; has now run and nothing has been written, so
+@@ -3034,38 +3058,29 @@ gfx_blitp_v:
+                                 ; 39.16.4.2 resolves one by usable BAND rather
+                                 ; than by colour, so a window across a 640-wide
+                                 ; VGA and a 720-wide Hercules reads as the VGA
+-%ifdef VID_EXT
+-    cmp byte [vid_planes], 4    ; A PACKED DISPLAY (SPEC.md 120.11.2): every
+-    jbe .vgap                   ; guard and the probe have been answered, and
+-    pop ax                      ; nothing has touched a port - the driver
+-    VXCALL VX_BLITP             ; draws the planes as pixels, AX = x again,
+-    jmp .out                    ; CF its answer, through the common teardown
+-.vgap:
+-%endif
+     mov [ss:vga_pr_ps], di      ; the plane step and the row stride, banked
+     mov [ss:vga_pr_rs], bp      ; - and DI and BP are free from here
+     pop bp                      ; BP = x
+-    push bx
+-    mov di, ax                  ; DI = the last pixel's x
+-    mov bx, ax
+-    and bx, 7
+-    mov ah, [bx + gfx_rmtab]    ; AH = the right edge's mask...
+-    mov bx, bp
+-    and bx, 7
+-    mov al, [bx + gfx_lmtab]    ; ...AL the left's: none where x is aligned,
+-                                ; which is every x but a walk's piece's
+-                                ; (5.4.3.6)
++    mov di, bp                  ; (the lookups index through DI, which is
++    and di, 7                   ; free here, and build the pair in CX, whose
++    mov cl, [di + gfx_lmtab]    ; width is spent: BX keeps y with no bank
++    mov di, ax                  ; round them - kernel size pass 25.) CL = the
++    and di, 7                   ; left edge's mask: none where x is aligned,
++    mov ch, [di + gfx_rmtab]    ; which is every x but a walk's piece's
++                                ; (5.4.3.6) - and CH the right's
++    xchg ax, cx                 ; AX = the masks, CX = the last pixel's x
+     mov [ss:vga_pr_lm], ax      ; both in one store (vga_pr_rm is the next
+-    pop bx                      ; byte, by assertion at the .lowbss)
++                                ; byte, by assertion at the .lowbss)
++    mov di, cx                  ; DI = the last pixel's x
+     mov cl, 3
+     shr di, cl                  ; DI = the last byte column
+     shr bp, cl
+     mov cx, bp                  ; CX = the first byte column, for every row
+     sub di, bp
+     inc di
+-    mov [ss:vga_pr_n], di       ; bytes across
+-    mov bp, es
+-    mov [ss:vga_pr_sg], bp      ; the caller's segment, banked: DS has to be
++    mov [ss:vga_pr_n], di       ; bytes across - and DI keeps it to the
++                                ; plane-major copy's `sub bp, di` below
++    mov [ss:vga_pr_sg], es      ; the caller's segment, banked: DS has to be
+                                 ; the kernel's for gfx_rowbase and the planes'
+                                 ; for the copy, once a row each
+     call vga_gc_reset           ; Set/Reset off, bit mask open: the CPU byte
+@@ -3088,15 +3103,22 @@ gfx_blitp_v:
+     jbe .row                    ; borrow, when y is off it either way...
+     cmp ax, dx
+     jb .row                     ; ...and fewer than the block: .row skips them
+-    mov ax, bx
++%ifdef KERN_MEGA
++    mov ax, bx                  ; (kern_mega keeps the two-byte form: its one
++%else                           ; byte more keeps .fpl's plane loop, and every
++    xchg ax, bx                 ; hot body after this one, at an even shift
++%endif                          ; there - kernel size pass 25.) AX = y (what
++                                ; BX takes back from the `xchg` is spent)
+     mov bx, dx                  ; BX = the rows, again for every plane
+     push cx                     ; gfx_rowbase's calc path writes CL and DX
+     call gfx_rowbase            ; (SPEC.md 5.4.3.1), and DX is spent
+     pop cx
+     add ax, cx
+     push ax                     ; the block's first framebuffer byte
+-    mov bp, [vid_stride]
+-    sub bp, [ss:vga_pr_n]       ; BP = a row's framebuffer advance past it
++    mov bp, ROW_BYTES           ; (a planar row: every other planar body's
++    sub bp, di                  ; step.) BP = a row's framebuffer advance past
++                                ; it - DI is still [vga_pr_n]: gfx_rowbase and
++                                ; vga_gc_reset keep it (kernel size pass 25)
+     VSEG ax, VGA_SEG
+     mov es, ax
+     mov ds, [ss:vga_pr_sg]      ; DS:SI the caller's planes, from here on
+@@ -3178,30 +3200,38 @@ gfx_blitp_v:
+ .row:
+     cmp bx, [vid_ch]
+     jae .next                   ; UNSIGNED, so a negative y is caught too
+-    push cx                     ; **gfx_rowbase HAS TWO PATHS AND ONE OF THEM
+-    push dx                     ; WRITES CL AND DX** (SPEC.md 5.4.3.1): below
+-    mov ax, bx                  ; [vid_rowmax] it is a table lookup that touches
+-    call gfx_rowbase            ; nothing, and above it gfx_rowbase_calc takes
+-    pop dx                      ; its shift count in CL and ends in a `mul`.
+-    pop cx                      ; This loop keeps its byte column in CX and its
+-    add ax, cx                  ; row count in DX, so without these two pushes
+-    mov [ss:vga_pr_o], ax       ; it is correct for the top 348 rows of a
+-                                ; 480-row screen and runs away below them -
++    push bx                     ; **gfx_rowbase HAS TWO PATHS AND ONE OF THEM
++    push cx                     ; WRITES CL AND DX** (SPEC.md 5.4.3.1): below
++    push dx                     ; [vid_rowmax] it is a table lookup that touches
++    push si                     ; nothing, and above it gfx_rowbase_calc takes
++    mov ax, bx                  ; its shift count in CL and ends in a `mul`.
++    call gfx_rowbase            ; This loop keeps its byte column in CX and its
++    mov bp, sp                  ; row count in DX, so without a bank round the
++    add ax, [bp+4]              ; call it is correct for the top 348 rows of a
++    mov [ss:vga_pr_o], ax       ; 480-row screen and runs away below them -
+                                 ; 65,000 iterations at a byte column that is
+                                 ; now [vid_bshift]. Reported from the field as
+                                 ; a Paint window dragged low, and gfx_blit4
+                                 ; does not have it because it keeps its row
+                                 ; cursor in memory and says why. (AX is NOT
+                                 ; banked: it is dead across the whole loop -
+-                                ; nothing reads it and the emitter clobbers it)
++                                ; nothing reads it and the emitter clobbers it.)
++                                ; ONE BANK FOR THE CALL AND THE EMITTER, which
++                                ; KEEPS NOTHING BUT BP AND DS - where it came
++                                ; from that was free, being the last thing
++                                ; vga_blit_prow did; here it is inside a loop
++                                ; whose y, byte column, row count and source
++                                ; pointer all live in what it clobbers, and the
++                                ; first version of this drew 470 rows of
++                                ; stripes instead of 64. The byte column is
++                                ; read back off that bank ([bp+4], SS's) where
++                                ; CX and DX were popped for the add and pushed
++                                ; again (kernel size pass 25: -2, four stack
++                                ; operations a row fewer)
+     mov bp, si
+-    push bx                     ; THE EMITTER KEEPS NOTHING BUT BP AND DS, and
+-    push cx                     ; where it came from that was free - it was the
+-    push dx                     ; last thing vga_blit_prow did. Here it is
+-    push si                     ; inside a loop whose y, byte column, row count
+-    push ds                     ; and source pointer all live in what it
+-    mov ds, [ss:vga_pr_sg]      ; clobbers, and the first version of this
+-    call vga_prow_emit          ; drew 470 rows of stripes instead of 64
++    push ds
++    mov ds, [ss:vga_pr_sg]
++    call vga_prow_emit
+     pop ds
+     pop si
+     pop dx
+@@ -3257,9 +3287,12 @@ gfx_blitp_v:
+ ; in:  DS:BP = plane 0's bytes for this row, [vga_pr_ps] = the step from one
+ ;      plane's bytes to the next, and the row's geometry in [vga_pr_lm] /
+ ;      [vga_pr_rm] / [vga_pr_n] / [vga_pr_o]
+-; out: ES = VGA_SEG; AX, BX, CX, DX, SI, DI ALL CLOBBERED, BP and DS preserved
+-;      - and a caller that loops over rows has to bank its own, which is the
+-;      one thing about this contract that has already cost a session
++; out: ES = VGA_SEG; AX, BX, CX, DX, SI, DI AND BP ALL CLOBBERED (BP leaves
++;      four plane steps on: neither caller reads it again - vga_blit_prow pops
++;      its own and gfx_blitp's row loop reloads it a row - so the bank it had
++;      went, kernel size pass 25), DS preserved - and a caller that loops over
++;      rows has to bank its own, which is the one thing about this contract
++;      that has already cost a session
+ ;
+ ; Split out of vga_blit_prow when SPEC.md 5.4.3 arrived, because it is the
+ ; whole of what that primitive does and none of what the decoder does. **Its
+@@ -3273,7 +3306,6 @@ gfx_blitp_v:
+ ; once per CALL above rather than per row.
+ ; -----------------------------------------------------------------------------
+ vga_prow_emit:
+-    push bp
+     cld                         ; `lodsb`, `stosb` and `rep movsb` all read DF
+                                 ; and NEITHER caller owes it: gfx_blit4 clears
+                                 ; it for its own `repe scasb`, which is luck
+@@ -3281,6 +3313,10 @@ vga_prow_emit:
+                                 ; clear it at all
+     VSEG ax, VGA_SEG
+     mov es, ax
++    mov bl, [ss:vga_pr_rm]      ; BL = the right edge's mask, ONCE for the four
++                                ; planes: it was three `ss:` reads a plane
++                                ; (kernel size pass 25: -4 bytes, and ~30
++                                ; clocks a plane on a masked row)
+     mov bh, 1                   ; BH = the plane's Map Mask bit
+ .pl:
+     mov dx, VGA_SEQ
+@@ -3290,11 +3326,11 @@ vga_prow_emit:
+     mov si, bp
+     mov di, [ss:vga_pr_o]
+     mov cx, [ss:vga_pr_n]
+-    mov dx, VGA_GC
++    mov dl, VGA_GC & 0xFF       ; (the two ports share their high byte)
+     mov ah, [ss:vga_pr_lm]
+-    cmp cx, 1
+-    ja .pf
+-    and ah, [ss:vga_pr_rm]      ; one byte across: the edges are one mask
++    dec cx                      ; CX = the bytes AFTER the first (and back up
++    jnz .pf                     ; for the whole-row copy below)
++    and ah, bl                  ; one byte across: the edges are one mask
+ .pf:
+     ; --- BOTH EDGES WHOLE? then there are no edges (SPEC.md 5.4.3)
+     ; A masked byte is a port write, a VRAM READ to load the latches and a
+@@ -3304,10 +3340,11 @@ vga_prow_emit:
+     ; caller that aligns its left edge - which is 11.94's free for a window -
+     ; and keeps its width on the byte grid gets one `out` and one `rep movsb`
+     ; for the whole row instead of three and three.
+-    cmp ah, 0xFF
+-    jne .pedge
+-    cmp byte [ss:vga_pr_rm], 0xFF
+-    jne .pedge
++    mov al, ah                  ; BOTH whole is their AND being FFh, and the
++    and al, bl                  ; `inc` asks it (AL is the index byte's next:
++    inc al                      ; spent). One test where each mask had its own
++    jnz .pedge                  ; compare (kernel size pass 25)
++    inc cx                      ; (all of the row's bytes)
+     mov ax, 0xFF08
+     out dx, ax
+     rep movsb
+@@ -3318,15 +3355,14 @@ vga_prow_emit:
+     lodsb
+     mov ah, [es:di]             ; the read loads the latches; the write is what
+     stosb                       ; the bit mask acts on
+-    dec cx
+-    jz .pnext
++    jcxz .pnext                 ; (CX = the bytes after this one, from the top)
+     dec cx
+     jz .plast
+     mov ax, 0xFF08              ; the interior: every bit ours, so the latches
+     out dx, ax                  ; and the read with them are not needed
+     rep movsb
+ .plast:
+-    mov ah, [ss:vga_pr_rm]
++    mov ah, bl
+     mov al, 8
+     out dx, ax
+     lodsb
+@@ -3337,7 +3373,6 @@ vga_prow_emit:
+     shl bh, 1
+     cmp bh, 0x10
+     jb .pl
+-    pop bp
+     ret
+ %endif
+ section .text                   ; ===== the end of the VGA rung's first run
+@@ -3553,17 +3588,22 @@ vga_solid_rect_v:               ; 2,405-cycle floor, +0.6% PREDICTED
+ %endif
+     dec si
+     jnz .lcol
+-    mov bx, [gfx_rspan]
+-    or bx, bx
+-    jz .reset
++    or si, [gfx_rspan]          ; SI = the span, its load AND its test in one:
++    jz .reset                   ; the column loop left SI zero, so `or` is the
++                                ; `mov` with ZF. From here SI is the span and
++                                ; BX counts the rows - they were the other way
++                                ; round, with a `mov bx` and an `or bx, bx`
++                                ; here (kernel size pass 25: -2 bytes and ~9
++                                ; clocks a fill, every loop below the same
++                                ; instructions on the other register)
+     mov ax, [vga_m8r]           ; right edge column
+     out dx, ax
+     mov di, [gfx_roff]
+-    add di, bx
+-    mov si, [gfx_rrows]
++    add di, si
++    mov bx, [gfx_rrows]
+ %ifdef KHP_VGAEDGE
+-    inc si                      ; ...the same pairs, CX still the step
+-    shr si, 1
++    inc bx                      ; ...the same pairs, CX still the step
++    shr bx, 1
+     jnc .r1
+ %endif
+ .rcol:
+@@ -3576,15 +3616,15 @@ vga_solid_rect_v:               ; 2,405-cycle floor, +0.6% PREDICTED
+ %else
+     add di, ROW_BYTES
+ %endif
+-    dec si
++    dec bx
+     jnz .rcol
+-    dec bx                      ; interior bytes per row
++    dec si                      ; interior bytes per row
+     jz .reset
+     mov ax, 0xFF08              ; full bytes: latches irrelevant
+     out dx, ax
+     mov di, [gfx_roff]
+     inc di
+-    mov si, [gfx_rrows]
++    mov bx, [gfx_rrows]
+ %ifdef KHP_VGAEDGE
+     mov dx, cx                  ; DX = the row step LESS what the rep advances
+                                 ; DI by, so one add ends the row (SPEC.md
+@@ -3593,24 +3633,24 @@ vga_solid_rect_v:               ; 2,405-cycle floor, +0.6% PREDICTED
+ %else
+     mov dx, ROW_BYTES           ; DX = the row step LESS what the rep advances
+ %endif
+-    sub dx, bx                  ; DI by, so one add ends the row (SPEC.md 5.7.1)
++    sub dx, si                  ; DI by, so one add ends the row (SPEC.md 5.7.1)
+     cmp byte [vga_xorm], 0
+     jne .xrow
+ %ifdef KHP_VGAFILL
+-    shr bx, 1                   ; WORDS (kernel hot-paths pass 1, SPEC.md
++    shr si, 1                   ; WORDS (kernel hot-paths pass 1, SPEC.md
+     jc .orow                    ; 5.7.2): `rep stosw` is 14 clocks a word on
+ .irow:                          ; an 8088 against `rep stosb`'s 10 a byte,
+-    mov cx, bx                  ; and Set/Reset answers both bytes of one. The
++    mov cx, si                  ; and Set/Reset answers both bytes of one. The
+     rep stosw                   ; odd byte is the LOOP's, chosen once, not a
+     add di, dx                  ; per-row test - so a 1-byte interior is a
+-    dec si                      ; rep of nothing and a `stosb`, and costs
++    dec bx                      ; rep of nothing and a `stosb`, and costs
+     jnz .irow                   ; what it did
+     jmp short .reset
+ .orow:
+ %else
+ .irow:
+ %endif
+-    mov cx, bx
++    mov cx, si
+ %ifdef KHP_VGAFILL
+     rep stosw
+     stosb
+@@ -3618,7 +3658,7 @@ vga_solid_rect_v:               ; 2,405-cycle floor, +0.6% PREDICTED
+     rep stosb
+ %endif
+     add di, dx
+-    dec si
++    dec bx
+ %ifdef KHP_VGAFILL
+     jnz .orow
+ %else
+@@ -3632,10 +3672,10 @@ vga_solid_rect_v:               ; 2,405-cycle floor, +0.6% PREDICTED
+     pop ds                      ; load) and writes ES:DI = the same byte, whose
+ .xr:                            ; CPU value Set/Reset ignores. 17 clocks a byte
+     mov si, di                  ; where `mov al,[es:di] / stosb / loop` was
+-    mov cx, bx                  ; ~45 (kernel hot-paths pass 1, SPEC.md 5).
+-    rep movsb                   ; AX counts the rows: its value is spent
+-    add di, dx
+-    dec ax
++    mov cx, ax                  ; ~45 (kernel hot-paths pass 1, SPEC.md 5).
++    rep movsb                   ; AX is the byte count, out of SI's way: the
++    add di, dx                  ; index byte it held is spent
++    dec bx
+     jnz .xr
+     pop ds
+ .reset:
+@@ -3796,9 +3836,11 @@ gfx_spans:
+     mov es, ax
+ .vrow:
+     call gfx_sp_next            ; AH/AL = the masks, BX = span, DI = the byte
+-    jc .vnext
+-    mov cl, al                  ; bank the right mask: AL is about to be 8
+-    mov dx, VGA_GC
++    jc .vnext                   ; - and CL the right mask still, AL being
++                                ; about to be 8, with DX the GC's port since
++                                ; .vga: gfx_sp_next keeps it (kernel size pass
++                                ; 25: a `mov cl, al` and a `mov dx, VGA_GC` a
++                                ; row went, -5 bytes and ~22 clocks a span)
+     mov al, 8
+     out dx, ax                  ; GC8 = left edge (the row if 1 byte wide)
+     xchg [es:di], al            ; load latches
+@@ -3829,10 +3871,12 @@ gfx_spans:
+ ; gfx_sp_next - internal: the next span record, ready to write
+ ; in:       [gfx_sp_seg]:[gfx_sp_si] = the list, [gfx_sp_row] = the row it names
+ ; out:      CF = 1 the row is EMPTY; otherwise AH = the left edge's mask, AL =
+-;           the right edge's, BX = right byte - left byte, DI = the framebuffer
+-;           offset of the left byte. ES = the framebuffer either way, and the
+-;           row is stepped either way.
+-; clobbers: cx, dx, si, bp, flags
++;           the right edge's (and CX = AX: the VGA writer keeps its right mask
++;           in CL), BX = right byte - left byte, DI = the framebuffer offset
++;           of the left byte. ES = the framebuffer either way, and the row is
++;           stepped either way. DX IS KEPT - the VGA writer's port rides in
++;           it across the whole list (kernel size pass 25: x2 lives in DI)
++; clobbers: cx, si, di, bp, flags
+ ;
+ ; This is gfx_rect_setup minus the two things a RUN already knows - the row is
+ ; one row, and its base is the last one stepped rather than gfx_rowbase's
+@@ -3848,8 +3892,10 @@ gfx_spans:
+ ; here. Three of them are six bytes and six clocks (SPEC.md 5.7 rule 3).
+ ; -----------------------------------------------------------------------------
+ gfx_sp_next:
+-    mov bp, [gfx_sp_row]        ; BP = THIS row's base; the word steps to the
+-    mov ax, bp                  ; next, gfx_nextrow inlined (SPEC.md 5.7 r6)
++    mov ax, [gfx_sp_row]        ; BP = THIS row's base; the word steps to the
++    mov bp, ax                  ; next, gfx_nextrow inlined (SPEC.md 5.7 r6)
++                                ; (loaded through AX, whose form is a byte
++                                ; shorter - kernel size pass 25)
+     add ax, [vid_rowadd]        ; ...WITHOUT its `cs:`. gfx_nextrow has callers
+     test ax, [vid_wrapbit]      ; whose DS is a framebuffer; this one's is the
+     jz .nw                      ; kernel's, as the [gfx_sp_*] reads beside it
+@@ -3860,8 +3906,10 @@ gfx_sp_next:
+     mov es, [gfx_sp_seg]
+     mov si, [gfx_sp_si]
+     add word [gfx_sp_si], 4
+-    mov ax, [es:si]             ; x1
+-    mov dx, [es:si+2]           ; x2
++    es lodsw                    ; x1 (DF = 0: SPEC.md 1's, as the row writers'
++                                ; own `rep stosb` lean on it)
++    mov di, [es:si]             ; x2 - in DI, which is the answer's only at
++                                ; the end, so DX is never written here
+     mov es, [gfx_sp_fb]         ; ...and ES BACK TO THE FRAMEBUFFER. The list
+                                 ; is the CALLER's segment (SPEC.md 20.3's X
+                                 ; cell) and the row loops write through ES, so
+@@ -3874,19 +3922,19 @@ gfx_sp_next:
+     jns .x1
+     xor ax, ax
+ .x1:
+-    cmp dx, [vid_cw]            ; x2 past the last column -> the last column
++    cmp di, [vid_cw]            ; x2 past the last column -> the last column
+     jl .x2
+-    mov dx, [vid_cwm1]
++    mov di, [vid_cwm1]
+ .x2:
+-    cmp dx, ax
++    cmp di, ax
+     jl .empty
+     mov bx, ax                  ; left mask = FF >> (x1 & 7)
+     and bx, 7
+     mov ch, [bx + gfx_lmtab]
+-    mov bx, dx                  ; right mask = FF << (7 - (x2 & 7))
++    mov bx, di                  ; right mask = FF << (7 - (x2 & 7))
+     and bx, 7
+     mov cl, [bx + gfx_rmtab]
+-    mov bx, dx
++    mov bx, di
+     shr bx, 1
+     shr bx, 1
+     shr bx, 1                   ; BX = right byte column
+@@ -3897,10 +3945,13 @@ gfx_sp_next:
+     jnz .wide
+     and ch, cl                  ; one byte holds both edges
+ .wide:
+-    add ax, bp
+-    mov di, ax                  ; DI = the left byte
++    add ax, bp                  ; (CF = 0, the answer: a row base plus a byte
++                                ; column is inside one framebuffer, so the add
++                                ; cannot carry - gfx_rect_setup's own argument
++                                ; for its own `ret` - and `xchg` and `mov`
++                                ; write no flag)
++    xchg ax, di                 ; DI = the left byte (AX takes x2: spent)
+     mov ax, cx                  ; AH = left mask, AL = right mask
+-    clc
+     ret
+ .empty:
+     stc
+@@ -3968,11 +4019,15 @@ gfx_fill_gray_raw_v:            ; (named on EVERY build - in .text without the
+ %endif                          ; a `jnc +3 / jmp near` pair that every fill
+                                 ; that draws paid as a TAKEN jump (-3 bytes,
+                                 ; -12 clocks a gray fill)
+-    mov bl, 0xAA                ; pattern for the top clipped row
+-    test byte [gfx_ry1], 1
+-    jz .parity
+-    mov bl, 0x55
+-.parity:
++    mov al, [gfx_ry1]           ; the pattern for the top clipped row, AAh on
++    shr al, 1                   ; an even one and 55h on an odd, IN BOTH HALVES
++    sbb bx, bx                  ; of BX: the row's parity is the carry, 0 or
++    xor bx, 0xAAAA              ; FFFFh the `sbb`, and the `xor` turns AAAAh
++                                ; over on an odd row. BL is the pattern for
++                                ; good and BH the left column's walking copy -
++                                ; it was a `mov`, a `test`, a branch, a second
++                                ; `mov` and a `mov bh, bl` (kernel size pass
++                                ; 25: -2 bytes, no branch)
+     VSEG ax, VGA_SEG
+     mov es, ax
+     mov dx, VGA_GC
+@@ -3980,7 +4035,6 @@ gfx_fill_gray_raw_v:            ; (named on EVERY build - in .text without the
+     out dx, ax
+     mov di, [gfx_roff]
+     mov si, [gfx_rrows]
+-    mov bh, bl
+ .lcol:
+     mov al, bh                  ; the dither byte, then ONE xchg: the read
+     xchg [es:di], al            ; loads the latches, the write is masked
+@@ -3989,8 +4043,7 @@ gfx_fill_gray_raw_v:            ; (named on EVERY build - in .text without the
+     dec si
+     jnz .lcol
+     mov cx, [gfx_rspan]
+-    or cx, cx
+-    jz .reset
++    jcxz .reset                 ; (`jcxz`: the load's own zero, no `or`)
+     mov ax, [vga_m8r]           ; right edge column
+     out dx, ax
+     mov di, [gfx_roff]
+@@ -4167,11 +4220,10 @@ gfx_fill_pat_raw_v:      ; machine with neither card never falls here
+     mov di, [gfx_roff]
+     call .col
+     mov cx, [gfx_rspan]
+-    or cx, cx
+ %ifdef COLD_SLIDE
+-    jz gfx_fill_gray_raw_v.reset
++    jcxz gfx_fill_gray_raw_v.reset  ; (`jcxz`: the load's own zero, no `or`)
+ %else
+-    jz .reset
++    jcxz .reset
+ %endif
+     mov ax, [vga_m8r]           ; right edge column
+     out dx, ax
+@@ -5520,35 +5572,46 @@ gfx_unlock:
+     mov ax, [vgas_ydst]
+     mul word [vid_stride]
+     add ax, [vgas_col]
+-    mov di, ax                  ; DI = the destination cursor
++    xchg ax, di                 ; DI = the destination cursor
+     mov ax, [vgas_sdy]          ; the delta, ONCE. `mul` is unsigned and sdy is
+     mul word [vid_stride]       ; signed, and that is fine: only the low word
+-    mov dx, ax                  ; is used, and a product mod 65536 does not
+-                                ; care which sign the operand was read as -
+-                                ; the same reason DI itself may wrap
++    add ax, di                  ; is used, and a product mod 65536 does not
++    xchg ax, si                 ; care which sign the operand was read as -
++                                ; the same reason DI itself may wrap. SI = the
++                                ; SOURCE cursor, destination + delta
+     mov bx, [vid_stride]        ; BX = the per-row step, in the walk's own
+     cmp word [vgas_step], 0     ; direction (down: bottom-up, so backwards)
+     jg .lfwd
+     neg bx
+ .lfwd:
+-    sub bx, [vgas_nb]           ; ...LESS what the rep movsb will already have
+-                                ; added to DI. SPEC.md 5.7.1's rule, and the
+-                                ; A/B caught its absence: a string op advances
+-                                ; its pointer, and the reference form never had
+-                                ; to care because it recomputed DI every row.
+-                                ; Folded into the increment, so it is free
+-    cld                         ; nothing in the loop touches DF
+-.lr:
+-    mov si, di
+-    add si, dx
+-    mov cx, [vgas_nb]
++    mov dx, [vgas_nb]           ; DX = bytes a row, for the rep...
++    sub bx, dx                  ; ...and the step LESS what the rep movsb will
++                                ; already have added. SPEC.md 5.7.1's rule, and
++                                ; the A/B caught its absence: a string op
++                                ; advances its pointer, and the reference form
++                                ; never had to care because it recomputed DI
++                                ; every row. Folded into the increment, so it
++                                ; is free
++    mov ax, [vgas_rows]         ; AX = rows
+     push es
+     pop ds                      ; DS = ES = the target for the movs
++    cld                         ; nothing in the loop touches DF
++    ; THE LOOP IS FIVE REGISTER INSTRUCTIONS AND THE COPY (kernel size pass
++    ; 25). Both cursors advance by the rep and then by the same step, so the
++    ; source is a second `add` and not a `mov`/`add` off the destination; the
++    ; width and the count ride in DX and AX, which the setup above had
++    ; finished with; and DS stays the framebuffer's for the whole walk. It
++    ; read [vgas_nb] and counted [vgas_rows] down in memory, so every row
++    ; switched DS there and back - 22 bytes and ~132 clocks of loop round
++    ; the `rep movsb`, 11 and ~46 now, on a row that is ~1,360 for 80 bytes
++.lr:
++    mov cx, dx
+     rep movsb
+-    KDS
++    add si, bx
+     add di, bx
+-    dec word [vgas_rows]
++    dec ax
+     jnz .lr
++    KDS
+ %endif
+     mov dx, 0x03CE
+     mov ax, 0x0005              ; write mode back to 0 (SPEC.md 1 rule 7)
+@@ -5605,9 +5668,9 @@ gfx_scroll_1:                   ; entry falls straight into the body)
+     test al, 7                  ; byte-column granularity on every adapter
+     jnz .no                     ; (the LOW byte is all the test reads, and the
+     mov di, cx                  ; 8-bit form is a byte shorter - size pass 9)
+-    inc di
+-    test di, 7
+-    jnz .no
++    inc di                      ; ...and DI is scratch, so its test is an `and`,
++    and di, 7                   ; whose immediate is a byte where `test`'s is
++    jnz .no                     ; a word (kernel size pass 25)
+     cmp ax, cx
+     ja .no
+     cmp bx, dx
+@@ -5633,25 +5696,29 @@ gfx_scroll_1:                   ; entry falls straight into the body)
+     call wm_clip_test           ; whole-shape clip (SPEC.md 11.3): CF=1 =
+     jc .no                      ; armed and not wholly inside one fragment
+     mov [vgas_sdy], si
+-    push cx
+-    mov cl, 3
+-    shr ax, cl
+-    mov [vgas_col], ax           ; left byte column
+-    pop ax                      ; AX = x2 (and CL is still the 3 above:
+-    inc ax                      ; CX went to the stack and came back in AX)
+-    shr ax, cl
+-    sub ax, [vgas_col]
+-    mov [vgas_nb], ax            ; bytes per row
+-    mov [vgas_ydst], bx          ; up: dest rows y1..y2-|dy|, walked top-down
+-    mov ax, 1                   ; (source below destination - forward-safe)
++    mov di, cx                  ; DI = x2 (free since [vgas_rows] took it:
++    mov cl, 3                   ; x2 went round the stack into AX for this,
++    shr ax, cl                  ; and the column came back out of memory for
++    mov [vgas_col], ax           ; the `sub` - kernel size pass 25, -1). AX =
++    inc di                      ; the left byte column
++    shr di, cl
++    sub di, ax
++    mov [vgas_nb], di            ; bytes per row
+     or si, si                   ; SI is still dy, which is [vgas_sdy] (kernel
+-    jns .up                     ; size pass 17: the memory compare went, and
+-    mov [vgas_ydst], dx          ; the step is built in AX and stored once, -7;
++    mov ax, 1                   ; size pass 17: the memory compare went, and
++    jns .up                     ; the step is built in AX and stored once, -7;
+                                 ; kern_small's 3-byte `cmp si, 0` went in
+                                 ; kernel size pass 21 with the PARITY byte
+-                                ; above gfx_sub_st)
+-    neg ax                      ; down: dest rows y1+|dy|..y2, walked
+-.up:                            ; bottom-up (source above destination)
++                                ; above gfx_sub_st). UP: dest rows
++                                ; y1..y2-|dy|, walked top-down (source below
++                                ; destination - forward-safe), step +1
++    mov bx, dx                  ; down: dest rows y1+|dy|..y2, walked
++    neg ax                      ; bottom-up (source above destination)
++.up:
++    mov [vgas_ydst], bx          ; ONE store of the first destination row: y is
++                                ; not read again (every backend takes the six
++                                ; cells), so the down arm moves it in BX where
++                                ; it stored twice (kernel size pass 25, -2)
+     mov [vgas_step], ax
+     jmp short .disp
+ .no:                            ; (the refusal HERE, in short reach of every
+@@ -5733,7 +5800,7 @@ vgas_bankcopy:                  ; (no DS bank, for the linear copy's reason)
+     mov ax, bx
+     call gfx_rowbase            ; the destination base, ONCE
+     add ax, [vgas_col]
+-    mov di, ax
++    xchg ax, di                 ; DI = it (AX is reloaded on the next line)
+ %endif
+     mov ax, [vgas_sdy]          ; delta = (dy >> bshift) * stride, signed - SAR
+     mov cl, [vid_bshift]        ; because dy may be negative and the shift has
+@@ -5775,53 +5842,59 @@ vgas_bankcopy:                  ; (no DS bank, for the linear copy's reason)
+     push es
+     pop ds
+ .wrow:
+-%else
+-    mov dx, ax                  ; (no `cld` here or in .gen's row loop: DF = 0
+-    push bp                     ; is SPEC.md 1's on entry - kernel size pass 17)                     ; ONE loop for both directions: the row step is
+-    mov bp, gfx_nextrow         ; a routine in BP, `call bp` being two bytes
+-    cmp word [vgas_step], 0     ; and a cycle cheaper than the `call rel16` it
+-    jge .rstep                  ; replaces - up walks the destination DOWN the
+-    mov bp, gfx_prevrow         ; screen, down walks it bottom-up
+-.rstep:
+-.rup:
+-%endif
+     mov si, di
+     add si, dx
+-%ifdef KHP_MONOSCROLL
+     mov cx, ax                  ; `rep movsw` is 12.5 clocks a byte on an
+     shr cx, 1                   ; 8088 where `rep movsb` is 17, and the odd
+     rep movsw                   ; byte is CX = CF and one more rep, with no
+     adc cx, cx                  ; branch (string ops leave the shr's CF alone)
+-%else
+-    mov cx, [vgas_nb]
+-    push es
+-    pop ds
+-%endif
+     rep movsb
+-%ifdef KHP_MONOSCROLL
+     add di, bx
+     dec bp
+     jnz .wrow
+-%endif
+     KDS
+-%ifdef KHP_MONOSCROLL
+     mov cl, [vid_bshift]
+     inc word [vgas_ph]
+     jmp short .ph
+ .wend:
++    pop bp
++    ret
+ %else
+-    sub di, [vgas_nb]           ; back to the row's own byte: rep movsb left DI
++    xchg ax, dx                 ; DX = the delta (AX is reloaded below). (No
++    push bp                     ; `cld` here or in .gen's row loop: DF = 0
++                                ; is SPEC.md 1's on entry - kernel size pass 17)
++                                ; ONE loop for both directions: the row step is
++    mov bp, gfx_nextrow         ; a routine in BP, `call bp` being two bytes
++    cmp word [vgas_step], 0     ; and a cycle cheaper than the `call rel16` it
++    jge .rstep                  ; replaces - up walks the destination DOWN the
++    mov bp, gfx_prevrow         ; screen, down walks it bottom-up
++.rstep:
++    ; THE ROW LOOP NEVER LEAVES THE FRAMEBUFFER'S SEGMENT (kernel size pass
++    ; 25). It loaded [vgas_nb] twice a row and counted [vgas_rows] down in
++    ; memory, so DS went to the framebuffer for the `rep movsb` and back to
++    ; the kernel's, a push, two pops and a push a ROW, for those three
++    ; operands. Both ride in registers now - AX and BX are free from here -
++    ; and the step in BP reads through CS (its own header), so DS is switched
++    ; once a scroll: the same bytes, and ~87 clocks a row off the 1bpp
++    ; adapters' scroll (of ~830 for a 40-byte row on an 8088)
++    mov ax, [vgas_nb]           ; AX = bytes a row
++    mov bx, [vgas_rows]         ; BX = rows (and [vgas_rows] is not the
++    push es                     ; countdown any more: nothing read it after)
++    pop ds                      ; DS = ES = the target for the movs
++.rup:
++    mov si, di
++    add si, dx
++    mov cx, ax
++    rep movsb
++    sub di, ax                  ; back to the row's own byte: rep movsb left DI
+                                 ; nb past it, and the advance below is
+                                 ; column-preserving, so it has to start from
+                                 ; the column it is preserving (SPEC.md 5.7.1)
+     call bp                     ; gfx_nextrow/gfx_prevrow: DI and flags only,
+-    dec word [vgas_rows]        ; and CS-relative reads, so it is safe
+-    jnz .rup                    ; whatever DS was left at
+-%endif
++    dec bx                      ; and CS-relative reads, so it is safe
++    jnz .rup                    ; with DS the framebuffer's
++    KDS
+     pop bp
+-%ifdef KHP_MONOSCROLL
+-    ret
+-%else
+     ret                         ; (.out is a bare `ret` since size pass 9)
+ %endif
+ %endif
+@@ -5831,11 +5904,11 @@ vgas_bankcopy:                  ; (no DS bank, for the linear copy's reason)
+     add ax, [vgas_sdy]
+     call gfx_rowbase            ; AX = the src row's start (CS-relative
+     add ax, [vgas_col]           ; parameter reads - DS-safe, SPEC.md 39.2)
+-    mov si, ax
++    xchg ax, si                 ; (`xchg`: AX is reloaded on the next line)
+     mov ax, bx
+     call gfx_rowbase
+     add ax, [vgas_col]
+-    mov di, ax
++    xchg ax, di                 ; (...and at the loop's head)
+     mov cx, [vgas_nb]
+     push es
+     pop ds
+@@ -7464,16 +7537,18 @@ vga_pbuf    resb VGA_PB*4       ; one plane row apiece, filled then blitted
+ section .lowbss                 ; ...and the SCRATCH stays here, because
+                                 ; vga_prow_emit reads it through SS while DS
+                                 ; is the caller's planes
+-vga_pr_lm   resb 1              ; the row's edge masks, byte span, first
+-vga_pr_rm   resb 1              ; framebuffer byte and odd-x flag - banked
++vga_pr_lm   resb 1              ; the row's edge masks, byte span and first
++vga_pr_rm   resb 1              ; framebuffer byte - banked
+ vga_pr_n    resw 1              ; HERE and not in .bss because DS is NEVER
+ vga_pr_o    resw 1              ; KERNEL_SEG from the decode onwards - it is
+-vga_pr_sh   resw 1              ; VGABUF_SEG in the decoder and the caller's
++                                ; VGABUF_SEG in the decoder and the caller's
+                                 ; planes in gfx_blitp - so a [gfx_blit_*] word
+                                 ; is unreachable from either and SS reaches
+-                                ; these from both. Three of them are read
+-                                ; `ss:` INSIDE the decoder's bank, which is
+-                                ; the hazard SPEC.md 39.22 introduced
++                                ; these from both. They are read `ss:` INSIDE
++                                ; the decoder's bank, which is the hazard
++                                ; SPEC.md 39.22 introduced. (The odd-x flag
++                                ; that sat here is the banked x's own low bit
++                                ; now - kernel size pass 25, -2)
+ vga_pr_rs   resw 1              ; gfx_blitp's row stride and the caller's
+ vga_pr_sg   resw 1              ; segment, banked because DS is the kernel's
+                                 ; for gfx_rowbase and the planes' for the copy

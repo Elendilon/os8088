@@ -1,0 +1,1535 @@
+diff --git a/kernel/font.inc b/kernel/font.inc
+index 944c3a355..bcf102f26 100644
+--- a/kernel/font.inc
++++ b/kernel/font.inc
+@@ -49,11 +49,31 @@ FONT_SEAM_B equ FONT_LAST + 3   ; font_seam_a/font_seam_b through the glyph
+     add %1, FONT_BYTES          ; font_zero beside the copy or the CP850
+  %endmacro                      ; table's DEL (SPEC.md 6.7) - read through
+                                 ; [font_seg], so it follows the live table
++FONT_BLANK_IX equ FONT_BYTES / 8 ; ...and the same cell as a glyph INDEX, for
++                                ; a site whose arithmetic is already there to
++                                ; run it through (font_run_cell)
+ %else
+  %macro FONT_BLANK 1            ; ...and on the ROM's table its SPACE, which
+     mov %1, [font_base]         ; is glyph FONT_FIRST and eight zero rows on
+  %endmacro                      ; every set the probe can find (SPEC.md 6)
++FONT_BLANK_IX equ 0
++%endif
++
++; FONT_DLEAVE %1 - GFXDLEAVEI (vga12.inc) for font_char and font_run_x, its two
++; sites, LESS ITS pushf/popf (kernel size pass 25: -2 a site, and 18 clocks a
++; glyph and a run). The pair banked the flags round the `dec` because the
++; CALLED spelling, gfx_dleave, serves routines that answer in CF. Neither of
++; these does: each opens with fnt_unlazy's `cmp`, so the flags a caller gets
++; back were never its own - they were the body's last arithmetic, carried out
++; by the popf - and no contract names them (SPEC.md 6: "clobbers: flags"). %1
++; is the label straight after the expansion, the one-display arm's target.
++%macro FONT_DLEAVE 1
++%ifdef KERN_BIG
++    cmp byte [vid_ndisp], 1
++    jbe %1
++    dec byte [gfx_dnest]
+ %endif
++%endmacro
+ 
+ ; SPEC.md 6.1.7: the widest run any adapter can show, in cells. A run stops at
+ ; [vid_cwm8], so this is vid_w / 8 for the widest screen os8088 drives -
+@@ -521,7 +541,7 @@ font_ch_drop:
+ ; in:       CX = x, DX = y (absolute screen px), AL = character,
+ ;           color from [gfx_color]; caller holds the gfx lock
+ ; out:      nothing
+-; clobbers: nothing
++; clobbers: flags (every register preserved)
+ ;
+ ; Characters outside the live face draw nothing (SPEC.md 6.7); the
+ ; caller's pen still advances. The default face is ASCII32..126.
+@@ -729,7 +749,8 @@ font_char:
+     KDS                         ; ...and DS the kernel's, for `.done`
+ %endif                          ; ...end of font_char's VGA cell writer
+ .done:
+-    GFXDLEAVEI
++    FONT_DLEAVE .dpop           ; (no pushf/popf round it: kernel size pass 25)
++.dpop:
+     pop es
+     pop di
+     pop si
+@@ -779,21 +800,18 @@ font_char:
+ ;   see gfx_nextrow for why they are not optional.
+ ; -----------------------------------------------------------------------------
+ font_char_bb:
+-    mov bx, cx                  ; BX = the byte column (x / 8), and BX is what
+-    shr bx, 1                   ; gfx_rowbase PRESERVES (viddet.inc, both its
+-    shr bx, 1                   ; arms). The parked value moves from DI - which
+-    shr bx, 1                   ; is this routine's own OUTPUT - to CX, which
+-    push cx                     ; it has to reload anyway, so one register hop
+-    mov ax, dx                  ; goes. Three single shifts cost 6 bytes to
+-    call gfx_rowbase            ; `mov cl,3 / shr ax,cl`'s 4 and win in place
+-    add ax, bx                  ; because four other moves go with them
+-    xchg ax, di                 ; (~121.9 -> 100.9 clocks). DX is dead here,
+-                                ; and so is AX: `xchg` for `mov` (kernel size
+-                                ; pass 20, -1 and a clock)
+-    pop cx
+-    and cl, 7                   ; CL = right shift for the 16-bit window; CH is
+-                                ; x's high byte and is overwritten by
+-                                ; `mov ch,[gfx_color]` below before any read
++    mov ax, dx                  ; THE ROW BASE FIRST, x banked round it
++    push cx                     ; (gfx_rowbase's arithmetic arm spends CL), and
++    call gfx_rowbase            ; then x / 8 goes STRAIGHT into DI: it was
++    pop cx                      ; parked in BX across the call and added on the
++    mov di, cx                  ; way back, a move and an `xchg` this does not
++    shr di, 1                   ; make (kernel size pass 25, -1 and ~4 clocks a
++    shr di, 1                   ; glyph). Three single shifts, as before: 6
++    shr di, 1                   ; bytes to `mov cl,3 / shr di,cl`'s 4, and CL
++    add di, ax                  ; stays the x it still has to be. DX is dead
++    and cl, 7                   ; here. CL = right shift for the 16-bit window;
++                                ; CH is x's high byte and is loaded with
++                                ; [gfx_dis] below before any read
+ 
+     mov es, [font_seg]          ; ES = the glyph table (SPEC.md 6); DS becomes
+                                 ; the framebuffer below, once the last kernel
+@@ -811,9 +829,74 @@ font_char_bb:
+                                 ; vid_depth_set - the fourth and last body of
+                                 ; SPEC.md 39.26's cluster.  Two stores and two
+                                 ; loads off EVERY GLYPH the mono adapters draw
+-    mov ch, [gfx_color]
+-    call font_ink               ; CH = colour bits; on mono, 00 or FF so
+-                                ; `test ch,1` still works
++
++    ; --- font_ink, WRITTEN IN HERE (kernel size pass 25) ---------------------
++    ; It was a routine with this one call, and the call, the ret, its banks of
++    ; AX and BX (both dead here: AX is the row base already added, BX is loaded
++    ; two lines below the reduction) and its GFX_VGA arm came to 36 bytes of
++    ; kern_big and 22 of kern_small, on every glyph cell a 1bpp adapter draws.
++    ;
++    ; THE INK. There is one plane and one bit to give the glyph loops: gfx_ink's
++    ; black or white. The middle greys round to black - a dithered 8x8 glyph
++    ; costs half its strokes, and Piano's coloured letters want contrast, not
++    ; texture.
++    ;
++    ; **[gfx_dis] IS THE ONE EXCEPTION** (SPEC.md 47): a disabled control's
++    ; text is masked to a checkerboard instead - half the strokes, which is
++    ; exactly what the 1bpp Macintosh did to a greyed-out menu item and exactly
++    ; as readable. Without it a disabled STRING came out black, pixel-identical
++    ; to a live one on Hercules and CGA, so a menu item that greyed out simply
++    ; stopped saying so and MENU_DIS's whole visual signal was missing
++    ; (SPEC.md 12.2).
++    ;
++    ; **It keys off the FLAG and not off CDGRAY**, which was the first attempt:
++    ; the renderer cannot ask whether a string is a control, so every other use
++    ; of that colour got caught too - Minesweeper's digit 8 (SPEC.md 23) came
++    ; out dotted, looking like a menu item you cannot pick. A flag says what is
++    ; meant rather than inferring it from what was picked, and gfx_pen_* keeps
++    ; the two from disagreeing.
++    ;
++    ; DISABLED IS ASKED FIRST (SPEC.md 76.6). It used to be asked only after
++    ; `cmp al, 0xFF` sent a WHITE pen straight to the solid loop, which was
++    ; sound while ink was black by definition - and under the Dark theme the
++    ; chrome's ink IS white. **AND THE REDUCTION IS OF THE LIVE INK, NOT OF
++    ; THE GREY** (SPEC.md 76.6.1): every disabled pen in the machine is a
++    ; middle grey, which rounds to black, so [gfx_disink] is what the pen that
++    ; set the flag says a greyed glyph is drawn in - black for the content
++    ; pens, [thm_inkc] for the chrome's. `make DISINK0=1` is the A/B: every
++    ; grey then goes to black again.
++    ;
++    ; NO [vid_mono] TEST. font_ink had one on a VGA kernel - `mov al,[vid_mono]
++    ; / or al,[gfx_mono1] / jz .vga`, and a `.vga` arm that cleared [font_dith]
++    ; and left the pen alone. Its one caller was this routine, which font_char
++    ; reaches only with [vid_planes] below 4 (`cmp byte [vid_mono],0 / je
++    ; .vram` on a build with no VESA arm), and vid_depth_set writes [vid_mono]
++    ; = 1 with that (SPEC.md 39.5; 11.96.17.1 says of the same test that on a
++    ; VGA it "is never reached"): the OR could not be zero here, so the arm
++    ; under it never ran. 14 bytes of the 36.
++    ;
++    ; NO [font_dith] EITHER. It was font_ink's second answer, a .bss byte
++    ; written here and read through CS ten lines down. It IS [gfx_dis], so CH
++    ; carries it to the branch (CH is free: the ink itself is the CARRY now,
++    ; see below, and .dstart loads CH with the checkerboard after the test).
++    mov al, [gfx_color]
++    mov ch, [gfx_dis]           ; CH = is this DISABLED text?
++    or ch, ch
++    jz .ink
++%ifndef DISINK0
++    mov al, [gfx_disink]
++%endif
++.ink:
++    mov bx, gfx_inktab          ; gfx_ink, INLINE (kernel hot-paths pass 1).
++    and al, 15                  ; DS is the kernel's here
++    xlatb
++    add al, 1                   ; only pure white lights a mono pixel: CF = 1
++                                ; on exactly AL = FF. THE CARRY IS THE INK - it
++                                ; was `sbb ch, ch` here and `test ch, 1` below
++                                ; - and it crosses the six loads between this
++                                ; and its `jc`, none of which writes a flag
++                                ; (`mov` and `push` do not). ANYTHING ADDED
++                                ; BETWEEN THE TWO THAT WRITES FLAGS BREAKS IT
+     mov bh, [wm_clip_rn]        ; row counter - see font_char's .rows
+ %ifdef KERN_BIG
+     mov bl, [wm_clip_cm]        ; ...and BL, the plane counter it once was, is
+@@ -832,10 +915,10 @@ font_char_bb:
+     mov ds, [vid_rseg]          ; DS = THE framebuffer to font_char's restore:
+                                 ; the row loops' writes carry no override, and
+                                 ; the kernel words left are read through CS
+-    test ch, 1                  ; this plane's ink, decided ONCE rather than
+-    jnz .srow                   ; once per row - and so is the disabled
+-    cmp byte [cs:font_dith], 0  ; dither, which is mono-only and therefore
+-    jne .dstart                 ; always on the clear-bits side - and the
++    jc .srow                    ; this plane's ink, decided ONCE rather than
++    or ch, ch                   ; once per row - and so is the disabled
++    jnz .dstart                 ; dither, which is asked on the clear-bits
++                                ; side alone, as it always was - and the
+                                 ; CLEAR loop is the one that follows, so ink
+                                 ; 0 reaches it falling through where it took
+                                 ; a `jmp short` (kernel size pass 20, -2 and
+@@ -905,9 +988,9 @@ font_char_bb:
+     pop bp
+     ret                         ; one plane, so the cell is finished
+ .dstart:
+-    mov ch, 0xAA                ; CH is the checkerboard: the ink was decided
+-    test byte [cs:wm_clip_r0], 1 ; by the `test ch, 1` above and is not read
+-    jz .drow                    ; again, and DX carries the row step now
++    mov ch, 0xAA                ; CH is the checkerboard: the flag it carried
++    test byte [cs:wm_clip_r0], 1 ; was spent by the `or ch, ch` above and is
++    jz .drow                    ; not read again, and DX carries the row step
+     mov ch, 0x55
+ .drow:
+     mov ah, [es:si]
+@@ -944,105 +1027,8 @@ font_char_bb:
+     pop bp
+     ret                         ; ...and the third exit
+ 
+-; -----------------------------------------------------------------------------
+-; font_ink - internal: font_char_bb's ink register
+-;
+-; Its one caller is font_char_bb, which font_char reaches only on a 1bpp
+-; display, so there is one plane and one bit to give the glyph loop's
+-; `test ch, 1`: gfx_ink's black or white. The middle greys round to black - a
+-; dithered 8x8 glyph costs half its strokes, and Piano's coloured letters
+-; want contrast, not texture.
+-;
+-; **[gfx_dis] IS THE ONE EXCEPTION** (SPEC.md 47): a disabled control's text
+-; is masked to a checkerboard instead - half the strokes, which is exactly
+-; what the 1bpp Macintosh did to a greyed-out menu item and exactly as
+-; readable. Without it a disabled STRING came out black, pixel-identical to a
+-; live one on Hercules and CGA, so a menu item that greyed out simply stopped
+-; saying so and MENU_DIS's whole visual signal was missing (SPEC.md 12.2).
+-;
+-; **It keys off the FLAG and not off CDGRAY**, which was the first attempt:
+-; the renderer cannot ask whether a string is a control, so every other use of
+-; that colour got caught too - Minesweeper's digit 8 (SPEC.md 23) came out
+-; dotted, looking like a menu item you cannot pick. A flag says what is meant
+-; rather than inferring it from what was picked, and gfx_pen_* keeps the two
+-; from disagreeing.
+-;
+-; in:       CH = [gfx_color], [gfx_dis]
+-; out:      CH = 00h or FFh; [font_dith] set
+-; clobbers: flags
+-; -----------------------------------------------------------------------------
+-font_ink:
+-    push ax                     ; AT THE ENTRY, so AX is preserved on every
+-                                ; path, the VGA early-out's included
+-%ifdef GFX_VGA                  ; (kern_small: ALWAYS mono - SPEC.md 39.27.1 -
+-    mov al, [vid_mono]          ; so the test is a VGA kernel's alone and the
+-    or al, [gfx_mono1]          ; small build goes straight to the reduction:
+-    jz .vga                     ; kernel size pass 13, -9 and faster a glyph)
+-%endif                          ; MONO, OR THE WINDOW SAID SO (SPEC.md
+-                                ; 11.96.17.1) - two booleans, so an OR of the
+-                                ; bytes is non-zero on exactly that pair of
+-                                ; conditions. A cache one plane deep cannot
+-                                ; carry a third colour, and 47 rule 1's
+-                                ; disabled pen is solid CDGRAY on a VGA -
+-                                ; which an application cannot fix from
+-                                ; outside, font_ink being the kernel's. The
+-                                ; path below already answers it: it reduces
+-                                ; the ink to 00h/FFh and stipples the disabled
+-                                ; case, which IS the claim
+-    mov al, [gfx_dis]           ; [font_dith] IS [gfx_dis] on this path - the
+-    mov [font_dith], al         ; one reader asks it for non-zero, and the
+-    or al, al                   ; flag is a boolean - so one store serves both
+-    mov al, ch                  ; answers where a clear and a conditional set
+-    jz .ink                     ; were two (kernel hot-paths pass 1)
+-                                ; DISABLED IS ASKED FIRST (SPEC.md 76.6). It
+-                                ; used to be asked only after `cmp al, 0xFF`
+-                                ; sent a WHITE pen straight to .white, which
+-                                ; was sound while ink was black by definition
+-                                ; - and under the Dark theme the chrome's ink
+-                                ; IS white, so a greyed caption came out
+-                                ; SOLID and pixel-identical to a live one:
+-                                ; SPEC.md 47 rule 1's own failure, arriving
+-                                ; through the renderer rather than a caller.
+-%ifndef DISINK0                 ; `make DISINK0=1` is the A/B: the reduction
+-    mov al, [gfx_disink]        ; below then sends every grey to black again
+-%endif                          ;
+-                                ; **AND THE STIPPLE IS APPLIED TO THE LIVE
+-                                ; INK'S DIRECTION, NOT TO THE GREY** (SPEC.md
+-                                ; 76.6.1). The reduction below sends anything
+-                                ; that is not 0xFF to BLACK, and every
+-                                ; disabled pen in the machine is a middle grey
+-                                ; - so the checkerboard was always laid on
+-                                ; black, which is a legible stipple on white
+-                                ; and NOTHING AT ALL on Dark's black chrome.
+-                                ; [gfx_disink] is what the pen that set the
+-                                ; flag says a greyed glyph stipples in, and it
+-                                ; is that pen's own live ink: black for the
+-                                ; content pens, [thm_inkc] for the chrome's
+-.ink:
+-    push bx                     ; gfx_ink, INLINE (kernel hot-paths pass 1):
+-    mov bx, gfx_inktab          ; this runs once per glyph cell on the 1bpp
+-    and al, 15                  ; adapters, and its call and ret were ~35
+-    xlatb                       ; clocks of a ~60-clock body. DS is the
+-    pop bx                      ; kernel's at both callers
+-    add al, 1                   ; only pure white lights a mono pixel: CF = 1
+-    sbb ch, ch                  ; on exactly AL = FF, and CH = 0 - 0 - CF is
+-                                ; FF or 00 with no branch (the `cmp`/`je`/
+-                                ; `xor` it replaces took one either way)
+-.out:
+-    pop ax
+-    ret
+-%ifdef GFX_VGA
+-.vga:
+-    mov [font_dith], al         ; AL = 0 on the `jz` here: cleared on the VGA
+-    jmp short .out              ; path too - the glyph loop reads it, so it
+-%endif                          ; is stored on every path, not assumed
+-                                ; (kern_small's PARITY nop that stood here went
+-                                ; with font_char_bb's odd -3, kernel size pass
+-                                ; 20: font_run_x is back at its measured parity)
+-                                ; (kern_big's PARITY nop for font_ink and
+-                                ; font_char_bb's odd 7 went too, kernel size
+-                                ; pass 21: fnt_unlazy's below was a second pad
+-                                ; in the same run, so the two cancelled out)
++; (font_ink, font_char_bb's ink register, is written into font_char_bb above:
++; kernel size pass 25. It was this routine's one caller.)
+ 
+ %ifdef BOOT_PROFILE
+ ; -----------------------------------------------------------------------------
+@@ -1231,6 +1217,13 @@ font_run_x:
+                                 ; in BP, and 7.1.4.1 is what a routine that
+                                 ; forgets to save it costs: a background task
+                                 ; keeps BP for its whole life
++    mov [font_rn_fg], ax        ; AL = fg, AH = bg: one word (size pass 10),
++                                ; and stored HERE, above the display split,
++                                ; for both its arms - .cells_nx and the run
++                                ; proper each stored it (kernel size pass 25,
++                                ; -3 on a KERN_BIG kernel). AX STAYS the pair
++                                ; down to the two prologues, which read it out
++                                ; of the register: the split's arm banks it
+ %ifdef KERN_BIG
+     ; --- SPEC.md 39.14.6: A RUN IS NOT A SHAPE. font_char is whole-cell
+     ; because a cell is 8x8 and goes wholly onto one display; a run is up to a
+@@ -1255,10 +1248,9 @@ font_run_x:
+                                 ; pass 1)
+     cmp byte [gfx_dnest], 0
+     jne .nosplit                ; an outer hook already chose a display
+-    push ax
+-    push bx
+-    push cx
+-    push dx
++    push ax                     ; (no BX bank: nothing has loaded it yet, and
++    push cx                     ; every path below writes it before reading it
++    push dx                     ; - kernel size pass 25, -2)
+     call font_width_x           ; AX = 8 * length (CX/DX/SI preserved)
+     or ax, ax                   ; empty: nothing to cross - and `or` leaves CF
+     jz .spanok                  ; CLEAR, which is the answer .spanok reads
+@@ -1271,45 +1263,46 @@ font_run_x:
+ .spanok:                        ; THE POPS ARE ABOVE THE BRANCH, so both arms
+     pop dx                      ; share them: `pop` touches no flag on an 8086
+     pop cx                      ; (only `popf` does), so CF survives them and
+-    pop bx                      ; the test below is still vid_span_one's. The
+-    pop ax                      ; empty-string early-out arrives here with CF
+-    jnc .nosplit                ; already clear from its own `or ax,ax`, which
+-    mov [font_rn_fg], ax        ; is the answer that arm wants; and AX is
+-                                ; restored before it is read, as it was. ONE
+-                                ; word store: fg and bg are adjacent, fg first
+-                                ; (the %if at the foot of this file)
+-    jmp .cells_nx
+-.nosplit:
+-%endif
+-%endif
+-    GFXDENTERCD                 ; ...and a run with it - its .slow path is
+-                                ; gfx_fill + font_str, which the nesting count
+-                                ; keeps from translating a second time
+-%ifdef KERN_BIG
+-%ifndef NOSPLIT
++    pop ax                      ; the test below is still vid_span_one's. The
++    jnc .nosplit                ; empty-string early-out arrives here with CF
++    jmp .cells_nx               ; already clear from its own `or ax,ax`, which
++.nosplit:                       ; is the answer that arm wants
++    call gfx_disp_enter_cd      ; GFXDENTERCD LESS ITS TEST: [vid_ndisp] is
++                                ; above 1 on every way here, the `jbe .onedisp`
++                                ; at the top having taken the one-display
++                                ; machine (kernel size pass 25, -7; it keeps
++                                ; AX, the run's colours). A run goes whole
++                                ; onto a display - its .slow path is gfx_fill
++                                ; + font_str, which the nesting count keeps
++                                ; from translating a second time
+ .onedisp:
++%else
++    GFXDENTERCD                 ; (NOSPLIT: the enter asks its own question)
+ %endif
+ %endif
+-    mov [font_rn_fg], ax        ; AL = fg, AH = bg: one word (size pass 10)
+-    mov byte [font_rn_dt], 0    ; SPEC.md 6.1.12: no checkerboard unless the
+-                                ; mono prologue below finds one. Set HERE and
+-                                ; not there, so the planar prologue and every
+-                                ; fallback get it without knowing it exists
+ %ifdef KERN_BIG
+-    mov ah, cl                  ; SPEC.md 6.1.11: the pen's phase, and the
+-    and ax, 0x0700              ; whole of what UNALIGNED costs from here -
+-    mov [font_rn_pl], ax        ; the prologue, the glyph table and the span
+-                                ; are the run's either way. ONE word store:
+-                                ; [font_rn_pl] = 0 (SPEC.md 6.1.10: which
+-                                ; prologue set the masks) and [font_rn_k7] =
+-                                ; x & 7, the pair adjacent by assertion, and
+-                                ; ZF is still the phase's (kernel size pass
+-                                ; 21: -4, and faster). AX is dead here: every
+-                                ; path below loads it before reading it
++    mov word [font_rn_pl], 0    ; TWO RESTING VALUES IN ONE STORE (kernel size
++                                ; pass 25): [font_rn_pl] = 0, SPEC.md 6.1.10's
++                                ; "which prologue set the masks", and
++                                ; [font_rn_dt] = 0, 6.1.12's "no checkerboard
++                                ; unless a prologue below finds one" - the
++                                ; pair adjacent, pl first, by the %if at the
++                                ; foot of this file. Set HERE and not in the
++                                ; prologues, so every fallback gets both
++                                ; without knowing they exist. It was three
++                                ; stores: dt, and pl with the pen's phase
++                                ; beside it as a word out of AX - and the
++                                ; phase's one reader, .escape, has the x in CX
++                                ; to take it from, so that byte is gone and AX
++                                ; is not spent on it (-7 here, and ~31 clocks
++                                ; a run)
+ %ifdef NOUNAL
++    test cl, 7                  ; SPEC.md 6.1.11: the pen's phase
+     jnz .slow                   ; `make NOUNAL=1` is the A/B: the same session
+ %endif                          ; through the kernel that has no 6.1.11
+ %else
++    mov byte [font_rn_dt], 0    ; SPEC.md 6.1.12: no checkerboard unless the
++                                ; mono prologue below finds one
+     test cx, 7                  ; kern_small keeps the pair for an unaligned
+     jnz .slq                    ; run, exactly as it keeps it for a PLANAR one
+                                 ; (6.1.10): the 128-256KB machine's budget is
+@@ -1364,8 +1357,8 @@ font_run_x:
+     ; This is font_ink's mono reduction with none of its frame: `[vid_mono]`
+     ; is 1 on this path by the gate above (SPEC.md 39.5 - a planar display
+     ; took .planar), so the VGA early-out font_ink carries could never answer
+-    ; here, and [font_dith] is not this path's to set - its one reader is
+-    ; font_char_bb, which calls font_ink and writes it first. The two calls
++    ; here (and it is written into font_char_bb now, which carries the
++    ; disabled flag in a register: kernel size pass 25). The two calls
+     ; this replaces were ~550 cycles of a ~4,300-cycle run prologue, and the
+     ; [gfx_dis] save, clear and restore around them go too: the BACKGROUND is
+     ; never the disabled pen, so it is reduced from [font_rn_bg] whatever the
+@@ -1373,13 +1366,18 @@ font_run_x:
+     mov dl, [gfx_dis]           ; DL = is this DISABLED text (SPEC.md 47)? DX
+                                 ; is free: the y is on the stack
+     mov bx, gfx_inktab          ; gfx_ink's table (DS is the kernel's)
+-    mov al, [font_rn_bg]
++    xchg al, ah                 ; AL = the background, AH = the foreground:
++                                ; AX IS STILL THE RUN'S PAIR, nothing between
++                                ; the entry's store and here writing it, so
++                                ; the two colours come out of the register
++                                ; where they were two loads of the .bss pair
++                                ; (kernel size pass 25, -2 and ~9 clocks a run)
+     and al, 15
+     xlatb
+     add al, 1                   ; only pure white lights a mono pixel: CF = 1
+-    sbb ah, ah                  ; on exactly FF, so AH = 00 or FF - the
+-                                ; background's byte, [font_rn_bm]
+-    mov al, [font_rn_fg]
++    sbb al, al                  ; on exactly FF, so AL = 00 or FF - the
++                                ; background's byte, [font_rn_bm]...
++    xchg al, ah                 ; ...into AH, and AL = the foreground
+     or dl, dl
+     jz .fgink
+     mov al, [gfx_disink]        ; SPEC.md 76.6.1: the stipple is laid on the
+@@ -1425,14 +1423,24 @@ font_run_x:
+                                 ; are READ off it rather than popped and
+                                 ; pushed back. (DF = 0 is the system contract,
+                                 ; SPEC.md 1 rule 3: no `cld` on either arm.)
+-    mov bp, sp
+-    mov ax, [bp]                ; y (BP addresses SS, which holds the frame)
+-    call gfx_rowbase            ; AX = rowbase(y), once for the whole run
+-    mov cx, [bp+2]              ; ...and x
++                                ; CX IS STILL x AT BOTH ARRIVALS (each
++                                ; prologue reads CL and writes none of CX), so
++                                ; what the run wants of it is taken BEFORE
++                                ; gfx_rowbase spends it - which keeps BX and
++                                ; DI (viddet.inc: "clobbers: AX, CX, DX") -
++                                ; and x is not read back off the frame. Only
++                                ; the y is, by a pop and a push of the word on
++                                ; top (kernel size pass 25: -4 and ~11 clocks
++                                ; a run against `mov bp,sp` and two [bp] loads)
+     mov di, cx
+     shr di, 1                   ; three single shifts rather than one by CL:
+     shr di, 1                   ; 6 clocks against 20, and CL stays the x it
+     shr di, 1                   ; still needs to be
++    mov bx, [vid_cwm8]          ; ...and the room to the right edge, for the
++    sub bx, cx                  ; walk's sizing below: BX = cwm8 - x
++    pop ax                      ; y...
++    push ax                     ; ...which stays on .p1's frame
++    call gfx_rowbase            ; AX = rowbase(y), once for the whole run
+     add di, ax                  ; DI = the run's first framebuffer byte
+ 
+ .p1pre:
+@@ -1449,8 +1457,7 @@ font_run_x:
+     ; one `loop` - ~100 clocks a cell on an 8088 - and the cell count is the
+     ; table pointer's own distance at the end. Both prologues proved x <=
+     ; [vid_cwm8], so the subtraction cannot go negative
+-    mov ax, [vid_cwm8]
+-    sub ax, cx
++    xchg ax, bx                 ; AX = cwm8 - x, .rowb's (x is spent by now)
+     mov cl, 3
+     shr ax, cl
+     inc ax                      ; AX = the cells the screen has room for
+@@ -1500,17 +1507,21 @@ font_run_x:
+     pop si
+ %ifdef KERN_BIG
+ .escape:                        ; WHICH PER-CELL PATH, said once. It is a
+-    mov al, [font_rn_pl]        ; property of the RUN - planar (SPEC.md 6.1.10)
+-    or al, [font_rn_k7]         ; or off the byte grid (6.1.11) - and both
+-    jne .cells                  ; flags are set once, right after GFXDENTERCD,
+-                                ; so the answer does not depend on WHY the row
+-                                ; walk was left. The armed-clip arm 500 bytes
+-                                ; below jumps here instead of carrying its own
+-                                ; copy; SI (the string), CX (the pen x) and DI
+-                                ; (the run's first framebuffer byte) are live
+-                                ; and equal at both arrivals, and AX is dead at
+-                                ; both - .cell and .cells each reload AL from
+-                                ; [es:si]
++    mov al, cl                  ; property of the RUN - planar (SPEC.md 6.1.10)
++    and al, 7                   ; or off the byte grid (6.1.11): the pen's
++    or al, [font_rn_pl]         ; phase, x & 7, out of CX - the pen's x at
++    jne .cells                  ; every arrival - and the flag the prologue
++                                ; set, so the answer does not depend on WHY
++                                ; the row walk was left. (The phase was a .bss
++                                ; byte, [font_rn_k7], written by every run for
++                                ; this one read: kernel size pass 25.) The
++                                ; armed-clip arm below jumps here instead of
++                                ; carrying its own copy, and so does the empty
++                                ; string; SI (the string), CX (the pen x) and
++                                ; DI (the run's first framebuffer byte) are
++                                ; live and equal at every arrival, and AX is
++                                ; dead at them all - .cell and .cells each
++                                ; reload AL from [es:si]
+ %endif
+ .jcell:                         ; (kern_small's clipped-run `jc` rides this)
+     jmp .cell                   ; NOT `jmp short`: it reaches by 12 bytes today
+@@ -1519,17 +1530,35 @@ font_run_x:
+     mov bp, bx                  ; BP = cells that will actually be drawn: the
+     sub bp, font_rn_tab         ; table pointer's distance, in words
+     shr bp, 1
+-    jz .p1none
++    jz .p1full                  ; NOT ONE CELL: the string is empty (x is on
++                                ; screen, so there was room for a first). It
++                                ; leaves through the overflow's door - which
++                                ; pops the frame and walks the string per
++                                ; cell, finds its NUL first and goes to .out
++                                ; having drawn nothing, as this did - so the
++                                ; `or bp, bp / jz .out` every run paid after
++                                ; .p1none is gone (kernel size pass 25: -7 on
++                                ; kern_big, where it was a relaxed jump, and
++                                ; ~25 clocks off every run that draws; an
++                                ; EMPTY run pays ~45 more to draw nothing)
+     cmp bp, FONT_RN_MAX         ; the 91st cell: more string than the table,
+     ja .p1full                  ; which takes the per-cell path as it did
+     mov [font_rn_n], bp
+-    mov [font_rn_n2], bp        ; the default is NO span: every cell drawn
+-    mov word [font_rn_k], 0     ; singly, and the plain row walk below
++    xor cx, cx                  ; CX = the span: NONE is the default - every
++                                ; cell drawn singly, and the plain row walk
++                                ; below. ONE store of [font_rn_k] at .p1k for
++                                ; both answers, and [font_rn_n2] written only
++                                ; beside a span: its one reader is .rmrow,
++                                ; which .rm enters only on [font_rn_k] >=
++                                ; FONT_RN_KMIN (kernel size pass 25: -10, and
++                                ; ~17 clocks off a run with no span, ~45 off
++                                ; one with - it was two default stores and the
++                                ; span's own pair over them)
+     cmp bp, 2
+-    jb .p1none                  ; one cell cannot repeat anything
++    jb .p1k                     ; one cell cannot repeat anything
+     mov ax, [bx-2]              ; the last cell's glyph against the one before
+     cmp ax, [bx-4]              ; it. On a run with no span THIS is the whole
+-    jne .p1none                 ; test - two words and a branch, not a walk,
++    jne .p1k                    ; test - two words and a branch, not a walk,
+                                 ; which is what took the unpadded rows from
+                                 ; +1.50% back to the noise
+     ; --- the TRAILING SPAN, found once (SPEC.md 6.1.8) ----------------------
+@@ -1542,7 +1571,7 @@ font_run_x:
+     lea si, [bx-4]              ; AX already holds the repeated glyph; SI =
+                                 ; the one before it (`mov`/`sub`, kernel size
+                                 ; pass 21: -2, and ~8 clocks a run faster)
+-    mov cx, 1                   ; the last cell always repeats itself
++    inc cx                      ; CX = 1: the last cell always repeats itself
+ .p1trl:
+     cmp cx, bp
+     jae .p1trle
+@@ -1553,26 +1582,20 @@ font_run_x:
+     inc cx
+     jmp short .p1trl
+ .p1trle:
+-    mov [font_rn_k], cx         ; cells the tail writes...
+     mov ax, bp
+     sub ax, cx
+-    mov [font_rn_n2], ax        ; ...and the ones drawn singly before it
+-.p1none:
++    mov [font_rn_n2], ax        ; the cells drawn singly before the span...
++.p1k:
++    mov [font_rn_k], cx         ; ...and the cells the tail writes, or 0
+     pop dx
+     pop cx
+     pop si
+-    or bp, bp
+-    jz .out                     ; nothing on screen: no rows to write
+     CLIPQ                   
+     je .rm
+     ; A region is armed. stosb walks CONSECUTIVE bytes, so it is only correct
+     ; if every cell is drawn - one rejected in the middle breaks the run into
+     ; pieces. So the whole run has to sit inside one fragment; a cut one goes
+     ; per cell, which is where a per-cell clip test lives anyway (SPEC.md 6.1.2).
+-    push cx
+-    push dx
+-    push si
+-    push di
+     mov ax, cx                  ; AX = x1
+     mov bx, dx                  ; BX = y1
+     mov cx, bp
+@@ -1582,11 +1605,12 @@ font_run_x:
+     add cx, ax
+     dec cx                      ; CX = x2 = x + 8n - 1
+     add dx, 7                   ; DX = y2, in place - DX is already y1
+-    call wm_clip_test
+-    pop di
+-    pop si
+-    pop dx
+-    pop cx
++    call wm_clip_test           ; "clobbers: flags" - so SI and DI need no
++    mov cx, ax                  ; bank, and the pen comes back out of AX/BX,
++    mov dx, bx                  ; font_char's own two moves (MOV leaves CF
++                                ; alone). Kernel size pass 25: it was four
++                                ; pushes and four pops, -4 and ~90 clocks off
++                                ; a run under an armed region
+ %ifdef KERN_BIG
+     jnc .rm
+     jmp .escape                 ; SPEC.md 6.1.10/6.1.11: font_run_cell is the
+@@ -1615,10 +1639,20 @@ font_run_x:
+                                 ; every kernel word a pass reads goes through
+                                 ; CS, the table's `lodsw` included
+ %ifdef KERN_BIG
+-    test cx, 7                  ; [font_rn_k7] is x & 7 and CX is the run's x
+-    jne .rmu                    ; SPEC.md 6.1.11: off the byte grid, so a cell
++    test cl, 7                  ; CX is the run's x: its phase, x & 7 (a byte
++                                ; test - kernel size pass 25, -1)
++    jne .jrmu                   ; SPEC.md 6.1.11: off the byte grid, so a cell
+                                 ; does not own a byte - but the RUN still owns
+-                                ; all but two of them
++                                ; all but two of them. THROUGH A HOP (.jrmu,
++                                ; behind the padded walk's exit): .rmu is nine
++                                ; bytes out of a short jump's reach, which NASM
++                                ; spelled `je $+5 / jmp near` - five bytes, and
++                                ; a TAKEN branch on every ALIGNED run. Now the
++                                ; aligned run falls through a two-byte `jne`
++                                ; (~12 clocks off it) and the off-grid one
++                                ; pays the hop (~12 on it, against the ~150
++                                ; its edge columns lost this same pass);
++                                ; kernel size pass 25, -1
+ %endif
+     cmp word [cs:font_rn_k], FONT_RN_KMIN
+     jb .rmp                     ; no span worth a `rep`: take the plain walk,
+@@ -1651,6 +1685,10 @@ font_run_x:
+     KDS                         ; DS the kernel's again (and not through
+                                 ; .rmout: one jump, not two)
+     jmp .out
++%ifdef KERN_BIG
++.jrmu:
++    jmp short .rmu              ; (the off-grid run's hop: see .rm)
++%endif
+ .rmp:                           ; ...and the same rows with no tail at all
+     mov si, font_rn_tab
+     mov cx, [cs:font_rn_n]
+@@ -1738,7 +1776,7 @@ font_run_x:
+ %endmacro
+ 
+ .rmu:
+-    and cl, 7                   ; CL = x & 7, [font_rn_k7] (pass 21: CX is
++    and cl, 7                   ; CL = x & 7, the shift (pass 21: CX is
+                                 ; still the run's x, so no CS-relative read)
+     push di                     ; the run's first byte, for the column passes
+ .rmurow:
+@@ -1786,9 +1824,9 @@ font_run_x:
+     KDS                         ; DS the kernel's again: the columns read the
+                                 ; edge bytes out of .bss
+     pop di                      ; back to the run's first byte
+-    mov al, 0xFF
+-    shr al, cl                  ; AL = the LEFT byte's mask: our (8-k) low bits
+-    mov dl, al
++    mov dl, 0xFF                ; DL = the LEFT byte's mask: our (8-k) low
++    shr dl, cl                  ; bits - built where it is wanted (kernel size
++                                ; pass 25, -2: it was made in AL and moved)
+     push di
+     mov si, FRN_LE              ; (kern_mega: .lowbss's, which fnt_rn_edge
+     call fnt_rn_edge            ; reads through SS - kern_mega size pass 3)
+@@ -1802,13 +1840,11 @@ font_run_x:
+                                 ; VGA arm DESTROYS DL inside (it loads the GC
+                                 ; port into DX), so that restore is
+                                 ; load-bearing here and not incidental
+-%ifndef KERN_MEGA
+-    mov si, FRN_RE
+-%endif                          ; (kern_mega: SI is FRN_RE already - the left
+-                                ; column's eight lodsb end there, FRN_RE being
+-                                ; FRN_LE + 8. True on every kernel; kept
+-                                ; elsewhere for hot-routine parity - kern_mega
+-                                ; size pass 3)
++                                ; SI IS FRN_RE ALREADY: the left column's
++                                ; eight lodsb end there, FRN_RE being FRN_LE
++                                ; + 8 (the %if at the foot of this file).
++                                ; kern_mega's since its size pass 3 and every
++                                ; kernel's since kernel size pass 25 (-3)
+     call fnt_rn_edge
+ .jout:
+     jmp .out
+@@ -1869,13 +1905,17 @@ font_run_x:
+                                 ; display's run is the driver's ONE PASS -
+                                 ; unless a region is armed
+     CLIPQ                       ; (the per-cell test is the kernel's) or the
+-    jne .vxslow                 ; text is disabled (the stipple is font_ink's):
+-    cmp byte [gfx_dis], 0       ; both take the pair, gfx_fill and font_str,
+-    jne .vxslow                 ; which the driver draws cell by cell
++    jne short .slow             ; text is disabled (the stipple is the 1bpp
++    cmp byte [gfx_dis], 0       ; glyph loop's): both take the pair, gfx_fill
++    jne short .slow             ; and font_str, which the driver draws cell by
++                                ; cell. STRAIGHT to .slow (kernel size pass 25,
++                                ; -2: a `.vxslow: jmp .slow` stood between,
++                                ; for reach the prologue below no longer
++                                ; costs) - and `short`, so a build where it
++                                ; stops reaching fails rather than relaxing
++                                ; the pair to ten bytes
+     VXCALL VX_FONTRUN
+     jmp .out
+-.vxslow:
+-    jmp .slow
+ %if ($ - .vxp0) & 1
+     db 0                        ; PARITY, never executed: whichever jmps NASM
+ %endif                          ; picks, the block is even and font_run_cell,
+@@ -1884,27 +1924,39 @@ font_run_x:
+     cmp dx, [vid_chm8]          ; the run's y, once, exactly as on the mono
+     ja .jout                    ; path (SPEC.md 6.1.6)
+     cmp cx, [vid_cwm8]          ; ...and a negative x goes per cell, same rule
+-    ja .cells
+-    push si                     ; .p1's frame (see .p1pre): the grouping spends
+-    push cx                     ; AX and BX only, but gfx_rowbase below spends
+-    push dx                     ; CX and DX
+-    mov ax, [font_rn_fg]        ; AL = fg, AH = bg, as one word
+-    and ax, 0x0F0F              ; a colour is four planes and nothing else
++    ja .cells                   ; (.cells is below this prologue now, in short
++                                ; reach: kernel size pass 25, -3)
++    and ax, 0x0F0F              ; AX IS STILL THE RUN'S PAIR, AL = fg and AH =
++                                ; bg (see the entry's store): a colour is four
++                                ; planes and nothing else. It was a reload of
++                                ; [font_rn_fg] (kernel size pass 25, -3)
+     mov bl, al
+     xor bl, ah                  ; BL = the planes the two colours differ on
+     mov bh, al
+     and bh, bl                  ; BH = A, the planes that want the glyph
+     and ah, bl                  ; AH = B, the planes that want its complement
+-    mov dx, 0xFFFF              ; DL = xm, DH = bm (DX is banked above and
+-                                ; next written as VGA_GC; .plno pops it back)
++    mov bp, 0xFFFF              ; xm (low) and bm (high), in BP - which is
++                                ; free until .rowb and NOT in DX, so the y is
++                                ; still in its register when a pair that takes
++                                ; two passes leaves for .slow, and .p1's frame
++                                ; is pushed only once the run is known to be
++                                ; this prologue's. It was pushed above the
++                                ; grouping and popped back by a `.plno` (kernel
++                                ; size pass 25: -2, the three pops less the
++                                ; byte `mov bp` is over `mov dh`)
+     or bh, bh
+     jz .plset                   ; A empty: every varying plane wants ~glyph
+     or ah, ah
+-    jnz .plno                   ; both non-empty: two passes, not this one
+-    mov dh, 0                   ; B empty: the CPU byte IS the glyph
++    jnz .slow                   ; both non-empty: the pair shares no plane in
++                                ; either direction and needs two passes, which
++                                ; .slow draws - CX, DX and SI as they came
++    mov bp, 0x00FF              ; B empty: the CPU byte IS the glyph
+ .plset:
+-    mov [font_rn_xm], dx        ; the compose is a pass-through either way...
++    mov [font_rn_xm], bp        ; the compose is a pass-through either way...
+                                 ; (xm and bm in ONE word, kernel size pass 21)
++    push si                     ; .p1's frame (see .p1pre): gfx_rowbase below
++    push cx                     ; spends CX and DX, and DX is the port before
++    push dx                     ; that
+     cmp byte [gfx_mono1], 0     ; ...UNLESS THIS WINDOW DECLARED TWO COLOURS
+     je .plgo                    ; AND THE RUN IS DISABLED (SPEC.md 11.96.17.1).
+     cmp byte [gfx_dis], 0       ; [gfx_dis] AND NOT [font_rn_dt], which is 0
+@@ -1931,30 +1983,42 @@ font_run_x:
+     test cl, 1                  ; ...on the other phase for an odd skew, so
+     jz .plph                    ; the checkerboard lands in the same screen
+     mov dh, 0x55                ; columns whatever the cell's x is (CX is the
+-.plph:                          ; run's x, whose x & 7 is [font_rn_k7])
++.plph:                          ; run's x)
+ %endif
+     mov dl, 0xFF                ; ...and DL = dt: the per-row swap is the
+     mov [font_rn_dt], dx        ; whole mask, the two colours having been
+-.plgo:                          ; reduced to 00/FF by font_ink before we got
++.plgo:                          ; reduced to 00/FF by gfx_pen_dis before we got
+                                 ; here. dt and xm in ONE word (pass 21)
+-    mov byte [font_rn_pl], 1
+-    not bl
+-    and bl, 0x0F                ; BL = C, the planes Set/Reset answers for
++    inc byte [font_rn_pl]       ; 0 -> 1: the entry's store left it 0 and this
++                                ; is its one other writer (a byte under the
++                                ; immediate store, kernel size pass 25)
++    xor bl, 0x0F                ; BL = C, the planes Set/Reset answers for:
++                                ; the complement of the differing ones WITHIN
++                                ; the four there are. BL came out of two
++                                ; nibbles, so its high four bits are 0 and
++                                ; the XOR is `not bl / and bl, 0x0F` in one
++                                ; instruction (kernel size pass 25, -2)
+     mov ah, al                  ; ...with fg's bits, and on those planes fg
+     mov al, 0                   ; and bg agree, so either colour would do
+     mov dx, VGA_GC
+     out dx, ax                  ; GC0 Set/Reset = the constant planes' colour
+-    mov ah, bl
+-    mov al, 1
++    inc ax                      ; AL = 1, the index (0 -> 1 carries nothing
++    mov ah, bl                  ; into AH, which is reloaded anyway: a byte
++                                ; under `mov al, 1`, kernel size pass 25)
+     out dx, ax                  ; GC1 Enable Set/Reset = C
+     jmp .rowb                   ; ...and the row base is the mono prologue's,
+                                 ; the same instructions on the same frame
+-.plno:                          ; the pair shares no plane in either direction
+-    pop dx                      ; and needs two passes: .slow draws it
+-    pop cx
+-    pop si
+ %endif
+ 
++.cells:                         ; PER CELL, THE SLOW WAY: a run a clip edge
++    es lodsb                    ; cuts (.slow, just below), a negative x or a
++    or al, al                   ; cut planar / off-grid run (.escape). HERE,
++    jz .out                     ; above .slow and not below it (kernel size
++    call font_run_scell         ; pass 25): the planar prologue's `ja .cells`
++    add cx, 8                   ; is a short jump for it (-3 on a KERN_BIG
++    jmp short .cells            ; kernel), and .slow's own tail falls into
++                                ; .out where it jumped over this loop (-2)
++
+ .slow:
+     ; The fallback: what every caller wrote by hand, one gfx_fill of the run's
+     ; rect and font_str over it - EXCEPT that the pair clips at two different
+@@ -1986,8 +2050,8 @@ font_run_x:
+     jnc .whole                  ; ...or the whole run is inside one fragment
+     pop dx                      ; an edge cuts it: the pen back into CX/DX,
+     pop cx                      ; which is what .cells draws from. AX is x1
+-    jmp .cells                  ; here where it used to be the width, and
+-                                ; .cells opens `mov al,[es:si]` - dead either
++    jmp short .cells            ; here where it used to be the width, and
++                                ; .cells opens `es lodsb` - dead either
+                                 ; way. BX is y1 in both spellings
+ .whole:
+     push ax
+@@ -1999,29 +2063,24 @@ font_run_x:
+     pop cx
+     mov al, [font_rn_fg]
+     mov [gfx_color], al
+-    call font_str_x
+-    jmp short .out
+-.cells:
+-    es lodsb
+-    or al, al
+-    jz .out
+-    call font_run_scell
+-    add cx, 8
+-    jmp short .cells
++    call font_str_x             ; ...and FALLS INTO .out
+ .out:
+ %ifdef KERN_BIG
+     cmp byte [font_rn_pl], 0    ; SPEC.md 6.1.10: the planar prologue enabled
+     je .outd                    ; Set/Reset on the planes both colours agree
+-    push ax                     ; on, and vga12.inc's standing contract is that
+-    push dx                     ; every routine leaves Enable Set/Reset = 0.
+-    mov dx, VGA_GC              ; GC0 is NOT part of that resting state - the
+-    mov ax, 0x0001              ; Bit Mask and the Map Mask are, and neither
+-    out dx, ax                  ; was touched - so only GC1 is put back
+-    pop dx
+-    pop ax
++    mov dx, VGA_GC              ; on, and vga12.inc's standing contract is that
++    mov ax, 0x0001              ; every routine leaves Enable Set/Reset = 0.
++    out dx, ax                  ; GC0 is NOT part of that resting state - the
++                                ; Bit Mask and the Map Mask are, and neither
++                                ; was touched - so only GC1 is put back. (AX
++                                ; and DX are NOT banked round it: nothing
++                                ; between here and kret_bp reads either, and
++                                ; the ladder pops the caller's - kernel size
++                                ; pass 25, -4 and four stack operations off
++                                ; every planar run)
+ .outd:
+ %endif
+-    GFXDLEAVEI
++    FONT_DLEAVE .outp
+ .outp:                          ; ...and BELOW the leave, which is the whole
+     jmp kret_bp
+ %ifdef KERN_BIG
+@@ -2043,13 +2102,16 @@ font_run_x:
+ ;
+ ; in:       DI = the column's first framebuffer byte, DL = the mask (a 1 bit is
+ ;           the RUN's), SI -> the 8 bytes that row pass stashed, ES = the
+-;           framebuffer, [font_rn_pl] = which renderer
+-; out:      nothing; clobbers AX, BX, SI, DI, flags. BP IS NO LONGER TOUCHED
+-;           and CX is: both row loops below count in CX, which this routine
+-;           already banks, where they used to count in BP, which it did not.
+-;           DX is banked too and that pair is LOAD-BEARING rather than
+-;           incidental - the VGA arm loads the GC port into DX and so destroys
+-;           DL, which is the caller's mask.
++;           framebuffer, DS = the kernel's, [font_rn_pl] = which renderer
++; out:      SI past the eight bytes (the caller's second column reads on from
++;           there); clobbers AX, CX, DI, flags. DX IS BANKED and that pair is
++;           LOAD-BEARING rather than incidental - the VGA arm loads the GC
++;           port into DX and so destroys DL, which is the caller's mask, and
++;           the caller complements it for the second column. CX IS NOT, since
++;           kernel size pass 25: font_run_x's .rmu is the one caller, it calls
++;           twice, and it reads CX after neither - the shift in CL made the
++;           mask before the first call, and kret_bp pops the caller's after
++;           the second.
+ ;
+ ; A column and not a row because the mask is the RUN's - constant for all eight
+ ; rows - so a VGA Bit Mask is set ONCE here instead of sixteen times inside the
+@@ -2059,49 +2121,63 @@ font_run_x:
+ ; On VGA the Bit Mask IS the merge: the bits outside it come from the latches,
+ ; which is what the read is for. On a 1bpp adapter there are no latches and the
+ ; merge is done in the register.
++;
++; THE ROW ADVANCE IS THROUGH DS HERE (FONT_RN_NEXTROW_K): the row passes above
++; run with DS on the glyph table and read the three geometry words through CS,
++; and these two loops had that spelling copied into them - with DS the
++; kernel's, which `lodsb` a line away already rests on. Six prefix bytes, and
++; six clocks a row (kernel size pass 25; pass 21 did the same for gfx_sp_next).
+ ; -----------------------------------------------------------------------------
++%macro FONT_RN_NEXTROW_K 0
++    add di, [vid_rowadd]        ; gfx_nextrow, ONCE a row, DS = the kernel's
++    test di, [vid_wrapbit]
++    jz %%nw
++    add di, [vid_wrapfix]
++%%nw:
++%endmacro
++
+ fnt_rn_edge:
+-    push cx
+     push dx
+-%ifdef KERN_BIG
++    mov cx, 8                   ; a fixed eight rows, for whichever arm: `loop`
++                                ; is 2 bytes and 17 clocks where `inc bp / cmp
++                                ; bp,8 / jb` is 6 and ~22 (`cmp` writes no
++                                ; register, so one load above the fork serves
++                                ; both - kernel size pass 25, -3)
+     cmp byte [font_rn_pl], 0
+-    je .mono
++    je .mrow
+     mov ah, dl                  ; GC8 Bit Mask = the run's bits, once. AX is
+     mov al, 8                   ; this routine's to clobber (the header), so
+     mov dx, VGA_GC              ; it is not banked - and DH is not a staging
+     out dx, ax                  ; register: DX is the port the line after
+-    mov cx, 8                   ; a fixed eight rows: `loop` is 2 bytes and 17
+-.vrow:                          ; clocks where `inc bp / cmp bp,8 / jb` is 6
+-    FRN_LODSB                   ; and ~22, and FONT_RN_NEXTROW touches only DI
+-                                ; and the flags. (`lodsb`: DS is the kernel's,
+-                                ; the caller's push cs / pop ds, and DF = 0)
++.vrow:
++    FRN_LODSB                   ; (`lodsb`: DS is the kernel's, the caller's
++                                ; push cs / pop ds, and DF = 0)
+     xchg [es:di], al            ; the latches (the read), then AL (the write):
+                                 ; the masked-out bits come back from them
+                                 ; untouched. xchg is that read and that write
+                                 ; in one instruction - font_char's latch idiom
+-    FONT_RN_NEXTROW
++    FONT_RN_NEXTROW_K
+     loop .vrow
+     mov ax, 0xFF08              ; ...and the Bit Mask back to its resting FF
+-    mov dx, VGA_GC              ; (vga12.inc's standing contract, SPEC.md 1.7)
+-    out dx, ax
+-    jmp short .out
+-%endif
+-.mono:
+-    mov bl, dl
+-    not bl                      ; BL = the bits that are NOT ours
+-    mov cx, 8                   ; ...and the same eight here
++    out dx, ax                  ; (vga12.inc's standing contract, SPEC.md 1.7).
++                                ; DX IS STILL THE PORT: the loop writes AL, CX,
++                                ; SI, DI and the flags (kernel size pass 25:
++                                ; -3, a second `mov dx, VGA_GC`)
++    pop dx                      ; ...and this arm's own two-byte exit, where it
++    ret                         ; jumped to the other's
+ .mrow:
+     FRN_LODSB
+-    and al, dl
+-    mov ah, [es:di]
+-    and ah, bl
+-    or al, ah
+-    mov [es:di], al
+-    FONT_RN_NEXTROW
++    xor al, [es:di]             ; dest ^= (new ^ dest) & mask - ONE store, and
++    and al, dl                  ; sw_col's idiom (SPEC.md 39.25.1): the bits
++    xor [es:di], al             ; outside the mask are never written back from
++                                ; a value read earlier. It was `and` the new
++                                ; byte, load the old one, `and` it with the
++                                ; complement kept in BL, `or`, store: eight
++                                ; bytes and ~9 clocks a row more (kernel size
++                                ; pass 25), and BL is not spent
++    FONT_RN_NEXTROW_K
+     loop .mrow
+-.out:
+     pop dx
+-    pop cx
+     ret
+ 
+ %endif
+@@ -2173,18 +2249,22 @@ font_run_cell:
+ %endif
+ .have_rows:
+     sub al, FONT_FIRST          ; ONE unsigned test for both ends, as font_char
+-    cmp al, [font_span]         ; (kernel size pass 21: -4, and faster); AL is
+-    ja .blank                   ; no input of .blank, which reloads AX
++    cmp al, [font_span]         ; (kernel size pass 21: -4, and faster)
++    jbe .glyph
++    mov al, FONT_BLANK_IX       ; an unprintable character is a blank cell -
++                                ; which still has to be PAINTED here - and the
++                                ; blank cell is a glyph INDEX like any other,
++                                ; so it takes the arithmetic below where it
++                                ; had a load of its own and the printable cell
++                                ; a jump over that (kernel size pass 25: -4,
++                                ; and 3 clocks off a printable cell)
++.glyph:
+     xor ah, ah                  ; unsigned CP850 index; arithmetic in AX for the
+     shl ax, 1                   ; accumulator form of the `add` - see font_char
+     shl ax, 1
+     shl ax, 1
+     add ax, [font_base]
+     xchg ax, si
+-    jmp short .have
+-.blank:
+-    FONT_BLANK si               ; an unprintable character is a blank cell -
+-.have:                          ; which still has to be PAINTED here
+ 
+     mov es, [font_seg]          ; ES:SI = the glyph (SPEC.md 6); DS becomes the
+                                 ; framebuffer (SPEC.md 39.3) below, once the
+@@ -2646,6 +2726,14 @@ font_base:      resw 1          ; ROM's - and the offset of glyph FONT_FIRST in
+                                 ; hands the pair out as DX:SI
+ font_rn_fg:     resb 1          ; font_run: the run's two colours as the
+ font_rn_bg:     resb 1          ; caller gave them, for the .slow path
++%ifdef KERN_BIG
++font_rn_pl:     resb 1          ; SPEC.md 6.1.10: 1 = the masks came from the
++                                ; PLANAR prologue, so the per-cell escapes go
++                                ; to font_run_scell rather than font_run_cell
++                                ; and the Graphics Controller is owed a reset.
++                                ; THE BYTE BEFORE [font_rn_dt]: the run's
++                                ; entry zeroes the two in one word store
++%endif
+ font_rn_dt:     resb 1          ; SPEC.md 6.1.12: what FONT_RN_ROWEND XORs
+                                 ; into DL at every row - 0 for an ordinary
+                                 ; run, and the run's whole mask for DISABLED
+@@ -2662,15 +2750,10 @@ font_rn_bm:     resb 1          ; 6.1.5/6.1.6): ink XOR background, and
+                                 ; here and not in registers: CX is the x the
+                                 ; cell loop is walking
+ %ifdef KERN_BIG
+-font_rn_pl:     resb 1          ; SPEC.md 6.1.10: 1 = the masks came from the
+-                                ; PLANAR prologue, so the per-cell escapes go
+-                                ; to font_run_scell rather than font_run_cell
+-                                ; and the Graphics Controller is owed a reset
+-%endif
+-%ifdef KERN_BIG
+-font_rn_k7:     resb 1          ; SPEC.md 6.1.11: the pen's phase, x & 7. 0 is
+-                                ; the aligned path and every other value is the
+-                                ; shift the row pass runs at
++                                ; ([font_rn_k7], SPEC.md 6.1.11's phase x & 7,
++                                ; was a byte here: its one reader, .escape,
++                                ; takes it from the pen's x in CX - kernel size
++                                ; pass 25)
+ %ifdef KERN_MEGA
+ section .lowbss
+ font_rn_lem:    resb 16         ; kern_mega's edge rows, reached through SS
+@@ -2702,11 +2785,10 @@ font_rn_tab     equ ico_ibuf    ; a glyph pointer for each. 180 bytes, taken
+                                 ; the other, so no two of them are ever live
+                                 ; at once. The assertion in icons.inc is what
+                                 ; keeps the three inside the cell
+-font_dith:      resb 1          ; 1 = this glyph is disabled text on a mono
+-                                ; adapter (SPEC.md 47); font_ink decides it
+-                                ; per glyph and writes it on every path
+-                                ; (font_dmask, the row's half of the
+-                                ; checkerboard, is DL in font_char_bb now)
++                                ; ([font_dith] - "this glyph is disabled text
++                                ; on a mono adapter" - was a byte here. It IS
++                                ; [gfx_dis], and font_char_bb carries that in
++                                ; CH to its one test: kernel size pass 25)
+ 
+ %if (font_rn_bg - font_rn_fg) != 1
+   %error "font_run_x stores the run's two colours as ONE word (`mov [font_rn_fg],ax` -> AL = fg, AH = bg) and the planar prologue reads them back as one: they must stay adjacent, fg first"
+@@ -2718,8 +2800,11 @@ font_dith:      resb 1          ; 1 = this glyph is disabled text on a mono
+   %error "font_run_x's planar dither stores [font_rn_dt] and [font_rn_xm] as ONE word (low = dt, high = xm): they must stay adjacent, dt first"
+ %endif
+ %ifdef KERN_BIG
+-%if (font_rn_k7 - font_rn_pl) != 1
+-  %error "font_run_x's prologue stores [font_rn_pl] and [font_rn_k7] as ONE word (low = pl, high = k7): they must stay adjacent, pl first"
++%if (font_rn_dt - font_rn_pl) != 1
++  %error "font_run_x's entry zeroes [font_rn_pl] and [font_rn_dt] in ONE word store: they must stay adjacent, pl first"
++%endif
++%if FRN_RE != FRN_LE + 8
++  %error "font_run_x's right column reads on from where the left one's eight lodsb stopped: FRN_RE must be FRN_LE + 8"
+ %endif
+ %endif
+ 
+diff --git a/kernel/softgfx.inc b/kernel/softgfx.inc
+index cd18115d9..47bc1f80c 100644
+--- a/kernel/softgfx.inc
++++ b/kernel/softgfx.inc
+@@ -92,7 +92,12 @@ gfx_rmtab:  db 0x80, 0xC0, 0xE0, 0xF0, 0xF8, 0xFC, 0xFE, 0xFF  ; FF << 7-(x2&7)
+ ;           gfx_rmsk hold clipped top row, row count, VRAM offset of the
+ ;           top-left byte, right byte - left byte, and the edge bit masks
+ ;           (combined into gfx_lmsk when the rect spans a single byte).
+-; clobbers: AX, BX, CX, DX, flags
++;           AX = [gfx_roff] as well, on both arms of the row base (kernel
++;           size pass 25 made it a contract: it was always what the `.roff`
++;           store left there). sw_rect, sw_fill_pat and sw_xfer take the
++;           offset from the register; a caller that does not just reads the
++;           cell as before
++; clobbers: BX, CX, DX, flags (and AX when CF = 1)
+ ; -----------------------------------------------------------------------------
+ gfx_rect_setup:
+     or bx, bx                   ; y1 < 0 -> 0
+@@ -166,7 +171,10 @@ gfx_rect_setup:
+     add ax, [ss:bx + vid_rowtab]    ; LOW_SEG, as gfx_rowbase reads it. A row
+ .roff:                          ; base plus a byte column is inside one
+     mov [gfx_roff], ax          ; framebuffer (under 0x9660 on every adapter
+-    ret                         ; there is), so the ADD cannot carry: CF = 0
++    ret                         ; there is), so the ADD cannot carry: CF = 0.
++                                ; AX IS AN OUTPUT (the header): nothing may be
++                                ; put between the store and the `ret` that
++                                ; writes it
+ .calc:
+     xchg ax, bx                 ; AX = y1, BX = the left byte - which
+     call gfx_rowbase_calc       ; gfx_rowbase_calc PRESERVES (it clobbers only
+@@ -249,29 +257,11 @@ sw_rect:
+     ; 17 wrote it here: its call goes, and its tail `jmp sw_plane_op` is the
+     ; `call` below, whose ret comes back to the ladder (-3 on kern_big, -2 on
+     ; kern_small, where the jump had been short)
+-    mov byte [sw_altm], 0
+-    cmp byte [sw_mode], SWM_GRAY ; ONLY gray starts from the dither byte. Solid
+-    jne .planes                  ; overwrote it per plane below (sw_ink), and
+-    call sw_ink.dither           ; its own dither branch stages it there; XOR
+-                                 ; never reads [sw_pat] at all. Staging it for
+-.planes:                         ; all three cost every solid fill five
+-                                 ; instructions it threw away.
+-                                 ;
+-                                 ; sw_ink.dither IS `mov byte [sw_altm],0xFF`
+-                                 ; and the AA/55 store (sw_parity's body, one
+-                                 ; call less since kernel size pass 16), the
+-                                 ; same two steps this arm spelled out. It costs
+-                                 ; a near call and ret - 52.13 clocks measured
+-                                 ; (PERFORMANCE.md Part 2), not the ~35 this
+-                                 ; was first priced at - on a gray fill the
+-                                 ; file's own accounting puts at 5,305 cycles:
+-                                 ; 0.98%, once per fill and not per row.
+-                                 ; docs/plans/LAST-DROP-BYTES.md 7.6 refused +33% on
+-                                 ; this body; this is a thirtieth of that.
+-                                 ; It clobbers AL and flags, and AX is
+-                                 ; dead here (gfx_rect_setup spent it and
+-                                 ; nothing has reloaded it) while the flags
+-                                 ; from the `cmp` are already consumed
++    xchg ax, di                 ; DI = [gfx_roff], out of gfx_rect_setup's AX:
++                                ; sw_plane_op's first column starts there, and
++                                ; it opened by loading the cell (kernel size
++                                ; pass 25: -3, and a memory read off every
++                                ; fill). sw_ink keeps DI
+     ; --- ONE PLANE, AND NO LOOP AROUND IT (SPEC.md 39.26) -------------------
+     ; This walked [vid_planes] passes, stepping [vid_rpara] between them. That
+     ; is the RAM back buffer's shape - four claimed planes on a VGA - and
+@@ -282,19 +272,39 @@ sw_rect:
+     ; says so in as many words and does not loop; this is the same fact
+     ; applied to the body every fill goes through.
+     mov es, [vid_rseg]          ; the framebuffer itself on mono (SPEC.md 39.3)
+-    cmp byte [sw_mode], SWM_SOLID
+-    jne .go                     ; INVERTED so that SOLID - the mode the machine
+-    call sw_ink                 ; spends its day in - falls through a 2-byte
+-.go:                            ; short jump instead of taking the 5-byte
+-                                ; expansion of `jne sw_plane_op` (an 8086 has
+-                                ; no near Jcc, so NASM spells that `je $+5 /
+-                                ; jmp near`). SOLID pays an untaken jne (8.7
+-                                ; clocks by the prefetch floor) where it paid
+-                                ; a taken je (18.19); GRAY and XOR pay those
+-                                ; ~9.5 clocks back, once per fill.
++    ; --- THE MODE, READ ONCE (kernel size pass 25). It was two compares of
++    ; [sw_mode] against an immediate, ten bytes, with `mov byte [sw_altm], 0`
++    ; above them for all three modes. One load and a `dec` sort the three:
++    ; SOLID (0) goes negative and FALLS THROUGH to its sw_ink - the mode the
++    ; machine spends its day in pays two untaken branches - GRAY (1) is zero
++    ; and takes the dither entry out of line, XOR (2) is positive and stages
++    ; nothing. And [sw_altm] is sw_ink's to write now, in one word with
++    ; [sw_pat], on both its entries: XOR reads neither (sw_col loads the pair
++    ; and does not look at it; the interior's .xrow never names them), so the
++    ; store no mode but SOLID-without-a-dither needed is gone from the other
++    ; two as well. -8 here and +2 in sw_ink; ~35 clocks off a solid fill, ~25
++    ; off a gray one, ~40 off an XOR. AL is dead: gfx_rect_setup's AX went
++    ; into DI above
++    mov al, [sw_mode]
++    dec al
++%if SWM_SOLID != 0 || SWM_GRAY != 1 || SWM_XOR != 2
++  %error "sw_rect sorts the three modes with one `dec`: SOLID 0, GRAY 1, XOR 2"
++%endif
++    jg .go                      ; XOR: no pattern at all
++    jz .gray
++    call sw_ink                 ; SOLID: gfx_inktab's 00 / FF, or the dither
++.go:
+     call sw_plane_op
+ .done:
+     jmp kret_es
++.gray:                          ; ONLY gray starts from the dither byte
++    call sw_ink.dither          ; whatever the colour: [sw_altm] = 0xFF and
++    jmp short .go               ; the row's AA/55 (sw_parity's body, one call
++                                ; less since kernel size pass 16). Once per
++                                ; fill and not per row; docs/plans/
++                                ; LAST-DROP-BYTES.md 7.6 refused +33% on this
++                                ; body, and this is a thirtieth of that. It
++                                ; clobbers AX and flags, both dead here
+ 
+ 
+ %ifdef KERN_BIG
+@@ -330,8 +340,9 @@ sw_rect:
+ sw_spans:
+     mov ax, [gfx_sp_y]
+     mov [gfx_ry1], ax                ; the first row: sw_ink.dither's parity
+-    mov byte [sw_altm], 0
+-    call sw_ink                     ; [sw_pat], and [sw_altm] if it dithers
++    call sw_ink                     ; [sw_pat] and [sw_altm], both (kernel
++                                    ; size pass 25: it zeroed the toggle
++                                    ; itself first, -5)
+     mov ax, [vid_rseg]              ; one plane: [vid_mono] and [vid_planes]
+     mov [gfx_sp_fb], ax             ; are set together (SPEC.md 39.5)
+     mov es, ax
+@@ -376,9 +387,9 @@ sw_spans:
+ ; [sw_altm] is all it takes to make SWM_GRAY's machinery do the work
+ ; (SPEC.md 39.4).
+ ;
+-; in:       BL = the colour's remaining bits (VGA path only)
+-; out:      [sw_pat], possibly [sw_altm]; BL shifted on the VGA path
+-; clobbers: AL, SI, flags
++; in:       [gfx_color]; [gfx_ry1] if it dithers (.dither: that alone)
++; out:      [sw_pat] and [sw_altm], both, on both entries
++; clobbers: AX, SI, flags (.dither: AX and flags)
+ ; -----------------------------------------------------------------------------
+ sw_ink:
+     ; NO [vid_mono] TEST (SPEC.md 39.26). It had one, and a four-instruction
+@@ -389,11 +400,12 @@ sw_ink:
+     mov al, [gfx_color]         ; gfx_ink's table read, inlined through SI -
+     and ax, 15                  ; it indexes through BX, which sw_rect_pl used
+     mov si, ax                  ; to hold the plane counter in. SI is dead
+-    mov al, [si + gfx_inktab]   ; between gfx_rect_setup and sw_plane_op, which
+-    cmp al, 1                   ; loads it itself
+-    jne .set
++    mov ah, [si + gfx_inktab]   ; between gfx_rect_setup and sw_plane_op, which
++    mov al, 0                   ; loads it itself. AH = the class, which IS
++    cmp ah, 1                   ; the pattern for the two solid ones (00 and
++    jne .set                    ; FF), and AL = 0, their toggle (`mov` writes
++                                ; no flag, so it may sit under the `cmp`)
+ .dither:                        ; alternate it down the rows...
+-    mov byte [sw_altm], 0xFF
+     mov al, [gfx_ry1]           ; ...from the 50% dither byte for the rect's
+     and al, 1                   ; top row: 0 or 1, NEGATED to 00 or FF, and
+     neg al                      ; XORed into AAh - AAh on an even row, 55h on
+@@ -401,15 +413,25 @@ sw_ink:
+                                 ; 18, -2; ~21 clocks against 25-41). This was
+                                 ; sw_parity, its one call, and it shares the
+                                 ; solid arm's store (kernel size pass 16, -8)
++    mov ah, al                  ; AH = that pattern...
++    mov al, 0xFF                ; ...and AL = the toggle that alternates it
+ .set:
+-    mov [sw_pat], al
+-    ret
++    mov [sw_altm], ax           ; [sw_altm] AND [sw_pat], ONE word: adjacent,
++    ret                         ; sw_altm first, by the %if at the foot of
++                                ; this file. Every caller's toggle is this
++                                ; routine's now - sw_rect and sw_spans each
++                                ; zeroed it first, five bytes apiece, for the
++                                ; dither arm to overwrite (kernel size pass
++                                ; 25; the entry at .dither needs nothing of
++                                ; AX, as before)
+ 
+ ; -----------------------------------------------------------------------------
+ ; sw_plane_op - internal: one plane of a sw_rect op - left/right masked
+ ;               edge columns plus the whole-byte interior.
+-; in:       ES = plane segment; [sw_mode]/[sw_pat]/[sw_altm]; vga_* rect
+-;           scratch from gfx_rect_setup
++; in:       ES = plane segment; DI = [gfx_roff], the rect's first byte (the
++;           column-major body reads it from the register - the later columns
++;           and KHP_MONORECT's walk reload the cell); [sw_mode]/[sw_pat]/
++;           [sw_altm]; vga_* rect scratch from gfx_rect_setup
+ ; clobbers: everything but the segment registers
+ ;
+ ; IT USED TO BANK BX AND DX, and the header explained the pair as "ONCE PER
+@@ -682,7 +704,8 @@ sw_plane_op:
+ sw_plane_op:
+ %endif
+     mov ah, [gfx_lmsk]          ; left edge column (whole rect if 1 byte wide)
+-    mov di, [gfx_roff]
++                                ; - at DI, which IS [gfx_roff] on entry (see
++                                ; the header: sw_rect's, kernel size pass 25)
+     call sw_col
+     mov bp, [gfx_rspan]
+     or bp, bp
+@@ -858,13 +881,14 @@ sw_col:
+ sw_pbit:
+     mov al, [si + gfx_inktab]
+     cmp al, 1
+-    je .dither
+-    and al, 1                   ; gfx_inktab is 00 / 01 / FF, so the low bit
+-    ret                         ; IS the answer for the two solid classes
+-.dither:
+-    mov al, dh                  ; ...and a middle grey alternates with (x+y) -
+-    and al, 1                   ; INVERTED, because sw_ink.dither's 0xAA has its
+-    ret                         ; bit SET at x=0 of an even row, and bit 7 is
++    jne .bit                    ; gfx_inktab is 00 / 01 / FF, so the low bit
++                                ; IS the answer for the two solid classes...
++    mov al, dh                  ; ...and a middle grey alternates with (x+y),
++.bit:                           ; whose low bit is the answer the same way:
++    and al, 1                   ; one `and` and one `ret` for the three
++    ret                         ; (kernel size pass 25, -3; once a boot).
++                                ; INVERTED, because sw_ink.dither's 0xAA has its
++                                ; bit SET at x=0 of an even row, and bit 7 is
+                                 ; the leftmost pixel. The inversion is the
+                                 ; CALLER'S now: DH = 0FFh for parity 0 and 0
+                                 ; for parity 1, so its low bit is the answer
+@@ -993,38 +1017,41 @@ sw_blit_row:
+     push bp                     ; above
+     push ds
+     push es
++    ; --- THE SETUP, WITH NOTHING BANKED (kernel size pass 25: -14, and ~65
++    ; clocks a row). Every register lands where the loops want it the first
++    ; time: it was the pair count and the table pushed and popped round a
++    ; prime that wanted CL and a segment swap that wanted DX, with x & 7 in BL
++    ; until the table took BX. The prime comes FIRST now, while CX is still
++    ; free to be its shift count, and the caller's segment waits in BP - which
++    ; the odd-pixel flag does not need until the last kernel word is read.
+     mov ax, [gfx_blit_x]
+     mov di, [gfx_blit_ro]
+-    mov bx, ax
+-    and bx, 7                   ; BL = the bits of byte 0 we do NOT own
++    mov cx, ax
++    and cx, 7                   ; CL = the bits of byte 0 we do NOT own (CH = 0)
+     shr ax, 1
+     shr ax, 1
+     shr ax, 1
+     add di, ax                  ; DI = the first destination byte
+-    mov cx, [gfx_blit_w]
+-    mov bp, cx
+-    and bp, 1                   ; BP = 1 if there is an odd trailing pixel
+-    shr cx, 1
+-    push cx                     ; ...whole pairs, banked over the shift below
+-    mov dx, [gfx_blit_tb]
+-    mov ax, [vid_rseg]
+-    push dx                     ; ...and the table, over the segment swap
+-    mov dx, es                  ; DX = the CALLER's source segment
+-    mov es, ax                  ; ES = the framebuffer
+-    mov ds, dx                  ; DS = the source: NO kernel reads past here
++    mov bp, es                  ; BP = the CALLER's source segment, for now
++    mov es, [vid_rseg]          ; ES = the framebuffer
+     xor dx, dx
+-    mov ah, bl                  ; AH = bits already accounted for
+-    or bl, bl
+-    jz .primed
+-    mov al, [es:di]             ; the screen's top `bl` bits, right-aligned, so
+-    mov cl, 8                   ; that the first store owes no mask
+-    sub cl, bl
+-    shr al, cl
+-    mov dl, al
++    mov ah, cl                  ; AH = bits already accounted for
++    jcxz .primed
++    mov dh, [es:di]             ; the screen's top CL bits, right-aligned, so
++    rol dx, cl                  ; that the first store owes no mask: DX is the
++    mov dh, 0                   ; byte over a zero, and rotating it left by CL
++                                ; (1..7) brings exactly those bits round into
++                                ; DL's low end; what is left of the byte in DH
++                                ; is dropped. It was `mov cl,8 / sub cl,bl /
++                                ; shr al,cl` into AL and a move
+ .primed:
+-    pop bx                      ; BX = the pair table (ss xlat's base)
+-    pop cx                      ; CX = whole pairs
+-    jcxz .nomore
++    mov cx, [gfx_blit_w]
++    mov bx, [gfx_blit_tb]       ; BX = the pair table (ss xlat's base)
++    mov ds, bp                  ; DS = the source: NO kernel reads past here
++    shr cx, 1                   ; CX = whole pairs...
++    sbb bp, bp                  ; ...and BP != 0 if there is an odd trailing
++                                ; pixel (FFFFh; .odd asks it for non-zero)
++    jcxz .odd
+ .pair:
+     lodsb                       ; DS:SI - the source byte, two pixels
+     ss xlat                     ; ...and its two destination bits
+@@ -1040,7 +1067,11 @@ sw_blit_row:
+     inc di
+     xor dx, dx
+     dec cx                      ; ...and the pair just consumed
+-    jz .nomore
++    jz .odd                     ; (straight to .odd, as every exit here: a
++                                ; `.nomore: jmp short .odd` stood two bytes in
++                                ; front of it as their trampoline, in reach of
++                                ; which .odd already was - kernel size pass
++                                ; 25, -2 and a jump off each)
+     jmp .esplit                 ; SPEC.md 5.4.1.2: DI is on a byte with nothing
+                                 ; pending, so four pairs are one whole byte
+ .carry:
+@@ -1052,12 +1083,10 @@ sw_blit_row:
+     xor dx, dx
+     mov dl, al
+     dec cx
+-    jz .nomore
++    jz .odd
+     jmp .osplit                 ; ...and 5.4.1.2's other phase: four pairs are
+                                 ; nine bits, a byte and the next pending one
+-.nomore:
+-    jmp short .odd              ; the bodies sit past the `ret`, out of `loop`'s
+-.next:                          ; reach, so every exit trampolines through here
++.next:
+     loop .pair
+ .odd:
+     or bp, bp                   ; a trailing pixel with no partner
+@@ -1070,10 +1099,10 @@ sw_blit_row:
+     inc ah
+     cmp ah, 8
+     jb .tail
+-    xor ah, ah
+-    mov [es:di], dl
+-    inc di
+-    xor dx, dx
++    mov [es:di], dl             ; eight bits: the byte is whole and NOTHING is
++    jmp short .done             ; left over, so it leaves - it zeroed AH and
++                                ; DX and stepped DI for a .tail that then had
++                                ; nothing to do (kernel size pass 25, -3)
+ .tail:
+     or ah, ah                   ; AH bits left over: the TOP AH bits of the
+     jz .done                    ; last byte, and the screen keeps the rest
+@@ -1083,11 +1112,13 @@ sw_blit_row:
+     shl al, cl
+     mov ah, 0xFF
+     shl ah, cl                  ; AH = the mask of the bits we own
+-    mov ch, ah
+-    not ch
+-    and ch, [es:di]
+-    or ch, al
+-    mov [es:di], ch
++    xor al, [es:di]             ; dest ^= (new ^ dest) & mask: ONE store, and
++    and al, ah                  ; sw_col's idiom (SPEC.md 39.25.1). It was the
++    xor [es:di], al             ; mask complemented into CH, ANDed with the
++                                ; screen, ORed and stored - four bytes more
++                                ; (kernel size pass 25). AL's bits below the
++                                ; mask are zero out of the shift, so the two
++                                ; spellings store the same byte
+ .done:
+     pop es
+     pop ds
+@@ -1120,50 +1151,21 @@ sw_blit_row:
+ ;
+ ; What is left is `xchg ax, dx` for `mov al, dl` - one byte, 2.1% - and it
+ ; needs the leftover-pair count out of AH first. Not taken; the ratio does not
+-; justify touching the hottest loop in the tree.
+-.esplit:
+-    mov ah, cl                  ; AH = the pairs the body cannot take...
+-    and ah, 3
+-    shr cx, 1
+-    shr cx, 1                   ; ...and CX = the whole destination bytes
+-    jcxz .erest
+-.abyte:
+-    lodsb
+-    ss xlat
+-    mov dl, al
+-    lodsb
+-    ss xlat
+-    shl dl, 1
+-    shl dl, 1
+-    or dl, al
+-    lodsb
+-    ss xlat
+-    shl dl, 1
+-    shl dl, 1
+-    or dl, al
+-    lodsb
+-    ss xlat
+-    shl dl, 1
+-    shl dl, 1
+-    or dl, al
+-    mov al, dl
+-    stosb                       ; ES:DI, and DI walks itself
+-    loop .abyte
+-.erest:
+-    mov cl, ah                  ; the leftovers go back to the general loop,
+-    xor ch, ch                  ; accumulator empty and DI on a byte
+-    xor ax, ax
+-    xor dx, dx
+-    jcxz .backodd
+-    jmp .pair
+-.backodd:
+-    jmp .odd
++; justify touching the hottest loop in the tree. (The count IS out of AH since
++; kernel size pass 25, below - the two loops themselves were not touched.)
++;
++; THE LEFTOVER PAIRS RIDE THE STACK, for both bodies (kernel size pass 25:
++; -18 between them). A body takes the pairs four at a time and hands the last
++; 0..3 back to the general loop, and the count of those is the pair count's low
++; two bits - so the count is PUSHED whole and masked when it comes back, where
++; it was masked first into AH (the even body, which then had AH to zero again)
++; or into AL and pushed (the odd one, whose AH has to stay 1). With the two
++; tails the same four instructions, one copy serves both: the odd body's exit
++; jumps to it - the rarer phase, an odd x - and the even body's falls in.
+ .osplit:
+-    mov al, cl                  ; AH is 1 here and has to STAY 1, so this one's
+-    and al, 3                   ; leftover count rides the stack rather than AH
+-    push ax
+-    shr cx, 1
++    push cx                     ; the pairs left; AH is 1 here and STAYS 1
+     shr cx, 1
++    shr cx, 1                   ; CX = the whole destination bytes
+     jcxz .orest
+ .obyte:
+     lodsb
+@@ -1195,11 +1197,43 @@ sw_blit_row:
+     mov dl, al
+     loop .obyte
+ .orest:
+-    pop ax                      ; AL = the leftover pairs, AH = 1 again
+-    mov cl, al
+-    xor ch, ch
++    jmp short .rest             ; ...DL still holding that pending bit
++.esplit:
++    push cx                     ; the pairs left; AH is 0 here and stays 0
++    shr cx, 1
++    shr cx, 1                   ; CX = the whole destination bytes
++    jcxz .erest
++.abyte:
++    lodsb
++    ss xlat
++    mov dl, al
++    lodsb
++    ss xlat
++    shl dl, 1
++    shl dl, 1
++    or dl, al
++    lodsb
++    ss xlat
++    shl dl, 1
++    shl dl, 1
++    or dl, al
++    lodsb
++    ss xlat
++    shl dl, 1
++    shl dl, 1
++    or dl, al
++    mov al, dl
++    stosb                       ; ES:DI, and DI walks itself
++    loop .abyte
++.erest:
++    xor dx, dx                  ; the accumulator empty, DI on a byte
++.rest:
++    pop cx                      ; the leftovers go back to the general loop:
++    and cx, 3                   ; the pair count's low two bits
+     jcxz .backodd
+     jmp .pair
++.backodd:
++    jmp .odd
+ 
+ ; -----------------------------------------------------------------------------
+ ; sw_fill_pat - software twin of gfx_fill_pat (SPEC.md 5/32): the 8-row

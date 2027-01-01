@@ -1,0 +1,1791 @@
+diff --git a/SPEC.md b/SPEC.md
+index 58880b7a0..8af0c4fdd 100644
+--- a/SPEC.md
++++ b/SPEC.md
+@@ -56905,7 +56905,7 @@ allocated and cascaded by `app_launch` and handed to `fm_kinit` in DI:
+ | 11 | `FS_MOK` b | 1 = that listing came from a fully successful mount |
+ | 12 | `FS_VIEW` b | 0 = list view, 1 = icon view |
+ | 13 | `FS_EDIT` b | status-line editor: 0 = off, 1 = new folder, 2 = rename, 3 = delete confirm, 4-7 the two-line prompts, 8 = a Save chooser's name box (§38.5) |
+-| 14 | `FS_2UP` b | 1 = this window's last paint left a two-line prompt's first line up in the row area (§22.20.1) |
++| 14 | `FS_2UP` b | non-zero (0FFh) = this window's last paint left a two-line prompt's first line up in the row area (§22.20.1); read for zero alone |
+ | 15 | `FS_IOFH` b | the high byte of where the icon slots start in this window's own cache, 0 = it has none (§22.6.1) |
+ | 16 | `FS_VSEG` w | this window's listing-cache claim (§50.2), 0 = none |
+ | 18 | `FS_VKB` b | how many KB that claim actually is (§22.6) |
+@@ -60106,8 +60106,8 @@ right while the prompt is up and the edge is missing only once it has gone.
+ cells, which reaches `[fm_rgt] - 5` — correct on the status line, where the
+ bar has already stopped, and wrong in the row area, where it erased the bar's
+ frame, its track and its lower arrow. `fm_stat_row` is the same body with
+-`FM_SB_W` of extra right inset; `[fm_statin]` carries it, so there is one
+-truncation and not two that have to agree.
++`FM_SB_W` of extra right inset: each of the two entries loads its own inset
++(and its own row), so there is one truncation and not two that have to agree.
+ 
+ **And clicking away left it there for ever.** Escape had a fallback
+ (`.cancelfull`, docs/FIELD-NOTES.md 17.1) and the click path did not: it banks
+@@ -130688,7 +130688,11 @@ whose `FS_VSEG` equals the old base — because the compactor knows a claim and
+ not a window, and no two live windows share a listing (it walked the Disk
+ instances until kernel size pass 21). A free block's stale `FS_VSEG` may be
+ re-pointed with it, which nothing reads: `fm_kinit_x` stores 0 over it before
+-a new window uses the block.
++a new window uses the block. **The mirror is the walk's last turn** (kernel
++size pass 25): `[fm_vseg]` is laid exactly `FS_VSEG` bytes past the pool's
++end - eight other words of `.bss` stand between - so the stride that visits
++each block's `FS_VSEG` lands on it as a sixth block's, and the compare and
++store are written once; an `%if` beside the word holds the layout.
+ 
+ **Every one of them is safe for the same reason**: each reader loads its
+ segment immediately before a short in-memory burst and never carries it across
+diff --git a/kernel/files.inc b/kernel/files.inc
+index ce6677987..4d3a90070 100644
+--- a/kernel/files.inc
++++ b/kernel/files.inc
+@@ -5135,6 +5135,15 @@ FM_NMENUS   equ 4               ; = fm_menus' AM_COUNT, both builds
+ fm_menu_base:
+     db FMC_OPEN, FMC_CUT, FMC_NEWWIN, FMC_FORMAT
+ 
++; SKIPNC1 - kernel.asm's SKIP bytes' missing one (kernel size pass 25, for
++; fm_many): `jc rel8` over ONE byte, and only where CF = 0 is PROVED - never
++; taken, so it writes no register and NO flag. SKIPCY1 the other way up.
++; Defined HERE, in `.text`, because os88ovlchk's rule 1 (no `db` in `.cold`)
++; reads a macro's body where it is written; the byte it emits is code.
++%macro SKIPNC1 0
++    db 0x72
++%endmacro
++
+ ; The jump table. Every entry records WHICH SIDE OF THE GFX LOCK it is on,
+ ; because fm_oncmd runs under that lock and the lock is a non-recursive spin
+ ; only the UI task releases (SPEC.md 7): an entry that called app_launch,
+@@ -5321,13 +5330,15 @@ fm_docmd:
+                                 ; strictly more than the code below ever draws
+                                 ; - so "0 differing pixels" against it proves
+                                 ; the picture, not just the call count
+-    cmp byte [fm_cmdchg], FMD_NONE
+-    je .out                     ; nothing in THIS window moved: the command
+-                                ; acted on another one, or found nothing to
+-                                ; act on at all
+-    cmp byte [fm_cmdchg], FMD_ALL
+-    je .full                    ; the command changed the listing, the
+-    call fm_status_only         ; selection or the mode...
++    cmp byte [fm_cmdchg], FMD_LINE  ; ONE compare, three answers (kernel
++    ja .out                     ; size pass 25, -5). Above - FMD_NONE: nothing
++                                ; in THIS window moved: the command acted on
++                                ; another one, or found nothing to act on at
++%if FMD_ALL != 0 || FMD_LINE != 1 || FMD_NONE != 2
++  %error "fm_docmd sorts FMD_ALL / FMD_LINE / FMD_NONE with one compare against FMD_LINE"
++%endif
++    jb .full                    ; all. Below - FMD_ALL: the command changed the
++    call fm_status_only         ; listing, the selection or the mode...
+     jnc .out                    ; ...or it only put a PROMPT on the status
+ .full:                          ; line, which is one line of text. CF = 1 is
+     jmp fm_repaint             ; 11.3's granularity refusal, same as always
+@@ -5398,9 +5409,12 @@ fm_mdelarm:                     ; (Rename names the focus, as every one-name-
+     call fm_mwalk               ; (SPEC.md 22.6.4: a set runs past 255, and
+     shr dx, 1                   ; the byte this was, under a `cbw`, went
+     jz fm_arm_sel.none          ; negative at 128). DX = the count, CF = the
+-    mov al, 0                   ; folder bit; nothing but '..': a no-op
+-    adc al, al                  ; (`mov` writes no flag: AL = CF, 0 or 1)
+-    mov [fm_odir], al           ; ...'+contents' on the line
++    sbb al, al                  ; folder bit; nothing but '..': a no-op. AL =
++                                ; 0 or 0FFh (`jz` writes no flag): the line's
++    mov [fm_odir], al           ; '+contents' asks only whether it is zero,
++                                ; and the walk re-stages the 0/1 fm_mw_cnt
++                                ; ORs in, entry by entry, before it reads it
++                                ; (kernel size pass 25, -2)
+     xchg ax, dx                 ; AX = the count
+     mov di, fm_onam             ; fm_onam is what the line SAYS: '5 items'
+     call fm_utoa
+@@ -5547,9 +5561,13 @@ fm_fmt_home:
+                                 ; the Task Manager row all point at (29.1)
+     mov si, fm_s_root
+     mov cx, 15
+-    call fm_ncpy
+-.titled:
+-    xor ax, ax
++    call fm_ncpy                ; ...which leaves AL = the NUL it stopped on:
++    cbw                         ; 'Disk' is short of the 15, so AX = 0 is one
++                                ; `cbw` (kernel size pass 25, -1; the %if
++                                ; below holds the string to that)
++%if fm_s_rootf - fm_s_root > 15
++  %error "fm_fmt_home takes fm_ncpy's AL as the NUL of fm_s_root: the string must end inside the 15 it copies"
++%endif
+     KDOOR wm_title_set
+     pop si
+ .next:
+@@ -5601,18 +5619,23 @@ fm_fmt_go:                      ; the image is here; the drive is the user's
+                                 ; validates anything and its failure path does
+                                 ; not undo it (SPEC.md 18.3)
+     call dskw_fmt_probe         ; [fm_fmtrow] = the format this medium can
+-    jc .bad                     ; take and [fm_fmtalt] the other size Space
++    jc short fm_sayerr          ; take and [fm_fmtalt] the other size Space
+                                 ; offers (18.96.4), the image's own stores;
+                                 ; or CF=1 with AX = FERR_*. READS ONLY, so a
+-                                ; refusal here has changed nothing at all
++                                ; refusal here has changed nothing at all -
++                                ; and an unreadable medium is a verdict about
++                                ; what just happened, so it is a toast (60.5):
++                                ; nothing is armed, so the window is left
++                                ; exactly as it was. The `jc` IS the tail
++                                ; call (kernel size pass 25, -2: fm_sayerr
++                                ; came into its reach when fm_c_compress
++                                ; between them shrank; `short` is written so
++                                ; that a build where it is not fails to
++                                ; assemble)
+     mov al, 5                   ; ...and ask, with the size in the question
+     jmp short fm_c_format.arm
+-.bad:
+-    jmp fm_sayerr               ; an unreadable medium is a verdict about what
+-.no:                            ; just happened, so it is a toast (60.5) - and
+-    ret                         ; nothing is armed, so the window is left
+-                                ; exactly as it was (a tail call: size pass
+-                                ; vsp1, -1 where fm_sayerr is in short reach)
++.no:
++    ret
+ 
+ ; -----------------------------------------------------------------------------
+ ; fm_c_clone - File > Clone Disk... (SPEC.md 22.21)
+@@ -5676,6 +5699,7 @@ fm_clone_go:
+     mov dl, CLV_START
+     call clo_call               ; CF=1 with AX = CERR_*; READS ONLY until the
+     jc fm_clone_bad             ; user agrees, so a refusal has changed nothing
++.arm7:                          ; (fm_img_done_x's Write Img calls this pair)
+     mov al, 7                   ; - and the refusal's whole body is a `ret`
+                                 ;   away, so this is a tail jump
+     jmp short fm_c_format.arm
+@@ -5727,23 +5751,28 @@ fm_c_uncto:                     ; ...three times on kern_big (SPEC.md 22.23.6)
+     popf                        ; UNLESS a claim is live: an armed clone or
+                                 ; join owns the image (fm_clone_bad's rule,
+                                 ; and its own tail)
+-    jnc .done
+-    or ax, ax
+-    jz .none                    ; it has already spoken
+-.say:
+-    call fm_sayerr
+-.none:
+-    jmp fm_nw_none              ; nothing moved, so nothing to draw
+-.done:
+-    call fmv_bcast              ; every window showing this folder re-lists
+-    mov byte [fm_cmdchg], FMD_ALL
+-    ret
++    jc .say
++    jmp fmv_bcast               ; every window showing this folder re-lists,
++                                ; and the whole window is owed: fm_docmd's
++                                ; FMD_ALL still stands - nothing between its
++                                ; stamp and here writes [fm_cmdchg] (its three
++                                ; other writers are fm_nw_none, fm_edit_arm
++                                ; and the image's own no-op, which answers
++                                ; CF = 1) - so the store that re-said it went
++                                ; with the `ret` (kernel size pass 25, -6)
+ .nomod:
+     mov al, FERR_NODISK         ; 'No disk' - the SAME words the cloner uses
+-    jmp short .say              ; when ITS image cannot be fetched, for the
++                                ; when ITS image cannot be fetched, for the
+                                 ; same cause: mod_need goes to [dsk_bootvol]
+                                 ; and only there. Off fm_errtab, whose row 1
+                                 ; is exactly that string
++.say:                           ; AL = 0 IS "it has already spoken": row 0 of
++    call fm_sayerr              ; every verdict table says nothing (toast_say)
++                                ; and a FERR_* is never 0, so the `or ax, ax /
++                                ; jz` that stepped over this call is the
++                                ; call's own first test (kernel size pass 25,
++                                ; -6 with .nomod's jump)
++    jmp fm_nw_none              ; nothing moved, so nothing to draw
+ 
+ ; -----------------------------------------------------------------------------
+ ; fm_toast_hdr - say what is staged in fm_hdrbuf, as a toast (SPEC.md 59)
+@@ -5800,7 +5829,7 @@ fm_sayerr:
+ 
+ ; -----------------------------------------------------------------------------
+ ; fm_clone_bad - a cloner refusal, said and cleaned up (SPEC.md 22.21.2)
+-; in:  AX = CERR_*
++; in:  AL = CERR_*
+ ; out: nothing; every register but AX preserved
+ ;
+ ; Shared by the two places a refusal can arrive before anything is armed -
+@@ -5858,21 +5887,26 @@ fm_cloline:
+ ; -----------------------------------------------------------------------------
+ fm_clone_res:
+     call kentc_di
+-    push ax                     ; the outcome and its code...
+-    push bx                     ; ...both banked across a teardown that spends
+-    cmp al, CLA_DONE            ; every register it likes
+-    jne .noverdict
++    cmp al, CLA_DONE            ; (NO BANK of the outcome and the volumes round
++    jne .noverdict              ; the verdict line - kernel size pass 25, -2:
+     mov di, fm_hdrbuf           ; 'Cloned A: to B:' is staged WHILE THE IMAGE
+     mov al, 2                   ; IS STILL LOADED (SPEC.md 22.21.3), which is
+     call fm_cloline             ; before fm_edit_end below and therefore before
+-.noverdict:                     ; the drop. fm_hdrbuf is free by now and
+-    call fm_edit_end            ; toast_show copies out of it
+-    pop bx                      ; ...and THIS is what frees the claim and drops
+-    pop ax                      ; DISKOPS.DRV (SPEC.md 2.8.3). AX and BX now
+-                                ; stand to the end: fm_fmt_home and fm_mount
+-                                ; are ladder routines that keep every register
+-                                ; (kernel size pass 18, -2: they were banked a
+-                                ; second time round the pair)
++    mov al, CLA_DONE            ; the drop. fm_hdrbuf is free by now and
++                                ; toast_show copies out of it. The line's
++                                ; composer keeps BX - clo_need, clo_disp_x
++                                ; and clo_line each do, and a clone's claim is
++                                ; never the join's - and of AX this arm needs
++                                ; back only the AL it has just tested: CLA_DONE
++                                ; carries no code in AH)
++.noverdict:
++    call fm_edit_end            ; ...and THIS is what frees the claim and drops
++                                ; DISKOPS.DRV (SPEC.md 2.8.3). AX and BX
++                                ; stand to the end: fm_edit_end, fm_fmt_home
++                                ; and fm_mount are ladder routines that keep
++                                ; every register (kernel size pass 18, -2:
++                                ; they were banked a second time round the
++                                ; pair)
+                                 ; EVERY outcome that got as far as CLV_START
+                                 ; re-lists, Esc included: clo_geom published
+     cmp al, CLA_DONE            ; the clone's geometry before a sector moved
+@@ -5892,13 +5926,16 @@ fm_clone_res:
+     mov di, [fm_vp]             ; fm_mount: the ROOT, re-listed and titled -
+     mov dl, [di+FS_DRV]         ; 'Disk' is the one name fm_settitle can always
+     call fm_mount               ; derive, and the volume is a new one now
+-    cmp al, CLA_DONE
+-    je .said
+-    cmp al, CLA_STOP
+-    je .out                     ; the user said it, so nothing is said back:
+-                                ; a verdict is a report of what happened, and
+-                                ; nothing did (SPEC.md 59.5). The re-list above
+-                                ; still ran, because the GEOMETRY happened
++    cmp al, CLA_STOP            ; ONE compare for the three outcomes there are
++    je .out                     ; (kernel size pass 25, -2). The user said it,
++                                ; so nothing is said back: a verdict is a
++                                ; report of what happened, and nothing did
++                                ; (SPEC.md 59.5). The re-list above still ran,
++                                ; because the GEOMETRY happened
++    jb .said                    ; CLA_DONE, below it
++%if CLA_DONE + 1 != CLA_STOP || CLA_STOP + 1 != CLA_ERR
++  %error "fm_clone_res sorts CLA_DONE / CLA_STOP / CLA_ERR with one compare against CLA_STOP"
++%endif
+     mov al, ah                  ; CLA_ERR: AH is the code, and four of the six
+     call fm_saycl               ; strings are the FERR_* table's own
+     jmp short .out
+@@ -6069,9 +6106,10 @@ fm_img_done_x:
+                                 ; good 720KB image as 'Not a disk image'.
+                                 ; Measured, exactly that way round
+     jc .bad
+-.arm:
+-    mov al, 7                   ; ...and the confirmation, in the cloner's own
+-    call fm_edit_arm            ; mode (SPEC.md 22.21.1)
++.arm:                           ; ...and the confirmation, in the cloner's own
++    call fm_clone_go.arm7       ; mode (SPEC.md 22.21.1): fm_clone_go's `mov
++                                ; al, 7` and its jump to fm_edit_arm, CALLED
++                                ; (kernel size pass 25, -2)
+     jmp short .paint            ; ...drawn by the shared tail below
+ 
+     ; --- the SAVE form: Clone Disk with an image as the target, or the join
+@@ -6108,9 +6146,11 @@ fm_img_done_x:
+     call fm_repaint_bx
+     jmp short .out
+ .nodrv:
+-    mov ax, CERR_NOMOD          ; DISKOPS.DRV is on the system disk, and it is
++    mov al, CERR_NOMOD          ; DISKOPS.DRV is on the system disk, and it is
+ .bad:                           ; not in the boot drive (SPEC.md 18.99.7)
+-    call fm_clone_bad           ; AX = CERR_*; nothing is armed, so the window
++    call fm_clone_bad           ; AL = CERR_* (toast_say reads the byte and
++                                ; nothing of AH: kernel size pass 25, -1);
++                                ; nothing is armed, so the window
+ .out:                           ; is left exactly as it was
+     jmp kretc_di
+ %ifdef KERN_BIG
+@@ -6149,9 +6189,10 @@ fm_mw_rec:                      ; Copy's list: the next record, at ES:[fcp_lcnt]
+     add word [fcp_lcnt], 16     ; (CF = 0: 1,024 records are 16KB)
+     ret
+ 
+-fm_mw_1st:                      ; the walk's FIRST entry, in AX: a stop
+-    stc
+-    ret
++fm_mw_1st equ fm_dgwait.click   ; the walk's FIRST entry, in AX: a stop -
++                                ; an `stc / ret`, which fm_dgwait's refusal
++                                ; already is (kernel size pass 25, -2; only
++                                ; ever named by fm_armset's `mov bx`)
+ 
+ ; fm_armset - put the acting window's whole SET on the clipboard, as THE
+ ; LIST (filecp.inc, SPEC.md 22.27). Its first entry is armed by fcp_arm, as
+@@ -6665,16 +6706,18 @@ fm_editkey:
+     ; 'a' replaces every one that follows, and anything else stops the
+     ; operation with what has already been copied left in place.
+ .replace:
+-    mov ah, 1                   ; Enter: replace THIS one. Enter is tested
+-    cmp al, 13                  ; FIRST and leaves AH = 1 untouched - a
+-    je .rep_go                  ; version that counted `inc ah` up from the
+-    and al, 0xDF                ; stop value jumped over that increment, so
+-    inc ah                      ; Enter delivered 0 and STOPPED the operation
+-    cmp al, 'A'                 ; under a line saying 'Enter=yes'. 'a' or
+-    je .rep_go                  ; 'A': all (2). Anything else: stop (0)
+-    xor ah, ah
++    cmp al, 13                  ; Enter: replace THIS one (1). Enter is tested
++    je .rep_go                  ; FIRST and goes with its own 13 - a version
++    and al, 0xDF                ; that counted up from the stop value jumped
++    cmp al, 'A'                 ; over the increment, so Enter delivered 0 and
++    mov al, 12 + 2              ; STOPPED the operation under a line saying
++    je .rep_go                  ; 'Enter=yes'. 'a' or 'A': all (2). Anything
++    mov al, 12 + 0              ; else: stop (0)
+ .rep_go:
+-    mov al, ah
++    sub al, 12                  ; 13 -> 1, and the two loaded above -> 2 and 0:
++                                ; the answer is AL's own, with no AH to copy
++                                ; it out of (kernel size pass 25, -2; `mov`
++                                ; writes no flag, so the `je` reads the `cmp`)
+     call fcp_answer             ; AL = FCPS_* on the way back
+     call fm_paste_res
+     jmp .out                    ; NEAR: the clone's branch (SPEC.md 22.21.2)
+@@ -6809,8 +6852,10 @@ fm_editkey:
+     jc .swapno                  ; (both arms load AL afresh)
+     inc byte [fm_fmtstep]       ; 0 to 1, as .swapgo's test just said it was
+                                 ; 0. FORMATTER AND CLONER ALIKE: re-arm the same
+-    mov al, 6                   ; mode at step 1, only the line changes. The
+-    call fm_edit_arm            ; cloner asks for its OWN disks itself, so it
++                                ; mode at step 1, only the line changes - by
++    call fm_c_format.swap       ; Format's own `mov al, 6 / jmp fm_edit_arm`,
++                                ; CALLED (kernel size pass 25, -2). The
++                                ; cloner asks for its OWN disks itself, so it
+                                 ; has no second step - and it wants step 1 for
+                                 ; the formatter's reason anyway, the disk in
+                                 ; the drive being the SYSTEM disk now
+@@ -6845,7 +6890,7 @@ fm_editkey:
+     or bl, bl
+     jz .nochg                   ; a short name may not start with the dot
+     call fm_hasdot
+-    jnc .store                  ; ...and may not carry a second one
++    jc .store                   ; ...and may not carry a second one
+ .nochg:                         ; A REFUSED CHARACTER MOVED NOTHING, so it owes
+     jmp .lineonly               ; what an accepted one owes and no more - the
+                                 ; prompt already says what it says. These four
+@@ -6876,30 +6921,37 @@ fm_editkey:
+                                 ; repeat. The terminator lands on the
+ .term:                          ; character just dropped - the -1 that used
+     mov [fm_elen], bl           ; to be here punched a NUL one byte EARLIER,
+-    mov byte [fm_ebuf+bx], 0    ; so the name displayed short and every
++    mov [fm_ebuf+bx], bh        ; so the name displayed short and every
+     jmp short .nochg            ; character typed after a backspace landed
+-                                ; behind that NUL and never appeared
++                                ; behind that NUL and never appeared. (The
++                                ; NUL is BH's, 0 since .text loaded the
++                                ; length: kernel size pass 25, -1)
+ 
+ 
+ ; -----------------------------------------------------------------------------
+ ; fm_hasdot - does the name being typed already carry a '.'? (internal)
+ ; in:  nothing
+-; out: CF=1 if it does; clobbers SI. Both callers reload SI after it
+-;      (fm_editkey's .text leaves through the ladder, fm_extkeep's own SI is
+-;      a declared clobber) - so it is not banked (kernel size pass 17)
++; out: CF=0 if it does, with SI on the byte AFTER the dot; CF=1 if it does
++;      not. Clobbers SI: fm_editkey's .text leaves through the ladder, and
++;      fm_extkeep's own SI is a declared clobber - so it is not banked
++;      (kernel size pass 17). The answer IS the two compares' own carry
++;      (kernel size pass 25, -1: it was the other way up, under an `stc`) -
++;      equal to the dot borrows nothing, and only a NUL is below 1.
++; fm_hasdot.si is the same question of the NUL string at SI: fm_extkeep's
++; search for the OLD name's extension, which was this loop written out again
++; (kernel size pass 25, -4)
+ ; -----------------------------------------------------------------------------
+ fm_hasdot:
+     mov si, fm_ebuf             ; lodsb wants DF=0 (SPEC.md 1). It had a
+-    push ax                     ; second entry, fm_dotin, for the Standard
+-                                ; File dialog's own name box - which is this
++.si:                            ; second entry, fm_dotin, for the Standard
++    push ax                     ; File dialog's own name box - which is this
+                                 ; editor now (SPEC.md 38.5)
+ .s:
+     lodsb
+-    or al, al
+-    jz .o                       ; CF = 0: `or` clears it
+     cmp al, '.'
+-    jne .s
+-    stc
++    je .o                       ; CF = 0: it has one
++    cmp al, 1
++    jnc .s                      ; CF = 1 at the NUL: it has none
+ .o:
+     pop ax
+     ret
+@@ -7054,10 +7106,13 @@ fm_edit_commit:                 ; (no frame: fm_editkey, its one caller, banks
+                                 ; volume became formattable (17.2)
+     xor dx, dx
+     call fmv_load
+-    push si
+     call fm_settitle0           ; ...and the caption follows it: 'Disk' is
+                                 ; the one name fm_settitle can always derive
+-    pop si
++                                ; (SI, which it zeroes, is nobody's here: the
++                                ; line's composer below reads AX and DI, and
++                                ; fm_toast_hdr loads SI itself - so the bank
++                                ; round this call went, kernel size pass 25,
++                                ; -2)
+ 
+     ; 'Formatted B:' in the menu bar (SPEC.md 22.12.1). SPEC.md 59.6's
+     ; reasoning where it is strongest: a format is seconds of floppy the user
+@@ -7074,16 +7129,16 @@ fm_edit_commit:                 ; (no frame: fm_editkey, its one caller, banks
+     ; the strip's pixels and which toast_show refused while it was up. The
+     ; refusal is gone and the two are laid out apart (SPEC.md 59.9.2), so
+     ; this is just the tidier order now - the verdict after the work.
+-    pop ax                      ; ...the banked verdict
+-    or al, al
++    pop ax                      ; ...the banked verdict: AL = 0 or 1, the
++    inc ax                      ; formatter's whole answer (dskw_fmt_do_x), so
++    shl al, 1                   ; line 2 - 'Formatted B:' - or line 4 - 'Made
++                                ; 360K, not 720K' (SPEC.md 18.96.2) - is
++                                ; (AL + 1) * 2 and no branch (kernel size pass
++                                ; 25, -5)
+     mov ah, [di+FS_DRV]         ; the WINDOW's drive, which is what the image
+     mov di, fm_hdrbuf           ; letters (SPEC.md 2.8.6) - borrowed, because
+                                 ; toast_show COPIES into toast_buf and the
+                                 ; painter stages this afresh later
+-    mov al, 2                   ; 'Formatted B:'...
+-    jz .fmtsay
+-    mov al, 4                   ; ...or 'Made 360K, not 720K' (SPEC.md 18.96.2)
+-.fmtsay:
+     call dskw_fmt_line          ; and THIS is before .done's fm_edit_end, so
+                                 ; the image is still loaded
+     call fm_toast_hdr
+@@ -7128,14 +7183,17 @@ FM_NAMEX    equ 120             ; a LIST row is an entry left of this, and
+ fm_drag:
+     call kentc_di
+     mov [fm_dgidx], ax
++    xchg ax, bx                 ; BX = the row, for the arm below: the wait
++                                ; keeps it as it keeps CX and DX (its header),
++                                ; so the word is not loaded back (kernel size
++                                ; pass 25, -3; AX is the wait's to spend)
+     mov [fm_dgwin], si
+     call fm_dgwait              ; the WAIT is a routine, press, mouse test and
+     jc .out                     ; all - on kern_big the desktop's items move
+                                 ; by the same four pixels (SPEC.md 26.9), and
+                                 ; kern_small's copy of it inline was the same
+                                 ; loop over two words of .bss (size pass 10)
+-.begin:
+-    mov bx, [fm_dgidx]          ; the drag IS a Cut, armed here rather than
++.begin:                         ; the drag IS a Cut, armed here rather than
+     mov al, FCP_CUT             ; at the press, so an ordinary click never
+ %ifdef FM_MSEL
+     call fm_dgarm               ; ...or the whole SET, or a Copy (22.27)
+@@ -7143,8 +7201,7 @@ fm_drag:
+     call fcp_arm                ; disturbs a clipboard the user filled
+ %endif
+     jc .out                     ; '..' (SPEC.md 19.5) is not draggable
+-    call fm_dgmove
+-    call fm_dgxor               ; the outline is up from here on
++    call fm_dgmvx               ; the outline is up from here on
+ .track:
+     mov di, ui_ev
+     KDOOR evq_mup               ; the discard owes the wake bookkeeping
+@@ -7156,8 +7213,7 @@ fm_drag:
+     call ct_cw_gfx_unlock         ; ...only then may the lock drop
+     call KERNEL_SEG:cw_task_yield
+     call ct_cw_gfx_lock
+-    call fm_dgmove              ; ...take the new one...
+-    call fm_dgxor               ; ...and draw there
++    call fm_dgmvx               ; ...take the new one, and draw there
+     call fm_linger
+     jmp short .track
+ 
+@@ -7172,7 +7228,8 @@ fm_drag:
+ ; fm_dgwait - fm_drag's wait, shared with the desktop's items (SPEC.md
+ ;             26.9): has the pointer left the press point by FM_DRAGMIN?
+ ; in:  CX, DX = the press, held in the registers for the whole wait - every
+-;      call in it keeps them (register discipline, SPEC.md 1); the gfx lock
++;      call in it keeps them (register discipline, SPEC.md 1), and BX, SI and
++;      BP with them: fm_drag holds its row in BX across this. The gfx lock
+ ;      HELD
+ ; out: CF = 0 it has, with the button still down; CF = 1 the button came up
+ ;      first - an ordinary click - or there is no mouse at all. The lock is
+@@ -7194,13 +7251,15 @@ fm_dgwait:
+     jnc .click                  ; (74.1.1), exactly as fm_drag's .track's
+     test byte [mouse_btn], 1
+     jz .click                   ; released without moving: a click
+-    mov ax, [mouse_x]
+-    sub ax, cx
+-    call fm_dgabs
+-    jae .drag
+-    mov ax, [mouse_y]
+-    sub ax, dx
+-    call fm_dgabs
++    mov ax, [mouse_x]           ; |now - press| >= FM_DRAGMIN on either axis,
++    sub ax, cx                  ; as ONE unsigned compare of the difference
++    add ax, FM_DRAGMIN - 1      ; moved up by FM_DRAGMIN - 1: -3..3 lands on
++    cmp ax, 2*FM_DRAGMIN - 1    ; 0..6 and everything else, either sign, at 7
++    jae .drag                   ; or past it. It was fm_dgabs - an `or / jns /
++    mov ax, [mouse_y]           ; neg` and the compare, called twice - and is
++    sub ax, dx                  ; six bytes in line at each (kernel size pass
++    add ax, FM_DRAGMIN - 1      ; 25, -4, and a call and a ret fewer an axis)
++    cmp ax, 2*FM_DRAGMIN - 1
+     jae .drag
+     call ct_cw_gfx_unlock       ; the tick waited out with the lock FREE:
+     call fm_linger              ; nothing is drawn, so the cursor may move
+@@ -7208,11 +7267,11 @@ fm_dgwait:
+     jmp short .wait             ; gfx_lock round trip in an UNPACED loop
+                                 ; would spend as a cursor erase and redraw,
+                                 ; ~1.9 ms of the field machine each
+-.click:
++.click:                         ; (fm_mw_1st's body too: fm_armset's walk)
+     stc
+-    ret
+ .drag:                          ; both `jae`s arrive with CF = 0 (kernel size
+-    ret                         ; pass 15: the clc went)
++    ret                         ; pass 15: the clc went) - at .click's own
++                                ; `ret`, past its `stc` (pass 25, -1)
+ 
+ ; fm_linger - yield until the tick turns over (fm_dgwait's wait, and the
+ ; drag outline's between two moves). Clobbers AX.
+@@ -7224,19 +7283,6 @@ fm_linger:
+     je .l
+     ret
+ 
+-; -----------------------------------------------------------------------------
+-; fm_dgabs - |AX| against FM_DRAGMIN (module-internal): out AX = |AX| and CF
+-; = 0 when it is that far - the flags of `cmp ax, FM_DRAGMIN`, which both of
+-; fm_dgwait's axes asked next
+-; -----------------------------------------------------------------------------
+-fm_dgabs:
+-    or ax, ax
+-    jns .out
+-    neg ax
+-.out:
+-    cmp ax, FM_DRAGMIN
+-    ret
+-
+ ; -----------------------------------------------------------------------------
+ ; fm_dgmove - take the pointer's position as the outline's next one
+ ; out: nothing; clobbers AX. Its three calls (fm_drag twice, desksc.inc's
+@@ -7261,6 +7307,8 @@ fm_dgmove:
+ ; VRAM-direct for ui_drag_xor's reason (SPEC.md 32): a transient overlay
+ ; XOR-erased before the lock ever drops.
+ ; -----------------------------------------------------------------------------
++fm_dgmvx:                       ; fm_drag's pair, twice: move, then draw -
++    call fm_dgmove              ; AX clobbered (kernel size pass 25, -3)
+ fm_dgxor:
+     call kentc_bp               ; (BP too: the outline goes through
+     mov ax, [fm_dgx]            ; the position it was DRAWN at, not where the
+@@ -7366,20 +7414,12 @@ fm_dgdrop:
+     mov cx, [dsk_ch]            ; (CX: the drop's, spent at the top, and
+     cmp cx, [fcp_cbcwh]         ; fcp_paste's is not an input)
+ %endif
+-    je .out
+-%ifdef FM_MSEL
+-    jmp short .go
+-.xdrv:                          ; ANOTHER DRIVE: a drag there is a COPY, as it
+-    mov byte [fcp_cbop], FCP_COPY   ; is in every file manager (SPEC.md 22.27)
+-%endif
+-.go:
+-    push bx                     ; (AX: fm_vp_set writes DI and nothing else
+-    mov bx, [fm_dgwin]          ; the paste result is reported on the window
+-    call fm_vp_set              ; the drag STARTED in, which is where the
+-    pop bx                      ; user is looking. AX it keeps - kernel size
+-                                ; pass 17)
+-    call fcp_paste
+-    jmp fm_paste_res
++    jne .go                     ; THE PASTE IS LAST (kernel size pass 25, -4
++.out:                           ; with a set, -2 without): it falls into
++    ret                         ; fm_paste_res, which is the next routine, so
++                                ; its `jmp` went - and with .out HERE the
++                                ; no-op is this `jne`'s fall, so the `jmp`
++                                ; round .xdrv went too
+ %ifdef OS88_SHORTCUTS
+ .desk:
+     ; The drag armed a CUT the moment it began (fm_drag's .begin), and a drop
+@@ -7394,8 +7434,17 @@ fm_dgdrop:
+                                 ; CX,DX are still the RELEASE point read
+                                 ; above - the module may take seconds to load
+ %endif
+-.out:
+-    ret
++%ifdef FM_MSEL
++.xdrv:                          ; ANOTHER DRIVE: a drag there is a COPY, as it
++    mov byte [fcp_cbop], FCP_COPY   ; is in every file manager (SPEC.md 22.27)
++%endif
++.go:
++    push bx                     ; (AX: fm_vp_set writes DI and nothing else
++    mov bx, [fm_dgwin]          ; the paste result is reported on the window
++    call fm_vp_set              ; the drag STARTED in, which is where the
++    pop bx                      ; user is looking. AX it keeps - kernel size
++                                ; pass 17)
++    call fcp_paste              ; ...and on into fm_paste_res, below
+ 
+ ; -----------------------------------------------------------------------------
+ ; fm_paste_res - spend a Cut/Copy/Paste step's answer (SPEC.md 22.3)
+@@ -7423,15 +7472,14 @@ fm_paste_res:
+     mov cx, 13                  ; fm_editkey and fm_drag leave by the ladder,
+     call fcp_ncopy              ; and DESK.DRV's drop never asks
+     mov di, [fm_vp]
+-    cmp byte [di+FS_EDIT], 4    ; the NEXT question of the SAME paste is not
+-    jne .arm                    ; an abandonment: clear it here, so the
+-    mov byte [di+FS_EDIT], 0    ; fm_edit_end inside fm_edit_arm does not end
+-.arm:                           ; the operation it is re-asking about
+     mov al, 4                   ; the replace question (SPEC.md 22.3)
+-    call fm_edit_arm
+-    pop di
+-    pop ax
+-    ret
++    cmp [di+FS_EDIT], al        ; the NEXT question of the SAME paste is not
++    jne .arm                    ; an abandonment: clear it here, so the
++    sub [di+FS_EDIT], al        ; fm_edit_end inside fm_edit_arm does not end
++.arm:                           ; the operation it is re-asking about (the
++    call fm_edit_arm            ; mode out of AL, and 4 - 4 its zero: kernel
++    jmp short .out              ; size pass 25, -2 - and the tail below's two
++                                ; pops, -1)
+ .done:
+     call fm_edit_end            ; whatever was armed is spent
+     push ax                     ; the FCPS_*, across the pass below
+@@ -7508,10 +7556,14 @@ fm_paste_res:
+ .nopix:
+     pop si
+ %ifndef KERN_SMALL
+-    push word [fm_vinst]        ; THIS window acts for the re-list: kern_big's
+-    mov [fm_vinst], si          ; fmv_owner reads it, and a grow of another
++    xchg [fm_vinst], si         ; THIS window acts for the re-list: kern_big's
++                                ; fmv_owner reads it, and a grow of another
+ %endif                          ; instance's claim is refused (a drop acts as
+-                                ; the SOURCE, and the destination is owed)
++                                ; the SOURCE, and the destination is owed).
++                                ; SI holds the acting window's across the
++                                ; call - fmv_hload takes AL, DX and DI and
++                                ; its ladder keeps SI - where the stack did
++                                ; (kernel size pass 25, -4)
+     call fmv_hload              ; resets FS_SEL/FS_SCRL, which is honest:
+     mov byte [di+FS_DIRTY], 0   ; every index into the old listing is
+                                 ; meaningless now. The refresh debt (22.8)
+@@ -7521,7 +7573,7 @@ fm_paste_res:
+                                 ; NO inner bank: fmv_load pushes AX, BX, CX,
+                                 ; DX, SI and DI and pops all six
+ %ifndef KERN_SMALL
+-    pop word [fm_vinst]         ; ...and the acting window back
++    xchg [fm_vinst], si         ; ...and the acting window back
+ %endif
+ .next:
+     call fmv_inext
+@@ -7668,29 +7720,27 @@ fm_edit_arm:
+ fm_edit_seed:
+     call kentc_di
+     mov si, fm_onam
+-    mov di, fm_ebuf
+-    xor cl, cl
+-.cp:
+-    lodsb                       ; DF=0 per SPEC.md 1
+-    or al, al
++    xor bx, bx                  ; BX = the length so far, and the buffer's
++.cp:                            ; index: no DI to step beside a count, and the
++    lodsb                       ; NUL is BH (kernel size pass 25, -2). DF=0
++    or al, al                   ; per SPEC.md 1
+     jz .end
+     cmp al, '.'
+     je .end
+-    mov [di], al                ; mov/inc, never stosb: ES is not DS here
+-    inc di
+-    inc cl
+-    cmp cl, 12
++    mov [fm_ebuf+bx], al        ; (never stosb: ES is not DS here)
++    inc bx
++    cmp bl, 12
+     jb .cp
+ .end:
+-    mov byte [di], 0
+-    mov [fm_elen], cl
++    mov [fm_ebuf+bx], bh
++    mov [fm_elen], bl
+     jmp short fm_stage_onam.out ; the same kentc_di epilogue
+ 
+ ; -----------------------------------------------------------------------------
+ ; fm_extkeep - no extension typed? keep the one it had (SPEC.md 22.10)
+ ; in:  fm_ebuf/fm_elen = the typed name, fm_onam = the old one
+ ; out: nothing; fm_ebuf/fm_elen may grow
+-; clobbers: AX, BX, SI, DI, flags
++; clobbers: AX, BX, SI, flags
+ ;
+ ; Only when the user typed no '.' at all. Typing one - including a trailing
+ ; '.' with nothing after it - is how the extension is changed or dropped, so
+@@ -7700,31 +7750,26 @@ fm_edit_seed:
+ fm_extkeep:                     ; (no frame: fm_edit_commit reloads SI and
+                                 ; DI after it and reads nothing else - pass 15)
+     call fm_hasdot
+-    jc .out                     ; the user typed one: theirs wins
++    jnc .out                    ; the user typed one: theirs wins
+     mov si, fm_onam
+-.find:
+-    lodsb
+-    or al, al
+-    jz .out                     ; the old name had no extension either
+-    cmp al, '.'
+-    jne .find                   ; SI now points AT the old extension
++    call fm_hasdot.si
++    jc .out                     ; the old name had no extension either - or
++                                ; SI now points AT the old extension
+     mov bl, [fm_elen]
+     xor bh, bh
+     cmp bl, 12
+     jae .out                    ; no room for the '.', let alone what follows
+-    lea di, [bx+fm_ebuf]
+-    mov al, '.'                 ; the dot is the loop's first store
+-.cp:
+-    mov [di], al
+-    inc di
+-    inc bl
++    mov al, '.'                 ; the dot is the loop's first store - through
++.cp:                            ; BX, the length, which is the buffer's index
++    mov [fm_ebuf+bx], al        ; too (kernel size pass 25, -3: no DI beside
++    inc bx                      ; it, and the NUL is BH)
+     lodsb
+     or al, al
+     jz .term
+     cmp bl, 12
+     jb .cp
+ .term:
+-    mov byte [di], 0
++    mov [fm_ebuf+bx], bh
+     mov [fm_elen], bl
+ .out:
+     ret
+@@ -7764,19 +7809,28 @@ fm_edit_end:
+     ; rename or delete ending costs a compare. fm_edit_arm calls this too, so
+     ; without the gate arming the confirmation would drop the image the probe
+     ; had just loaded and the status line would read it back off the floppy.
+-    cmp al, 4                   ; a replace question ABANDONED rather than
++    cbw                         ; (a mode is 0..FM_ESAVE: AH = 0)
++    sub al, 4                   ; a replace question ABANDONED rather than
+     je .pastegone               ; answered - a click, a right-click, another
+                                 ; prompt - leaves the paste SUSPENDED: the copy
+                                 ; buffer claimed, [fcp_busy] set and, on
+                                 ; kern_small, FILECP.DRV's image held
+-                                ; (SPEC.md 22.3.0)
+-    cmp al, 7
++                                ; (SPEC.md 22.3.0). MODES 4 TO 7 ARE A
++                                ; COUNT-DOWN from here (kernel size pass 25,
++                                ; -1): fm_editkey's ladder, a `dec ax` a rung
++                                ; under the `cbw` - a mode below 4 borrowed
++                                ; in AL alone, so it is 0FCh or more and no
++                                ; rung reaches zero - and AX is reloaded
++                                ; below or at .clr
++    dec ax                      ; 5:
++    je .fmtgone                 ; ...a format's prompt
++    cmp al, 7 - 5
+     je .clonegone               ; ...and a CLONE ending is where its claim and
+-    cmp al, 5                   ; DISKOPS.DRV both go back (SPEC.md 22.21.2),
+-    je .fmtgone                 ; here for the same reason and in the same
+-    cmp al, 6                   ; order: CLV_FREE before the drop, because
+-    jne .clrit                  ; dropping first frees the code that frees
+-                                ; the claim
++    dec ax                      ; DISKOPS.DRV both go back (SPEC.md 22.21.2),
++    jne .clrit                  ; here for the same reason and in the same
++                                ; order: CLV_FREE before the drop, because
++                                ; dropping first frees the code that frees
++                                ; the claim. Mode 6 is what is left
+     mov ax, [fm_swapwho]        ; mode 6 serves TWO modules (SPEC.md 22.21.4)
+     dec al                      ; and a cancel owes the one that was ASKED FOR:
+     jnz .fmtgone                ; [fm_swapwho] 0, the formatter's. Then the
+@@ -7801,10 +7855,12 @@ fm_edit_end:
+     cmp byte [fcp_busy], 0      ; a stale mode 4 in a REUSED pool block owes
+     je .clrit                   ; nothing - and on kern_small asking would
+                                 ; load the image back to find that out
+-    xor al, al                  ; "stop": fcp_stop hands the copy buffer
+-    call fcp_answer             ; back, clears [fcp_busy] and pays the
+-                                ; listing debt - and fcp_pfin then drops the
+-    jmp short .clrit            ; image, FCPS_DONE not being FCPS_ASK
++                                ; AL = 0, "stop", is the ladder's own: mode 4
++                                ; less 4 (kernel size pass 25, -2: the `xor`).
++    call fcp_answer             ; fcp_stop hands the copy buffer back, clears
++                                ; [fcp_busy] and pays the listing debt - and
++    jmp short .clrit            ; fcp_pfin then drops the image, FCPS_DONE not
++                                ; being FCPS_ASK
+ .fmtgone:
+     call fm_fmt_drop
+ .clrit:
+@@ -7889,11 +7945,11 @@ fm_repaint:
+     ; fm_cfill clobbers them, so its bank goes too). W_TITLE already points
+     ; at the bytes fm_settitle rewrote, so wm_title_set is told to leave it
+     ; alone (AX = 0) and just correct the strip
+-    mov bx, [fm_tdirty]
+-    or bx, bx
++    xor bx, bx                  ; taken and zeroed in ONE `xchg` (kernel size
++    xchg bx, [fm_tdirty]        ; pass 25, -1: a zero stored back over a zero
++    or bx, bx                   ; when nothing was owed)
+     jz .titled
+-    xor ax, ax                  ; (the zero is the store's too)
+-    mov [fm_tdirty], ax
++    xor ax, ax
+     KDOOR wm_title_set
+ .titled:
+     call fm_cfill               ; white-fill content (the Note Pad idiom)
+@@ -7959,18 +8015,21 @@ fm_stage_name:
+     call fmv_get_dir            ; SI -> staged 32-byte entry (SPEC.md 19),
+                                 ; out of this window's cache (SPEC.md 22.1)
+     mov bx, fm_name
+-    mov cx, 16
+-.copy:
+-    lodsb                       ; DF=0 on entry per SPEC.md 1
+-    mov [bx], al
++    mov cx, 16/2                ; BY WORDS (kernel size pass 25): half the
++.copy:                          ; turns of the byte loop this was, ~270 clocks
++    lodsw                       ; a row the fewer. DF=0 on entry per SPEC.md 1
++    mov [bx], ax
++    inc bx
+     inc bx
+     loop .copy
+-    mov byte [fm_name+16], 0
+-    mov ax, [si]                ; type word (entry offset 16; SI advanced
++    mov [bx], cl                ; the NUL at fm_name+16: BX is on it and the
++                                ; `loop` left CX = 0 (-3)
++    lodsw                       ; type word (entry offset 16; SI advanced
+     mov [fm_ftype], ax          ; past the name)
+-    mov ax, [si+4]              ; size dword (entry offsets 20/22)
+-    mov [fm_fsize], ax
+-    mov ax, [si+6]
++    lodsw                       ; (offset 18, the handle: stepped over)
++    lodsw                       ; size dword (entry offsets 20/22), the four
++    mov [fm_fsize], ax          ; fields read in order off SI, which the tail
++    lodsw                       ; pops (-4 for three displacements)
+     mov [fm_fsizeh], ax
+     jmp short fm_draw_icon16.done   ; the same four pops
+ 
+@@ -8024,17 +8083,18 @@ fm_draw_core:
+     ; a mirror that could be wrong. (It was fm_nfiles, written at its one call
+     ; - kernel size pass 14 - and SI is reloaded two lines below, so its bank
+     ; goes too)
+-    mov ax, [fm_lnf]
+-    or ax, ax
+-    jz .nfiles                  ; an empty listing has no entry 0 to stage
+-    push ax
++    mov cx, [fm_lnf]            ; (in CX, which fmv_get_dir keeps and nothing
++    jcxz .nfiles                ; here holds: the test is the `jcxz` and the
++                                ; count needs no bank round the stage - kernel
++                                ; size pass 25, -2.) An empty listing has no
++                                ; entry 0 to stage
+     xor ax, ax
+     call fmv_get_dir            ; is entry 0 the parent link, or a real one?
+     cmp word [si+16], 3
+-    pop ax
+     jne .nfiles
+-    dec ax
+-.nfiles:                        ; AX = entries the user would call files
++    dec cx
++.nfiles:
++    xchg ax, cx                 ; AX = entries the user would call files
+     call fm_utoa
+     xchg dx, ax                 ; DX = the count (fm_utoa keeps AX; fm_scat
+     mov si, fm_s_files          ; spends AL), DX free until the pen below
+@@ -8049,19 +8109,22 @@ fm_draw_core:
+ .hdrtrunc:
+     ; truncate to (leftmost drawn button - 8)/8 chars (SPEC.md 22)
+     mov ax, [fm_cw]
+-    cmp ax, 142
+-    jl .hnoview
+-    sub ax, 136
+-    jmp .hdrcut
+-.hnoview:
+     cmp ax, 76
+     jl .hdrcut                  ; no buttons: bound by cw itself
+-    sub ax, 68
++    sub ax, 68                  ; Refresh's 68...
++    cmp ax, 142 - 68
++    jl .hdrcut
++    sub ax, 68                  ; ...and the view toggle's, the same 68 again:
++                                ; cw - 136 from 142 up (kernel size pass 25,
++                                ; -2: the two tests in the order that lets
++                                ; the second subtract on top of the first)
+ .hdrcut:
+     sub ax, 16                  ; text starts at x=8, so ending 8px short
+     call fm_cells               ; of the button means chars <= (b-16)/8, and
+-    mov si, ax                  ; never past the buffer: at FM_HDRMAX-1 the
++    xchg ax, si                 ; never past the buffer: at FM_HDRMAX-1 the
+     mov byte [fm_hdrbuf+si], 0  ; byte is the staged string's NUL or after it
++                                ; (`xchg`: AX is dead - fm_pen8 writes CX and
++                                ; fm_brun loads its own AX - pass 25, -1)
+                        ; (no pen: font_run takes its colours in AX
+     call fm_pen8                ; and leaves [gfx_color] spent either way)
+                                 ; A MULTIPLE OF 8 (SPEC.md 11.94.3): the pen is
+@@ -8095,7 +8158,7 @@ fm_draw_core:
+     mov byte [gfx_color], CBLACK ; the frame's pen, set HERE: the header's
+                                 ; font_run spent it (and an empty truncated
+                                 ; header run leaves it whatever it was)
+-    mov ax, 67                  ; abs x1 = cx + cw - 68 = rgt - 67
++    mov ax, -67                 ; abs x1 = cx + cw - 68 = rgt - 67
+     call .sbtn
+     add cx, 3                   ; 56px label centered in the 63px rect
+     mov si, fm_s_refresh
+@@ -8103,7 +8166,7 @@ fm_draw_core:
+ 
+     cmp word [fm_cw], 142
+     jl .nobtns
+-    mov ax, 135                 ; abs x1 = rgt - 135
++    mov ax, -135                ; abs x1 = rgt - 135
+     call .sbtn
+     add cx, 11                  ; "Icons" = 40px -> x1+11
+     mov si, fm_s_icons
+@@ -8134,11 +8197,12 @@ fm_draw_core:
+ %ifndef KERN_BIG
+ ; .sbtn - one of kern_small's two header buttons' frames, the two being the
+ ; same 63x14 rectangle 68px apart (kernel size pass 20: they were two copies)
+-; in:  AX = how far its left edge is in from [fm_rgt]; [gfx_color] the pen
++; in:  AX = MINUS how far its left edge is in from [fm_rgt] (the caller's
++;      constant carries the sign: kernel size pass 25, -2, the `neg`);
++;      [gfx_color] the pen
+ ; out: AX = CX = that left edge, BX = [fm_cy] + 2, DX = [fm_cy] + 4 - the
+ ;      label's pen, fm_brun's registers but SI. gfx_frame keeps them all
+ .sbtn:
+-    neg ax
+     add ax, [fm_rgt]            ; x1 = rgt - in
+     mov bx, [fm_cy]
+     inc bx
+@@ -8178,8 +8242,9 @@ fm_draw_core:
+ ; (kernel hot-paths pass 1).
+ ; -----------------------------------------------------------------------------
+ ; fm_draw_rcore - fm_draw_rows' rows or grid alone; [fm_fit] is NOT zero.
+-; Clobbers what fm_draw_rows does. (fm_draw_rows itself is below it, so that
+-; it falls into its own tail.)
++; Clobbers what fm_draw_rows does - DI and BP among them, which both of its
++; callers' frames hold (fm_draw_core's and fm_scroll_by's kentc_bp).
++; (fm_draw_rows itself is below it, so that it falls into its own tail.)
+ fm_draw_rcore:
+     mov ax, [fm_total]          ; shown = min(total - scroll, fit)
+     sub ax, [fm_lscr]
+@@ -8197,41 +8262,42 @@ fm_draw_rcore:
+ 
+     ; --- list rows ---
+     mov [fm_rhi], ax            ; every visible row of them: AX is still
+-    xor ax, ax                  ; [fm_shown]
+-    mov [fm_rlo], ax
+-    jmp fm_draw_lrows           ; ...whose `ret` is this routine's
++    xor di, di                  ; [fm_shown], and the first is fm_draw_lrows'
++    jmp fm_draw_lrows           ; DI - whose `ret` is this routine's
+ 
+     ; --- icon grid ---
++    ; DI = THE DIRECTORY INDEX and BP = THE COLUMN, for the whole row (kernel
++    ; size pass 25, -23): every call in the cell keeps both - fm_draw_lrows'
++    ; own DI and BP cross the same ones - so the index is one multiply A ROW
++    ; and a step a cell, where it was `(row + scroll) * cols + col` out of
++    ; four memory words for every cell, and the column is no word at all
+ .icons:
+     xor ax, ax
+ .irow:                          ; AX = the row: stored HERE, so the step
+     mov [fm_vrow], ax           ; below is a register `inc` and not one of
+     cmp ax, [fm_shown]          ; memory reloaded (kernel size pass 18: -3,
+     jae .done                   ; and ~8 cycles a row the faster)
+-    xor ax, ax                  ; (.icell reloads AX)
+-    mov [fm_vcol], ax
+-.icell:
+-    mov ax, [fm_vrow]
+     add ax, [fm_lscr]
+     mul word [fm_cols]
+-    add ax, [fm_vcol]           ; AX = directory index
+-    cmp ax, [fm_lnf]
++    xchg ax, di                 ; DI = the row's first entry
++    xor bp, bp
++.icell:
++    cmp di, [fm_lnf]
+     jae .done                   ; past the last entry: grid done
+-    push ax
+     mov ax, [fm_vrow]
+-    mov cx, [fm_vcol]
+-    call fm_cellxy              ; [fm_cellx]/[fm_celly] for this cell
+-    pop ax                      ; the index, which fm_draw_icon16 banks
+-
+-    mov cx, [fm_cellx]          ; icon centered at cell +(32, 3)
+-    add cx, 32                  ; 32 is BOTH aligned and the exact centre of an
++    mov cx, bp
++    call fm_cellxy              ; [fm_cellx]/[fm_celly] for this cell, and in
++                                ; CX and AX
++    add cx, 32                  ; icon centered at cell +(32, 3).
++                                ; 32 is BOTH aligned and the exact centre of an
+                                 ; 80-wide cell, (80-16)/2. At FMI_CELL_W 78 the
+                                 ; centre was 31 = 7 mod 8, the worst phase there
+                                 ; is, so every grid icon paid ico_pass's third
+                                 ; framebuffer byte on both of its passes
+                                 ; (SPEC.md 22.11.1.1)
+-    mov dx, [fm_celly]
++    xchg ax, dx
+     add dx, 3
++    mov ax, di                  ; the index
+     call fm_draw_icon16
+     call fm_stage_name
+     mov byte [fm_name+9], 0     ; grid names: 9 chars max (SPEC.md 22)
+@@ -8245,9 +8311,9 @@ fm_draw_rcore:
+     add dx, 23
+     call fm_brun                ; OPAQUE: the content's own white
+ 
+-    inc word [fm_vcol]
+-    mov ax, [fm_vcol]
+-    cmp ax, [fm_cols]
++    inc di
++    inc bp
++    cmp bp, [fm_cols]
+     jb .icell
+     mov ax, [fm_vrow]
+     inc ax
+@@ -8348,12 +8414,11 @@ fm_more_mark:
+     call fm_cxrgt
+     jg .out                     ; degenerate content: nothing to draw into
+ 
+-    mov bx, [fm_cy]
+-    add bx, [fm_listb]
+-    mov si, bx                  ; SI = the band's top, absolute
++    mov si, [fm_cy]
++    add si, [fm_listb]          ; SI = the band's top, absolute
+ 
+-    add bx, FM_EDGE_RUL         ; --- the rule, always
+-    mov dx, bx
++    lea bx, [si+FM_EDGE_RUL]    ; --- the rule, always (one `lea` off SI for
++    mov dx, bx                  ; a copy and an add: kernel size pass 25, -2)
+     mov byte [gfx_color], CBLACK
+     call ct_cw_gfx_fill
+ 
+@@ -8411,8 +8476,11 @@ fm_2line:
+                                 ; both leave CF=1
+ 
+ ; -----------------------------------------------------------------------------
+-; fm_draw_lrows - the list rows [fm_rlo, fm_rhi), and nothing around them
+-; in:  fm_layout already run; the band under those rows already erased; lock
++; fm_draw_lrows - the list rows [DI, fm_rhi), and nothing around them
++; in:  DI = the first row to letter - the range's low end in the register
++;      its loop counts in, which both callers have free (kernel size pass 25,
++;      -8: it was a word, fm_rlo, stored by each and loaded here);
++;      fm_layout already run; the band under those rows already erased; lock
+ ;      held
+ ; out: nothing
+ ; clobbers: AX, BX, CX, DX, SI, DI, BP
+@@ -8422,7 +8490,6 @@ fm_2line:
+ ; for both, so the two cannot disagree about what a row looks like.
+ ; -----------------------------------------------------------------------------
+ fm_draw_lrows:
+-    mov di, [fm_rlo]
+ .next:
+     cmp di, [fm_rhi]
+     jae .out
+@@ -8436,10 +8503,10 @@ fm_draw_lrows:
+ ; font calls and fm_pen8_di all keep it - so the loop's counter needs no
+ ; second bank. AX, BX, CX, DX, SI and BP are spent
+ ; -----------------------------------------------------------------------------
+-    mov ax, FM_ROW_H            ; BP = row band top (absolute)
+-    mul di
+-    call fm_rowy
+-    mov bp, ax
++    mov ax, di                  ; BP = row band top (absolute): fm_row16's
++    call fm_row16               ; shift, for the `mul` by FM_ROW_H this was
++    mov bp, ax                  ; (kernel size pass 25, -3 and ~100 clocks a
++                                ; row; CL is nobody's here)
+     call fm_pen8_di             ; AX = directory index, which neither call
+                                 ; below disturbs (fm_draw_icon16 banks it);
+                                 ; 16x16 icon at x=8, row top
+@@ -8489,14 +8556,14 @@ fm_draw_lrows:
+     mov ax, [fm_fsize]
+     mov dx, [fm_fsizeh]
+     push di
+-    mov di, fm_numbuf
++    mov si, fm_numbuf           ; (SI first, for the width below: both figure
++    mov di, si                  ; stagers keep it - kernel size pass 25, -1)
+ %ifdef OS88_BIGVOL
+     call fm_szfig_x             ; bytes, K past 10KB, M past 10MB (22.7.1)
+ %else
+     call fm_ultoa_x             ; the full dword: BEVERLY.MOD is 116,085
+ %endif                          ; bytes, not 65,535
+     pop di
+-    mov si, fm_numbuf
+     call ct_font_width         ; AX = string width, px
+     mov cx, [fm_rgt]            ; right-align ending at cw-22 (clear of
+     sub cx, 20                  ; the scroll bar, SPEC.md 22)
+@@ -8563,10 +8630,8 @@ fm_sel_bar:                     ; comes back holding it)
+     call fm_isicon
+     jne .icon
+                                 ; list: the whole row band, x 0 .. cw-16
+-    mov cx, FM_ROW_H
+-    mul cx
+-    call fm_rowy
+-    mov bx, ax                  ; y1 = row band top
++    call fm_row16               ; (its shift for a `mul` by FM_ROW_H: kernel
++    mov bx, ax                  ; size pass 25, -5.) y1 = row band top
+     lea dx, [bx+FM_ROW_H-1]     ; y2
+     call fm_cxrgt
+     sub cx, 15
+@@ -8576,8 +8641,7 @@ fm_sel_bar:                     ; comes back holding it)
+     call fm_cellxy              ; the painter's own cell arithmetic
+     mov bx, ax                  ; y1 = cell top
+     lea dx, [bx+FMI_CELL_H-1]
+-    mov ax, [fm_cellx]
+-    mov cx, ax
++    mov ax, cx                  ; x1, which it hands back in CX (pass 25, -3)
+     add cx, FMI_CELL_W - 1
+ .xf:
+     call ct_cw_gfx_xor_fill
+@@ -8651,41 +8715,44 @@ fm_mxor:
+ ; and when DI has no claim to hold one. fm_manyvp loads DI = [fm_vp] first,
+ ; for the three callers that had it inline. fm_mzero - DI's bitmap emptied
+ ; WITHOUT drawing, for a caller whose window is repainted anyway (fmv_store)
+-; or whose bands are already right (fm_mone). One body, and BL picks the
+-; string op
+-fm_mzero:
+-    push bx
+-    mov bl, 0FFh
+-    jmp short fm_many.go
++; or whose bands are already right (fm_mone). Every register preserved by
++; both; fm_mzero's flags are nobody's. One body, and THE ENTRY'S OWN CARRY
++; picks the string op (kernel size pass 25, -8: it was a banked BL): fm_many
++; comes in under `cmp ax, ax` - CF = 0, and the ZF = 1 that a window with no
++; claim answers with - and fm_mzero under its `stc`, which fm_many steps over
++; as the displacement of a `jc` that is never taken. Nothing from there to
++; the `jc .zero` writes a flag: pushes, `mov`s, `jcxz` and `cld`
++; (SKIPNC1 is defined beside fm_menu_base, in `.text`: os88ovlchk's rule 1
++; reads a macro's `db` where the macro is WRITTEN.)
+ fm_manyvp:
+     mov di, [fm_vp]
+ fm_many:
+-    push bx
+-    mov bl, 0
++    cmp ax, ax                  ; ZF = 1, CF = 0
++    SKIPNC1
++fm_mzero:
++    stc
+ .go:
+     push ax
+     push cx
+     push di
+     push es
+-    xor ax, ax
+-    cmp [di+FS_VSEG], ax
+-    je .out                     ; no claim: no set (ZF = 1)
+     mov es, [di+FS_VSEG]
++    mov cx, es
++    jcxz .out                   ; no claim: no set (fm_many's ZF = 1)
++    mov ax, 0                   ; (`mov`: the carry is still the entry's)
+     mov di, ax                  ; ES:DI = the bitmap, AX = 0
+     mov cx, FM_MSELB/2
+     cld
+-    or bl, bl
+-    jnz .zero
++    jc .zero
+     repe scasw                  ; ZF = 1: all zero
+-    jmp short .out
+-.zero:
+-    rep stosw                   ; (ZF from `or bl, bl`: the caller of
+-.out:                           ; fm_mzero reads none)
++    SKIPCX2                     ; (`mov cx, imm16` over the two bytes of the
++.zero:                          ; `rep stosw`: CX is popped next)
++    rep stosw
++.out:
+     pop es
+     pop di
+     pop cx
+     pop ax
+-    pop bx
+     ret
+ 
+ ; fm_mset - MAKE DI's selection the run of indices AX..DX, AX <= DX (an end
+@@ -8699,8 +8766,9 @@ fm_many:
+ ; preserved
+ fm_mdraw:
+     call kentc_di               ; KENT: push ax..di (a gesture's, never a
+-    mov ax, 0FFFFh              ; pixel's: kernel size pass 11) - and
+-    xor dx, dx                  ; 0FFFFh..0: no run, and draw only
++    xor ax, ax                  ; pixel's: kernel size pass 11) - and
++    cwd                         ; 0FFFFh..0: no run, and draw only (DX = 0 by
++    dec ax                      ; `cwd`, then AX: kernel size pass 25, -1)
+     jmp short fm_mset.go
+ fm_mset:
+     call fm_menter              ; FROM a single selection: fm_mone's three
+@@ -8852,9 +8920,10 @@ fm_mwalk:
+     ret
+ 
+ fm_mw_cnt:                      ; Delete's count: DX += 2 an entry, bit 0 =
+-    add dx, 2                   ; a folder among them (the line's '+contents';
+-    or dl, [fm_odir]            ; [fm_odir] is 0 or 1). `or` clears CF
+-    ret
++    inc dx                      ; a folder among them (the line's '+contents';
++    inc dx                      ; [fm_odir] is 0 or 1 - fm_stage_onam's, which
++    or dl, [fm_odir]            ; the walk has just run). `or` clears CF, so
++    ret                         ; two `inc` serve (kernel size pass 25, -1)
+ 
+ fm_mw_del:                      ; Delete itself, by NAME
+     mov si, fm_onam
+@@ -9069,7 +9138,10 @@ fm_scroll_by:
+     call fm_wfill               ; 1): the band stops left of it, exactly as
+     call fm_draw_rcore          ; fm_scrollpaint's exposed rows do, and its
+     call fm_scrollpaint.thumb   ; tail moves the THUMB, draws the edge and puts
+-    jmp short .same             ; the selection back on. A scroll changes no
++    SKIPF2                      ; the selection back on. (`test ax, imm16`
++                                ; over .no's `stc` and its SKIPAL1, onto the
++                                ; `clc`, for a `jmp short .same`: kernel size
++                                ; pass 25, -1.) A scroll changes no
+                                 ; total and no fit, so the frame, the rules,
+                                 ; the arrows and the track it did not cover
+                                 ; are already right: 3 calls for the bar where
+@@ -9140,16 +9212,17 @@ fm_scrollpaint:
+                                 ; needs no test of its own: it lands x1 > x2
+                                 ; or x2 off the screen, and gfx_scroll's own
+                                 ; contract refuses both
+-    mov ax, [fm_cy]
+-    add ax, FM_ROW_Y0
+-    mov [fm_by1], ax            ; (fm_row16's base, three calls)
++    xor ax, ax                  ; row 0's top is y1, in BX for the clip test
++    call fm_row16               ; and the blit both (kernel size pass 25, -7:
++    xchg ax, bx                 ; it was a word, [fm_by1], staged here for a
++                                ; fm_row16 that is fm_rowy's sum now)
+     mov ax, [fm_fit]            ; whole rows only: a content height with a
+     call fm_row16               ; remainder leaves a sliver below the last
+     dec ax                      ; row that no row painter would ever erase
+     xchg ax, dx                 ; DX = y2
+ 
+     call fm_cxrgt               ; the whole band, tested against an armed
+-    mov bx, [fm_by1]            ; clip region (11.3) - the blit tests its own
++                                ; clip region (11.3) - the blit tests its own
+                                 ; rect, but the exposed rows below are wider
+                                 ; than it and are a fill plus glyphs. It,
+                                 ; fm_cxrgt and fm_lsel_bar keep BX and DX
+@@ -9157,14 +9230,12 @@ fm_scrollpaint:
+     jc .refp
+ 
+     ; --- the selection comes off where it is now ---
+-    mov ax, [fm_sdlt]
+-    sub [fm_lscr], ax           ; ...so fm_sel_bar sees the OLD scroll
+-    call fm_lsel_bar
+-    mov ax, [fm_sdlt]
+-    add [fm_lscr], ax
++    mov si, [fm_sdlt]           ; (in SI, which fm_lsel_bar keeps and the blit
++    sub [fm_lscr], si           ; wants next: kernel size pass 25, -4)
++    call fm_lsel_bar            ; ...so fm_sel_bar sees the OLD scroll
++    add [fm_lscr], si
+ 
+     ; --- and the rows move ---
+-    mov si, ax
+     mov cl, 4
+     shl si, cl                  ; SI = dy = d * FM_ROW_H, sign and all
+     pop ax                      ; x1
+@@ -9175,14 +9246,15 @@ fm_scrollpaint:
+     jc .refj                    ; it refused: fm_repaint puts the selection
+                                 ; back with everything else
+ 
+-    ; --- which rows it exposed ---
++    ; --- which rows it exposed: AX = the first, BX = one past the last, in
++    ; the registers from here to the fill (kernel size pass 25, -11: both
++    ; arms stored the pair and .expfill loaded it back) ---
+     mov ax, [fm_sdlt]
+     mov bx, [fm_fit]
+     or ax, ax
+     jl .expup
+-    mov [fm_rhi], bx            ; scrolled DOWN: the last d rows are new
+-    sub bx, ax
+-    mov [fm_rlo], bx
++    neg ax                      ; scrolled DOWN: the last d rows are new -
++    add ax, bx                  ; fit - d up to fit
+     jmp short .expfill
+ .refp:                          ; (the clip's refusal: the band's x1 and x2
+     pop ax                      ; are still on the stack)
+@@ -9193,9 +9265,9 @@ fm_scrollpaint:
+                                 ; (both are `jc`, so CF = 1 here already and
+                                 ; the stc went - kernel size pass 15)
+ .expup:
+-    and word [fm_rlo], 0        ; scrolled UP: the first |d| are
+-    neg ax
+-    mov [fm_rhi], ax
++    neg ax                      ; scrolled UP: the first |d| are - 0 up to -d
++    xchg ax, bx
++    xor ax, ax
+ 
+     ; --- the columns the rounding put out of the blit's reach: NONE ---
+     ; The strip pass that erased and re-iconed them is DELETED (kernel size
+@@ -9209,10 +9281,10 @@ fm_scrollpaint:
+ %endif
+     ; --- and the rows it exposed, and only those ---
+ .expfill:
+-    mov ax, [fm_rlo]
++    mov [fm_rhi], bx            ; fm_draw_lrows' bound...
++    mov di, ax                  ; ...and its first row, which the fill keeps
+     call fm_row16
+     xchg ax, bx                 ; y1 = the first exposed row's top
+-    mov ax, [fm_rhi]
+     call fm_row16
+     dec ax
+     xchg ax, dx                 ; y2 = the last one's bottom
+@@ -9248,18 +9320,6 @@ fm_scrollpaint:
+     clc
+     ret
+ 
+-; fm_row16 - AX = a list row -> its band's top, off [fm_by1] (fm_scrollpaint
+-; sets it); CL clobbered. Four of fm_scrollpaint's row edges and its strip's
+-; re-icon (FM_ROW_H is 16)
+-%if FM_ROW_H != 16
+-  %error "fm_row16 multiplies by FM_ROW_H with a shift of 4"
+-%endif
+-fm_row16:
+-    mov cl, 4
+-    shl ax, cl
+-    add ax, [fm_by1]
+-    ret
+-
+ 
+ ; -----------------------------------------------------------------------------
+ ; fm_draw_status - stage and draw JUST the status line
+@@ -9283,8 +9343,11 @@ fm_draw_status:
+                                 ; kernel size pass 21, -1)
+     call fm_2line               ; line up in the row area (SPEC.md 22.20.1).
+     sbb al, al                  ; Here rather than at the three branches that
+-    neg al                      ; draw one, so a fourth two-line prompt is a
+-                                ; row in fm_2line and nothing else: CF -> 0/1
++                                ; draw one, so a fourth two-line prompt is a
++                                ; row in fm_2line and nothing else: CF -> 0 or
++                                ; 0FFh, which both readers ask for zero alone
++                                ; (kernel size pass 25, -2: it was 0/1, under
++                                ; a `neg`)
+     mov [fm_l2up], al           ; the mirror, and the window's own byte
+     mov bx, [fm_vp]             ; (BX = the window for .fs_st_space too:
+     mov [bx+FS_2UP], al         ; nothing writes it before that `js`)
+@@ -9369,16 +9432,8 @@ fm_draw_status:
+     call fm_staty2              ; ...and line two, the answers or the keys,
+     mov al, 1                   ; where every other status line goes
+     call bx
+-    jmp short .fs_stat_drawn
++    jmp short fm_stat_line
+ 
+-.fs_st_del:
+-    mov si, fm_s_delpr          ; "Delete NAME? Del=yes Esc=no", or
+-    call fm_scat_onam           ; "Delete NAME +contents? ..." for a folder
+-    mov si, fm_s_delq
+-    cmp byte [fm_odir], 0
+-    je .fs_stat
+-    mov si, fm_s_delq2
+-    jmp short .fs_stat
+     ; --- 2. the resting state: this folder's size and the volume's free
+     ;     space (SPEC.md 22.7). The two rungs that used to sit between here
+     ;     and the editor walked a word table by index, and a code past the end
+@@ -9411,19 +9466,27 @@ fm_draw_status:
+     mov ax, [bx+FS_FREE]
+     call fm_kbfig
+ %endif
+-    jmp short .fs_stat_drawn
++    jmp short fm_stat_line
+ 
++    ; DELETE'S ARM IS LAST (kernel size pass 25, -2): it falls into .fs_stat,
++    ; where the resting line stood between them and cost it a jump
++.fs_st_del:
++    mov si, fm_s_delpr          ; "Delete NAME? Del=yes Esc=no", or
++    call fm_scat_onam           ; "Delete NAME +contents? ..." for a folder
++    mov si, fm_s_delq
++    cmp byte [fm_odir], 0
++    je .fs_stat
++    mov si, fm_s_delq2
+ .fs_stat:
+     call fm_scat                ; stage it, then draw it on the status line
+-.fs_stat_drawn:
+-    mov dx, [fm_cy]
+-    add dx, [fm_staty]
+-    jmp fm_stat_line.inframe    ; ...and the line's ladder exit is OURS: this
+-                                ; routine's frame is the same kentc_di frame
+-                                ; fm_stat_line would push, so its body runs
+-                                ; under ours and its `jmp kretc_di` returns to
+-                                ; our caller (kernel size pass 18, -3: the
+-                                ; call and our own exit)
++    jmp short fm_stat_line      ; ...whose frame is OURS: this routine's is
++                                ; the same kentc_di frame a call of it would
++                                ; push, so its body runs under ours and its
++                                ; `jmp kretc_di` returns to our caller (kernel
++                                ; size pass 18, -3: the call and our own
++                                ; exit). The line's y is its own sum now
++                                ; (pass 25): every arm that is drawn already
++                                ; jumps straight there
+ 
+     ; THE SWAP PROMPT IS PAST THE EXIT (kernel size pass 11): in line it
+     ; put Delete's and the space line's arms out of the ladder's short
+@@ -9443,9 +9506,13 @@ fm_draw_status:
+     jmp short .fs_swaprow       ; out of its own strings
+ .fs_swapc:
+                                 ; ...and the clone's is its source disk, which
+-    mov dl, CLV_LINE            ; is the same line CLS_SRC uses (SPEC.md
+-    call clo_call               ; 22.21.4). Both leave DI on the NUL, exactly
+-    jmp short .fs_swaprow       ; as fm_scat would have
++    call fm_cloline             ; is the same line CLS_SRC uses (SPEC.md
++                                ; 22.21.4). Both leave DI on the NUL, exactly
++    jmp short .fs_swaprow       ; as fm_scat would have - and fm_cloline is
++                                ; the pair this was (`mov dl, CLV_LINE / call
++                                ; clo_call`: kernel size pass 25, -2), with
++                                ; its empty line where the image cannot be
++                                ; re-read, as the two-line arm above has
+ .fs_swap0:
+     mov si, fm_s_swap1
+     call fm_scat
+@@ -9466,10 +9533,11 @@ fm_draw_status:
+     ; not hold after all.
+ 
+ ; -----------------------------------------------------------------------------
+-; fm_stat_line - draw fm_hdrbuf at (content x + 8, DX), truncated to the
+-;                window's live width
+-; in:  fm_hdrbuf staged, DX = absolute y; fm_layout has run; lock held
+-; out: nothing (all registers preserved)
++; fm_stat_line - draw fm_hdrbuf on the status row, at content x + 8,
++;                truncated to the window's live width
++; in:  fm_hdrbuf staged; fm_layout has run; lock held; the CALLER'S kentc_di
++;      frame on the stack - it is jumped to, and leaves through kretc_di
++; out: nothing (all registers preserved, by that frame)
+ ;
+ ; A proc rather than the tail of fm_draw_status because the replace question
+ ; (SPEC.md 22.3) needs it TWICE, on two rows. The truncation is not optional:
+@@ -9487,16 +9555,13 @@ fm_draw_status:
+ ; -----------------------------------------------------------------------------
+ ; fm_staty2 - draw the FIRST of a two-line prompt, and re-stage the buffer
+ ; in:  fm_hdrbuf holds line one; [fm_cy]/[fm_staty] locate the status area
+-; out: DI = fm_hdrbuf, ready for line two. DX clobbered
++; out: DI = fm_hdrbuf, ready for line two
+ ;
+ ; Every two-line prompt - replace, format, disk swap, clone - drew line one in
+ ; the row area and then restaged, in the same five instructions. fm_stat_row
+ ; never writes DI (it walks fm_hdrbuf with BX), so DI is loaded first.
+ ; -----------------------------------------------------------------------------
+ fm_staty2:
+-    mov dx, [fm_cy]
+-    add dx, [fm_staty]
+-    sub dx, FM_STAT2_DY
+     mov di, fm_hdrbuf           ; ...first: fm_stat_row reads no DI and keeps
+                                 ; it (kentc_di), so this FALLS INTO it, its one
+                                 ; caller (vsp1 r2-big, -4)
+@@ -9507,39 +9572,47 @@ fm_staty2:
+ ; scroll bar is up there. Without the inset the opaque run reaches [fm_rgt]-5
+ ; and paints out the bar's frame, its track and its lower arrow for as long as
+ ; the prompt is up, which is what a format question looked like in the field.
++; THE TWO ENTRIES DIFFER BY TWO CONSTANTS (kernel size pass 25, -12): how far
++; the run stops short of the content's right edge, and how far up from the
++; status row it is drawn. Each loads its pair, and the sums they bias are
++; written once, after the join - they were written at both callers, fifteen
++; bytes apart. fm_stat_line HAS NO FRAME OF ITS OWN: its one way in is
++; fm_draw_status's jump, under that routine's kentc_di, and the prologue a
++; call of it would have wanted had no caller left
+ fm_stat_row:
+     call kentc_di
+-    mov bx, FM_SB_W             ; BX = the extra right inset, px: FM_SB_W for
+-    jmp short fm_stat_line.l0   ; a line drawn in the ROW AREA, where the
+-fm_stat_line:                   ; scroll bar is (it was a .text byte, written
+-    call kentc_di               ; at both entries and read once)
+-.inframe:                       ; (fm_draw_status's own frame enters here)
+-    xor bx, bx
+-.l0:
+-    mov ax, [fm_cw]
+-    sub ax, 14                  ; 14, not 12: the pen below moved 6 -> 8 and
+-                                ; this is what keeps the same 6px of daylight
+-                                ; at the content's right edge
+-    sub ax, bx
++    mov ax, -14 - FM_SB_W       ; the extra right inset, px: FM_SB_W for a
++    mov dx, -FM_STAT2_DY        ; line drawn in the ROW AREA, where the scroll
++    jmp short fm_stat_line.l0   ; bar is - and that far above the status row
++fm_stat_line:                   ; (fm_draw_status's own frame enters here)
++    mov ax, -14                 ; 14, not 12: the pen below moved 6 -> 8 and
++    xor dx, dx                  ; this is what keeps the same 6px of daylight
++.l0:                            ; at the content's right edge
++    add dx, [fm_cy]
++    add dx, [fm_staty]          ; DX = the row, absolute
++    add ax, [fm_cw]             ; ...and LAST, so its flags are fm_cells'
+     call fm_cells               ; AX = characters that fit - and never more
+-    or ax, ax                   ; of fm_hdrbuf than there is
+-    jz .out                     ; a window too narrow to hold one cell
++    xchg ax, cx                 ; of fm_hdrbuf than there is
++    jcxz .out                   ; a window too narrow to hold one cell (the
++                                ; count goes to CX for the loop, and the test
++                                ; is the `jcxz`: pass 25, -3)
+     mov bx, fm_hdrbuf           ; PAD TO EXACTLY THAT WIDTH, spaces from the
+-    mov cx, ax                  ; string's NUL onward: an opaque space paints
+-.padf:                          ; background, so this both truncates a line
+-    cmp byte [bx], 0            ; too long for the window and blanks whatever
+-    je .padsp                   ; a longer previous line left behind - which
+-    inc bx                      ; is the band fill this replaces
+-    loop .padf
+-    jmp short .padz             ; it fills the width, or overruns it
+-.padsp:                         ; FROM THE NUL ON, UNCONDITIONALLY: the bytes
+-    mov byte [bx], ' '          ; past it are the previous line's tail, not
+-    inc bx                      ; NULs, so a per-byte "is this a NUL" test
+-    loop .padsp                 ; leaves them on the glass - measured as one
+-                                ; stray 'K' after 'Free 97K' where a New
+-                                ; Folder prompt had been
+-.padz:
+-    mov byte [bx], 0
++.padf:                          ; string's NUL onward: an opaque space paints
++    cmp byte [bx], 0            ; background, so this both truncates a line
++    jne .padn                   ; too long for the window and blanks whatever
++    mov word [bx], ' '          ; a longer previous line left behind - which
++.padn:                          ; is the band fill this replaces. FROM THE
++    inc bx                      ; NUL ON, UNCONDITIONALLY: the bytes past it
++    loop .padf                  ; are the previous line's tail, not NULs, so
++                                ; a bare per-byte "is this a NUL" test leaves
++                                ; them on the glass - measured as one stray
++                                ; 'K' after 'Free 97K' where a New Folder
++                                ; prompt had been. So the space goes down
++                                ; WITH A NUL AFTER IT, and the next turn finds
++                                ; that one: one loop where there were two
++                                ; (pass 25, -4; the last turn's NUL lands
++                                ; where the terminator below goes anyway)
++    mov [bx], cl                ; ...which the `loop` left 0 (-1)
+     call fm_pen8                ; A MULTIPLE OF 8 (SPEC.md 11.94.3), the header
+                                 ; painter's pen exactly - the status line is
+                                 ; the SECOND string in this window drawn from
+@@ -9558,17 +9631,20 @@ fm_stat_line:                   ; scroll bar is (it was a .text byte, written
+ ; `call` there. Their contracts are on their first lines.
+ ; -----------------------------------------------------------------------------
+ fm_cellxy:                      ; AX = a VISIBLE grid row, CX = its column ->
+-    push ax                     ; [fm_cellx] and [fm_celly] = the cell's
+-    mov ax, FMI_CELL_W          ; absolute top-left, AX = [fm_celly] too;
+-    mul cx                      ; clobbers DX. The grid painter and the
+-    add ax, [fm_cx]             ; selection cell, one copy
+-    mov [fm_cellx], ax
+-    pop ax
+-    mov dx, FMI_CELL_H
+-    mul dx
+-    call fm_rowy
++    xchg ax, cx                 ; [fm_cellx] and [fm_celly] = the cell's
++    mov dl, FMI_CELL_W          ; absolute top-left, and CX and AX hold them
++    mul dl                      ; too; clobbers DX. The grid painter and the
++    add ax, [fm_cx]             ; selection cell, one copy. BYTE multiplies
++    mov [fm_cellx], ax          ; (kernel size pass 25, -2 and ~100 clocks): a
++    xchg ax, cx                 ; visible row and a column are each far under
++    mov dl, FMI_CELL_H          ; 256, and so are the two cell sizes - and the
++    mul dl                      ; row waits in CX, not on the stack, which is
++    call fm_rowy                ; what leaves the x there for both callers
+     mov [fm_celly], ax
+     ret
++%if FMI_CELL_W > 255 || FMI_CELL_H > 255
++  %error "fm_cellxy multiplies a grid row and column by the cell's size as BYTES"
++%endif
+ 
+ fm_isicon:                      ; ZF = 0 in the icon view: eight tests' byte
+     cmp byte [fm_lview], 0      ; compare, five bytes each
+@@ -9599,7 +9675,9 @@ fm_cxrgt:                       ; AX = the content's left, CX = its right, and
+ fm_tiles:                       ; AX = [fm_cx] rounded UP to a byte column,
+     mov ax, [fm_cx]             ; CX = the scroll bar's left column rounded
+     add ax, 7                   ; DOWN to one, less 1, and the flags of `cmp
+-    and ax, 0xFFF8              ; ax, cx` - `jg` is not one whole column.
++    and al, 0xF8                ; ax, cx` - `jg` is not one whole column.
++                                ; (AL's form: the mask's high byte is all
++                                ; ones - kernel size pass 25, -1)
+     mov cx, [fm_rgt]            ; The band the scroll may blit and the
+     sub cx, FM_SB_W-1           ; more-mark may tile, which are one band
+     and cx, 0xFFF8
+@@ -9619,6 +9697,17 @@ fm_cells:                       ; AX = a pixel width with the FLAGS of the
+ .r:
+     ret
+ 
++; fm_row16 - AX = a LIST row -> its band's absolute top; CL clobbered. The
++; list painter's, the selection band's and fm_scrollpaint's row edges: it is
++; the shift and then fm_rowy, which it falls into (kernel size pass 25: it
++; was a routine of its own that added [fm_by1], a word fm_scrollpaint staged
++; with exactly fm_rowy's sum)
++%if FM_ROW_H != 16
++  %error "fm_row16 multiplies by FM_ROW_H with a shift of 4"
++%endif
++fm_row16:
++    mov cl, 4
++    shl ax, cl
+ fm_rowy:                        ; AX = a row band's offset in pixels -> its
+     add ax, [fm_cy]             ; absolute top: four painters' last two lines
+     add ax, FM_ROW_Y0
+@@ -9780,8 +9869,9 @@ fm_szfig_k:
+     mov byte [di], '.'
+     inc di
+     xchg ax, bx                 ; AX = the remainder, 0..1023 of the unit
+-    mov dx, 25
+-    mul dx                      ; x 100 / 1024 = x 25 / 256: AH = hundredths,
++    mov dl, 25                  ; (DH is 0: DX was, and fm_ultoa_x keeps it -
++    mul dx                      ; kernel size pass 25, -1)
++                                ; x 100 / 1024 = x 25 / 256: AH = hundredths,
+     mov al, ah                  ; 0..99, and the product fits AX (<= 25,575)
+     aam                         ; AH = tens, AL = units
+     add ax, '00'
+@@ -9842,16 +9932,15 @@ fm_ultoa_x:
+     add dl, '0'
+     push dx
+     inc cx
+-    mov dx, bx                  ; DX:AX = the running quotient
+-    mov bx, ax
+-    or bx, dx
+-    jnz .div
++    mov dx, bx                  ; DX:AX = the running quotient - and BX, the
++    or bx, ax                   ; high half still, ORed with the low is its
++    jnz .div                    ; zero test: .div reloads BX (pass 25, -2)
+ .emit:
+     pop ax
+     mov [di], al
+     inc di
+     loop .emit
+-    mov byte [di], 0
++    mov [di], cl                ; the NUL: the `loop` left CX = 0 (pass 25, -1)
+ 
+     jmp kretc_si
+ 
+@@ -9874,9 +9963,6 @@ fm_pool:    resb 5*61           ; FM_NSLOT x FS_SIZE: SPEC.md 22.27's 8 a
+   %error "files: fm_pool's literal has drifted from FM_NSLOT x FS_SIZE"
+  %endif
+ %endif
+-fm_anch:    resw 1              ; the Shift anchor (SPEC.md 22.27), an index
+-                                ; into the front window's listing, 0FFFFh none
+-                                ; - a WORD since SPEC.md 22.6.4
+ %elifdef KERN_BIG
+ fm_pool:    resb 5*61           ; FM_NSLOT x FS_SIZE (5 x 61; a literal per
+  %if FM_NSLOT*FS_SIZE != 5*61   ; the no-forward-ref-in-bss rule - so the equs
+@@ -9890,20 +9976,16 @@ fm_pool:    resb 5*24
+ %endif
+ 
+ ; --- the acting window, published by fm_vp_set and read everywhere ----------
++; [fm_vseg] IS FS_VSEG OF A SIXTH BLOCK (kernel size pass 25): exactly FS_VSEG
++; bytes of other words stand between the pool's end and it, so fm_reloc's
++; walk over the pool's FS_VSEG words reaches the mirror as its last turn and
++; needs no compare of its own for it (-10 `.text`). The eight are words on
++; every build, so nothing here depends on which kernel assembles it, and each
++; came from lower down in this block with its neighbours moving up an EVEN
++; distance - no `.bss` word changed parity for it. None of the eight is one
++; of a pair some code stores as a unit (the %ifs below hold those pairs).
+ fm_vp:      resw 1              ; -> its 16-byte state block above
+-fm_vseg:    resw 1              ; its VIEW_SEG cache segment (SPEC.md 2.3)
+ fm_vinst:   resw 1              ; -> its instance record, 0 = unowned
+-
+-; --- app_launch has no argument channel: the target rides here (SPEC 22.1) --
+-fm_seed_drv: resb 1             ; drive for the next fm_kinit
+-fm_seed_cwd: resw 1             ; its directory's first cluster
+-%ifdef OS88_FAT32
+-fm_seed_cwh: resw 1             ; ...its high word (19.12.3)
+-%endif
+-fm_seed_nam: resw 1             ; -> fm_snam, or 0 = derive the title
+-fm_snam:     resb 17            ; the seeded folder name, COPIED (fm_name is
+-                                ; reused by the repaint before the drain)
+-
+ fm_tdirty:  resw 1              ; the window whose caption fm_settitle just
+                                 ; rewrote and nobody has drawn yet, or 0. A
+                                 ; POINTER, not a flag: fmv_sync can retitle a
+@@ -9917,6 +9999,35 @@ fm_cmdwin:  resw 1              ; fm_oncmd/fm_rclick scratch: the acting
+                                 ; window ptr, held across the dispatch
+                                 ; (fm_rcmdid, the FMC_* a context menu chose,
+                                 ; is fm_dgdrv's byte now: at the end)
++fm_delt:    resw 1              ; [ticks] at the last DELETE key fm_onkey saw,
++                                ; arming and confirming alike (SPEC.md 22):
++                                ; the same key does both, so the answer has to
++                                ; be told from the question's own typematic
++                                ; repeat. Not per-window - only the front
++                                ; window is sent keys, and at most one
++                                ; confirmation exists in the machine at a time
++fm_dgidx:   resw 1              ; fm_drag: the row it began on...
++fm_dgwin:   resw 1              ; ...the window it began in...
++fm_shown:   resw 1              ; draw scratch: rows drawn this paint
++fm_vseg:    resw 1              ; its VIEW_SEG cache segment (SPEC.md 2.3)
++%if fm_vseg != fm_pool + FM_NSLOT*FS_SIZE + FS_VSEG
++  %error "fm_reloc walks [fm_vseg] as the FS_VSEG of a block one past fm_pool: exactly FS_VSEG bytes must stand between the pool's end and it"
++%endif
++%ifdef FM_MSEL
++fm_anch:    resw 1              ; the Shift anchor (SPEC.md 22.27), an index
++                                ; into the front window's listing, 0FFFFh none
++                                ; - a WORD since SPEC.md 22.6.4
++%endif
++
++; --- app_launch has no argument channel: the target rides here (SPEC 22.1) --
++fm_seed_drv: resb 1             ; drive for the next fm_kinit
++fm_seed_cwd: resw 1             ; its directory's first cluster
++%ifdef OS88_FAT32
++fm_seed_cwh: resw 1             ; ...its high word (19.12.3)
++%endif
++fm_seed_nam: resw 1             ; -> fm_snam, or 0 = derive the title
++fm_snam:     resb 17            ; the seeded folder name, COPIED (fm_name is
++                                ; reused by the repaint before the drain)
+ 
+ ; The name being typed is ONE buffer for all four windows: only the front
+ ; window receives W_ONKEY (SPEC.md 13), so only one editor can ever be live,
+@@ -9943,6 +10054,9 @@ fm_onam:    resb 13             ; the target's 8.3 display name
+  %endif
+ %endif
+ fm_odir:    resb 1              ; 1 = it is a folder, so Delete means rmdir
++                                ; (fm_stage_onam's 0 or 1, which fm_mw_cnt
++                                ; ORs in; fm_mdelarm's own answer for a SET
++                                ; is 0 or 0FFh, read for zero alone)
+ 
+ ; --- fm_layout's mirrors of the acting window's hot fields (SPEC.md 22.1) ---
+ ; Read-only snapshots refreshed at the head of every fm_layout, because
+@@ -9958,7 +10072,7 @@ fm_ldrv     equ fm_lrec + FS_DRV
+ fm_lmok     equ fm_lrec + FS_MOK
+ fm_lview    equ fm_lrec + FS_VIEW
+ fm_ledit    equ fm_lrec + FS_EDIT
+-fm_l2up     equ fm_lrec + FS_2UP ; 1 = a two-line prompt's FIRST line is on
++fm_l2up     equ fm_lrec + FS_2UP ; non-zero (0FFh) = a two-line prompt's FIRST line is on
+                                 ; the glass, up in the ROW AREA where only a
+                                 ; whole repaint can erase it (SPEC.md 22.20.1).
+                                 ; It was a .text byte so that fm_status_only
+@@ -10019,13 +10133,6 @@ fm_fmtalt:  resb 1              ; the OTHER row this drive makes, or 0FFh -
+   %error "the probe stores its AX as [fm_fmtrow] and Space swaps it as a word: fm_fmtalt is the byte after fm_fmtrow"
+ %endif
+ 
+-fm_delt:    resw 1              ; [ticks] at the last DELETE key fm_onkey saw,
+-                                ; arming and confirming alike (SPEC.md 22):
+-                                ; the same key does both, so the answer has to
+-                                ; be told from the question's own typematic
+-                                ; repeat. Not per-window - only the front
+-                                ; window is sent keys, and at most one
+-                                ; confirmation exists in the machine at a time
+ fm_pressx:  resw 1              ; fm_onclick's press point, ABSOLUTE - the
+ fm_pressy:  resw 1              ; drag tracks in screen coordinates (22.4)
+ %ifdef KERN_BIG
+@@ -10038,8 +10145,9 @@ fm_dvp:     resw 1              ; ...and whose. There can be FOUR Disk windows
+                                 ; or a damage repaint behind the drag draws it
+                                 ; pressed in a window nobody touched
+ %endif
+-fm_dgidx:   resw 1              ; fm_drag: the row it began on...
+-fm_dgwin:   resw 1              ; ...the window it began in...
++                                ; (fm_dgidx and fm_dgwin, the row a drag began
++                                ; on and the window it began in, are up beside
++                                ; fm_vp)
+ fm_dgx      equ fm_pressx       ; where the outline is DRAWN (fm_dgxor) - in
+ fm_dgy      equ fm_pressy       ; the PRESS POINT'S two words (kernel size
+                                 ; pass 21, -4 .bss). Their lives do not meet:
+@@ -10066,10 +10174,14 @@ fm_nch:     resw 1              ; fm_layout: list-view name chars that fit
+   %error "fm_layout stores fm_cx..fm_nch with stosw: they must be consecutive words in this order"
+ %endif
+ 
+-fm_shown:   resw 1              ; draw scratch: rows drawn this paint
+-fm_rlo:     resw 1              ; draw scratch: the visible rows fm_draw_lrows
+-fm_rhi:     resw 1              ; is to letter, [lo, hi) - every one of them
+-                                ; for a full paint, the ones a blit EXPOSED
++                                ; (fm_shown, the rows drawn this paint, is up
++                                ; beside fm_vp)
++fm_vrow:    resw 1              ; grid scratch: the visible row (it was the
++                                ; list's first row to letter as well, [fm_rlo]:
++                                ; that is fm_draw_lrows' DI since pass 25)
++fm_rhi:     resw 1              ; draw scratch: ONE PAST the last visible row
++                                ; fm_draw_lrows is to letter - fm_shown for a
++                                ; full paint, the end of what a blit EXPOSED
+                                 ; for a scroll (SPEC.md 22.11)
+ fm_sdlt:    resw 1              ; scroll scratch: the signed row delta the
+                                 ; clamp actually took, which is what all of
+@@ -10082,18 +10194,14 @@ fm_ftype:   resw 1              ; fm_stage_name: SPEC.md 19 type word
+ ; THE GRID'S SCRATCH IS THE LIST'S (kernel size pass 21, -6 .bss). The icon
+ ; view and the list view never draw in one call: fm_draw_rcore takes ONE arm
+ ; by fm_isicon, and fm_scrollpaint - the blit tier, the only other writer of
+-; [fm_rlo]/[fm_rhi] and the only user of [fm_by1] - is the LIST's alone
+-; (fm_scroll_by sends the icon view to its .rows tier, whose .thumb tail reads
+-; none of the five). Every paint holds the gfx lock, so no other window's
+-; paint can interleave with one in progress. fm_sel_bar's icon arm is the
+-; other writer of [fm_cellx], and it too is the icon view's
+-fm_vrow     equ fm_rlo          ; grid scratch: visible row / column
+-fm_vcol     equ fm_rhi
++; [fm_rhi] - is the LIST's alone (fm_scroll_by sends the icon view to its
++; .rows tier, whose .thumb tail reads none of them). Every paint holds the
++; gfx lock, so no other window's paint can interleave with one in progress.
++; (The grid's COLUMN and the blit band's top row, [fm_vcol] and [fm_by1], are
++; registers since kernel size pass 25: BP in fm_draw_rcore, BX in
++; fm_scrollpaint.)
+ fm_cellx:   resw 1              ; grid scratch: current cell origin (abs)
+ fm_celly:   resw 1
+-fm_by1      equ fm_cellx        ; scroll scratch: the blit band's top row,
+-                                ; fm_row16's base (its x1, x2 and y2 are
+-                                ; fm_scrollpaint's registers and stack)
+ fm_name:    resb 17             ; NUL-safe copy of one 16-byte name field
+ fm_hdrbuf:  resb 48             ; = FM_HDRMAX (a literal per the no-forward-
+                                 ; ref-in-bss rule). The header is 22 bytes at
+@@ -10185,12 +10293,13 @@ fm_reloc:
+     mov [si], dx
+ .next:
+     add si, FS_SIZE
+-    cmp si, fm_pool + FS_VSEG + FM_NSLOT*FS_SIZE
+-    jb .scan
+-    cmp [fm_vseg], bx           ; ...and the mirror, which is the half a word
+-    jne .out                    ; poke would have missed
+-    mov [fm_vseg], dx
+-.out:
++    cmp si, fm_pool + FS_VSEG + (FM_NSLOT+1)*FS_SIZE
++    jb .scan                    ; ONE TURN PAST THE POOL, which is [fm_vseg] -
++                                ; the mirror, the half a word poke would have
++                                ; missed - laid where a sixth block's FS_VSEG
++                                ; would be (its %if, beside it; kernel size
++                                ; pass 25, -10: the mirror had this compare
++                                ; and store written out again after the loop)
+     pop si                      ; ...and NEITHER AX NOR CX IS BANKED: neither
+     ret                         ; is written on any arm of this routine
+ %endif                          ; KERN_SMALL - fm_reloc is kern_big's

@@ -1,0 +1,1043 @@
+diff --git a/kernel/mega.inc b/kernel/mega.inc
+index 314fe68d8..a6a6239fa 100644
+--- a/kernel/mega.inc
++++ b/kernel/mega.inc
+@@ -15274,6 +15274,32 @@ mega_bpcall:                        ; xm_dsp's: BP = a `.mega` routine
+ ; SEG_FLAT32 / SEG_CALL32 - 386+ 32-bit flat protected-mode execution
+ ; (SPEC.md 50.6.11, 141.2). Lives entirely in `.mega` + MEGA_SEL_MXT:
+ ; 0 conventional bytes, 0 bytes in kern_big / kern_small.
++;
++; THE WAY IN AND OUT (kernel size pass 25, which took the block from 1,832
++; bytes to under half of it with every path shorter). mega_segcall32 banks the
++; caller's ten registers and that frame is the 16-bit side's stack for the
++; whole call: the 32-bit side comes back onto it with one LSS (mc3_k16) and a
++; far jump, three ways -
++;   os88_hostcall     -> mega_c32_hc16: [sch_lock] released, host_cb far-called
++;   a hardware IRQ    -> mega_c32_irq16: the kernel's own 16-bit ISR, by its gate
++;   the entry's `ret`, or an exception -> mega_c32_done16: the answer, and home
++; - and goes back by ONE far pointer (mc3_go), to the stubs' `.back`, which
++; takes the 32-bit stack again (mc3_s32) and reads CF: 1 an IRQ's IRETD, 0 the
++; hostcall's return. THE FIRST ENTRY IS A HOSTCALL'S RETURN TOO: mega_segcall32
++; writes the frame `.back` pops under the entry's stack - sixteen bytes it
++; pops as registers, the entry's EIP for its `ret`, then what the entry itself
++; finds: `.ret`'s address and arg0.
++;
++; THE STUBS are copied to the record's scratch at idt32 + 900h on every call,
++; where os88_hostcall's address is the ABI's: the template (mega_c32_t) in two
++; pieces with the 32 per-vector stubs GENERATED between them - `push imm8` /
++; `jmp short`, four bytes each, sixteen exceptions that reach `.exc` behind
++; them and sixteen IRQs that reach `.irq` after them - through MEGA_SEL_XA
++; aimed at the scratch, under [sch_lock] as that pair's rule has it (mx_lcopy's
++; note), so every store is a plain 16-bit string instruction. NO STRING
++; INSTRUCTION HERE HAS AN ADDRESS-SIZE PREFIX, AND NONE IS FOLLOWED BY AN
++; INSTRUCTION THAT HAS ONE: early 80386s take the wrong (E)SI/(E)DI/(E)CX width
++; there.
+ ; =============================================================================
+ MEGA32_CS32     equ 0
+ MEGA32_HOSTCB   equ 2
+@@ -15286,461 +15312,445 @@ MEGA32_FEIP     equ 22
+ MEGA32_IDT32    equ 26
+ MEGA32_STUB_OFF equ 0x0900
+ 
++; THE CALL'S CELLS, in MEGA_SEL_MXT at mega_c32 (the tables' tail keeps 88
++; bytes there): in the order mega_segcall32 writes them, one STOS each, and
++; mc3_s32 straight after mc3_hcargs because os88_hostcall's stub writes both
++; in one run. (The mega_c32_* names beside mega_c32's own equate are the
++; layout this replaced: nothing reads them.)
++mc3_hcargs  equ mega_c32            ; 16: os88_hostcall's fn, a1, a2, a3 (host_cb's SI)
++mc3_s32     equ mc3_hcargs + 16     ; dd ESP, dw SS: the 32-bit stack, for LSS
++mc3_ds32    equ mc3_s32 + 6         ; dw: the 32-bit data selector, cs32 + 8
++mc3_idt32   equ mc3_ds32 + 2        ; dd: the record's idt32_off
++mc3_ret     equ mc3_idt32 + 4       ; dd: EAX in (arg0, a callback's answer) and out
++mc3_fvec    equ mc3_ret + 4         ; dw: 0, or 100h | the vector   (the three are
++mc3_feip    equ mc3_fvec + 2        ; dd: ...and its EIP             the record's own run)
++mc3_idtr    equ mc3_feip + 4        ; dw limit, dd base: the 32-bit IDT's
++mc3_cboff   equ mc3_idtr + 6        ; dw: host_cb, 0 none...
++mc3_cbcs    equ mc3_cboff + 2       ; dw: ...and the caller's code, its far half
++mc3_k16     equ mc3_cbcs + 2        ; dd SP, dw SS: mega_segcall32's frame, for LSS
++mc3_busy    equ mc3_k16 + 6         ; db: a 32-bit call stands (and a pad)
++mc3_go      equ mc3_busy + 2        ; dd: the stubs' `.back` in cs32...
++mc3_cs32    equ mc3_go + 4          ; dw: ...and cs32, its far half
++mc3_kidtr   equ mc3_cs32 + 2        ; 6: the kernel's own IDTR, as SIDT gave it
++mc3_end     equ mc3_kidtr + 6
++%if mc3_end > mega_npe
++  %error "SEG_CALL32's cells outgrew the room the tables' tail keeps at mega_c32"
++%endif
++%if MEGA32_FVEC != MEGA32_RET + 4 || MEGA32_FEIP != MEGA32_FVEC + 2
++  %error "mega_c32_done16 copies ret_val, fault_vec and fault_eip as one run"
++%endif
++
++; mega_c32_386 - both verbs' first question: a 386 OR LATER (the 386SX, the
++; 486, the Pentium), or the CALLER's refusal - AX = 2, CF = 1, straight back
++; to the verb's own far caller, nothing of the verb having run. Clobbers
++; nothing
++mega_c32_386:
++    ; STKBALANCE-OK: the refusal drops this routine's own return and leaves by the verb's far one
++    cmp byte [cpu_tier], CPU_386
++    jae .ok
++    pop ax
++    mov ax, 2
++    stc
++    retf
++.ok:
++    ret
++
+ ; mega_segflat32 - SEG_FLAT32 (BL = 15):
+ ; in:  DS = KDATA, ES = caller DS, DX = pool block selector, AX = KB (0 = full)
+ ; out: CF = 0: DX = 32-bit code selector (data32 = DX + 8), AX = granted KB
+ ;      CF = 1: AX = 2 below 386, 3 bad/bridged block or size, 4 no LDT pair
+ mega_segflat32:
+-    cmp byte [cpu_tier], CPU_386    ; a 386 OR LATER: 386SX, 486, Pentium
+-    jae .cpuok
+-    mov ax, 2
+-    stc
+-    retf
+-.cpuok:
++    call mega_c32_386
+     push bx
+     push cx
+     push si
+     push di
+     push bp
+     push es
+-    push ax                         ; [sp+0] = requested KB
+-    push dx                         ; [sp+2] = input DX
+-    call mega_segown                ; BL = owner slot (or 0C0h|drv)
+-    cmp dx, MEGA_LDT_FREE0 * 8
++    push ax                         ; the KB asked...
++    push dx                         ; ...and the selector, as it came
++    call mega_segown                ; BL = the caller's owner byte
++    xchg ax, dx                     ; AX = the selector
++    cmp ax, MEGA_LDT_FREE0 * 8
+     jb .bad
+-    test dl, 4
++    test al, 4
+     jz .bad
+-    mov ax, dx
+-    call mega_selbase               ; DX:AX = 24-bit linear base
++    call mega_selbase               ; DX:AX = its 24-bit base
+     jc .bad
+     cmp dx, MEGA_XPOOL >> 16
+     jb .bad
+-    call mx_rel                     ; AX = KB from pool base
++    call mx_rel                     ; AX = KB from the pool's base
+     jc .bad
+     MXT_ES
+-    call mx_inblk                   ; SI = mx_tab entry
+-    cmp si, mx_tab_end
+-    jae .bad
+-    mov cx, [es:si+MX_KB]
+-    or cx, cx
+-    jz .bad
++    call mx_inblk                   ; SI = the block that holds it: a live one,
++    jc .bad                         ; so its KB is not 0
+     test byte [es:si+MX_FL], MX_FBRIDGE
+     jnz .bad
+     mov al, [es:si+MX_OWN]
+-    cmp al, bl                      ; XMEM block owned by caller?
+-    je .ownok
+-    mov ah, bl
+-    or ah, 0xA0                     ; OS88_HIGHMEM claim owned by caller?
+-    cmp al, ah
++    cmp al, bl                      ; the caller's XMEM block...
++    je .own
++    or bl, 0xA0                     ; ...or its OS88_HIGHMEM claim (BL is the
++    cmp al, bl                      ; frame's from here)
+     jne .bad
+-.ownok:
+-    pop dx                          ; discard input DX
+-    pop ax                          ; AX = requested KB
++.own:
++    pop dx
++    pop ax                          ; AX = the KB asked
++    mov cx, [es:si+MX_KB]
+     or ax, ax
+-    jnz .haskb
+-    mov ax, cx                      ; 0 = whole block
+-.haskb:
++    jnz .kb
++    mov ax, cx                      ; 0: the whole block
++.kb:
+     cmp ax, cx
+     ja .bad0
+-    and ax, 0xFFFC                  ; round down to 4KB page granularity
++    and al, 0xFC                    ; whole 4KB pages
+     cmp ax, 4
+     jb .bad0
+-    mov bp, ax                      ; BP = granted KB
++    mov bp, ax                      ; BP = the KB granted
+     mov ax, [es:si+MX_OFF]
+-    call mx_kblin                   ; DX:AX = block's 24-bit linear base
++    call mx_kblin                   ; DX:AX = the block's base
+     mov cx, bp
+     shr cx, 2
+-    dec cx                          ; CX = (pages - 1) for G=1 limit
+-    call mega_ldt_alloc2            ; AX = code selector (data = AX + 8)
++    dec cx                          ; pages - 1: the limit at G = 1
++    call mega_ldt_alloc2            ; AX = the code selector, its data AX + 8
+     jc .noldt
+-    ; Upgrade both descriptors to 32-bit 4KB-granular (G=1, D/B=1 -> 0xC0)
+     mov di, ax
+     and di, 0xFFF8
+     push word MEGA_SEL_LDTD
+     pop es
+     pushf
+     cli
+-    mov word [es:di+6], 0x00C0
+-    mov word [es:di+8+6], 0x00C0
++    mov word [es:di+6], 0x00C0      ; both halves 32-bit and 4KB-granular
++    mov word [es:di+8+6], 0x00C0    ; (G and D/B)
+     popf
+-    mov dx, ax                      ; DX = code32 selector
+-    mov ax, bp                      ; AX = granted KB
++    xchg ax, dx                     ; DX = the code selector
++    xchg ax, bp                     ; AX = the KB granted (BP is the frame's)
++    CLC_OR_STC .fail                ; (one unwind for both answers)
+     pop es
+     pop bp
+     pop di
+     pop si
+     pop cx
+     pop bx
+-    clc
+     retf
+ .bad:
+-    add sp, 4
++    pop dx                          ; (the selector back, as it came)
++    pop ax
+ .bad0:
+-    mov ax, 3
+-    jmp short .fail
++    mov al, 3
++    SKIPF2                          ; (test ax, imm16 over the mov below)
+ .noldt:
+-    mov ax, 4
+-.fail:
+-    pop es
+-    pop bp
+-    pop di
+-    pop si
+-    pop cx
+-    pop bx
+-    stc
+-    retf
++    mov al, 4
++    cbw
++    jmp short .fail
+ 
+ ; mega_segcall32 - SEG_CALL32 (BL = 16):
+ ; in:  DS = KDATA, ES = caller DS, SI = offset of MEGA32_CTX
+ ; out: CF = 0 normal return (MEGA32_RET filled), CF = 1 refused (AX = reason)
+ ;      or 32-bit CPU exception (MEGA32_FVEC = 0x100|vec, MEGA32_FEIP set)
+ cpu 386
+-mega_c32_setidtr:                   ; DS = KDATA, ES = MEGA_SEL_MXT -> sets mega_c32_idtr
+-    push eax
+-    push ecx
+-    push edx
+-    mov ax, [es:mega_c32_cs32]
+-    call mega_selbase               ; DX:AX = 24-bit linear base of cs32
+-    shl edx, 16
+-    mov dx, ax                      ; EDX = 24-bit linear base
+-    add edx, [es:mega_c32_idt32]
+-    mov word [es:mega_c32_idtr], 256 * 8 - 1
+-    mov [es:mega_c32_idtr + 2], edx
+-    pop edx
+-    pop ecx
+-    pop eax
+-    ret
+-
+-mega_segcall32:
+-    ; STKBALANCE-OK: a STACK SWITCH - pushes 10 caller registers, saves SS:SP in
+-    ; mega_c32_ksp, and far-jumps to the 32-bit stub; mega_c32_done16 restores
+-    ; SS:SP, pops all 10 registers, and retf's back to the caller.
+-    cmp byte [cpu_tier], CPU_386    ; a 386 OR LATER (mega_segflat32's test)
+-    jae .cpuok
+-    mov ax, 2
+-    stc
+-    retf
+-.cpuok:
+-    ; Check re-entrancy guard in MEGA_SEL_MXT
+-    push es
+-    MXT_ES
+-    cmp byte [es:mega_c32_busy], 0
+-    pop es
+-    je .notbusy
+-    mov ax, 5
+-    stc
+-    retf
+-.notbusy:
+-    ; Validate cs32 and ds32 = cs32 + 8 in LDT
+-    mov ax, [es:si+MEGA32_CS32]
+-    cmp ax, MEGA_LDT_FREE0 * 8
+-    jb .badctx
+-    test al, 4
+-    jz .badctx
+-    push es
+-    push di
+-    mov di, ax
+-    and di, 0xFFF8
+-    push word MEGA_SEL_LDTD
+-    pop es
+-    mov al, [es:di+5]
+-    and al, 0xFE                    ; ignore CPU Accessed bit (bit 0)
+-    cmp al, 0x9A
+-    jne .badldt
+-    test byte [es:di+6], 0x40       ; D=1 (32-bit code)
+-    jz .badldt
+-    mov al, [es:di+8+5]
+-    and al, 0xFE                    ; ignore CPU Accessed bit (bit 0)
+-    cmp al, 0x92
+-    jne .badldt
+-    test byte [es:di+8+6], 0x40     ; B=1 (32-bit data)
+-    jz .badldt
+-    pop di
+-    pop es
+-    jmp short .ctxok
+-.badldt:
+-    pop di
+-    pop es
+-.badctx:
+-    mov ax, 3
++mega_c32_e5:                        ; its refusals, the ten registers banked:
++    mov al, 5                       ; a 32-bit call already stands
++    SKIPF2                          ; (test ax, imm16 over the mov below)
++mega_c32_e3:
++    mov al, 3                       ; not a SEG_FLAT32 pair
++    cbw
+     stc
+-    retf
+-
+-.ctxok:
+-    ; Save all 16-bit caller state on caller's 16-bit stack
++    jmp mega_c32_unw
++mega_segcall32:
++    ; STKBALANCE-OK: a STACK SWITCH - the ten registers pushed here are the
++    ; 16-bit side's stack for the whole call (mc3_k16); mega_c32_done16 comes
++    ; back on it, pops them through mega_c32_unw and leaves by that `retf`
++    call mega_c32_386
+     push bp
+     push di
+-    push si
+     push dx
+     push cx
+     push bx
+-    push es
+     push ds
+-    push fs
++    push es                         ; the caller's DS, and under it the
++    push si                         ; record's offset: mega_c32_done16's LES,
++    push fs                         ; mega_c32_hc16's DS - both off this frame
+     push gs
+-
+-    ; Copy MEGA32_CTX parameters into MEGA_SEL_MXT (FS = caller DS, ES = MXT)
+     push es
+-    pop fs                          ; FS = caller DS
+-    MXT_ES                          ; ES = MEGA_SEL_MXT
+-    mov byte [es:mega_c32_busy], 1
+-    mov ax, fs
+-    mov [es:mega_c32_cbds], ax
+-    sub ax, 8
+-    mov [es:mega_c32_cbcs], ax
+-    mov [es:mega_c32_ctx], si
+-    mov ax, [fs:si+MEGA32_HOSTCB]
+-    mov [es:mega_c32_cboff], ax
+-    mov ax, [fs:si+MEGA32_CS32]
+-    mov [es:mega_c32_cs32], ax
+-    add ax, 8
+-    mov [es:mega_c32_ds32], ax
+-    mov eax, [fs:si+MEGA32_ENTRY]
+-    mov [es:mega_c32_entry], eax
+-    mov eax, [fs:si+MEGA32_ARG0]
+-    mov [es:mega_c32_ret], eax
+-    mov eax, [fs:si+MEGA32_IDT32]
+-    mov [es:mega_c32_idt32], eax
+-    mov word [es:mega_c32_fvec], 0
+-    mov dword [es:mega_c32_feip], 0
+-    mov [es:mega_c32_ksp], sp
+-    mov [es:mega_c32_kss], ss
+-
+-    ; Compute stub jump targets inside cs32: (idt32_off + 0x900 + delta, cs32)
+-    mov edx, [es:mega_c32_idt32]
+-    add edx, MEGA32_STUB_OFF        ; EDX = base of copied 32-bit stubs in cs32
+-    mov cx, [es:mega_c32_cs32]
+-    mov eax, edx
+-    add eax, mega_c32_st_irqret - mega_c32_stubs
+-    mov [es:mega_c32_irqret], eax
+-    mov [es:mega_c32_irqret + 4], cx
+-    mov eax, edx
+-    add eax, mega_c32_st_hcret - mega_c32_stubs
+-    mov [es:mega_c32_hcret], eax
+-    mov [es:mega_c32_hcret + 4], cx
+-    mov eax, edx
+-    add eax, mega_c32_st_enter - mega_c32_stubs
+-    mov [es:mega_c32_go], eax
+-    mov [es:mega_c32_go + 4], cx
+-
+-    ; Prepare initial 32-bit stack frame in ds32: [esp-8]=stub_ret, [esp-4]=arg0
+-    mov ebx, [fs:si+MEGA32_ESP]
+-    sub ebx, 8
+-    mov [es:mega_c32_esp], ebx
+-    mov ax, [es:mega_c32_ds32]
+-    mov [es:mega_c32_ss], ax
+-
+-    ; Copy 32-bit stubs to ds32 : idt32_off + 0x900 (GS = ds32)
++    MXT_ES
++    cmp byte [es:mc3_busy], 0       ; one 32-bit call at a time
++    pop es
++    jne mega_c32_e5
++    mov ax, [es:si+MEGA32_CS32]     ; a pair SEG_FLAT32 made: an allocator's
++    cmp ax, MEGA_LDT_FREE0 * 8      ; LDT entry...
++    jb mega_c32_e3
++    test al, 4
++    jz mega_c32_e3
++    and al, 0xF8
++    xchg ax, bx
++    push word MEGA_SEL_LDTD
++    pop gs
++    mov ax, [gs:bx+5]
++    and ax, 0x40FE                  ; (less the accessed bit)
++    cmp ax, 0x409A                  ; ...32-bit code...
++    jne mega_c32_e3
++    mov ax, [gs:bx+8+5]
++    and ax, 0x40FE
++    cmp ax, 0x4092                  ; ...and its twin 32-bit data
++    jne mega_c32_e3
++    inc byte [sch_lock]             ; NO OTHER TASK from here to the 32-bit
++                                    ; side: the cells, and MEGA_SEL_XA below
++    ; --- the cells, in their own order (ES:DI), off the record (DS:SI) -------
++    push es
++    pop ds
++    MXT_ES
++    cld
++    lodsw                           ; cs32
++    xchg ax, bp
++    lodsw                           ; host_cb
++    push ax
++    lodsd                           ; entry_eip
++    xchg eax, ecx
++    mov di, mc3_s32
++    lodsd                           ; stack_esp: `.back` pops 16 bytes of
++    sub eax, 28                     ; registers and the entry's EIP under the
++    stosd                           ; two dwords the entry itself is owed
++    xchg eax, ebx                   ; EBX = that frame
++    lea ax, [bp+8]                  ; ds32: the pair's data half
++    stosw                           ; (mc3_s32's SS)
++    stosw
+     mov gs, ax
++    mov eax, [si + MEGA32_IDT32 - MEGA32_ARG0]
++    stosd                           ; idt32_off
++    xchg eax, edx
++    lodsd                           ; arg0: `.back`'s EAX
++    stosd
++    xor ax, ax
++    stosw                           ; no fault, and no EIP
++    stosw
++    stosw
++    mov ax, 256 * 8 - 1
++    stosw                           ; the 32-bit IDT's limit (its base is
++    stosw                           ; mega_c32_in's, before every way in)
++    stosw
++    pop ax
++    stosw                           ; host_cb...
++    mov ax, ds
++    sub ax, 8                       ; ...in the caller's CODE, the entry under
++    stosw                           ; its data (MC7.4's pair)
++    movzx eax, sp                   ; THIS FRAME, the ten registers on top (and
++    stosd                           ; ESP's upper half 0 for the 16-bit side)
++    mov ax, ss
++    stosw
++    mov al, 1
++    stosw                           ; a 32-bit call stands
+     mov eax, edx
+-    add eax, mega_c32_st_ret - mega_c32_stubs
+-    a32 mov [gs:ebx], eax           ; return EIP = stub_ret
+-    mov eax, [es:mega_c32_ret]
+-    a32 mov [gs:ebx + 4], eax       ; cdecl arg0
+-
+-    xor si, si
+-    mov edi, edx
+-    mov cx, mega_c32_stubs_end - mega_c32_stubs
+-.cpst:
+-    mov al, [cs:mega_c32_stubs + si]
+-    a32 mov [gs:edi], al
+-    inc si
+-    inc edi
+-    loop .cpst
+-
+-    ; Build 256-entry 32-bit IDT at ds32 : idt32_off (type 0x8E interrupt gates)
+-    mov edi, [es:mega_c32_idt32]
+-    mov eax, edx
+-    add eax, mega_c32_st_unh - mega_c32_stubs
+-    mov bx, [es:mega_c32_cs32]
+-    mov cx, 256
+-.idtall:
+-    call .putgate
+-    add edi, 8
+-    loop .idtall
+-
+-    ; Vectors 0x00..0x0F -> stub_exc0..15 (16-byte stride)
+-    mov edi, [es:mega_c32_idt32]
+-    mov eax, edx
+-    add eax, mega_c32_st_exc0 - mega_c32_stubs
+-    mov cx, 16
+-.idtexc:
+-    call .putgate
+-    add eax, 16
+-    add edi, 8
+-    loop .idtexc
+-
+-    ; Vectors 0x20..0x27 -> stub_irq0..7 (16-byte stride)
+-    mov edi, [es:mega_c32_idt32]
+-    add edi, 0x20 * 8
+-    mov eax, edx
+-    add eax, mega_c32_st_irq0 - mega_c32_stubs
+-    mov cx, 8
+-.idtirq1:
+-    call .putgate
+-    add eax, 16
+-    add edi, 8
+-    loop .idtirq1
+-
+-    ; Vectors 0x70..0x77 -> stub_irq8..15 (16-byte stride)
+-    mov edi, [es:mega_c32_idt32]
+-    add edi, 0x70 * 8
+-    mov eax, edx
+-    add eax, mega_c32_st_irq8 - mega_c32_stubs
+-    mov cx, 8
+-.idtirq2:
+-    call .putgate
+-    add eax, 16
+-    add edi, 8
+-    loop .idtirq2
+-
+-    ; Compute 32-bit IDTR linear base (DS = KDATA, ES = MXT)
+-    call mega_c32_setidtr
+-
+-    ; Enter 32-bit mode: cli, lock scheduler, load 32-bit IDT, jump to stub_enter!
+-    cli
+-    inc byte [sch_lock]             ; DS = MEGA_SEL_KDATA
++    add eax, MEGA32_STUB_OFF + MC3_BACK
++    stosd                           ; the way back in: `.back`...
++    xchg ax, bp
++    stosw                           ; ...in cs32
++    es sidt [di]                    ; the kernel's IDT, as it is loaded now
++    ; --- the frame `.back` pops, under the entry's stack ---------------------
+     push es
+-    pop ds                          ; DS = MEGA_SEL_MXT
+-    lidt [mega_c32_idtr]
+-    o32 jmp far [mega_c32_go]
+-
+-; .putgate - write one 32-bit interrupt gate at GS:EDI for BX:EAX (type 0x8E)
+-.putgate:
+-    a32 mov [gs:edi], ax
+-    a32 mov [gs:edi + 2], bx
+-    a32 mov word [gs:edi + 4], 0x8E00
+-    push eax
+-    shr eax, 16
+-    a32 mov [gs:edi + 6], ax
+-    pop eax
+-    ret
+-
+-; mega_c32_irq16 - 16-bit side of a hardware IRQ taken in 32-bit mode
+-; in: DS = MEGA_SEL_MXT, SS:SP = LOW_SEG:mega_c32_ksp, IF = 0
+-mega_c32_irq16:
+-    mov ax, MEGA_SEL_KDATA
+-    mov es, ax
+-    lidt [es:mega_idtr]
+-    xor bx, bx
+-    mov bl, [mega_c32_ivecn]
+-    shl bx, 3
+-    push word MEGA_SEL_IDT
+-    pop es
+-    mov ax, [es:bx]
+-    mov dx, [es:bx + 2]
+-    mov [mega_c32_ivec], ax
+-    mov [mega_c32_ivec + 2], dx
+-    pushf
+-    call far [mega_c32_ivec]        ; invoke kern_mega's 16-bit ISR (returns via IRET)
++    pop ds                          ; DS = the cells from here
++    a32 mov [gs:ebx+16], ecx        ; the entry, for its `ret`...
++    mov eax, [mc3_go]
++    add eax, byte MC3_RET - MC3_BACK
++    a32 mov [gs:ebx+20], eax        ; ...`.ret`, where the entry returns...
++    mov eax, [mc3_ret]
++    a32 mov [gs:ebx+24], eax        ; ...and arg0, its cdecl argument
++    ; --- the stubs, through XA over the scratch ------------------------------
++    mov ax, [mc3_cs32]
++    call mega_selbase               ; DX:AX = the pair's base
++    add ax, [mc3_idt32]
++    adc dx, [mc3_idt32+2]
++    mov bx, MEGA_SEL_XA
++    call KERNEL_SEG:mega_xdescf
++    mov es, bx
++    mov si, mega_c32_t
++    mov di, MEGA32_STUB_OFF
++    mov cx, MC3_T1LEN
++    cs rep movsb                    ; os88_hostcall first, at 900h
++    mov eax, MC3_E0
++    mov cl, 16
++    call .gen                       ; exceptions 00h-0Fh...
++    mov eax, MC3_I0
++    mov cl, 8
++    call .gen                       ; ...IRQ 0-7 at 20h...
++    add ah, 0x70 - 0x28             ; ...and 8-15 at 70h, the jumps going on
++    mov cl, 8
++    call .gen
++    mov cl, MC3_T2LEN
++    cs rep movsb                    ; `.irq`, which the sixteen fall into
++    ; --- the 32-bit IDT: 256 interrupt gates at the scratch's start ---------
++    mov edx, [mc3_go]
++    add edx, byte MC3_T1LEN - MC3_BACK ; EDX = the first generated stub...
++    lea ebp, [edx - (MC3_T1LEN - MC3_UNH)] ; ...and EBP = `.unh`, every other
++    mov bx, [mc3_cs32]              ; vector's
++    shl ebx, 16                     ; EBX = cs32 : a gate's low offset
++    xor di, di
++    mov si, .cnt
++.run:
++    cs lodsb                        ; so many gates to the next stubs...
++    mov cl, al
++.s:
++    call .gate
++    add edx, byte 4
++    loop .s
++    cs lodsb                        ; ...then so many to `.unh`
++    mov cl, al
++    xchg edx, ebp
++.f:
++    call .gate
++    loop .f
++    xchg edx, ebp
++    cmp si, .cnt + 6
++    jb .run
+     cli
+-    mov ax, MEGA_SEL_MXT
+-    mov ds, ax
+-    lidt [mega_c32_idtr]
+-    o32 jmp far [mega_c32_irqret]
++    jmp short mega_c32_in           ; ...and in, `.back` popping the frame
++; .gen - CX stubs at ES:DI, EAX the first: `push imm8` / `jmp short`, each
++; four bytes on with its vector one up and its jump four shorter
++.gen:
++    stosd
++    add eax, 0xFC000100
++    loop .gen
++    ret
++; .gate - [ES:DI] = an interrupt gate (8Eh) to cs32:EDX, DI past it. EBX's
++; upper half is cs32
++.gate:
++    mov bx, dx
++    mov eax, ebx
++    stosd
++    mov eax, edx
++    mov ax, 0x8E00
++    stosd
++    ret
++.cnt:
++    db 16, 16                       ; 00h-0Fh exceptions, 10h-1Fh unrouted
++    db 8, 0x70 - 0x28               ; 20h-27h IRQ 0-7, 28h-6Fh unrouted
++    db 8, 0x100 - 0x78              ; 70h-77h IRQ 8-15, 78h-FFh unrouted
+ 
+-; mega_c32_hc16 - 16-bit side of a synchronous 32->16 host callback
+-; in: DS = MEGA_SEL_MXT, SS:SP = LOW_SEG:mega_c32_ksp, IF = 0
++; mega_c32_hc16 - the 16-bit side of os88_hostcall (the stubs' `.hc`)
++; in: ES = MEGA_SEL_MXT, SS:SP = mega_segcall32's frame, IF = 0
+ mega_c32_hc16:
++    ; STKBALANCE-OK: the middle of mega_segcall32's stack switch - entered by
++    ; a far jump on that frame and left by one, back to the 32-bit side
++    lidt [es:mc3_kidtr]             ; the kernel's IDT
+     mov ax, MEGA_SEL_KDATA
+-    mov es, ax
+-    lidt [es:mega_idtr]
+-    dec byte [es:sch_lock]
++    mov ds, ax
++    dec byte [sch_lock]
+     xor ax, ax
+-    xor dx, dx
+-    cmp word [mega_c32_cboff], 0
++    cwd                             ; (no host_cb: 0)
++    cmp [es:mc3_cboff], ax
+     je .nocb
+-    push word MEGA_SEL_MXT
+-    pop es
+-    mov si, mega_c32_hcargs
+-    mov ds, [es:mega_c32_cbds]
++    mov si, mc3_hcargs
++    mov bp, sp
++    mov ds, [bp+6]                  ; the caller's DS, off the frame
+     sti
+-    call far [es:mega_c32_cboff]    ; DS = pkg DS, ES = MXT, SI = hcargs -> DX:AX
++    call far [es:mc3_cboff]         ; DS its own, ES = MXT, SI = the four
++    cli                             ; dwords -> DX:AX
+ .nocb:
+-    cli
+     mov bx, MEGA_SEL_MXT
+-    mov es, bx
+-    mov [es:mega_c32_ret], ax
+-    mov [es:mega_c32_ret + 2], dx
+-    mov bx, MEGA_SEL_KDATA
+     mov ds, bx
+-    inc byte [sch_lock]
+-    call mega_c32_setidtr           ; recompute IDTR in case compaction moved cs32
+-    push es
+-    pop ds                          ; DS = MEGA_SEL_MXT
+-    lidt [mega_c32_idtr]
+-    o32 jmp far [mega_c32_hcret]
+-
+-; mega_c32_done16 - normal or exception return from 32-bit mode
+-; in: DS = MEGA_SEL_MXT, SS:SP = LOW_SEG:mega_c32_ksp, IF = 0
+-mega_c32_done16:
+-    ; STKBALANCE-OK: back half of mega_segcall32 - restores the 10 registers
+-    ; pushed before the 32-bit stack switch and retf's to the OSAPI_SEG caller.
++    mov [mc3_ret], ax
++    mov [mc3_ret+2], dx
+     mov ax, MEGA_SEL_KDATA
+     mov es, ax
+-    lidt [es:mega_idtr]
++    inc byte [es:sch_lock]
++; mega_c32_in - INTO THE 32-BIT SIDE, at the stubs' `.back`: IF = 0, DS = MXT,
++; [sch_lock] held. The IDT's base is taken from the pair NOW, every time: a
++; compaction during a callback may have moved the block
++mega_c32_in:
++    mov ax, [mc3_cs32]
++    call mega_selbase               ; DX:AX = the pair's base
++    shl edx, 16
++    mov dx, ax
++    add edx, [mc3_idt32]            ; (CF = 0: `.back`'s "not an IRQ")
++    mov [mc3_idtr+2], edx
++.go:
++    lidt [mc3_idtr]
++    o32 jmp far [mc3_go]
++
++; mega_c32_irq16 - the 16-bit side of a hardware IRQ taken in 32-bit mode
++; in: DS = MEGA_SEL_MXT, BX = the vector, SS:SP = mega_segcall32's frame,
++;     IF = 0
++mega_c32_irq16:
++    ; STKBALANCE-OK: as mega_c32_hc16 - in and out by far jumps on the frame
++    lidt [mc3_kidtr]                ; the kernel's IDT...
++    shl bx, 3
++    mov ax, MEGA_SEL_IDT
++    mov es, ax
++    pushf
++    call far [es:bx]                ; ...and its own ISR, by its gate's first
++    cli                             ; two words (it returns by IRET)
++    stc                             ; (`.back`: an IRQ's way back)
++    jmp short mega_c32_in.go
++
++; mega_c32_done16 - THE WAY HOME: the entry returned (the stubs' `.ret`), or
++; an exception ended it (`.exc`)
++; in: DS = MEGA_SEL_MXT, SS:SP = mega_segcall32's frame, IF = 0
++mega_c32_done16:
++    ; STKBALANCE-OK: the back half of mega_segcall32 - the ten registers it
++    ; pushed come off here, and the `retf` is the verb's own
++    lidt [mc3_kidtr]
++    push word MEGA_SEL_KDATA
++    pop es
+     dec byte [es:sch_lock]
+-    mov bx, [mega_c32_ctx]
+-    mov es, [mega_c32_cbds]
+-    mov eax, [mega_c32_ret]
+-    mov [es:bx+MEGA32_RET], eax
+-    mov ax, [mega_c32_fvec]
+-    mov [es:bx+MEGA32_FVEC], ax
+-    mov eax, [mega_c32_feip]
+-    mov [es:bx+MEGA32_FEIP], eax
+-    mov byte [mega_c32_busy], 0
++    mov bp, sp
++    les di, [bp+4]                  ; ES:DI = the caller's record, off the frame
++    add di, byte MEGA32_RET
++    mov si, mc3_ret
++    cld
++    movsw
++    movsw                           ; ret_val...
++    movsw                           ; ...fault_vec...
++    lodsd
++    stosd                           ; ...and fault_eip, EAX with it as before
++    mov byte [mc3_busy], 0
++    cmp word [mc3_fvec], 1
++    cmc                             ; CF = 1: a fault's return
++    sti
++mega_c32_unw:                       ; (mega_segcall32's refusals too: CF = 1)
+     pop gs
+     pop fs
+-    pop ds
++    pop si
+     pop es
++    pop ds
+     pop bx
+     pop cx
+     pop dx
+-    pop si
+     pop di
+     pop bp
+-    sti
+-    cmp word [es:si+MEGA32_FVEC], 0
+-    jne .fault
+-    clc
+-    retf
+-.fault:
+-    stc
+     retf
+ 
+-; --- 32-bit position-independent stub template (copied to ds32:idt32+0x900) --
++; --- THE STUBS' TEMPLATE: position-independent, copied to ds32 : idt32 + 900h
++; in two pieces with the 32 generated stubs between them. Every cell is
++; `a16 [mc3_*]` through a segment register that holds MEGA_SEL_MXT
+ bits 32
+-mega_c32_stubs:
+-; +0x000 (idt32 + 0x900): uint32_t os88_hostcall(uint32_t fn, a1, a2, a3)
+-mega_c32_st_hc:
++mega_c32_t:
++; +000h (idt32 + 900h): uint32_t os88_hostcall(uint32_t fn, a1, a2, a3), cdecl
++.hc:
+     push ebx
+     push esi
+     push edi
+     push ebp
+-    mov eax, [esp + 20]
+-    mov ebx, [esp + 24]
+-    mov ecx, [esp + 28]
+-    mov edx, [esp + 32]
+     cli
+-    mov si, MEGA_SEL_MXT
+-    mov ds, si
+-    mov [dword mega_c32_hcargs + 0], eax
+-    mov [dword mega_c32_hcargs + 4], ebx
+-    mov [dword mega_c32_hcargs + 8], ecx
+-    mov [dword mega_c32_hcargs + 12], edx
+-    mov [dword mega_c32_esp], esp
+-    mov [dword mega_c32_ss], ss
+-    xor esp, esp
+-    o16 lss sp, [dword mega_c32_ksp]
+-    db 0xEA
+-    dd mega_c32_hc16
+-    dw MEGA_SEL_CODE
+-mega_c32_st_hcret:
+-    ; STKBALANCE-OK: back half of mega_c32_st_hc - restores the 32-bit stack
+-    ; after mega_c32_hc16 returns, pops the 4 callee-saved registers, and ret's.
+-    mov eax, [dword mega_c32_ret]
+-    lss esp, [dword mega_c32_esp]
+-    mov bx, [dword mega_c32_ds32]
++    cld
++    lea esi, [esp+20]               ; the four arguments (flat: DS is SS's)...
++    mov di, MEGA_SEL_MXT
++    mov es, di
++    mov edi, mc3_hcargs
++    movsd
++    movsd
++    movsd
++    movsd                           ; ...to mc3_hcargs, for host_cb's SI
++    mov eax, esp
++    stosd                           ; mc3_s32: the stack `.back` takes again
++    mov [es:edi], ss
++    a16 lss esp, [es:mc3_k16]       ; mega_segcall32's frame
++    jmp word MEGA_SEL_CODE:mega_c32_hc16
++; .back - from mega_c32_in (CF = 0: a hostcall's return, and the first entry,
++; whose frame mega_segcall32 built) or mega_c32_irq16 (CF = 1); DS = MXT
++.back:
++    a16 lss esp, [mc3_s32]
++    jc .irqret
++    a16 mov eax, [mc3_ret]          ; host_cb's answer - or arg0, going in
++    a16 mov ebx, [mc3_ds32]         ; (BX: the upper half is the next cell's)
+     mov ds, bx
+     mov es, bx
+     mov fs, bx
+@@ -15751,138 +15761,76 @@ mega_c32_st_hcret:
+     pop esi
+     pop ebx
+     ret
+-
+-mega_c32_st_enter:
+-    mov edx, [dword mega_c32_entry]
+-    mov eax, [dword mega_c32_ret]
+-    lss esp, [dword mega_c32_esp]
+-    mov bx, [dword mega_c32_ds32]
+-    mov ds, bx
+-    mov es, bx
+-    mov fs, bx
+-    mov gs, bx
+-    sti
+-    jmp edx
+-
+-mega_c32_st_ret:
+-    cli
+-    mov bx, MEGA_SEL_MXT
+-    mov ds, bx
+-    mov [dword mega_c32_ret], eax
+-    xor esp, esp
+-    o16 lss sp, [dword mega_c32_ksp]
+-    db 0xEA
+-    dd mega_c32_done16
+-    dw MEGA_SEL_CODE
+-
+-mega_c32_st_irq:
+-    pushad
+-    push ds
+-    push es
+-    push fs
+-    push gs
+-    cld
+-    mov eax, [esp + 48]
+-    mov bx, MEGA_SEL_MXT
+-    mov ds, bx
+-    mov [dword mega_c32_ivecn], al
+-    mov [dword mega_c32_esp], esp
+-    mov [dword mega_c32_ss], ss
+-    xor esp, esp
+-    o16 lss sp, [dword mega_c32_ksp]
+-    db 0xEA
+-    dd mega_c32_irq16
+-    dw MEGA_SEL_CODE
+-mega_c32_st_irqret:
+-    lss esp, [dword mega_c32_esp]
++.irqret:
+     pop gs
+     pop fs
+     pop es
+     pop ds
+     popad
+-    add esp, 4
++    add esp, 4                      ; (the vector)
+     iretd
+-
+-mega_c32_st_exc:
++; .ret - where the entry returns: EAX its answer
++.ret:
+     cli
+-    mov eax, [esp + 0]
+-    mov edx, [esp + 8]
+     mov bx, MEGA_SEL_MXT
+     mov ds, bx
+-    or ax, 0x0100
+-    mov [dword mega_c32_fvec], ax
+-    mov [dword mega_c32_feip], edx
+-    xor esp, esp
+-    o16 lss sp, [dword mega_c32_ksp]
+-    db 0xEA
+-    dd mega_c32_done16
+-    dw MEGA_SEL_CODE
+-
+-mega_c32_st_unh:
+-    push dword 0
+-    push dword 0xFF
+-    jmp mega_c32_st_exc
+-
+-%macro MEGA32_EXC_NOERR 1
+-%%s:
+-    push dword 0
+-    push dword %1
+-    jmp mega_c32_st_exc
+-    times 16 - ($ - %%s) nop
+-%endmacro
+-
+-%macro MEGA32_EXC_ERR 1
+-%%s:
+-    push dword %1
+-    jmp mega_c32_st_exc
+-    times 16 - ($ - %%s) nop
+-%endmacro
+-
+-%macro MEGA32_IRQ_STUB 1
+-%%s:
+-    push dword %1
+-    jmp mega_c32_st_irq
+-    times 16 - ($ - %%s) nop
+-%endmacro
+-
+-mega_c32_st_exc0:
+-    MEGA32_EXC_NOERR 0
+-    MEGA32_EXC_NOERR 1
+-    MEGA32_EXC_NOERR 2
+-    MEGA32_EXC_NOERR 3
+-    MEGA32_EXC_NOERR 4
+-    MEGA32_EXC_NOERR 5
+-    MEGA32_EXC_NOERR 6
+-    MEGA32_EXC_NOERR 7
+-    MEGA32_EXC_ERR   8
+-    MEGA32_EXC_NOERR 9
+-    MEGA32_EXC_ERR   10
+-    MEGA32_EXC_ERR   11
+-    MEGA32_EXC_ERR   12
+-    MEGA32_EXC_ERR   13
+-    MEGA32_EXC_ERR   14
+-    MEGA32_EXC_NOERR 15
+-
+-mega_c32_st_irq0:
+-    MEGA32_IRQ_STUB 0x20
+-    MEGA32_IRQ_STUB 0x21
+-    MEGA32_IRQ_STUB 0x22
+-    MEGA32_IRQ_STUB 0x23
+-    MEGA32_IRQ_STUB 0x24
+-    MEGA32_IRQ_STUB 0x25
+-    MEGA32_IRQ_STUB 0x26
+-    MEGA32_IRQ_STUB 0x27
+-
+-mega_c32_st_irq8:
+-    MEGA32_IRQ_STUB 0x70
+-    MEGA32_IRQ_STUB 0x71
+-    MEGA32_IRQ_STUB 0x72
+-    MEGA32_IRQ_STUB 0x73
+-    MEGA32_IRQ_STUB 0x74
+-    MEGA32_IRQ_STUB 0x75
+-    MEGA32_IRQ_STUB 0x76
+-    MEGA32_IRQ_STUB 0x77
+-mega_c32_stubs_end:
++    a16 mov [mc3_ret], eax
++.home:
++    a16 lss esp, [mc3_k16]
++    jmp word MEGA_SEL_CODE:mega_c32_done16
++; .unh - every vector the IDT does not route: FFh, as an exception
++.unh:
++    push byte -1
++; .exc - [ESP] = the vector (an interrupt gate: IF = 0), then an error code
++; for 08h and 0Ah-0Eh, then EIP
++.exc:
++    pop eax
++    pop edx
++    mov ecx, 0x7D00                 ; (the six that push an error code; FFh
++    bt ecx, eax                     ; reads bit 31)
++    jnc .noerr
++    pop edx
++.noerr:
++    mov ah, 1                       ; 100h | the vector
++    mov bx, MEGA_SEL_MXT
++    mov ds, bx
++    a16 mov [mc3_fvec], ax
++    a16 mov [mc3_feip], edx
++    jmp short .home
++MC3_T1LEN   equ $ - mega_c32_t      ; (the 32 generated stubs lie here)
++; .irq - [ESP] = the vector, over the interrupt's own frame
++.irq:
++    pushad
++    push ds
++    push es
++    push fs
++    push gs
++    cld
++    movzx ebx, byte [esp+48]        ; BX = the vector, for mega_c32_irq16
++    mov ax, MEGA_SEL_MXT
++    mov ds, ax
++    a16 mov [mc3_s32], esp
++    a16 mov [mc3_s32+4], ss
++    a16 lss esp, [mc3_k16]
++    jmp word MEGA_SEL_CODE:mega_c32_irq16
++MC3_T2LEN   equ $ - .irq
++MC3_BACK    equ .back - mega_c32_t
++MC3_RET     equ .ret - mega_c32_t
++MC3_UNH     equ .unh - mega_c32_t
++MC3_EXC     equ .exc - mega_c32_t
++; the generated stubs' first dwords: 6Ah, the vector, EBh, the jump - an
++; exception's back to `.exc`, an IRQ's on over the fifteen after it to `.irq`
++MC3_E0      equ 0x00EB006A | (((MC3_EXC - MC3_T1LEN - 4) & 0xFF) << 24)
++MC3_I0      equ 0x00EB206A | ((64 - 4) << 24)
++%if MC3_T1LEN - MC3_EXC + 64 > 128
++  %error "the sixteenth exception stub's short jump cannot reach `.exc`"
++%endif
++%if MC3_T1LEN > 255 || MC3_T2LEN > 255 || MEGA32_STUB_OFF + MC3_T1LEN + 128 + MC3_T2LEN > 0x1000
++  %error "SEG_CALL32's stubs outgrew their counts or the record's 4KB scratch"
++%endif
++%if mc3_s32 != mc3_hcargs + 16
++  %error "os88_hostcall's stub stores mc3_s32 straight after mc3_hcargs"
++%endif
+ bits 16
+ cpu 286
+ section .text

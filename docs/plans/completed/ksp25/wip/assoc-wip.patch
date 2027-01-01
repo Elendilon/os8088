@@ -1,0 +1,1621 @@
+diff --git a/kernel/assoc.inc b/kernel/assoc.inc
+index f026835ed..3d3f510a7 100644
+--- a/kernel/assoc.inc
++++ b/kernel/assoc.inc
+@@ -195,6 +195,70 @@ section .cold                   ; cold code (SPEC.md 2.6): resident, but in a
+                                 ; (loader.inc, files.inc, diskw.inc) are cold
+                                 ; too, so those calls are NEAR from here
+ 
++; -----------------------------------------------------------------------------
++; asc_inkck - is this run of words ENTIRELY ZERO? (module internal)
++; in:  ES:SI -> the words, CX = how many (never 0: a `repe` over no words
++;      leaves the flags it found)
++; out: ZF = 1 = every word was zero; SI and DI preserved
++; clobbers: AX, CX, flags
++;
++; SPEC.md 54.2's UNRESOLVED SENTINEL and SPEC.md 54.7.3's ICONLESS one are the
++; same question asked of different lengths - four words of a glyph, sixteen of
++; an icon's data plane - and it was written out three times: in
++; assoc_glyph_take, in asc_body_glyph and again in the absorb, where the third
++; copy reads the same sixteen words as the second. `pop` writes no flag, so
++; the answer survives the unwind.
++;
++; A SCAN, not an OR of every word (kernel size pass 25, -5): `repe scasw`
++; against a zero AX stops at the first word with ink in it and leaves ZF = 1
++; only when there was none - the same answer, in fewer bytes and, on a real
++; icon, a fraction of the words. It reads ES:DI, so DI is what is banked and
++; SI is never moved; DF = 0 is SPEC.md 1's, as assoc_padcpy's lodsb has it.
++; All three callers reload or never read AX and CX - the glyph take and the
++; row take load their next CX themselves, asc_gly_pair falls into
++; assoc_reduce, which opens on its own.
++; -----------------------------------------------------------------------------
++asc_inkck:
++    push di
++    mov di, si
++    xor ax, ax
++    repe scasw
++    pop di
++    ret
++
++; -----------------------------------------------------------------------------
++; assoc_glyph_take - a SHIPPED glyph into a slot, unless it is blank
++;                    (SPEC.md 54.3.2)
++; in:  ES:SI -> eight glyph bytes, DI -> the slot's eight in the kernel
++; out: ZF=0 = copied, SI and DI past the eight; ZF=1 = they were all zero,
++;      nothing was written and SI and DI are as they came - which is what
++;      both callers go on to reduce from
++; clobbers: AX, CX, flags (and SI and DI on the copied arm)
++;
++; ZF and not CF (kernel size pass 21, -2: the `stc` and the `clc`):
++; asc_inkck's ZF is the blank answer as it stands, and the copy ends in
++; assoc_stage's `inc di`, which cannot reach 0 - DI is past a glyph in .text.
++;
++; All-zero is the UNRESOLVED sentinel (54.2) on both sides: in an image the
++; tool refuses it, and in a cache row it is how a package that ships no glyph
++; says so - so the caller reduces the icon instead. Two loops rather than one
++; copy-and-OR, because a zero copied over a glyph another volume already
++; resolved would un-resolve it (54.7.3's rule).
++;
++; NEITHER LOOP IS THIS ROUTINE'S OWN: the blank test is asc_inkck above and
++; the copy is SPEC.md 20.2's staging idiom below, which is ES:SI -> DS:DI and
++; exactly what a glyph in a cache row, a store row or an image needs - so
++; this FALLS INTO assoc_stage8, and its `ret` is the blank arm's too. It had
++; a whole ladder frame (`call kentc_di` ... `jmp kretc_di`) for two callers -
++; assoc_img_glyph and asc_gly_pair - that read no register but SI and DI
++; after it, and those only on the arm that moves neither (kernel size pass
++; 25, -7).
++; -----------------------------------------------------------------------------
++assoc_glyph_take:
++    mov cx, 4
++    call asc_inkck
++    jz assoc_stage.ret          ; blank: nothing written, SI and DI kept
++
+ ; -----------------------------------------------------------------------------
+ ; assoc_stage - CX bytes of ES:SI into the kernel at DI (SPEC.md 20.2's
+ ;               staging idiom, written once)
+@@ -210,42 +274,22 @@ section .cold                   ; cold code (SPEC.md 2.6): resident, but in a
+ ; are a directory cluster WORD and a volume BYTE, and a cluster of 0x6C6C
+ ; would quietly become 0x4C4C. Everything else reaching here is already
+ ; uppercase, being FAT-derived or a declared block.
++;
++; `es lodsb` for the load and the step (kernel size pass 25, -2, and faster:
++; one two-byte instruction for a three-byte and a one-byte). ONE prefix on a
++; string op that is not repeated, so an interrupt has nothing to lose; DF = 0
++; is SPEC.md 1's.
+ ; -----------------------------------------------------------------------------
+ ; assoc_stage8: the same, with the `mov cx, 8` its callers
+ ; spelt at the call (kernel size pass 14: it falls into the body)
+ assoc_stage8:
+     mov cx, 8
+ assoc_stage:
+-    mov al, [es:si]
++    es lodsb
+     mov [di], al
+-    inc si
+     inc di
+     loop assoc_stage
+-    ret
+-
+-; -----------------------------------------------------------------------------
+-; asc_inkck - is this run of words ENTIRELY ZERO? (module internal)
+-; in:  ES:SI -> the words, CX = how many (never 0 - the body ends in `loop`)
+-; out: ZF = 1 = every word was zero; SI preserved
+-; clobbers: AX, CX (CX = 0), flags
+-;
+-; SPEC.md 54.2's UNRESOLVED SENTINEL and SPEC.md 54.7.3's ICONLESS one are the
+-; same question asked of different lengths - four words of a glyph, sixteen of
+-; an icon's data plane - and it was written out three times: in
+-; assoc_glyph_take, in asc_body_glyph and again in the absorb, where the third
+-; copy reads the same sixteen words as the second. `pop` writes no flag, so
+-; the answer survives the unwind.
+-; -----------------------------------------------------------------------------
+-asc_inkck:
+-    push si                     ; SI alone (kernel size pass 18, -3): all three
+-    xor ax, ax                  ; callers reload or never read AX and CX - the
+-.w:                             ; glyph take and the row take load their next
+-    or ax, [es:si]              ; CX themselves, assoc_reduce opens on the
+-    inc si                      ; ladder - and SI is what each reads next
+-    inc si
+-    loop .w
+-    or ax, ax
+-    pop si
++.ret:
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+@@ -253,16 +297,19 @@ asc_inkck:
+ ; in:  BL = the app slot (BH is zeroed here, so BL alone is enough)
+ ; out: DI -> its eight glyph bytes, and CF = 0: a slot is < ASSOC_NAPP, so
+ ;      the product leaves AH 0 (MUL's CF) and the add lands inside the table
+-;      (asserted below) - assoc_app_new's ret reads it (kernel size pass 21).
+-;      AX, BX and CX preserved; ZF and the rest are not
++;      (asserted below). BX and CX preserved; ZF and the rest are not
++; clobbers: AX - the product, and then whatever DI held. It was banked for
++;      assoc_app_new alone, which finds its glyph off the stem row now; the
++;      five callers left - assoc_locate, assoc_note_app_x, osapi_assoc_set_x
++;      and asc_gly_pair here, dsk_docpass's compose and ico_key_doc in
++;      disk.inc - each write AX before they read it, or never read it
++;      (kernel size pass 25, -2)
+ ; -----------------------------------------------------------------------------
+ assoc_glyph_di:
+-    push ax
+     mov al, 8                   ; slot * 8 by the BYTE multiply, which reads
+     mul bl                      ; BL alone and writes AX alone - no BH to zero
+     add ax, assoc_glyph         ; and no shift count to bank (kernel size
+     xchg di, ax                 ; pass 10, -5)
+-    pop ax
+     ret
+ %if ASSOC_NAPP * 8 > 255
+   %error "assoc_glyph_di answers CF = 0 out of a byte product: slot * 8 must fit AL"
+@@ -271,26 +318,32 @@ assoc_glyph_di:
+ ; -----------------------------------------------------------------------------
+ ; assoc_hint_here - this app slot was just SEEN here (SPEC.md 54.4.2 rung 1)
+ ; in:  BL = the app slot, BH = 0
+-; out: CF = 0 - the `shl` of a slot below 8000h, which assoc_locate's .known
+-;      answers with (kernel size pass 21). BX preserved; AX clobbered, which
+-;      every caller already spent
++; out: CF = 0, which assoc_locate's .known answers with (kernel size pass
++;      21). BX preserved; AX and SI clobbered, which every caller already
++;      spent - assoc_note_app_x and asc_take_x load SI next, assoc_locate
++;      leaves through its ladder, and CTRL.DRV's cp_brw_done holds nothing
++;      in it
+ ;
+ ; The hint is [disk_drive] and [dsk_cwd] - the volume and directory that are
+ ; CURRENT at the moment of the call - so it is only ever correct where the
+ ; program was actually found or read.
++;
++; THE WORD INDEX IS BX + SI, as asc_use_x's seed and assoc_locate spell it:
++; it was `push bx / shl bx, 1 / ... / pop bx`, four bytes to double a
++; register and put it back, and the `shl` was also the CF = 0 - which is a
++; `clc` of its own now (kernel size pass 25, -1)
+ ; -----------------------------------------------------------------------------
+ assoc_hint_here:
+-    push bx
+     mov al, [disk_drive]
+     mov [assoc_drv+bx], al
+-    shl bx, 1
++    mov si, bx
+     mov ax, [dsk_cwd]
+-    mov [assoc_clus+bx], ax
++    mov [assoc_clus+bx+si], ax
+ %ifdef OS88_FAT32
+     mov ax, [dsk_cwd+2]         ; ...whole (SPEC.md 19.12.3)
+-    mov [assoc_cluh+bx], ax
++    mov [assoc_cluh+bx+si], ax
+ %endif
+-    pop bx
++    clc
+     ret
+ 
+ ; -----------------------------------------------------------------------------
+@@ -339,49 +392,57 @@ assoc_ext_of:
+ ; -----------------------------------------------------------------------------
+ ; assoc_stem_of - the 8.3 STEM of a staged display name (SPEC.md 54.2)
+ ; in:  SI -> the NUL-padded display name
+-; out: DI -> 8 space-padded bytes in assoc_stemb (always succeeds)
+-; clobbers: DI (the output), flags
++; out: DI -> 8 space-padded bytes in assoc_stemb (always succeeds); SI kept
++; clobbers: AL, CX (it comes back 0), DI (the output), flags
++;
++; IT FALLS INTO assoc_padcpy, which is the whole of it (kernel size pass 25,
++; -8: a call, a `ret` and the AX and CX it banked round them). Nobody held
++; either: assoc_note_app_x and asc_take_x take the slot in AL next,
++; ico_key_of (disk.inc) has stored its AX and sets CX with its own copy,
++; ld_pkg_byname (loader.inc) arrives with CX = 0 out of assoc_stage and gets
++; CX = 0 back, and CTRL.DRV's cp_brw_done reads AL from assoc_app_get after.
+ ; -----------------------------------------------------------------------------
+ assoc_stem_of:
+-    push ax
+-    push cx
+     mov di, assoc_stemb
+     mov cx, 8
+-    call assoc_padcpy
+-    pop cx
+-    pop ax
+-    ret
+ 
+ ; -----------------------------------------------------------------------------
+ ; assoc_padcpy - up to CX bytes of a display name at SI into DI, stopping at a
+ ;                NUL or a dot, the rest of the CX padded with spaces
+ ; in:  SI -> the source, DI -> the field, CX = its width (never 0)
+ ; out: the field written; SI AND DI PRESERVED
+-; clobbers: AL, CX, flags
++; clobbers: AL, CX (0), flags
+ ;
+ ; The body assoc_stem_of and assoc_ext_of share (kernel size pass 5): a stem
+ ; stops at the dot and an extension, taken from past the LAST dot, never meets
+ ; one - so one copier answers both, and the extension's own pre-pad and copy
+ ; loop went with it.
++;
++; ONE LOOP, AND THE PAD IS THE COPY OF A SPACE (kernel size pass 25, -5): at
++; a NUL or a dot SI steps BACK onto it, so every pass after the first stop
++; reads that same byte and stores a space in its place - where a second loop,
++; and a jump over it for a name that filled the field, used to pad. A pad
++; byte costs one more `lodsb` and two branches than it did (83 clocks against
++; 36 on the 8088: 70 us for the longest pad, a one-letter stem's seven bytes,
++; once a listed package), and a name that fills its field never takes the
++; stop at all.
+ ; -----------------------------------------------------------------------------
+ assoc_padcpy:
+     push si
+     push di
+-.copy:                          ; the copy first, then the PAD over what is
+-    lodsb                       ; left of the SAME counter - one walk, not two
+-    or al, al                   ; (lodsb, kernel size pass 18, -2: the SI it
+-    jz .pad                     ; steps past a stopping byte is the banked
+-    cmp al, '.'                 ; one's to restore)
+-    je .pad
++.copy:
++    lodsb                       ; (lodsb, kernel size pass 18, -2: the SI it
++    or al, al                   ; steps is the banked one's to restore)
++    jz .stop
++    cmp al, '.'
++    jne .put
++.stop:
++    dec si                      ; stay ON the stopping byte: the rest is pad
++    mov al, ' '
++.put:
+     mov [di], al
+     inc di
+     loop .copy
+-    jmp short .done             ; exactly full: `loop` falls through at CX = 0
+-.pad:                           ; and entering .pad there would pad 65,536
+-    mov byte [di], ' '          ; bytes
+-    inc di
+-    loop .pad
+-.done:
+     pop di
+     pop si
+     ret
+@@ -494,6 +555,12 @@ assoc_slot_of:
+ ; -----------------------------------------------------------------------------
+ ; assoc_app_di: the same, with the `mov si, di` its callers
+ ; spelt at the call (kernel size pass 14: it falls into the body)
++; assoc_stem_app: ...and with the `call assoc_stem_of` that staged the stem
++; DI names, for a caller holding a display name in SI - assoc_note_app_x and
++; asc_take_x spelt the pair (kernel size pass 25, -3). SI -> assoc_stemb out
++; of it, AL, CX and DI assoc_stem_of's
++assoc_stem_app:
++    call assoc_stem_of
+ assoc_app_di:
+     mov si, di
+ assoc_app_of:
+@@ -507,13 +574,89 @@ assoc_app_of:
+     pop dx
+     pop cx
+     pop bx
++.ret:                           ; (assoc_img_glyph's and asc_gly_pair's too)
+     ret
+ 
++; -----------------------------------------------------------------------------
++; assoc_img_glyph - a slot's glyph out of a package IMAGE (SPEC.md 54.3.2)
++; in:  ES:SI -> the image's header (a first sector in LOW_SEG, or a package's
++;      own segment at 0), DI -> the slot's eight glyph bytes
++; out: nothing
++; clobbers: AX, BX, CX, DX, SI, DI, flags - both callers (assoc_note_app_x
++;      and osapi_assoc_set_x) leave through their ladders after it and read
++;      no register on the way, so the SI it banked, and the two frames under
++;      it, banked for nobody (kernel size pass 25)
++;
++; The block the package SHIPS when its flags say so, else the icon's data
++; plane REDUCED (54.3). Both image-shaped writers - the harvest and a runtime
++; claim - come through here, so they cannot disagree. The tool requires the
++; icon and the association block in front of the glyph, which is what fixes
++; it at LD_H_GLYPH; a foreign file that sets the bit without them wears eight
++; bytes of its own code, which is a wrong picture and nothing worse.
++; -----------------------------------------------------------------------------
++assoc_img_glyph:
++    test byte [es:si+LD_H_FLAGS], LD_HF_GLYPH
++    jz .reduce
++    add si, LD_H_GLYPH
++    call assoc_glyph_take
++    jnz assoc_app_of.ret        ; ZF = 0: copied
++    sub si, LD_H_GLYPH          ; blank after all: as if it shipped none (the
++.reduce:                        ; take moved neither pointer)
++    add si, LD_HDR_SIZE + 32    ; the DATA plane of the embedded icon
++    jmp short assoc_reduce
++
++; -----------------------------------------------------------------------------
++; asc_gly_pair - a slot's glyph out of a BODY with the SHIPPED eight behind it
++; in:  ES:SI -> the 64-byte icon body, BL = the slot
++; out: nothing
++; clobbers: AX, BX, CX, DX, SI, DI, flags - ES is kept, which is the one
++;      thing its two callers hold across it: asc_use_x's seed pops its row
++;      and count straight after, asc_take_x leaves through its ladder. It
++;      banked all six for them (kernel size pass 25)
++;
++; **ONE WALKER FOR TWO STORES.** The shipped glyph, else the body reduced
++; (SPEC.md 54.3.2) - and that ladder was written twice, here for an ASSOC.DAT
++; row and again in asc_take for SPEC.md 25.9's store row, whose own comment
++; said *"asc_row_glyph one routine along does exactly this out of a CACHE
++; row"* (asc_row_glyph itself went with ASSOC.DAT version 1, whose rows had
++; no glyph column: every cache row is this pair now, and asc_seed calls it). It is the same code because it is the same layout: ASC_ROWGLY -
++; ASC_ROWICO and ICO_R_GLYPH - ICO_R_BODY are both 64, which disk.inc asserts
++; at the point both constants exist.
++;
++; Getting it wrong is not a missing icon but a WORSE one: the reduction of a
++; CRT icon is an empty block, so an arm that reduced where a glyph was shipped
++; would DOWNGRADE a slot the seed had already resolved.
++; -----------------------------------------------------------------------------
++asc_gly_pair:
++    call assoc_glyph_di         ; DI -> the slot's glyph
++    add si, ASC_ROWGLY - ASC_ROWICO
++    call assoc_glyph_take
++    jnz assoc_app_of.ret        ; ZF = 0: the shipped eight were taken
++    ; ...REDUCED INSTEAD (SPEC.md 54.7.3), out of the body's DATA plane. This
++    ; was asc_body_glyph, split out so a store hit could reach it; the store
++    ; hit comes through this walker now (asc_take), so it had one caller and
++    ; is inline (size pass 9). A STORE row carries no glyph column, so for it
++    ; the reduce is the whole of what is there - and one body of code either
++    ; way is what stops a seeded glyph and a hit's disagreeing about what the
++    ; ICONLESS sentinel is.
++    sub si, ASC_ROWGLY - ASC_ROWICO - 32    ; -> body + 32, the DATA plane
++    mov cx, 16
++    call asc_inkck              ; an all-zero body is the ICONLESS sentinel:
++    jz assoc_app_of.ret         ; leave the glyph alone rather than blanking
++                                ; one another volume resolved - and a body
++                                ; with ink in it FALLS INTO the reduce. The
++                                ; three `ret`s this and assoc_img_glyph want
++                                ; are assoc_app_of's, the byte in front of
++                                ; them both
++
+ ; -----------------------------------------------------------------------------
+ ; assoc_reduce - a 16x16 icon's DATA plane -> the 8x8 glyph (SPEC.md 54.3)
+ ; in:  ES:SI -> 16 data words (bit 15 = leftmost), DI -> 8 bytes in the
+ ;      kernel segment
+-; out: nothing (all registers preserved)
++; out: nothing
++; clobbers: AX, BX, CX, DX, SI, DI, flags - reached only as the last thing
++;      assoc_img_glyph and asc_gly_pair do, whose own callers read nothing
++;      after them, so its ladder frame went (kernel size pass 25)
+ ;
+ ; MAJORITY of each 2x2 block: it lights if two or more of its four source
+ ; pixels are ink. OR-of-4 turns a typical 40%-ink icon into a near-solid blob
+@@ -524,94 +667,39 @@ assoc_app_of:
+ ;
+ ; ES rather than DS because the source is usually LOW_SEG (the harvest's
+ ; sector buffer), which SPEC.md 2.1 forbids reaching through DS.
++;
++; NO COUNTER FOR THE COLUMNS, AND A ZERO IN CH (kernel size pass 25, -12 and
++; about a fifth fewer clocks a glyph): the output byte starts as a SENTINEL
++; bit that the eighth `rcl` shifts out into the carry, so the column loop
++; ends on `jnc` and CX is free to count the ROWS with `loop` - eight of
++; them, so CH is 0 for the whole walk and each `adc bh, ch` is two bytes
++; where `adc bh, 0` was three. The two source rows come by `es lodsw`, which
++; steps SI itself (DF = 0 is SPEC.md 1's); which row lands in AX and which in
++; DX does not matter to a count.
+ ; -----------------------------------------------------------------------------
+ assoc_reduce:
+-    call kentc_di               ; KENT: push ax..di
+-
+-
+-
+-
+-
+-    mov ch, 8                   ; output rows left
++    mov cx, 8                   ; output rows left, and CH = 0
+ .row:
+-    mov ax, [es:si]             ; the two source rows this one reduces
+-    mov dx, [es:si+2]
+-    mov cl, 8                   ; output columns left; BL, the output byte,
+-.col:                           ; is built MSB first by the rcl below and all
+-    mov bh, -2                  ; eight bits are ours by the end, so it starts
+-    shl ax, 1                   ; as anything. BH = how many of the four are
+-    adc bh, 0                   ; ink, LESS TWO...
++    es lodsw                    ; the two source rows this one reduces
++    xchg dx, ax
++    es lodsw
++    mov bl, 1                   ; the output byte, built MSB first by the rcl
++.col:                           ; below: the 1 is out after eight of them
++    mov bh, 0x7E                ; BH = how many of the four are ink, PLUS
++    shl ax, 1                   ; 7Eh...
++    adc bh, ch
+     shl ax, 1
+-    adc bh, 0
++    adc bh, ch
+     shl dx, 1
+-    adc bh, 0
++    adc bh, ch
+     shl dx, 1
+-    adc bh, 0
+-    cmp bh, 0x80                ; ...so it is 0..2 (CF = 1, lit) for two or
+-    rcl bl, 1                   ; more and 0xFE/0xFF (CF = 0) for fewer, and
+-    dec cl                      ; the carry IS the bit (kernel size pass 10,
+-    jnz .col                    ; -7)
+-    mov [di], bl
+-    inc di
+-    add si, 4                   ; two source rows per output row
+-    dec ch
+-    jnz .row
+-    jmp kretc_di
+-
+-; -----------------------------------------------------------------------------
+-; assoc_glyph_take - a SHIPPED glyph into a slot, unless it is blank
+-;                    (SPEC.md 54.3.2)
+-; in:  ES:SI -> eight glyph bytes, DI -> the slot's eight in the kernel
+-; out: ZF=0 = copied; ZF=1 = they were all zero and nothing was written (all
+-;      registers preserved). ZF and not CF (kernel size pass 21, -2: the `stc` and the `clc`):
+-;      asc_inkck's ZF is the blank answer as it stands, and the copy ends in
+-;      assoc_stage's `inc di`, which cannot reach 0 - DI is past a glyph in
+-;      .text
+-;
+-; All-zero is the UNRESOLVED sentinel (54.2) on both sides: in an image the
+-; tool refuses it, and in a cache row it is how a package that ships no glyph
+-; says so - so the caller reduces the icon instead. Two loops rather than one
+-; copy-and-OR, because a zero copied over a glyph another volume already
+-; resolved would un-resolve it (54.7.3's rule).
+-; -----------------------------------------------------------------------------
+-assoc_glyph_take:
+-    call kentc_di
+-    mov cx, 4                   ; NEITHER LOOP IS THIS ROUTINE'S OWN: the
+-    call asc_inkck              ; blank test is asc_inkck above and the copy
+-    jz .out                     ; is SPEC.md 20.2's staging idiom, which is
+-    call assoc_stage8           ; ES:SI -> DS:DI and exactly what a glyph in a
+-                                ; cache row, a store row or an image needs.
+-                                ; Both advance SI and this routine banks it
+-.out:                           ; anyway. (`pop`s keep the ZF either way.)
+-    jmp kretc_di
+-
+-; -----------------------------------------------------------------------------
+-; assoc_img_glyph - a slot's glyph out of a package IMAGE (SPEC.md 54.3.2)
+-; in:  ES:SI -> the image's header (a first sector in LOW_SEG, or a package's
+-;      own segment at 0), DI -> the slot's eight glyph bytes
+-; out: nothing (all registers preserved)
+-;
+-; The block the package SHIPS when its flags say so, else the icon's data
+-; plane REDUCED (54.3). Both image-shaped writers - the harvest and a runtime
+-; claim - come through here, so they cannot disagree. The tool requires the
+-; icon and the association block in front of the glyph, which is what fixes
+-; it at LD_H_GLYPH; a foreign file that sets the bit without them wears eight
+-; bytes of its own code, which is a wrong picture and nothing worse.
+-; -----------------------------------------------------------------------------
+-assoc_img_glyph:
+-    push si
+-    test byte [es:si+LD_H_FLAGS], LD_HF_GLYPH
+-    jz .reduce
+-    add si, LD_H_GLYPH
+-    call assoc_glyph_take
+-    jnz .out                    ; ZF = 0: copied
+-    pop si                      ; blank after all: as if it shipped none - the
+-    push si                     ; header off our own frame (kernel size pass
+-.reduce:                        ; 21, -1 against a `sub si, imm8`)
+-    add si, LD_HDR_SIZE + 32    ; the DATA plane of the embedded icon
+-    call assoc_reduce
+-.out:
+-    pop si
++    adc bh, ch
++    shl bh, 1                   ; ...so bit 7 is set for two or more (80h to
++    rcl bl, 1                   ; 82h) and clear for fewer, and the shift
++    jnc .col                    ; that reads it makes the carry the bit
++    mov [di], bl                ; (it was 0..2 against 0FEh/0FFh and a `cmp`:
++    inc di                      ; kernel size pass 10)
++    loop .row
+     ret
+ 
+ ; assoc_compose - a document icon for one app slot (SPEC.md 54.3) - is written
+@@ -653,9 +741,9 @@ assoc_note_app_x:
+     call kentc_di               ; KENT: push ax..di
+     mov dh, [assoc_hflags]      ; DH = the header's flags, banked once: every
+                                 ; callee below preserves DX
+-    call assoc_stem_of          ; DI -> assoc_stemb. The entry in SI is not
+-    call assoc_app_di           ; wanted again, and the ladder restores it
+-    jnc .haveslot
++    call assoc_stem_app         ; its stem staged and looked up. The entry in
++                                ; SI is not wanted again, and the ladder
++    jnc .haveslot               ; restores it
+     test dh, 2                  ; no slot yet - but a package that DECLARES
+     jz .out                     ; extensions is asking for one (SPEC.md 54.6)
+     call assoc_app_new          ; (assoc_stemb still holds its stem)
+@@ -669,12 +757,12 @@ assoc_note_app_x:
+     jz .based
+     add si, 64
+ .based:
+-    mov cl, [es:si]             ; the count
+-    cmp cl, ASSOC_DECLMAX
++    es lodsb                    ; the count, and SI past it (kernel size pass
++    cmp al, ASSOC_DECLMAX       ; 25, -3: AX is spent - the slot is in DL)
+     ja .nodecl                  ; a corrupt count declares nothing
+-    xor ch, ch
++    cbw                         ; (at most ASSOC_DECLMAX: AH = 0)
++    xchg cx, ax
+     jcxz .nodecl
+-    inc si
+ .one:
+     push cx
+     call assoc_ext_take         ; ...and the table being full drops the rest
+@@ -797,9 +885,11 @@ assoc_post_x:
+                                 ; repoint a post still waiting for assoc_run
+     mov di, assoc_doc           ; stage the document's own name - files.inc's
+     mov cx, 12                  ; bounded, always-terminated copy (SPEC.md 4),
+-    call fm_ncpy                ; into a 13-byte buffer with CX = 12
+-    clc
+-.out:
++    call fm_ncpy                ; into a 13-byte buffer with CX = 12 - and its
++                                ; CF = 0 is the answer: the last flag it
++                                ; writes is an `or al, al` on every path
++                                ; (fdlg_cpy's callers read the same - kernel
++.out:                           ; size pass 25, -1: the `clc`)
+     jmp kretc_di                ; (pops touch no flag: CF is the answer)
+ 
+ ; -----------------------------------------------------------------------------
+@@ -825,7 +915,7 @@ assoc_post_x:
+ ; assoc_go - stand at (DL, AX) to look a name up (SPEC.md 54.4.2.1)
+ ; in:  DL = volume, AX = directory cluster (0 = the root)
+ ; out: CF=0 = standing there; CF=1 = not reachable
+-; clobbers: AX, CF
++; clobbers: AX, BX, CF
+ ;
+ ; **dsk_goto AND NOT dsk_chdir_q**, which is the whole of the first half. A
+ ; locate walks FOLDERS of one volume - the document's, then that volume's root,
+@@ -847,27 +937,41 @@ assoc_post_x:
+ ; condemn the volume it names. DVOL_MAX is 8 on kern_big, which is exactly a
+ ; byte; disk.inc asserts it, being where DVOL_MAX is defined.
+ ; -----------------------------------------------------------------------------
++; assoc_go0: the same, at the volume's ROOT - the `xor ax, ax` (and, where
++; a folder is two words, the zeroed [dsk_ch]) three of its four callers spelt
++; in front of the call (kernel size pass 25: it falls into the body)
++assoc_go0:
++    xor ax, ax
++%ifdef OS88_FAT32
++    mov [dsk_ch], ax
++%endif
+ assoc_go:
+-    push bx
+-    push cx
++    push cx                     ; CX alone: the sweep's, through assoc_tryvol
++                                ; and assoc_tryext. BX was banked too, for
++                                ; nobody - assoc_try's ladder restores it,
++                                ; assoc_tryfold takes dskw_stat's BX next,
++                                ; assoc_tryvol loads it and assoc_tryext
++                                ; answers in it (kernel size pass 25, -2)
+     mov cl, dl
+     mov ch, 1
+     shl ch, cl                  ; CH = this volume's bit
+     test [assoc_dead], ch
+     jnz .stc
+-    mov bx, ax
+-    mov al, dl                  ; dsk_goto takes AL = volume, BX = cluster
++    xchg bx, ax                 ; dsk_goto takes AL = volume, BX = cluster -
++    mov al, dl                  ; and reads no AH (`xchg`, -1)
+     call dsk_goto
+     jnc .out
+-    cmp ax, FERR_NODISK
+-    jne .stc
++    dec ax                      ; FERR_NODISK, which is 1 - AX is a clobber
++    jnz .stc                    ; (-2 against a `cmp ax, imm8`)
+     or [assoc_dead], ch
+ .stc:
+     stc
+ .out:
+     pop cx
+-    pop bx
+     ret
++                                ; (FERR_NODISK is diskw.inc's, included
++                                ; after this file: filecp.inc, after both,
++                                ; carries the %error that pins it at 1)
+ 
+ ; -----------------------------------------------------------------------------
+ ; assoc_try - is the program in THIS directory? (one rung of SPEC.md 54.4)
+@@ -883,15 +987,17 @@ assoc_go:
+ ; cluster HINT safe: a cluster means nothing on a disk that has been swapped,
+ ; so the hint is only ever a place to look.
+ ; -----------------------------------------------------------------------------
+-; assoc_try_ix: the same, with the `shl bx, 1 / mov ax, [assoc_clus+bx]` its
+-; callers spelt at the call (kernel size pass 14: it falls into the body)
++; assoc_try_ix: the same, with the `mov ax, [assoc_clus + 2 * slot]` its
++; callers spelt at the call (kernel size pass 14: it falls into the body).
++; in: BX = DI = the slot, which is how both callers hold it - so the word's
++; index is BX + DI and nothing is doubled (kernel size pass 25, -2: the
++; `shl bx, 1`); BX comes back the slot still
+ assoc_try_ix:
+-    shl bx, 1
+ %ifdef OS88_FAT32
+-    mov ax, [assoc_cluh+bx]     ; AX:[dsk_ch], the high word through AX
++    mov ax, [assoc_cluh+bx+di]  ; AX:[dsk_ch], the high word through AX
+     mov [dsk_ch], ax
+ %endif
+-    mov ax, [assoc_clus+bx]
++    mov ax, [assoc_clus+bx+di]
+ assoc_try:
+     call kentc_di               ; KENT: push ax..di
+     call assoc_go               ; QUIET (SPEC.md 18.9): the question here is
+@@ -908,9 +1014,10 @@ assoc_try:
+ 
+ ; -----------------------------------------------------------------------------
+ ; assoc_tryfold - the same, one folder down from a volume's root
+-; in:  DL = volume, BL = 1 = APPS, 2 = GAMES - never 0: assoc_tryvol, its
+-;      one caller, sends a folderless program to BOTH and never to neither,
+-;      so the `or bl, bl / jz` that stood here was unreachable (size pass 5)
++; in:  DL = volume, SI -> the folder's NUL name: assoc_s_apps or
++;      assoc_s_games. assoc_tryvol, its one caller, names it outright - it
++;      passed BL = 1 or 2 and this picked the string, ten bytes here for a
++;      byte more at each of its two loads (kernel size pass 25, -8)
+ ; out: as assoc_try
+ ; clobbers: AX, BX, SI, CF - SI is assoc_sweep's proc's to spend (its one
+ ;      caller is assoc_tryvol, whose one caller is the sweep: kernel size pass
+@@ -919,25 +1026,16 @@ assoc_try:
+ assoc_tryfold:
+     push cx
+     push dx
+-    mov si, assoc_s_apps
+-    dec bl                      ; (BL is spent: dskw_stat answers in BX)
+-    jz .named
+-    add si, assoc_s_games - assoc_s_apps
+-.named:
+-    push si
+-    xor ax, ax                  ; the volume's root first
+-%ifdef OS88_FAT32
+-    mov [dsk_ch], ax
+-%endif
+-    call assoc_go               ; quiet, for assoc_try's reason
+-    pop si
++    push si                     ; (a redirected volume's goto spends SI)
++    call assoc_go0              ; the volume's root first - quiet, for
++    pop si                      ; assoc_try's reason
+     jc .no
+     call dskw_stat_x              ; AL = attribute, BX = the FOLDER's own first
+     jc .no                      ; cluster - no listing, no index and no staged
+                                 ; entry, where this used to want all three
+     test al, 0x10               ; ...and it must actually be a folder
+     jz .no
+-    mov ax, bx
++    xchg ax, bx                 ; (BX is spent: `xchg`, -1)
+     pop dx                      ; the volume, which dskw_stat clobbered (it
+     push dx                     ; answers DX:CX = size) - peeked back off our
+                                 ; own frame rather than kept in a spare
+@@ -983,13 +1081,11 @@ assoc_tryvol:
+ %ifdef OS88_FAT32
+     mov [dsk_ch], ax
+ %endif
+-    call assoc_try              ; the volume's root - and AX is still 0 after
+-    jnc .out                    ; it, assoc_try restoring AX on both exits
+-%ifdef OS88_FAT32
+-    mov [dsk_ch], ax            ; (but not [dsk_ch]: the stat set it)
+-%endif
+-    call assoc_go               ; standing on it - a word, being where the
++    call assoc_try              ; the volume's root
++    jnc .out
++    call assoc_go0              ; standing on it - a word, being where the
+                                 ; root's miss left us - or it would not mount
++                                ; (its own zeros: the stat set [dsk_ch])
+     jc .fold
+     call asc_use_x              ; ITS cache seeds the hints (54.7.1)...
+     mov bx, di
+@@ -998,12 +1094,12 @@ assoc_tryvol:
+     call assoc_try_ix
+     jnc .out
+ .fold:
+-    mov bl, 1                   ; ...then APPS, which is a built-in's own
++    mov si, assoc_s_apps        ; ...then APPS, which is a built-in's own
+     call assoc_tryfold          ; folder and a declared program's first
+     jnc .out
+     cmp di, ASSOC_NDEF          ; a built-in looks nowhere else: CF = 1 is
+     jb .out                     ; the miss, AX the folder's answer
+-    mov bl, 2                   ; ...and a declared one tries GAMES too
++    mov si, assoc_s_games       ; ...and a declared one tries GAMES too
+     jmp short assoc_tryfold     ; (its CF and AX are the answer: a tail call,
+ .out:                           ; size pass vsp1) - the CF both rungs answer in
+     ret
+@@ -1020,17 +1116,11 @@ assoc_tryvol:
+ ; compare (the asc_vol stamp), so the document's own volume costs nothing.
+ ; -----------------------------------------------------------------------------
+ assoc_tryext:
+-    xor ax, ax
+-%ifdef OS88_FAT32
+-    mov [dsk_ch], ax
+-%endif
+-    call assoc_go               ; the volume's root
+-    jc .out
++    call assoc_go0              ; the volume's root
++    jc assoc_tryvol.out         ; (the `ret` in front of this: -1)
+     call asc_use_x
+     mov si, assoc_doc
+     jmp assoc_slot_of
+-.out:
+-    ret
+ 
+ ; -----------------------------------------------------------------------------
+ ; assoc_sweep - ask every live volume one question, the document's own first
+@@ -1217,9 +1307,9 @@ assoc_locate:
+                                 ; program we actually located - AFTER the seed
+                                 ; on purpose, so a stale cached cluster for
+                                 ; THIS program loses to where it really is.
+-                                ; Its CF = 0 is the answer: the `shl` of a
+-.out:                           ; slot, which its header now promises (it was
+-    jmp kretc_di                ; a `clc` - kernel size pass 21, -1)
++                                ; Its CF = 0 is the answer, which its header
++.out:                           ; promises (kernel size pass 21: this site's
++    jmp kretc_di                ; own `clc` went)
+ 
+ ; -----------------------------------------------------------------------------
+ ; assoc_run - open the pending document (SPEC.md 54.4)
+@@ -1324,15 +1414,19 @@ assoc_run_x:
+     call assoc_locate           ; AX = the program's index, and we are in its
+     jc .nofile                  ; directory
+ 
+-    mov bx, [assoc_pwin]
+-    mov [ld_pwin], bx
++    mov ax, [assoc_pwin]        ; (through AX, which the locate spent: kernel
++    mov [ld_pwin], ax           ; size pass 25, -2)
+     mov byte [ld_painted], 0
+     mov byte [assoc_argp], 1    ; armed ACROSS the load and disarmed after,
+     mov si, assoc_fnb           ; '<STEM>.O88' - assoc_locate left us in its
+     call ld_run_name_x            ; directory and the name is what it matched
+                                 ; on, so no listing and no index (21.4)
+-    mov byte [assoc_argp], 0    ; a package launched later, by any route, must
+-                                ; never inherit this document
++    shr byte [assoc_argp], 1    ; a package launched later, by any route, must
++                                ; never inherit this document. 1 or 0 -> 0:
++                                ; the byte is the 1 stored above or the 0
++                                ; OSAPI_ARG_FILE's own `shr` left, and the
++                                ; compare below writes every flag (kernel
++                                ; size pass 25, -1)
+     cmp byte [assoc_dapp], ASSOC_FLUSH ; THE ENTRY PROC POSTED ANOTHER
+     jb .fwd                     ; PROGRAM for this document (SPEC.md 21.5.4)
+                                 ; and refused: a hand-on, not a failure - no
+@@ -1392,19 +1486,34 @@ assoc_run_x:
+     ; and the re-absorb re-points the extension at whoever declares it now.
+     ; The second miss falls through to the toast with assoc_fnb rebuilt by
+     ; the locate that missed, so a refused flush cannot leave it naming
+-    ; ASSOC.DAT. Bit 7 of [assoc_dead] is the once: volumes are 0..5 there
+-    test byte [assoc_dead], 0x80
+-    jnz .needs
+-    pop ax                      ; the slot the extension named...
+-    push ax
+-    call assoc_ownex            ; ONLY FOR THE EXTENSION'S OWN PROGRAM
+-    jc .needs                   ; (54.4.2.4) - AL the slot still
+-    or byte [assoc_dead], 0x80
+-    cbw                         ; (a slot is < ASSOC_NAPP: AH = 0. One byte
+-    mov bx, ax                  ; under `xor ah, ah`, which is what keeps
+-                                ; this addition EVEN - dsk_xfer and its hot
+-                                ; neighbours sit behind it in .cold, and
+-                                ; t_hotpar pins their parity)
++    ; ASSOC.DAT. Bit 7 of [assoc_dead] is the once.
++    ;
++    ; TESTED AND SET BY ONE `add` (kernel size pass 25, -5): 80h into a byte
++    ; whose bit 7 is clear sets it and carries nothing; into one whose bit 7
++    ; is set it carries out - the second miss - and clears the bit, which
++    ; nothing reads again: .needs is the run's end, and the next run's
++    ; .located or .banked stores the byte whole. It is set BEFORE the
++    ; extension is asked now, where it was set after; a run the ask refuses
++    ; ends at .needs the same way.
++    add byte [assoc_dead], 0x80
++    jc .needs
++    ; ONLY FOR THE EXTENSION'S OWN PROGRAM (54.4.2.4): does the extension of
++    ; assoc_doc name the slot banked on top of the stack? One
++    ; OSAPI_PKG_START NAMED (21.5.3) is not the extension's to replace: DOS
++    ; names WIN16 for an .EXE, the sweep answered DOS, and DOS forwarded
++    ; again, a DOS a round on the UI stack until it overflowed. It was
++    ; assoc_ownex, a routine of its own "so the short jumps across .nofile
++    ; stay short" - which they do with it written here since the `add`
++    ; above (kernel size pass 25, -10 with the `xor bh, bh` below)
++    mov si, assoc_doc
++    call assoc_slot_of          ; AL = the extension's slot
++    jc .needs
++    pop bx                      ; BL = the slot the extension named at .known
++    push bx
++    cmp al, bl
++    jne .needs
++    xor bh, bh                  ; BX = that slot (the word's high byte is
++                                ; whatever AH was when it was banked)
+     mov dl, [assoc_drv+bx]      ; ...and where that program was last seen,
+     cmp dl, 0xFF                ; or the document's own volume when it never
+     jne .rebuild                ; was
+@@ -1481,28 +1590,9 @@ assoc_run_x:
+ ; -----------------------------------------------------------------------------
+ ; (THE CODE IS assoc_run_x's .handover since size pass 9, its one caller.)
+ 
+-; assoc_ownex - CF=0 when the extension of assoc_doc names the slot its
+-; caller banked on top of its stack (assoc_run_x's .nofile, which pops it
+-; later). One OSAPI_PKG_START NAMED (21.5.3) is not the extension's to
+-; replace: DOS names WIN16 for an .EXE, the sweep answered DOS, and DOS
+-; forwarded again, a DOS a round on the UI stack until it overflowed
+-; (SPEC.md 54.4.2.4). Out of line so the short jumps across .nofile stay
+-; short - inline, two of them became five-byte pairs.
+-; in:  AL = the slot the caller banked (its `pop ax / push ax`)
+-; out: CF as above, AX as it came in. Clobbers BX, SI, DI
+-assoc_ownex:
+-    push ax
+-    mov si, assoc_doc
+-    call assoc_slot_of          ; AL = the extension's slot
+-    pop bx                      ; BL = the caller's (POP keeps CF)
+-    jc .r
+-    xor al, bl                  ; 0 when they are equal (CF = 0)...
+-    add al, 0FFh                ; ...and CF = 1 from any other (kernel size
+-.r:                             ; pass 20, -1 - which took the parity pad
+-    xchg ax, bx                 ; that stood after the `ret` with it: dsk_xfer
+-    ret                         ; and its hot neighbours behind this in .cold
+-                                ; stay at an even shift, t_hotpar)
+-                                ; AX = the caller's again (XCHG keeps CF)
++; assoc_ownex - does the extension of assoc_doc name the slot its caller
++; banked? - is written at assoc_run_x's .nofile, its one call, since kernel
++; size pass 25.
+ 
+ ; assoc_back - put the user's volume back where the document is. A failed
+ ; remount leaves that volume mount-failed at its root with the write gate
+@@ -1682,13 +1772,16 @@ osapi_assoc_set_x:
+                                 ; size pass 9): DL = slot, take the caller's
+                                 ; own icon. BX, SI and DI are kentc_di's to
+                                 ; restore, so the body banks nothing
+-    cmp word [es:0], 0x384F     ; 'O','8' - a package header, not a stray
++    xor si, si                  ; the image's header, at 0 of its own segment
++                                ; - FIRST, so the two tests below address it
++                                ; through SI (kernel size pass 25, -3; the
++                                ; flags it writes are banked above)
++    cmp word [es:si], 0x384F    ; 'O','8' - a package header, not a stray
+     jne .sgno
+-    test byte [es:3], 1         ; the embedded-icon flag (SPEC.md 20.2)
++    test byte [es:si+3], 1      ; the embedded-icon flag (SPEC.md 20.2)
+     jz .sgno
+     mov bl, dl
+-    call assoc_glyph_di
+-    xor si, si                  ; the image's header, at 0 of its own segment
++    call assoc_glyph_di         ; (SI is not its to touch)
+     call assoc_img_glyph        ; shipped or reduced (SPEC.md 54.3.2)
+ .sgno:
+     popf                        ; ...and if the answer CHANGED, every Disk
+@@ -1738,6 +1831,8 @@ osapi_assoc_set_x:
+ ; out: CF=0 and BX = the row with the extension written in; CF=1 = full;
+ ; clobbers CX (kernel size pass 18, -3: its two callers are assoc_ext_take,
+ ; which spends CX itself, and osapi_assoc_set_x's ladder, which reads none)
++; and DI, for the same two reasons (kernel size pass 25, -3: the bank, and
++; the copy's `ret` is this routine's)
+ assoc_ext_new:
+     mov bx, assoc_ext
+     mov cx, ASSOC_NEXT
+@@ -1749,64 +1844,62 @@ assoc_ext_new:
+     stc
+     ret
+ .take:
+-    push di                     ; disk.inc's counted copy (SPEC.md 4), which
+-    mov di, bx                  ; walks DI - and this routine does not
+-    mov cx, 3                   ; otherwise touch it
+-    call dsk_ncopy              ; ...and keeps the flags: CF = 0 is the `je`
+-    pop di                      ; that got here (kernel size pass 21, -1)
+-    ret
++    mov di, bx                  ; disk.inc's counted copy (SPEC.md 4), a tail
++    mov cx, 3                   ; call: it keeps the flags, so CF = 0 is the
++    jmp dsk_ncopy               ; `je` that got here (kernel size pass 21)
+ 
+ ; assoc_app_new - claim a free app slot for the stem in assoc_stemb.
+ ; out: CF=0 and AL = the slot (AH = 0), its stem written and its glyph
+ ;      cleared; CF=1 = every slot is taken
++; clobbers: CX, SI, DI - BX and DX are kept. It banked the first three and
++;      BX for nobody: assoc_note_app_x loads each before it reads it,
++;      osapi_assoc_set_x is inside its ladder, asc_use_x's merge has the row
++;      and the count on its stack, and CTRL.DRV's cp_brw_done reads AL
++;      (kernel size pass 25)
+ ;
+ ; A FREE SLOT'S SIDE STATE IS ALREADY ITS BUILD-TIME ONE, which is why only
+ ; the glyph is cleared (kernel size pass 5). No slot is ever freed - nothing
+ ; writes a stem's first byte back to 0 - and assoc_drv and assoc_clus are
+ ; written only for a slot a lookup FOUND, which a free one
+-; never is (assoc_scan skips it). The glyph is the exception worth its nine
++; never is (assoc_scan skips it). The glyph is the exception worth its seven
+ ; bytes: osapi_assoc_set takes the caller's icon into whatever slot
+ ; assoc_app_get handed back, and a caller passing a stem whose first byte is
+ ; 0 gets a slot that still reads as free - so the next program to take it
+ ; must not wear that picture.
++;
++; THE GLYPH IS THE STEM ROW PLUS A CONSTANT - both tables are eight bytes a
++; slot, assoc_glyph straight after assoc_stem, which the %error there pins -
++; so the walk is in DI, the copy lands where it stands and the zap reaches
++; the glyph through a displacement: no second pointer, no assoc_glyph_di and
++; no BX at all (kernel size pass 25, -14 with the banks)
+ assoc_app_new:
+-    push bx
+-    push cx
+-    push si
+-    push di
+-    mov bx, assoc_stem
++    mov di, assoc_stem
+     xor ax, ax                  ; AL = the slot
+ .row:
+-    cmp byte [bx], 0
++    cmp byte [di], 0
+     je .take
+-    add bx, 8
++    add di, 8
+     inc ax
+     cmp al, ASSOC_NAPP
+     jb .row
+     stc                         ; every slot is taken
+-    jmp short .out
++    ret
+ .take:
+     mov si, assoc_stemb
+-    mov di, bx
+     call dsk_ncopy8             ; disk.inc's counted copy (SPEC.md 4), which
+-    mov bl, al                  ; preserves every register - CX is still 8
+-    call assoc_glyph_di         ; for the glyph below
+-.zap:
+-    mov [di], ah                ; AH is 0: AL counted the slots up from
+-    inc di                      ; `xor ax, ax`, and assoc_glyph_di keeps AX
+-    loop .zap                   ; ...and its CF = 0, which neither `inc` nor
+-.out:                           ; `loop` writes (kernel size pass 21, -1)
+-    pop di
+-    pop si
+-    pop cx
+-    pop bx
+-    ret
++                                ; preserves every register and the flags -
++.zap:                           ; CX is still 8 for the glyph
++    mov [di + assoc_glyph - assoc_stem], ah ; AH is 0: AL counted the slots
++    inc di                      ; up from `xor ax, ax`
++    loop .zap                   ; ...and CF = 0 is the `je` that got here,
++    ret                         ; which no `mov`, `inc` or `loop` writes
+ 
+ ; assoc_app_get - the app slot a stem names, CREATING one if it has none
+ ; in:  SI -> 8 stem bytes (and assoc_stemb holds them, which assoc_app_new
+ ;      requires - at all three call sites SI IS assoc_stemb)
+ ; out: CF=0 and AL = the slot; CF=1 = every slot is taken
+-; clobbers: AX (the output), CF - which is both callees' contract unchanged
++; clobbers: AX (the output), CF - and CX, SI and DI when it CREATES, which
++;      are assoc_app_new's to spend
+ ;
+ ; asc_seed deliberately does NOT come here: it calls assoc_app_of alone, for
+ ; the reason its own comment gives - twelve kernel slots against a thirty-two
+@@ -1887,6 +1980,9 @@ ASC_KB       equ 8              ; packages on ONE hard-disk volume. 90*88 +
+ %if ASC_HDR + ASC_NAPP * ASC_ROW + ASC_NEXT * 4 > ASC_KB * 1024
+   %error "the association cache no longer fits its own claim: asc_use claims ASC_KB and mem_claim does not clear the block, so a row past the end is parsed out of whatever the heap handed out last"
+ %endif
++%if (ASC_ROW % 4) || (ASC_HDR % 4) || (ASC_NAPP * ASC_ROW / 4 + ASC_NEXT + ASC_HDR / 4) > 0xFFFF
++  %error "asc_use_x checks the counts against the file in DWORDS: a row and the header must each be a multiple of four bytes (an ext row is four)"
++%endif
+ %if ASC_ROW > 255 || ASC_NAPP > 255 || (((ASC_NAPP + ASC_NEXT) * ASC_ROW) + ASC_HDR) > 0xFFFF
+   %error "asc_merge_ext uses the 8-BIT `mul bl` twice so DX survives (DL carries the slot): both operands must fit a byte, and the whole cache must fit one segment"
+ %endif
+@@ -1953,12 +2049,12 @@ asc_use_x:
+     mov di, dsk_secbuf
+     mov cx, 512/32
+ .rfent:
+-    mov al, [es:di]
+-    or al, al
+-    jz .rfno                    ; 0x00 ends the directory entirely
+-    cmp al, 0xE5
+-    je .rfnext
+-    push cx
++    cmp byte [es:di], 0
++    je .rfno                    ; 0x00 ends the directory entirely. (A
++                                ; DELETED entry took a test of its own here;
++                                ; its 0xE5 is no 'A', so the compare below
++                                ; refuses it on its first byte - kernel size
++    push cx                     ; pass 25, -5)
+     push di
+     mov si, asc_s_name
+     mov cx, 11
+@@ -1975,11 +2071,12 @@ asc_use_x:
+                                 ; the disk. A cache this big is a hostile file
+                                 ; either way, so it is refused rather than
+                                 ; truncated
+-    mov dx, [es:di+28]          ; size low word -> sectors
+-    add dx, 511
+-    mov cl, 9
+-    shr dx, cl                  ; a shift by a non-zero CL sets ZF on its
+-    jnz .rffound                ; result, so it IS the `or dx, dx` (-2)
++    mov dx, [es:di+28]          ; size low word -> sectors, rounded up as
++    dec dx                      ; (size - 1) / 512 + 1: 1..16 for a file that
++    mov cl, 9                   ; fits, and 128 for an EMPTY one - past
++    shr dx, cl                  ; ASC_KB*2 like every size over 8KB, so the
++    inc dx                      ; fit test below is its refusal too (kernel
++    jmp short .rffound          ; size pass 25, -2 against `add dx, 511`)
+ .rfno:                          ; (a trampoline too: .out is out of short
+     jmp .out                    ; reach of every refusal above the .parse
+                                 ; check, the cache's parse being written in
+@@ -2036,8 +2133,9 @@ asc_use_x:
+                                 ; - version 1 included - is the 'no cache'
+                                 ; answer: asc_drop at .out, the volume still
+                                 ; stamped, the harvest reading headers
+-    mov ax, [es:7]              ; AL = the app rows, AH = the association
+-    cmp al, ASC_NAPP            ; rows - both bounded against this build's
++    mov ax, [es:di]             ; AL = the app rows, AH = the association
++                                ; rows - at 7, where the compare left DI
++    cmp al, ASC_NAPP            ; (-1) - both bounded against this build's
+     ja .rfno                    ; arrays, which keeps every derived offset
+     cmp ah, ASC_NEXT            ; inside the claim
+     ja .rfno
+@@ -2059,20 +2157,25 @@ asc_use_x:
+                                 ; volume it has never seen (SPEC.md 18.2 - every
+                                 ; byte off a disk is hostile, and so is every
+                                 ; byte a disk merely implied)
+-    mov bl, ah                  ; the extension rows, four bytes each...
+-    mov cl, ASC_ROW
+-    mul cl                      ; AX = the app rows' bytes: napp <= ASC_NAPP, so
+-                                ; <= 7,920, and the 8-bit multiply cannot
+-                                ; touch DX
++                                ; COUNTED IN DWORDS (kernel size pass 25): a
++                                ; row, an extension row and the header are
++                                ; each a multiple of four bytes, so the same
++                                ; comparison divides through - and leaves the
++                                ; merge below its count in CX and its offset
++                                ; in AX, where it loaded and multiplied both
++                                ; again (-12 with that)
++    mov bl, ah                  ; the extension rows, ONE dword each...
+     xor bh, bh
+-    shl bx, 1
+-    shl bx, 1
++    mov cx, bx                  ; ...and the merge's count
++    mov ah, ASC_ROW / 4
++    mul ah                      ; AX = the app rows' dwords: napp <= ASC_NAPP,
++                                ; so <= 1,980, and the 8-bit multiply cannot
++                                ; touch DX
+     add bx, ax                  ; BX = what the header says the file contains,
+-    mov ax, dx                  ; less its header. DX = sectors, and at most
+-    mov cl, 9                   ; ASC_KB*2 = 16 of them, so this cannot
+-    shl ax, cl                  ; overflow: AX = what the file actually is
+-    sub ax, ASC_HDR
+-    cmp bx, ax
++    xchg dl, dh                 ; less its header. DX = sectors, and at most
++    shr dx, 1                   ; ASC_KB*2 = 16 of them: x 128 is their
++    sub dx, ASC_HDR / 4         ; dwords, less the header's - what the file
++    cmp bx, dx                  ; actually is
+     ja .rfno                    ; the clean "no cache" answer - asc_drop at
+                                 ; .out zeroes both counts, and every lookup
+                                 ; already answers an empty cache with a miss.
+@@ -2102,38 +2205,36 @@ asc_use_x:
+     ; declaration lives (54.6) - so without this, warming the cache would silently
+     ; cost every declaration on the disk. The rows are merged with the same rule a
+     ; declaration has: a runtime claim (ASSOC_STICKY) outranks them.
+-    mov cx, [asc_ne]
+-    jcxz .seed
+-    mov ax, [asc_n]             ; the ext rows begin past the app rows - the
+-    mov bl, ASC_ROW             ; accumulator form and the same 8-bit multiply
+-    mul bl
++    jcxz .seed                  ; CX = the ext rows, out of the check above
++    shl ax, 1                   ; ...which begin past the app rows: AX is
++    shl ax, 1                   ; still their dwords
+     add ax, ASC_HDR
+-    mov di, ax
++    xchg di, ax
+ .mrow:
+     push cx
++    push di                     ; the row pointer, ONCE, across both takes
++                                ; (it was banked round each: kernel size pass
++                                ; 25, -3 with the `xchg` below)
+     mov al, [es:di+3]           ; the app row it names
+     cmp al, [asc_n]
+     jae .mnext
+     ; THE KERNEL APP SLOT FOR THAT CACHE ROW, created if the stem is new
+     ; (CF = 1: the kernel's table is full). It was asc_slot_of, written at
+-    ; its one call - kernel size pass 14: CX, SI and BX are dead here, so
+-    ; only the row pointer is banked
+-    push di
++    ; its one call - kernel size pass 14: CX, SI and BX are dead here
+     mov bl, ASC_ROW             ; the 8-BIT form: `mul bl` reads AL and BL
+     mul bl                      ; only, so AH needs no clearing and DX SURVIVES.
+     add ax, ASC_HDR             ; The row index is < ASC_NAPP, so AL*88 <=
+-    mov si, ax                  ; 4,752 and the product cannot leave AX.
++    xchg si, ax                 ; 4,752 and the product cannot leave AX.
+                                 ; ES:SI = the row
+     call asc_stem_in            ; stage its stem into the kernel
+     call assoc_app_get          ; AL = the slot; a full table leaves AL alone
+-    pop di                      ; and CF set (a pop writes no flag)
+-    jc .mnext
++    jc .mnext                   ; and CF set
+     mov dl, al
+-    mov si, di                  ; the row is the SOURCE, and the row pointer
+-    push di                     ; is banked across the take
++    pop si                      ; the ext row is the SOURCE: peeked off this
++    push si                     ; loop's own frame
+     call assoc_ext_take         ; a runtime claim outranks a cached one
+-    pop di
+ .mnext:
++    pop di
+     pop cx
+     add di, 4
+     loop .mrow
+@@ -2243,8 +2344,8 @@ asc_use_x:
+     jc .snext                   ; association, so there is nothing to point
+     cbw                         ; BX = the slot (< ASSOC_NAPP); AX is loaded
+     xchg bx, ax                 ; below (kernel size pass 17, -2)
+-    mov dl, [disk_drive]
+-    mov [assoc_drv+bx], dl
++    mov al, [disk_drive]        ; (through AL, which is: kernel size pass 25,
++    mov [assoc_drv+bx], al      ; -1)
+     mov ax, [es:di+ASC_ROWCLUS]
+     mov si, bx                  ; [assoc_clus + 2*slot] through BX+SI: SI is
+     mov [assoc_clus+bx+si], ax  ; reloaded below (kernel size pass 18, -2)
+@@ -2273,16 +2374,20 @@ asc_use_x:
+     mov [asc_ne], ax            ; kentc_di's to restore). Idempotent, and it
+     xchg ax, [asc_seg]          ; has to be: the refused claim, the bad magic,
+     xchg ax, dx                 ; an unknown version, the short file and the
+-    or dx, dx                   ; "already this volume" compare all arrive
+-    jz .dropped                 ; here as well as a clean load. The segment
+-    mov bx, MEM_K_ASC           ; word goes BEFORE the free, asc_reloc's header
+-    call mem_free_x             ; being why, and the counts with it - ALWAYS
++    mov bx, MEM_K_ASC           ; "already this volume" compare all arrive
++    call mem_free_x             ; here as well as a clean load. The segment
++                                ; word goes BEFORE the free, asc_reloc's header
++                                ; being why, and the counts with it - ALWAYS
+                                 ; now, the word read and zeroed by one xchg
+                                 ; (kernel size pass 18, -2): with no claim
+                                 ; they are 0 already, because the free is the
+                                 ; only way a claim ends and .load zeroes
+-                                ; [asc_n] before one is made
+-.dropped:
++                                ; [asc_n] before one is made. AND NO CLAIM,
++                                ; DX = 0, IS NOBODY'S: a 0 is mem_find_own's
++                                ; refusal, so it takes no test of its own -
++                                ; fcp_stop's rule (kernel size pass 25, -4;
++                                ; the refusal is a walk of the claim records,
++                                ; under a millisecond of a mount's hundreds)
+     pop es
+     jmp kretc_di
+ 
+@@ -2314,44 +2419,9 @@ asc_stem_in:
+     mov si, assoc_stemb
+     ret
+ 
+-; -----------------------------------------------------------------------------
+-; asc_gly_pair - a slot's glyph out of a BODY with the SHIPPED eight behind it
+-; in:  ES:SI -> the 64-byte icon body, BL = the slot, BH = 0
+-; out: nothing (all registers preserved)
+-;
+-; **ONE WALKER FOR TWO STORES.** The shipped glyph, else the body reduced
+-; (SPEC.md 54.3.2) - and that ladder was written twice, here for an ASSOC.DAT
+-; row and again in asc_take for SPEC.md 25.9's store row, whose own comment
+-; said *"asc_row_glyph one routine along does exactly this out of a CACHE
+-; row"* (asc_row_glyph itself went with ASSOC.DAT version 1, whose rows had
+-; no glyph column: every cache row is this pair now, and asc_seed calls it). It is the same code because it is the same layout: ASC_ROWGLY -
+-; ASC_ROWICO and ICO_R_GLYPH - ICO_R_BODY are both 64, which disk.inc asserts
+-; at the point both constants exist.
+-;
+-; Getting it wrong is not a missing icon but a WORSE one: the reduction of a
+-; CRT icon is an empty block, so an arm that reduced where a glyph was shipped
+-; would DOWNGRADE a slot the seed had already resolved.
+-; -----------------------------------------------------------------------------
+-asc_gly_pair:
+-    call kentc_di
+-    call assoc_glyph_di         ; DI -> the slot's glyph
+-    add si, ASC_ROWGLY - ASC_ROWICO
+-    call assoc_glyph_take
+-    jnz .out                    ; ZF = 0: the shipped eight were taken
+-    ; ...REDUCED INSTEAD (SPEC.md 54.7.3), out of the body's DATA plane. This
+-    ; was asc_body_glyph, split out so a store hit could reach it; the store
+-    ; hit comes through this walker now (asc_take), so it had one caller and
+-    ; is inline (size pass 9). A STORE row carries no glyph column, so for it
+-    ; the reduce is the whole of what is there - and one body of code either
+-    ; way is what stops a seeded glyph and a hit's disagreeing about what the
+-    ; ICONLESS sentinel is.
+-    sub si, ASC_ROWGLY - ASC_ROWICO - 32    ; -> body + 32, the DATA plane
+-    mov cx, 16
+-    call asc_inkck              ; an all-zero body is the ICONLESS sentinel:
+-    jz .out                     ; leave the glyph alone rather than blanking
+-    call assoc_reduce           ; one another volume resolved
+-.out:
+-    jmp kretc_di
++; asc_gly_pair - a slot's glyph out of a BODY with the SHIPPED eight behind
++; it - is above, in front of assoc_reduce, which it falls into (kernel size
++; pass 25).
+ 
+ ; -----------------------------------------------------------------------------
+ ; asc_take - spend a store hit: the program's location and its glyph
+@@ -2381,8 +2451,8 @@ asc_take_x:
+     call kentc_bp
+     push es
+     push ax
+-    call assoc_stem_of          ; and assoc_app_of in AL, so it cannot stay
+-    call assoc_app_di           ; where it is
++    call assoc_stem_app         ; ...and assoc_app_of answers in AL, so it
++                                ; cannot stay where it is.
+                                 ; AL = the slot, CF=1 = no association, so
+     pop cx                      ; there is nothing to point at the glyph.
+                                 ; OF and not GET: a store hit is EVERY package
+diff --git a/kernel/filecp.inc b/kernel/filecp.inc
+index 9ea31a70c..25c7b4c23 100644
+--- a/kernel/filecp.inc
++++ b/kernel/filecp.inc
+@@ -113,6 +113,10 @@ FCPS_DONE   equ 0               ; the operation finished
+ FCPS_ASK    equ 1               ; suspended: fcp_cname needs a verdict
+ FCPS_ERR    equ 2               ; stopped, [fcp_err] = FERR_*
+ 
++%if FERR_NODISK != 1
++  %error "assoc_go (assoc.inc, which is included before diskw.inc defines the code) tests dsk_goto's refusal for FERR_NODISK with one dec"
++%endif
++
+ %ifdef FCP_MOD
+ FCP_NENT    equ 4               ; entries FILECP.DRV publishes (SPEC.md 2.8):
+                                 ; arm, paste, answer and the door. NOT
+@@ -408,24 +412,8 @@ fcp_n13:
+     FCPXJ dsk_ncopy                ; kern_big: a tail jump (size pass 14, -1)
+ %endif
+ 
+-; fcp_x5 - the epilogue of the three bodies that bank BX..DI: fcp_paste,
+-; fcp_answer and fcp_door. Below them nothing banks those five at all - that
+-; is fcp_run's free set - so this is the module's one save ladder.
+-;
+-; Reached by `jmp`, never `call`, so SP here is exactly what it was at the
+-; routine's own epilogue and the `ret` finds that routine's caller.  Each
+-; site's flag is already set above its jump.
+-;
+-; The order ENDS at bx, so it is not a suffix of any other pop ladder in the
+-; kernel and the two cannot be mistaken for one another.
+-fcp_x5:
+-    pop di
+-    pop si
+-    pop dx
+-    pop cx
+-    pop bx
+-    ret
+-
++; fcp_x5 - the epilogue of the three bodies that bank BX..DI - is at the foot
++; of fcp_door, which falls into it (kernel size pass 25).
+ 
+ ; -----------------------------------------------------------------------------
+ ; fcp_paste - start a paste into (AL = drive, BX = folder) (SPEC.md 22.3)
+@@ -456,16 +444,19 @@ FCPBODY fcp_paste
+     push dx
+     push si
+     push di
+-    mov ah, [fcp_cbop]          ; (AH: AL is the target drive, fcp_run's)
+-    test ah, ah                 ; FCP_NONE
++    mov si, fcp_cbop            ; the clipboard record - through SI from its
++    mov ah, [si]                ; first byte on, which the copy keeps there
++                                ; (kernel size pass 25, -6 with the two
++                                ; stores below). AH: AL is the target drive,
++    test ah, ah                 ; fcp_run's. FCP_NONE
+     je .empty
+-    mov si, fcp_cbop            ; the clipboard record, whole, into the
+-    mov di, fcp_op              ; operation's (FCP_CBSZ, asserted below)
+-    mov cx, FCP_CBSZ            ; ...and dsk_ncopy hands CX back, so CH = 0
+-    FCPX dsk_ncopy              ; below: FCP_NONE, and [fcp_all]'s 'ask'
++    mov di, fcp_op              ; ...whole, into the operation's (FCP_CBSZ,
++    mov cx, FCP_CBSZ            ; asserted below) - and dsk_ncopy hands CX
++    FCPX dsk_ncopy              ; back, so CH = 0 below: FCP_NONE, and
++                                ; [fcp_all]'s 'ask'
+     cmp ah, FCP_CUT
+     jne .keep                   ; a Cut is spent by its paste - however that
+-    mov [fcp_cbop], ch          ; paste ends - and a Copy stays, so it can
++    mov [si], ch                ; paste ends - and a Copy stays, so it can
+ .keep:                          ; be pasted again. It USED to be spent in
+ %ifdef FM_MSEL
+     ; ...and is it a LIST's (SPEC.md 22.27)? Then the clipboard is spent by its
+@@ -476,7 +467,7 @@ FCPBODY fcp_paste
+     ; size pass 12: -6)
+     cmp word [fcp_lcnt], 0
+     je .single                  ; a single entry
+-    mov [fcp_cbop], ch          ; FCP_NONE: CH (asserted below)
++    mov [si], ch                ; [fcp_cbop] = FCP_NONE: CH (asserted below)
+     cmp word [fcp_lseg], 1      ; CF = 1 exactly when it was purged - and the
+     jc .empty                   ; stale count goes at the next arm's lfree
+     mov dh, [sch_cur]           ; OSAPI_MEM_FLOOR's one store, for this task
+@@ -546,8 +537,9 @@ FCPBODY fcp_paste
+   %error "fcp_lnext splits FCPS_* three ways with one compare against ASK"
+ %endif
+ fcp_lnext:
+-    cmp word [fcp_lcnt], 0
+-    je .ret                     ; a single entry
++    mov si, [fcp_lcnt]          ; (read ONCE, and stepped in SI: kernel size
++    or si, si                   ; pass 25, -1)
++    jz .ret                     ; a single entry
+     cmp al, FCPS_ASK            ; below it DONE (FERR_EXIST - the folder it
+     je .ret                     ; came from - is a DONE, and the list goes
+     jnc .stop                   ; on), above it ERR
+@@ -559,9 +551,9 @@ fcp_lnext:
+     ; 0000:SI, and an unlocked copy from a freed one. It was fcp_lrec, a far
+     ; routine in .text "where it costs no .cold rung", called from here
+     ; alone (kernel size pass 13, -6)
+-    sub word [fcp_lcnt], 16
++    sub si, 16
++    mov [fcp_lcnt], si          ; (`mov` keeps the subtraction's ZF)
+     jz .stop                    ; record 0 was the clipboard's: AL = DONE
+-    mov si, [fcp_lcnt]
+     push es
+     push ds
+     pop es
+@@ -576,13 +568,13 @@ fcp_lnext:
+     mov ds, ax
+     rep movsb
+     pop ds
+-.gone:
+     popf
+     pop es
+-    or ax, ax                   ; (popf put the flags back)
+-    jz .stop
+     call fcp_run2
+     jmp short fcp_lnext
++.gone:                          ; (its own unwind, where a second test of AX
++    popf                        ; chose between the two after a shared one:
++    pop es                      ; kernel size pass 25, -2)
+ .stop:
+     FCPX fcp_lend
+ .ret:
+@@ -849,8 +841,8 @@ fcp_claim:
+     FCPX mem_bytes_kb_x
+     cmp ax, FCP_MINKB
+     jae .floor
+-    mov ax, FCP_MINKB
+-.floor:
++    mov al, FCP_MINKB           ; (AX is below it, so AH is 0: kernel size
++.floor:                         ; pass 25, -1)
+     xchg ax, cx                 ; CX = the smallest buffer that can work here
+     FCPX mem_avail_x            ; AX = largest free run in KB
+     cmp ax, cx
+@@ -880,8 +872,11 @@ fcp_claim:
+     mov cl, 4                   ; 4. the chunk: paragraphs -> bytes. 64KB
+     shl ax, cl                  ; exactly wraps to 0 - the one count that does,
+     jnz .round                  ; FCP_MAXKB being the cap - and takes the
+-    mov ax, FCP_MAXCH           ; largest whole-sector run below it instead
+-.round:
++    mov ah, FCP_MAXCH >> 8      ; largest whole-sector run below it instead
++.round:                         ; (AL is the 0 the shift left: -1)
++%if FCP_MAXCH & 0xFF
++  %error "fcp_claim loads FCP_MAXCH as its high byte over an AX of 0"
++%endif
+     xor dx, dx
+     div si
+     mul si                      ; floor(bytes / clusterbytes) * clusterbytes,
+@@ -1052,6 +1047,7 @@ fcp_step:
+                                 ; case already took
+ .tree:
+     call fcp_mkroot             ; create (or adopt) the folder in the target
++.tjc:                           ; (...and a subdirectory's mirror, below)
+     jc .fail                    ; ([fcp_depth] is 0: fcp_run2 zeroed it)
+     call fcp_push               ; BX = the new folder's cluster
+     jc .fail
+@@ -1060,6 +1056,7 @@ fcp_step:
+     cmp byte FCV(fcp_pend), 0   ; an answered question: finish that file
+     je .next
+     call fcp_file2
++.wchk:                          ; (...and a file copied without a question)
+     jc .fail
+     cmp byte FCV(fcp_pend), 0
+     jne .ask
+@@ -1071,17 +1068,14 @@ fcp_step:
+     jc .updir
+     cmp word FCV(fcp_ctype), 2  ; a subdirectory: mirror it and descend
+     jne .plain
+-    call fcp_mksub
+-    jc .fail
+-    call fcp_push
+-    jc .fail
+-    jmp short .walk
++    call fcp_mksub              ; ...through .tree's own `jc .fail`, push and
++    jmp short .tjc              ; fall into the walk, which were written out
++                                ; here again (kernel size pass 25, -7)
+ .plain:
+-    call fcp_file1
+-    jc .fail
+-    cmp byte FCV(fcp_pend), 0
+-    jne .ask
+-    jmp short .walk
++    call fcp_file1              ; ...and .walk's `jc .fail` and its question
++    jmp short .wchk             ; test, likewise: with nothing pending that
++                                ; falls into .next, where the `jmp .walk` that
++                                ; stood here went by one more compare (-9)
+ .updir:
+ %ifdef DSK_DSCAN
+     cmp ax, FERR_NOENT          ; dsk_dscan's end; anything else is a read
+@@ -1305,9 +1299,8 @@ fcp_push:
+ %ifdef OS88_FAT32
+     call fcp_chi                ; the destination's high word: BX's caller's
+     mov FF(FCP_FDSTH), ax       ; stat (fcp_ensure) left it in [dsk_ch]
+-    mov ax, [fcp_csrc+2]
+-    mov FF(FCP_FSRCH), ax
+-    clc                         ; (fcp_chi's compare wrote CF)
++    mov ax, [fcp_csrc+2]        ; (CF = 0 out of fcp_chi, as it is without
++    mov FF(FCP_FSRCH), ax       ; it)
+ %endif
+     ret                         ; fcp_faddr's `add`: no `mov` writes a flag
+ .deep:
+@@ -1371,12 +1364,13 @@ fcp_scan:
+ %ifdef OS88_FAT32
+     call fcp_chi                ; dsk_synth's [dsk_ch] (the listing's +14)
+     mov [fcp_csrc+2], ax
+-    clc                         ; (fcp_chi's compare wrote CF)
+-%endif                          ; ...and elsewhere CF = 0 is the `jc .out`'s,
+-    jmp short .out              ; which fcp_n13 and the `mov`s keep (kernel
+-.ioerr:                         ; size pass 21, -1)
+-    mov ax, FERR_IO             ; CF = 1: the `jc` that got here (-1)
+-.out:
++%endif
++    SKIPF2                      ; `test ax, imm16` over .ioerr's load: CF = 0,
++                                ; the answer, and no register (kernel size
++                                ; pass 25, -2 against a `jmp short`)
++.ioerr:
++    mov al, FERR_IO             ; CF = 1: the `jc` that got here - and AH is
++.out:                           ; 0, dsk_goto's refusal being a FERR_* word
+     pop bx
+     ret
+ %else
+@@ -1852,9 +1846,12 @@ fcp_undo:
+ ; INTO the transfer (size pass 10: a `jmp fcp_xfer` and a `ret` of its own).
+ ; -----------------------------------------------------------------------------
+ fcp_file2:
+-    mov byte FCV(fcp_pend), 0
+-    cmp byte FCV(fcp_ovw), 0    ; answered 'no': leave the target alone
+-    je fcp_undo.out             ; (CF = 0: the compare was EQUAL)
++    and word FCV(fcp_pend), 0xFF00  ; [fcp_pend] = 0 and the verdict - the
++                                ; byte after it, fcp_ovw, as the %error in
++                                ; the `.bss` pins - tested, in one (kernel
++                                ; size pass 25, -4)
++    je fcp_undo.out             ; answered 'no': leave the target alone
++                                ; (CF = 0: `and` clears it)
+                                 ; ...and 'yes' is the transfer below, whose
+                                 ; CF and AX are this routine's
+ 
+@@ -1884,7 +1881,11 @@ fcp_xfer:
+     push es                     ; (the rest is fcp_run's free set)
+     call fcp_gofs               ; open the source stream AND take its first
+                                 ; chunk: we are here, and the alternative is
+-    jc .err                     ; coming back for it
++    jc .jerr                    ; coming back for it. (.err is out of a
++                                ; short jump's reach from here on kern_big
++                                ; and had relaxed to five bytes; .jerr is the
++                                ; read's own `jc .err`, which a set carry
++                                ; takes - kernel size pass 25, -3)
+ 
+     ; --- BOTH ENDS ON ONE REDIRECTED VOLUME: let the far side do it -------
+     ; A remote-to-remote copy streamed every byte across the cable and back
+@@ -1966,6 +1967,7 @@ fcp_xfer:
+ %else
+     call fcp_rdnext             ; AX = bytes; a chain that ended early says so
+ %endif
++.jerr:
+     jc .err
+ %ifdef KERN_BIG
+     or ax, ax                   ; 0 bytes AFTER the first chunk is a source
+@@ -2012,8 +2014,33 @@ fcp_xfer:
+     jmp short .out              ; partial destination goes with it (SPEC.md
+                                 ; 22.5.2). It preserves AX and the flags, the
+                                 ; FERR_* being on its way out
++.fin:
++%ifdef KERN_BIG
++    xor cx, cx                  ; THE CLOSE: the stream's link, FAT and size.
++    COLDCALL dwf_dskw_write_seq ; Nothing held (one chunk, a
++    jc .err                     ; redirected copy) answers AX = 0 at once; a
++%endif                          ; failure is the disk's, and the partial copy
++                                ; goes with it
++    mov byte [fcp_made], 0      ; whole and committed: nothing to undo - and
++                                ; CF = 0 already: every way here is a `jz`
++                                ; after an `or`, a `jnc`, or a `jc` not taken
++.out:
++%ifdef FPG_OPS
++fcp_opend:                      ; (a label for tests/fpgop.py's trace)
++    ; STKBALANCE-OK: a label inside fcp_xfer, never called - reached by falling from .out, so its pop es / ret are fcp_xfer's own push es and return
++    pushf                       ; flags kept: CF is the answer
++    and byte [fpg_on], ~FPG_OPS_M & 0FFh ; ...and the operation's scale ends
++    popf                        ; (fpg_opend was this, far: size pass 16)
++%endif
++    pop es
++    ret
+ .first:                         ; THE FIRST CHUNK, the arm .more's `je` skips -
+-                                ; out here, so the loop's back edge is short
++                                ; out here, so the loop's back edge is short,
++                                ; and BEHIND the exit rather than in front of
++                                ; it, which puts .fin inside a short jump's
++                                ; reach of the redirected arm's `jnc` at the
++                                ; top (it had relaxed to five bytes on
++                                ; kern_big: kernel size pass 25, -3)
+ %ifdef FPG_OPS
+     mov cx, [fcp_rcur+RSQ_SIZE] ; the copy is ONE operation to the user: its
+     mov dx, [fcp_rcur+RSQ_SIZE+2]   ; read and its write, every chunk of
+@@ -2033,28 +2060,10 @@ fcp_xfer:
+     xor dx, dx                  ; DX:CX = the chunk (SPEC.md 18.4.1) - the one
+     FCPX dskw_write_x           ; argument the two sites do not share
+     jc .err
+-    mov byte [fcp_made], 1      ; ...and from HERE a failure owes a delete
++    inc byte [fcp_made]         ; ...and from HERE a failure owes a delete
++                                ; (0 -> 1: the compare that chose this arm
++                                ; found it 0 - kernel size pass 25, -1)
+     jmp short .next             ; ...and back into the loop
+-.fin:
+-%ifdef KERN_BIG
+-    xor cx, cx                  ; THE CLOSE: the stream's link, FAT and size.
+-    COLDCALL dwf_dskw_write_seq ; Nothing held (one chunk, a
+-    jc .err                     ; redirected copy) answers AX = 0 at once; a
+-%endif                          ; failure is the disk's, and the partial copy
+-                                ; goes with it
+-    mov byte [fcp_made], 0      ; whole and committed: nothing to undo - and
+-                                ; CF = 0 already: every way here is a `jz`
+-                                ; after an `or`, a `jnc`, or a `jc` not taken
+-.out:
+-%ifdef FPG_OPS
+-fcp_opend:                      ; (a label for tests/fpgop.py's trace)
+-    ; STKBALANCE-OK: a label inside fcp_xfer, never called - reached by falling from .out, so its pop es / ret are fcp_xfer's own push es and return
+-    pushf                       ; flags kept: CF is the answer
+-    and byte [fpg_on], ~FPG_OPS_M & 0FFh ; ...and the operation's scale ends
+-    popf                        ; (fpg_opend was this, far: size pass 16)
+-%endif
+-    pop es
+-    ret
+ 
+ ; fcp_wprep - the four arguments dskw_write and dskw_append share
+ ; out: ES:BX -> the chunk, CX = its length, SI -> the destination name.
+@@ -2161,13 +2170,15 @@ FCPBODY fcp_door
+     mov FCV(fcp_dcwd), cx
+     mov di, fcp_name            ; the staged name into the record; SI is
+     call fcp_n13                ; api_name and dsk_ncopy preserves it
+-    call fcp_gosrc
+-    jc .ans                     ; AX = FERR_NODISK: the source volume would
+-                                ; not mount, and that is the whole answer
+-    mov si, fcp_name
+-    FCPX dskw_stat_x            ; dskw_raw = its 32 bytes...
+-    jc .ans                     ; ...or AX = FERR_NOENT et al., which is this
+-                                ; door's answer too - the engine would find
++    call fcp_srcclus            ; stand in its folder and stat it there -
++                                ; fcp_srcclus is those two calls, which were
++                                ; written out here again (kernel size pass
++                                ; 25, -8). dskw_raw = its 32 bytes, AL = the
++                                ; attribute...
++    jc .ans                     ; ...or AX = FERR_NODISK: the source volume
++                                ; would not mount, and that is the whole
++                                ; answer - or FERR_NOENT et al., which is this
++                                ; door's answer too: the engine would find
+                                 ; the same thing a directory walk later
+     and ax, DSKW_DIR            ; AL = the raw attribute byte: the folder
+     mov cl, 3                   ; bit, 0x10, becomes SPEC.md 19's folder type
+@@ -2180,19 +2191,47 @@ FCPBODY fcp_door
+ %endif
+     call fcp_run2
+     mov al, [fcp_err]
+-.ans:
+-    cbw                         ; every FERR_* is under 128
+-    cmp ax, 1                   ; CF = (AX == 0)...
+-    cmc                         ; ...so CF = (AX != 0): 0 is FERR_OK
+-    jmp fcp_x5
++    jmp short .ans
+ .bad:
+     mov al, FERR_NAME           ; "bad argument", which is the SDK's own
+     SKIPF2                      ; reading of that code (test ax, imm16 over
+ .busy:                          ; the load below: .ans writes every flag it
+                                 ; reads - kernel size pass 18, -1)
+     mov al, FERR_NODISK         ; the nearest true thing: the machinery this
+-    jmp short .ans              ; needs is not available to you right now,
+-                                ; which is fcp_pfail's own precedent
++                                ; needs is not available to you right now,
++                                ; which is fcp_pfail's own precedent. The two
++                                ; refusals FALL INTO the answer, and the
++                                ; answer into the epilogue, which is this
++                                ; body's last bytes now: the engine's arm is
++                                ; the one that jumps (kernel size pass 25, -3
++                                ; here and +1 at fcp_paste, whose `jmp
++                                ; fcp_x5` was short; on kern_mega it also
++                                ; brings .busy back inside the busy test's
++                                ; short reach, -3)
++.ans:
++    cbw                         ; every FERR_* is under 128
++    cmp ax, 1                   ; CF = (AX == 0)...
++    cmc                         ; ...so CF = (AX != 0): 0 is FERR_OK
++
++; fcp_x5 - the epilogue of the three bodies that bank BX..DI: fcp_paste,
++; fcp_answer and fcp_door. Below them nothing banks those five at all - that
++; is fcp_run's free set - so this is the module's one save ladder.
++;
++; Reached by `jmp` - or, from fcp_door, by falling in - never `call`, so SP
++; here is exactly what it was at the routine's own epilogue and the `ret`
++; finds that routine's caller.  Each site's flag is already set above its
++; jump.
++;
++; The order ENDS at bx, so it is not a suffix of any other pop ladder in the
++; kernel and the two cannot be mistaken for one another.
++fcp_x5:
++    pop di
++    pop si
++    pop dx
++    pop cx
++    pop bx
++    ret
++
+ ; -----------------------------------------------------------------------------
+ ; fcp_srcdel - a Cut's second half: remove the source, once the copy is whole
+ ; out: CF=0, or CF=1 with AX = FERR_*
+@@ -2416,12 +2455,14 @@ section .modp
+ ; fcp_chi - AX = [dsk_ch] when the current volume is FAT32, else 0: a FAT12/16
+ ; stat answers 0 there already, but a REDIRECTED volume's leaves [dsk_ch] as
+ ; it found it, and its "cluster" is a handle word (SPEC.md 62.9.1)
+-; clobbers: AX (the output), flags
++; clobbers: AX (the output), flags - and CF = 0 out of it on both arms, the
++; equal compare's and the `xor`'s, which fcp_push's answer rides on (kernel
++; size pass 25: it loaded the 0 first and a `clc` followed the call)
+ fcp_chi:
+-    xor ax, ax
+-    cmp byte [dsk_fattype], 2
+-    jne .r
+     mov ax, [dsk_ch]
++    cmp byte [dsk_fattype], 2
++    je .r
++    xor ax, ax
+ .r:
+     ret
+ %endif
