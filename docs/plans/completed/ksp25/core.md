@@ -8,6 +8,17 @@ Every figure is ASSEMBLED (`/home/user/ksp25/bin/secs.py --diff
 /home/user/ksp25/base/secs.json`, and `tools/os88rdiff.py kernel f04724c0a .`
 per routine) unless it says *est.*
 
+## LANDED (2027-01-01, landing agent land-a) - supersedes IN HAND
+
+Items 1 to 15 of TAKEN landed as written; IDEAS 1 (`KGO_PAIR`) was not
+started and stays an idea. Assembled (`secs.py`): **kern_big -87** (`.text`
+-30, `.cold` -57), **kern_small -27** (-12, -15), **kern_emu -87**,
+**kern_mega -87** (-30, -57). Every hunk was re-read, `cpf_shutdown`'s one
+caller (ui.inc, which reads no flag after it) and `mod_need`'s refusal exits
+among them. By reading, not by harness: nothing here is a computation. Gates:
+the four makes (fast tier, hotpar, megaseg), stkbalance 0 unbalanced, ovlchk,
+checkdocs.
+
 ## BASE AND TIP
 
 | kernel | `.text` | `.cold` | resident | everything else |

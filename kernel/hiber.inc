@@ -327,12 +327,19 @@ HB_S_EXT    equ hb_s_ptr + 9        ; files differ in three bytes, so the
                                     ; one reader that does not, and it runs at
                                     ; boot before any module can have stamped
 
-; --- the .text thunk: KD_INIT is called near in KERNEL_SEG by inst_launch ---
-; ...and ONLY that one. The window's own callbacks are the cold hbf_ entries,
-; which hb_tpl and hbm_kinit name directly: wm_pkgcall dispatches a kernel
-; window's callbacks near in `.cold` (SPEC.md 2.6.3).
-hb_kinit:   call COLD_SEG:hbf_kinit     ; KD_INIT: preserves every register
-            ret
+; --- KD_INIT: NONE (kernel size pass 25). The kind had one - a `.text` thunk
+; here, a `.cold` thunk that loaded the module, and the module's HBE_KINIT -
+; and all it did was `mov byte [hb_down], 0`. hbm_open is the ONLY thing that
+; launches KIND_HIBER, it zeroes [hb_down] itself on the line before its
+; app_launch whenever there is a window to make (a window already up is
+; fronted, and KD_INIT is not called for that), and nothing between the two
+; writes the byte - so the chain repeated a store and the kind has no init,
+; as the Control Panel's has none (cp_kinit, ctrl.inc). 6 bytes of `.text`
+; and 10 of `.cold`; the module's entry is left for HIBER.DRV's own pass.
+; The window's own callbacks are the cold hbf_ entries, which hb_tpl names
+; directly: wm_pkgcall dispatches a kernel window's callbacks near in `.cold`
+; (SPEC.md 2.6.3).
+hb_kinit    equ 0
 
 section .bss
 ; The state block. Part of the image, which is the point: what hb_perform
@@ -607,84 +614,6 @@ TOASTSTR hb_s_skip, 'Hibernation skipped'
 section .cold
 
 ; -----------------------------------------------------------------------------
-; drv_suspend_x - a door cell's three verbs (SPEC.md 51.11): THE MACHINE, OUT
-;                 OF MY WAY. Entered from kernel.asm's thunk under api_x, so
-;                 ES = the caller's DS and DS = KERNEL_SEG
-; in:  AL = 1 suspend the hardware drivers, ES:DI = a DQ_SIZE-record buffer
-;      each is asked DRVV_HWINFO into on the way past, or DI = 0; BL = extra
-;      DRVC_* classes the skip list is to let go of, bit 1<<class, or 0 for
-;      today's set (SPEC.md 51.11.4)
-;      AL = 0 put back the rows a suspend took out
-;      AL = 2 hand the whole machine to kern_dos, ES:SI = a KDH_* record in the
-;      caller's own image or bss (96.40)
-; out: CF = 0 done, CX = records written (0 and 1). CF = 1: the hibernate
-;      module could not be read - the system disk is out - or, for 2, a post
-;      already stands
-; clobbers: AX, BX, CX, DX, SI, DI
-;
-; The suspend and the resume are HIBER.DRV's (hbm_drvsusp), because they ARE
-; the hibernate's own detach and reload with a third skip and a question, and
-; a module's bytes are resident only while it is asked for. The thunk loads
-; it, calls the perform entry with the slot's AL moved up past the UI_RBQ_*
-; that entry already takes, and DROPS it again on the way out - hbf_dropck,
-; which leaves the image alone while the Hibernate window has it - because
-; the one caller in the tree is about to claim the heap the module is sitting
-; in (96.35). The whole resident cost is this routine and the six-byte thunk.
-;
-; A refusal here is the DISK's and nothing else's: the sweep cannot refuse. A
-; caller that is refused a suspend has nothing to put back, and one refused a
-; resume has its rows still noted in [hb_susp] for the next ask.
-; -----------------------------------------------------------------------------
-drv_suspend_x:
-    cmp al, 2
-    je osapi_dos_handoff_x
-    add al, HB_P_RESUME         ; 0 / 1 -> the module's own two verbs.
-                                ; **BL IS NOT BANKED** (SPEC.md 51.11.4): it
-                                ; RIDES, because mod_need clobbers flags only
-                                ; and modh_e_perform is `call/retf`, so the
-                                ; slot's own register reaches hbm_drvsusp
-                                ; untouched. The byte it used to be stored in
-                                ; was kernel .bss and the store four bytes of
-                                ; .cold, for a decision that is the module's
-    call hbf_need
-    jc osapi_dos_handoff_x.no
-    call far [HBFP + HBE_PERFORM*4]
-    call hbf_dropck             ; ...and the image goes back: the caller wants
-    clc                         ; the memory. dropck's compare is not an answer
-    retf
-
-; -----------------------------------------------------------------------------
-; osapi_dos_handoff_x - DOS asks for the machine (SPEC.md 96.40): verb
-;                       2 of the slot above
-; in:  ES:SI = a KDH_* record in the CALLER's segment
-; out: CF=0 posted, CF=1 refused
-;
-; **IT ONLY RECORDS**, which is osapi_pkg_rehome's shape and
-; osapi_mem_compact_wake's: what it asks for detaches every driver and takes
-; the screen, and a package's callback is the one place that may not happen -
-; the caller is executing in a region the teardown is about to stop caring
-; about, with the gfx lock held. ui_task's step 0 spends it with nothing held.
-;
-; The record is read WHERE IT LIES rather than copied, so it must be in the
-; package's image or bss and not on a stack: the four bytes here are the whole
-; resident cost of the feature. ES is stored as a segment register: it is the
-; caller's DS by api_x's contract and a package's DS is never 0, so there is
-; nothing to validate and no register to bank.
-osapi_dos_handoff_x:
-    cmp word [hb_dosseg], 0     ; one at a time: a second post before the first
-    jne .no                     ; is spent would be two machines' worth of
-    mov [hb_dosseg], es         ; parameters and one teardown
-    mov [hb_dosoff], si
-    mov byte [ui_rebootq], UI_RBQ_DOSRUN
-    mov byte [sch_uiwake], 1    ; ui_task blocks (SPEC.md 8.1.2), so the post
-                                ; has to wake it or the handoff waits for
-                                ; whatever else happens to. CF = 0 still:
-    retf                        ; the cmp found nothing posted
-.no:                            ; ...shared with the verbs above: a `stc`/`retf`
-    stc                         ; is a `stc`/`retf`
-    retf
-
-; -----------------------------------------------------------------------------
 ; hb_pick - the disk a hibernation goes to, or is looked for on (SPEC.md 87.2):
 ;           the one the machine BOOTED from when that is a fixed disk, else
 ;           the first fixed volume there is - and never a DVK_FILE row, which
@@ -806,54 +735,45 @@ hb_ok_x:
 ; hop into the near .cold routine x, ctrl.inc's CPXC one image along - and
 ; defined in kernel.asm beside KGO_PAIR, outside every `.cold` span.
 
-; hbf_need - make the image resident (cpf_need's shape, ctrl.inc): the id in
-; AL and the caller's AX put back, so a thunk below is three bytes and not
-; seven. A NEAR call, and so is the mod_need inside it.
-hbf_need:
-    push ax
-    mov al, MOD_HIBER
-    call mod_need
-    pop ax
-    ret
+; hbf_need - make the image resident: the id in AL and the caller's AX put
+; back, so a thunk below is three bytes and not seven. It is in ctrl.inc,
+; beside cpf_need, whose `call mod_need / pop ax / ret` it jumps into (kernel
+; size pass 25, -3).
 
 ; --- the thunks that load the module and call in (SPEC.md 2.8, cpf_'s shape)
-; The four window callbacks are NEAR: hb_tpl and hbm_kinit name them, and
-; wm_pkgcall calls a kernel window's callbacks near in `.cold` (SPEC.md 2.6.3).
+; The four window callbacks are NEAR: hb_tpl names them, and wm_pkgcall calls
+; a kernel window's callbacks near in `.cold` (SPEC.md 2.6.3).
+; A FAILED LOAD NEEDS NO BRANCH: the slot then rests on mod_gone, which is
+; `stc / retf` with every register kept - cpf_need's note (ctrl.inc), and -2
+; for paint and onclick each (kernel size pass 25).
 hbf_paint:
     call hbf_need
-    jc .gone
     call far [HBFP + HBE_PAINT*4]
-.gone:
     ret
 
 hbf_onclick:
     call hbf_need
-    jc .gone
     call far [HBFP + HBE_ONCLICK*4]
-.gone:
     ret
 
 hbf_onup:                       ; a release can only follow a press this
-    push ax                     ; window took, so mod_live, not mod_need
-    mov al, MOD_HIBER           ; (SPEC.md 13.8.3)
-    call mod_live
-    pop ax
-    jc hbf_onclick.gone         ; the refusal is a bare `ret`, and that one is
-    call far [HBFP + HBE_ONUP*4]    ; onclick's - one byte, not a copy
+                                ; window took, so NO load (SPEC.md 13.8.3) -
+                                ; and no mod_live either: with no image the
+                                ; slot is mod_gone's refusal, every register
+                                ; kept, which is what the `push ax / mov al,
+                                ; MOD_HIBER / call mod_live / pop ax / jc` that
+                                ; stood here returned (cpf_cp_onup's shape,
+                                ; kernel size pass 14; here pass 25, -9). The
+                                ; hbf_dropck behind it then finds the window's
+                                ; mode as it was: GONE means an image already
+                                ; dropped, and a second drop finds no claim
+    call far [HBFP + HBE_ONUP*4]
     jmp short hbf_dropck        ; a tail call: its ret is ours
 
 hbf_onkey:
-    call hbf_need
-    jc hbf_onclick.gone         ; ...and so is this one
-    call far [HBFP + HBE_ONKEY*4]
+    call hbf_need               ; (refused: mod_gone again, and the dropck a
+    call far [HBFP + HBE_ONKEY*4]   ; no-op - pass 25, -2)
     jmp short hbf_dropck        ; a tail call: its ret is ours
-
-hbf_kinit:
-    call hbf_need
-    jc .gone
-    call far [HBFP + HBE_KINIT*4]
-.gone:
-    retf
 
 ; hbf_open - the System menu's Hibernate... (ui_cmd, no lock held)
 ; A refusal here is about the DISK - the module could not be read - and the
@@ -864,27 +784,68 @@ hbf_open:
     call far [HBFP + HBE_OPEN*4]
     retf
 
-hbf_nodisk:
-    push ax
-    push bx
-    push cx
-    mov al, 1
-    mov bx, cp_opentab
-    mov cx, CP_NOPEN
-    call ct_toast_say
-    jmp kretc_cx                ; pop cx, bx, ax and ret
+; (hbf_nodisk, that toast, is cp_open_need's tail in ctrl.inc: it banks AX, BX
+; and CX and keeps the flags - kernel size pass 25)
+
+; -----------------------------------------------------------------------------
+; drv_suspend_x - a door cell's three verbs (SPEC.md 51.11): THE MACHINE, OUT
+;                 OF MY WAY. Entered from kernel.asm's thunk under api_x, so
+;                 ES = the caller's DS and DS = KERNEL_SEG
+; in:  AL = 1 suspend the hardware drivers, ES:DI = a DQ_SIZE-record buffer
+;      each is asked DRVV_HWINFO into on the way past, or DI = 0; BL = extra
+;      DRVC_* classes the skip list is to let go of, bit 1<<class, or 0 for
+;      today's set (SPEC.md 51.11.4)
+;      AL = 0 put back the rows a suspend took out
+;      AL = 2 hand the whole machine to kern_dos, ES:SI = a KDH_* record in the
+;      caller's own image or bss (96.40)
+; out: CF = 0 done, CX = records written (0 and 1). CF = 1: the hibernate
+;      module could not be read - the system disk is out - or, for 2, a post
+;      already stands
+; clobbers: AX, BX, CX, DX, SI, DI
+;
+; The suspend and the resume are HIBER.DRV's (hbm_drvsusp), because they ARE
+; the hibernate's own detach and reload with a third skip and a question, and
+; a module's bytes are resident only while it is asked for. The thunk loads
+; it, calls the perform entry with the slot's AL moved up past the UI_RBQ_*
+; that entry already takes, and DROPS it again on the way out - hbf_dropck,
+; which leaves the image alone while the Hibernate window has it - because
+; the one caller in the tree is about to claim the heap the module is sitting
+; in (96.35). The whole resident cost is this routine and the six-byte thunk.
+;
+; A refusal here is the DISK's and nothing else's: the sweep cannot refuse. A
+; caller that is refused a suspend has nothing to put back, and one refused a
+; resume has its rows still noted in [hb_susp] for the next ask.
+; -----------------------------------------------------------------------------
+drv_suspend_x:
+    cmp al, 2
+    je osapi_dos_handoff_x
+    add al, HB_P_RESUME         ; 0 / 1 -> the module's own two verbs.
+                                ; **BL IS NOT BANKED** (SPEC.md 51.11.4): it
+                                ; RIDES, because mod_need clobbers flags only
+                                ; and modh_e_perform is `call/retf`, so the
+                                ; slot's own register reaches hbm_drvsusp
+                                ; untouched. The byte it used to be stored in
+                                ; was kernel .bss and the store four bytes of
+                                ; .cold, for a decision that is the module's
+    call hbf_need
+    jnc hbf_perform.go          ; ...the call, the drop and the `clc` are
+    retf                        ; hbf_perform's own (kernel size pass 25, -7);
+                                ; refused: hbf_need's CF = 1 is the answer
 
 ; hbf_perform - a posted UI_RBQ_HIBER / UI_RBQ_RESUME / UI_RBQ_ASK, spent by
 ;               ui_task with nothing held (SPEC.md 87.4, 87.5)
 ; in:  AL = which
 ; out: nothing. Returns only on a refusal or a discard: a hibernate ends in
-;      int 19h and a resume ends in the stub.
+;      int 19h and a resume ends in the stub. (CF = 0 when the module ran:
+;      drv_suspend_x's answer, which enters at .go)
 hbf_perform:
     call hbf_need
     jc .no
+.go:
     call far [HBFP + HBE_PERFORM*4]
-    call hbf_dropck
-    retf
+    call hbf_dropck             ; ...and the image goes back: a suspend's
+    clc                         ; caller wants the memory. dropck's compare is
+    retf                        ; not an answer
 .no:
     ; **A POST THAT CANNOT BE SPENT IS WITHDRAWN** (SPEC.md 96.40.6). The
     ; module could not be read, so nothing below `hbm_dosrun` runs - and that
@@ -897,6 +858,37 @@ hbf_perform:
 .toast:                         ; boot that has the system disk in (and
     call hbf_nodisk             ; hbf_open's refusal is this toast too)
 .quiet:
+    retf
+
+; -----------------------------------------------------------------------------
+; osapi_dos_handoff_x - DOS asks for the machine (SPEC.md 96.40): verb
+;                       2 of the slot above
+; in:  ES:SI = a KDH_* record in the CALLER's segment
+; out: CF=0 posted, CF=1 refused
+;
+; **IT ONLY RECORDS**, which is osapi_pkg_rehome's shape and
+; osapi_mem_compact_wake's: what it asks for detaches every driver and takes
+; the screen, and a package's callback is the one place that may not happen -
+; the caller is executing in a region the teardown is about to stop caring
+; about, with the gfx lock held. ui_task's step 0 spends it with nothing held.
+;
+; The record is read WHERE IT LIES rather than copied, so it must be in the
+; package's image or bss and not on a stack: the four bytes here are the whole
+; resident cost of the feature. ES is stored as a segment register: it is the
+; caller's DS by api_x's contract and a package's DS is never 0, so there is
+; nothing to validate and no register to bank.
+osapi_dos_handoff_x:
+    cmp word [hb_dosseg], 0     ; one at a time: a second post before the first
+    jne .no                     ; is spent would be two machines' worth of
+    mov [hb_dosseg], es         ; parameters and one teardown
+    mov [hb_dosoff], si
+    mov byte [ui_rebootq], UI_RBQ_DOSRUN
+    mov byte [sch_uiwake], 1    ; ui_task blocks (SPEC.md 8.1.2), so the post
+                                ; has to wake it or the handoff waits for
+                                ; whatever else happens to. CF = 0 still:
+    retf                        ; the cmp found nothing posted
+.no:
+    stc
     retf
 
 ; hbf_dropck - the window closed inside the call that just returned, so the
