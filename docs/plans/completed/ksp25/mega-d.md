@@ -1,5 +1,20 @@
 # ksp25 agent "mega-d" - kern_mega's native floppy
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+All of IN HAND is committed as one batch. Proof: `harn.py`, the base's bytes
+against the tip's under one scripted 765 / 8237 / 8259 / CMOS, every port access
+in order: `mega_fd13` with its transfer 400 cases 0 differ, `mega_fdjudge` 300
+0 differ, `mega_fdrprobe` 300 with 3 that differ - all three a controller that
+goes silent mid-answer, where unicorn hands BOTH kernels CF = 0 after a `cmp` of
+00h with C0h; on a CPU CF is 1 there (AL AND C0h is under C0h whenever it is not
+C0h) and both take the same exit. The knobs MEGA_DIAG, MEGA_TRAPLOG, MEGA_FDMASK,
+MEGA_E9, NO_KBDWD and the DIAG pairs assemble. Gates: `make mega`, `make`,
+stkbalance 0, ovlchk, checkdocs.
+
+kern_mega: `.text` -30, `.mega` -88, **all sections -118**; the other kernels
+byte-identical. megaseg's overhead falls to 3,357 on this branch.
+
 Kernel size pass 25 (`BRIEF.md` beside this file). A KERN_MEGA agent.
 
 - **Range:** `kernel/mega.inc` lines 6995-9023 at the base `f04724c0a`: the
