@@ -1938,6 +1938,7 @@ FFE_DHOLD   equ FFE_HOTN + 4    ; late passes running that a flipper at work may
                                 ; ball lying on the upper flipper; fffeel.py) and the last
                                 ; holds FFE_HOTN. 0.40 s on a CGA and 0.48 on a Hercules, at
                                 ; either rate of the ball: under 55's half second
+FFE_OWNMARG equ 4608            ; ...and kept before the sync by such a page's
 FFE_OWNMIN  equ 900             ; PIT counts worth asking a table's page with
 ; FFE_OWNWAIT images without ([ffe_owns]: a table may say sooner): then it is asked all the same...
 ; (...with FFE_OWNLEAST: ffabi.inc)
@@ -1971,9 +1972,18 @@ ffe_dlate:
     jz .r0                      ; (nothing is owed: no pass is held - [ffe_dhold])
     cmp byte [ffe_dsig + 1], 6  ; A TABLE THAT DRAWS ITS OWN always has a look to
     jne .go1                    ; take (FLIPPER-SPEC 86): with no time for one,
-    call ffe_dtime              ; out at once - this pass's own way in is what
-    cmp ax, FFE_OWNMIN          ; made a frame that just fits a late one - but
-    jae .go0                    ; one in FFE_OWNWAIT
+                                ; out at once - this pass's own way in is what
+                                ; made a frame that just fits a late one - but
+                                ; one in FFE_OWNWAIT. ITS THINGS ARE DRAWN IN RAM and each
+                                ; is known to fit: less is kept than before rows for the
+                                ; glass. With FFE_DLMARG kept, images with 10k to 22k clocks
+                                ; left had "none", and the turn they then got whatever they
+                                ; had took all of it and the refresh behind it
+    sub word [ffe_dlmarg], FFE_DLMARG - FFE_OWNMARG
+    call ffe_dtime
+    add word [ffe_dlmarg], FFE_DLMARG - FFE_OWNMARG
+    cmp ax, FFE_OWNMIN
+    jae .go0
     cmp byte [ffe_hot], 0       ; (not while a flipper is at work: 99)
     jne .r
     inc byte [ffe_dst]
@@ -1981,8 +1991,22 @@ ffe_dlate:
     add al, [ffe_owns]
     cmp al, FFE_OWNWAIT
     jb .r
+    mov ax, FFE_OWNLEAST        ; (its turn, time or not: one thing's worth)
 .go0:
     mov byte [ffe_dst], 0
+    cmp byte [ffe_dpend], 0
+    je .write
+    mov [ffe_dleft], ax
+    call [ffth + FFTH_PAGEQ]    ; (which it is; asked twice of an image, the second
+    mov [ffe_dsig], ax          ; finds no time gone by)
+    call [ffth + FFTH_PAGE]     ; (and it knows what each thing costs: FLIPPER-SPEC 86)
+    call ffe_dpart
+    mov byte [ffe_dwait], 1
+    test byte [ffe_k + FFK_FLAGS], FFKF_PRE ; (a page of which the module has a part: ffe_display's .s2)
+    jz .write
+    cmp al, 2
+    je .r
+    jmp short .write
 .go1:
     mov byte [ffe_dln], 3
 .line:
@@ -1991,8 +2015,6 @@ ffe_dlate:
     cmp word [ffe_dsig], 0FFFFh ; (no text has been chosen yet: the launch)
     je .write
     call ffe_dtime
-    cmp byte [ffe_dsig + 1], 6  ; (a table that draws its own knows what each
-    je .own                     ; thing costs: FLIPPER-SPEC 86)
     cmp ax, FFE_DLINEC
     jb .write
     mov [ffe_dleft], ax         ; (ffe_dline1's; the frame's own figure stands
@@ -2006,22 +2028,6 @@ ffe_dlate:
     mov byte [ffe_dwait], 1     ; (what it drew waits)
     dec byte [ffe_dln]
     jnz .line
-    jmp short .write
-.own:
-    cmp ax, FFE_OWNMIN
-    jae .own1
-    mov ax, FFE_OWNLEAST        ; (its turn, time or not: one thing's worth)
-.own1:
-    mov [ffe_dleft], ax
-    call [ffth + FFTH_PAGEQ]    ; (which it is; asked twice of an image, the second
-    mov [ffe_dsig], ax          ; finds no time gone by)
-    call [ffth + FFTH_PAGE]
-    call ffe_dpart
-    mov byte [ffe_dwait], 1
-    test byte [ffe_k + FFK_FLAGS], FFKF_PRE ; (a page of which the module has a part: ffe_display's .s2)
-    jz .write
-    cmp al, 2
-    je .r
 .write:
     cmp byte [ffe_dwait], 0
     je .r

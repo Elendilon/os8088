@@ -946,8 +946,9 @@ fs_frame:
     jmp .mine
 
 ; fs_ahead - THE SUB-TICKS OF A FRAME THAT IS NOT OVER, IN ITS OWN WAIT. DX:AX = what its
-; period will be, for the image only waits for its retrace: the sub-ticks are stepped, the
-; AdLib's batch is made, and NOTHING IS SENT. fs_frame, after that frame and where it was
+; period will be, for the image only waits for its retrace: the sub-ticks are stepped, and
+; where there is time fs_aheadmake makes the AdLib's batch and fs_aheadsend sends it (without
+; them it is fs_frame's as ever). fs_frame, after that frame and where it was
 ; always called, is given what the period turned out to be less this (a few counts, of
 ; either sign) and sends: the same registers in the same order at the same moment, and the
 ; image behind the retrace has the driver's part of the sound alone to pay. An effect, a cut
@@ -955,18 +956,14 @@ fs_frame:
 ; fs_frame. An arm is open and nothing is paused: the caller asks. Clobbers as fs_frame
 fs_ahead:
     push es
-    call .steps
-    cmp byte [fs_arm], FS_A_FM
-    jne .r
-    mov es, [fs_pseg]
-    call fs_fmmake
-.r:
-    pop es
-    ret
-.steps:
-    push es
     mov byte [fs_split], 2
     jmp fs_frame.mine
+fs_aheadmake:
+    push es
+    mov es, [fs_pseg]
+    call fs_fmmake
+    pop es
+    ret
 
 ; fs_aheadsend - ...and sent, before the frame is over
 fs_aheadsend:

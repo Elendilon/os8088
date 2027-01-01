@@ -191,6 +191,8 @@ def play(table, arm, secs, seed, broken):
             t0 = b.peek("fs_acc", 2)
             b.call("fs_ahead", AX=k * ref, DX=k * ref >> 16)
             rest -= k * ref
+            if arm == "fm" and when < .75:
+                b.call("fs_aheadmake")
             if when < .6:
                 n["sent"] += 1
                 b.call("fs_aheadsend")

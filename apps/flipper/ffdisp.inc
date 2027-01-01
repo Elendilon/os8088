@@ -16,11 +16,9 @@
 ; Not in attract (its images are made in MUSWANT) nor over a game's end (ffn_end is before
 ; the song). Clobbers all but DS, ES
 ; -----------------------------------------------------------------------------
-FFE_SNDMIN  equ 4600            ; PIT counts to the rise that are worth asking with
-FFE_NEAR    equ 1100            ; ...and under these nothing more is begun, or asked: the
-                                ; late pass and the rows ahead took 1,260 and 800 clocks to
-                                ; find that there was no time, and one late image in twelve
-                                ; of EIGHT WAYS' was late by them
+FFE_NEAR    equ 1100            ; PIT counts to the rise under which nothing more is begun, or
+                                ; asked (and what each thing that is has to spare)
+FFE_SNDMUS  equ 1000            ; ...and what the song's part may take
 ffe_snda:
     mov byte [ffe_near], 0
     mov word [ffe_sndw], 0
@@ -30,29 +28,40 @@ ffe_snda:
     jc .r
     cmp bx, FFE_NEAR
     jb .near
-    cmp bx, FFE_SNDMIN
+    cmp bx, FFE_NEAR + FFE_SNDMUS
     jb .r
     cmp byte [ffe_attr], 0
     jne .r
     cmp word [ffs_state], FFST_OVER
     je .r
-    push bx
-    push cx
-    push dx
     inc byte [ffe_mwd]
     call [ffth + FFTH_MUSWANT]
-    pop dx
-    pop cx
-    pop di
-    mov si, ffe_sfx
+    mov ah, 1                   ; its events heard, its sub-ticks...
     mov al, [ffe_fit]
-    mov ah, 1
-    call ffe_snd.call           ; AX = the counts it is to be sent in, 0 none
-    mov [ffe_sndw], ax
+    call .go
+    jz .r
+    mov ah, 3                   ; ...what an AdLib is to be told...
+    call .go
+    mov [ffe_sndw], ax          ; ...and the counts it is to be told in, 0 none (ffe_sndo)
 .r:
     ret
 .near:
     inc byte [ffe_near]
+    ret
+.go:                            ; the spine's AH (ff_sndcb), with the time there is -> AX, and ZF: 0
+    push ax
+    call ffe_torise
+    pop ax
+    jc .no
+    sub bx, FFE_NEAR
+    jb .no
+    mov di, bx
+    mov si, ffe_sfx
+    call ffe_snd.call
+    or ax, ax
+    ret
+.no:
+    xor ax, ax
     ret
 
 ; ffe_torise - BX = the PIT counts to the rise the image waits for, DX:CX = the period its frame

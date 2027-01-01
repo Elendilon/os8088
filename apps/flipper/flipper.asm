@@ -210,16 +210,20 @@ ff_ksamp:
 ; is sent then (ffsnd.inc fs_send) - a tone, or an AdLib's batch - in the second image's
 ; time and not the first's. Keeps DS, ES and the stack; the rest is spent
 ; -----------------------------------------------------------------------------
-; ...OR, AH = 1, THE SOUND OF THE FRAME THAT WAITS FOR ITS RETRACE (ffdisp.inc ffe_snda): all
-; of it but what is sent, where it is certain to end in the time there is. DX:CX = the
-; frame's period, known though it is not over; DI = the PIT counts there are; DS:SI = the
-; engine's [ffe_sfx], [ffe_mus] and [ffe_fxl], AL its fitting: FFE_FRAME's own answers, and
-; they are its answers still when it is done. What was heard of them is kept (ff_ahx), and
-; the frame's own turn leaves it out. -> AX = PIT counts to the rise that what there is to send
-; is to be sent in, 0 none. OR, AH = 2: that is sent, now
+; ...OR, AH = 1, THE SOUND OF THE FRAME THAT WAITS FOR ITS RETRACE (ffdisp.inc ffe_snda), in
+; three goes, each where it is certain to end in the DI PIT counts there are; AX = 0: it was
+; not done, and the frame's own turn does it. 1: its events heard, its sub-ticks stepped. DX:CX
+; = the frame's period, known though it is not over; DS:SI = the engine's [ffe_sfx], [ffe_mus]
+; and [ffe_fxl], AL its fitting: FFE_FRAME's own answers, and they are its answers still when
+; it is done. What was heard of them is kept (ff_ahx), and the frame's own turn leaves it out.
+; 3: the AdLib's batch made; AX = the counts that what there is to send is to be sent in.
+; 2: that is sent, now
 ff_sndcb:
+    cmp ah, 2
+    je .now
+    ja .make
     or ah, ah
-    jnz .ahead
+    jnz .step
     push ds
     mov ds, bx
 ..@ff_t_sndb0:
@@ -235,9 +239,7 @@ ff_sndcb:
 ..@ff_t_sndc1:
     pop ds
     retf
-.ahead:
-    cmp ah, 2
-    je .now
+.step:
     push es
     push ds
     push ds
@@ -250,7 +252,19 @@ ff_sndcb:
     mov [fs_fit], al
     mov [ff_ahp], cx
     mov [ff_ahp + 2], dx
-    mov ax, FF_AHLEAST          ; WHAT IT MAY TAKE, AT THE WORST...
+    mov ax, FF_AHSTEP           ; WHAT IT MAY TAKE, AT THE WORST: the sub-ticks...
+    cmp word [fs_fx + FSF_PTR], 0
+    je .e0
+    add ax, FF_AHFX
+.e0:
+    cmp byte [es:si], 0FFh      ; ...an effect that begins, another song...
+    je .e1
+    add ax, FF_AHFX
+.e1:
+    cmp word [es:si + 2], 0FFFFh
+    je .e2
+    add ax, FF_AHSONG
+.e2:
     cmp byte [fs_start], 0
     je .rows
     or dx, dx
@@ -280,10 +294,6 @@ ff_sndcb:
     dec ch
     jnz .c
 .need:
-    cmp word [es:si + 2], 0FFFFh ; (another song, and what it begins with)
-    je .n1
-    add ax, FF_AHSONG
-.n1:
     cmp di, ax
     jb .no
     inc byte [ff_ahd]
@@ -299,9 +309,31 @@ ff_sndcb:
     mov dx, [ff_ahp + 2]
     call fs_ahead
 ..@ff_t_ahd1:
+    mov al, 1
+    jmp short .ret
+.make:
+    push es
+    push ds
+    mov ds, bx
     mov ax, FF_AHTONE
     cmp byte [fs_arm], FS_A_FM
     jne .ret
+    mov ax, FF_AHMAKE           ; (by the voices that the chip has to catch up with)
+    mov cl, [fs_dirty]
+    shl cl, 1
+.v:
+    jz .v1
+    shl cl, 1
+    jnc .v
+    add ax, FF_AHVOICE
+    or cl, cl
+    jmp short .v
+.v1:
+    cmp di, ax
+    jb .no
+..@ff_t_ahd2:
+    call fs_aheadmake
+..@ff_t_ahd3:
     mov al, [fs_fmn]
     or al, al
     jz .no
@@ -318,12 +350,17 @@ ff_sndcb:
     pop es
     retf
 
-; PIT counts: the dearest seen of each, the 500 of FFTH_MUSWANT and a timer's interrupt (docs/plans/floppy-flipper/opt-d.md)
-FF_AHLEAST  equ 4600
-FF_AHREAD   equ 550
+; PIT counts, over what was seen in games as played (docs/plans/floppy-flipper/opt-d.md):
+; the sub-ticks of a frame; an effect in them, or begun; another song; a channel's note read
+FF_AHSTEP   equ 900
+FF_AHFX     equ 400
 FF_AHSONG   equ 1500
-; ...and to send: a tone; an AdLib's batch, a call and a register, a real OPL2's waits in it
-; (SPEC.md 34.12.1: 790 clocks a write, and the driver's own 570), and the interrupt
+FF_AHREAD   equ 550
+; the batch, and a voice of it
+FF_AHMAKE   equ 400
+FF_AHVOICE  equ 350
+; to send: a tone; an AdLib's batch, a call and a register, a real OPL2's waits in it
+; (SPEC.md 34.12.1: 790 clocks a write, and the driver's own 570), and a timer's interrupt
 FF_AHTONE   equ 2000
 FF_AHCALL   equ 1700
 FF_AHREG    equ 344
