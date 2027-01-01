@@ -27,6 +27,11 @@ When the PC freezes they stay there and say what it was doing.
 5. One more if you have time: boot with 1, open nothing, do not touch
    the mouse or keyboard for 10 minutes. Does it freeze?
 
+6. THE HLT TEST: on the first page press H. os8088 is not loaded at all;
+   the page counts seconds. Leave it 10 minutes and press and hold the
+   arrow keys now and then. If the count stops or a BOOT REPORT appears,
+   photograph it. If it fails, do the same with N.
+
 If the PC freezes and you were not looking, the photograph is still good:
 the numbers do not change after a freeze.
 To ask for a report yourself, hold Ctrl and both Shift keys.

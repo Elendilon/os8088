@@ -4810,25 +4810,47 @@ nothing waited.
 same in REDLINE's two `int 15h` calls. The reporter ran the fixed 360KB disk on
 the 5155 and it works.
 
-## 79. The same 5155 and 286 card: hard freezes in the OS, about as long after each launch (OPEN - not reproduced; the freeze recorder is out, SPEC.md 127.6)
+## 79. The same 5155 and 286 card: hard freezes in the OS about 25 seconds after each boot (OPEN - it needs the idle `hlt`; whether the card or os8088 is at fault is the HLT test's to say)
 
 **Reported 2026-12-30**, note 78's reporter, on that fix's kernel: three hard
 freezes - *"once accessing A:"*, *"second time playing solitaire"*, *"third
 time when I tried using sticky apps"* - *"within a similar timespan after
 loading the program"*. Ctrl+Alt+Del does nothing and the keyboard's lights do
-not change.
+not change. The card's CPU is an AMD 286; DOS and Windows 3.0 run on it.
 
-**What that says**: IRQ1 is not served either, so it is interrupts off for
-good, an IRQ left in service, or a CPU that has stopped - not a stuck program.
+**The recorder's two reports (2027-01-01, SPEC.md 127.6, menu 1)**: both CPU
+faults and not hangs, 464 and 483 ticks after `sched_init` whatever the user
+was doing (arrow keys, the keyboard mouse). In both the idle task was the one
+running and the last tick's sample was its `hlt`.
 
-**Not reproduced**: 86Box's IBM XT with an 8 MHz 286, 640KB, a CGA and a
-PicoMEM 2.x running its firmware (IRQ 3, a C: on its SD; `[dsk_pmhd]` set by
-hand to the unit stock firmware gets), on the plain kernel: A: and C: open, a
-folder open, a sticky app open, ~28 emulated minutes each, no freeze. So the
-suspects are what that machine has not got: the card's `HLT` against bus holds
-(DOS never halts and os8088's idle task always does), its cache against the
-PicoMEM's memory window, and the real PicoMEM's interrupts.
+- One: `CS:IP 0206:EFFE` (a stray `INT 3`), SP directly under the frame the
+  interrupt pushed out of the `hlt`, every register idle's own. `0206` is a
+  FLAGS word: a return through a frame one word out.
+- Two: an invalid opcode at `77CA:7990`, 228 single steps after a return that
+  popped `77CA` for IP, CS and FLAGS alike, SP odd.
 
-**What to read first** in the photographs: row 1's `H` (halted and not woken)
-and `I` (an IRQ that never returned), then `L` and the BIOS digits. And
-whether menu 3, no `HLT`, still freezes.
+**With `hlt` replaced by `nop` (menu 3) it ran past 15 minutes.**
+
+**Ruled out**: the early Intel 286's `POPF` letting an interrupt in (the
+kernel executes a `POPF` from IF = 0 to IF = 0 a handful of times a session,
+counted in a patched 86Box); the card's cache over floppy DMA (the hardware
+page); the keyboard path by itself (2,300 burst keys on the replica); and the
+logic of the path as 86Box's 286 XT with a PicoMEM 2 executes it, which has
+never failed.
+
+**What is not settled**: the fault needs the `hlt`, and that is not the same
+as the `hlt` being the fault. With the `nop` the interrupts land on the same
+address and the same stack and run the same handlers, and DOS and Windows 3.0
+run on the card, apparently without halting: both point at the card. But the
+card wakes from a `hlt` thousands of times before it fails, and taking the
+`hlt` out could as well hide a fault of ours. The recorder's HLT test (menu
+`H`, and `N` its control; SPEC.md 127.6) runs the loop with the ROM's handlers
+and nothing of ours in the machine. If it fails there, the card cannot halt;
+if it does not, the fault is ours to find.
+
+**A workaround was written and NOT taken**, so that the cause is not hidden
+before it is known: `sch_idle_start`, boot-only, writing `nop` over the
+resident `hlt`s (the idle task's and `fsx_wait`'s two) when the CPU is a 286
+or better and the ROM's model byte at `F000:FFFE` is neither `FCh` nor `F8h`.
+It costs no resident byte, and built and passed the fast tier. Menu 3 does the
+idle task's for the reporter meanwhile.

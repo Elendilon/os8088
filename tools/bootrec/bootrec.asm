@@ -40,6 +40,7 @@ NLAB        equ 35              ; labels kept
 NDSK        equ 12              ; int 13h calls kept
 NSMP        equ 28              ; CS:IP samples kept
 NTRC        equ 14              ; steps kept by the slow trace
+NEVT        equ 128             ; row 1's marks kept, a power of two
 NPAGE       equ 4
 PGSZ        equ 2000            ; 25 x 80 characters
 KSEG        equ 0x0060
@@ -887,6 +888,8 @@ menu:
     SAY '8  all of 2 to 7 together'
     AT 20, 0
     SAY '9  SLOW TRACE: very slow, only if we ask for it'
+    AT 21, 0
+    SAY 'H  HLT TEST without os8088      N  the same test without HLT'
 .drain:                         ; nothing typed before the menu counts
     mov ah, 1
     int 0x16
@@ -923,10 +926,18 @@ menu:
     jz .w
     xor ah, ah
     int 0x16
+    and al, 0xDF                ; a letter, either case (a digit loses a bit)
+    cmp al, 'H'
+    je .ht
+    cmp al, 'N'
+    je .ht
+    or al, 0x20
     sub al, '1'
     cmp al, 8
     ja .w
     jmp short .got
+.ht:
+    jmp near halttest
 .one:
     xor al, al
 .got:
@@ -947,9 +958,6 @@ menu:
 ; bit 0 tier, 1 hlt, 2 fdd probe, 3 sniff, 4 cache flush, 6 IRQ3 off, 7 trace
 masks: dw 0, 0x01, 0x02, 0x40, 0x08, 0x10, 0x04, 0x5F, 0x80
 
-; =============================================================================
-; Hooks
-; =============================================================================
 %macro HOOK 3                   ; vector, handler, where the old one goes
     mov ax, [es:(%1)*4]
     mov [%3], ax
@@ -958,6 +966,231 @@ masks: dw 0, 0x01, 0x02, 0x40, 0x08, 0x10, 0x04, 0x5F, 0x80
     mov word [es:(%1)*4], %2
     mov [es:(%1)*4+2], cs
 %endmacro
+
+; =============================================================================
+; halttest - IS IT THE CPU CARD, OR IS IT os8088? (docs/FIELD-NOTES.md 79)
+;
+; Before a byte of os8088 is read and with every vector the ROM's own but the
+; CPU faults': `sti` / `hlt` for ever, as the idle task has it, and after every
+; wake each register and the 32 words either side of SP are checked. What a
+; wake may change is the spent frames under SP, and nothing else. In minutes:
+;
+;   1-4    the 8253 as the ROM left it (mode 3)
+;   5 on   in mode 2, which is what os8088 runs it in
+;
+; AL = 'N': the same loop with a `nop` for the `hlt`, the control. Keys are
+; taken off the ROM's buffer and counted, so held keys are part of the test.
+; Ends only by a fault (the report, WHY = a CPU fault or this test's own) or a
+; restart. IF = 0 outside the two instructions, so every interrupt lands on
+; the one being tested.
+; =============================================================================
+HT_BP equ 0x5A01
+halttest:
+    mov [htk], al
+    call ht_page
+    cli
+    push es                     ; the faults alone: the ROM keeps the rest
+    xor ax, ax
+    mov es, ax
+    push ds
+    push es
+    pop ds
+    pop es
+    xor si, si
+    mov di, ivt
+    mov cx, 512
+    rep movsw
+    push es
+    pop ds
+    mov es, ax
+    HOOK 0x00, f00, old00
+    HOOK 0x03, hs03, old03
+    HOOK 0x06, f06, old06
+    HOOK 0x07, f07, old07
+    HOOK 0x0D, f0D, old0D
+    pop es
+    mov ax, labs                ; (the report walks the rings)
+    mov [labp], ax
+    mov word [dskp], dsk
+    mov word [smpp], smp
+    mov word [trp], trc
+    call ticksnow
+    mov [t0], ax
+    mov [htl], ax
+.round:
+    mov cx, 16                  ; wakes between two looks at the clock
+.wake:
+    push cx
+    mov di, MON_TOP - 1024 - 64 ; the words that must not change: ABOVE SP
+    mov cx, 32
+    mov ax, 0xA55A
+.fill:
+    mov [di], ax
+    add di, 2
+    inc ax
+    loop .fill
+    mov [htsp], sp
+    mov sp, MON_TOP - 1024 - 64
+    mov ax, 0x1111
+    mov bx, 0x2222
+    mov cx, 0x3333
+    mov dx, 0x4444
+    mov si, 0x5555
+    mov di, 0x6666
+    mov bp, HT_BP
+    cmp byte [htk], 'N'
+    je .nop
+    stc
+    sti
+    hlt
+.hltd:
+    cli
+    jmp short .back
+.nop:
+    stc
+    sti
+    nop
+.nopd:
+    cli
+.back:
+    jnc .bad                    ; (FLAGS: cmp left it clear, stc set it)
+    cmp sp, MON_TOP - 1024 - 64
+    jne .bad
+    cmp ax, 0x1111
+    jne .bad
+    cmp bx, 0x2222
+    jne .bad
+    cmp cx, 0x3333
+    jne .bad
+    cmp dx, 0x4444
+    jne .bad
+    cmp si, 0x5555
+    jne .bad
+    cmp di, 0x6666
+    jne .bad
+    cmp bp, HT_BP
+    jne .bad
+    push ax
+    push bx
+    mov ax, ds
+    mov bx, cs
+    cmp ax, bx
+    jne .bad2
+    mov ax, es
+    cmp ax, bx
+    jne .bad2
+    pop bx
+    pop ax
+    mov sp, [htsp]
+    mov di, MON_TOP - 1024 - 64
+    mov cx, 32
+    mov ax, 0xA55A
+.chk:
+    cmp [di], ax
+    jne .badm
+    add di, 2
+    inc ax
+    loop .chk
+    add word [htn], 1
+    adc word [htn+2], 0
+    pop cx
+    dec cx
+    jz .look
+    jmp .wake
+.look:
+    sti                         ; (the ROM's keyboard, and the screen's turn)
+    mov ah, 1
+    int 0x16
+    jz .nokey
+    xor ah, ah
+    int 0x16
+    inc word [htkeys]
+.nokey:
+    call ticksnow
+    sub ax, [htl]
+    cmp ax, 18
+    jb .same
+.sec:
+    add word [htl], 18
+    inc word [htsec]
+    sub ax, 18
+    cmp ax, 18
+    jae .sec
+    cmp word [htsec], 240
+    jb .m3
+    cmp byte [htm2], 0
+    jne .m3
+    mov byte [htm2], 1
+    cli
+    mov al, 0x34                ; channel 0 to mode 2, as sched_init has it
+    out 0x43, al
+    xor al, al
+    out 0x40, al
+    out 0x40, al
+    sti
+.m3:
+    call ht_line
+.same:
+    cli
+    jmp .round
+.badm:                          ; AX = what should be there, DI = where
+    mov byte [why], WHY_HLTM
+    jmp short .take
+.bad2:
+    pop bx
+    pop ax
+.bad:
+    mov byte [cs:why], WHY_HLT
+.take:                          ; the registers as they came back, in the
+    pushf                       ; report's own frame
+    push cs
+    call near snap
+WHY_HLT  equ 6
+WHY_HLTM equ 7
+
+hs03:                           ; a stray INT 3
+    mov byte [cs:why], 0x83
+    jmp near snap
+
+ht_page:
+    mov ax, page0 + 16 * 80     ; over the menu: the hardware page stays up
+    mov di, ax
+    mov cx, 9 * 40
+    mov ax, '  '
+    rep stosw
+    AT 16, 0
+    SAY 'HLT TEST: the CPU card and the ROM, no os8088 loaded.  Mode '
+    mov al, [htk]
+    stosb
+    AT 17, 0
+    SAY 'Leave it 10 minutes. Press and hold keys (arrows) now and then.'
+    AT 18, 0
+    SAY 'If the count stops or a BOOT REPORT appears: PHOTOGRAPH IT.'
+ht_line:
+    AT 20, 0
+    SAY 'seconds '
+    mov ax, [htsec]
+    call dec5
+    SAY '   wakes '
+    mov ax, [htn+2]
+    call hex4
+    mov ax, [htn]
+    call hex4
+    SAY '   keys '
+    mov ax, [htkeys]
+    call dec5
+    SAY '   timer mode '
+    mov al, '3'
+    sub al, [htm2]
+.m: stosb
+    AT 22, 0
+    SAY 'ALL GOOD SO FAR'
+    call flush
+    ret
+
+; =============================================================================
+; Hooks
+; =============================================================================
 install:
     cli
     push es
@@ -2065,7 +2298,14 @@ row1:                           ; after lvgo: the second row
     je .r
     sub word [lvoff], 320 - 180
 .r: ret
-mark1:                          ; AL at column BX of the second row
+mark1:                          ; AL at column BX of the second row, and in the
+    push di                     ; report's list of events, whatever the screen
+    mov di, [evp]
+    mov [evr+di], al
+    inc di
+    and di, NEVT - 1
+    mov [evp], di
+    pop di
     push es
     push ax
     call lvgo
@@ -2538,6 +2778,16 @@ pagea:
     SAY 'the desktop came up and then stopped'
     jmp .wd
 .n3:
+    cmp al, WHY_HLT
+    jne .n5
+    SAY 'HLT TEST: a register or SP was not what it was before the HLT'
+    jmp .wd
+.n5:
+    cmp al, WHY_HLTM
+    jne .n6
+    SAY 'HLT TEST: memory above the stack pointer changed (DI, want AX)'
+    jmp .wd
+.n6:
     cmp al, WHY_KEYS
     jne .n4
     SAY 'asked for with Shift+Shift+Ctrl'
@@ -2729,9 +2979,10 @@ pageb:                          ; the stack, the samples, the BIOS data area
     mov al, '2'
     call title
     AT 1, 0
-    SAY 'stack from SS:SP'
+    SAY 'stack: 30 words BELOW SS:SP (spent frames), then up from it'
     mov dx, 7
     mov si, [r_sp]
+    sub si, 60
     AT 2, 0
 .st:
     mov cx, 15
@@ -2882,6 +3133,43 @@ pagec:                          ; the vectors, the kernel's variables, its sums
     pop cx
     loop .v
 .vd:
+    ; --- row 1's marks in order, the newest LAST: 0 = a tick, R = into the
+    ; ROM's int 08h, 1-7 = another line, - = its return, H = into the hlt,
+    ; r = out of it. What the machine was doing, event by event
+    AT 21, 0
+    SAY 'events, newest last (H hlt r out, 0 tick R rom, 1-7 irq, - return)'
+    mov si, [evp]
+    mov cx, NEVT
+    mov bx, [pg]
+    add bx, 22 * 80
+.ev:
+    mov di, bx
+    mov al, [evr+si]
+    or al, al
+    jnz .evk
+    mov al, '.'
+.evk:
+    mov [di], al
+    inc bx
+    inc si
+    and si, NEVT - 1
+    cmp cx, NEVT / 2 + 1
+    jne .evn
+    add bx, 80 - NEVT / 2
+.evn:
+    loop .ev
+    AT 24, 0
+    SAY 'irq depths 1-7,0:'
+    mov si, irqd
+    mov cx, 8
+.id:
+    mov al, ' '
+    stosb
+    lodsb
+    call hex2
+    loop .id
+    VAL '  hlts ', hlts
+    VAL '  nxt4 ', inxt + (3 * NGEN + 1) * 4 + 2
     ret
 vecs:                           ; CX vectors at SI, seven a row from DI
     xor dx, dx
@@ -2981,6 +3269,13 @@ hlts:    resw 1
 rollp:   resw 1
 rolln:   resw 1
 jv:      resd 1
+evp:     resw 1
+htsp:    resw 1
+htn:     resd 1
+htkeys:  resw 1
+htsec:   resw 1
+htl:     resw 1
+evr:     resb NEVT
 x_sp:    resw 1                 ; (les bx, [x_sp]: SP then SS)
 x_ss:    resw 1
 x_ax:    resw 1
@@ -3010,6 +3305,8 @@ p_isr:   resb 1
 p_61:    resb 1
 p_msr:   resb 1
 drive:   resb 1
+htk:     resb 1
+htm2:    resb 1
 spt:     resb 1
 var:     resb 1
 vk:      resb 1
