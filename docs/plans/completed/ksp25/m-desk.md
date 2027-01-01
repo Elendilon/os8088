@@ -1,5 +1,37 @@
 # ksp25 agent "m-desk" - DESK, DOCK, STIKMENU, WIN95, EXTD, WALL, KEYBOARD, SERIAL
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+All of IN HAND is committed as one batch. Proof: unicorn, base image against
+tip, for the three paths that matter: SERIAL.DRV (`srl_api` / `srl_irq`, every
+port access in order, 12,640 steps), KEYBOARD.DRV (`klm_scan` / `klm_control`,
+8,224 calls), WIN95.DRV's `wn_blit` (486 cases): 0 differ. DOCK, EXTD, DESK and
+WIN95's menu loop are by reading. Gates: the four builds, stkbalance 0, ovlchk,
+checkdocs. No resident byte moves.
+
+| module, kernel | image | file (packed) |
+|---|---:|---:|
+| SERIAL.DRV, kern_big | -84 | -58 |
+| KEYBOARD.DRV, kern_big | -47 | -28 |
+| DOCK.DRV, kern_big | -19 | -22 |
+| EXTD.DRV, kern_big | -20 | -15 |
+| WIN95.DRV, kern_big | -97 | -77 |
+| DESK.DRV, kern_big | -16 | -8 |
+| SERIAL.DRV, kern_small | -84 | -58 |
+| KEYBOARD.DRV, kern_small | -47 | -28 |
+| SERIAL.DRV, kern_emu | -84 | -58 |
+| KEYBOARD.DRV, kern_emu | -47 | -28 |
+| DOCK.DRV, kern_emu | -19 | -22 |
+| EXTD.DRV, kern_emu | -20 | -15 |
+| WIN95.DRV, kern_emu | -97 | -77 |
+| DESK.DRV, kern_emu | -16 | -8 |
+| SERIAL.DRV, kern_mega | -82 | -59 |
+| KEYBOARD.DRV, kern_mega | -42 | -23 |
+| DOCK.DRV, kern_mega | -19 | -22 |
+| EXTD.DRV, kern_mega | -20 | -15 |
+| WIN95.DRV, kern_mega | -106 | -81 |
+| DESK.DRV, kern_mega | +0 | -5 |
+
 Kernel size pass 25 (BRIEF.md), MODULES, branch `ksp25-m-desk` cut from
 `f04724c0a`. The module sections only: `.modj` (deskmod.inc), `.modk`
 (dockmod.inc), `.modn` (stikmenu.inc), `.modw`/`.modwb` (winmod.inc), `.modx`

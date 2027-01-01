@@ -143,14 +143,15 @@ srl_body:
     jne .ring
 .pump:
     push ax
+    push cx                    ; (the block read's count: the pump's RX pair)
     push di
     call srl_pump              ; a missed IRQ edge cannot strand pending bytes
     pop di
+    pop cx
     pop ax
 .ring:
     mov bx, [cs:srl_buf]
-    mov dx, [cs:srl_seg]
-    mov es, dx
+    mov es, [cs:srl_seg]
     cmp al, 2                   ; THE READ FALLS IN (driver size pass 2): the
     jne .other                  ; verb a poller makes per byte takes no jump
 .read:
@@ -160,11 +161,10 @@ srl_body:
     xor dh, dh
     mov di, dx
     mov al, [es:bx+di+SER_RX]
-    mov ah, [es:bx+2]
-    mov byte [es:bx+2], 0
-    inc dl
+    xor ah, ah                  ; AH = the status and the cell zeroed, in one
+    xchg ah, [es:bx+2]          ; (IF is clear, srl_api; CF = 0 from the xor,
+    inc dl                      ; which `inc` keeps - kernel size pass 25)
     mov [es:bx+1], dl
-    clc
     ret
 ; ...and the cold half of the dispatch, laid where the head's short jumps
 ; reach it: Open and Close, and the refusals. A jump to a far target was a
@@ -195,16 +195,15 @@ srl_body:
     je .rblk
     cmp al, 3
     jne .bad
-    mov dl, [es:bx+3]
-    mov dh, dl
-    inc dh
-    cmp dh, [es:bx+4]
+    mov dx, [es:bx+3]           ; DL = the head, DH = the tail (IF clear)
+    mov al, dl
+    inc ax                      ; AL = the head moved on (AH is nobody's)
+    cmp al, dh
     je .full
     xor dh, dh
     mov di, dx
     mov [es:bx+di+SER_TX], cl
-    inc dl
-    mov [es:bx+3], dl           ; publish last
+    mov [es:bx+3], al           ; publish last
     mov al, 3                  ; RX+THRE; IRQ starts a stopped transmitter
     call srl_ierw
     call srl_pump              ; also kick the first ready byte immediately
@@ -216,9 +215,10 @@ srl_body:
 ; SI / DI are the caller's offsets in the leased region, the ring's segment.
 ; BP = the bytes moved
 .wblk:
-    mov al, [es:bx+4]           ; the room: tail - head - 1
-    sub al, [es:bx+3]
-    dec al
+    mov ax, [es:bx+3]           ; AL = the head, AH = the tail (IF clear)
+    mov dl, al
+    sub al, ah                  ; the room: tail - head - 1, which is
+    not al                      ; NOT (head - tail)
     xor ah, ah
     cmp cx, ax
     jbe .wn
@@ -229,7 +229,6 @@ srl_body:
     push ds
     push es                     ; (DS = ES in two bytes, not four)
     pop ds                      ; (DS = ES: the region, for the movsb)
-    mov dl, [bx+3]
 .wrun:
     xor dh, dh
     mov di, dx
@@ -244,12 +243,13 @@ srl_body:
     call srl_pump
     pop bp
 .wout:
-    mov ax, bp
+    xchg ax, bp                 ; (BP is srl_api's to restore)
     clc
     ret
 .rblk:
-    mov al, [es:bx]             ; what waits: head - tail
-    sub al, [es:bx+1]
+    mov ax, [es:bx]             ; AL = the head, AH = the tail (IF clear)
+    mov dl, ah
+    sub al, ah                  ; what waits: head - tail
     xor ah, ah
     cmp cx, ax
     jbe .rn
@@ -260,7 +260,6 @@ srl_body:
     push ds
     push es
     pop ds
-    mov dl, [bx+1]
 .rrun:
     xor dh, dh
     mov si, dx
@@ -270,10 +269,9 @@ srl_body:
     mov [bx+1], dl              ; consumed
     pop ds
 .rend:
-    mov ax, bp
-    mov ah, [es:bx+2]
-    mov byte [es:bx+2], 0
-    clc
+    xchg ax, bp                 ; (BP is srl_api's to restore)
+    xor ah, ah                  ; the status taken and zeroed, CF = 0 (.read's)
+    xchg ah, [es:bx+2]
     ret
 ; .run - DL = the ring index, CX = bytes left: the part before the wrap
 ; moved (DS:SI -> ES:DI), DL and CX moved on; ZF = 1 when none are left
@@ -284,13 +282,12 @@ srl_body:
     jbe .r
     mov ax, cx
 .r:
-    push cx
-    mov cx, ax
-    add dl, al                  ; (wraps at 256, as the ring does)
+    sub cx, ax                  ; CX = what is left after this part...
+    xchg ax, cx
+    add dl, cl                  ; (wraps at 256, as the ring does)
     cld
     rep movsb
-    pop cx
-    sub cx, ax
+    add cx, ax                  ; ...back in CX (0 after the rep), and ZF its
     ret
 
 srl_open:
@@ -322,30 +319,24 @@ srl_open:
     jc .bad
     cmp ax, [di+I_SIZE]
     ja .bad
-    mov ch, bl                  ; bit 7: the USER named this port (115.1.1)
-    and bl, 0x7f
-    cmp bl, 1
-    jb .absent
-    cmp bl, 2
+    mov dl, bl                  ; bit 7: the USER named this port (115.1.1)
+    and bx, 0x7f                ; (BH, the divisor, is stored: the row's index
+    dec bx                      ; is a word from here) - port 1 or 2, so 0 or
+    cmp bx, 1                   ; 1, and 0 wraps past the test
     ja .absent
-    dec bl
-    xor bh, bh
     shl bx, 1
     mov ax, [bx+mou_bases]
     or ax, ax
     jz .absent
     push es                     ; ADVERTISED, in ANY of the four BIOS COM
-    mov bp, 0x40                ; slots: a Compaq lists them in its SETUP's
-    mov es, bp                  ; order, not IBM's 3F8-then-2F8 (115.1)
-    xor bp, bp
-.bda:
-    cmp ax, [es:bp]
+    mov di, 0x40                ; slots: a Compaq lists them in its SETUP's
+    mov es, di                  ; order, not IBM's 3F8-then-2F8 (115.1)
+    xor di, di                  ; (DI, the record, is done with)
+    mov cx, 4
+    cld                         ; (.take's fill below relies on this one)
+    repne scasw
+    pop es                      ; (writes no flag)
     je .listed
-    inc bp
-    inc bp
-    cmp bp, 8
-    jb .bda
-    pop es
     mov al, 9                   ; a UART the BIOS does not list (115.1)
     SKIPF2                      ; (srl_body's chain, again: each `mov al`
 ; THE REFUSALS, HERE AND NOT AT THE END (driver size pass 2): after the
@@ -371,66 +362,63 @@ srl_open:
 .unsettled:                     ; no mouse has spoken yet (115.1.1): this
     cmp byte [bx+mou_ident], 0  ; port answered the reset edge LIKE one, so
     jne .mouse                  ; it is one, whoever says otherwise
-    test ch, 0x80               ; the user said "not the mouse": the machine
+    test dl, 0x80               ; the user said "not the mouse": the machine
     jnz .take                   ; may have no serial mouse at all
     mov cl, [mou_ident]         ; a mouse identified on the OTHER port
     or cl, [mou_ident+2]
     jnz .take
     push dx                     ; DSR or DCD driven: a modem, or a null
-    mov dx, ax                  ; modem whose far end holds DTR. A serial
-    add dx, 6                   ; mouse drives neither line
+    xchg ax, di                 ; modem whose far end holds DTR. A serial
+    lea dx, [di+6]              ; mouse drives neither line
     in al, dx
-    sub dx, 6
-    xchg ax, dx                 ; AX = the base again, DL = the MSR
-    test dl, 0xa0
+    test al, 0xa0
+    xchg ax, di                 ; AX = the base again (no flag written)
     pop dx
     jnz .take
     mov al, 2
     jmp short .fail
 .listed:
-    pop es
     cmp byte [mou_hpst], 2
     jne .unsettled
     cmp bl, [mou_port]
     je .mouse
 .take:
-    mov cl, [mou_seen]          ; settled or not, as the lease begins: what
+    mov ch, [mou_seen]          ; settled or not, as the lease begins: what
                                 ; srl_close asks of the contest. Both kernel
-    mov dl, [bx+mou_masks]      ; bytes are read BEFORE the run (on kern_mega
+    mov cl, [bx+mou_masks]      ; bytes are read BEFORE the run (on kern_mega
     CSDO_ON                     ; DS is the image's inside it), and srl_api
     mov [CSEG srl_base], ax     ; holds IF clear, so the store order below
     mov [CSEG srl_seg], es      ; is nobody's to see (kern_mega size pass 3:
     mov [CSEG srl_buf], si      ; one run for four)
     mov [CSEG srl_owner], dh
-    mov [CSEG srl_seen], cl
-    mov [CSEG srl_mask], dl
+    mov [CSEG srl_mask], cx     ; ...and srl_seen, the byte after it
+    xchg ax, dx                 ; DX = the base, to the run's end
     in al, 0x21
-    and al, dl
-    mov [CSEG srl_pic], al
+    mov ah, al
+    and al, cl
+    mov [CSEG srl_pic], al      ; the line's bit as it was found...
     CSDO_OFF
     mov [ser_row], bx
-    in al, 0x21
-    not dl
-    and al, dl
-    out 0x21, al
+    xor al, ah                  ; ...and taken out of what was read: the line
+    out 0x21, al                ; unmasked
     mov di, si
     mov cx, SER_SIZE
     xor ax, ax
-    cld
-    rep stosb
+    rep stosb                   ; (DF = 0: the BDA scan's `cld`)
     CSDO_ON                     ; the UART's own five, saved as it is set:
-    mov dx, [CSEG srl_base]     ; one run, port I/O and the image alone
-    add dx, 3                   ; (kern_mega size pass 3)
-    in al, dx
+    add dx, 3                   ; one run, port I/O and the image alone
+    in al, dx                   ; (kern_mega size pass 3)
     mov [CSEG srl_lcr], al
     and al, 0x7f
     out dx, al
-    sub dx, 2
+    dec dx
+    dec dx
     in al, dx
     mov [CSEG srl_ier], al
     xor al, al
     out dx, al
-    add dx, 2
+    inc dx
+    inc dx
     mov al, 0x80
     out dx, al
     sub dx, 3
@@ -443,7 +431,8 @@ srl_open:
     mov [CSEG srl_dlm], al
     xor al, al
     out dx, al
-    add dx, 2
+    inc dx
+    inc dx
     mov al, 3
     out dx, al
     inc dx
@@ -455,13 +444,12 @@ srl_open:
     out dx, al
     inc dx
     in al, dx                  ; clear LSR and an old mouse byte
+    sub dx, 5
     test al, 1
     jz .arm
-    sub dx, 5
     in al, dx
-    add dx, 5
 .arm:
-    sub dx, 4
+    inc dx
     mov al, 1
     out dx, al
     xor ax, ax
@@ -492,7 +480,8 @@ srl_close:
     inc dx
     mov al, [cs:srl_dlm]
     out dx, al
-    add dx, 2
+    inc dx
+    inc dx
     mov al, [cs:srl_lcr]
     and al, 0x7f
     out dx, al
@@ -502,7 +491,8 @@ srl_close:
     sub dx, 3
     mov al, [cs:srl_ier]
     out dx, al
-    add dx, 2
+    inc dx
+    inc dx
     mov al, [cs:srl_lcr]
     out dx, al
     in al, 0x21
@@ -511,28 +501,33 @@ srl_close:
     and al, ah
     or al, [cs:srl_pic]
     out 0x21, al
-    CSDO mov word [CSEG srl_base], 0
     xor ax, ax
+    CSDO mov [CSEG srl_base], ax
     ret
 
-; The mouse ISR has saved all registers and owns EOI - all but BX, its scan
-; index, which srl_pump leaves alone (the ring is addressed through SI) so
-; the ISR need not bank it. At most 16 RX bytes per entry, then one TX byte;
+; The mouse ISR has saved all registers (CX among them, which srl_pump
+; spends) and owns EOI - all but BX, its scan index, which srl_pump leaves
+; alone (the ring is addressed through SI) so the ISR need not bank it. At most 16 RX bytes per entry, then one TX byte;
 ; original 8250s normally have one waiting.
 srl_irq:
     call srl_pump
     retf
+; DX IS THE PORT FROM END TO END (kernel size pass 25): the base is read
+; once, and the loop steps between the LSR (base+5) and the data register
+; with `sub` / `add` - the same reads of the same ports in the same order,
+; without the four reloads of srl_base. The ring's index pair goes in CX,
+; which the ISR has saved and srl_body's block read banks round its call.
+; Clobbers AX, CX, DX, SI, DI, BP, ES
 srl_pump:
     mov dx, [cs:srl_base]
-    add dx, 2
+    inc dx
+    inc dx
     in al, dx                  ; acknowledge THRE before queuing its next byte
-    mov ax, [cs:srl_seg]
-    mov es, ax
+    add dx, 3                  ; DX = the LSR, here to .tx
+    mov es, [cs:srl_seg]
     mov si, [cs:srl_buf]
     mov bp, 16
 .rx:
-    mov dx, [cs:srl_base]
-    add dx, 5
     in al, dx
     mov ah, al
     and al, 0x1e
@@ -541,38 +536,36 @@ srl_pump:
     jz .tx
     sub dx, 5
     in al, dx
-    mov dl, [es:si]
-    mov dh, dl
-    inc dh
-    cmp dh, [es:si+1]
+    add dx, 5
+    mov cx, [es:si]            ; CL = the head, CH = the tail (no reader runs
+    mov ah, cl                 ; under this: IF is clear, or this is the ISR)
+    inc ah
+    cmp ah, ch
     je .overflow
-    xor dh, dh
+    xor ch, ch
     mov di, si
-    add di, dx
+    add di, cx
     mov [es:di+SER_RX], al
-    inc dl
-    mov [es:si], dl
+    mov [es:si], ah
     jmp short .more
 .overflow:
     or byte [es:si+2], 0x80
 .more:
     dec bp
     jnz .rx
-    mov dx, [cs:srl_base]
-    add dx, 5
     in al, dx
     mov ah, al
 .tx:
     test ah, 0x20
     jz .out
-    mov dl, [es:si+4]
-    cmp dl, [es:si+3]
+    mov cl, [es:si+4]
+    cmp cl, [es:si+3]
     je .idle
-    xor dh, dh
+    xor ch, ch
     mov di, si
-    add di, dx
+    add di, cx
     mov al, [es:di+SER_TX]
-    mov dx, [cs:srl_base]
+    sub dx, 5
     out dx, al
     inc byte [es:si+4]
 .out:
@@ -638,8 +631,12 @@ srl_dlm: db 0
 srl_mcr: db 0
 srl_div: db 0                  ; srl_open's, before it is read (0 asked is 12)
 srl_pic: db 0
-srl_mask: db 0
-srl_seen: db 0                 ; [mou_seen] when the lease was taken
+srl_mask: db 0                 ; ...and srl_seen AFTER it: srl_open stores
+srl_seen: db 0                 ; the two as one word. [mou_seen] when the
+                               ; lease was taken
+%if srl_seen != srl_mask + 1
+ %error "srl_open stores srl_mask and srl_seen as one word"
+%endif
 mods_ser_end:
 SER_IMAGE_SIZE equ mods_ser_end - $$
 section .text

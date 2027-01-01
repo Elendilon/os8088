@@ -490,8 +490,6 @@ dkx_live_set:
     jz .cross
     mov ax, [cs:dock_ffar]         ; the line: the outer edge
     mov [dock_rc], ax
-    mov word [dock_fc1], 1      ; ...and no field: an empty cross
-    mov [dock_fc2], cx
     mov bx, dock_lx1            ; ...and the rect's ACROSS pair is the line:
     cmp [dock_side], cl         ; y on the bottom strip, x on a side
     jne .sline
@@ -500,6 +498,9 @@ dkx_live_set:
 .sline:
     mov [bx], ax
     mov [bx+4], ax
+    mov [dock_fc2], cx          ; ...and no field: an empty cross, 1 > 0 (CX
+    inc cx                      ; is dkx_live_rect's next)
+    mov [dock_fc1], cx
 .cross:
     call dkx_live_rect          ; the live strip's extent ACROSS its long
     call dkx_swap_side          ; axis: BX/DX, whichever edge it is on
@@ -948,12 +949,11 @@ dkx_key:
 ; (SPEC.md 30.5): x and y on the bottom strip, y and x on a side.
 ; -----------------------------------------------------------------------------
 dkx_tile_xy:
-    push dx
-    mov ax, cx
-    mul word [cs:dock_astep]       ; index <= 11 and a step <= 28: no DX
+    mov al, cl                  ; index <= 11 and a step <= 28: a BYTE multiply
+    mul byte [cs:dock_astep]    ; (the step's low byte), so DX is not spent
     add ax, [cs:dock_a0]
     mov bx, [dock_c0]
-    pop dx                      ; ...and FALLS INTO dkx_tile_swap - bottom:
+                                ; ...and FALLS INTO dkx_tile_swap - bottom:
                                 ; AX along = x. A side: exchange
 dkx_tile_swap:
     cmp byte [dock_side], DOCK_P_BOTTOM
@@ -1142,8 +1142,8 @@ dkx_hit:
 .along:
     sub ax, [cs:dock_a0]           ; before the first tile (unsigned borrow)
     jb .in
-    mov bl, [cs:dock_astep]        ; slot = (along - a0) / step
-    div bl                      ; AL = slot, AH = within-slot offset
+    div byte [cs:dock_astep]    ; slot = (along - a0) / step: AL = slot,
+                                ; AH = within-slot offset
     cmp ah, [cs:dock_alen]         ; in the gap between tiles?
     jae .in
     cmp al, INST_MAX            ; past the last position?
@@ -1231,10 +1231,9 @@ dkx_click:
 
 .consumed:                      ; --- THE SHARED TAIL. dkx_rclick jumps in
     stc                         ; HERE and at `.miss`, having pushed what this
-    jmp short .out              ; routine pushed, in the same order
-.miss:
+    SKIPCY1                     ; routine pushed, in the same order (over the
+.miss:                          ; clc: CF = 1 just set)
     clc
-.out:
     jmp dkx_ret_di              ; pops spend no flag
 
 ; -----------------------------------------------------------------------------
@@ -1562,7 +1561,7 @@ dkx_gfx_hole_arm:
     call KERNEL_SEG:spw_near    ; kernel size pass 13)
     pop bp
     xor ax, ax
-    xor dx, dx
+    cwd
     mov cx, [vid_wm1]
     mov si, [vid_hm1]
     push cs
@@ -1578,24 +1577,33 @@ dkx_gfx_hole_arm:
 ; Subtract the open strip from an existing region. wm_clip_subr already tests
 ; intersections and accepts an empty list. Preserve all registers; CF = overflow.
 dkx_hole_sub:
-    cmp word [gfx_hole], 0
-    je .no
-    push ax
-    mov ax, [dock_lx1]
-    mov [wm_cl_ox1], ax
-    mov ax, [dock_ly1]
-    mov [wm_cl_oy1], ax
-    mov ax, [dock_lx2]
-    mov [wm_cl_ox2], ax
-    mov ax, [dock_ly2]
-    mov [wm_cl_oy2], ax
-    pop ax
+    cmp word [gfx_hole], 0      ; (equal is CF = 0: "no overflow" as it stands)
+    je .r
+    push si
+    push di
+    push es
+    push ds
+    pop es                      ; the live rect's four words over the
+    mov si, dock_lx1            ; occluder's four, both the kernel's and both
+    mov di, wm_cl_ox1           ; in x1, y1, x2, y2 order (the %if below)
+    cld
+    movsw
+    movsw
+    movsw
+    movsw
+    pop es
+    pop di
+    pop si
     push cs
     call dkk_wm_clip_subr
+.r:
     ret
-.no:
-    clc
-    ret
+%if dock_ly1 - dock_lx1 != 2 || dock_lx2 - dock_lx1 != 4 || dock_ly2 - dock_lx1 != 6
+  %error "dkx_hole_sub copies the live rect as four consecutive words"
+%endif
+%if wm_cl_oy1 - wm_cl_ox1 != 2 || wm_cl_ox2 - wm_cl_ox1 != 4 || wm_cl_oy2 - wm_cl_ox1 != 6
+  %error "dkx_hole_sub writes wm_clip_sub's occluder as four consecutive words"
+%endif
 
 ; -----------------------------------------------------------------------------
 ; dkx_hole_win - is window DI under the open strip?
@@ -1603,8 +1611,8 @@ dkx_hole_sub:
 ;      from or restored to them; every register preserved
 ; -----------------------------------------------------------------------------
 dkx_hole_win:
-    cmp word [gfx_hole], 0
-    je .no
+    cmp word [gfx_hole], 0      ; (equal is CF = 0: "no" as it stands, at
+    je dkx_hole_sub.r           ; dkx_hole_sub's `ret`)
     push ax
     push bx
     push cx
@@ -1614,9 +1622,6 @@ dkx_hole_win:
     KDOOR wm_win_rect
     call dkx_live_hit
     jmp dkx_ret_si                ; pops preserve the overlap answer in CF
-.no:
-    clc
-    ret
 
 ; CX,DX against the four consecutive words at DS:BX. CF = 1 outside;
 ; registers preserved. Used for both the hidden line and the whole strip.
@@ -1629,9 +1634,8 @@ dkx_point:
     jl .no
     cmp dx, [bx+6]
     jg .no
-    clc
-    ret
-.no:
+    SKIPF1                      ; CF = 0 (a `test`), over the stc: CF is the
+.no:                            ; whole answer, and both callers read it alone
     stc
     ret
 

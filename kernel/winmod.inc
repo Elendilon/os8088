@@ -316,22 +316,23 @@ wn_title:
     mov cx, 80
 .cut:
     push di
-    CSDO_ON
+    push ds
+    push es
+    pop ds                      ; DS = the owner's segment, ES = this image:
+    PUSH_CSDATA                 ; one lodsb / stosb a character
+    pop es
     mov di, wn_cap              ; copy at most CX characters into our own
-.cp:                            ; buffer: the owner's string is not ours to
-    mov al, [es:si]             ; terminate early
+    cld                         ; buffer: the owner's string is not ours to
+.cp:                            ; terminate early
+    lodsb                       ; ovlchk: lods DS = the owner's segment (W_SEG, wm_strseg)
     or al, al
     jz .cpend
-    mov [CSEG di], al
-    inc si
-    inc di
+    stosb
     loop .cp
 .cpend:
-    mov byte [CSEG di], 0
-    CSDO_OFF
+    mov byte [es:di], 0
+    pop ds
     pop di
-    PUSH_CSDATA
-    pop es
     mov si, wn_cap
     mov cx, [di+W_X]
     add cx, WN_CAPX
@@ -367,7 +368,7 @@ wn_title:
 ; -----------------------------------------------------------------------------
 ; wn_buttons - minimize, maximize (or restore) and close, right to left
 ; in:  DI = window; gfx lock held
-; out: nothing; AX..DX, SI, BP clobbered, ES preserved
+; out: nothing; AX..DX, SI, BP clobbered, ES = this image
 ;
 ; EACH BUTTON IS ONE BAND AND TWO LINES (SPEC.md 76.14.3). The band is the
 ; button without its top row and left column - face, bottom and right edge,
@@ -378,9 +379,8 @@ wn_title:
 ; display: lit is white there, and the pen is not consulted (SPEC.md 5.4.2.2).
 ; -----------------------------------------------------------------------------
 wn_buttons:
-    push es
-    PUSH_CSDATA
-    pop es
+    PUSH_CSDATA                 ; (ES is not kept: wn_title reads it next from
+    pop es                      ; wm_strseg, or not at all before kret_es)
     push word [gfx_b1ink]       ; THE PEN, banked and put back: a package's
                                 ; W_PAINT runs later in this same lock hold
                                 ; and expects the resting one
@@ -400,8 +400,8 @@ wn_buttons:
     mov ax, WN_MIN
     mov si, wnb_min
     call wn_band
-    mov ax, WN_MAX
-    call wn_maxart              ; SI = maximize, restore, or greyed
+    call wn_maxart              ; SI = maximize, restore, or greyed (AX..DX
+    mov ax, WN_MAX              ; spent)
     call wn_band
     mov ax, WN_CLOSE
     mov si, wnb_close
@@ -410,17 +410,11 @@ wn_buttons:
 
     ; --- the lit TOP edges (the left ones went with the bands)
     mov ax, WN_MIN              ; ONE top line across minimize AND maximize,
-    call wn_bx                  ; which touch: minimize's left to the last
-    mov bx, ax                  ; column before maximize's dark one
-    add bx, WN_MIN - WN_MAX + WNB_W - 1
-    call wn_hl
+    mov bx, WN_MIN - WN_MAX + WNB_W - 1 ; which touch: minimize's left to the
+    call wn_hl                  ; last column before maximize's dark one
     mov ax, WN_CLOSE            ; ...close's own
-    call wn_bx
-    mov bx, ax
-    add bx, WNB_W - 1
-    call wn_hl
-    pop es
-    ret
+    mov bx, WNB_W - 1
+    jmp wn_hl
 
 ; wn_bx - AX = a button's offset from the right edge -> AX = its left x
 wn_bx:
@@ -428,35 +422,27 @@ wn_bx:
     add ax, [di+W_X]
     add ax, [di+W_W]
     ret
-; wn_by - BX = the buttons' top y
-wn_by:                          ; ...plus ONE: both callers start a row
-    WM_TITLE_Y bx, di, WN_BTY + 1   ; down (kern_mega size pass 3: -2)
-    ret
-; wn_hl - AX = x1, BX = x2: the buttons' top row, in [gfx_color]
+; wn_hl - AX = a button's offset, BX = the line's length less one: the
+; buttons' top row from that button's left, in [gfx_color]
 wn_hl:
+    call wn_bx
+    add bx, ax
     WM_TITLE_Y dx, di, WN_BTY
-    push cx                         ; the line cell clobbers AX..DX (SPEC.md
-    call KERNEL_SEG:cw_gfx_hline    ; 5.7.3); wn_buttons keeps CX across this
-    pop cx
+    call KERNEL_SEG:cw_gfx_hline    ; (AX..DX spent: wn_buttons reads none)
     ret
 ; wn_band - AX = a button's offset, SI = its art: the band, one gfx_blit1,
 ; and then its lit LEFT edge in [gfx_color] - the column the band leaves out,
 ; so no pixel is written twice whichever goes first (it was three more `mov
 ; ax` / `call wn_vl` pairs in wn_buttons, kernel size pass 12)
 wn_band:
-    push ax
     call wn_bx
     inc ax                      ; the band starts one column in...
-    call wn_by                  ; ...and one row down (wn_by's +1)
+    WM_TITLE_Y bx, di, WN_BTY + 1   ; ...and one row down
     mov dx, WNB_H
     mov cx, WNB_W
-    call wn_blit
-    pop ax
-; wn_vl - AX = a button's offset: its left edge, the rows under its top one
-wn_vl:
-    call wn_bx
-    call wn_by                  ; (one row down: wn_by's +1)
-    lea dx, [bx+WN_BTH-3]
+    call wn_blit                ; (keeps every register)
+    dec ax                      ; its left edge, the rows under its top one:
+    lea dx, [bx+WN_BTH-3]       ; the same x and y, no second sum
     call KERNEL_SEG:apic_gfx_vline  ; AX = x, BX = y1, DX = y2
     ret
 ; wn_blit - AX = x, BX = y, CX = width, DX = rows, SI = art (two bytes a row,
@@ -475,38 +461,30 @@ wn_blit:
     push si
     push di
     push bp
-    push ax
+    push ax                     ; x, y and the width again, for the blit: the
+    push bx                     ; rows below spend all three
+    push cx
     mov cx, ax
     and cl, 7                   ; CL = the phase
+    mov bp, dx                  ; BP counts the rows, DX is the blit's
     mov di, wn_tmp
     cld
 .row:
     cs lodsw                    ; the row's two bytes, SI past them...
     xchg al, ah                 ; ...AH = its left byte, AL its right one
-    xor bp, bp                  ; BP's low byte collects what spills off
-    push cx
-    xor ch, ch
-    jcxz .put
-.sh:
-    shr ax, 1
-    rcr bp, 1
-    loop .sh
-.put:
-    pop cx
-    CSDO_ON
-    mov [CSEG di], ah
-    mov [CSEG di+1], al
-    mov ax, bp
-    mov [CSEG di+2], ah         ; (RCR filled BP from bit 15 down)
-    CSDO_OFF
-    add di, 3
-    dec dx
+    mov bh, al                  ; the right byte again, over a clear BL: what
+    xor bl, bl                  ; the shift spills off it lands there
+    shr ax, cl
+    shr bx, cl
+    xchg al, ah
+    stosw                       ; left, right (ES = this image, the caller's)
+    mov al, bl
+    stosb                       ; ...and the spill
+    dec bp
     jnz .row
-    pop ax                      ; x, and the rest as the caller passed them
-    mov bp, sp
-    mov bx, [bp+10]             ; y (the stack: bp di si dx cx bx ax)
-    mov cx, [bp+8]              ; width
-    mov dx, [bp+6]              ; rows
+    pop cx
+    pop bx
+    pop ax
     mov si, wn_tmp
     mov bp, 3
     call COLD_SEG:gbz_gfx_blit1 ; CF = refused: an argument error, and these
@@ -520,15 +498,12 @@ wn_blit:
     ret
 
 ; wn_maxart - SI = the maximize button's art for window DI: RESTORE when it is
-; already zoomed, GREYED when it cannot be (SPEC.md 76.14.4)
+; already zoomed, GREYED when it cannot be (SPEC.md 76.14.4). Clobbers AX..DX:
+; its one caller, wn_buttons, loads all four afresh for the band
 wn_maxart:
     mov si, wnb_maxd
     test byte [di+W_FLAGS], WF_SIZABLE
     jz .out
-    push ax
-    push bx
-    push cx
-    push dx
     mov ax, [vid_band_x0]       ; ZOOMED is DERIVED, never tracked (SPEC.md
     mov cx, [vid_band_xe]       ; 11.95): wm_zoom's standard rect - the band,
     sub cx, ax                  ; bar to one short of the dock...
@@ -540,25 +515,19 @@ wn_maxart:
     EXTCALL EXT_SPAN            ; ...on the window's OWN display (39.17.2).
                                 ; NOT wm_ask_size: that calls the package,
                                 ; and a title paint must not
-    mov bx, wnb_max
     cmp [di+W_Y], si
-    jne .std
+    mov si, wnb_max             ; (`mov` writes no flag)
+    jne .out
     sub cx, 7                   ; width and height give or take 7px: a
     cmp [di+W_W], cx            ; WF_SNAP origin's, and a negotiator's small
-    jl .std                     ; quantum
+    jl .out                     ; quantum
     add dx, -7                  ; (not `sub dx, 7`: its 83 EA 07 39 55 08
                                 ; reads to mod_cfix's scan as a far jump
                                 ; naming 0855h, and .cold's home can be that.
                                 ; The same DX; the cmp writes the flags)
     cmp [di+W_H], dx
-    jl .std
-    mov bx, wnb_rest
-.std:
-    mov si, bx
-    pop dx
-    pop cx
-    pop bx
-    pop ax
+    jl .out
+    mov si, wnb_rest
 .out:
     ret
 
@@ -652,7 +621,7 @@ wn_grip:  ; STKBALANCE-OK: wm_grow_paint's TAIL - entered by thv's jmp far with 
     pop es
     mov si, wnb_grip
     mov cx, 13
-    mov dx, 13
+    mov dx, cx
     call wn_blit
     pop word [gfx_b1ink]
     pop es
@@ -751,11 +720,11 @@ wn_stick:
     jmp short .nokey
 .k_up:
     call wn_take
-    mov ax, -1
+    mov bx, -1
     jmp short .step
 .k_down:
     call wn_take
-    mov ax, 1
+    mov bx, 1
 .step:
     call wn_step
 .nokey:
@@ -793,37 +762,31 @@ wn_stick:
                                 ; still up, as Windows leaves it
 .close:
     WNK cursor_hide             ; the arrow down again: menu_drop's restore
-    push di                     ; and gfx_unlock then do what they always did
-    mov di, ui_ev
+    mov di, ui_ev               ; and gfx_unlock then do what they always did
     WNK evq_drain               ; every press and release this phase made, so
-    pop di                      ; the dismissing click reaches nothing - each
-                                ; wake still OWED (SPEC.md 74.1.1)
+                                ; the dismissing click reaches nothing - each
+                                ; wake still OWED (SPEC.md 74.1.1). DI is the
+                                ; ladder's to restore
 .done:
     jmp COLD_SEG:kretfc_di      ; FAR: menu_drop `call far`s thv (THV_STICK),
                                 ; and the cold ladder ends in a `retf`
 
 ; wn_take - remove the key int 16h peeked
-wn_take:
-    push ax
+wn_take:                        ; (AX spent: no arm of the ladder reads it)
     xor ah, ah
     int 0x16
-    pop ax
     ret
 
 ; wn_inmenu - CF = 0 when CX, DX is inside the menu's rect
-wn_inmenu:
-    cmp cx, [menu_x1]
-    jb .no
-    cmp cx, [menu_x2]
-    ja .no
+wn_inmenu:                      ; (every test a BELOW, so each refusal's
+    cmp cx, [menu_x1]           ; carry is the answer and the last compare's
+    jb .out                     ; is returned as it stands)
+    cmp [menu_x2], cx
+    jb .out
     cmp dx, [menu_y1]
-    jb .no
-    cmp dx, [menu_y2]
-    ja .no
-    clc
-    ret
-.no:
-    stc
+    jb .out
+    cmp [menu_y2], dx
+.out:
     ret
 
 ; wn_mark - CX/DX, the pointer, as the last one seen (wn_stick's and
@@ -847,10 +810,8 @@ wn_track:
     je .out
 .moved:
     call wn_mark
-    WNK cursor_hide
-    WNK menu_hover              ; AX = the item under it, 0xFFFF none
-    call wn_sel
-    WNK cursor_show
+    WNK menu_hover              ; AX = the item under it, 0xFFFF none (it
+    jmp short wn_hsel           ; draws nothing: the arrow's hide is wn_hsel's)
 .out:
     ret
 
@@ -859,35 +820,38 @@ wn_sel:
     cmp ax, [menu_sel]
     je .out
     xchg ax, [menu_sel]
-    cmp ax, 0xFFFF
-    je .new
+    inc ax                      ; 0xFFFF: there was none
+    jz .new
+    dec ax
     WNK menu_item_xor           ; the old one off
 .new:
     mov ax, [menu_sel]
-    cmp ax, 0xFFFF
-    je .out
+    inc ax
+    jz .out
+    dec ax
     WNK menu_item_xor           ; ...and the new one on
 .out:
     ret
 
 ; wn_desel - nothing highlighted
 wn_desel:
-    WNK cursor_hide
     mov ax, 0xFFFF
+; wn_hsel - make AX the highlighted item, the arrow hidden round the change
+; (wn_track's, wn_step's and wn_desel's one tail; cursor_hide keeps AX)
+wn_hsel:
+    WNK cursor_hide
     call wn_sel
     WNK cursor_show
     ret
 
-; wn_step - AX = -1 or +1: the next live item that way, wrapping, skipping
+; wn_step - BX = -1 or +1: the next live item that way, wrapping, skipping
 ; separators and greyed items (menu_item_dis)
 wn_step:
-    mov bx, ax
     mov ax, [menu_sel]
     mov cx, [menu_cnt]
     jcxz .out
-    cmp ax, 0xFFFF
-    jne .go
-    mov ax, -1                  ; nothing yet: Down starts at the top...
+    cmp ax, 0xFFFF              ; nothing yet: Down starts at the top (the
+    jne .go                     ; -1 AX is holds already)...
     or bx, bx
     jns .go
     mov ax, cx                  ; ...Up at the bottom
@@ -902,13 +866,8 @@ wn_step:
     xor ax, ax
 .test:
     WNK menu_item_dis           ; CF = 1 greyed or a separator
-    jnc .found
-    loop .go
-    jmp short .out              ; nothing in it is live
-.found:
-    WNK cursor_hide
-    call wn_sel
-    WNK cursor_show
+    jnc wn_hsel
+    loop .go                    ; (nothing in it is live: falls out)
 .out:
     ret
 

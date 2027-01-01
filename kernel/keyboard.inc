@@ -247,9 +247,8 @@ klm_rearm:
     pushf
     cli                        ; BIOS wake state and compose cancellation agree
     call klm_seed
-    mov byte [es:klm_dead], 0
-    mov byte [es:klm_prefix], 0 ; discard the restored pending prefix, too
-    popf
+    mov word [es:klm_prefix], 0 ; the restored pending prefix discarded, and
+    popf                        ; the dead accent after it
 klm_private:
     xor di, di                 ; status only: the QUERY path cannot drop
     jmp klm_status
@@ -293,7 +292,12 @@ klm_control:
     push di
     push es
     mov di, ax                 ; the verb, which klm_status reads again
+%ifdef KERN_MEGA
     KLM_DATA
+%else
+    push cs                    ; (the two-byte form, off the key's path:
+    pop es                     ; kern_mega's CS is not its data)
+%endif
     cmp al, KBDV_QUERY
     je klm_status
     cmp al, KBDV_SET
@@ -310,27 +314,24 @@ klm_control:
 klm_status:
     mov al, [es:klm_layout]
     cbw                        ; (a layout is 0..KBDL_FR)
-    or al, al
-    jnz .held
-    cmp word [es:klm_clients], 0
-    jne .held
-    cmp byte [es:klm_builtin], 0
-    jne .held
+    mov bx, [es:klm_clients]   ; held: a layout, a client or the built-in
+    or bl, bh                  ; hold - one test of the four bytes
+    or bl, [es:klm_builtin]
+    or bl, al
+    jnz klm_held
     mov bx, di
     or bl, bl                  ; KBDV_QUERY
-    jz .done
-    cmp bl, KBDV_CANCEL
-    je .done
+    jz klm_return              ; (CF = 0 on every way to klm_return from
+    cmp bl, KBDV_CANCEL        ; here: an `or`, or a `cmp` that found equal,
+    je klm_return              ; and klm_held's `inc` keeps it)
     call klf_disable
     jmp klm_return.drop
-.held:
-    inc ah
-.done:
-    clc
-    jmp klm_return
 klm_bad:
     mov ax, 1
     stc
+    SKIPCX2                     ; over klm_held's two bytes: CX is popped next
+klm_held:
+    inc ah
 klm_return:
     pop es
     pop di
@@ -351,18 +352,19 @@ klm_set:
     cmp ah, KBDL_FR
     ja klm_bad
     or ah, ah
-    jz .publish
+    jz .zero
     call klf_enable
-.publish:
     pushf
     cli                        ; seed and selection publish see the same scan
-    or ah, ah
-    jz .store
     cmp byte [es:klm_layout], 0
     jne .store
     push ax
     call klm_seed
     pop ax
+    SKIPF2                      ; over the two below (the flags are popf's)
+.zero:
+    pushf
+    cli
 .store:
     mov [es:klm_layout], ah
     mov byte [es:klm_dead], 0
@@ -373,10 +375,10 @@ klm_set:
 klm_seed:
     push es
     KLM_BDA
-    mov al, [es:0x17]
+    mov ax, [es:0x17]          ; 0x17 and, in AH, 0x18 (for DH)
+    mov dh, ah
     and al, 0x4f               ; BDA left/right Shift, Ctrl/Alt/Caps
     mov ah, [es:0x96]
-    mov dh, [es:0x18]
     test ah, 0x10              ; enhanced keyboard: right Ctrl/Alt snapshot
     jz .mods
     test al, 4
@@ -397,8 +399,8 @@ klm_seed:
     jnz .mods
     and al, 0xf7
 .mods:
-    and dh, 0x40               ; Caps held already: typematic is not an edge
-    mov dl, 0                  ; ...and no Pause pending
+    and dx, 0x4000             ; Caps held already: typematic is not an edge
+                               ; ...and no Pause pending (DL = 0)
     and ah, 2
     shr ah, 1
     pop es
@@ -470,12 +472,12 @@ klm_scan:
 .none:
     mov al, 0xff
 .owner:
+    xor dx, dx                 ; (DL, the window, is done with)
     cmp al, [es:klm_focus]
     je .same
     mov [es:klm_focus], al
-    mov byte [es:klm_dead], 0
+    mov [es:klm_dead], dl
 .same:
-    xor dx, dx
     cmp al, INST_MAX
     jae .out
     cbw
@@ -539,9 +541,9 @@ klm_scan:
     cmp bl, KLM_KEYS
     jb klm_translate           ; BX = the key's index in every plane
     jne klm_special
-    cmp byte [es:klm_dead], 0  ; Backspace cancels the dead accent alone
-    je klm_pass
-    mov byte [es:klm_dead], 0
+    cmp [es:klm_dead], ch      ; Backspace cancels the dead accent alone
+    je klm_pass                ; (CH = 0)
+    mov [es:klm_dead], ch
 klm_eaten:
     db 0xa8                    ; test al, 0F9h: CF = 0, over klm_pass's stc
 klm_pass:
@@ -554,14 +556,12 @@ klm_pass:
     pop bx
     pop ax
     retf
-klm_special:
-    mov byte [es:klm_dead], 0
+klm_special:                    ; (CH = 0 on all three ways here)
+    mov [es:klm_dead], ch
     jmp klm_pass
 klm_alt:
-    mov ch, 8
-    or cl, cl
-    jz klm_modch                  ; CL=0 plain left Alt
-    mov ch, 16
+    mov ch, 8                   ; CL = 0 plain left Alt, 1 the right one (the
+    shl ch, cl                  ; E0 prefix): 8 or 16
     jmp klm_modch
 klm_ctrl:
     mov ch, 4
@@ -582,12 +582,12 @@ klm_down:
 klm_caps:
     test al, 0x80
     jz klm_capdown
-    mov byte [es:klm_capsdown], 0
+    mov [es:klm_capsdown], ch   ; (CX = 1 here: the right Shift's test)
     jmp klm_pass
 klm_capdown:
     cmp byte [es:klm_capsdown], 0
     jne klm_pass
-    mov byte [es:klm_capsdown], 1
+    mov [es:klm_capsdown], cl
     xor byte [es:klm_mods], 0x40
     jmp klm_pass
 
@@ -649,12 +649,12 @@ klm_shcaps:                     ; DL = the modifiers: a Shift and/or Caps Lock
     jmp klm_translate.lookup
 ; BX = the key's index in every plane (BH = 0), BP = its scan.
 klm_translate:
-    mov al, [es:klm_layout]    ; KBDL_US..KBDL_FR
+    mov ax, [es:klm_layout]    ; KBDL_US..KBDL_FR, and in AH the modifiers
+    mov dl, ah
     cbw
     add ax, ax
     xchg ax, si
     mov si, [cs:klm_maps-2+si] ; the base plane; shift and AltGr follow it
-    mov dl, [es:klm_mods]
     test dl, 0x3c              ; either Alt or Ctrl
     jnz klm_chord
     test dl, 0x43              ; either Shift or Caps Lock
@@ -723,11 +723,11 @@ klm_deadkey:
     mov [es:klm_dead], dl
     jmp klm_eaten2
 .literal:
-    mov byte [es:klm_dead], 0
+    mov [es:klm_dead], ch      ; (CH = 0)
     jmp klm_single
 ; AL = the pending accent, DL = an ordinary character.
 klm_compose_key:
-    mov byte [es:klm_dead], 0
+    mov [es:klm_dead], ch      ; (CH = 0 from klm_scan's prefix read)
     cmp dl, ' '
     je .single                 ; accent then Space: the accent (AL)
     mov si, klm_compose
@@ -755,10 +755,9 @@ klm_compose_key:
     loop .find
 .miss:
     mov cx, bp
+    mov ah, cl                 ; AH = the scan, under the accent
     mov ch, cl                 ; CX = second word, physical scan and character
     mov cl, dl
-    mov dx, bp
-    mov ah, dl
     jmp klm_store
 
 ; Neither half of a pair fits: drop both and say so, SPEC.md 9.8's way.
@@ -787,14 +786,20 @@ section .modqb
 klm_layout:   resb 1
 klm_mods:     resb 1
 klm_prefix:   resb 1
+klm_dead:     resb 1
 klm_pause:    resb 1
 klm_capsdown: resb 1
-klm_dead:     resb 1
 klm_focus:    resb 1
 klm_foreign:  resb 1
 klm_clients:  resw 1
 klm_builtin:  resb 1
 %if klm_prefix != klm_mods + 1 || klm_capsdown != klm_pause + 1
   %error "the seed stores the modifier/prefix and pause/Caps pairs as words"
+%endif
+%if klm_dead != klm_prefix + 1
+  %error "the wake's rearm clears the prefix and the dead accent as one word"
+%endif
+%if klm_mods != klm_layout + 1
+  %error "the key's translation reads the layout and the modifiers as one word"
 %endif
 section .text
