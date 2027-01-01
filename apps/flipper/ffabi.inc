@@ -76,7 +76,7 @@ FFE_TABP    equ FFM_VERB + 2 * FFE_NVERB ; the engine's header: word, the
                                 ; table's code and head (FLIPPER-SPEC 85), the
                                 ; last of its segment
 %ifdef FF_TEST
-FFE_TABSZ   equ 37376           ; (the test engine has its logs too, and a part is 65,024 at the most)
+FFE_TABSZ   equ 37440           ; (the test engine has its logs too, and a part is 65,024 at the most)
 %else
 FFE_TABSZ   equ 37888           ; (the whole head is read there first; 34,816 + 1,024: FLIPPER-SPEC 118, 123.9; + 2,048: 126)
 %endif

@@ -362,7 +362,7 @@ FF_AHVOICE  equ 350
 ; to send: a tone; an AdLib's batch, a call and a register, a real OPL2's waits in it
 ; (SPEC.md 34.12.1: 790 clocks a write, and the driver's own 570), and a timer's interrupt
 FF_AHTONE   equ 2000
-FF_AHCALL   equ 1700
+FF_AHCALL   equ 1900
 FF_AHREG    equ 344
 
 ; ff_heard - WHAT A FRAME'S EVENTS DO TO THE SOUND (FLIPPER-SPEC 14): BX, SI and DI are

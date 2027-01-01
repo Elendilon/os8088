@@ -438,7 +438,9 @@ ffe_v_frame:
     sub dx, [ffe_kel]           ; (long, and THE SECOND IS ALL BUT HERE: nothing more is
     jb .present                 ; begun or asked. The wheel, the late pass and the rows ahead
     cmp dx, FFE_NEAR            ; took 3k clocks to find that there was no time, and one late
-    jb .near                    ; image in eight of EIGHT WAYS' on a VGA was late by them)
+    jae .present                ; image in eight of EIGHT WAYS' on a VGA was late by them...
+    cmp byte [ffe_wcal], 0      ; ...but the first image has the wheel's calibration)
+    jne .near
     jmp short .present
 .ask:
     call ffe_passed
@@ -1938,7 +1940,6 @@ FFE_DHOLD   equ FFE_HOTN + 4    ; late passes running that a flipper at work may
                                 ; ball lying on the upper flipper; fffeel.py) and the last
                                 ; holds FFE_HOTN. 0.40 s on a CGA and 0.48 on a Hercules, at
                                 ; either rate of the ball: under 55's half second
-FFE_OWNMARG equ 4608            ; ...and kept before the sync by such a page's
 FFE_OWNMIN  equ 900             ; PIT counts worth asking a table's page with
 ; FFE_OWNWAIT images without ([ffe_owns]: a table may say sooner): then it is asked all the same...
 ; (...with FFE_OWNLEAST: ffabi.inc)
@@ -1972,18 +1973,9 @@ ffe_dlate:
     jz .r0                      ; (nothing is owed: no pass is held - [ffe_dhold])
     cmp byte [ffe_dsig + 1], 6  ; A TABLE THAT DRAWS ITS OWN always has a look to
     jne .go1                    ; take (FLIPPER-SPEC 86): with no time for one,
-                                ; out at once - this pass's own way in is what
-                                ; made a frame that just fits a late one - but
-                                ; one in FFE_OWNWAIT. ITS THINGS ARE DRAWN IN RAM and each
-                                ; is known to fit: less is kept than before rows for the
-                                ; glass. With FFE_DLMARG kept, images with 10k to 22k clocks
-                                ; left had "none", and the turn they then got whatever they
-                                ; had took all of it and the refresh behind it
-    sub word [ffe_dlmarg], FFE_DLMARG - FFE_OWNMARG
-    call ffe_dtime
-    add word [ffe_dlmarg], FFE_DLMARG - FFE_OWNMARG
-    cmp ax, FFE_OWNMIN
-    jae .go0
+    call ffe_dtime              ; out at once - this pass's own way in is what
+    cmp ax, FFE_OWNMIN          ; made a frame that just fits a late one - but
+    jae .go0                    ; one in FFE_OWNWAIT
     cmp byte [ffe_hot], 0       ; (not while a flipper is at work: 99)
     jne .r
     inc byte [ffe_dst]
@@ -4914,7 +4906,7 @@ FFE_TBATCH  equ 4               ; (ffe2.py and ffk2.py have it too; ffstage.py r
 FFE_TSNAPM  equ 104             ; (a step's log, at most: 640K's 102. The test engine is a
                                 ; segment, all but some 1,500 bytes: FLIPPER-SPEC 95.6)
 ffe_tlist:  dw 0                ; the table's (its FFTH_INIT)
-ffe_tin:    times 256 db 0       ; (a replay's: an input an image, a byte's count of them)
+ffe_tin:    times 96 db 0        ; (a replay's: an input an image, 64 of them at most in any check)
 ffe_tlog:   times FFE_TBATCH * FFE_TSNAPM db 0
 %endif
 ; THE TABLE (FLIPPER-SPEC 85): its code and words, from here; its head - the

@@ -27,7 +27,7 @@ ffe_snda:
     call ffe_torise
     jc .r
     cmp bx, FFE_NEAR
-    jb .near
+    rcl byte [ffe_near], 1
     cmp bx, FFE_NEAR + FFE_SNDMUS
     jb .r
     cmp byte [ffe_attr], 0
@@ -43,22 +43,19 @@ ffe_snda:
     mov ah, 3                   ; ...what an AdLib is to be told...
     call .go
     mov [ffe_sndw], ax          ; ...and the counts it is to be told in, 0 none (ffe_sndo)
-.r:
-    ret
-.near:
-    inc byte [ffe_near]
     ret
 .go:                            ; the spine's AH (ff_sndcb), with the time there is -> AX, and ZF: 0
     push ax
     call ffe_torise
     pop ax
     jc .no
-    sub bx, FFE_NEAR
+    sub bx, FFE_NEAR + 300      ; (and the late pass's look behind it)
     jb .no
     mov di, bx
     mov si, ffe_sfx
     call ffe_snd.call
     or ax, ax
+.r:
     ret
 .no:
     xor ax, ax
@@ -98,13 +95,15 @@ ffe_torise:
 ; -----------------------------------------------------------------------------
 FFE_SNDWIN  equ 300             ; counts: over a round of the loop
 ffe_sndo:
-    cmp word [ffe_sndw], 0
-    je .r
+    xor si, si
+    xchg si, [ffe_sndw]
+    or si, si
+    jz .r
 .l:
-    call ffe_torise
-    jc .no
-    sub bx, [ffe_sndw]
-    jb .no
+    call ffe_torise             ; (it and the sampler keep SI)
+    jc .r
+    sub bx, si
+    jb .r
     cmp bx, FFE_SNDWIN
     jb .go
     call ffe_ksamp
@@ -112,9 +111,7 @@ ffe_sndo:
 .go:
     or byte [ffe_dlw], 4        ; (the wait has been waited)
     mov ah, 2
-    call ffe_snd.call
-.no:
-    mov word [ffe_sndw], 0
+    jmp ffe_snd.call
 .r:
     ret
 ; the song the state wants, once a frame: here, when ffe_snda has not had it
