@@ -740,15 +740,14 @@ desk_live:                      ; caller, DESK_ROWCALC: kernel size pass 15)
     mov al, bl
     call sc_row                 ; CF = 1: no claim, past it, or a free row
     jc .ld
-    mov al, [es:bx+SC_R_STIK]   ; ...or a Sticky App ROW (SPEC.md 110.2): a
-    xor al, SC_STIK             ; remembered widget, never live, so never in a
-    cmp al, 1                   ; cell and never painted or hit. 0 exactly
-.ld:                            ; when it is one, and `cmp al, 1` borrows
-                                ; only from 0: CF = 1 dead (a byte under the
-                                ; stc/je/clc it was, kernel size pass 13)
-    sbb al, al                  ; 0xFF dead, 0 live...
-    inc al                      ; ...0 dead (ZF = 1), 1 live (ZF = 0) - AL,
-                                ; not AX: ZF off a word is AH's to spoil
+    cmp byte [es:bx+SC_R_STIK], SC_STIK ; ...or a Sticky App ROW (SPEC.md
+                                ; 110.2): a remembered widget, never live, so
+                                ; never in a cell and never painted or hit.
+                                ; The compare IS the answer - ZF = 1 dead -
+    jmp short .lx               ; and the refusal's is a `cmp` of its own
+.ld:                            ; (kernel size pass 25, -3: it was a load, an
+    cmp al, al                  ; xor, a cmp, an sbb and an inc for both)
+.lx:
     pop es                      ; and neither pop writes a flag
     pop ax
     ret
@@ -764,23 +763,21 @@ desk_live:                      ; caller, DESK_ROWCALC: kernel size pass 15)
 ; -----------------------------------------------------------------------------
 desk_owner:
     push bx
-    push cx
-    mov bx, desk_zslot          ; AL is a cell, never DSL_NONE: every caller
-    mov cx, DESK_NZ             ; holds it below [desk_ncell]
-.o:
-    cmp [bx], al
-    je .hit                     ; equal: CF = 0
-    inc bx
-    loop .o
-    stc
-    jmp short .out
+    mov bx, -DESK_NZ            ; AL is a cell, never DSL_NONE: every caller
+.o:                             ; holds it below [desk_ncell]. BX = the zone
+    cmp [bx+desk_zslot+DESK_NZ], al ; LESS DESK_NZ, the LOWEST zone first, so
+    je .hit                     ; it ends at 0 with no compare and no count
+    inc bx                      ; to bank (kernel size pass 25, -4, and ~3
+    jnz .o                      ; clocks a zone passed over)
 .hit:
-    mov ah, DESK_NZ             ; the zone is how far along the count is:
-    sub ah, cl                  ; CL <= DESK_NZ, so CF stays 0
-.out:
-    pop cx
-    pop bx
+    mov ah, bl                  ; a HIT: BL + DESK_NZ is the zone, and the add
+    add ah, DESK_NZ             ; CARRIES (BL is the zone less DESK_NZ, below
+    cmc                         ; 0); fallen off the end BL is 0 and it does
+    pop bx                      ; not. So the complement is the answer
     ret
+%if DESK_NZ > 127
+  %error "desk_owner counts its zones as a negative byte up to 0"
+%endif
 
 ; -----------------------------------------------------------------------------
 ; desk_free - the first cell nothing is shown in
@@ -788,17 +785,16 @@ desk_owner:
 ; clobbers: AX, flags
 ; -----------------------------------------------------------------------------
 desk_free:
-    xor ax, ax
+    mov al, 0xFF                ; (the first `inc` makes it cell 0)
 .s:
+    inc ax                      ; AL = the next cell; AH is desk_owner's
     cmp al, [desk_ncell]
-    cmc                         ; CF = 1 once past the last cell
-    jc .ret
-    call desk_owner             ; CF = 1 free...
-    cmc                         ; ...so CF = 0 is the answer
-    jnc .ret
-    inc ax
-    jmp short .s
-.ret:
+    jnc .c                      ; past the last cell: CF = 0, complemented
+    call desk_owner             ; CF = 0: taken, on to the next
+    jnc .s
+.c:                             ; ...and CF = 1 free: both answers are the
+    cmc                         ; complement (kernel size pass 25, -3, and a
+.ret:                           ; taken cell two instructions fewer)
     ret
 
 %endif
@@ -830,13 +826,15 @@ desk_cmark:
     ret
 
 ; desk_cbit - cell AL's bit in [desk_cdirty]: BX = the byte, AH = the mask.
-; Clobbers AH, BX.
+; Clobbers AX (AH the output), BX. AL too since kernel size pass 25 (-2): the
+; bit number is masked in the accumulator and changes places with CX - and of
+; its two callers desk_cmark banks AX and desk_zones_paint reloads it.
 desk_cbit:
     push cx
     mov ah, 0                   ; a cell is a whole byte: zero-extended, not
-    mov bx, ax                  ; cbw's sign (and AH is a clobber)
-    mov cl, bl
-    and cl, 7
+    mov bx, ax                  ; cbw's sign
+    and al, 7
+    xchg ax, cx                 ; CL = the bit
     mov ah, 1
     shl ah, cl
     mov cl, 3
@@ -894,16 +892,22 @@ desk_reflow:
     cmp byte [desk_ready], 0
     je desk_free.ret            ; a `ret` in short reach (desk_free's own) -
     call kentc_di               ; this one's was five bytes off the far end
+    ; DI IS THE ZONE AND SI ITS BYTE OF [desk_zslot], walked together (kernel
+    ; size pass 25, -8 and every table access shorter): the three tables are
+    ; DESK_NZ apart (asserted at their foot), so [si] is the zone's shown cell,
+    ; [si+DESK_NZ] its placed one and [si+2*DESK_NZ] the copy - a byte or two
+    ; of displacement where [di+table] was a word. Every callee keeps SI
     xor di, di                  ; --- 1: let go -----------------------------
+    mov si, desk_zslot
 .a:
-    mov al, [di+desk_zslot]
-    mov [di+desk_zold], al      ; (the paint's memory)
+    mov al, [si]
+    mov [si+DESK_ZOLD], al      ; (the paint's memory)
     cmp al, [desk_ncell]        ; a cell this screen has not got - and NOT
     jae .rel                    ; SHOWN, DSL_NONE being past every
                                 ; [desk_ncell] (<= DESK_CMAX): .rel stores the
                                 ; DSL_NONE it already holds (kernel size pass
                                 ; 21, -4: its own compare)
-    cmp al, [di+desk_zpin]
+    cmp al, [si+DESK_ZPIN]
     jne .rel                    ; flowing (DSL_NONE), or displaced
     mov bx, di
     call desk_live
@@ -913,19 +917,21 @@ desk_reflow:
     cmp ah, bl                  ; a damaged SYSTEM.CFG can say: then it is a
     je .an                      ; wish again, placed in pass 2 (desk_owner
 .rel:                           ; answers the lowest zone, so never a later)
-    mov byte [di+desk_zslot], DSL_NONE
+    mov byte [si], DSL_NONE
 .an:
+    inc si
     inc di
     cmp di, DESK_NZ
     jb .a
     xor di, di                  ; --- 2: place, in index order ---------------
+    mov si, desk_zslot
 .c:
-    cmp byte [di+desk_zslot], DSL_NONE
+    cmp byte [si], DSL_NONE
     jne .post                   ; shown: placed, home, and staying
     mov bx, di
     call desk_live
     jz .post                    ; dead: not shown, [desk_zpin] as it is
-    mov al, [di+desk_zpin]      ; live and PLACED: its own cell back, if this
+    mov al, [si+DESK_ZPIN]      ; live and PLACED: its own cell back, if this
     cmp al, [desk_ncell]        ; screen has it and nothing else is in it -
     jae .first                  ; which is also what a wish is. DSL_NONE is
     call desk_owner             ; past every [desk_ncell] (<= DESK_CMAX), so
@@ -936,25 +942,28 @@ desk_reflow:
 %ifdef OS88_SHORTCUTS
     cmp di, DESK_SC0            ; a SHORTCUT with no cell of its own is
     jb .take                    ; placed wherever it lands
-    cmp byte [di+desk_zpin], DSL_NONE
+    cmp byte [si+DESK_ZPIN], DSL_NONE
     jne .take
-    mov [di+desk_zpin], al
+    mov [si+DESK_ZPIN], al
 %endif
 .take:
-    mov [di+desk_zslot], al
+    mov [si], al
 .post:
-    mov al, [di+desk_zold]      ; --- ...and post what moved: the cell it was
-    mov ah, [di+desk_zslot]     ; shown in and the cell it is, when the two
+    mov al, [si+DESK_ZOLD]      ; --- ...and post what moved: the cell it was
+    mov ah, [si]                ; shown in and the cell it is, when the two
     cmp al, ah                  ; differ (desk_cmark passes over DSL_NONE)
     je .cn
     call desk_cmark
     mov al, ah
     call desk_cmark
 .cn:
+    inc si
     inc di
     cmp di, DESK_NZ
     jb .c
     jmp kretc_di
+DESK_ZPIN   equ DESK_NZ         ; [desk_zpin] and [desk_zold], off a zone's
+DESK_ZOLD   equ 2 * DESK_NZ     ; byte of [desk_zslot]
 
 %endif
 
@@ -1045,9 +1054,12 @@ desk_cell_xy:
     mul bl                      ; column is a cell over at least one row - so
     mov bx, [vid_desk_zx]       ; each operand is a byte and each product a
     sub bx, ax                  ; word. Columns run LEFTWARDS from the right
-    xchg ax, bx                 ; edge
-    pop bx
-    ret
+    xchg ax, bx                 ; edge. THE `sub` IS THE LAST FLAG WRITTEN,
+    pop bx                      ; and desk_zone_xy's callers read its borrow
+    ret                         ; as "not shown": a cell LEFT OF THE SCREEN
+                                ; (past [desk_ncell]) is neither drawn nor hit
+                                ; (kernel size pass 25 found it with a byte
+                                ; divide that left CF = 0 there)
 %if DESK_PX > 255 || DESK_ZSTEP > 255 || DESK_ZSTEP_S > 255
   %error "desk_cell_xy multiplies by the pitch and the step as BYTES"
 %endif
@@ -1088,7 +1100,9 @@ desk_rect_ax:                   ; ...and the arithmetic alone, for a caller
 
 ; -----------------------------------------------------------------------------
 ; desk_caprect - a zone's caption and the white rect that HUGS it (SPEC.md 26.4)
-; in:  AL = a shown zone
+; in:  kern_big: [desk_zdrv] = a shown zone - the zone being drawn, which both
+;      its callers (desk_draw_zone, desk_cap) loaded into AL at the call
+;      (kernel size pass 25, -3); kern_small: AL = a shown zone
 ; out: AX = x1, BX = y1, CX = x2, DX = y2 of the white rect; ES:SI -> the
 ;      caption. The pen is (AX + DESK_ZOVER, BX + 2).
 ; clobbers: AX, BX, CX, DX, SI, ES (the outputs), flags
@@ -1113,6 +1127,9 @@ desk_rect_ax:                   ; ...and the arithmetic alone, for a caller
 ; cannot follow its picture past an edge.
 ; -----------------------------------------------------------------------------
 desk_caprect:
+%ifdef OS88_SHORTCUTS
+    mov al, [desk_zdrv]
+%endif
     push bp
     push ax                     ; (AL is spent by the letter below)
     push ds
@@ -1156,7 +1173,7 @@ desk_caprect:
     mov cx, DESK_CW + 8
     sub cx, bx
 %else
-    mov bx, ax
+    xchg ax, bx                 ; (AX is popped below: kernel size pass 25)
     mov cx, DESK_CW
     sub cx, bx
     jns .fits
@@ -1277,13 +1294,13 @@ desk_dmg_zones_x:
     push cx
     push dx
     push di
-    mov di, DESK_NZ
-.zone:
-    dec di
-    mov ax, di
-    call desk_zs
-    cmc
-    jnc .r                      ; not shown: shift in a 0
+    mov di, DESK_NZ             ; DI = the zone PLUS ONE, so the loop's own
+.zone:                          ; `dec` is its end test (an rcr keeps ZF)
+    mov al, [di+desk_zslot-1]   ; desk_zs, written in: its cell, or DSL_NONE
+    cmp al, DSL_NONE            ; - CF = 1 shown, and not shown IS the 0 to
+    jnc .r                      ; shift in (kernel size pass 25: -2, and a
+                                ; call, a bank and two complements a zone
+                                ; fewer on every damage pass)
     call desk_cell_rect
     call KERNEL_SEG:cw_wm_dmg_hit   ; CF = 1: it touches the damage
 %ifdef KERN_SMALL
@@ -1313,7 +1330,7 @@ desk_dmg_zones_x:
 %else
     rcr word [desk_dmgm], 1     ; (one word holds them all: desk_paint_mask)
 %endif
-    or di, di
+    dec di
     jnz .zone
     pop di
     pop dx
@@ -1331,16 +1348,18 @@ desk_dmg_zones_x:
 ; -----------------------------------------------------------------------------
 desk_click_x:
     call kentc_bp
-    call desk_hit               ; AL = the zone, or 0xFF and CF on a miss
-    jc .sel
-    call desk_select            ; CF = 1: the second click of a double
+    call desk_hit               ; AL = the zone, or 0xFF on a miss...
+    call desk_select            ; ...which clears the selection. CF = 1: the
+                                ; second click of a double - and ONE call for
+                                ; the hit and the miss (kernel size pass 25,
+                                ; -2): desk_select keeps AL, `inc` keeps CF
+    inc al                      ; ZF = 1: it was 0xFF, a miss, whatever the
+    jz .out                     ; double-click window says of two of them
+    dec ax                      ; AL = the zone again (no borrow: AL is not 0)
     jnc .drag
     call desk_open
+%ifdef OS88_SHORTCUTS           ; (without them .drag IS .out)
     jmp short .out
-.sel:
-    call desk_select            ; a miss clears the selection
-%ifdef OS88_SHORTCUTS           ; (without them .drag IS .out, and .sel falls
-    jmp short .out              ; in: kernel size pass 21, -2 on kern_small)
 .drag:
     mov cx, di                  ; the press that selected it is the press that
     mov dx, si                  ; drags it: fm_drag's own four pixels, waited
@@ -1428,10 +1447,10 @@ desk_select:
     mov [menu_items_file+2], ax
     pop ax
 %endif
-    xchg al, ah
-    call .one                   ; the old one loses it...
-    xchg al, ah
-    call .one                   ; ...and the new one gains it
+    call .oneh                  ; the old one loses it...
+    call .oneh                  ; ...and the new one gains it: AL and AH
+                                ; change places at each, so they are back
+                                ; (kernel size pass 25, -2)
 %ifdef OS88_SHORTCUTS
     COLDCALL desk_zones_paint_x
 %endif
@@ -1439,17 +1458,17 @@ desk_select:
     clc
 .r:
     ret
+.oneh:
+    xchg al, ah
 .one:
     cmp al, 0xFF
     je .r
 %ifdef OS88_SHORTCUTS
     push ax
-    call desk_zs                ; its cell, posted...
-    jc .o
-    call desk_cmark
-.o:
-    pop ax
-    ret
+    call desk_zs                ; its cell, posted - and desk_cmark passes
+    call desk_cmark             ; over the DSL_NONE of one not shown, so
+    pop ax                      ; desk_zs's CF is not asked (kernel size pass
+    ret                         ; 25, -2)
 %else
     jmp desk_zone_redraw
 %endif
@@ -1481,9 +1500,8 @@ desk_unsel_x:
 %else
     cmp al, 0xFF
     je .o                       ; nothing was selected
-    call desk_zs                ; AL = its cell; CF = 1 not shown
-    jc .o
-    call desk_cmark
+    call desk_zs                ; AL = its cell, or the DSL_NONE desk_cmark
+    call desk_cmark             ; passes over (kernel size pass 25, -2)
 .o:
 %endif
     pop ax
@@ -1559,11 +1577,9 @@ desk_zone_redraw:
     call desk_zone_hilite
     jmp short .done
 .full:
-    pop ax
-    KDOOR wm_paint_all
-    jmp short .done
-.nonep:
-    pop ax
+    KDOOR wm_paint_all          ; ...and falls into .nonep's pop of the zone
+.nonep:                         ; (kernel size pass 25, -3: it had a pop and
+    pop ax                      ; a jump of its own)
 .done:
     jmp kretc_dx
 
@@ -1610,8 +1626,10 @@ desk_draw_zone:
     push es                     ; (kernel size pass 17: eight pushes were -4)
     mov ah, [gfx_color]         ; read ABOVE cw_thm_desk, which writes it
     push ax
-    push word [gfx_b1ink]       ; THE PEN, banked and put to rest: desk_col and
-    mov word [gfx_b1ink], CBLACK*256 + CWHITE   ; desk_cap emit with
+    mov bx, CBLACK*256 + CWHITE ; THE PEN, banked and put to rest - one
+    xchg bx, [gfx_b1ink]        ; exchange (kernel size pass 25, -2 against a
+    push bx                     ; push of the word and a store): desk_col and
+                                ; desk_cap emit with
                                 ; gfx_blit1, and the pen lives as long as the
                                 ; LOCK HOLD (SPEC.md 5.4.2.2) - a package's
                                 ; callback that set one and then repainted,
@@ -1624,7 +1642,6 @@ desk_draw_zone:
     mov [desk_zy], dx
     call desk_colr              ; the ground beside the picture column...
     call desk_g2
-    mov al, [desk_zdrv]
     call desk_caprect           ; ...and beside the caption
     call desk_g2
     call desk_col
@@ -1663,6 +1680,7 @@ desk_g2:
 desk_gfill:                     ; ...and AX,BX..CX,DX alone, if not empty
     cmp ax, cx
     jg .no
+.go:                            ; (desk_col's Color ground, never empty)
     call KERNEL_SEG:cw_thm_desk
 .no:
     ret
@@ -1746,8 +1764,8 @@ desk_col:
     jmp gfx_blit1_x
 .scr:
     call desk_colr              ; Color: its ground, the picture over it...
-    call KERNEL_SEG:cw_thm_desk
-    call desk_pic
+    call desk_gfill.go          ; (desk_gfill's far call: kernel size pass 25,
+    call desk_pic               ; -2 for a near call and return on this ground)
     call desk_issel
     jne desk_ret
     call desk_colr              ; ...and its selection the way it always was
@@ -1768,12 +1786,14 @@ desk_ret:
   %error "ico_band's rows are the tallest picture box plus DESK_ZGAP (icons.inc's ICO_BROWS)"
 %endif
 
-; desk_pic - the zone's picture at [desk_zx]/[desk_zy], into ico_band or onto
-; the glass as [ico_bnd] says. Clobbers AX, BX, CX, DX, SI, DI, BP, ES.
+; desk_pic - the zone's picture at the picture column's origin, [ico_bx0] /
+; [ico_by0] - desk_col's, whose two calls these are and which stored both from
+; desk_colr (DESKPIC's column and the cell's top: kernel size pass 25, -6,
+; where this worked both out again) - into ico_band or onto the glass as
+; [ico_bnd] says. Clobbers AX, BX, CX, DX, SI, DI, BP, ES.
 desk_pic:
-    mov cx, [desk_zx]
-    mov dx, [desk_zy]
-    DESKPIC cx, cl              ; the 32-wide picture, in the cell's middle
+    mov cx, [ico_bx0]           ; the 32-wide picture, in the cell's middle,
+    mov dx, [ico_by0]           ; on the byte grid
     mov bl, [desk_zdrv]
     cmp bl, DESK_SC0
     jae .link
@@ -1857,8 +1877,11 @@ desk_pic:
 ;              into ico_band instead of onto the glass (SPEC.md 26.9.9)
 ; in:  CX = x, DX = y (screen), SI -> the body (mask rows, then data rows),
 ;      [ico_ww], [ico_h]; the band armed
-; out: nothing; clobbers AX..DI, BP and [ico_h] (ico_draw_common's entry saved
-;      every register, and every entry sets [ico_h] afresh)
+; out: nothing; clobbers AX..DI, BP (ico_draw_common's entry saved every
+;      register). [ico_h] is kept: the rows are counted in BL, and a row drawn
+;      leaves SI on the next one - `lodsw`, DF = 0 as everywhere in icons.inc -
+;      so only a row OUTSIDE the band steps it (kernel size pass 25: -2, and
+;      a bank, a reload and a memory decrement a row fewer)
 ;
 ; The screen pass's rule, in RAM: the mask lays white and the data black over
 ; it. EVERY PICTURE HERE IS ON THE BYTE GRID - the column is (DESKPIC), a
@@ -1871,6 +1894,7 @@ desk_pic:
 ; -----------------------------------------------------------------------------
 ico_band_x:
     mov al, [ico_h]             ; <= 32
+    mov bl, al                  ; BL = rows to go
     mul byte [ico_ww]
     shl ax, 1
     mov bp, ax                  ; BP = a data word's distance from its mask's
@@ -1886,38 +1910,36 @@ ico_band_x:
     sub dx, [ico_by0]           ; DX = the record's top row in the band
 .row:
     cmp dx, [ico_bh]            ; unsigned: above the band is huge
-    jae .next
+    jae .skip
     mov di, dx
     shl di, 1
     shl di, 1                   ; ICO_BSTR = 4
     add di, cx
     add di, ico_band
-    push si
     mov bh, [ico_ww]
 .w:
-    mov ax, [si]                ; the mask, set...
+    lodsw                       ; the mask, set...
     xchg al, ah
     or [di], ax
-    mov ax, [ds:si+bp]          ; ...and the data over it, cleared
+    mov ax, [ds:si+bp-2]        ; ...and the data over it, cleared
     xchg al, ah
     not ax
     and [di], ax
-    inc si
-    inc si
     inc di
     inc di
     dec bh
     jnz .w
-    pop si
 .next:
-    mov ax, [ico_ww]
-    shl ax, 1
-    add si, ax
     inc dx
-    dec word [ico_h]
+    dec bl
     jnz .row
 .out:
     retf
+.skip:                          ; a row outside the band: past its words
+    mov ax, [ico_ww]
+    shl ax, 1
+    add si, ax
+    jmp short .next
 
 ; -----------------------------------------------------------------------------
 ; desk_cap - the caption's rect, composed in ico_ibuf - free here, the picture
@@ -1929,16 +1951,26 @@ ico_band_x:
 ;            desk_zone_hilite's XOR makes of it. Clobbers AX..DI, BP, ES.
 ; -----------------------------------------------------------------------------
 desk_cap:
-    mov al, [desk_zdrv]
     call desk_caprect           ; AX..DX the rect, ES:SI the caption
     push ax
     push bx
     sub cx, ax
     inc cx
     push cx                     ; the rect's x, y and width, for the blit
-    and ax, 7
-    add ax, DESK_ZOVER
-    xchg ax, bp                 ; BP = the pen, in bits from the band's start
+    ; THE PEN is (x AND 7) + DESK_ZOVER bits from the band's start, and it
+    ; moves a whole byte a glyph - so its PHASE is one number for the caption
+    ; and its byte a pointer that steps: DL = the phase, DH = a glyph's rows,
+    ; BP -> the pen's byte in the band's first glyph row. The first byte is
+    ; the band's second exactly when the phase fell below DESK_ZOVER (the sum
+    ; passed 8). It was the pen in BITS, split into a byte and a phase again
+    ; at every glyph (kernel size pass 25, -5 and ~45 clocks a glyph)
+    add al, DESK_ZOVER
+    and al, 7
+    cmp al, DESK_ZOVER          ; CF = 1: the sum passed 8
+    xchg ax, dx                 ; DL = the phase (`xchg` and `mov` keep CF)
+    mov bp, ico_ibuf + 2 * DESK_TBSTR   ; under the two-row margin
+    adc bp, 0
+    mov dh, 8
     call desk_issel
     mov ax, 0FFFFh              ; white...
     jne .g
@@ -1967,25 +1999,23 @@ desk_cap:
     mov es, [font_seg]
     xchg ax, si                 ; ES:SI -> the glyph's eight rows
     mov di, bp
-    shr di, cl                  ; (CL is still 3)
-    add di, ico_ibuf + 2 * DESK_TBSTR   ; under the two-row margin
-    mov cx, bp
-    and cx, 7
-    mov ch, 8
+    mov cx, dx                  ; CL = the phase, CH = 8
 .gr:
-    mov ah, [es:si]             ; a row, bit 7 leftmost...
-    xor al, al
-    shr ax, cl                  ; ...at the pen's phase, across two bytes
-    xor [di], ah
-    xor [di+1], al
-    inc si
+    es lodsb                    ; a row, bit 7 leftmost...
+    mov ah, 0
+    ror ax, cl                  ; ...at the pen's phase, across two bytes: AL
+    xor [di], ax                ; its first and AH what spilled into the
+                                ; second, which is the order a word stores
+                                ; them in (kernel size pass 25, -5: it was
+                                ; shifted right out of AH and stored a byte
+                                ; at a time)
     add di, DESK_TBSTR
     dec ch
     jnz .gr
     pop es
     pop si
 .nx:
-    add bp, 8
+    inc bp
     jmp short .ch
 .put:
     push ds
@@ -2004,6 +2034,9 @@ DESK_TBSTR  equ 14              ; the widest rect, 100 px, off the byte grid.
 %if DESK_TBSTR * DESK_LBLH > ICO_IBUF_SZ
   %error "desk_cap composes its caption in ico_ibuf"
 %endif
+%if DESK_ZOVER >= 8
+  %error "desk_cap takes the pen's first byte from its phase: DESK_ZOVER must be below 8"
+%endif
 
 ; -----------------------------------------------------------------------------
 ; desk_zones_r - draw every zone [desk_dmgm] marks INTO wm_dmg_gray's region
@@ -2012,11 +2045,11 @@ DESK_TBSTR  equ 14              ; the widest rect, 100 px, off the byte grid.
 ; damage minus every window's frame and drop-shadow L, so a cell is drawn
 ; exactly where it shows and marks no window; one nothing of which is revealed
 ; is not drawn at all. Far, from wm_dmg_gray.
-; out: CF = 0 and the mask emptied but for a zone that would not fit (below),
-;      on every ground - the dither, Dark, Color and a wallpaper alike (the
-;      last two through desk_col's thm_desk path). CF = 1 is never answered
-;      any more (the region cannot overflow here: below), and wm_dmg_gray's
-;      `jc` after the call is kept only as a guard.
+; out: the mask emptied but for a zone that would not fit (below), on every
+;      ground - the dither, Dark, Color and a wallpaper alike (the last two
+;      through desk_col's thm_desk path). NO CF: the region cannot overflow
+;      here (below), wm_dmg_gray's `jc` after the call went in kernel size
+;      pass 10, and the `clc` that answered it in pass 25.
 ;
 ; A zone whose subtraction would OVERFLOW the region is counted first and not
 ; drawn: it stays in the mask, for desk_paint_mask to draw whole over the
@@ -2058,9 +2091,8 @@ desk_zones_r_x:
     inc ax                      ; in CF (AH is nobody's); INC and DEC keep CF
     dec di
     jnz .z
-.clr:
-    clc                         ; (CF = 0)
-    jmp kretfc_bp
+    jmp kretfc_bp               ; (no CF: nothing reads one - kernel size pass
+                                ; 25, -1)
 .z:
     jnc .n                      ; not owed
     cmp al, DESK_NZ
@@ -2137,7 +2169,15 @@ desk_draw_zone:
     push es                     ; spends DI) - kernel size pass 17, -4
     mov ah, [gfx_color]         ; read ABOVE cw_thm_desk, which under
     push ax                     ; OS88_THEME writes [gfx_color] itself
-    mov [desk_zdrv], al
+    mov di, ax                  ; THE ZONE, in DI's low byte for the length of
+                                ; the draw (kernel size pass 25, -6 and a
+                                ; byte of .bss: it was [desk_zdrv], stored and
+                                ; read back three times, and kern_big's
+                                ; composers are its only other readers). DI
+                                ; is kentc_bp's to put back, and nothing
+                                ; below writes it: the ground, the icon, the
+                                ; width, the fill, the run and the XOR each
+                                ; keep every register they do not answer in
     call desk_zone_xy
     jc .done                    ; not shown: nothing to draw
     push dx                     ; the cell's origin, ON THE STACK across the
@@ -2149,7 +2189,7 @@ desk_draw_zone:
     call KERNEL_SEG:cw_thm_desk ; the ground under the cell and the overhang
     pop cx                      ; CX = the left, DX = the top: the picture's
     pop dx
-    mov bl, [desk_zdrv]
+    mov bx, di                  ; BL = the zone
     mov si, [desk_pico]         ; [diskette, 5.25", hard disk] at this height
     call dsk_vol_fixed_x        ; the MEDIUM, not the transport (SPEC.md 18.7.2)
     jc .icon
@@ -2165,18 +2205,20 @@ desk_draw_zone:
 .icon:
     mov si, [si]
     call KERNEL_SEG:cw_icon_draw_ix
-    mov al, [desk_zdrv]         ; --- the caption, in a white rect that hugs
+    mov ax, di                  ; --- the caption, in a white rect that hugs
     call desk_caprect           ; it (SPEC.md 26.4), drawn as one opaque run
     mov byte [gfx_color], CWHITE    ; (26.6)
     call ct_cw_gfx_fill
-    mov cx, ax
-    add cx, DESK_ZOVER
+    xchg ax, cx                 ; CX = the rect's x1 - AX is loaded below -
+  %rep DESK_ZOVER               ; and the pen DESK_ZOVER past it (kernel size
+    inc cx                      ; pass 25, -2 against a mov and an add)
+  %endrep
     lea dx, [bx+2]
     mov ax, (CWHITE << 8) | CBLACK
     mov bp, font_run_x
     call ct_cw_mem_disp
-    mov al, [desk_sel]
-    cmp al, [desk_zdrv]
+    mov ax, di                  ; AL = the zone
+    cmp al, [desk_sel]
     jne .done
     call desk_zone_hilite
 .done:
@@ -2251,7 +2293,7 @@ osapi_desk_item_x:
     rep movsb
     pop ds                      ; DS = KERNEL_SEG again, and ES already is
     mov [desk_svc_seg], ax      ; ...which is what makes the item exist
-    mov byte [desk_svc_cap + DSV_CAPMAX - 1], 0
+    mov [desk_svc_cap + DSV_CAPMAX - 1], cl ; (CX is 0 off the `rep`)
                                 ; THE CAPTION IS TERMINATED HERE and not
                                 ; trusted to be: it is drawn on EVERY desktop
                                 ; repaint, and without a NUL font_run letters
@@ -2262,18 +2304,30 @@ osapi_desk_item_x:
     mov [desk_zpin + DESK_SVZ], al  ; (SYSTEM.CFG's cell wins). DSL_NONE
                                 ; stays DSL_NONE: it flows
 .flow:
-    call desk_reflow
-    mov al, DESK_SVZ
-    jmp short .ok
+    mov al, DESK_SVZ            ; its zone, the answer - ahead of the reflow,
+.reflow:                        ; which keeps every register, so a withdraw
+    call desk_reflow            ; joins HERE with its own AL and both fall
+                                ; into the answer (kernel size pass 25, -4: a
+                                ; reflow and a jump each, and the link's)
+.ok:
+    CLC_OR_STC .no              ; (kernel size pass 15: OSAPI_DESK_ITEM's
+.out:                           ; answer is CF)
+    pop es
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    retf
 
     ; --- a driver withdraws it ---------------------------------------------
 .withdraw:
     mov bx, es
     cmp bx, [desk_svc_seg]
     jne .no                     ; not yours, or there is none
-    and word [desk_svc_seg], 0  ; (`and`: a byte under `mov`, flags dead -
-    call desk_reflow            ; kernel size pass 16)            ; its cell is posted, and what flows after it
-    jmp short .ok               ; packs up into it
+    sub [desk_svc_seg], bx      ; equal, so the word is 0 - no zone (a byte
+    jmp short .reflow           ; under the `and` it was); its cell is posted,
+                                ; and what flows after it packs up into it
 
     ; --- a package: a LINK, CTRL.DRV's (SPEC.md 26.8.7) ----------------------
 .pkg:
@@ -2286,24 +2340,16 @@ osapi_desk_item_x:
 .pgo:                           ; RECORD ALONE, DX:CX (ABI-BREAK-LIST C10,
     call sc_modcall             ; kernel size pass 19): CTRL.DRV finds the row
     cmp al, 0xFF                ; by it - a zone is reused, and renumbered at
-    je .no                      ; boot, so it named nothing the record did not.
-                                ; ONE TEST FOR BOTH VERBS (kernel size pass 21,
+    cmc                         ; boot, so it named nothing the record did not.
+    jmp short .out              ; ONE TEST FOR BOTH VERBS (kernel size pass 21,
                                 ; -10): an add answers its zone or 0xFF, and
                                 ; sc_m_pdel 0 (removed, out of sc_m_del) or
                                 ; 0xFF - a refusal, or no disk to read the
                                 ; module from, which leaves the 0xFF going in.
                                 ; 0 was never the refusal: a Sticky App closed
-                                ; with its row stranded when it was
-.ok:
-    CLC_OR_STC .no              ; (kernel size pass 15: OSAPI_DESK_ITEM's
-.out:                           ; answer is CF)
-    pop es
-    pop di
-    pop si
-    pop dx
-    pop cx
-    pop bx
-    retf
+                                ; with its row stranded when it was. The
+                                ; compare borrows below 0xFF alone, so its
+                                ; complement IS the answer: CF = 1 refused
 %endif
 ; ...and kern_small's is a LABEL on driver.inc's `stc / retf` stub block. The
 ; CELL is in both kernels because a slot that exists in one build and not
@@ -2371,6 +2417,9 @@ desk_zpin    resb DESK_NZ       ; ...the cell it is PLACED in - adjacent, so
                                 ; desk_init's one fill of DSL_NONE is both...
 desk_zold    resb DESK_NZ       ; ...and desk_reflow's copy of the first
 DESK_ZTAB    equ 2 * DESK_NZ
+%if desk_zpin - desk_zslot != DESK_NZ || desk_zold - desk_zslot != 2 * DESK_NZ
+  %error "desk_reflow walks [desk_zslot], [desk_zpin] and [desk_zold] off one pointer: the three tables are DESK_NZ apart"
+%endif
 %else
 DESK_ZTAB    equ DESK_NZ
 %endif
@@ -2409,9 +2458,13 @@ desk_svc_cell resb 1            ; the cell it asked for (SPEC.md 26.9)
   %error "the .bss mirror and the registered record must be the same shape: osapi_desk_svc copies DSV_R_SIZE bytes into it with one rep movsb"
 %endif
 %endif
+%ifdef OS88_SHORTCUTS
 desk_zdrv    resb 1             ; desk_draw_zone: current ZONE index - a
-                                ; BYTE, because DESK_NZ bounds it (24; 4 on
-                                ; kern_small) and every reader wants AL or
-                                ; BL. The saved [gfx_color] that used to sit
-                                ; here is on the routine's own stack now
+                                ; BYTE, because DESK_NZ bounds it (24) and
+                                ; every reader wants AL or BL. The saved
+                                ; [gfx_color] that used to sit here is on the
+                                ; routine's own stack now. kern_big's: its
+                                ; composers read it; kern_small's one draw
+                                ; keeps the zone in DI (kernel size pass 25)
+%endif
 section .text
