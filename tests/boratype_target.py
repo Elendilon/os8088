@@ -438,10 +438,13 @@ def grow_window(ui, win, width, height):
     press and tracked outline, without clearing or writing kernel statics.
     """
     body = (SRC / "kernel/wm.inc").read_text().split("\nwm_grow_rect:", 1)[1].split("\n    ret", 1)[0]
-    inset = re.search(r"sub ax,\s*(\d+)", body)
-    span = re.search(r"add cx,\s*(\d+)", body)
-    assert inset and span, "kernel grow-box geometry changed; derive its current center"
-    offset = int(inset[1]) - int(span[1]) // 2
+    # The box is x1 = W_X+W_W-14 .. x2 = W_X+W_W-2 (and the same in y): the
+    # kernel spells the two as `lea ax, [bx-14]` and `lea cx, [bx-2]` off the
+    # far edge (kernel size pass 25; it was `sub ax, 14` and `add cx, 12`).
+    inset = re.search(r"lea ax,\s*\[bx-(\d+)\]", body)
+    far = re.search(r"lea cx,\s*\[bx-(\d+)\]", body)
+    assert inset and far, "kernel grow-box geometry changed; derive its current center"
+    offset = (int(inset[1]) + int(far[1])) // 2
     live = ui._refresh(win)
     ui.raise_window(live)
     # CGA OPENS A RESIZABLE WINDOW ZOOMED (SPEC.md 11.95): the whole band,

@@ -1,5 +1,20 @@
 # ksp25 / wm-b: `kernel/wm.inc` from `wm_clip_set` to the end, and `kernel/spinner.inc`
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+Everything in TAKEN is committed as one batch; nothing was deferred. Each hunk
+was re-read against the callers named. Gates: `make` (fast tier, hotpar), `make
+small`, `make emu`, `make mega`, stkbalance 0 unbalanced, ovlchk, checkdocs.
+
+| kernel | `.text` | `.bss` | `.cold` | resident | `.boot2` | CTRL.DRV image / file |
+|---|---:|---:|---:|---:|---:|---:|
+| kern_big | -196 | -2 | -4 | **-202** | -45 | -45 / -53 |
+| kern_small | -180 | 0 | 0 | **-180** | -45 | -45 / -46 |
+| kern_emu | -196 | -2 | -4 | **-202** | -45 | -45 / -48 |
+| kern_mega | -194 | -2 | -4 | **-200** | -45 | -43 / -46 |
+
+megaseg's overhead reads 3,389 of the 3,392 allowed (3,387 at the base).
+
 Kernel size pass 25 (`docs/plans/completed/ksp25/BRIEF.md`). Branch
 `ksp25-wm-b`, base `f04724c0a`. Owner of `wm.inc` from the comment block above
 `wm_clip_set` to the end of the file (outside `section .modu`) and of
