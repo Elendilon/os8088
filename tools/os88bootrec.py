@@ -398,16 +398,14 @@ def wrap(a):
         pats.append(struct.pack("<HHHH", mask, seg, o, len(old)) +
                     old.ljust(3, b"\0") + new.ljust(3, b"\0"))
 
-    d0, d1 = off["cpu_detect"], off["cpu_detect.store"]
-    body = filebyte(".ovl", d0, d1 - d0)
-    done = 0
-    for tier in (1, 2):                 # `mov al, CPU_286` / `CPU_386`
-        i = body.find(bytes((0xB0, tier)))
-        if i >= 0:
-            patch(0x01, segs[".ovl"], d0 + i, bytes((0xB0, tier)), b"\xB0\0")
-            done += 1
-    if done != 2:
-        raise SystemExit("os88bootrec: cpu_detect no longer says B0 01 / B0 02")
+    # `mov [cpu_tier], al`, the one store of the verdict: without it the tier
+    # stays what the image was built with, an 8088
+    d1, t = off["cpu_detect.store"], off["cpu_tier"]
+    st = b"\xA2" + struct.pack("<H", t)
+    if filebyte(".ovl", d1, 3) != st or filebyte(sect["cpu_tier"], t, 1) != b"\0":
+        raise SystemExit("os88bootrec: cpu_detect.store is not `mov [cpu_tier], "
+                         "al` over an 8088's tier any more")
+    patch(0x01, segs[".ovl"], d1, st, b"\x90\x90\x90")
     h = off["sch_idle_body.rearm"] - 1
     assert filebyte(".text", h, 1) == b"\xF4", "the idle task's hlt moved"
     patch(0x02, kseg, h, b"\xF4", b"\x90")
