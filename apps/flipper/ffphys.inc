@@ -818,8 +818,7 @@ ffp_flipper_cap:
 ; is asked with SI = 2 i, for one whose whole units are inside this flipper's band (ffp_fband): it is then
 ; within a box and a unit of the pivot, a word's worth, and the high words are
 ; not looked at; and ffp_flipper_hiti for one inside the band and at no end of
-; it, which is in the box. The box is [ffp_fbox]'s four words (ffp_setup: FBOX either
-; side of the pivot, or the model's fitted box with FBOX_FIT).
+; it, which is in the box. The box is [ffp_fbox]'s four words (ffp_setup).
 ;
 ; IN REGISTERS FROM END TO END (FLIPPER-SPEC 91). To the hit: BP and DI the
 ; ball from the pivot, BX and CX the cosine and sine, then DI = aw, CX = its
