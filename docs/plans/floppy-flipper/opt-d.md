@@ -14,14 +14,14 @@ most; and one that was late waited for the third.
 ## A frame's sound in its own wait (`ffdisp.inc` `ffe_snda`, `ffe_sndo`; `flipper.asm` `ff_sndcb`; `ffsnd.inc` `fs_ahead`)
 
 Behind an image's work and the wheel, before the displays' late pass, in goes, each begun only where the clock says it
-ends FFE_NEAR (1,100 counts) and 300 before the rise:
+ends `FFE_NEAR` (1,536 counts) before the rise:
 
 1. the song the state wants (`FFTH_MUSWANT`; `ffe_mwant` leaves it out behind the flip, `[ffe_mwd]`);
 2. the frame's events heard and its sub-ticks stepped. The period is known though the frame is not over: two refreshes,
    or three when the second rise has gone by. The spine says what it may take (`FF_AHSTEP` and on: a row's reads by the
    channels that have one);
 3. the AdLib's batch made, by the voices it is owed for;
-4. the batch SENT when `[ffe_sndw]` counts are left, 1,700 and 344 a register: a real OPL2's waits and a timer's
+4. the batch SENT when `[ffe_sndw]` counts are left, 1,900 and 344 a register: a real OPL2's waits and a timer's
    interrupt. So always at one distance from the rise, some 3 ms sooner than it was, and the song keeps its time.
 
 What has no time is done behind the flip, as all of it was. There `fs_frame` has the period that was, less what was
@@ -33,12 +33,24 @@ byte what they had.
 hangs and fittings twice, as it was and with random frames of it ahead, with late frames and waits that were too short
 among them. Every register in its order, every tone, and the song's clock to the count are the same.
 
-## An image whose rise is all but here begins nothing more
-
-The wheel, the late pass and the rows ahead took 3k clocks to find that there was no time, and one late image in eight
-was late by them. The look at the clock that `[ffe_need]` takes says it now (`.near`, `[ffe_near]`).
+**What it costs**: the looks at the clock and the sums, 2k to 3k clocks of an image's wait. The engine is at 64,000
+bytes, a whole number of sectors: one byte more is 512 more of every launch, and EIGHT WAYS on a VGA at 454KB free is
+then refused ("wants 323, has 322"). `ffmem.py vga --tables ways` says so.
 
 ## The late pass knows a slow VGA
 
 `ffe_dlate` gave `FFV_DLATE` the time there was in units timed on a card that holds the bus for nothing; `ffe_display`
 has scaled it since 123.6 (`[ffe_dslow]`). On an OTI-037C a pass wrote 39% more than fitted.
+
+## Tried and left
+
+- **The sound keeps its counts from the displays** (`ffe_dtime` less `[ffe_sndw]`): more images had "no time", and a
+  page's forced turn made those late.
+- **A page's things drawn with less kept before the sync** (1,600, 2,800 and 3,200 counts for 4,608): no fewer late
+  images at the last, more at the first.
+- **A page's forced turn put off to the next image that can hold it**: no gain seen, and 60 bytes.
+
+## For the owner, or another day
+
+- **SOUND.DRV's batch** (every program's): a call is 2.5k clocks before its first register, a register 900, of which the
+  write and its waits are 335 here and 794 on a real OPL2. Some 570 a register are the driver's own tests (`opl_regok`, B0h's image).
