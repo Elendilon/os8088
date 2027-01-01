@@ -13,6 +13,24 @@ No ABI moved: `apps/`, `drivers/`, `tools/abi.lock.json` are untouched. Only
 (`os88rdiff` shows no other section line). No `int 13h`, drawing call or
 reflected interrupt is added anywhere: see each item.
 
+## LANDED (2027-01-01, landing agent land-a) - supersedes TAKEN / IN HAND
+
+All 31 items of IN HAND are TAKEN as written. Assembled (`secs.py`), `.cold`
+only: **kern_big -65**, **kern_small -49**, **kern_emu -59**, **kern_mega
+-160** (all sections). Every hunk was re-read, and disk-a's branch leaves
+`dsk_fatw_want.evict` as item 1 needs it.
+
+The A/Bs marked TO DO are done (`h/misc.py`, base's bytes against the tip's,
+every one of kern_big, kern_small and kern_mega that has the routine): 0
+differences in 250 trials each of 15 routines on kern_big, 14 on kern_small
+and 22 on kern_mega - the FAT32 helpers, the door, FIND, GOTO, PATH, the
+window's slots, demote and drop, the whole cache, the icon store and
+`drv_find` - and `rchain.py` again at 400 chains a kernel, 0 differences.
+Mutants: 20 of 24 caught over the FAT32 helpers and FIND. Gates: the four
+makes (fast tier, hotpar, kern_dos inside `make`), stkbalance 0 unbalanced,
+checkdocs. **Still owed**: the knob builds named under NOT done
+(`FATW_NONE`, `DIRW_ONE`, `FDD_*`) - `buildmatrix` is the row.
+
 ## BASE AND TIP
 
 `tools/os88rdiff.py kernel f04724c0a .` (with `-D KERN_SMALL`, `-D KERN_BIG
