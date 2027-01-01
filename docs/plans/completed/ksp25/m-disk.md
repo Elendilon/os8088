@@ -1,5 +1,26 @@
 # ksp25 agent "m-disk" - DISKOPS, FORMAT, FSCHECK, and kern_small's FILECP / FDLG
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+`compress.inc` (IN HAND A and B) is committed. Proof: `cmzh.py` on all three
+kernels' final images, 46 files, 1.4MB: new = base, byte for byte; the cold code
+was re-read against every caller. Gates: the four builds, stkbalance 0, ovlchk,
+checkdocs. No resident byte moves; no `int 13h` call moves.
+
+| module, kernel | image | file (packed) |
+|---|---:|---:|
+| DISKOPS.DRV, kern_big | -208 | -148 |
+| DISKOPS.DRV, kern_small | -182 | -143 |
+| DISKOPS.DRV, kern_emu | -208 | -149 |
+| DISKOPS.DRV, kern_mega | -211 | -159 |
+
+**DEFERRED: `diskops.inc` (IN HAND C, the clone's registers; about -280 image
+kern_small more, and the 16 -> 15 granule step).** It strips the register banks
+off some forty routines of the disk clone, which WRITES the user's disks, and
+has no harness: a caller that still held one register would be silent damage on
+a disk. Its text is `docs/plans/completed/ksp25/wip/m-disk-wip.patch`; it wants
+a harness over the clone's read / write / seek sequence first.
+
 Kernel size pass 25 (BRIEF.md), MODULES, branch `ksp25-m-disk`, cut from
 `f04724c0a` (build 897). The row: DISKOPS.DRV (`.modl`: `diskops.inc`,
 `compress.inc`, `diskmut.inc`), FORMAT.DRV (`.modf`: diskw.inc's hunk and
