@@ -3459,8 +3459,9 @@ What that cost is the display block above `.load`, entered on every boot rather
 than only when a record was read — so a machine with **no `SYSTEM.CFG`** applies
 `CFG_VID`, and on `kern_big` §39.19's `CFG_VDM`/`CFG_VDL`, out of a `drv_cfg`
 that nothing has deserialised into. `drv_cfg` is `.bss`, so those bytes
-were the load's zero padding on every boot, cold or warm (`drv_init` zeroes
-the struct now, for §39.30's `VC` byte). It has been carried by two accidents:
+were the load's zero padding on every boot, cold or warm (and that padding is
+what §39.30's `VC` byte stands on: `drv_init`'s own store of zeros over it
+went in kernel size pass 25). It has been carried by two accidents:
 `CFG_VID` = 0 is `VID_VGA`, which `vid_switch` refuses on the adapters the
 target machine has, and the two arrangement bytes are range-checked before they
 are stored. Neither is a reason — the refusal is `vid_switch`'s job and this
@@ -14834,9 +14835,11 @@ run**: `call sch_account` is followed immediately by `call snd_tick`, so
 it runs on every tick, in both modes, even while floppy reads hold
 `sch_lock`. Contract: entered at IF=0 with DS = KERNEL_SEG already loaded
 and the full frame saved (AX/CX/DX free); never touches the switch path;
-never EOIs. Its first instruction tests `[snd_live]` (initialised `.text`
-data, §34.7) and returns while it is clear — int 08h is hooked seconds
-before `snd_init` runs, while `.bss` holds only the load's zeros (§8, §10). Idle cost
+never EOIs. int 08h is hooked seconds before `snd_init` runs, while `.bss`
+holds only the load's zeros (§8, §10) — and the two words it reads mean
+"nothing to do" as zeros, so it returns through both tests until `snd_init`
+has published (§34.7; its own test of `[snd_live]` is `kern_mega`'s alone
+since kernel size pass 25). Idle cost
 once live is ~30 cycles; the worst case is a tone expiry, which is four
 `out`s to silence the speaker.
 
@@ -51767,7 +51770,10 @@ crossed on either kernel.
 (Kernel size pass 9 took the same frame further: `drv_call`, `drv_fs_call`
 and `drv_cp_call` are one body now, `drv_stamped`, which takes the driver's
 segment ON THE STACK - per task, so re-entrant for this paragraph's reason -
-and enters through `drv_pkg_disp`'s synthesised far frame.)
+and enters through `drv_pkg_disp`'s synthesised far frame. Since kernel size
+pass 25 it is a TAIL: each of the three pushes the segment and jumps (or
+falls) into it, its `ret` is theirs, and the segment word is popped into BP,
+which is the near proc on the way in and nobody's on the way out.)
 
 #### 20.11.1 Verb 0 is IDENTIFY, and it is not a formality
 
@@ -79295,20 +79301,31 @@ the ring is freed at Stop.
 
 - **The `snd_live` boot-gate rule (binding).** `sched_init` hooks int 08h
   as kmain's second act; `snd_init` runs seconds of ticks later, and
-  until then `.bss` holds only the load's zeros (§8, §10). So `snd_tick`'s first instruction
-  tests `snd_live` — a `db 0` in initialised `.text` data (the
-  `osapi_seed` idiom of §15), set to 1 as `snd_init`'s **last** act
-  (publish-last) — and returns while it is clear. **Every byte `snd_tick`
+  until then `.bss` holds only the load's zeros (§8, §10). `snd_live` is a
+  `db 0` in initialised `.text` data (the `osapi_seed` idiom of §15), set to
+  1 as `snd_init`'s **last** act (publish-last). **Every byte `snd_tick`
   can read must have a defined value from the instant int 08h is hooked**:
-  either initialised `.text` data, or behind the `snd_live` gate.
+  initialised `.text` data, or a `.bss` byte whose load-time zero means
+  "nothing to do" and which nothing can make non-zero before `snd_live`
+  publishes. The two it reads are of the second kind - the driver's
+  `DSV_TICK` cell (no driver publishes before `drv_boot`, which follows
+  `snd_init`) and the tone's expiry (`snd_tone_req`, its one non-zero
+  writer, **refuses while `snd_live` is clear** - that gate is the
+  load-bearing one). So `snd_tick` itself tests `snd_live` only on
+  `kern_mega`, where `kmain` clears the byte across the switch to protected
+  mode with a driver already published (kernel size pass 25: the test was
+  the tick's first instruction on every kernel, 7 bytes and ~28 cycles of
+  each IRQ0, and could not fail once either word was non-zero). The teardown
+  (`snd_release_inst`) and the clip door's grant carry no test either: both
+  are reached from a running desktop.
 - **Initialised `.text` data**: `snd_live`, `snd_excl_ok` (default 1) and
   the speaker's name string. That is the whole of it.
 - **`.bss`** (~20 bytes of state): the tone owner record, generations,
   the expiry deadline, `snd_ch2mode`, the saved 61h boot bits, and the
   clip's parked sub-tick and drain scratch (its table is the library's
   since kernel size pass 8, §34.4).
-  All stored explicitly by `snd_init` (§8's rule) and unreadable by the
-  tick until `snd_live` publishes. (It also held two debug counters no
+  All stored explicitly by `snd_init` (§8's rule); until it has, they are
+  the load's zeros, which is what the tick reads. (It also held two debug counters no
   reader ever existed for; §34.4 says where they went.)
 - **Buffers: none.** The layer owns no memory outside its own `.bss` —
   `os88pcm_play` reads the caller's `ES:SI` in place. This is the whole
@@ -91547,9 +91564,11 @@ costs a Force Color set once more. Like `FD` (§31.14) it is **not a plain store
 in `_map`**: the Control Panel edits the struct byte directly and the boot
 reads it once. So nothing in the settings read seeds it, and a `SYSTEM.CFG`
 with no `VC` record - every file an older kernel wrote - would leave it
-whatever `.bss` held: **`drv_init` zeroes all of `drv_cfg`** in the run that
-already forgot every class's services (the struct follows `drv_svc_end`, and
-an `%error` holds them adjacent). And the setting is **that bit alone**:
+whatever `.bss` held - which is **zero, on every boot**: `.bss` is the load's
+zero padding when `kmain` runs (docs/KERNEL-MEMORY.md, *The image*) and a
+restart reloads the image. (`drv_init` stored zeros over the struct as well
+until kernel size pass 25, in the run that forgot every class's services;
+that rung is a bare `retf` now.) And the setting is **that bit alone**:
 the boot and the box's glyph test it, and the click flips it.
 
 **What it does** is `cp_vgc_force`, ONE body (the `VGC_FORCE` macro, kept in

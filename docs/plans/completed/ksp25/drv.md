@@ -21,6 +21,21 @@ boot's) and `.ovl` on kern_small; `snd_init` is `.ovl` on kern_big and
 Every figure below marked ASSEMBLED is `tools/os88rdiff.py kernel f04724c0a
 .` per kernel and `/home/user/ksp25/bin/secs.py`. Estimates say est.
 
+## LANDED (2027-01-01, landing agent land-a) - this section supersedes STATE
+
+Every item of IN HAND below (1 to 21) is TAKEN as written; nothing was
+reverted. Assembled (`secs.py`): **kern_big -95** (`.text` -34, `.cold` -61),
+**kern_small -22** (`.text`), **kern_emu -95**, **kern_mega -95** (`.text`
+-30, `.cold` -65, `.mega` 0); boot-once `.ovl` -77 / 0 / -76 / -77. SPEC.md
+moved with it (34.7, the `snd_tick` paragraph, the two `drv_init` sentences,
+20.11). Every hunk was re-read against the base by the landing agent.
+
+Gates: `make` (fast tier, hotpar, clscf), `make small`, `make emu`, `make
+mega` (megaseg 3,391 of 3,392), stkbalance 0 unbalanced, ovlchk clean,
+checkdocs. The earlier unicorn harness (20,330 cases against the base
+kernel's bytes, a planted break goes red) covers the register-level items.
+No emulator row was run: ROWS TO RUN stands.
+
 ## STATE AT THE CHECKPOINT (2027-01-01)
 
 **Nothing is committed yet but this note.** One batch is IN HAND: it

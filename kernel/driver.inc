@@ -2092,56 +2092,33 @@ section .cold                   ; cold code (SPEC.md 2.6): resident, but in a
                                 ; the Drivers page caption takes
 
 ; -----------------------------------------------------------------------------
-; drv_init - the state the table cannot carry as initialised data
+; drv_init - kmain's rung for the driver table's state, and it has NOTHING to
+;            store (kernel size pass 25: it was 57 bytes of `.ovl` writing
+;            zero over zero)
 ; in:  nothing
 ; out: nothing (all registers preserved)
+;
+; Everything it cleared is zero when kmain runs, by the two rules this kernel
+; already stands on. (1) `.bss` IS ZERO AT BOOT - no instruction clears it,
+; the load lands the image's padding there (docs/KERNEL-MEMORY.md, "The
+; image"; kmain's own notes on loader_init and evq_init, which went the same
+; way) - and that is [drv_nerr], [drv_wcnt], every class's owner word and
+; table offset, the SOUND copy drv_svc, and the settings drv_cfg: a blob a
+; driver is entitled to believe (SPEC.md 51.9) and the keys no SYSTEM.CFG
+; record seeds ('VC', 'FD') read 0 because the load made them so, and a
+; restart reloads the image (SPEC.md 39.28). (2) drv_tab SHIPS each row's
+; DRVR_SEG, DRVR_PARA and DRVR_ENT as 0 - `dw PKG_DISP, 0` and `dw 0, 0` in
+; every row, and drv_fptr's segment halves beside them - in `.text`, read
+; fresh off the disk by every boot. Nothing writes any of it before this
+; rung: the first writers are drv_sniff's DRVR_WANT, the next rung, and
+; drv_boot's SYSTEM.CFG read and loads, after the mount.
+;
+; The label and its far `retf` stay because kmain_o calls the rung
+; (kernel.asm's OVLCALL, tests/ovlrefs.txt); kern_small's is the same byte.
 ; -----------------------------------------------------------------------------
 section .ovl                  ; THE BOOT OVERLAY (SPEC.md 2.5.2,
-                                ; docs/plans/LAST-DROP-BYTES.md row 8): kmain seeds
-                                ; the driver table once and nothing re-seeds it
-                                ; - drv_unload clears ONE row
+                                ; docs/plans/LAST-DROP-BYTES.md row 8)
 drv_init_x:
-    push ax
-    push bx
-    push cx
-    mov byte [drv_nerr], 0
-    mov byte [drv_wcnt], 0
-    push di
-    push es
-    push ds
-    pop es
-    xor ax, ax                  ; the WHOLE register, at the same two bytes:
-    cld                         ; the zero is wanted below as well
-    mov di, drv_owner           ; every class's services FORGOTTEN: drv_owner
-    mov cx, drv_cfg + CFG_NB - drv_owner ; and the drv_svc copies are one run
-    rep stosb                   ; of .bss with drv_cfg (the %ifs beside them),
-                                ; and drv_fptr's segment halves ship as 0 in
-                                ; .text. This was drv_svc_clear_all, a loop
-                                ; of five far calls to drv_svc_clear through
-                                ; a thunk that existed for it alone (kernel
-                                ; size pass 9: -4 resident, -12 .ovl). The
-                                ; SETTINGS start empty in the same run, stated
-                                ; rather than assumed: a driver blob is one
-                                ; a driver would be entitled to believe
-                                ; (SPEC.md 51.9), and a key a SYSTEM.CFG has
-                                ; no record for and _map does not seed - 'VC',
-                                ; 'FD' - must read 0 (.bss arrives zero, and
-                                ; a restart reloads it - SPEC.md 39.28)
-    pop es
-    pop di
-    xor cx, cx                  ; nothing is loaded on a cold boot, and .bss
-    mov bx, drv_tab             ; is not what these live in - clear the three
-.next:                          ; per-load words the table ships non-zero.
-    mov [bx+DRVR_SEG], ax       ; `mov word [bx+d8],0` is five bytes and
-    mov [bx+DRVR_PARA], ax        ; `mov [bx+d8],ax` is three
-    mov [bx+DRVR_ENT], ax
-    add bx, DRVR_SIZE
-    inc cx
-    cmp cx, DRV_MAX
-    jb .next
-    pop cx
-    pop bx
-    pop ax
     retf
 
 ; -----------------------------------------------------------------------------
@@ -2171,8 +2148,8 @@ drv_init_x:
 ; -----------------------------------------------------------------------------
 section .cold                   ; ...and back to resident cold code
 drv_cls_fp_x:
-    call drv_cls_idx            ; DI = class-1, CF set if bad - and DI is
-    jc .out                     ; ALREADY 0 on that path, and CF already 1
+    call drv_cls_idx            ; DI = class-1, CF set if bad - CF = 1 is the
+    jc .out                     ; whole of the refusal (DI is not defined)
     shl di, 1
     shl di, 1                   ; * DRV_FPSZ
     add di, drv_fptr            ; ...whose CF = 0 is the answer: no carry out
@@ -2199,18 +2176,20 @@ drv_cls_svc_x:
     mov di, drv_svc             ; (a mov writes no flag: CF = 0 from the shl)
     ret
 
-; drv_cls_idx - AL = class -> DI = class-1, CF=1 if out of range (internal)
+; drv_cls_idx - AL = class -> DI = class-1, CF=1 if out of range (internal).
+; On CF = 1 DI IS NOT DEFINED (the wrapped index, whatever it was): the three
+; routines above publish CF alone, every caller of the four - drv_load_at's
+; and drv_release's direct calls among them - branches on CF before it reads
+; DI, and tests/unit/t_clscf.py holds the callers of the two class lookups to
+; that. It zeroed DI on a refusal until kernel size pass 25 (-5), from the
+; days when a missed test wrote through DI = 0 (LAST-DROP-BYTES 7.7.8)
 drv_cls_idx:
     mov di, ax                  ; AH is the caller's and must never reach the
     and di, 0x00FF              ; index, so zero-extend AL by hand
     dec di                      ; ...and class 0 wraps to FFFF, so ONE unsigned
     cmp di, DRVC_MAX            ; compare is both range tests: CF = 1 iff the
     cmc                         ; index is 0..DRVC_MAX-1, complemented into
-    jnc .ret                    ; the answer (kernel size pass 17, -3)
-    xor di, di                  ; ...and load-bearing: drv_cls_fp_x and
-    stc                         ; drv_cls_svc_x both publish "CF = 1 and DI =
-.ret:                           ; 0 if the class is out of range" and neither
-    ret                         ; has a .bad tail of its own
+    ret                         ; the answer (kernel size pass 17, -3)
 
 ; -----------------------------------------------------------------------------
 ; drv_owns_seg - is BX the image segment of a driver that is loaded RIGHT NOW?
@@ -2243,36 +2222,41 @@ drv_cls_idx:
 ; is not enough, because drv_publish arms a slot only after DRVV_ATTACH
 ; returns and a worker spawned from inside attach would outlive a refusal.
 drv_pub_seg:
-    call kentc_di
-    mov al, 1
-.scan:
-    call drv_cls_fp_x           ; (AX survives it)
-    jc .next
-    mov cx, [di+2]
-    jcxz .next                  ; (kernel size pass 17, -2: `or cx, cx / jz`)
-    cmp cx, bx
-    je .out                     ; ...equal, so CF = 0 already: the answer
-.next:
-    inc al
-    cmp al, DRVC_MAX
-    jbe .scan
+    push cx                     ; THE SEGMENT HALVES, WALKED IN PLACE (kernel
+    push di                     ; size pass 25, -4 and no call a class): it
+    mov di, drv_fptr + 2        ; asked drv_cls_fp_x for each class's pair in
+    mov cx, DRVC_MAX            ; turn, under the KENT ladder for the AX and
+.scan:                          ; CX that spent
+    cmp [di], bx
+    jne .next
+    or bx, bx                   ; ...equal - and a hit unless BX is 0, which
+    jnz .out                    ; matches every UNPUBLISHED slot and names
+.next:                          ; none: CF = 0 from the `or`, the answer
+    add di, DRV_FPSZ
+    loop .scan
     stc
 .out:
-    jmp kretc_di
+    pop di
+    pop cx
+    ret
 
 drv_owns_seg_x:
-    push ax
-    push bx                     ; BX is banked because the second pass BELOW
-    push cx                     ; rewrites it, and this is an input-only
-    push si                     ; register to every caller
+    push ax                     ; AL is drv_row_ix_of's answer, and BX is
+    push bx                     ; banked because the second pass BELOW
+                                ; rewrites it, and this is an input-only
+                                ; register to every caller. NOT CX and SI
+                                ; (kernel size pass 25, -3): drv_row_ix_of
+                                ; keeps CX and banks its own SI, and
+                                ; mem_owner_of_x banks the SI its walk spends
     call drv_row_ix_of          ; the drv_tab walk - which answers the ROW as
     jnc .out                    ; well, and this caller does not want it
     call mem_owner_of_x           ; SPEC.md 52.11.6: not a driver image itself -
     jc .out                     ; is it a claim OWNED by one? A driver's SECOND
     call drv_row_ix_of          ; image (52.11) is exactly that, and it is not
 .out:                           ; in drv_tab by design. ONE level, like
-    pop si                      ; mem_own_drv's
-    jmp kretc_cx
+    pop bx                      ; mem_own_drv's
+    pop ax
+    ret
 
 ; -----------------------------------------------------------------------------
 ; drv_status - the sentence describing one row's state right now
@@ -2413,7 +2397,9 @@ osapi_drv_classk_x:
     xor cx, cx
 %endif
     mov dl, al                  ; DL = the class asked for
-    xor dh, dh                  ; DH = the row index
+    mov dh, DRV_MAX - 1         ; DH = the row index, from the LAST row down:
+                                ; a sum has no order, and the step's own sign
+                                ; is the bound (kernel size pass 25, -3)
     xor si, si                  ; SI = the KB so far
 .row:
     mov al, dh
@@ -2435,10 +2421,9 @@ osapi_drv_classk_x:
     add si, ax                  ; shift. BX is the row pointer and this spends
                                 ; it, which costs nothing: .row rebuilds it
 .next:
-    inc dh
-    cmp dh, DRV_MAX
-    jb .row
-    mov ax, si
+    dec dh
+    jns .row                    ; (DRV_MAX is 15 at most: the index is +ve)
+    xchg ax, si                 ; (SI is popped below: a byte under the mov)
 %ifdef KERN_MEGA
     ; **NOT `cmp ax, 1` HERE**: drv_hi_move puts a driver's image above 1MB
     ; and zeroes its DRVR_PARA ("no heap held"), and its claims follow it into
@@ -2589,168 +2574,6 @@ drv_nostamp:
     ret
 
 ; -----------------------------------------------------------------------------
-; drv_call - call into a loaded driver (SPEC.md 51.2)
-; in:  BX = row ptr (loaded), BP = the near offset in ITS segment, every
-;      other register = that proc's own arguments
-; out: whatever it returns, CF included
-; clobbers: BP (it is the input); DS and ES are restored
-;
-; wm_pkgcall's shape, and for wm_pkgcall's reasons: DS becomes the driver's
-; segment, ES is pointed at KERNEL_SEG (everything the kernel hands it lives
-; there), and the far call lands on the three-byte dispatcher inside the
-; driver's own header. The far pointer comes out of the ROW, so this is
-; re-entrant across drivers, and clearing DRVR_SEG disarms it.
-;
-; The stamp comes off for the duration (SPEC.md 51.2.3). `pop word [mem]`
-; touches no flag, so CF still comes back out of the driver.
-;
-; **THE STAMP IS PUSHED FIRST AND POPPED LAST, BECAUSE `pop word [mem]` GOES
-; THROUGH DS AND DS IS THE DRIVER'S UNTIL `pop ds` RUNS** (SPEC.md 51.2.4).
-; It used to sit inside the pair, so the restore wrote `[snd_inst]`'s offset
-; into the DRIVER'S segment: two bytes 0xD5F9 past the driver's base, which
-; on a 640KB machine is past the top of the heap and lands in the VGA
-; framebuffer - a 16px black run on one scan line of the desktop, redrawn on
-; every dispatch. On the two mono adapters the same address is the unused
-; hole below B000 and nothing shows at all, which is why it was reported as
-; a VGA defect; on a smaller machine it is two bytes of somebody else's claim
-; and shows as nothing until it shows as something else entirely. The stamp
-; was not restored either, so every sound grant after a driver call was
-; attributed to the kernel. loader.inc's package entry is the shape that was
-; always right: restore the segment, THEN the word.
-; -----------------------------------------------------------------------------
-drv_call_ent:                   ; ...and the same thing for a caller that has
-    mov bp, [bx+DRVR_ENT]       ; the ROW and not the entry proc: drv_unload_x,
-                                ; drv_cp_closed's THMPAL leg and blank.inc's
-                                ; ss_call. It FALLS THROUGH; drv_nostamp above
-                                ; ends in a `ret` and does not reach here.
-                                ; drv_call's own NASM locals are all below its
-                                ; label, so nothing is re-parented. DRV_ATTACH's
-                                ; %1_call loads BP itself and enters at drv_call
-                                ; through its image's hop, as do hiber.inc,
-                                ; vidext.inc, vmmouse.inc, xmem.inc and
-                                ; drv_dlg_done_x (which passes [drv_dlg_cb]
-                                ; in BP)
-drv_call:
-    cmp bx, drv_tab             ; ...AND BX MUST BE A ROW AT ALL. This one is
-    jb .stray                   ; checked FIRST and on BX itself, because it is
-    cmp bx, drv_tab + DRV_CALLMAX * DRVR_SIZE   ; the only test here that does not
-    jb .row                     ; go through DS - and DS is exactly what cannot
-                                ; be trusted when this fires. Measured in the
-                                ; field chase: drv_call entered with BX = 0x157D
-                                ; and DS = 0x007C, so the row read below was a
-                                ; garbage segment out of a garbage address, and
-                                ; the far call went into zeroed memory
-                                ; (docs/plans/completed/DUAL-DISPLAY-VGA.md 8(11)). A range test
-                                ; on BX turns that into a refusal whatever DS
-                                ; holds. It does not FIX the caller - something
-                                ; is violating SPEC.md 2.6's "DS still
-                                ; KERNEL_SEG" on the way into .cold - it stops
-                                ; the kernel executing zeros because of it
-.stray:
-%ifdef KERN_BIG
- %ifndef KERN_MEGA              ; (kern_mega has no xm_row: its pool is its own)
-    cmp bx, xm_row              ; **...AND drv_tab IS NOT THE WHOLE LIST OF
-    je .row                     ; LEGITIMATE ROWS** (SPEC.md 41.12.5). xm_row
- %endif
-    cmp bx, ss_row              ; ...and ss_row is the SECOND (SPEC.md 79.2),
-    jne .none                   ; which is why this is a list and not a pair of
-                                ; compares somebody has to remember to widen
-                                ; (`je .row / jmp short .none`, kernel size
-                                ; pass 21: -2 - and .row is the next line)
-%else
-    jmp short .none
-%endif
-                                ; (THMPAL.DRV's thmv_row, the third, sits one
-                                ; row past drv_tab instead, inside the range
-                                ; test above - SPEC.md 76.14.14)
-                                ; xm_row is a DRVR_-shaped record with no drv_tab
-                                ; entry by design - no Drivers tick, no
-                                ; publication slot, drv_load_at's whole reason
-                                ; for existing - so the range test above
-                                ; refused the ONE call that reaches it and
-                                ; XMEM.DRV was loaded, refused and freed on
-                                ; every machine that had a store. The guard
-                                ; and the caller landed one PR apart and the
-                                ; failure is SILENT by contract (41.12.4), so
-                                ; nothing said so: the Task Manager's XMS line
-                                ; simply read 0 for ever.
-                                ;
-                                ; It names the row rather than widening the
-                                ; range, because the guard's strength is that
-                                ; it is exact - a range grown to cover this
-                                ; would cover 40KB of unrelated .text with it
-.row:
-    cmp word [bx+DRVR_SEG], 0   ; NOT LOADED IS A REFUSAL, NOT A FAR CALL
-    jne .go                     ; (SPEC.md 51.2). DRVR_SEG's own declaration
-.none:                          ; says "0 = not loaded" and this read it
-    xor ax, ax                  ; straight past that into `call far`, so a row
-    stc                         ; nothing had attached to sent the CPU to
-    ret                         ; 0000:0000 - and a bad BX to somewhere worse.
-                                ; 0000:0000 - or to whatever a detached row
-                                ; left behind. It executes zeros from there,
-                                ; scribbling memory as it goes, and the machine
-                                ; dies somewhere unrelated: caught in the field
-                                ; as a reboot, because one of the bytes the
-                                ; wild run happened to write was ui_rebootq
-                                ; (docs/plans/completed/DUAL-DISPLAY-VGA.md 8(11)).
-                                ;
-                                ; CF = 1 with AX = 0 is drv_svc_call's own
-                                ; "nothing publishes it", so the answer a
-                                ; caller gets for an absent driver is the same
-                                ; whichever door it came in by. BX is a kernel
-                                ; offset and DS is KERNEL_SEG at entry - ES is
-                                ; not yet, which is why this reads through DS
-                                ; and the body below reads through ES.
-.go:
-    push word [bx+DRVR_SEG]     ; ...read while DS still names the kernel
-    call drv_stamped            ; the far call, stamp off, segment popped
-    ret
-
-; -----------------------------------------------------------------------------
-; drv_stamped - the far call into a driver, with the stamp off for its length
-; in:  the DRIVER'S SEGMENT pushed by the caller just before the call; BP =
-;      the near proc in it; DS = KERNEL_SEG; every other register is the
-;      proc's own arguments
-; out: whatever the proc returns, CF included; the segment word is gone
-;      (`ret 2`); DS and ES the caller's
-;
-; drv_call, drv_fs_call and drv_cp_call were three copies of this body that
-; differed only in where they read the segment - a row, a fixed pair, a
-; pointer in SI - and none of them could take it in a register, because every
-; general register is an argument to some driver ABI (drv_svc_call's banner
-; has the history). So the SEGMENT comes on the stack, which is per task and
-; so re-entrant where a staged word is not, and it is read through BP banked
-; for three instructions. The far target is drv_pkg_disp's synthesised frame:
-; every row's offset half is PKG_DISP and DS already holds the segment half,
-; so nothing names a far pointer at all (kernel size pass 9).
-;
-; The stamp is pushed FIRST and popped LAST for drv_call's reason above:
-; `pop word [mem]` goes through DS, and DS is the driver's until `pop ds`
-; (SPEC.md 51.2.4). ES = KERNEL_SEG is taken from DS and NOT from CS: this
-; module is .cold, and CS is COLD_SEG there (SPEC.md 2.6 rule 2). Pop, mov
-; and `ret 2` write no flag, so the driver's CF is the answer.
-; -----------------------------------------------------------------------------
-drv_stamped:
-    ; STKBALANCE-NET: -1 - `ret 2` takes the segment word its caller pushed
-    push word [snd_inst]
-    push ds
-    push es
-    call drv_nostamp            ; ...and it preserves DS, which the next two
-    push ds                     ; lines depend on
-    pop es
-    push bp
-    mov bp, sp                  ; [bp] BP, +2 ES, +4 DS, +6 the stamp,
-    mov ds, [bp+10]             ; +8 the return, +10 THE SEGMENT (SS-relative,
-    pop bp                      ; which is where it is); BP the proc again
-    call wm_nest_pushd          ; SPEC.md 66.6.3
-    call KERNEL_SEG:drv_pkg_disp    ; -> DS:PKG_DISP, back here
-    pop es
-    pop ds                      ; DS names the kernel again, which is what
-    call wm_nest_pop            ; the pop reads, so it needs no segment of
-    pop word [snd_inst]         ; its own; and the stamp lands in the kernel
-    ret 2
-
-; -----------------------------------------------------------------------------
 ; drv_svc_call - dispatch one of the published service procs
 ; in:  BP = the published near offset (0 = nothing publishes it), every other
 ;      register = that proc's own arguments
@@ -2781,7 +2604,10 @@ drv_svc_call_x:
     push es
     push ds
     pop es                      ; ES = KERNEL_SEG: what the driver reads the
-    mov ds, [es:drv_fseg]       ; things it was handed through
+    mov ds, [drv_fseg]          ; things it was handed through. (Through DS,
+                                ; which is still the kernel's while the operand
+                                ; is read: the `es:` it carried was a byte and
+                                ; a prefix fetch - kernel size pass 25)
     call wm_nest_pushd          ; SPEC.md 66.6.3
 %ifdef KERN_MEGA
     MEGA_PCALLC .pcf            ; the CODE alias (kernel/mega.inc), at .pcf
@@ -2845,7 +2671,7 @@ drv_blk_call_x:
     push es
     push ds
     pop es
-    mov ds, [es:drv_blkseg]
+    mov ds, [drv_blkseg]        ; (through DS, still the kernel's - pass 25)
     call wm_nest_pushd          ; SPEC.md 66.6.3
 %ifdef KERN_MEGA
     MEGA_PCALLC .pcf            ; the CODE alias (mega.inc), at .pcf
@@ -2879,7 +2705,9 @@ section .cold                   ; cold code (SPEC.md 2.6): resident, but in a
 
 
 ; The shared refusal, and it is the NEAR one: every routine that ends here -
-; drv_fs_call and drv_blk_call_x - is near-called. drv_svc_call_x used to ride
+; drv_blk_call_x above, which falls in, and drv_call and drv_fs_call below,
+; which jump back to it (kernel size pass 25 put the four in this order so
+; that each reaches it short) - is near-called. drv_svc_call_x used to ride
 ; it too and is far-entered, so it popped two bytes of a four-byte frame and
 ; ran off into the cold segment; it has a `retf` of its own (SPEC.md 2.6.1.1).
 ; A shared epilogue belongs to every routine that jumps to it, so it can only
@@ -2891,6 +2719,197 @@ drv_svc_none:
 %if drv_svc_none - drv_blk_call_x.fall != 0
 %error "driver: drv_blk_call's refusal falls into drv_svc_none, so nothing may sit between them in .cold"
 %endif
+
+; -----------------------------------------------------------------------------
+; drv_call - call into a loaded driver (SPEC.md 51.2)
+; in:  BX = row ptr (loaded), BP = the near offset in ITS segment, every
+;      other register = that proc's own arguments
+; out: whatever it returns, CF included
+; clobbers: BP (it is the input); DS and ES are restored
+;
+; wm_pkgcall's shape, and for wm_pkgcall's reasons: DS becomes the driver's
+; segment, ES is pointed at KERNEL_SEG (everything the kernel hands it lives
+; there), and the far call lands on the three-byte dispatcher inside the
+; driver's own header. The far pointer comes out of the ROW, so this is
+; re-entrant across drivers, and clearing DRVR_SEG disarms it.
+;
+; The stamp comes off for the duration (SPEC.md 51.2.3). `pop word [mem]`
+; touches no flag, so CF still comes back out of the driver.
+;
+; **THE STAMP IS PUSHED FIRST AND POPPED LAST, BECAUSE `pop word [mem]` GOES
+; THROUGH DS AND DS IS THE DRIVER'S UNTIL `pop ds` RUNS** (SPEC.md 51.2.4).
+; It used to sit inside the pair, so the restore wrote `[snd_inst]`'s offset
+; into the DRIVER'S segment: two bytes 0xD5F9 past the driver's base, which
+; on a 640KB machine is past the top of the heap and lands in the VGA
+; framebuffer - a 16px black run on one scan line of the desktop, redrawn on
+; every dispatch. On the two mono adapters the same address is the unused
+; hole below B000 and nothing shows at all, which is why it was reported as
+; a VGA defect; on a smaller machine it is two bytes of somebody else's claim
+; and shows as nothing until it shows as something else entirely. The stamp
+; was not restored either, so every sound grant after a driver call was
+; attributed to the kernel. loader.inc's package entry is the shape that was
+; always right: restore the segment, THEN the word.
+; -----------------------------------------------------------------------------
+drv_call_ent:                   ; ...and the same thing for a caller that has
+    mov bp, [bx+DRVR_ENT]       ; the ROW and not the entry proc: drv_unload_x,
+                                ; drv_cp_closed's THMPAL leg and blank.inc's
+                                ; ss_call. It FALLS THROUGH; drv_svc_none above
+                                ; ends in a `ret` and does not reach here.
+                                ; drv_call's own NASM locals are all below its
+                                ; label, so nothing is re-parented. DRV_ATTACH's
+                                ; %1_call loads BP itself and enters at drv_call
+                                ; through its image's hop, as do hiber.inc,
+                                ; vidext.inc, vmmouse.inc, xmem.inc and
+                                ; drv_dlg_done_x (which passes [drv_dlg_cb]
+                                ; in BP)
+drv_call:
+    cmp bx, drv_tab             ; ...AND BX MUST BE A ROW AT ALL. This one is
+    jb .stray                   ; checked FIRST and on BX itself, because it is
+    cmp bx, drv_tab + DRV_CALLMAX * DRVR_SIZE   ; the only test here that does not
+    jb .row                     ; go through DS - and DS is exactly what cannot
+                                ; be trusted when this fires. Measured in the
+                                ; field chase: drv_call entered with BX = 0x157D
+                                ; and DS = 0x007C, so the row read below was a
+                                ; garbage segment out of a garbage address, and
+                                ; the far call went into zeroed memory
+                                ; (docs/plans/completed/DUAL-DISPLAY-VGA.md 8(11)). A range test
+                                ; on BX turns that into a refusal whatever DS
+                                ; holds. It does not FIX the caller - something
+                                ; is violating SPEC.md 2.6's "DS still
+                                ; KERNEL_SEG" on the way into .cold - it stops
+                                ; the kernel executing zeros because of it
+.stray:
+%ifdef KERN_BIG
+ %ifndef KERN_MEGA              ; (kern_mega has no xm_row: its pool is its own)
+    cmp bx, xm_row              ; **...AND drv_tab IS NOT THE WHOLE LIST OF
+    je .row                     ; LEGITIMATE ROWS** (SPEC.md 41.12.5). xm_row
+ %endif
+    cmp bx, ss_row              ; ...and ss_row is the SECOND (SPEC.md 79.2),
+    jne drv_svc_none            ; which is why this is a list and not a pair of
+                                ; compares somebody has to remember to widen
+                                ; (`je .row / jmp short .none`, kernel size
+                                ; pass 21: -2 - and .row is the next line)
+%else
+    jmp short drv_svc_none
+%endif
+                                ; (THMPAL.DRV's thmv_row, the third, sits one
+                                ; row past drv_tab instead, inside the range
+                                ; test above - SPEC.md 76.14.14)
+                                ; xm_row is a DRVR_-shaped record with no drv_tab
+                                ; entry by design - no Drivers tick, no
+                                ; publication slot, drv_load_at's whole reason
+                                ; for existing - so the range test above
+                                ; refused the ONE call that reaches it and
+                                ; XMEM.DRV was loaded, refused and freed on
+                                ; every machine that had a store. The guard
+                                ; and the caller landed one PR apart and the
+                                ; failure is SILENT by contract (41.12.4), so
+                                ; nothing said so: the Task Manager's XMS line
+                                ; simply read 0 for ever.
+                                ;
+                                ; It names the row rather than widening the
+                                ; range, because the guard's strength is that
+                                ; it is exact - a range grown to cover this
+                                ; would cover 40KB of unrelated .text with it
+.row:
+    cmp word [bx+DRVR_SEG], 0   ; NOT LOADED IS A REFUSAL, NOT A FAR CALL
+    je drv_svc_none             ; (SPEC.md 51.2). DRVR_SEG's own declaration
+                                ; says "0 = not loaded" and this read it
+                                ; straight past that into `call far`, so a row
+                                ; nothing had attached to sent the CPU to
+                                ; 0000:0000 - and a bad BX to somewhere worse.
+                                ; 0000:0000 - or to whatever a detached row
+                                ; left behind. It executes zeros from there,
+                                ; scribbling memory as it goes, and the machine
+                                ; dies somewhere unrelated: caught in the field
+                                ; as a reboot, because one of the bytes the
+                                ; wild run happened to write was ui_rebootq
+                                ; (docs/plans/completed/DUAL-DISPLAY-VGA.md 8(11)).
+                                ;
+                                ; CF = 1 with AX = 0 is drv_svc_call's own
+                                ; "nothing publishes it", so the answer a
+                                ; caller gets for an absent driver is the same
+                                ; whichever door it came in by. BX is a kernel
+                                ; offset and DS is KERNEL_SEG at entry - ES is
+                                ; not yet, which is why this reads through DS
+                                ; and the body below reads through ES. THE
+                                ; REFUSAL IS drv_svc_none, the four bytes just
+                                ; above drv_call_ent that drv_blk_call_x falls
+                                ; into and drv_fs_call jumps back to: this had
+                                ; a copy of its own (kernel size pass 25, -4)
+    push word [bx+DRVR_SEG]     ; ...read while DS still names the kernel, and
+                                ; FALLS INTO drv_stamped: the far call, stamp
+                                ; off, the segment popped, its `ret` this
+                                ; routine's (kernel size pass 25, -4: a call
+                                ; and a `ret`). Nothing may sit between them
+.fall:
+
+; -----------------------------------------------------------------------------
+; drv_stamped - the far call into a driver, with the stamp off for its length
+; in:  ENTERED BY A JUMP (or fallen into): the DRIVER'S SEGMENT on top of the
+;      stack, the caller's own return address under it; BP = the near proc in
+;      that segment; DS = KERNEL_SEG; every other register is the proc's own
+;      arguments
+; out: whatever the proc returns, CF included, to the return address under
+;      the segment word; DS and ES the caller's
+; clobbers: BP - it is the input, and the segment word is popped into it on
+;      the way out
+;
+; drv_call, drv_fs_call and drv_cp_call were three copies of this body that
+; differed only in where they read the segment - a row, a fixed pair, a
+; pointer in SI - and none of them could take it in a register, because every
+; general register is an argument to some driver ABI (drv_svc_call's banner
+; has the history). So the SEGMENT comes on the stack, which is per task and
+; so re-entrant where a staged word is not, and it is read through BP banked
+; for three instructions. The far target is drv_pkg_disp's synthesised frame:
+; every row's offset half is PKG_DISP and DS already holds the segment half,
+; so nothing names a far pointer at all (kernel size pass 9).
+;
+; **A TAIL, NOT A CALL** (kernel size pass 25, -7 over the three sites and
+; two bytes less stack under every driver call): the three pushed the
+; segment, CALLED this and returned, so the word sat ABOVE a return address
+; and `ret 2` took it. Each was `call drv_stamped / ret` with nothing
+; between - drv_cp_call_x's `pop di` apart, and that DI was the page's
+; argument banked for the class lookup, which nothing reads after a page
+; call (drv_cp_closed zeroes it each pass and cp_drv_ev's ladder restores
+; its own) - so the segment is pushed and this is jumped to: its `ret` is
+; the caller's, and the word goes into BP. BP IS EVERY CALLER'S TO LOSE:
+; it is the input (the near proc), a driver's proc may spend it as it
+; likes, and every site that calls a driver twice loads it twice (read
+; for this change: blank.inc's ss_call banks it; ctrl.inc's, hiber.inc's,
+; vidext.inc's, vmmouse.inc's and xmem.inc's sites and DRV_ATTACH's %1_call
+; load `[bx+DRVR_ENT]` before each call; drv_fs_call's BP is drv_fs_has's
+; answer, a new one per verb).
+;
+; The stamp is pushed FIRST and popped LAST for drv_call's reason above:
+; `pop word [mem]` goes through DS, and DS is the driver's until `pop ds`
+; (SPEC.md 51.2.4). ES = KERNEL_SEG is taken from DS and NOT from CS: this
+; module is .cold, and CS is COLD_SEG there (SPEC.md 2.6 rule 2). Pop, mov
+; and `ret` write no flag, so the driver's CF is the answer.
+; -----------------------------------------------------------------------------
+drv_stamped:
+    ; STKBALANCE-NET: -1 - `pop bp` takes the segment word its caller pushed
+%if drv_stamped - drv_call.fall != 0
+%error "driver: drv_call falls into drv_stamped, so nothing may sit between them in .cold"
+%endif
+    push word [snd_inst]
+    push ds
+    push es
+    call drv_nostamp            ; ...and it preserves DS, which the next two
+    push ds                     ; lines depend on
+    pop es
+    push bp
+    mov bp, sp                  ; [bp] BP, +2 ES, +4 DS, +6 the stamp,
+    mov ds, [bp+8]              ; +8 THE SEGMENT (SS-relative, which is where
+    pop bp                      ; it is), +10 the return; BP the proc again
+    call wm_nest_pushd          ; SPEC.md 66.6.3
+    call KERNEL_SEG:drv_pkg_disp    ; -> DS:PKG_DISP, back here
+    pop es
+    pop ds                      ; DS names the kernel again, which is what
+    call wm_nest_pop            ; the pop reads, so it needs no segment of
+    pop word [snd_inst]         ; its own; and the stamp lands in the kernel
+    pop bp                      ; ...the segment word (see the header)
+    ret
 
 ; -----------------------------------------------------------------------------
 ; drv_fs_call - dispatch one FSV_* verb of the DRVC_FILE driver (SPEC.md 62.9)
@@ -2918,6 +2937,206 @@ drv_svc_none:
 ; ARGUMENT to the verbs that move bytes, and DX:BX rather than ES:BX is only
 ; the BUFFER's half of that rule (SPEC.md 51.8).
 ; -----------------------------------------------------------------------------
+drv_fs_call:
+%ifdef KERN_MEGA
+    cmp bp, FSV_READ            ; kern_mega: a TRANSFER verb (6 to 12: READ,
+    jb .lowbuf                  ; WRITE, APPEND, READAT) whose buffer is a
+    cmp bp, FSV_READAT          ; POOL selector - an OS88_HIGH package's own
+    ja .lowbuf                  ; segment, an OS88_HIGHMEM claim, an
+    test dl, 4                  ; OSAPI_XMEM_SEL window - is above 1MB, and
+    jz .lowbuf                  ; a redirector does PARAGRAPH arithmetic on
+    cmp dx, MEGA_LDT_FREE0 * 8  ; DX (RAMDISK.DRV, NET.DRV). drv_fs_hi moves
+    jb .lowbuf                  ; it 512 bytes a call through dsk_secbuf -
+    push es                     ; UNLESS the driver says FSCAP_SEL: it walks
+    push di                     ; the offset alone and takes the selector as
+    call drv_fs_seg             ; it is (HTTPFS.DRV). Through the bounce a
+    je .sel                     ; READAT is one call a sector, and on a wire
+    test byte [es:di+DSV_CAPS], FSCAP_SEL ; that is one GET - a connection -
+.sel:                           ; a sector (SPEC.md 62.9.2.4). No driver: ZF =
+    pop di
+    pop es
+    jnz .lowbuf                 ; 1, and drv_fs_hi's own call refuses
+    jmp drv_fs_hi
+.lowbuf:
+%endif
+    call drv_fs_has             ; the MOUNTED volume's driver, resolved per
+    jc drv_svc_none             ; call (drv_fs_seg, SPEC.md 62.9.19), and this
+                                ; verb in its table - asked FIRST since 62.9.19,
+                                ; so an absent verb arms no busy hatch either -
+                                ; and BP = the near proc, in the driver's
+                                ; segment: drv_fs_has read the cell to test
+                                ; it, so this no longer reads it again
+                                ; (kernel size pass 12)
+                                ; Nothing attached, or attached and not yet published (SPEC.md
+                                ; 51.2.1: the slot is armed after DRVV_ATTACH)
+    push cx                     ; **THE REDIRECTOR'S HALF OF SPEC.md 12.8.3.**
+    mov cx, FPG_WARM            ; The threshold, already met: there is nothing
+    call KERNEL_SEG:fpg_busy    ; to warm up to when the first verb is already
+    pop cx                      ; the slowest thing in the machine, so this
+                                ; site sets CX itself rather than costing the
+                                ; kernel segment an entry point of its own.
+                                ; A DVK_FILE volume has no sectors, so it never
+                                ; reaches dsk_xfer and the choke point there
+                                ; cannot see it - and everything it does is
+                                ; slow: a STAT, a FIND, a directory listing
+                                ; and a mount are each a round trip over a
+                                ; wire that measured 3,741 bytes/second
+                                ; (PERFORMANCE.md Set 39). Only FSV_READ/FSV_WRITE ever
+                                ; arm a SCALE (12.8.1); the rest get the icon
+                                ; and the busy hatch, which is exactly what
+                                ; they can honestly claim.
+                                ;
+                                ; Every register and the flags are preserved,
+                                ; which this site needs both ways round: BP is
+                                ; the verb and SI the name on the way in, and
+                                ; CF plus AX are the driver's answer on the
+                                ; way out
+                                ; ...and drv_fs_has above was: a table, a
+                                ; verb inside its length and a
+                                ; non-zero cell - or the refusal. drv_fs_has
+                                ; IS that test, written once: what the two
+                                ; answer must agree, or a caller that probes
+                                ; and then calls would reach a cell the call
+                                ; refuses (SPEC.md 62.9.1.1). An absent verb
+                                ; is an ordinary answer and not a fault: a
+                                ; read-only volume publishes no FSV_WRITE
+                                ; **THE DRIVER IS ASKING, NOT THE APP THAT
+                                ; HAPPENED TO BE DISPATCHING** (SPEC.md
+                                ; 51.2.3). drv_call and drv_cp_call both
+                                ; cleared the stamp and this did not, which was
+                                ; not a distinction anybody made - it was an
+                                ; omission, and it cost SPEC.md 62.9.10.2: a
+                                ; redirector calling OSAPI_XMEM_COPY was fenced
+                                ; against the block ITS OWN mount had claimed,
+                                ; because the mount ran inside drv_cp_call (so
+                                ; the block is the kernel's, 0xFF) and the file
+                                ; verb did not (so the copy was asked for as
+                                ; whichever instance was on screen). Every
+                                ; stage refused, and an extended-memory RAM
+                                ; disk returned somebody else's bytes.
+                                ;
+                                ; FIRST in and LAST out, for drv_call's reason:
+                                ; the restore addresses DS and DS is the
+                                ; driver's until `pop ds` (SPEC.md 51.2.4)
+    push word [drv_fscur]       ; ...and drv_stamped takes it off, around a
+    jmp drv_stamped             ; far call to the DRVC_FILE driver's segment:
+                                ; a TAIL, its `ret` this routine's - and
+                                ; SHORT, drv_stamped being the routine just
+                                ; above (kernel size pass 25, -2)
+
+; -----------------------------------------------------------------------------
+; drv_cp_call - dispatch one class's Control Panel page proc (SPEC.md 31.9)
+; in:  AL = class, BP = the published near offset, and DI/DX (+ CX/BX for a
+;      click) = the page ABI's own arguments
+; out: whatever the page returns - DI included, which was the caller's own
+;      banked across the call until kernel size pass 25
+; clobbers: AX, BP; DS and ES restored
+;
+; A CLASS ARGUMENT is affordable here and nowhere else: the page ABI spends
+; DI, DX, CX and BX and leaves AX alone, where the sound ABI spends every
+; register there is. That is why drv_svc_call and drv_blk_call are two bodies
+; and this is one.
+;
+; The stamp comes off here for drv_call's reason (SPEC.md 51.2.3), and this is
+; the site that matters most: a driver's page is drawn and clicked from inside
+; the Control Panel's own callback, so it is where a page that opens a file -
+; the hard disk's Format and Install, which read HDDTOOL.DRV off the system
+; volume (SPEC.md 52.11) - would otherwise resolve names in whatever folder
+; the PANEL was launched in.
+; -----------------------------------------------------------------------------
+drv_cp_call_x:
+    or bp, bp
+    jz .ret
+    push di                     ; DI is the PAGE's argument (the pane left)
+    call drv_cls_fp_x           ; and drv_cls_fp answers in it, so it has to
+    jc .out                     ; come back before the call
+    mov ax, [di+2]              ; AX = the segment: the page ABI leaves AX
+    or ax, ax                   ; alone (the banner above), so it is the one
+    jz .out                     ; register free to carry it - SI was, at two
+    pop di                      ; more bytes of push and pop. DI is the pane
+    push ax                     ; left again, and NOT banked across the call:
+    jmp drv_stamped             ; stamp off, far call, segment popped, and its
+                                ; `ret` ours (kernel size pass 25, -2: SHORT
+                                ; from here, which is why this sits two
+                                ; routines below drv_stamped and not with the
+                                ; panel's other entries) - the page's own DI
+                                ; is what comes back, which neither caller
+                                ; reads (drv_stamped's header)
+.out:
+    pop di
+.ret:
+    ret
+
+; -----------------------------------------------------------------------------
+; drv_fs_seg - WHICH file driver: the mounted volume's (SPEC.md 62.9.19)
+; out: [drv_fscur] = its driver's segment and ES:DI = its service table, in
+;      place (drv_cls_svc_x); ZF = 1 when no driver serves it (none attached,
+;      not yet published, or a class with no table), and ES:DI are then
+;      undefined. Every other register preserved; ES is the OUTPUT now, not
+;      banked (kernel size pass 19). DI was a [drv_fssv] word that every
+;      caller read straight back into DI (kernel size pass 12)
+;
+; THERE ARE TWO FILE CLASSES NOW, so the class comes off the VOLUME's row,
+; which drv_fs_call's header always said it would ("a [drv_fscls] written out
+; of the volume row"). Every caller of drv_fs_call and drv_fs_has has just
+; tested [dsk_vkind] for DVK_FILE on the MOUNTED volume, so [disk_drive] is
+; the row to ask. Per call and not banked at mount: a detach between the two
+; would leave a banked segment naming freed memory, and this is a dozen
+; instructions against a verb that crosses a cable or walks a store.
+; -----------------------------------------------------------------------------
+drv_fs_seg:
+    push ax
+    push bx
+    mov bl, [disk_drive]
+    call dsk_vol_row_x          ; BX = the mounted volume's row
+    jc .none
+    mov al, [bx+DV_CLASS]
+    call drv_cls_svc_x          ; ES:DI = the class's table, and ES its
+    mov bx, es                  ; segment - CF = 1 "no driver", which is what
+    jnc .set                    ; every caller tests (a mov writes no flag)
+.none:
+    xor bx, bx
+.set:
+    mov [drv_fscur], bx
+    or bx, bx
+    pop bx
+    pop ax
+    ret
+
+; -----------------------------------------------------------------------------
+; drv_fs_has - does the DRVC_FILE driver publish this verb? (SPEC.md 62.9.1)
+; in:  BP = the FSV_* verb
+; out: CF = 0 when drv_fs_call would reach a proc for it, and BP = that near
+;      proc, in [drv_fscur]; CF = 1 when it would answer drv_svc_none, and BP
+;      is then undefined. Every other register preserved. BP is drv_fs_call's
+;      own read of the cell, which it made a second time after this one
+;      until kernel size pass 12; the copy engine's caller banks BP round it
+;
+; THE SAME DSV_FS READ AS ABOVE, WITHOUT THE FAR CALL, and it exists because
+; drv_fs_call's refusal is ambiguous by design: an absent verb answers CF=1
+; with AX=0, and so does FSV_ENUM at the end of a folder (SPEC.md 62.9.1's
+; table). A caller that RECURSES cannot tell those apart - "this folder is
+; empty" and "this driver cannot enumerate" build the same empty tree - so
+; the copy engine asks BEFORE it believes the first one (SPEC.md 62.9.7).
+; -----------------------------------------------------------------------------
+drv_fs_has:
+    push es
+    push di
+    call drv_fs_seg             ; the mounted volume's class, as above: ES:DI
+    je .no                      ; = its table, in the driver's segment
+    mov di, [es:di+DSV_FS]
+    or di, di
+    jz .no                      ; a file driver that published no table
+    mov bp, [es:bp+di]          ; ...and the verb's cell. NO LENGTH TEST: the
+    cmp bp, 1                   ; table reaches FSV_FLOOR (N1, D4 - kernel
+    jnc .out                    ; size pass 19). BP = the proc, and 0 is
+.no:                            ; unpublished: the compare BORROWS exactly
+    stc                         ; then, so CF is already the answer
+.out:
+    pop di
+    pop es
+    ret
+
 %ifdef KERN_MEGA
 ; -----------------------------------------------------------------------------
 ; drv_fs_hi - drv_fs_call for a transfer verb whose buffer DX:BX is a POOL
@@ -3072,197 +3291,6 @@ dfh_nf      resb 1          ; 0 = a WRITE's first call is still owed
 section .cold
 %endif
 
-drv_fs_call:
-%ifdef KERN_MEGA
-    cmp bp, FSV_READ            ; kern_mega: a TRANSFER verb (6 to 12: READ,
-    jb .lowbuf                  ; WRITE, APPEND, READAT) whose buffer is a
-    cmp bp, FSV_READAT          ; POOL selector - an OS88_HIGH package's own
-    ja .lowbuf                  ; segment, an OS88_HIGHMEM claim, an
-    test dl, 4                  ; OSAPI_XMEM_SEL window - is above 1MB, and
-    jz .lowbuf                  ; a redirector does PARAGRAPH arithmetic on
-    cmp dx, MEGA_LDT_FREE0 * 8  ; DX (RAMDISK.DRV, NET.DRV). drv_fs_hi moves
-    jb .lowbuf                  ; it 512 bytes a call through dsk_secbuf -
-    push es                     ; UNLESS the driver says FSCAP_SEL: it walks
-    push di                     ; the offset alone and takes the selector as
-    call drv_fs_seg             ; it is (HTTPFS.DRV). Through the bounce a
-    je .sel                     ; READAT is one call a sector, and on a wire
-    test byte [es:di+DSV_CAPS], FSCAP_SEL ; that is one GET - a connection -
-.sel:                           ; a sector (SPEC.md 62.9.2.4). No driver: ZF =
-    pop di
-    pop es
-    jnz .lowbuf                 ; 1, and drv_fs_hi's own call refuses
-    jmp drv_fs_hi
-.lowbuf:
-%endif
-    call drv_fs_has             ; the MOUNTED volume's driver, resolved per
-    jc drv_svc_none             ; call (drv_fs_seg, SPEC.md 62.9.19), and this
-                                ; verb in its table - asked FIRST since 62.9.19,
-                                ; so an absent verb arms no busy hatch either -
-                                ; and BP = the near proc, in the driver's
-                                ; segment: drv_fs_has read the cell to test
-                                ; it, so this no longer reads it again
-                                ; (kernel size pass 12)
-                                ; Nothing attached, or attached and not yet published (SPEC.md
-                                ; 51.2.1: the slot is armed after DRVV_ATTACH)
-    push cx                     ; **THE REDIRECTOR'S HALF OF SPEC.md 12.8.3.**
-    mov cx, FPG_WARM            ; The threshold, already met: there is nothing
-    call KERNEL_SEG:fpg_busy    ; to warm up to when the first verb is already
-    pop cx                      ; the slowest thing in the machine, so this
-                                ; site sets CX itself rather than costing the
-                                ; kernel segment an entry point of its own.
-                                ; A DVK_FILE volume has no sectors, so it never
-                                ; reaches dsk_xfer and the choke point there
-                                ; cannot see it - and everything it does is
-                                ; slow: a STAT, a FIND, a directory listing
-                                ; and a mount are each a round trip over a
-                                ; wire that measured 3,741 bytes/second
-                                ; (PERFORMANCE.md Set 39). Only FSV_READ/FSV_WRITE ever
-                                ; arm a SCALE (12.8.1); the rest get the icon
-                                ; and the busy hatch, which is exactly what
-                                ; they can honestly claim.
-                                ;
-                                ; Every register and the flags are preserved,
-                                ; which this site needs both ways round: BP is
-                                ; the verb and SI the name on the way in, and
-                                ; CF plus AX are the driver's answer on the
-                                ; way out
-                                ; ...and drv_fs_has above was: a table, a
-                                ; verb inside its length and a
-                                ; non-zero cell - or the refusal. drv_fs_has
-                                ; IS that test, written once: what the two
-                                ; answer must agree, or a caller that probes
-                                ; and then calls would reach a cell the call
-                                ; refuses (SPEC.md 62.9.1.1). An absent verb
-                                ; is an ordinary answer and not a fault: a
-                                ; read-only volume publishes no FSV_WRITE
-                                ; **THE DRIVER IS ASKING, NOT THE APP THAT
-                                ; HAPPENED TO BE DISPATCHING** (SPEC.md
-                                ; 51.2.3). drv_call and drv_cp_call both
-                                ; cleared the stamp and this did not, which was
-                                ; not a distinction anybody made - it was an
-                                ; omission, and it cost SPEC.md 62.9.10.2: a
-                                ; redirector calling OSAPI_XMEM_COPY was fenced
-                                ; against the block ITS OWN mount had claimed,
-                                ; because the mount ran inside drv_cp_call (so
-                                ; the block is the kernel's, 0xFF) and the file
-                                ; verb did not (so the copy was asked for as
-                                ; whichever instance was on screen). Every
-                                ; stage refused, and an extended-memory RAM
-                                ; disk returned somebody else's bytes.
-                                ;
-                                ; FIRST in and LAST out, for drv_call's reason:
-                                ; the restore addresses DS and DS is the
-                                ; driver's until `pop ds` (SPEC.md 51.2.4)
-    push word [drv_fscur]       ; ...and drv_stamped takes it off, around a
-    call drv_stamped            ; far call to the DRVC_FILE driver's segment
-    ret
-
-; -----------------------------------------------------------------------------
-; drv_fs_seg - WHICH file driver: the mounted volume's (SPEC.md 62.9.19)
-; out: [drv_fscur] = its driver's segment and ES:DI = its service table, in
-;      place (drv_cls_svc_x); ZF = 1 when no driver serves it (none attached,
-;      not yet published, or a class with no table), and ES:DI are then
-;      undefined. Every other register preserved; ES is the OUTPUT now, not
-;      banked (kernel size pass 19). DI was a [drv_fssv] word that every
-;      caller read straight back into DI (kernel size pass 12)
-;
-; THERE ARE TWO FILE CLASSES NOW, so the class comes off the VOLUME's row,
-; which drv_fs_call's header always said it would ("a [drv_fscls] written out
-; of the volume row"). Every caller of drv_fs_call and drv_fs_has has just
-; tested [dsk_vkind] for DVK_FILE on the MOUNTED volume, so [disk_drive] is
-; the row to ask. Per call and not banked at mount: a detach between the two
-; would leave a banked segment naming freed memory, and this is a dozen
-; instructions against a verb that crosses a cable or walks a store.
-; -----------------------------------------------------------------------------
-drv_fs_seg:
-    push ax
-    push bx
-    mov bl, [disk_drive]
-    call dsk_vol_row_x          ; BX = the mounted volume's row
-    jc .none
-    mov al, [bx+DV_CLASS]
-    call drv_cls_svc_x          ; ES:DI = the class's table, and ES its
-    mov bx, es                  ; segment - CF = 1 "no driver", which is what
-    jnc .set                    ; every caller tests (a mov writes no flag)
-.none:
-    xor bx, bx
-.set:
-    mov [drv_fscur], bx
-    or bx, bx
-    pop bx
-    pop ax
-    ret
-
-; -----------------------------------------------------------------------------
-; drv_fs_has - does the DRVC_FILE driver publish this verb? (SPEC.md 62.9.1)
-; in:  BP = the FSV_* verb
-; out: CF = 0 when drv_fs_call would reach a proc for it, and BP = that near
-;      proc, in [drv_fscur]; CF = 1 when it would answer drv_svc_none, and BP
-;      is then undefined. Every other register preserved. BP is drv_fs_call's
-;      own read of the cell, which it made a second time after this one
-;      until kernel size pass 12; the copy engine's caller banks BP round it
-;
-; THE SAME DSV_FS READ AS ABOVE, WITHOUT THE FAR CALL, and it exists because
-; drv_fs_call's refusal is ambiguous by design: an absent verb answers CF=1
-; with AX=0, and so does FSV_ENUM at the end of a folder (SPEC.md 62.9.1's
-; table). A caller that RECURSES cannot tell those apart - "this folder is
-; empty" and "this driver cannot enumerate" build the same empty tree - so
-; the copy engine asks BEFORE it believes the first one (SPEC.md 62.9.7).
-; -----------------------------------------------------------------------------
-drv_fs_has:
-    push es
-    push di
-    call drv_fs_seg             ; the mounted volume's class, as above: ES:DI
-    je .no                      ; = its table, in the driver's segment
-    mov di, [es:di+DSV_FS]
-    or di, di
-    jz .no                      ; a file driver that published no table
-    mov bp, [es:bp+di]          ; ...and the verb's cell. NO LENGTH TEST: the
-    cmp bp, 1                   ; table reaches FSV_FLOOR (N1, D4 - kernel
-    jnc .out                    ; size pass 19). BP = the proc, and 0 is
-.no:                            ; unpublished: the compare BORROWS exactly
-    stc                         ; then, so CF is already the answer
-.out:
-    pop di
-    pop es
-    ret
-
-; -----------------------------------------------------------------------------
-; drv_cp_call - dispatch one class's Control Panel page proc (SPEC.md 31.9)
-; in:  AL = class, BP = the published near offset, and DI/DX (+ CX/BX for a
-;      click) = the page ABI's own arguments
-; out: whatever the page returns
-; clobbers: AX, BP; DS and ES restored
-;
-; A CLASS ARGUMENT is affordable here and nowhere else: the page ABI spends
-; DI, DX, CX and BX and leaves AX alone, where the sound ABI spends every
-; register there is. That is why drv_svc_call and drv_blk_call are two bodies
-; and this is one.
-;
-; The stamp comes off here for drv_call's reason (SPEC.md 51.2.3), and this is
-; the site that matters most: a driver's page is drawn and clicked from inside
-; the Control Panel's own callback, so it is where a page that opens a file -
-; the hard disk's Format and Install, which read HDDTOOL.DRV off the system
-; volume (SPEC.md 52.11) - would otherwise resolve names in whatever folder
-; the PANEL was launched in.
-; -----------------------------------------------------------------------------
-drv_cp_call_x:
-    push di                     ; DI is the PAGE's argument (the pane left)
-    or bp, bp                   ; and drv_cls_fp answers in it, so it has to
-    jz .out                     ; come back before the call
-    call drv_cls_fp_x
-    jc .out
-    mov ax, [di+2]              ; AX = the segment: the page ABI leaves AX
-    or ax, ax                   ; alone (the banner above), so it is the one
-    jz .out                     ; register free to carry it - SI was, at two
-    pop di                      ; more bytes of push and pop
-    push di                     ; ...and DI is the pane left again
-    push ax
-    call drv_stamped            ; stamp off, far call, segment popped
-.out:
-    pop di
-    ret
-
 ; -----------------------------------------------------------------------------
 ; drv_cp_closed - tell every loaded driver the Control Panel has closed
 ; in:  nothing; the gfx lock is HELD and this is the UI task
@@ -3315,8 +3343,8 @@ drv_cp_closed:
     call drv_call_ent
     call drv_release
 %endif
-    pop es
-    jmp kretc_bp
+    jmp kretc_es                ; (ES and the ladder's frame in one rung -
+                                ; kernel size pass 25, -1)
 
 ; -----------------------------------------------------------------------------
 ; osapi_drv_cfg - a driver's own settings, in the kernel's file (SPEC.md 51.9)
@@ -3395,13 +3423,12 @@ osapi_drv_cfg_x:
   %error "driver: osapi_drv_cfg_x reaches the game port's blob through the Zip arm's renumbering"
  %endif
 %endif
-    cbw                         ; (AL <= DRV_NBLOB + 1, so AH = 0)
-    mov di, ax
-    add di, di
-    add di, ax                  ; DI = the row * DRV_BLOBE
-%if DRV_BLOBE != 3
-  %error "driver: osapi_drv_cfg_x multiplies by 3"
-%endif
+    mov ah, DRV_BLOBE           ; the BYTE multiply (drv_row_x's form): AX =
+    mul ah                      ; the row * DRV_BLOBE, and the `xchg` hands
+    xchg ax, di                 ; it to DI for a byte - AX is reloaded off
+                                ; the stack below (kernel size pass 25, -2
+                                ; against `cbw` and three word moves; ~+60
+                                ; clocks, once a driver's settings read)
     mov dl, [di+drv_blob_map]
     xor dh, dh
     mov di, [di+drv_blob_map+1]
@@ -3430,10 +3457,16 @@ osapi_drv_cfg_x:
     rep movsb
     pop es
     pop ds
-    mov byte [cp_wdirty], 1     ; the file is OWED a write, and the panel's
+    mov [cp_wdirty], al         ; the file is OWED a write, and the panel's
                                 ; teardown is the only thing that pays it -
                                 ; there is no reachable flush from here now
-                                ; (SPEC.md 31.8)
+                                ; (SPEC.md 31.8). AL IS THE SET VERB, non-zero
+                                ; on this arm by the `jnz` that chose it and 1
+                                ; from every driver in the tree: the byte's
+                                ; readers all ask "is it 0" (cpf_cp_flush_close,
+                                ; cp_flush_x, shutdown.inc), so the verb is as
+                                ; good as the 1 it was (kernel size pass 25,
+                                ; -2 against the immediate)
 .copied:                        ; CF = 0 on both arms: the `or al, al` that
     pop cx                      ; chose between them cleared it, and nothing
 .out:                           ; since writes a flag
@@ -3451,7 +3484,8 @@ osapi_drv_cfg_x:
 ; -----------------------------------------------------------------------------
 ; drv_row_ix_of - which drv_tab row is running in this segment? (internal)
 ; in:  BX = a segment
-; out: CF = 0 and AL = the row index; CF = 1 = no loaded row is there
+; out: CF = 0 and AL = the row index; CF = 1 = no loaded row is there (AL is
+;      then 0FFh, or untouched for BX = 0 - not a row's index either way)
 ; clobbers: AL (the output), flags
 ;
 ; It used to have a twin, drv_seg_scan, that asked the same question and threw
@@ -3460,24 +3494,24 @@ osapi_drv_cfg_x:
 ; `push ax`, so the AL this answers in disturbs nothing.
 ; -----------------------------------------------------------------------------
 drv_row_ix_of:
-    push cx
+    cmp bx, 1                   ; A ZEROED CALLER NAMES NO ROW - it would match
+    jc .ret                     ; every row that is not loaded, DRVR_SEG being
+                                ; 0 exactly then - so it is refused ONCE, here
+                                ; (CF = 1 from the compare, AL untouched: no
+                                ; caller reads AL on a refusal), where every
+                                ; row used to be asked whether it was loaded
     push si
-    mov si, drv_tab
-    mov cx, DRV_MAX
-    xor al, al
-.scan:
-    cmp word [si+DRVR_SEG], 0
-    je .next                    ; not loaded: a stale segment is not an owner,
-    cmp [si+DRVR_SEG], bx       ; and 0 would match a zeroed caller
-    je .out                     ; ...equal, which is CF = 0: the answer
-.next:
-    inc al
-    add si, DRVR_SIZE
-    loop .scan
-    stc
-.out:
-    pop si
-    pop cx
+    mov si, drv_tab + (DRV_MAX - 1) * DRVR_SIZE + DRVR_SEG
+    mov al, DRV_MAX - 1         ; FROM THE LAST ROW DOWN, the index counted in
+.scan:                          ; AL itself: at most one row holds a segment,
+    cmp [si], bx                ; so the order finds the same row, and the
+    je .out                     ; `sub` that steps past row 0 BORROWS - the
+    sub si, DRVR_SIZE           ; refusal's CF = 1 with no `stc` and no CX
+    sub al, 1                   ; (kernel size pass 25, -8; a row a byte and
+    jnc .scan                   ; ~18 clocks shorter on the miss every package
+.out:                           ; caller of OSAPI_FILE_FIND pays twice). Equal
+    pop si                      ; is CF = 0: the answer
+.ret:
     ret
 
 ; -----------------------------------------------------------------------------
@@ -3546,9 +3580,12 @@ drv_dlg_done_x:
     mov bx, [drv_dlg_row]
     or bx, bx
     jz .out
-    mov si, [drv_dlg_seg]
-    or si, si
-    jz .out
+    mov si, [drv_dlg_seg]       ; (never 0 while a row is armed: modc_e_dlg
+                                ; stores a published driver's segment before
+                                ; it arms, and mem_rr_tab only re-points it -
+                                ; its `or si, si / jz` went, kernel size pass
+                                ; 25, -4. Were it 0, an unloaded row would
+                                ; match and drv_call refuses that row itself)
     cmp [bx+DRVR_SEG], si       ; the same image that asked, still loaded?
     jne .out
     mov bp, [drv_dlg_cb]
@@ -3886,8 +3923,8 @@ drv_check:
     mov al, [bx+DRVR_CLASS]
     cmp [es:si+DRV_H_CLASS], al
     jne .bad
-    mov ax, [es:si+DRV_H_IMG]
-    cmp ax, bp
+    cmp [es:si+DRV_H_IMG], bp               ; (against the header's word in
+                                            ; place: kernel size pass 25, -2)
     jne .bad                                ; the image IS what arrived - and
                                             ; what arrived is the image even
                                             ; for a compressed driver, the read
@@ -3948,10 +3985,12 @@ drv_check:
                                 ; driver load, against `xor ah, ah / mov cl,
                                 ; 4 / shl ax, cl` - kernel size pass 21, -2)
                                 ; AX = the bss in BYTES, at most 4,080
-    mov si, ax                  ; ...banked, because the test spends AX
+    xchg ax, si                 ; ...banked in SI, because the test spends AX
     mov di, bp                  ; the bss begins where the image ends, which
-    add ax, di                  ; drv_check has just made equal to BP - so BP
-                                ; it is (kernel size pass 17, -3)
+    lea ax, [bp+si]             ; drv_check has just made equal to BP - so BP
+                                ; it is (kernel size pass 17, -3), and image +
+                                ; bss is one `lea` (an address is only FORMED:
+                                ; no segment is read - kernel size pass 25, -1)
     call mem_bytes_gp_x         ; -> the granules of image + bss (at most
                                 ; DRV_MAX_KB + 4,080 bytes: no carry)
     cmp ax, [bx+DRVR_PARA]      ; THE ONE BOUND TEST, and it is about a byte
@@ -4353,10 +4392,14 @@ drv_unload_x:
 
 
     call drv_row_x
-    cmp word [bx+DRVR_SEG], 0
-    je .out
-    cmp word [bx+DRVR_ENT], 0
-    je .free                    ; never attached: nothing could have spawned
+    cmp word [bx+DRVR_ENT], 0   ; never attached: nothing could have spawned -
+    je .free                    ; AND NOT LOADED AT ALL, which used to be a
+                                ; test of DRVR_SEG in front of this one: a
+                                ; row with no segment has no entry either
+                                ; (drv_check stores ENT under a live SEG, and
+                                ; drv_release clears the pair), and .free's
+                                ; drv_release returns at once for it (kernel
+                                ; size pass 25, -6)
     mov al, DRVV_DETACH
     call drv_call_ent           ; ...which loads the BP the test above read
                                 ; (kernel size pass 17, -1)
@@ -4424,12 +4467,12 @@ drv_shutdown_x:
 .next:                          ; is a KENT routine and hands AX back as it
                                 ; was given (kernel size pass 17, -5: CX was
                                 ; the counter, copied into AL every pass).
-                                ; NO loaded-row pre-check: drv_unload_x's own
-    call drv_unload_x           ; first three instructions are drv_row_x and
-    inc ax                      ; `cmp word [bx+DRVR_SEG],0 / je .out`, so an
-    cmp al, DRV_MAX             ; unloaded row already returns having done
-    jb .next                    ; nothing. It costs one extra prologue per
-                                ; unloaded row, at most five, once, on the way
+                                ; NO loaded-row pre-check: drv_unload_x finds
+    call drv_unload_x           ; an unloaded row's DRVR_ENT 0 and hands it to
+    inc ax                      ; drv_release, which returns at once for it,
+    cmp al, DRV_MAX             ; so such a row already returns having done
+    jb .next                    ; nothing. It costs two extra prologues per
+                                ; unloaded row, once, on the way
     pop ax                      ; to int 19h - and it frees BX with it
     retf
 
@@ -4739,9 +4782,11 @@ drv_row_ixf:
 drv_task_x:
     push bx
     push dx
-    mov bx, es
-    or bx, bx
-    jz .fail
+    mov bx, es                  ; (a zeroed ES is refused by BOTH fences below
+                                ; - drv_pub_seg's walk and drv_owns_seg's two
+                                ; lookups each turn a 0 away - so the test of
+                                ; its own this had was the third to say so:
+                                ; kernel size pass 25, -4)
     or ax, ax
     jz .exit
     call drv_pub_seg            ; spawn: only a PUBLISHED driver, and only its
@@ -5787,11 +5832,9 @@ drv_sniff:
     push bx
     push cx
     push dx
-    mov ax, 0x0460              ; 04h <- 60h: mask both timers
-    call drvp_wr
-    mov ax, 0x0480              ; 04h <- 80h: reset the IRQ flags
-    call drvp_wr
-    mov dx, DRVP_OPL
+    call drvp_mask              ; 04h <- 60h, 04h <- 80h: mask both timers and
+                                ; reset the IRQ flags. DX = DRVP_OPL after any
+                                ; drvp_wr, which is where the reads below look
     in al, dx
     mov bl, al                  ; s1: the flags must read clear
     mov ax, 0x02FF              ; timer 1 count FFh (overflows in 80us)
@@ -5804,17 +5847,20 @@ drv_sniff:
     loop .wait
     in al, dx
     mov bh, al                  ; s2: overflow + timer-1 flags must be set
-    mov ax, 0x0460              ; clean up: mask + reset, leaving the flags
-    call drvp_wr                ; clear for the driver's own probe
-    mov ax, 0x0480
-    call drvp_wr
+    call drvp_mask              ; clean up: mask + reset, leaving the flags
+                                ; clear for the driver's own probe
     and bl, 0xE0
     jnz .nofm                   ; an absent bus floats, so a NON-zero s1 is
     and bh, 0xE0                ; the commonest way this ends
     cmp bh, 0xC0
     jne .nofm
-    mov byte [drv_tab+DRVR_WANT], 1   ; row 0 is the sound driver. Through DS,
-                                ; which is KERNEL_SEG in here (SPEC.md 2.5)
+    inc byte [drv_tab+DRVR_WANT]      ; row 0 is the sound driver. Through DS,
+                                ; which is KERNEL_SEG in here (SPEC.md 2.5).
+                                ; `inc`, here and for the two rows below: a
+                                ; row ships its DRVR_WANT as 0 and this is
+                                ; the first thing in a boot to write one, so
+                                ; 0 -> 1 is the `mov` a byte shorter (kernel
+                                ; size pass 25)
 %ifdef SND_SNIFF_SB
     jmp short .out              ; (without the scan below, .out IS the next
 %endif                          ; instruction)
@@ -5862,7 +5908,7 @@ drv_sniff:
     cmp al, 3
     loope .jw                   ; while both of stick A's still time
     je .nojoy                   ; ...to the end: nothing answered
-    mov byte [joy_row+DRVR_WANT], 1   ; through DS, KERNEL_SEG here
+    inc byte [joy_row+DRVR_WANT]      ; through DS, KERNEL_SEG here
 .nojoy:
 %endif
     ; --- ...AND IS THERE A HARD DISK? (SPEC.md 51.3.2) ------------------------
@@ -5888,7 +5934,7 @@ drv_sniff:
     jz .nohd
     inc dh                      ; heads 0FFh, the case hd_at_bios refuses
     jz .nohd
-    mov byte [drv_tab+DRVR_SIZE+DRVR_WANT], 1    ; row 1 is the hard disk.
+    inc byte [drv_tab+DRVR_SIZE+DRVR_WANT]       ; row 1 is the hard disk.
                                 ; A DEFAULT, and the machine's: DRVR_ANS
                                 ; stays 0, so the boot drops it again if it
                                 ; mounts nothing (51.3.2) and a settings file
@@ -5938,7 +5984,13 @@ drv_sniff:
 ; -----------------------------------------------------------------------------
 ; drvp_wr - write one OPL2 register (overlay-local; SPEC.md 34.1)
 ; in:  AH = register index, AL = value
-; out: nothing (all registers preserved)
+; out: DX = DRVP_OPL, the status port - which drv_sniff's reads go on to use
+; clobbers: AX, CX (kernel size pass 25: drv_sniff, the one caller, loads AX
+;           before every write and CX after the last of them, and the three
+;           banks and the `mov dx` it made were -9)
+; drvp_mask - the pair drv_sniff opens and closes with: 04h <- 60h (mask both
+;           timers), then 04h <- 80h (reset the IRQ flags) by falling into
+;           drvp_wr. Same contract
 ;
 ; The driver owns 388h/389h and opl_wr is the only routine allowed to touch
 ; them (SPEC.md 34.1) - this is the one exception, and it is bounded: it runs
@@ -5946,10 +5998,11 @@ drv_sniff:
 ; the overlay it lives in is gone before the driver can be loaded. Select via
 ; 388h, 6 counted status reads, data to 389h, 35 more.
 ; -----------------------------------------------------------------------------
+drvp_mask:
+    mov ax, 0x0460
+    call drvp_wr
+    mov ax, 0x0480              ; ...and FALLS INTO drvp_wr
 drvp_wr:
-    push ax
-    push cx
-    push dx
     pushf
     cli
     mov dx, DRVP_OPL
@@ -5968,9 +6021,6 @@ drvp_wr:
 .post_data:
     in al, dx
     loop .post_data
-    pop dx
-    pop cx
-    pop ax
     ret
 
 %ifdef SND_SNIFF_SB
@@ -6587,10 +6637,11 @@ drv_svco    equ drv_svct - 2    ; ...indexed (class-1)*2, as drv_owner is
 drv_svc:    resb DSV_SIZE       ; ...and THE ONE COPY, the SOUND driver's, so
                                 ; every `[drv_svc+DSV_*]` in snd.inc is a near
                                 ; read - snd_tick's inside IRQ0 among them
-drv_svc_end:
-%if drv_svct - drv_owner != DRVC_MAX * 2 || drv_svc - drv_svct != DRVC_MAX * 2 - 2
-  %error "driver: drv_init zeroes drv_owner..drv_svc_end as one run"
-%endif
+                                ; (NOTHING CLEARS THESE AT BOOT - the load's
+                                ; zeros are their resting values, drv_init_x -
+                                ; so the two assertions that held drv_owner to
+                                ; drv_cfg's end together as its one `rep
+                                ; stosb` run went with it, kernel size pass 25)
 drv_cfg:    resb CFG_NB         ; the live settings, staged (layout above).
                                 ; THE ONE PIECE OF THE SETTINGS THAT IS STILL
                                 ; RESIDENT (SPEC.md 51.5.3): osapi_drv_cfg
@@ -6600,9 +6651,6 @@ drv_cfg:    resb CFG_NB         ; the live settings, staged (layout above).
                                 ; buffer went with the parser into the two
                                 ; images - it was 120 bytes doing nothing
                                 ; between a boot and a Control Panel click
-%if drv_cfg - drv_svc_end != 0
-  %error "driver: drv_init zeroes drv_owner..drv_cfg's end as one run"
-%endif
 
 section .text
 
@@ -7053,8 +7101,20 @@ section .text
 ; one site below stages nothing: drv_pkg_disp builds the far frame on the
 ; caller's own stack from DS, which is per task.
 drv_pkg_call_x:
-    push ds
+    ; **DS IS THE KERNEL'S ON ENTRY, AND THAT IS WHAT IT IS PUT BACK TO.** Every
+    ; way in loads it: the two cells (api_x's KDS, the hot slot's `push cs /
+    ; pop ds` or kern_mega's stub) and the kernel's own near callers, which
+    ; are ordinary .text with DS = KERNEL_SEG (menu.inc's menu_sound, ui.inc's
+    ; ui_clkcell, xmem.inc's xm_release_rec twice, fsx.inc's two through
+    ; mega_tcall). So the DS this banked on entry and popped at .done was the
+    ; value the KDS after the driver's return had already loaded (kernel size
+    ; pass 25): kern_big drops the bank and keeps its two-byte KDS (-2);
+    ; kern_mega, whose KDS is a five-byte selector load, keeps the bank and
+    ; pops it where the KDS was (-4).
     push bp                     ; ...UNDER DI: BP stays the near proc across
+%ifdef KERN_MEGA
+    push ds                     ; (kern_mega's bank of DS: above)
+%endif
     push di                     ; the far call and DI must not
     push ax                     ; the caller's AX, back just before the call
     mov al, bh
@@ -7087,7 +7147,9 @@ drv_pkg_call_x:
     shl ax, 1
     shl ax, 1
     xchg ax, di                 ; DI = (class-1) * 4: drv_fptr's row...
-    mov ax, [cs:di+drv_fptr+2]
+    mov ax, [di+drv_fptr+2]     ; (through DS, which is still the kernel's
+                                ; here - its `cs:` was a byte and a prefix
+                                ; fetch: kernel size pass 25)
     or ax, ax
     jz .none                    ; nothing attached, or attached and not yet
                                 ; published (SPEC.md 51.2.1)
@@ -7132,17 +7194,21 @@ drv_pkg_call_x:
                                 ; three instructions and handed straight back.
                                 ; .text, so the far entry (SPEC.md 2.6.1)
     call KERNEL_SEG:drv_pkg_disp
-    KDS                         ; DS IS THE DRIVER'S at the return and the pop
-                                ; below restores the caller's, so borrowing it
-    call COLD_SEG:wm_nest_pop_x ; costs nothing; the pair writes no flag, which
-                                ; is what keeps the driver's CF the answer
+%ifdef KERN_MEGA
+    pop ds                      ; DS IS THE DRIVER'S at the return: the
+%else                           ; kernel's back (the entry's note) - which is
+    KDS                         ; what wm_nest_pop reads through; neither
+%endif                          ; writes a flag, which is what keeps the
+    call COLD_SEG:wm_nest_pop_x ; driver's CF the answer
 .done:
     pop bp
-    pop ds
     ret
 .none:
     pop ax
     pop di
+%ifdef KERN_MEGA
+    pop ds                      ; (kern_mega's bank, unspent on a refusal)
+%endif
     xor ax, ax
     stc
     jmp short .done             ; ...and .done's two pops and `ret`, which
