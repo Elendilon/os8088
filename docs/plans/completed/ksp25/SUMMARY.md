@@ -115,7 +115,8 @@ On **86Box**, beside the rows that ran there (`megafdnat`, `megarmb286`,
 * the only faults in the log of any of the three but the reset are the two
   #GPs `mega_strcal` raises on purpose, and the base raises the same two.
 
-`make test-full`: pending.
+Then `make test-full`: **83 passed, 0 failed, 1 skipped** (`pd360`, which needs
+the PageDesk host tool). `buildmatrix`, every knob kernel: ok, 553 s.
 
 ## LOOKED AT
 
