@@ -588,7 +588,12 @@ ffp_flippers_move:
 .tilt:
     xor al, al
     jmp short .nt
-.keys:                          ; those whose key changed have the rule asked
+    ; A STROKE FROM REST IS THE SAME RATES EVERY TIME: a flipper that leaves an end of its
+    ; swing standing takes them from a list ([ffp_fst] is where in it: a rate, and where the
+    ; next one is; the last is its own next) until it would be past an end. The places are
+    ; added up, never kept. What is NOT from rest - turned on its way, or slowed by the ball
+    ; (ffp_flipper_cap) - has [ffp_fst] 0 and the model's rule, .slow
+.keys:                          ; those whose key changed: SI = the list they begin, or 0
     mov ah, al
     xor ah, [ffp_fkeys]
     mov [ffp_fkeys], al
@@ -596,18 +601,31 @@ ffp_flippers_move:
 .k:
     test ah, [ffp_fkey + bx]    ; (its key's bit, the flipper's own: ffp_setup)
     jz .kn
-    mov word [ffp_fst + bx], 0
+    xor si, si
+    mov dx, [ffs_fw + bx]
+    or dx, dx
+    jnz .ks                     ; (on its way)
+    mov cx, [ffs_fp + bx]
+    test al, [ffp_fkey + bx]
+    jz .kup
+    or cx, [ffs_fcap + bx]
+    jnz .ks
+    mov si, ffp_fup
+    jmp short .ks
+.kup:
+    jcxz .ks
+    cmp cx, [ffp_swg + bx]
+    jne .ks
+    mov [ffs_fcap + bx], dx     ; (the rule's own: its stroke is over)
+    mov si, ffp_fdn
+.ks:
+    mov [ffp_fst + bx], si
 .kn:
     inc bx
     inc bx
     cmp bx, [ffe_nfl2]
     jb .k
     mov byte [ffp_frest], 0
-    ; A STROKE FROM REST IS THE SAME RATES EVERY TIME: a flipper that leaves an end of its
-    ; swing standing takes them from a list ([ffp_fst] is where in it: a rate, and where the
-    ; next one is; the last is its own next) and is asked of it again only where it would be
-    ; past an end. The places are added up, never kept. What is NOT from rest - turned on its way, or slowed
-    ; by the ball (ffp_flipper_cap) - has [ffp_fst] 0 and the model's rule, .slow
     ; (DI = its place, [ffs_fp] + 2 i, and the rest by their distance from there, a byte each)
 %define FP_I(w) di + w - ffs_fp
 .go:
@@ -634,14 +652,21 @@ ffp_flippers_move:
 ..@ffp_fmn equ $ - 2            ; here)
     jb .a
     ret
-.end:                           ; the list's rate goes past an end: the rule puts it there
-    mov word [FP_I(ffp_fst)], 0
-    mov ax, [FP_I(ffs_fw)]
-    mov cx, [di]
-    jmp short .go1
-.rest:
-    mov [FP_I(ffp_fst)], si
-    jmp short .a
+.end:                           ; past an end: it is at the end, and behind it in the list is a rate
+    cmp word [FP_I(ffs_fw)], 0  ; of 0, with which it is here again and stands
+    je .st
+    xor dx, dx
+    or ax, ax
+    jle .e1
+    mov dx, [FP_I(ffp_swg)]
+.e1:
+    mov ax, dx
+    xchg ax, [di]
+    sub dx, ax
+    mov [FP_I(ffs_fd)], dx
+    mov word [FP_I(ffs_fw)], 0
+    mov word [FP_I(ffp_fst)], ffp_fz
+    jmp short .n
 .slow:                          ; THE RULE: CX = p0, AX = w
     lea bx, [di - ffs_fp]
     mov ax, [FP_I(ffs_fw)]
@@ -649,11 +674,6 @@ ffp_flippers_move:
     mov dl, [ffp_fkeys]
     test dl, [ffp_fkey + bx]
     jz .down
-    mov si, ffp_fup             ; still, at its rest and not capped: the list's
-    mov dx, ax
-    or dx, cx
-    or dx, [FP_I(ffs_fcap)]
-    jz .rest
     mov dx, [ffq + FFQ_ACC_UP]
     cmp ax, [ffq + FFQ_W_SOFT]
     jl .up
@@ -672,15 +692,8 @@ ffp_flippers_move:
     jmp short .go1
 .down:
     or ax, ax
-    jl .d1
-    mov ax, 0                   ; let go: the drive is gone at once
-    jg .d1
-    jcxz .d1                    ; still, at its swing's end: the list's
-    cmp cx, [FP_I(ffp_swg)]
-    jne .d1
-    mov [FP_I(ffs_fcap)], ax
-    mov si, ffp_fdn
-    jmp short .rest
+    jle .d1
+    xor ax, ax                  ; let go: the drive is gone at once
 .d1:
     sub ax, [ffq + FFQ_ACC_DN]
     mov dx, [ffq + FFQ_W_DN]
@@ -714,15 +727,17 @@ ffp_flippers_move:
     cmp cx, [FP_I(ffp_swg)]
     jne .n
 .st:
+    mov word [FP_I(ffs_fcap)], 0
     mov word [FP_I(ffp_fst)], 1
-    mov bx, [ffe_nfl2]          ; (all of them: a place in the list is even)
-    mov al, 1
+    mov bx, [ffe_nfl2]          ; do all of them?
 .s:
-    and al, [ffp_fst - 2 + bx]
+    cmp word [ffp_fst - 2 + bx], 1
+    jne .nj
     dec bx
     dec bx
     jnz .s
-    mov [ffp_frest], al
+    mov byte [ffp_frest], 1
+.nj:
     jmp .n
 
 ; -----------------------------------------------------------------------------
@@ -2270,6 +2285,7 @@ ffp_reset:
 FFP_NRATE   equ 7                       ; (six at 140 steps a second; with more the rule goes on)
 ffp_fup:    times 2 * FFP_NRATE dw 0    ; a stroke's rates from rest, up...
 ffp_fdn:    times 2 * FFP_NRATE dw 0    ; ...and back
+ffp_fz:     dw 0, ffp_fz                ; ...and of one that is at its end
 ffp_cp:     times FFE_NFLMAX dw 0       ; the place whose angle's cosine and sine
 ffp_cc:     times FFE_NFLMAX dw 0       ; these are
 ffp_cs:     times FFE_NFLMAX dw 0
