@@ -53,6 +53,7 @@
 
 %include "ffabi.inc"
 %include "fftab.inc"             ; (a table's code: what ffl_v_link holds it to)
+%define FS_AHEAD 1              ; (the sound in a frame's own wait: ffsnd.inc fs_ahead)
 %include "drivers/sound/sndpkg.inc" ; SOUND.DRV's FM door (ffsnd.inc)
 
 ; SHELL: the window's content is the shell's to size (ffshell.inc ff_shopen)
@@ -209,7 +210,15 @@ ff_ksamp:
 ; is sent then (ffsnd.inc fs_send) - a tone, or an AdLib's batch - in the second image's
 ; time and not the first's. Keeps DS, ES and the stack; the rest is spent
 ; -----------------------------------------------------------------------------
+; ...OR, AH = 1, THE SOUND OF THE FRAME THAT WAITS FOR ITS RETRACE (ffdisp.inc ffe_snda): all
+; of it but what is sent, where it is certain to end in the time there is. DX:CX = the
+; frame's period, known though it is not over; DI = the PIT counts there are; DS:SI = the
+; engine's [ffe_sfx], [ffe_mus] and [ffe_fxl], AL its fitting: FFE_FRAME's own answers, and
+; they are its answers still when it is done. What was heard of them is kept (ff_ahx), and
+; the frame's own turn leaves it out
 ff_sndcb:
+    or ah, ah
+    jnz .ahead
     push ds
     mov ds, bx
 ..@ff_t_sndb0:
@@ -217,6 +226,99 @@ ff_sndcb:
 ..@ff_t_sndb1:
     pop ds
     retf
+.ahead:
+    push es
+    push ds
+    push ds
+    pop es                      ; ES = the engine's
+    mov ds, bx
+    cmp byte [fs_arm], FS_A_NONE
+    je .no
+    cmp byte [fs_paus], 0
+    jne .no
+    mov [fs_fit], al
+    mov [ff_ahp], cx
+    mov [ff_ahp + 2], dx
+    mov ax, FF_AHROW            ; WHAT IT MAY TAKE, AT THE WORST: a row's reads and keys...
+    or dx, dx
+    jnz .need                   ; (three refreshes: as many sub-ticks as a row, or so)
+    cmp byte [fs_start], dl
+    je .need
+    add cx, [fs_acc]
+    jc .need
+    mov dl, [fs_rtick]          ; ...or none, when the row that plays outlasts the sub-ticks
+.t:
+    sub cx, FS_SUB
+    jb .quiet
+    dec dl
+    jns .t
+    jmp short .need
+.quiet:
+    mov ax, FF_AHQUIET
+.need:
+    cmp word [es:si + 2], 0FFFFh ; (another song, and what it begins with)
+    je .n1
+    add ax, FF_AHSONG
+.n1:
+    cmp di, ax
+    jb .no
+    inc byte [ff_ahd]
+    mov bx, [es:si]
+    mov [ff_ahx], bx
+    mov di, [es:si + 4]
+    mov [ff_ahx + 4], di
+    mov si, [es:si + 2]
+    mov [ff_ahx + 2], si
+..@ff_t_ahd0:
+    call ff_heard
+    mov ax, [ff_ahp]
+    mov dx, [ff_ahp + 2]
+    call fs_ahead
+..@ff_t_ahd1:
+.no:
+    pop ds
+    pop es
+    retf
+
+; PIT counts: the dearest seen of each, the 500 of FFTH_MUSWANT and a timer's interrupt (docs/plans/floppy-flipper/opt-d.md)
+FF_AHROW    equ 6500
+FF_AHQUIET  equ 2900
+FF_AHSONG   equ 1500
+
+; ff_heard - WHAT A FRAME'S EVENTS DO TO THE SOUND (FLIPPER-SPEC 14): BX, SI and DI are
+; FFE_FRAME's answers - the effect they chose, what they do to the music, an effect that
+; waits and a song that stands. Keeps CX, DX; clobbers AX, BX, SI, DI
+ff_heard:
+    cmp bl, 0FFh
+    je .nofx
+    push dx
+    mov ax, bx
+    mov dl, ah                  ; (its strength rides over its priority)
+    and dx, 00F8h
+    shr dl, 1
+    and ah, 7
+..@ff_t_sfx:
+    call fs_sfx
+    pop dx
+.nofx:
+    cmp si, 0FFFFh
+    je .nomus
+    call ff_music
+.nomus:
+    mov ax, di                  ; (an effect that waits; a song that stands)
+    cmp al, 0FFh
+    je .nolate
+    call fs_after
+.nolate:
+    or ah, ah
+    jz .nohang
+    push dx
+    mov dl, ah
+    xor dh, dh
+    call fs_hang
+    pop dx
+.nohang:
+    ret
 
 ; -----------------------------------------------------------------------------
 ; ff_key9 - int 09h, OURS WHILE THE GAME RUNS (SPEC.md 53.1.1 lets a bracket have
@@ -2395,38 +2497,25 @@ ff_main:
 ..@ff_t_heard:
     mov [fs_fit], ah
     push ax
-    cmp bl, 0FFh                ; THE SOUND, once a frame and AFTER its work
-    je .nofx                    ; (FLIPPER-SPEC 14): the effect the frame's
-    push dx                     ; events chose, what they do to the music,
-    push cx                     ; then the sequencer's sub-ticks for the time
-    mov ax, bx                  ; the frame took
-    mov dl, ah                  ; (its strength rides over its priority)
-    and dx, 00F8h
-    shr dl, 1
-    and ah, 7
-..@ff_t_sfx:
-    call fs_sfx
-    pop cx
-    pop dx
-.nofx:
-    cmp si, 0FFFFh
-    je .nomus
-    call ff_music
-.nomus:
-    mov ax, di                  ; (an effect that waits; a song that stands)
-    cmp al, 0FFh
-    je .nolate
-    call fs_after
-.nolate:
-    or ah, ah
-    jz .nohang
-    push dx
-    mov dl, ah
-    xor dh, dh
-    call fs_hang
-    pop dx
-.nohang:
-    mov ax, cx
+    cmp byte [ff_ahd], 0        ; (most of it was done in the frame's own wait)
+    je .ears
+    mov byte [ff_ahd], 0
+    sub cx, [ff_ahp]            ; what the period was less what it was taken for
+    sbb dx, [ff_ahp + 2]
+    cmp bx, [ff_ahx]            ; and what was asked for since, which is hardly ever
+    jne .ah1
+    mov bl, 0FFh
+.ah1:
+    cmp si, [ff_ahx + 2]
+    jne .ah2
+    mov si, 0FFFFh
+.ah2:
+    cmp di, [ff_ahx + 4]
+    jne .ears
+    mov di, 00FFh
+.ears:
+    call ff_heard               ; THE SOUND, once a frame and AFTER its work (FLIPPER-SPEC
+    mov ax, cx                  ; 14): then the sequencer's sub-ticks for the time it took
 ..@ff_t_snd0:
     call fs_frame
 ..@ff_t_snd1:
@@ -3489,6 +3578,9 @@ FFVAR ff_play, 1                ; the table's song, its number...
 FFVAR ff_plno, 1                ; the song heard: its number (ff_place)...
 FFVAR ff_plseg, 2               ; ...looked for when this, its segment, is another
 FFVAR ff_muscur, 1              ; ...and the song last asked for (ff_music)
+FFVAR ff_ahd, 1                 ; 1: this frame's sound was had in its own wait (ff_sndcb)...
+FFVAR ff_ahp, 4                 ; ...for a frame of so many counts
+FFVAR ff_ahx, 6                 ; ...and these of FFE_FRAME's answers heard: BX, SI, DI
 FFGRP 72
 FFVAR ff_songs, 2 * FFU_MAXSONG ; a segment over each song (0: left out)
 FFGRP 60

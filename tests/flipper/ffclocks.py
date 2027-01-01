@@ -27,10 +27,10 @@ HZ, RUN, STEP = 4772727, 40, 499
 MACHINE = {"vga": "os8088_xt_vga_sb_pvga1a", "cga": "os8088_5150_sb_gla", "herc": "os8088_5150_herc_sb_gla"}
 #        a mark of the frame's, and what the stretch from it is
 MARK = {"ffe_t_keys": "keys", "ffe_t_step": "steps", "ffe_t_cam": "view", "ffe_t_pose": "poses", "ffo_t_props0": "table: fins", "ffo_t_ov0": "table: who", "ffo_t_ov1": "table: draws, tells",
-        "ffo_t_props1": "poses", "ffe_t_rows": "rows", "ffe_t_disp": "display", "ffe_t_comp": "ball made", "ffe_t_mid": None, "ffe_t_mrise": "colours", "ffe_t_dlate": "display late", "ffe_t_dlate1": "rows ahead",
+        "ffo_t_props1": "poses", "ffe_t_rows": "rows", "ffe_t_disp": "display", "ffe_t_comp": "ball made", "ffe_t_mid": None, "ffe_t_mrise": "colours", "ffe_t_snda": "sound, ahead", "ffe_t_dlate": "display late", "ffe_t_dlate1": "rows ahead",
         "ffe_t_wait": None, "ffe_t_flip": "ball down, poses", "ffe_t_ballw": "colours, end", "ffe_t_end": "end", "ffe_t_out": "sound"}
 TAIL = {"ball down, poses", "colours, end", "end", "sound"}   # (behind the flip: the next image's time)
-LATER = {"display late", "rows ahead"}                       # (what is done in the time that is over)
+LATER = {"display late", "rows ahead", "sound, ahead"}                       # (what is done in the time that is over)
 
 
 def keys_of(card, seed, images, flipping):

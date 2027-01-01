@@ -458,6 +458,8 @@ ffe_v_frame:
 .wh:
     call ffe_wheel              ; THE WHEEL: the time left before the sync
 .nowheel:
+..@ffe_t_snda:
+    call ffe_snda               ; (the frame's sound, all but what is sent: ffdisp.inc)
 ..@ffe_t_dlate:
     call ffe_dlate              ; ...and THE DISPLAYS, in what is left of it
 ..@ffe_t_dlate1:
@@ -562,7 +564,7 @@ ffe_v_frame:
     jne .nohi
     call ffn_end                ; ...and the three best ever (FLIPPER-SPEC 95.3)
 .nohi:
-    call [ffth + FFTH_MUSWANT]  ; (the song the state wants: FLIPPER-SPEC 28)
+    call ffe_mwant              ; (the song the state wants: FLIPPER-SPEC 28)
 .nomw:
 %ifdef FF_TEST
     cmp byte [ffe_tgo], 3       ; a replay: the view's line logged an image,
@@ -598,6 +600,7 @@ ffe_v_frame:
 ; image's present when the frame is two, behind its work when it is one. At half refresh
 ; it is never called, and the spine sends as it always did. Clobbers all but DS, ES
 ffe_snd:
+    xor ax, ax                  ; (AH = 0: what is owed is sent)
     mov bx, [ffe_l + FFL_SDS]
     call far [ffe_l + FFL_SND]
     ret
@@ -1928,7 +1931,10 @@ FFE_OWNMIN  equ 900             ; PIT counts worth asking a table's page with
 ; -----------------------------------------------------------------------------
 ffe_dlate:
     mov byte [ffe_dlw], 0
+    cmp byte [ffe_near], 0      ; (its rise is all but here: ffe_snda)
+    jne .near
     call .pass
+.near:
     mov al, [ffe_hide]          ; THIS IMAGE'S BALL, FOR THE NEXT (ffe_dbox, ffe_half,
     mov [ffe_dch], al           ; ffe_queue, ffe_display): kept EVERY image, whether or
     mov ax, [ffe_bcx]           ; not the pass had anything to do in it - and AFTER the
@@ -2097,6 +2103,8 @@ FFE_AHMARG  equ 2400            ; counts kept before the sync: a timer tick in i
 ffe_ahead:
     test byte [ffe_k + FFK_FLAGS], FFKF_AHD
     jz .r
+    cmp byte [ffe_near], 0
+    jne .r
     test byte [ffe_k + FFK_FLAGS], FFKF_PRE
     jz .l
     mov al, [ffe_long]          ; (a VGA's cast: none of it in an image the table keeps clear, nor,
@@ -4520,7 +4528,11 @@ ffe_sfx:    dw 00FFh            ; the frame's effect (low) and priority
 ffe_mus:    dw 0FFFFh           ; ...and its music: a sting (low), a cut
 ffe_fxl:    dw 00FFh            ; ...an effect that waits (low), a hang
 ffe_fit:    db 0                ; ...and the fitting
-            db 0
+ffe_near:   db 0                ; 1: no time for anything more in this image (ffe_snda)
+ffe_mwd:    db 0                ; 1: the song was asked for in this frame's wait (ffe_mwant)
+%if ffe_mus != ffe_sfx + 2 || ffe_fxl != ffe_sfx + 4
+ %error "the spine reads the frame's three answers as they stand (ff_sndcb)"
+%endif
 ffth:       times FFTH_SIZE db 0        ; the table's head, copied (fftab.inc)
 ffe_nfl2:   dw 0                        ; 2 x its flippers
 ffq:        times FFQ_CAP db 0          ; the card's FFC_KONST (ffphys.inc)

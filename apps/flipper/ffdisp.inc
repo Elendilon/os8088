@@ -5,6 +5,72 @@
 ; WHAT (fftab.inc: WORDS, FIGS, FIG, PAGEQ, PAGE, SECS, CLIPQ, CLIPPL, HELD,
 ; SFX, EVENT); this says when, and pays for it. Included by ffeng.asm
 ; =============================================================================
+; -----------------------------------------------------------------------------
+; ffe_snda - THE FRAME'S SOUND IN ITS OWN WAIT, at half refresh (the sound's output has its
+; own place at every refresh: 118.12). The sound was all behind the frame's retrace, which is
+; the next image's time: 9k clocks of it in the mean and 27k at most, and the image that had a
+; flip's steps to take paid for the one before, that had only waited. The time to the rise is
+; known, and so the frame's period; what the frame asks of the music is asked here
+; (FFTH_MUSWANT, once: ffe_mwant). The spine says whether it has the time (flipper.asm
+; ff_sndcb). A frame that is late waits for the third rise and has the time as well.
+; Not in attract (its images are made in MUSWANT) nor over a game's end (ffn_end is before
+; the song). Clobbers all but DS, ES
+; -----------------------------------------------------------------------------
+FFE_SNDMIN  equ 2900            ; PIT counts to the rise that are worth asking with
+FFE_NEAR    equ 700             ; ...and under these nothing more is begun, or asked: the
+                                ; late pass and the rows ahead took 1,260 and 800 clocks to
+                                ; find that there was no time, and one late image in twelve
+                                ; of EIGHT WAYS' was late by them
+ffe_snda:
+    mov byte [ffe_near], 0
+    test byte [ffe_set], FFS_PATH | FFS_RATE2 | FFS_ONE
+    jnz .r
+    cmp byte [ffe_attr], 0
+    jne .r
+    call ffe_wnow
+    jc .r
+    mov di, [ffe_k + FFK_REFP]
+    mov cx, di
+    shl cx, 1
+    xor dx, dx                  ; DX:CX = the frame's period
+    mov bx, cx
+    sub bx, ax                  ; BX = counts to its rise
+    jnb .in
+    add cx, di                  ; ITS RISE HAS GONE BY, and not within FFE_BAND (that one may
+    adc dx, dx                  ; yet be it): it waits for the next
+    cmp bx, -FFE_BAND
+    ja .r
+    add bx, di
+    jnc .r
+.in:
+    cmp bx, FFE_NEAR
+    rcl byte [ffe_near], 1
+    cmp bx, FFE_SNDMIN
+    jb .r
+    cmp word [ffs_state], FFST_OVER
+    je .r
+    push bx
+    push cx
+    push dx
+    inc byte [ffe_mwd]
+    call [ffth + FFTH_MUSWANT]
+    pop dx
+    pop cx
+    pop di
+    mov si, ffe_sfx
+    mov al, [ffe_fit]
+    mov ah, 1
+    mov bx, [ffe_l + FFL_SDS]
+    call far [ffe_l + FFL_SND]
+.r:
+    ret
+; the song the state wants, once a frame: here, when ffe_snda has not had it
+ffe_mwant:
+    cmp byte [ffe_mwd], 0
+    mov byte [ffe_mwd], 0
+    jne ffe_snda.r
+    jmp [ffth + FFTH_MUSWANT]
+
 ; =============================================================================
 ; THE DISPLAY'S DIRECTOR (FLIPPER-SPEC 15). The video module has the display
 ; (apps/flipper/ffdmd.inc); this says what is on it and how much of the
