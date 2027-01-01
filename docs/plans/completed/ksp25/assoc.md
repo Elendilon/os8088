@@ -34,7 +34,7 @@ breaks 4,702) is the earlier agent's.
 **Batch B (`filecp.inc`) is DEFERRED, not landed**: it never assembled on
 kern_mega, its bytes were estimates (about -50 a kernel), and three of its
 claims were still unproved. The earlier agent took it out of the tree; it is
-kept as `wip/` and `/home/user/ksp25/scratch/assoc/filecp-B.patch`, and the
+kept as `wip/assoc-filecp-wip.patch`, and the
 table below is the work list.
 
 ## BASE AND TIP

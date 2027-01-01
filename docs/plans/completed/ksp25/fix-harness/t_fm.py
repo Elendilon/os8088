@@ -1,6 +1,6 @@
 """A package's window whose org-0 W_MENUS offset equals fm_menus is not a Disk window:
 fm_choose at the cap must step over it, fm_bar_gate_x must leave the Disk menu greyed."""
-import sys,struct; sys.path.insert(0,'/tmp/h')
+import sys,struct; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from kh import K, REG, UC_HOOK_CODE, UC_X86_REG_SP, UC_X86_REG_IP, UC_X86_REG_SS
 bad=0
 def ret(uc,cf=None):

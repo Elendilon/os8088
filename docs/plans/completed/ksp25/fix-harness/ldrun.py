@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 import sys, os, hashlib, struct
-sys.path.insert(0, "/home/user/ksp25/scratch/boot")
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
 from ldr import Mach
-BASE = "/home/user/ksp25/base/tree"
+BASE = os.environ.get("KSP25_BASE", "/home/user/ksp25/base/tree")      # a built tree of f04724c0a
 def one(tree, img, sub, **kw):
     m = Mach(tree, img, sub, **kw)
     ok = m.boot()

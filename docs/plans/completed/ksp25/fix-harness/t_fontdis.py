@@ -1,6 +1,6 @@
 """font_char on a 1bpp CGA plane: live/disabled x black/white ink x skew x clip row bias.
 Expected picture from the glyph itself; also every live and every black case equals the base kernel's bytes."""
-import sys, random; sys.path.insert(0,'/tmp/h')
+import sys, random; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from kh import K
 def prep(k):
     k.sb('vid_mono',1)

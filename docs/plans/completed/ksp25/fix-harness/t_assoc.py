@@ -1,7 +1,7 @@
 """assoc_run_x with the disk routines stubbed.
  once: a volume 7 whose mount failed must not stand for 'the rebuild has been tried' and back.
  di:   a redirected volume's goto spends DI: the slot assoc_tryvol carries must survive."""
-import sys,struct; sys.path.insert(0,'/tmp/h')
+import sys,struct; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from kh import K, REG, UC_HOOK_CODE, UC_X86_REG_SP, UC_X86_REG_IP, UC_X86_REG_SS
 bad=0
 def ret(uc,cf=None):

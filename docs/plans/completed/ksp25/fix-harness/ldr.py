@@ -145,7 +145,7 @@ class Mach:
         data = bytearray()
         for i in range(al):
             s0 = sec - 1 + i
-            if self.bios == "eot8" and self.spt == 9 and head == 0 and s0 >= 8:
+            if self.spt == 9 and head == 0 and s0 >= 8 and (self.bios == "eot8" or self.bios == "eot8b" and sec - 1 + al > 9):
                 # a ROM that keeps EOT = 8: flips a sector early and answers CF = 0
                 l2 = (cyl * self.heads + 1) * self.spt + (s0 - 8)
             else:

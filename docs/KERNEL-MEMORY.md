@@ -17,6 +17,13 @@ below were read off the tool at the last bless.
 
 ## The rules — THREE sentences, THREE quantities (and kern_mega's own)
 
+Kernel size pass 25 (docs/plans/completed/ksp25/SUMMARY.md) took 2,325
+resident bytes off kern_big, 1,503 off kern_small, 2,356 off kern_emu and
+4,232 off kern_mega over every section, `.mega` included. The footprints are
+93,184 on big and emu, 55,296 on small and 60,928 resident on mega; the
+figures in the paragraphs below are each feature's at the commit that added
+it.
+
 The CGA desktop defaults (§11.95 and §30.5) keep one inset word per
 window so paint, hit testing and damage can read the live geometry while
 the system disk is out. Against `82e81d2c5`, big adds 126 bytes of
@@ -203,19 +210,17 @@ to a package (see "The levers that move both guards" below).
 
 ### Which guard binds
 
-As blessed at an earlier commit and not re-taken since (`tools/kernsize.py`,
-`-DKERN_SMALL` for the second row; the kernsize block below is the latest
-bless, `ksize` 96,768 on kern_big and 59,392 on kern_small):
+As of kernel size pass 25 (`tools/kernsize.py`, with each variant's
+`--build` and defines):
 
 | | `KERN_SIZE` | of `KERN_BUDGET` | spare | `.text`+`.bss` | of `KERN_CODE_MAX` | left | before guard 5 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| `kern_big` | 97,792 | 100,864 | 3,072 (6 steps) | 48,524 | 65,536 | 17,012 | 24,064 |
-| `kern_small` | 62,976 | 64,000 | 1,024 (2 steps) | 34,897 | 65,536 | 30,639 | 58,880 |
-| `kern_mega` | 64,512 resident (130,560 at boot) | 68,096 | 3,584 (7 steps) | 51,733 | 65,536 | 13,803 | 513,536 (of 640KB) |
+| `kern_big` | 93,184 | 100,864 | 7,680 (15 steps) | 43,766 | 65,536 | 21,770 (9,128 above the VGA rung) | 20,992 |
+| `kern_small` | 55,296 | 64,000 | 8,704 (17 steps) | 30,765 | 65,536 | 34,771 | 65,024 |
+| `kern_mega` | 60,928 resident (133,120 at boot) | 68,096 | 7,168 (14 steps) | 49,268 | 65,536 | 16,268 | 499,712 (of 640KB) |
 
-kern_mega's row is kern_mega size pass 1's, taken when it got its budget
-(`--build build/megak`); its `KERN_SIZE` column is `MEGA_RESIDENT`, what
-guard 1 holds it to, with the boot-time span beside it.
+kern_mega's `KERN_SIZE` column is `MEGA_RESIDENT`, what guard 1 holds it to,
+with the boot-time span beside it.
 
 **The FOOTPRINT binds on both kernels now.** Until the 2026-10-11 reset it was
 the other way round on kern_big - 8KB of segment against 16KB of budget - and

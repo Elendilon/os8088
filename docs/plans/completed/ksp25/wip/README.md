@@ -1,23 +1,17 @@
-# ksp25: the work in hand when the agents were stopped
+# ksp25: the work that did not land
 
-The 32 agents of kernel size pass 25 were stopped on 2027-01-01 at about
-05:00, on the owner's capacity, before any code was gated or committed.
-**No kernel code of this pass is on the branch.** What is here is everything
-needed to take the pass up again:
+Every area's landed work is on the branch and described in its note; the
+checkpoint patches and harnesses of those areas are in this directory's git
+history (removed at the close). What is left is the text of
+four batches the notes and `../SUMMARY.md` list as deferred. Each patch is
+against `f04724c0a`, the brief's commit, **not the tip**: read it as a draft
+beside the note, which says what each hunk is and what is unproved.
 
-* `../<name>.md` - each agent's note as it stood when it was stopped:
-  TAKEN (none), IN HAND, every IDEA priced or noticed, REFUSED, READ / NOT
-  READ, CROSS-FILE.
-* `<name>-wip.patch` - `git diff HEAD` of that agent's worktree at the stop:
-  its code edits (and its note's last edits). Each applies to the brief's
-  commit `f04724c0a`. **Assembled, most of them; none gated, none proved.**
-  The agent's note says what each hunk is and what is left to prove.
-* the harnesses and scripts the agents had saved for a successor
-  (`*-harness`, `desk-next.py`, ...).
-* `CHECKPOINT.md` and `AGENT.md` - the coordinator's instructions to the
-  agents, beside `../BRIEF.md`.
+| file | what | est. | read |
+|---|---|---:|---|
+| `gfx-softgfx-wip.patch` | softgfx.inc S1-S7 | -73 kern_big | `../gfx.md` |
+| `assoc-filecp-wip.patch` | filecp.inc, batch B; did not assemble on kern_mega | -50 a kernel | `../assoc.md` |
+| `mega-b-wip.patch`, `mega-b-r286.old` | the reflection, batch 2 (R1-R16), half applied; R10 needs a real 286 path (86Box `vm/286`) | -130 kern_mega | `../mega-b.md` |
+| `m-disk-wip.patch` | diskops.inc, the disk clone's registers; wants a harness over the clone's read, write and seek first | -280 DISKOPS.DRV | `../m-disk.md` |
 
-To resume one area: cut a worktree from `f04724c0a` (or the branch tip; the
-kernel is unchanged on it), `git apply` the area's patch, read its note, and
-gate as the brief says. This directory is deleted when its work has landed
-or been written off.
+Delete a file when its batch lands or is written off.

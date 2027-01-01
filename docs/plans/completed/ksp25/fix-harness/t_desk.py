@@ -1,5 +1,5 @@
 """desk_need puts the OUTER drv_vol bracket's cells back - all of them (kern_mega's high cluster word too)."""
-import sys,struct; sys.path.insert(0,'/tmp/h')
+import sys,struct; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 from kh import K, REG, UC_HOOK_CODE, UC_X86_REG_SP, UC_X86_REG_IP, UC_X86_REG_SS
 bad=0
 for t in ('big','mega'):
