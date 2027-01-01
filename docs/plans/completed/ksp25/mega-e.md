@@ -1,5 +1,17 @@
 # ksp25 agent "mega-e" - memory above 1MB: the pool, the LDT allocator, the copies
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+All of IN HAND is committed as one batch, and the rows the note lists as "not
+run" were run: `t_b1.py` (mx_copy, mx_free, mx_kill, mx_relall, mx_relinst,
+mx_caps, mega_availf, mega_xmself with its no-LDT arm, mx_chk), `t_chk.py` and
+`t_lcopy.py`, protected mode, base bytes against tip: 600 states a routine, 0
+differ. `mega_a20t` (real mode) is by reading: 86Box's 286 is its check.
+Gates: `make`, `make mega`, stkbalance 0, ovlchk, checkdocs.
+
+kern_mega: `.text` -10, `.mega` -160, **all sections -170**; the other kernels
+byte-identical.
+
 Kernel size pass 25 (BRIEF.md), KERN_MEGA agent **mega-e**: `kernel/mega.inc`
 lines 9024-12523 at the base `f04724c0a` - from the banner "M3: MEMORY ABOVE
 1MB" to the line above `mega_imghif`'s `section .text`. Branch
