@@ -56878,7 +56878,10 @@ Built-in app kind (KIND_FILES), **cap 5** — up to four of the user's windows
 folder, plus the Standard File chooser's (§38.1) — 320×200 at (110,80), **resizable**
 (KD_WFLAG = WF_SIZABLE, §11.1/§29.3 — the one built-in that is). No
 background task, no boot-time window: `files_init` (from kmain) only
-resets module state; a window is created on demand by `app_launch` (§29),
+seeds the two cells whose resting value is not zero - `[fm_seed_drv]` = 1 and
+`[fm_vp]` = pool slot 0; every other cell of the module is `.bss`, which
+arrives zeroed (§10's `evq_init`), so the stores of 0 it used to make went in
+kernel size pass 25 - and a window is created on demand by `app_launch` (§29),
 whose KD_INIT is `fm_kinit`.
 
 **The binding rule of this whole section, one sentence: paints read the
@@ -56979,8 +56982,9 @@ hold it, `fm_kinit` runs before the window is ever shown (and
 zeroes the word afterwards — `app_launch`'s `wm_show` is about to draw the
 whole window anyway), and `fmv_sync`'s folder-vanished path reaches it from
 `ld_run`, which holds no lock across a mount. A pointer cannot be spent on
-whichever window happened to repaint in between. `files_init` zeroes it, so
-it is not a `.bss` read-before-write (§2.1).
+whichever window happened to repaint in between. It is `.bss`, which arrives
+zeroed, so it is not a read-before-write (§2.1; `files_init` stored the 0
+itself until kernel size pass 25).
 
 This replaced `[fm_full]`, a byte meaning "the next `fm_repaint` owes the
 frame too", which escalated that call to the window's whole frame rect and,
