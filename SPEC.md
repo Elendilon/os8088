@@ -277499,12 +277499,12 @@ conventional resident bytes** in `kern_mega`.
   - `+0x10` `dd ret_val`: out — 32-bit `EAX` returned by `entry_eip`
   - `+0x14` `dw fault_vec`: out — 0 on normal return, else `0x100 | vector` (`0..15`)
   - `+0x16` `dd fault_eip`: out — faulting 32-bit `EIP` when `fault_vec != 0`
-  - `+0x1A` `dd idt32_off`: 32-bit offset in `ds32` of a 4 KB scratch region (`+0x000..+0x7FF` 256-entry 32-bit IDT, `+0x800..+0x8FF` IRQ/exception/return stubs, `+0x900..+0x97F` `os88_hostcall` entry)
+  - `+0x1A` `dd idt32_off`: 32-bit offset in `ds32` of a 4 KB scratch region (`+0x000..+0x7FF` 256-entry 32-bit IDT, `+0x900` the `os88_hostcall` entry, and after it the return, exception and IRQ stubs the kernel copies there, all under `+0x1000`; `+0x800..+0x8FF` is not used since kernel size pass 25)
 - **Host callback protocol (`idt32_off + 0x900`)**: 32-bit cdecl function
   `uint32_t os88_hostcall(uint32_t fn, uint32_t a1, uint32_t a2, uint32_t a3)`.
   `SEG_CALL32` switches back to 16-bit `mega_idtr`, releases `[sch_lock]`,
   enables `IF`, and far-calls `caller_cs:host_cb` with `DS = caller_ds`,
-  `ES = MEGA_SEL_MXT`, `SI = mega_c32_hcargs` (four dwords: `fn, a1, a2, a3`).
+  `ES = MEGA_SEL_MXT`, `SI = mc3_hcargs` (four dwords: `fn, a1, a2, a3`).
   `host_cb` returns its 32-bit result in `DX:AX` via `retf`. Before resuming
   32-bit execution, `SEG_CALL32` recomputes `idtr32` from
   `mega_selbase(cs32) + idt32_off` so any pool compaction triggered during the

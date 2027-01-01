@@ -1,5 +1,23 @@
 # ksp25 mega-g: SEG_FLAT32 / SEG_CALL32, the DOS park, the resume, the init tail
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+IN HAND 1 (SEG_FLAT32 / SEG_CALL32 rewritten) is committed. **The proof
+completes**: `harness.py` (386 protected mode, the kernel's own bytes, 300
+scenarios - every return, hostcall, IRQ, all 240 exceptions, every refusal)
+prints the same line for base and new in 295, and the five that differ are
+SEG_FLAT32's refusals, which now hand DX back as it came: the SDK's own words
+("every other register kept"), where the base returned a linear high word. The
+planted break shows in 10. The knobs MEGA_DIAG, MEGA_TRAPLOG, both, and MEGA_E9
+assemble. Gates: `make mega`, `make`, stkbalance 0, ovlchk, checkdocs.
+
+kern_mega: `.mega` **-918** (the two template copies are `lodsb/stosb/loop`, +4 on the
+draft: t_asmrules refuses a REP with an override); the other kernels
+byte-identical. The old `mega_c32_*` cell equates are gone.
+
+**unicorn and QEMU check no segment limit and accept code a real 386 faults
+on: 86Box's `386sx-doom` and a 486 profile are owed before this ships.**
+
 Kernel size pass 25 (BRIEF.md), KERN_MEGA agent `mega-g`. Branch
 `ksp25-mega-g`, base `f04724c0a`. Owns `kernel/mega.inc` from the
 `SEG_FLAT32 / SEG_CALL32` banner (base line 15274) to the end,
