@@ -4532,6 +4532,9 @@ ffth:       times FFTH_SIZE db 0        ; the table's head, copied (fftab.inc)
 ffe_nfl2:   dw 0                        ; 2 x its flippers
 ffq:        times FFQ_CAP db 0          ; the card's FFC_KONST (ffphys.inc)
 ffo:        times FFO_CAP db 0          ; FFC_PROPS' fixed part
+    align 2, db 0
+ffp_swg:    times FFE_NFLMAX dw 0       ; each flipper's swing (ffp_setup), within a byte's reach of its place
+ffp_fst:    times FFE_NFLMAX dw 0       ; 1: this flipper has stopped; else where in the lists it is, or 0: the rule
 %include "ffstate.inc"
 ; the port's scratch (locals of the model's methods)
 ffp_z0:                         ; zeroed by a launch: another table's may be here
