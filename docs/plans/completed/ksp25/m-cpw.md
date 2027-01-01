@@ -1,5 +1,19 @@
 # ksp25 agent "m-cpw" - CPWIDE.DRV, the wide Control Panel's face
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+All of IN HAND (1-21) is committed as one batch. No harness: every hunk was
+re-read against its callers (the entry's registers, `os88ui_fire` takes none,
+`cpw_dwant` / `cpl_free` keep AL, the shared clamp ends in a bare `ret`), so a
+LOOK at the wide panel's pages is owed beside the rows. Gates: `make`, `make
+emu`, `make mega`, stkbalance 0, ovlchk, checkdocs. No resident byte moves.
+
+| CPWIDE.DRV | image | file (packed) |
+|---|---:|---:|
+| kern_big | 30,096 -> 29,768 (**-328**) | **-192** |
+| kern_emu | **-328** | **-172** |
+| kern_mega | **-328** | **-197** |
+
 Kernel size pass 25, MODULES. The [brief](BRIEF.md) gave this agent
 CPWIDE.DRV (`.modv` / `.modvb`): `kernel/cpwide.inc`, `cpw_bak.inc`,
 `cpw_drv.inc`, `cpw_thm.inc`, `cpw_vid.inc`, `cpw_wal.inc`, `cpwkit.inc`,

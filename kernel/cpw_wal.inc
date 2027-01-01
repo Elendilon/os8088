@@ -158,9 +158,8 @@ cpl_geo:
 ; The frame first, then the cards: a gallery's files arrive one read at a time
 ; and each is drawn as it does (SPEC.md 136.7.4)
 ; -----------------------------------------------------------------------------
-cpw_wal_paint:
-    mov byte [es:CPV_LIVE], 0   ; the page block is this page's now
-    mov byte [es:CPW_D_ON], 0
+cpw_wal_paint:                  ; (cpw_page has cleared CPV_LIVE and CPW_D_ON:
+                                ; the page block is this page's now)
     call cpd_ground             ; the ground, the page area to the status rule
     call cpl_geo
     mov ax, CPL_L               ; --- the three groups
@@ -870,15 +869,13 @@ cpl_select:
 ; -----------------------------------------------------------------------------
 ; cpw_wal_up / cpw_wal_drag - the release of Browse... or Apply, and the
 ; pointer moving with one pressed: cpt_up / cpt_drag (SPEC.md 13.8.2)
-; in:  AX = what was armed; CX/DX = the point - the SCREEN's for the release,
-;      content-relative for the drag
+; in:  AX = what was armed; CX/DX = the point, content-relative (cpw_edge
+;      makes it so for the release as for the drag)
 ; -----------------------------------------------------------------------------
 cpw_wal_drag:
     mov di, cpt_drag
     jmp short cpl_edge
 cpw_wal_up:
-    sub cx, [es:CPW_W_OX]
-    sub dx, [es:CPW_W_OY]
     mov di, cpl_edge.up
 cpl_edge:
     sub ax, CPL_ID_APL

@@ -36,15 +36,16 @@ CPWB_NOTE   equ 12              ; the status line's rows under Restore...:
                                 ; 4 of air and its 8
 
 ; --- the page block (CPW_W_PAGE, 80 bytes); CPT_PX/PY are cpt_press's ---------
-CPWB_B0     equ CPW_W_PAGE + 24 ; 4 dw: Back Up...'s rect, laid at the paint
-CPWB_B1     equ CPW_W_PAGE + 32 ; 4 dw: Restore...'s
-CPWB_NY     equ CPW_W_PAGE + 40 ; dw  the status line's top
-CPWB_NW     equ CPW_W_PAGE + 42 ; dw  the words' width, in characters
+CPWB_B0     equ CPW_W_PAGE + 24 ; dw  Back Up...'s top, laid at the paint (its
+CPWB_B1     equ CPW_W_PAGE + 26 ; dw  Restore...'s    left, width and height are
+                                ;     constants: cpwb_btn makes the rect)
+CPWB_NY     equ CPW_W_PAGE + 28 ; dw  the status line's top
+CPWB_NW     equ CPW_W_PAGE + 30 ; dw  the words' width, in characters
 %if CPWB_NW + 2 > CPW_W_PAGE + CPW_W_PAGEN || CPWB_B0 < CPT_PY + 2
   %error "cpw_bak: the Backup page's bytes leave the page block or meet cpt_press's"
 %endif
-%if CPWB_B1 != CPWB_B0 + 8
-  %error "cpw_bak: cpwb_btn finds button AL's rect at CPWB_B0 + 8 * AL"
+%if CPWB_B1 != CPWB_B0 + 2
+  %error "cpw_bak: cpwb_btn finds button AL's top at CPWB_B0 + 2 * AL"
 %endif
 
 ; -----------------------------------------------------------------------------
@@ -156,16 +157,9 @@ cpwb_group:
     inc si                      ; past the empty one
     or di, di
     jz .f
-    mov ax, CPWB_TX - 4         ; --- the button, its rect into the block
-    mov bx, dx
-    add dx, CPWB_BH - 1
-    mov cx, ax
-    add cx, CPWB_BW - 1
-    mov [es:di], ax
-    mov [es:di + 2], bx
-    mov [es:di + 4], cx
-    mov [es:di + 6], dx
-    xor di, di                  ; (SI = its label)
+    mov [es:di], dx             ; --- the button: its top into the block,
+    mov bx, dx                  ; and its rect from that (DI = 0, its look;
+    call cpwb_btn.rect          ; SI = its label)
     call cpk_button
 .sk:
     cs lodsb                    ; past the label
@@ -198,17 +192,15 @@ cpwb_group:
 cpwb_btn:
     cbw
     mov si, ax
-    mov cl, 3
-    shl si, cl
-    mov ax, [es:CPWB_B0 + si]
-    mov bx, [es:CPWB_B0 + si + 2]
-    mov cx, [es:CPWB_B0 + si + 4]
-    mov dx, [es:CPWB_B0 + si + 6]
-    or si, si
+    shl si, 1                   ; (ZF = 1: Back Up... - no `mov` writes a flag)
+    mov bx, [es:CPWB_B0 + si]   ; its top, as the paint laid it
     mov si, cpwb_s_bak
-    jz .l
+    jz .rect
     mov si, cpwb_s_res
-.l:
+.rect:                          ; BX = a button's top: the rest of its rect
+    mov ax, CPWB_TX - 4         ; (cpwb_group's entry, at the paint)
+    mov cx, CPWB_TX - 4 + CPWB_BW - 1
+    lea dx, [bx + CPWB_BH - 1]
     xor di, di
 cpwb_geo:
     ret
@@ -220,14 +212,12 @@ cpw_bak_click:
     jmp cpt_press
 
 ; cpw_bak_up / cpw_bak_drag - the release and the drag of an armed button:
-; AX = its id, CX/DX the SCREEN point (the release) or the content one (the
-; drag, cpw_edge's). The release over it is CTRL.DRV's action (CPG_BAK AL =
+; AX = its id, CX/DX the content point (cpw_edge's, for the release as for
+; the drag). The release over it is CTRL.DRV's action (CPG_BAK AL =
 ; 0 / 1); when that opened no dialog - a Restore... that wrote the held
 ; backup, or found the system disk still missing - the status line is drawn
 ; again to say so
 cpw_bak_up:
-    sub cx, [es:CPW_W_OX]
-    sub dx, [es:CPW_W_OY]
     mov di, cpwb_edge.bup
     jmp short cpwb_edge
 cpw_bak_drag:

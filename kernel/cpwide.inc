@@ -58,8 +58,9 @@ CPW_W_LSEL  equ cpw_wa + 17     ; db  the record the header and page last drew
 CPW_W_FULL  equ cpw_wa + 18     ; db  1 inside a full list paint (cpw_lrow)
 CPW_W_KIT   equ cpw_wa + 20     ; 12 bytes: the kit's scratch (cpwkit.inc)
 CPW_W_LIST  equ cpw_wa + 32     ; the list's entries, CPW_LMAX x 4 bytes:
-CPW_LMAX    equ 28              ;   +0 db 80h|heading or 0, +1 db the record,
-                                ;   +2 dw the entry's top, content-relative
+CPW_LMAX    equ 28              ;   +0 db 80h|heading, or the record (under
+                                ;   80h), +1 nobody's, +2 dw the entry's top,
+                                ;   content-relative
 CPW_W_STR   equ CPW_W_LIST + CPW_LMAX * 4   ; +144: a composed line, 96 bytes
 CPW_W_PAGE  equ CPW_W_STR + 96  ; +240: THE PAGE BLOCK, 80 bytes, the page
 CPW_W_PAGEN equ 80              ;   SHOWING owns whole: each wide page lays its
@@ -164,11 +165,12 @@ cpw_ev:
     push cx
     push bx
     push ax
-    mov di, sp                  ; [ss:di+12] = the caller's ES
     cmp bp, CWV_OPEN
     je .go
     cmp word [cs:cpw_dseg], 0
     je .out                     ; no face: nothing to do (CF = 0 from the cmp)
+    mov ax, es                  ; the caller's ES, for the gate (AX is banked:
+                                ; it comes back off the stack below)
     PUSH_CSDATA                 ; ES = this image as DATA, MADE AT EVERY EVENT
     pop es                      ; and not the open's stored view, which on
                                 ; kern_mega was found holding 9500h, a
@@ -178,8 +180,9 @@ cpw_ev:
                                 ; 2026-11-28). CS is always current, so a view
                                 ; made from it cannot be stale whatever moved;
                                 ; cpw_dseg is the open's flag
-    push word [ss:di+12]
-    pop word [es:CPW_W_ES0]
+    mov [es:CPW_W_ES0], ax
+    pop ax                      ; the event's own AX again
+    push ax
     cmp bp, CWV_WIN
     jae .go
     mov [es:CPW_W_WIN], si
@@ -260,7 +263,22 @@ cpw_open:
     pop es                      ; writable alias of its code selector)
     mov [es:cpw_dseg], es       ; (through the view itself: no CSDO, which
                                 ; on kern_mega is a far call - vsp1)
-    call cpw_tbuild             ; the icons' plane table (cpw_iplan)
+    xor bx, bx                  ; --- cpw_tp, the icons' plane table
+.t:                             ; (cpw_iplan): byte b's two pixels (b's high
+    mov dl, bl                  ; nibble the left) as four fields, plane 0's
+    mov dh, bl                  ; at bits 7..6 down to plane 3's at 1..0, each
+    mov cl, 4                   ; field the left pixel's bit then the right's.
+    shr dh, cl                  ; Written in here, its one caller (kernel size
+    mov cx, 4                   ; pass 25): every register it spends is loaded
+.p:                             ; again below or is cpw_ev's to restore
+    shr dh, 1
+    rcl ah, 1
+    shr dl, 1
+    rcl ah, 1
+    loop .p
+    mov [es:bx + cpw_tp], ah
+    inc bl
+    jnz .t
     mov di, cpw_wa              ; the working area, zeroed
     mov cx, CPW_WAN / 2
     xor ax, ax                  ; (CF = 0: the answer - stosw writes no flag)
@@ -269,11 +287,10 @@ cpw_open:
     ; fall into cpw_dall: CF = 0 rides through its stores
 
 ; cpw_dall - the damage is EVERYTHING: what every path but cpw_paint draws
-; under (a page change, a list event, a click). Keeps all, the flags too
-; (`mov`, never `xor`: CF = 0 from cpw_open rides through; DF = 0 as ever)
+; under (a page change, a list event, a click). Keeps the flags (`mov`, never
+; `xor`: CF = 0 from cpw_open rides through; DF = 0 as ever); AX DI spent -
+; it is the last thing cpw_open and cpw_paint do, and cpw_ev restores both
 cpw_dall:
-    push ax
-    push di
     mov di, CPW_W_DMG
     mov ax, 0
     stosw                       ; left, top: 0
@@ -281,8 +298,6 @@ cpw_dall:
     mov ax, 7FFFh
     stosw                       ; right, bottom: everything
     stosw
-    pop di
-    pop ax
     ret
 
 ; -----------------------------------------------------------------------------
@@ -342,23 +357,30 @@ cpw_stage:
 
 ; -----------------------------------------------------------------------------
 ; cpw_org - the window's content box into the working area
-; in:  [es:CPW_W_WIN]. out: nothing; every register kept
+; in:  [es:CPW_W_WIN]. out: nothing; DI spent (no caller holds one across
+;      it), every other register kept
 ; -----------------------------------------------------------------------------
+%if CPW_W_OY != CPW_W_OX + 2 || CPW_W_CW != CPW_W_OX + 4 || CPW_W_CH != CPW_W_OX + 6
+  %error "cpwide: cpw_org stores OX, OY, CW and CH as one run"
+%endif
 cpw_org:
     push ax
     push bx
     push dx
     mov bx, [es:CPW_W_WIN]
     call KERNEL_SEG:cw_wm_content   ; AX/DX = the content's top left
-    mov [es:CPW_W_OX], ax
-    mov [es:CPW_W_OY], dx
+    mov di, CPW_W_OX            ; OX, OY, CW, CH: one run (kernel size pass
+    cld                         ; 25; the `cld` because a tick's path had no
+    stosw                       ; string op before this one)
+    xchg ax, dx
+    stosw
     mov ax, [bx+W_W]
     dec ax
     dec ax
-    mov [es:CPW_W_CW], ax
+    stosw
     mov ax, [bx+W_H]
     sub ax, TITLE_H + 1
-    mov [es:CPW_W_CH], ax
+    stosw
     pop dx
     pop bx
     pop ax
@@ -556,8 +578,8 @@ cpw_small:
 
 ; -----------------------------------------------------------------------------
 ; cpw_lbuild - lay the page list out: its entries into [es:CPW_W_LIST]
-; in:  nothing. out: [es:CPW_W_NL]; SI kept, AX BX CX DX DI BP spent (no
-;      caller keeps one across it: each reloads, or the status line spends it)
+; in:  nothing. out: [es:CPW_W_NL]; AX BX CX DX SI DI BP spent (no caller
+;      keeps one across it: each reloads, or the status line spends it)
 ;
 ; The groups are cpw_lay's, in the image; a record the compact face hides
 ; (SPEC.md 31.10.1 - [cp_hide]) is hidden here too, and the driver-owned pages
@@ -566,10 +588,9 @@ cpw_small:
 ; scroll; it holds 13 static rows and six driver pages at 640x480).
 ; -----------------------------------------------------------------------------
 cpw_lbuild:
-    push si
     call cpw_sty
     sub ax, CPW_RH + 1
-    mov bp, ax                  ; BP = the lowest top a row may have
+    xchg ax, bp                 ; BP = the lowest top a row may have
     mov di, CPW_W_LIST
     mov dx, CPW_LT0             ; DX = the next entry's top
     xor cx, cx                  ; CL = entries (DI past them)
@@ -585,18 +606,16 @@ cpw_lbuild:
     je .h1                      ; first
     add dx, CPW_GG
 .h1:
-    mov ah, 0
     call .put
     add dx, CPW_HH + CPW_HG
     jmp short .next
 .rec:
     cmp al, 8                   ; --- a static row, unless the compact face
     jae .show                   ; hides it (records 8+ never are)
-    push cx
-    mov cl, al
     mov bl, 1
-    shl bl, cl
-    pop cx
+    xchg ax, cx                 ; (CL = the record for the one shift; AL and
+    shl bl, cl                  ; the count come straight back)
+    xchg ax, cx
     test [cp_hide], bl
     jnz .next
 .show:
@@ -611,30 +630,26 @@ cpw_lbuild:
     dec bl
     js .next
     call .row
-    inc al
+    inc ax                      ; (a record: under 128, so AL alone moves)
     jmp short .dl
 .done:
     mov [es:CPW_W_NL], cl
-    pop si
     ret
 .row:                           ; AL = the record: one row, if it fits
     cmp dx, bp
     jg .full
-    mov ah, al
-    mov al, 0
     call .put
-    mov al, ah
     add dx, CPW_RH
 .full:
     ret
-.put:                           ; AL = 80h|heading or 0, AH = the record;
-    cmp cl, CPW_LMAX            ; AX and DX kept
+.put:                           ; AL = 80h|heading or the record (its word's
+    cmp cl, CPW_LMAX            ; high byte is nobody's); AX and DX kept
     jae .pr
     stosw
     xchg ax, dx
     stosw                       ; +2: the top
     xchg ax, dx
-    inc cl
+    inc cx                      ; (CH = 0: the count is CL)
 .pr:
     ret
 
@@ -667,8 +682,7 @@ cpw_list:
     mov al, [es:si]
     test al, 0x80
     jnz .head
-    mov al, [es:si+1]
-    cmp al, [cp_sel]
+    cmp al, [cp_sel]            ; (a record)
     jne .gn
     call .ground                ; the selected bar: the ground above it,
     mov byte [gfx_color], CBLUE ; then the bar
@@ -678,11 +692,10 @@ cpw_list:
     add bx, CPW_RH - 1
     jmp short .gn
 .head:                          ; a heading: dark grey words on the ground,
-    and al, 0x7F                ; its text rows laid as the run and its two
+    shl al, 1                   ; its text rows laid as the run and its two
     cbw                         ; margins, the rows round them the ground's
-    add ax, ax
-    xchg di, ax                 ; DI = the heading's index, a word (cpw_fill
-    add dx, 3                   ; keeps it)
+    xchg di, ax                 ; DI = the heading's index, a word - bit 7
+    add dx, 3                   ; shifted out (cpw_fill keeps it)
     call .ground
     push si
     push cx
@@ -771,7 +784,7 @@ cpw_lrow:
     push cx
     push si
     mov dx, [es:si+2]           ; DX = the row's top
-    mov al, [es:si+1]           ; AL = its record
+    mov al, [es:si]             ; AL = its record
     mov di, (CWHITE << 8) | CBLUE   ; DI = ink : ground, selected...
     cmp al, [cp_sel]
     je .full
@@ -937,7 +950,7 @@ cpw_hdr:
     call cpw_gate               ; 31.9.4): AX:SI in its segment, CF = 1 none
     jc .ln
     push ds                     ; ...copied into the icon buffer (free now
-    push cx                     ; the icon is down) because the font reads
+                                ; the icon is down) because the font reads
     mov ds, ax                  ; through DS and cp_sbuf holds 27 characters
     mov di, CPW_W_ICON          ; (DI: the generic line is not wanted)
     mov cx, CPW_LINEMAX
@@ -947,8 +960,7 @@ cpw_hdr:
     or al, al
     loopnz .cl
     mov byte [es:di-1], 0       ; bound hit: terminate (a no-op on the NUL)
-    pop cx
-    pop ds
+    pop ds                      ; (CX is .lr's to load)
     mov si, CPW_W_ICON
     mov bl, 2                   ; BL = 2: the line is the window's (ES)
     jmp short .lr
@@ -974,16 +986,24 @@ cpw_hdr:
 cpw_page:
     mov al, [cp_sel]            ; AL = the page (no paint's input)
 %ifdef WAL_PAGE
-    cmp al, CP_IWAL             ; the Wallpaper page (136.7); any other page
-    je cpw_wal_paint            ; gives its claim back
+    cmp al, CP_IWAL             ; the Wallpaper page (136.7) keeps its claim;
+    je .nf                      ; any other page gives it back
     call cpl_free               ; (AL kept)
+.nf:
 %endif
     cmp al, CP_IVID             ; the Display page draws itself (135.9)...
-    je .vid
+    je .don
     mov byte [es:CPV_LIVE], 0   ; ...and builds itself afresh after another
     call cpw_dwant              ; CF = 0: the Drivers list - its own page,
     jnc cpd_paint               ; which asks CPW_D_ON whether this is a fresh
-    mov byte [es:CPW_D_ON], 0   ; entry (135.5.1): any other page clears it
+.don:                           ; entry (135.5.1): any other page clears it -
+    mov byte [es:CPW_D_ON], 0   ; ONE store for them all (kernel size pass 25)
+    cmp al, CP_IVID
+    je cpv_page
+%ifdef WAL_PAGE
+    cmp al, CP_IWAL
+    je cpw_wal_paint
+%endif
     cmp al, CP_ITHM
     je cpw_thm_paint            ; the Theme page is drawn natively (135.11)
     cmp al, CP_IBAK
@@ -998,9 +1018,6 @@ cpw_page:
     call cpw_wfillr
     mov bx, CPW_HB              ; ...and the ground under it: the pages'
     jmp cpd_groundb             ; ground from the hosted rect's foot
-.vid:
-    mov byte [es:CPW_D_ON], 0
-    jmp cpv_page
 
 ; -----------------------------------------------------------------------------
 ; cpw_dsync - after a hosted page acted: the Drivers page comes back when its
@@ -1200,7 +1217,7 @@ cpw_click:
 .none:
     ret
 .hit:
-    mov al, [es:si+1]
+    mov al, [es:si]
     cmp al, [cp_sel]
     je .none                    ; already showing
     ; fall into cpw_select
@@ -1231,23 +1248,19 @@ cpw_select:
     call cpw_hdr
     jmp cpw_page
 
-; cpw_lfind - record AL -> ES:SI = its list entry; CF = 1 not shown
+; cpw_lfind - record AL -> ES:SI = its list entry; CF = 1 not shown. CX
+; spent (cpw_select's, which holds nothing in it)
 cpw_lfind:
-    push cx
     call cpw_lent
     jcxz .no
 .l:
-    test byte [es:si], 0x80
-    jnz .n
-    cmp [es:si+1], al
-    je .yes
-.n:
+    cmp [es:si], al             ; (a heading's byte is 80h and up, a record
+    je .yes                     ; under it: no heading answers)
     add si, 4
     loop .l
 .no:
     stc
 .yes:                           ; (`cmp` equal leaves CF = 0)
-    pop cx
     ret
 
 ; -----------------------------------------------------------------------------
@@ -1261,7 +1274,9 @@ cpw_lfind:
 ; (SPEC.md 13.8.2): a drag off it draws it up, a drag back on draws it down
 ; again, and [CPW_W_LIT] is what the glass shows, so a pointer moving inside
 ; or outside it costs a compare and no pixels. The page answers "is this
-; content point over control AX" and draws the change.
+; content point over control AX" and draws the change. A wide control's page
+; is handed the point CONTENT-relative on both edges, and its release finds
+; the control disarmed (os88ui_fire's AX), the Display page's like the rest.
 ; -----------------------------------------------------------------------------
 cpw_up:
     mov ah, CPG_HUP
@@ -1296,11 +1311,11 @@ cpw_edge:
     jmp cpw_dsync
 .wide:
     pop bx                      ; BH = the edge, AX = the armed control
+    sub cx, [es:CPW_W_OX]       ; the point, content-relative: a drag's and
+    sub dx, [es:CPW_W_OY]       ; a release's alike (kernel size pass 25)
     cmp bh, CPG_HUP
     je .up
-    sub cx, [es:CPW_W_OX]       ; --- the drag: the point, content-relative
-    sub dx, [es:CPW_W_OY]
-    cmp byte [cp_sel], CP_IVID
+    cmp byte [cp_sel], CP_IVID  ; --- the drag
     je cpv_drag
     cmp byte [cp_sel], CP_ITHM
     je cpw_thm_drag
@@ -1313,9 +1328,9 @@ cpw_edge:
     jmp cpd_drag
 .up:
     mov byte [es:CPW_W_LIT], 0  ; the release puts it up, whatever it does
+    CPWC os88ui_fire            ; a wide control's release: disarmed, and the
     cmp byte [cp_sel], CP_IVID  ; the Display page's controls (135.9.5)
     je cpv_up
-    CPWC os88ui_fire            ; a wide control's release: disarmed, and the
 %ifdef WAL_PAGE                 ; page's to act on - the Wallpaper page's
     cmp byte [cp_sel], CP_IWAL  ; buttons (136.7.3), the Theme page's (135.11),
     je cpw_wal_up               ; else the Drivers page's (135.8)
@@ -1331,10 +1346,22 @@ cpw_edge:
     cmp byte [cp_sel], CP_IVID
     jne .tb
     mov bx, CPV_TB
-.tb:
-    cmp ah, CPG_HUP
-    je cpk_tbdrop
-    jmp cpk_tbdrag
+.tb:                            ; --- its movement and its release (SPEC.md
+    push bx                     ; 13.10.5). The element moves the thumb under
+    call cpk_tbsb               ; the hand on every movement and answers when
+    cmp ah, CPG_HUP             ; the RATE (CPK_SBRATE) owes the view a
+    je .tdrop                   ; commit; the release commits where the hand
+    CPWC os88ui_sbtrack         ; stopped, unconditionally, so a position the
+    jmp short .tgo              ; rate refused is never lost. BX = the bar
+.tdrop:                         ; (cpk_tbsb keeps AX and writes no flag that
+    CPWC os88ui_sbdrop          ; is read); CF = 1: nothing owed yet, or not
+.tgo:                           ; this bar's - spent, and nothing to land
+    pop bx
+    jc .r
+    cmp ax, [es:bx+CPKT_TOP]
+    je .r
+    mov [es:bx+CPKT_TOP], ax    ; the view follows: the rows alone - the
+    jmp cpk_tbrows              ; thumb is already there
 %endif
 .r:
     ret
@@ -1344,10 +1371,8 @@ cpw_edge:
 ; shows (nothing to draw); else [CPW_W_LIT] = AL and ZF = 0. Keeps all
 cpw_lit:
     cmp al, [es:CPW_W_LIT]
-    je .r
-    mov [es:CPW_W_LIT], al
-.r:
-    ret
+    mov [es:CPW_W_LIT], al      ; (the same byte over itself when they agree:
+    ret                         ; a `mov` writes no flag)
 
 ; cpw_key - CWV_KEY: AX = the key, SI = the window. The Drivers page's, or the
 ; hosted page's.
@@ -1408,11 +1433,8 @@ cpw_listev:
     call cpw_status
     mov al, [cp_sel]
     cmp al, [es:CPW_W_LSEL]
-    je .same
-    xor al, al
-    call cpw_hdr
-    jmp cpw_page
-.same:
+    jne cpw_select.hdr          ; the header and the page, as a selection
+                                ; brings them
     cmp byte [es:CPW_D_ON], 0   ; a driver came up or went by itself: the
     je .r                       ; Drivers page's rows and its DETAILS
     call cpd_build              ; (the same rows: a driver's coming or going
@@ -1506,6 +1528,25 @@ cpw_s_st3:  db ' drivers loaded - settings saved when the panel closes', 0
 
 ; KGO_PAIR's hop for this image (kernel.asm): cpw_kgo / cpw_cgo
 KGO_PAIR cpw
+
+; -----------------------------------------------------------------------------
+; cpd_ground - the page area's white ground, from y CPW_BY (or, entered at
+; cpd_groundb, from y BX) to the status line's rule: the one fill each wide
+; page drawn natively lays first (the Theme page's too). HERE, in cpw_fill's
+; short reach (kernel size pass 25)
+; in:  nothing (BX). out: nothing; AX CX DX spent
+; -----------------------------------------------------------------------------
+cpd_ground:
+    mov bx, CPW_BY
+cpd_groundb:
+    call cpw_sty2               ; DX = the last row above the rule
+    mov byte [gfx_color], CWHITE
+    mov ax, CPW_PX
+    mov cx, [es:CPW_W_CW]
+    dec cx
+    call cpw_dclip              ; ...as far as this paint's damage reaches
+    jnc cpw_fill
+    ret
 
 ; cpw_wfillr - cpw_wfill out to the content's right edge: CX = the width - 1
 ; (and so out); cpw_wfill - cpw_fill in white: [gfx_color] = CWHITE. Both
@@ -1769,36 +1810,6 @@ cpw_iplan:
     mov bp, dx
     mov cl, 11
     shr bp, cl                  ; BP = side / 8, the row stride
-    ret
-
-; cpw_tbuild - cpw_tp: byte b's two pixels (b's high nibble the left) as
-; four fields, plane 0's at bits 7..6 down to plane 3's at 1..0, each
-; field the left pixel's bit then the right's. Every register kept
-cpw_tbuild:
-    push ax
-    push bx
-    push cx
-    push dx
-    xor bx, bx
-.t:
-    mov dl, bl
-    mov dh, bl
-    mov cl, 4
-    shr dh, cl
-    mov cx, 4
-.p:
-    shr dh, 1
-    rcl ah, 1
-    shr dl, 1
-    rcl ah, 1
-    loop .p
-    mov [es:bx + cpw_tp], ah
-    inc bl
-    jnz .t
-    pop dx
-    pop cx
-    pop bx
-    pop ax
     ret
 
     align 2, db 0               ; (on a word, as it has always been)
