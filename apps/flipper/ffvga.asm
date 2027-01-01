@@ -2201,7 +2201,11 @@ ffv_v_dshow:
 ffv_v_half:                     ; (but with a cast, for a piece of it: ffcast.inc)
     FF_VERB_IN
     cld
+%ifdef FF_TEST
     call ffv_cst_go
+%else
+    stc                         ; (nobody asks: no FFKF_AHD)
+%endif
     FF_VERB_OUT
 
 ffv_v_dlate:
@@ -2310,12 +2314,16 @@ ffv_v_pose:
     ja .put
     call ffv_loose              ; (FFV_LOOSE: ffloose.inc)
     jmp short .out
+%ifdef FF_TEST
 .cast:
     call ffv_cst                ; (FFV_CAST: ffcast.inc)
     jmp short .out
+%endif
 .put:                           ; INTO THE STORE (FFV_PUT): CX words a plane from ES:SI to
     cmp ah, FFV_CAST            ; DI, plane after plane. Write mode 0, as it is found
+%ifdef FF_TEST
     je .cast
+%endif
     ja .spout
     jcxz .owes
     mov bx, cx
@@ -2749,21 +2757,32 @@ ffv_bpatch:
     mov al, cl
     call ffv_bent
 .bands:
-    mov al, [bx + FFBD_N]
+    mov al, [bx + FFBD_N]       ; BP = past the last of them
+    mov ah, FFBB_SIZE
+    mul ah
     lea bx, [bx + FFBD_B]
+    mov bp, bx
+    add bp, ax
 .b:
-    push ax
-    push bx
     mov cx, [bx + FFBB_X]       ; CL = x, CH = y
     mov dx, [bx + FFBB_W]       ; DL = w, DH = h
+    mov al, ch                  ; ITS LINES FIRST: a ball's box is a third of a flipper's high, and most bands are
+    cmp al, [ffv_bhi]           ; none of it (..by the lines of the common part: [ffv_blo] to [ffv_bhi])
+    jae .bn
+    add al, dh
+    cmp al, [ffv_blo]
+    jbe .bn
     xchg ch, dl                 ; CH = w, DL = y
+    push bx
+    push bp
     mov di, [bx + FFBB_AT]
     call .cut
+    pop bp
     pop bx
-    pop ax
-    add bx, FFBB_SIZE
-    dec al
-    jnz .b
+.bn:
+    add bx, byte FFBB_SIZE
+    cmp bx, bp
+    jb .b
     ret
 .cut:                           ; a band - CL its x, CH its w, DL its y, DH its h,
     mov al, cl                  ; DI its bytes - cut to the common part and
@@ -2779,7 +2798,7 @@ ffv_bpatch:
 .c2:
     sub ah, al
     jbe .cr
-    mov bl, dl                  ; ...BL its first line, BH how many
+    mov bl, dl                  ; ...BL its first line, BH how many (1 up)
     cmp bl, [ffv_blo]
     jae .c3
     mov bl, [ffv_blo]
@@ -2791,7 +2810,6 @@ ffv_bpatch:
     mov bh, [ffv_bhi]
 .c4:
     sub bh, bl
-    jbe .cr
     mov bp, ax                  ; from: (line - y) x w + (x's) ...
     mov al, bl
     sub al, dl
@@ -2825,7 +2843,11 @@ ffv_bpatch:
 %include "ffband.inc"
 %define FFLO_VGA
 %include "ffloose.inc"
+; WHAT STANDS IN ONE PLACE, ITS POSES IN RAM (FLIPPER-SPEC 121): no table that ships has it, and its test's has the
+; test build (ff8cast.asm)
+%ifdef FF_TEST
 %include "ffcast.inc"
+%endif
 %include "ffvspout.inc"
 
 ; -----------------------------------------------------------------------------

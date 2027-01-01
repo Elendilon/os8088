@@ -193,7 +193,7 @@ def dark_displays(rows, sx, line, lines):
 # --------------------------------------------------------------------------
 # the flippers (FLIPPER-SPEC 13)
 # --------------------------------------------------------------------------
-NPOSE = 6                                        # a flipper's poses, rest to up
+NPOSE = 6                                        # a flipper's poses, rest to up (5 or 6 on any table: ffeng.asm ffe_poses .pose)
 FLIP_STORE = 672                                 # the VGA's pose store: its first VRAM line
 _FLIPS = {}
 
@@ -1677,11 +1677,9 @@ def konst_chunk(card):
             raise SystemExit("fftable: the constant %s = %d does not fit a word" % (n, vals[n]))
         out += struct.pack("<H", vals[n])
     used = set(A["FFQ_ORDER"]) | {"SWING", "RATE", "PL_V"}
-    # FBOX_FIT is ported (ffphys.inc ffp_setup builds either box from the
-    # constants here, FLIPPER-SPEC 25): the engine follows the model's switch
-    if K.get("CAP_SCALE"):
-        raise SystemExit("fftable: the model has CAP_SCALE on, and the engine's strike "
-                         "(apps/flipper/ffphys.inc) is the model with it off")
+    if K.get("CAP_SCALE") or not K["FBOX_FIT"]:
+        raise SystemExit("fftable: the model has CAP_SCALE on or FBOX_FIT off, and the engine's strike "
+                         "(apps/flipper/ffphys.inc) is the model with the one off and the other on")
     if K["FBOX"] > 32000 - 256 or K["FBOX_PAD"] > 8192:
         raise SystemExit("fftable: FBOX or FBOX_PAD is past what the engine's 16-bit box test holds")
     extra = sorted(set(K) - used)

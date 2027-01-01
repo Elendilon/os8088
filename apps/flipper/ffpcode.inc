@@ -8,8 +8,10 @@
 ; bytes are MOVSWs one after another: half the clocks. WHAT DIFFERS BETWEEN TWO POSES IS THE SAME BOTH
 ; WAYS, so a pair has one code, and which of the two it writes is where DS:SI begins.
 ; The code is made at the launch, from the poses, into a claim that is there where memory is over
-; ([ffv_pcs], 0: none; the spine's ff_ballmore), for poses next to each other, till the claim is
-; full: of 374 changes counted in a flipping game one was another. A pair with no code goes by its spans, as every pair did.
+; ([ffv_pcs], 0: none; the spine's ff_ballmore), for poses next to each other, which are 99 of EIGHT WAYS'
+; 100 changes; and behind those, where a flipper has six poses, for the others it goes through (FFPV_MORE):
+; 23 to 48 changes of 100 on the other three tables are not to the next pose. Till the claim is
+; full, the commonest first. A pair with no code goes by its spans, as every pair did.
 ;
 ; The claim: a word a pair, flipper after flipper (b (b - 1) / 2 + a, a < b), 0 for none, else its record:
 ;   byte  the first ring row of its box with a line that differs; byte: the one past the last
@@ -66,9 +68,33 @@ ffv_pmake:
     inc bx
     cmp bx, [ffv_nfl]
     jb .f
-    ret
+    cmp byte [ffv_fj + FFJ_NPOSE], 6
+    jne .none
+    mov si, .more
+.m:                             ; (every flipper's of one pair, then the next pair's)
+    lodsw
+    mov [ffv_pca], al
+    mov [ffv_pcb], ah
+    push si
+    xor bx, bx
+.mf:
+    push bx
+    call .pair
+    pop bx
+    inc bx
+    cmp bx, [ffv_nfl]
+    jb .mf
+    pop si
+    cmp si, .moree
+    jb .m
 .none:
     ret
+.more:                          ; the commonest in twelve games' late images first (all others: under 3
+    db 0, 2, 3, 5, 2, 5         ; of 100 changes, but 640K's 1 to 3 and 2 to 4)
+%if FV_KIND = FFK_HERC
+    db 0, 3                     ; (a CGA has a step more an image: there it is ESCAPEMENT's alone, and a
+%endif                          ; sixth of a second of every launch)
+.moree:
 .pair:                          ; flipper BX, poses [ffv_pca] and [ffv_pcb]
     call ffv_recsi
     cmp word [si + FFJF_H], (FFPV_TMP / FFPV_ROW - 3) * FV_RL
