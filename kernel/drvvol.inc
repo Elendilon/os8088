@@ -42,6 +42,11 @@
 ; stand here on media that cannot have changed there is no mount at all.
 ; Anything else re-validates the volume as every mount does (SPEC.md 18.3).
 ; -----------------------------------------------------------------------------
+%ifdef OS88_REDIR
+%if FSV_READAT != FSV_READ * 2
+  %error "dsk_read_chain_x's redirected arm makes FSV_READAT out of FSV_READ with one `shl bp, 1`"
+%endif
+%endif
 section .cold                   ; ...and back: drv_mounted is CTRL.DRV's too
 drv_mounted:
     push ax
@@ -303,11 +308,14 @@ drv_find:
     mov dh, 0
 .plain:
 %endif
-    test dx, dx
-    jnz .no
-    mov ax, cx                  ; CF = 0 from the `test`, which `mov` keeps -
-    CLC_OR_STC .no              ; ...and SKIPF1's own `test` says it again,
-                                ; over the refusal's `stc` (kernel size pass
-                                ; 17, -1: .no jumped back here)
+    mov ax, cx                  ; the size - and THE HIGH WORD'S `neg` IS THE
+    neg dx                      ; ANSWER: CF = 1 exactly when it is not 0,
+.no:                            ; which is "not one of ours", and dskw_stat_x's
+                                ; own refusal arrives with CF = 1 as it is. DX
+                                ; is popped next. (Kernel size pass 25, -4: a
+                                ; test, a branch and a CLC_OR_STC. On the
+                                ; over-64KB refusal AX is the low word now,
+                                ; where it was the attribute: a clobber either
+                                ; way, and every caller reads CF first)
     jmp dskw_isempty.out        ; the same five pops (size pass 10, -3)
 section .text                   ; SPEC.md 1: every file ends where it began
