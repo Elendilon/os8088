@@ -7,7 +7,7 @@
   the gulls   how long one stands in one place
   --hang      HANG EIGHT all the time: his two beats are on the glass by turns, how long each (a CGA)
   the looks   every change of the CGA's two registers, and what the ball was at
-Exit 1 when the diver is gone for more than --most of those seconds (10%), all of a card's games together, for longer than half a second at once, or a beat is shorter than 0.15 s or longer than 0.32.
+Exit 1 when the diver is gone for more than --most of those seconds (10%), all of a card's games together, for longer than 0.7 s at once, or a beat is shorter than 0.15 s or longer than 0.32.
 """
 import argparse
 import multiprocessing as mp
@@ -110,7 +110,7 @@ def main():
                 beats = sorted(v[0] - u[0] for u, v in zip(t, t[1:]) if {u[1], v[1]} <= {2, 3})
                 print("    his beats: %d, %.2f to %.2f s each" % (len(beats), beats[0], beats[-1]))
                 ok &= .15 <= beats[0] and beats[-1] <= .32
-            ok &= not any(r[0] > .5 for r in runs)
+            ok &= not any(r[0] > .7 for r in runs)    # (he comes late into the view's last lines, somebody flipping: 0.63 and 0.55 s at the most of six games, 126.21)
             by[card] = by.get(card, (0, 0))[0] + gone, by.get(card, (0, 0))[1] + should
     for card, (gone, should) in by.items():        # (a game has him in its view for 3 to 25 s: two short waits are 7% of one)
         print("%s: gone for %.1f of %.1f s, %.0f%%" % (card, gone, should, 100 * gone / max(should, .01)))

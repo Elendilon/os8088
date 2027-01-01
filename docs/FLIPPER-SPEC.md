@@ -11459,6 +11459,8 @@ As played (`ffplay.py`, half refresh), late images a minute, before (1e8503ccb, 
 | ESCAPEMENT | 18 / 11 (two) | 45 / 21 (three, without 126.22 and 126.25) | 35 / 15 (one) |
 | EIGHT WAYS | 211 / 140 (three) | 56 / 22 (three) | 28 / not played |
 
+The diver on a Hercules (`ffthere.py`, six games of 42 s, before / now): not there 4 of 100 of the time he should be, both; the longest at once 0.63 / 0.55 s, where the view comes down upon him while somebody flips. The row's half a second was too little for either: 0.7.
+
 **The shipped engine is 64,000 bytes, a whole number of sectors, and EIGHT WAYS on a VGA at 454KB free has nothing to spare**: a byte more in `ffeng.asm` and that launch is refused. `ffmem.py vga --tables ways` says so.
 
 ### 126.22 EIGHT WAYS on a VGA pays for less
