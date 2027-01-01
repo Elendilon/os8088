@@ -91,12 +91,21 @@ osapi_wm_desk_x:
 desk_need:
     push ax
     push word [drv_vol_cwd]     ; the OUTER bracket's pair...
+%ifdef OS88_FAT32
+    push word [drv_vol_cwd+2]   ; ...and the cluster's high word, which
+%endif                          ; mod_need's own drv_vol_bank writes too:
+                                ; without it a launch from a folder past
+                                ; cluster 65,535 came back to another one
+                                ; (kernel size pass 25, +8 on kern_mega)
     mov al, [drv_vol_drv]
     push ax
     mov al, MOD_DESK
     call mod_need               ; preserves every register; CF is the answer
     pop ax                      ; ...put back for its restore (neither `pop`
     mov [drv_vol_drv], al       ; nor `mov` writes a flag)
+%ifdef OS88_FAT32
+    pop word [drv_vol_cwd+2]
+%endif
     pop word [drv_vol_cwd]
     pop ax
     retf
