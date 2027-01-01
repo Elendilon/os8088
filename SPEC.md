@@ -40553,6 +40553,13 @@ special-cased to 128 sectors rather than none. A cap of **zero** sectors is
 only reachable from a base that is not 512-aligned, which §2.4 forbids; it is
 floored to 1 anyway, which is precisely the old behaviour for that buffer.
 
+`dsk_runcap` is a BLOCK and not a routine (kernel size pass 25): it had one
+caller, and it stands at the head of `dsk_xfer`'s `.nocache`, ahead of the CHS
+arithmetic, where AX, CX and DX are free - so it banks nothing and is neither
+called nor returned from. Its answer rides in BP to `.runtrk`, which takes
+the smaller of it and the track's run. The symbol is kept as an equ on the
+block's first instruction (`tests/unit/t_hotpar.py` pins its parity).
+
 **The count the BIOS RETURNS is the count that happened.** `AH=02h`/`03h`
 answer with `AL` = the sectors actually transferred, and that is **not always
 the number requested**: a real BIOS reports what the FDC really moved, and a
@@ -275820,7 +275827,9 @@ it): **+65 resident** on `kern_big` and on `kern_mega`.
   - the removable test, 7;
   - `drv_blob_of` +5;
   - a never-executed parity byte after `dsk_vol_fixed_x`, so `dsk_next_clus_x`
-    and the rest behind keep their measured parity (`t_hotpar`).
+    and the rest behind keep their measured parity (`t_hotpar`). (That byte
+    went again in kernel size pass 25: its cuts between `dsk_runcap` and
+    `dsk_next_clus_x` are odd with it and even without.)
 
 Rung headroom, before → after:
 

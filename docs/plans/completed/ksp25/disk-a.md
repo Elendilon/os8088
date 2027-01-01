@@ -11,6 +11,23 @@ untouched; no module image changed.
 is written so that another agent can take the area over cold. The code edits
 it describes were UNCOMMITTED when it was written - see IN HAND.
 
+## LANDED (2027-01-01, landing agent land-a) - supersedes BASE AND TIP / IN HAND
+
+All of IN HAND (items 1 to 20) is TAKEN as written. Assembled (`secs.py`),
+`.cold` only: **kern_big -48**, **kern_small -36**, **kern_emu -45**,
+**kern_mega -48**. Every hunk was re-read.
+
+Items 18 and 19, which had not been A/B'd on every kernel, are: `xfer.py`
+over the base's and the tip's assembled `dsk_xfer`, 1,700 trials on kern_big,
+700 on kern_small, 700 on kern_mega - the `int 13h` log, every register, CF,
+the disk cells, `dsk_dpt`, `.lowbss` and the buffers. 0 differences on
+kern_big. On kern_small 2 and on kern_mega 1 of the trials with a buffer in
+the HMA were reported: those are the harness's own (its `int 13h` wraps the
+transfer onto the vector table and the run crashes in the BASE as it does in
+the tip; every call up to the crash is the same). `make`'s `hotpar` holds the
+parity of `dsk_xfer`, `dsk_runcap` (the equ) and `dsk_next_clus_x`. Item 19's
+open question: kern_mega's `jc .drverr` is left relaxed (+3, counted).
+
 ## BASE AND TIP
 
 Nothing committed yet. The uncommitted tree, ASSEMBLED
