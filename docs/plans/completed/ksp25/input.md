@@ -1,5 +1,28 @@
 # ksp25 agent "input" - the mouse, the keyboard, the cursor and the serial lease
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+Items 1-9 and 12-16 are committed. Proof: every harness the note names, on the
+final bytes of all four kernels (decode, apply, ovflow, cur, misc, kbm; vmm on
+kern_emu): 0 differ. Gates: the four builds, stkbalance 0, ovlchk, checkdocs.
+
+**Left out**: item 10 (the PC1 filter's byte: `tests/unit/t_pc1mouse.py` matches
+the old spelling) and item 11 (`KBM_EAT`'s byte: it bought back the pad
+kern_big then needed). **PARITY PADS, one byte each**: before `kbm_isr` on every
+kernel, before `mou_p2_cb` and `cur_shape_set` on kern_mega, after `vmm_poll`
+on kern_emu. `hotpar` is green and every hot entry is at an even shift on all
+four kernels.
+
+| kernel | `.text` | `.vga` | resident |
+|---|---:|---:|---:|
+| kern_big | -76 | -11 | **-87** |
+| kern_small | -72 | - | **-72** |
+| kern_emu | -118 | -11 | **-129** |
+| kern_mega | -82 | - | **-82** |
+
+kern_dos takes `MOU_DECODE_MS`'s -10 too. megaseg reads 3,392 on this branch
+alone (the merged tree has room).
+
 Kernel size pass 25 (`docs/plans/completed/ksp25/BRIEF.md`), the `input` row:
 `kernel/mouse.inc` outside its `section .boot3m` hunk, `kernel/mouproto.inc`,
 `kernel/vmmouse.inc`, `kernel/vmmabi.inc`, `kernel/keyboard.inc` outside

@@ -467,6 +467,26 @@ mou_lowss   dw LOW_SEG          ; `mov ss` takes memory and no register
 %endif
 
 ; -----------------------------------------------------------------------------
+; mou_pall - mou_pout on every port. Both ports are reset, powered and drained
+;            TOGETHER, because until a packet arrives there is no way to know
+;            which one the mouse is on and no reason to prefer either.
+; ins:  AH = register offset, AL = value
+; outs: none. CLOBBERS BX AND DX (kernel size pass 25, -8 with mou_pout's
+;       bank): no caller holds either across it - mou_hotplug keeps its tick
+;       in CX, mouse_unhook and mouse_init load BX after, HIBER.DRV's wake
+;       (hbm_kd) and MOUDIAG's round bank or reload both - and row 2's write
+;       is mou_pout itself, FALLEN INTO, so its `ret` is this routine's
+; -----------------------------------------------------------------------------
+%if MOU_PEND != 4
+  %error "mou_pall calls mou_pout for rows 0 and 2 by name: MOU_NPORT is 2"
+%endif
+mou_pall:
+    xor bx, bx                  ; TWO PORTS, TWO CALLS (kernel size pass 17,
+    call mou_pout               ; -2): the loop's `inc/inc/cmp/jb` was longer
+    mov bl, 2                   ; than its second iteration written out - and
+                                ; the second is a fall, not a call (pass 25)
+
+; -----------------------------------------------------------------------------
 ; mou_pout - AL out to [port BX's base + AH]
 ;
 ; A port the probe rejected is a NO-OP, and that is the point: every caller
@@ -474,10 +494,11 @@ mou_lowss   dw LOW_SEG          ; `mov ss` takes memory and no register
 ; machine with one serial card runs the identical sequence it always did with
 ; one dead call per step.
 ; ins:  BX = port row, AH = register offset, AL = value
-; outs: none (all registers preserved)
+; outs: none. CLOBBERS DX (no bank since kernel size pass 25: mou_lockon reads
+;       none, osapi_mouse's re-hook has stored its DX and reloads it at .live,
+;       and mou_pall's callers are named there); AX, BX and the rest kept
 ; -----------------------------------------------------------------------------
 mou_pout:
-    push dx
     cmp bx, [ser_row]           ; the leased UART belongs to SERIAL.DRV
     je .out
     mov dx, [bx+mou_bases]
@@ -493,26 +514,6 @@ mou_pout:
                                 ; more (kernel size pass 10)
     out dx, al
 .out:
-    pop dx
-    ret
-
-; -----------------------------------------------------------------------------
-; mou_pall - mou_pout on every port. Both ports are reset, powered and drained
-;            TOGETHER, because until a packet arrives there is no way to know
-;            which one the mouse is on and no reason to prefer either.
-; ins:  AH = register offset, AL = value
-; outs: none (all registers preserved)
-; -----------------------------------------------------------------------------
-%if MOU_PEND != 4
-  %error "mou_pall calls mou_pout for rows 0 and 2 by name: MOU_NPORT is 2"
-%endif
-mou_pall:
-    push bx
-    xor bx, bx                  ; TWO PORTS, TWO CALLS (kernel size pass 17,
-    call mou_pout               ; -2): the loop's `inc/inc/cmp/jb` was longer
-    mov bl, 2                   ; than its second iteration written out
-    call mou_pout
-    pop bx
     ret
 
 ; =============================================================================
@@ -573,8 +574,9 @@ B3SECT                          ; ...and kern_small: `.boot3` (BOOT3-PLAN wave 1
 ; per routine in kernel.asm's `.text`, resident for the life of the machine for
 ; a probe that runs once. It goes through viddet.inc's ONE door now, spw_near,
 ; with BP naming the routine; these stubs are the overlay's side of it, one per
-; routine, sharing the far call and the BP bank. All registers and the flags
-; pass through both ways (CF is mou_p2cw's answer).
+; routine, sharing the far call and the BP bank. The flags pass through both
+; ways (CF is mou_p2cw's answer), and every register the routine itself keeps:
+; mou_pall spends BX and DX and mou_newround AX (kernel size pass 25).
 ; -----------------------------------------------------------------------------
 mou_ov_pall:
     push bp
@@ -1231,16 +1233,17 @@ mou_settle:
 ; is indistinguishable, to a counter that never decays, from a mouse being
 ; moved.
 ; ins:  none
-; outs: none (all registers preserved; the flags are not)
+; outs: AX = 0, and the flags are not preserved; every other register is.
+;       NO AX BANK (kernel size pass 25, -2): mou_hotplug's .low pops its own
+;       AX next, mouse_init loads AL from a port next and MOUDIAG's round
+;       pops AX next
 ; -----------------------------------------------------------------------------
 mou_newround:
-    push ax                     ; four ACCUMULATOR stores, three bytes apiece,
-    xor ax, ax                  ; where four immediate ones were six (size
-    mov [mou_phase], ax         ; pass 9). The flags are not preserved, and no
-    mov [mou_phase+2], ax       ; caller reads them across this
-    mov [mou_run], ax
+    xor ax, ax                  ; four ACCUMULATOR stores, three bytes apiece,
+    mov [mou_phase], ax         ; where four immediate ones were six (size
+    mov [mou_phase+2], ax       ; pass 9). The flags are not preserved, and no
+    mov [mou_run], ax           ; caller reads them across this
     mov [mou_run+2], ax
-    pop ax
 .ret:                           ; (mou_hotplug's settled exit lands here, a
     ret                         ; ret within short reach - kernel size pass 17)
 
@@ -1263,10 +1266,11 @@ mou_newround:
 ; the session. IER = 0 is what actually silences a loser; the mask is the half
 ; that needed to know which wire, and only the ISR can say.
 ; ins:  none (reads [mou_port] and [mou_line])
-; outs: none; CLOBBERS AX, BX, CX and the flags. NO BANK OF ITS OWN (kernel
-;       size pass 18, -5): both callers own those three already -
-;       mou_hotplug's .have banks AX..DX and leaves by kret_dx, and
-;       vmmouse.inc's vmm_boot_x banks all eight and reloads the one it reads
+; outs: none; CLOBBERS AX, BX, CX, DX (mou_pout's, since kernel size pass 25)
+;       and the flags. NO BANK OF ITS OWN (kernel size pass 18, -5): both
+;       callers own those four already - mou_hotplug's .have banks AX..DX and
+;       leaves by kret_dx, and vmmouse.inc's vmm_boot_x banks all eight and
+;       reloads the one it reads
 ; -----------------------------------------------------------------------------
 mou_lockon:
     xor bx, bx
@@ -1343,8 +1347,10 @@ mou_hotplug:
     push dx
     cmp byte [mou_seen], 0
     jne .have                   ; the mouse exists: stand down - but see .have
-    mov bx, [ticks]
-    mov ax, bx
+    mov ax, [ticks]             ; (the accumulator's load and a copy: a byte
+    mov cx, ax                  ; under loading the copy) - BANKED IN CX, which
+                                ; mou_pall and mou_pout leave alone (they
+                                ; spend BX and DX since kernel size pass 25)
     sub ax, [mou_hpt]           ; the ONE stamp both wait states measure from
                                 ; (SPEC.md 9.4.8): kmain's desktop tick, then
                                 ; each drop and each raise. Wrap-safe
@@ -1378,7 +1384,7 @@ mou_hotplug:
     jb .done
     mov ax, 0x0408              ; drop DTR/RTS - power the mouse down. OUT2
     call mou_pall               ; stays up so the IRQ gate never glitches
-    mov [mou_hpt], bx           ; THE DROP STAMP, which state 1 counts from
+    mov [mou_hpt], cx           ; THE DROP STAMP, which state 1 counts from
     mov byte [mou_hpst], 1
     jmp short .done
 .low:
@@ -1391,16 +1397,16 @@ mou_hotplug:
     mov ax, 0x040B              ; the rising edge a serial mouse resets on
     call mou_pall
 %ifdef MOU_DIAG
-    mov [mdb_rt], bx            ; SPEC.md 9.4.6.5: mdb_dt's reference, and a
+    mov [mdb_rt], cx            ; SPEC.md 9.4.6.5: mdb_dt's reference, and a
     inc word [mdb_cyc]          ; count of the edges the user's mouse has been
     mov word [mdb_dt], 0xFFFF   ; offered - which on a mouse that never answers
     mov word [mdb_dt+2], 0xFFFF ; is the only sign the poller is running at all
 %endif
-    mov [mou_hpt], bx           ; re-base the next interval from the raise -
+    mov [mou_hpt], cx           ; re-base the next interval from the raise -
     mov byte [mou_hpst], 3      ; and state 3 is state 0 that HAS dropped, which
                                 ; is 9.4.2's "the poller fired" reading in a
                                 ; byte the block already publishes
-    mov [mou_dstamp], bx        ; the burst comes through the ISR now: arm the
+    mov [mou_dstamp], cx        ; the burst comes through the ISR now: arm the
     mov byte [mou_drain], 1     ; discard window - [mou_dstamp] is the quiet
                                 ; test's last-byte tick (init to now) and
                                 ; [mou_hpt], set one line above, is the
@@ -2456,6 +2462,10 @@ mou_p2_off:
 ; mou_p2_byte's last phase - the one decoder, the one mou_apply - with bytes 0
 ; and 1 staged as if they had arrived.
 ; -----------------------------------------------------------------------------
+%ifdef KERN_MEGA
+    nop                         ; PARITY PAD, never executed (kern_mega's: mou_p2_isr
+                                ; and kbm_isr stay where they were measured
+%endif                          ; - kernel size pass 25)
 mou_p2_cb:
     push bp
     mov bp, sp                  ; [bp+6] 0, [bp+8] Y, [bp+10] X, [bp+12] status
@@ -2472,13 +2482,12 @@ mou_p2_cb:
     KDS                         ; and a ROM may have called this with it set
     cld
     mov al, [bp+12]
-    mov [mou_p2b0], al
 %ifdef MOU_DIAG
     mov [mou_p2lb0], al         ; MOUDIAG's b0 column, as the byte path sets it
 %endif
-    mov al, [bp+10]
-    mov [mou_p2b1], al
-    mov byte [mou_p2ph], 2
+    mov ah, [bp+10]             ; bytes 0 and 1 as ONE word: [mou_p2b1] is the
+    mov [mou_p2b0], ax          ; byte above [mou_p2b0] (SPEC.md 9.4.4's span;
+    mov byte [mou_p2ph], 2      ; kernel size pass 25, -3)
     mov al, [bp+8]              ; AL = Y, the last byte
     MOUPRIV_ENTER               ; the same private stack as both mouse ISRs,
     call mou_p2_byte            ; and for their reason: this runs on whatever
@@ -2586,12 +2595,13 @@ mou_p2_byte:
     jns .b23                    ; told apart below
     test al, 0x08               ; byte 0's bit 3 is ALWAYS set, and it is the
     jz .out                     ; only sync this protocol offers
-    mov [mou_p2b0], al
 %ifdef MOU_DIAG
     mov [mou_p2lb0], al
 %endif
-    mov byte [mou_p2ph], 1
-    ret
+    mov ah, al                  ; BYTE 0 AND PHASE 1 AS ONE WORD (kernel size
+    mov al, 1                   ; pass 25, -1 and ~2 clocks): [mou_p2b0] is the
+    mov [mou_p2ph], ax          ; byte above [mou_p2ph], SPEC.md 9.4.4's span
+    ret                         ; (asserted at the foot of this file)
 .b1:
     mov [mou_p2b1], al
     mov byte [mou_p2ph], 2
@@ -3022,6 +3032,11 @@ KBM_P1EAT   equ 32              ; ...and WHICH three is the driver's to say:
     iret
 %endmacro
 
+    nop                         ; PARITY PAD, never executed (KBM_EAT is a macro
+                                ; and the code above ends in a `ret`): kbm_isr and
+                                ; every ISR after it keep the parity they were
+                                ; measured at on both kernels (t_hotpar; kernel
+                                ; size pass 25)
 kbm_isr:
     push ax
     push ds
@@ -3420,12 +3435,14 @@ kbd_down:
     je .arm
 .go:
     call kbd_bit
-    mov al, ah
-    and al, [kbd_dnmap+bx]
-    add al, 0xFF                ; CF = 1 exactly when the bit was set, and the
-    pop bx                      ; pops leave the flags alone
-    pop ax
-    ret
+    and ah, [kbd_dnmap+bx]
+    neg ah                      ; CF = 1 exactly when the bit was set (NEG
+    pop bx                      ; borrows on any operand but 0), and the pops
+    pop ax                      ; leave the flags alone. In AH, with no copy
+    ret                         ; to AL and NEG for `add al, 0xFF` (kernel
+                                ; size pass 25: -2): CF is the answer the cell
+                                ; documents; ZF/SF/PF/AF/OF differ from the
+                                ; old form's and were never promised
 .arm:
     ; The map starts from "nothing is down" rather than from whatever .bss
     ; happened to hold: a bit stuck ON here is a key an app believes is held
@@ -3515,6 +3532,9 @@ KBD_BUFE    equ 0x3E            ; its end. LITERAL, not 0040:0080/0082: those
                                 ; happens to be at 40:80 is a keyboard that has
                                 ; stopped working (SPEC.md 9.8)
 KBD_OVBEEPS equ 3               ; ...and the beeps one overrun burst is worth
+%if (KBD_BUFE - KBD_BUFB) != 0x20 || (KBD_BUFB & 1)
+  %error "kbd_ovflow winds the tail back with `and al, 1Fh` on head - KBD_BUFB: the ring must be 20h bytes from an EVEN offset"
+%endif
 
 ; -----------------------------------------------------------------------------
 ; kbd_ovflow - keep the BIOS buffer off full, from inside int 09h
@@ -3558,12 +3578,6 @@ kbd_ovflow:
     cmp ax, bx
     je .drained                 ; empty: the reader has caught up, so the next
                                 ; burst is a new one and beeps again
-    cmp ax, KBD_BUFB            ; a head this arithmetic cannot reason about is
-    jb .out                     ; left alone and the old behaviour stands - it
-    cmp ax, KBD_BUFE            ; is a BIOS whose buffer is not where every
-    jae .out                    ; BIOS this boots on puts it
-    test al, 1
-    jnz .out
     inc bx                      ; the slot the BIOS is about to fill...
     inc bx
     cmp bx, KBD_BUFE
@@ -3572,12 +3586,25 @@ kbd_ovflow:
 .nowrap:
     cmp bx, ax
     jne .out                    ; ...is not the head: there is room, and this
-                                ; is the path every ordinary keystroke takes
-    sub ax, 4                   ; FULL. head - 4 is the slot BEFORE the newest,
-    cmp ax, KBD_BUFB            ; which is where the tail belongs once the
-    jae .wind                   ; newest is gone
-    add ax, KBD_BUFE - KBD_BUFB
-.wind:
+                                ; is the path every ordinary keystroke takes -
+                                ; FIRST now (kernel size pass 25), ahead of
+                                ; the three tests of the head below, which
+                                ; only a FULL buffer reaches: six instructions
+                                ; and ~56 clocks off every key that finds room
+    ; FULL - if this arithmetic can reason about the head at all. One it
+    ; cannot is left alone and the old behaviour stands: it is a BIOS whose
+    ; buffer is not where every BIOS this boots on puts it. The head IS the
+    ; next slot here, which is below KBD_BUFE by the wrap above, so the old
+    ; `cmp ax, KBD_BUFE / jae` is answered already; what is left is the floor
+    ; and the parity, asked of head - KBD_BUFB (0..1Eh, so AH = 0 past them)
+    sub ax, KBD_BUFB
+    jb .out
+    test al, 1
+    jnz .out
+    sub al, 4                   ; head - 4 is the slot BEFORE the newest, which
+    and al, KBD_BUFE - KBD_BUFB - 1 ; is where the tail belongs once the newest
+    add al, KBD_BUFB            ; is gone - wound round the ring by the mask,
+                                ; the ring being 20h bytes (KBD_BUFE's %error)
     mov [es:0x41C], ax
     cmp byte [kbd_ovn], KBD_OVBEEPS
     jae .out                    ; three beeps is the lot: past that the drop is
@@ -4469,10 +4496,11 @@ mou_byte:
     je .b0                      ; phase 3, which is a complete packet whose
     mov byte [bx+mou_run], 0    ; optional fourth byte simply never came
 .b0:                            ; (SPEC.md 9.5.4)
-    mov [bx+mou_b0], al
-    mov byte [bx+mou_phase], 1
-.jbout:
-    ret
+    mov ah, al                  ; THE HEADER AND PHASE 1 AS ONE WORD (kernel
+    mov al, 1                   ; size pass 25, -1): mou_b0 IS the high byte
+    mov [bx+mou_phase], ax      ; of this row's mou_phase word (its `equ`), so
+.jbout:                         ; one store writes both - 8 bytes for 9 and
+    ret                         ; the same 38 clocks on the 8088
 
 .cont:
     dec ah                      ; phase 1? THE PHASE IS COUNTED DOWN in AH,
@@ -4839,20 +4867,20 @@ mou_apply:
                                 ; is not an A/B
 %endif
 
-    mov bl, cl                  ; the buttons, in mouse_btn's own two bits
+    mov al, cl                  ; the buttons, in mouse_btn's own two bits
                                 ; (a report's wheel, if it has one, was taken
                                 ; at mou_apply_w)
-    mov bh, [mouse_btn]
-    mov [mouse_btn], bl
-    xor bh, bl                  ; changed bits
-    test bh, 0x01               ; left button changed?
-    jz .rbtn
+    xchg al, [mouse_btn]        ; STORED AND THE OLD ONES READ IN ONE (kernel
+    xor al, cl                  ; size pass 25): AL = the changed bits, CL
+    test al, 0x01               ; still the buttons - 12 bytes and ~47 clocks
+    jz .rbtn                    ; for 17 and ~60, a packet. BX is NOT spent,
+                                ; so it is still the clamped y at .lvl below
 
-    mov al, bl                  ; queue EVT_MDOWN / EVT_MUP, a=x b=y (SPEC 10)
-    and ax, 0x01                ; 1 = now DOWN, which IS EVT_MDOWN - kbm_btn's
-    jnz .fill                   ; own shape, and the numbering events.inc pins
-    mov al, EVT_MUP             ; ...and AH is 0 from the AND (kernel size pass
-    jmp short .fill             ; 10: 2 bytes, and one immediate load fewer)
+    mov al, cl                  ; queue EVT_MDOWN / EVT_MUP, a=x b=y (SPEC 10)
+    not al                      ; 1 = now DOWN, which IS EVT_MDOWN, and UP is
+    and ax, 0x01                ; the next number (events.inc's %error pins
+    inc ax                      ; the pair): 2 less the bit, with no branch
+    jmp short .fill             ; (kernel size pass 25, -1)
 
     ; The right button is tested on the LEFT test's fall-through, and that
     ; ordering is binding (SPEC.md 9): a packet reporting both buttons
@@ -4862,9 +4890,9 @@ mou_apply:
     ; mouse_btn bit 1 (SPEC.md 12.4), so an EVT_RUP would be a record
     ; nobody ever pops.
 .rbtn:
-    and bh, bl                  ; right button changed AND now down - a right
-    test bh, 0x02               ; RELEASE queues nothing. One AND is both tests
-    jz .move                    ; (kernel size pass 10: 3 bytes): BH is spent
+    and al, cl                  ; right button changed AND now down - a right
+    test al, 0x02               ; RELEASE queues nothing. One AND is both tests
+    jz .move                    ; (kernel size pass 10: 3 bytes): AL is spent
     mov ax, EVT_RDOWN           ; here, its left bit already having been read
 
 .fill:
@@ -4878,14 +4906,15 @@ mou_apply:
 .move:
     ; --- cursor: draw only if the lock is free AND cur_level >= 0 (SPEC 7) ---
 %ifndef NOCURDISK
+    mov al, [gfx_lock_flag]     ; (no flag written: the compare below forks)
     cmp byte [cur_inxfer], 0     ; **...OR THE CPU IS INSIDE AN int 13h**
     je .gates                   ; (SPEC.md 7.4). The flag says THIS task is
                                 ; parked in the ROM; the three tests below are
                                 ; what say the SCREEN is safe, and each one
                                 ; closes a hole rather than being belt and
                                 ; braces (SPEC.md 7.4.2)
-    cmp byte [gfx_lock_flag], 0
-    je .lvl                     ; **FREE IS SAFE HERE, AND THIS IS THE CASE A
+    or al, al                   ; (AL = [gfx_lock_flag], loaded above .move's
+    je .lvl                     ; fork) **FREE IS SAFE HERE, AND THIS IS THE CASE A
                                 ; PACKAGE LAUNCH TAKES** (SPEC.md 7.4.2.1). A
                                 ; task-level burst is wrapped in gfx_lock, so a
                                 ; free lock means no task is inside a primitive
@@ -4932,8 +4961,10 @@ mou_apply:
                                 ; below already defers
     jmp short .lvl
 .gates:
-%endif
-    cmp byte [gfx_lock_flag], 0
+    or al, al                   ; the lock's flag, read ONCE for both arms
+%else                           ; (kernel size pass 25: -3 bytes, and the same
+    cmp byte [gfx_lock_flag], 0 ; clocks on this arm, which every packet
+%endif                          ; outside a disk transfer takes)
     jne .dirty
     FPG_ARMED                   ; ...OR AN UNLOCKED PAINTER IS UP (SPEC.md
                                 ; 12.8.4). The progress widget is the one
@@ -4956,7 +4987,13 @@ mou_apply:
     js .dirty
 
     mov ax, [mouse_x]           ; hotspot = drawn position; the cell is
-    mov bx, [mouse_y]           ; clipped at the screen edges in cur_draw
+                                ; clipped at the screen edges in cur_draw.
+                                ; BX IS [mouse_y] ALREADY: the clamp's answer
+                                ; (mou_apply_abs's too), which nothing since
+                                ; has written - the wake, the button edge
+                                ; (AL and CL) and mou_evfill/evq_push all
+                                ; keep it (kernel size pass 25: -4, and a
+                                ; memory load off every packet)
     cmp ax, [cur_drawn_x]       ; button-only packet: nothing to redraw
     jne .redraw
     cmp bx, [cur_drawn_y]
@@ -4999,9 +5036,11 @@ mou_apply:
                                 ; way is 7.1.4's permanent smear
 .go:
 %endif
-    call cur_move               ; SPEC.md 7.1.2: erase-old and draw-new as one
-    mov byte [cur_dirty], 0
-    ret
+    jmp cur_move                ; SPEC.md 7.1.2: erase-old and draw-new as one
+                                ; - a TAIL jump, its `ret` this routine's
+                                ; (kernel size pass 25: the `mov byte
+                                ; [cur_dirty], 0` that stood between the call
+                                ; and the ret was a store nothing read)
 
 %ifdef GFXAUDIT
 .fpgd:                          ; the deferral the gate above bought, counted -
@@ -5009,10 +5048,14 @@ mou_apply:
                                 ; a session that never armed the widget would
                                 ; also manage
 %endif
-.dirty:
-    mov byte [cur_dirty], 1     ; cursor_show catches up later
-.out:
-    ret
+.dirty:                         ; NOT NOW: cursor_show or cur_lazyend catches
+.out:                           ; up later, from the POSITION - both compare or
+    ret                         ; draw at [mouse_x]/[mouse_y], so there is no
+                                ; flag to leave. [cur_dirty] was stored here
+                                ; (and cleared at three draws) and read by
+                                ; nothing in the tree: kernel size pass 25
+                                ; took the four stores out, -21 bytes and a
+                                ; memory write off every deferred packet
 
                                 ; (The PARITY pad that stood here for mou_eoi's
                                 ; move went with mou_byte's odd -1, kernel
@@ -5047,8 +5090,7 @@ cur_logput:
 
 ; -----------------------------------------------------------------------------
 ; cursor_show - increment cur_level; on the -1 -> 0 transition, save under and
-;               draw the cursor at the latest mouse position (clipped) and
-;               clear cur_dirty.
+;               draw the cursor at the latest mouse position (clipped).
 ; cursor_hide - decrement cur_level; on the 0 -> -1 transition, restore the
 ;               save-under (the buffer is only valid while the cursor is
 ;               drawn).
@@ -5095,7 +5137,6 @@ cur_vis:
     call vid_disp_of            ; ...and WHICH display that is (SPEC.md
     mov [cur_disp], al          ; 39.15.2) - the one place besides cur_move's
 %endif                          ; jump where the arrow can change display
-    mov byte [cur_dirty], 0
     CURLOG 'S'                  ; DRAWN, at the position just stored
 %ifdef KERN_BIG
     mov si, cur_put_1
@@ -5200,27 +5241,31 @@ cur_put_mono:
     mov bx, [cur_sptr]          ; the live save buffer (SPEC.md 7.1.2)
     mov bp, [cs:vid_rowadd]     ; gfx_nextrow's step, in a register
 .row:
-    mov ax, [es:di]             ; ONE read of both bytes under the arrow...
-    mov [bx], ax                ; ...banked. Both, whatever the clip said: a
+    mov dx, [es:di]             ; ONE read of both bytes under the arrow...
+    mov [bx], dx                ; ...banked. Both, whatever the clip said: a
                                 ; read writes nothing, and a column-1 byte the
                                 ; clip dropped is never drawn or put back
-    mov dl, [si]                ; the white row, rotated so DL is column 0's
-    xor dh, dh                  ; bits and DH column 1's - the word's own
-    ror dx, cl                  ; order, so no byte is swapped (kernel
-    or ax, dx                   ; hot-paths pass 1, cur_move_mono's draw)
-    mov dl, [si+CUR_TABSZ]      ; ...and the black body over it, one table
-    xor dh, dh                  ; along
-    ror dx, cl
-    not dx
-    and ax, dx
-    inc si
+    lodsb                       ; the white row, rotated so AL is column 0's
+    xor ah, ah                  ; bits and AH column 1's - the word's own
+    ror ax, cl                  ; order, so no byte is swapped (kernel
+    or dx, ax                   ; hot-paths pass 1, cur_move_mono's draw).
+                                ; THE TABLE IN AX and the screen word in DX
+                                ; (kernel size pass 25): `lodsb` is the row's
+                                ; load and SI's step in one byte where `mov
+                                ; dl, [si]` and `inc si` were three - DF is
+                                ; clear here as it is for cur_get_mono's lodsw
+    mov al, [si+CUR_TABSZ-1]    ; ...and the black body over it, one table
+    xor ah, ah                  ; along (SI is a row on already)
+    ror ax, cl
+    not ax
+    and dx, ax
     inc bx
     inc bx                      ; CUR_SPAN a row, so cur_get_mono's walk
                                 ; needs no clip of its own
-    mov [es:di], al             ; ...and ONE write a byte
+    mov [es:di], dl             ; ...and ONE write a byte
     cmp byte [cur_b1ok], 0      ; the second, unless the screen edge is
     je .adv                     ; between them
-    mov [es:di+1], ah
+    mov [es:di+1], dh
 .adv:
     add di, bp                  ; gfx_nextrow, inlined (SPEC.md 39.3)
     test di, [cs:vid_wrapbit]
@@ -5950,7 +5995,6 @@ cur_lazyend:
 .move:
 %endif
     call cur_move
-    mov byte [cur_dirty], 0
 %ifndef KHP_LAZYEND
 .out:
 %endif
@@ -5990,6 +6034,10 @@ cur_lazyend:
 ; standing precondition - within one move the shape, and so the hot spot, is
 ; fixed - and needs no hide/show pair of its own: gfx_unlock already owes a
 ; cursor_show for the hide this just took, and that show draws the new shape.
+%ifdef KERN_MEGA
+    nop                         ; PARITY PAD, never executed (kern_mega's: the
+                                ; scheduler's ISR stays EVEN past the cursor
+%endif                          ; - kernel size pass 25)
 cur_shape_set:
     cmp al, [cur_shape]
     je .out                     ; the common answer, and the reason the UI
@@ -6502,25 +6550,24 @@ cur_move_mono:
     mov si, [cur_tabp]
     mov bx, [mv_nsave]
 .drow:
-    mov dl, [si]                ; the white row...
-    xor dh, dh
-    ror dx, cl                  ; ...rotated: DL = column 0's bits, DH = column
+    lodsb                       ; the white row (and SI's step: cur_put_mono's
+    xor ah, ah                  ; form, kernel size pass 25)...
+    ror ax, cl                  ; ...rotated: AL = column 0's bits, AH = column
                                 ; 1's - little-endian, the order the word
                                 ; below is in, so no byte swap anywhere
-    mov ax, [bx]                ; the background, both bytes
-    or ax, dx                   ; white outline...
-    mov dl, [si+CUR_TABSZ]      ; ...and the black body, one table along
-    xor dh, dh
-    ror dx, cl
-    not dx
-    and ax, dx                  ; ...over it
-    inc si
+    mov dx, [bx]                ; the background, both bytes
+    or dx, ax                   ; white outline...
+    mov al, [si+CUR_TABSZ-1]    ; ...and the black body, one table along
+    xor ah, ah
+    ror ax, cl
+    not ax
+    and dx, ax                  ; ...over it
     inc bx
     inc bx
-    mov [es:di], al             ; ONE write a byte
+    mov [es:di], dl             ; ONE write a byte
     cmp byte [cur_b1ok], 0      ; the second, unless the screen edge is
     je .dadv                    ; between them
-    mov [es:di+1], ah
+    mov [es:di+1], dh
 .dadv:
     add di, bp
     test di, [cs:vid_wrapbit]
@@ -6574,9 +6621,14 @@ cur_draw:
     jz .b1
     mov al, 8                   ; GC8 = Bit Mask = this byte's arrow bits
     out dx, ax
-    mov al, [es:di]             ; the READ is the latch load; its value is
-    mov al, bh                  ; discarded, and the byte written in its place
-    mov [es:di], al             ; carries BOTH colours at once
+    xchg [es:di], bh            ; latch load and masked write in ONE
+                                ; instruction, vga12.inc's idiom: the read is
+                                ; the latch load and its value (BH's, after)
+                                ; is discarded; the byte written carries BOTH
+                                ; colours at once. Three bytes for eight, and
+                                ; four for ten on byte 1 below - the same bus
+                                ; read and write, ~22 clocks for ~32 a byte
+                                ; (kernel size pass 25: -11)
 .b1:
     mov ax, bp
     or al, al                   ; --- byte 1 ---
@@ -6586,9 +6638,8 @@ cur_draw:
     mov ah, al
     mov al, 8
     out dx, ax
-    mov al, [es:di+1]           ; latch load, as above
-    mov al, bl
-    mov [es:di+1], al
+    xchg [es:di+1], bl          ; latch load and write, as above (BL is spent:
+                                ; the next row loads BX whole)
 .next:
     add di, ROW_BYTES
     dec ch
@@ -6820,7 +6871,7 @@ cur_shhot   db 0, 0,          CUR_XHX, CUR_XHY, CUR_BHX, CUR_BHY
 
 ; --- what the drawing code above claims about those tables -------------------
 %if cur_data - cur_and != CUR_TABSZ
-  %error "mouse: cur_data must sit exactly one table past cur_and - cur_put_mono reads the black row at [si+CUR_TABSZ]"
+  %error "mouse: cur_data must sit exactly one table past cur_and - cur_put_mono reads the black row at [si+CUR_TABSZ-1], its lodsb having stepped SI"
 %endif
 %if cur_tabend - cur_data != CUR_TABSZ
   %error "mouse: a cursor table is not CUR_GH rows of one byte"
@@ -6926,7 +6977,14 @@ cur_inxfer   db 0                ; **THE CPU IS INSIDE AN int 13h** (SPEC.md
                                 ; mouse is hooked, so its 0 is stated where it
                                 ; is read (a .bss byte would be the load's 0 too)
 %endif
-cur_dirty   db 0                ; set when the ISR could not move the cursor
+cur_dirty   db 0                ; WRITTEN BY THE KEYBOARD POINTER ALONE and read
+                                ; by nothing (kernel size pass 25): the ISR's,
+                                ; cursor_show's and cur_lazyend's stores went -
+                                ; every catch-up compares or draws the
+                                ; POSITION. The byte stays for kbm_move's
+                                ; `.pset` store in `.boot3m`, which is the
+                                ; boot agent's hunk; with that store gone it
+                                ; goes too
 cur_drawn_x dw 0                ; where the cursor pixels actually are, in
 cur_drawn_y dw 0                ; VIRTUAL coordinates (SPEC.md 39.15) - the
                                 ; same space as mouse_x/mouse_y, so every

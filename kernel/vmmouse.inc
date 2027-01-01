@@ -105,10 +105,12 @@ vmm_drn     db 0                ; ...and its drain counter. A byte and not a
                                 ; Live only inside one poll
 
 ; -----------------------------------------------------------------------------
-; vmm_dsp - dispatch one of the image's verbs (xm_dsp's shape, SPEC.md 41.12)
+; THE DISPATCH - one of the image's verbs (xm_dsp's shape, SPEC.md 41.12) -
+; IS WRITTEN IN LINE at vmm_poll's .pass, its one caller (it was vmm_dsp until
+; kernel size pass 25; SPEC.md 136.10.1 built the same cut once). What it owes:
 ; in:  AL = the verb, every other register = that verb's own arguments
 ; out: whatever it returns
-; clobbers: BP; DS and ES restored
+; clobbers: BP; DS restored, ES = KERNEL_SEG (vmm_poll banked its caller's)
 ;
 ; **BX IS NOT BANKED, AND THAT IS THE CONTRACT RATHER THAN AN OMISSION**:
 ; VMMV_READ ANSWERS IN IT. The first draft staged the row pointer in BX and
@@ -119,22 +121,6 @@ vmm_drn     db 0                ; ...and its drain counter. A byte and not a
 ; class of defect twice in the sound ABI and answers it the same way: name the
 ; row directly. It is a link-time constant, so that costs nothing and spends no
 ; register at all.
-; -----------------------------------------------------------------------------
-vmm_dsp:
-    push ds
-    push es
-    KES
-                                ; ES = KERNEL_SEG: what the image reads the
-                                ; things it was handed through
-    mov  bp, [es:vmm_row+DRVR_ENT]
-    mov  ds, [es:vmm_row+DRVR_SEG]
-    call COLD_SEG:wm_nest_pushd_x   ; SPEC.md 66.6.3 - this site is .text
-    call far [es:vmm_row+DRVR_DISP]
-    pop  es
-    pop  ds                     ; ...and DS names the kernel again, which is
-    call COLD_SEG:wm_nest_pop_x ; the segment the pop reads
-    ret
-
 ; -----------------------------------------------------------------------------
 ; vmm_poll - drain the image's queue and apply each report (SPEC.md 9.11.3)
 ;
@@ -197,11 +183,26 @@ vmm_poll:
     mov byte [vmm_drn], VMM_DRAIN   ; a MEMORY counter, not a register: the
                                     ; apply path below spends SI
 .pass:
+    ; --- VMMV_READ, the dispatch in line (kernel size pass 25: -8). The
+    ; image's entry and segment are read through DS while it is still the
+    ; kernel's - no `es:` on either - and ES is not banked round the call:
+    ; this routine's own `push es` above is the only ES anybody is owed
     mov al, VMMV_READ
-    call vmm_dsp                ; out: CF=1 nothing queued; else AX/BX raw,
+    push ds
+    KES
+                                ; ES = KERNEL_SEG: what the image reads the
+                                ; things it was handed through
+    mov  bp, [vmm_row+DRVR_ENT]
+    mov  ds, [vmm_row+DRVR_SEG]
+    call COLD_SEG:wm_nest_pushd_x   ; SPEC.md 66.6.3 - this site is .text
+    call far [es:vmm_row+DRVR_DISP]
+    pop  ds                     ; ...and DS names the kernel again, which is
+    call COLD_SEG:wm_nest_pop_x ; the segment the pop reads
+                                ; out: CF=1 nothing queued; else AX/BX raw,
     jc  .out                    ; CL buttons, CH 1 = a relative delta
-    cmp ch, 0
-    jne .rel
+    mov di, mou_apply_w         ; ONE BRACKET FOR BOTH ARMS (kernel size pass
+    or  ch, ch                  ; 25: -30): DI names the apply - kent_bp banked
+    jnz .rel                    ; DI, and the apply spends it anyway
 
     ; --- absolute: scale 0..0xFFFF onto the LIVE screen ----------------------
     ; [vid_w]/[vid_h] and never SCREEN_W/SCREEN_H (CLAUDE.md): the reference
@@ -209,33 +210,27 @@ vmm_poll:
     ; geometries. DX = (x * vid_w) >> 16, so 0 -> 0 and 0xFFFF -> vid_w - 1 for
     ; every width - the top of the range can never address one past the edge,
     ; which is what leaves mou_clamp nothing to catch on a single display.
-    push cx
-    mov  si, ax                 ; x, banked - mul spends AX and DX
+    ; (CX needs no bank: `mul` spends AX and DX alone - pass 25, -2 - and the
+    ; two register moves are `xchg`s with a dead AX and a dead DX, -2)
+    xchg ax, si                 ; x, banked - mul spends AX and DX
     mov  ax, [vid_h]
     mul  bx
     mov  bx, dx                 ; BX = y, scaled
     mov  ax, [vid_w]
     mul  si
-    mov  ax, dx                 ; AX = x, scaled
-    pop  cx
-    pushf
-    cli                         ; ...and the swap inside it (see the header)
-    MOUPRIV_ENTER
-    call mou_apply_abs
-    MOUPRIV_LEAVE
-    popf
-    jmp short .more
-.rel:
+    xchg ax, dx                 ; AX = x, scaled
+    mov  di, mou_apply_abs
+    SKIPF2                      ; (over the two bytes of `neg bx`: the flags
+.rel:                           ; it writes are nobody's here)
     neg bx                      ; positive is UP on this wire, like the PS/2
                                 ; one, so the screen's dy is its negation
                                 ; (SPEC.md 9.9.3)
     pushf
-    cli
+    cli                         ; ...and the swap inside it (see the header)
     MOUPRIV_ENTER
-    call mou_apply_w            ; (CL bits 2-7 are the wheel, vmmabi.inc)
-    MOUPRIV_LEAVE
+    call di                     ; mou_apply_abs, or mou_apply_w (CL bits 2-7
+    MOUPRIV_LEAVE               ; are the wheel, vmmabi.inc)
     popf
-.more:
     dec byte [vmm_drn]
     jnz .pass
 .out:
@@ -243,6 +238,9 @@ vmm_poll:
     jmp kret_es                 ; the eight-register ladder (SPEC.md 15.1.2):
                                 ; kern_emu runs on a 386, where the jump is
                                 ; nothing against the backdoor's own `in`
+    nop                         ; PARITY PAD, never executed (the jump above):
+                                ; kern_emu's scheduler ISR stays at its measured
+                                ; parity (kernel size pass 25)
 
 %endif                          ; KERN_EMU
 
