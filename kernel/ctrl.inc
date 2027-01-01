@@ -888,8 +888,10 @@ TOASTRUN cp_s_noload
              db 'Needs Sys Disk '
 cp_s_nodrv:  db 'A:', 0         ; stamped by dsk_bootltr (SPEC.md 52.10.3)
 TOASTEND
-cp_opentab: dw 0, cp_s_noload
-CP_NOPEN  equ 2
+; (cp_opentab, toast_say's two-word table for it - a zero, which index 0
+; never reads, and this string at index 1 - is in kernel.asm: the zero is the
+; debug registry's own terminator and the string's word follows it, so the
+; table costs two bytes where it was four. Kernel size pass 25.)
 
 ; --- Sound page (SPEC.md 31.7/34.8) ------------------------------------------
 ; The three row labels are FIXED and name TIERS, not whatever a driver called
@@ -932,7 +934,8 @@ cp_tsel:  db 0                  ; selected field; initialised .text data like
 ; rect is already white and cp_listrow may skip its fill (SPEC.md 31.1.4).
 ; Set around cp_list's row loop and nowhere else: a selection that MOVES calls
 ; cp_listrow on its own, where the fill is the one write that takes a bar off.
-cp_lfull: db 0
+; (cp_lfull: THE BYTE IS kernel.asm's, 0060:0003 - the hole under cold_entry's
+; jump, which was a zero nothing read: kernel size pass 25, -1)
 
 ; Which ONE control cp_ctlpaint is redrawing, and whether the next control emit
 ; is it (SPEC.md 31.1.3). [cp_only] = 0 means "all of them", which is what every
@@ -952,7 +955,8 @@ cp_skip:  db 0
 ; the field index and the field count.
 CPT_FBOX  equ 2                 ; [cp_tfull]'s third value: draw MY OWN box,
                                 ; whichever way round it goes (SPEC.md 31.5.3)
-cp_tfull: db 0
+; (cp_tfull: THE BYTE IS kernel.asm's, the parity byte after the API table,
+; which was a `nop` nothing executed: kernel size pass 25, -1)
 
 ; The Display page's PENDING adapter - which row the dot is on, not which
 ; adapter is running (that is [vid_kind], read live like every other page
@@ -1943,7 +1947,6 @@ section .cold                   ; ...and the two that stay resident
 cpf_cp_tick_due:
 cp_tick_due_x:
     push ax
-    push bx
     push di
     mov al, [cp_sel]
 %ifdef KERN_BIG
@@ -1955,13 +1958,12 @@ cp_tick_due_x:
     CP_LIVE                     ; CF = 1: no live Control Panel
     cmc
     jnc .out
-    mov bx, [di+I_WIN]
-    test byte [bx+W_FLAGS], 2   ; visible? (`test` clears CF too)
-    jz .out
-    stc
-.out:
+    mov di, [di+I_WIN]          ; THE WINDOW THROUGH DI, which is banked and
+    test byte [di+W_FLAGS], 2   ; was the record: BX is never touched, so its
+    jz .out                     ; bank went (kernel size pass 25, -2, and two
+    stc                         ; stack ops off every second's tick). visible?
+.out:                           ; (`test` clears CF too)
     pop di
-    pop bx
     pop ax
     retf
 
@@ -1989,10 +1991,13 @@ cp_tick_due_x:
 cp_drv_gone_x:
     push ax
     mov al, [cp_sel]
-    cmp al, CP_ITEMS            ; RECORD space (SPEC.md 31.10.1): [cp_sel] names
+    sub al, CP_ITEMS            ; RECORD space (SPEC.md 31.10.1): [cp_sel] names
     jb .out                     ; a record, so the boundary is the table's
-    sub al, CP_ITEMS            ; LENGTH and not [cp_nst], the count on screen -
-                                ; a static row cannot have gone anywhere
+                                ; LENGTH and not [cp_nst], the count on screen -
+                                ; a static row cannot have gone anywhere. The
+                                ; `sub` borrows exactly where the `cmp` ahead
+                                ; of it did, and AL is popped at .out (kernel
+                                ; size pass 25, -2)
     call drv_cp_class_x         ; CF=1: that class publishes no page now
     jnc .out
     mov byte [cp_sel], 0        ; Scheduler: the boot selection, always there
@@ -10036,17 +10041,67 @@ section .cold                   ; far entries: the resident thunks in
 ; cpf_need - make the Control Panel image resident. Out: CF = 1 it is not.
 ; A NEAR call, and so is the mod_need inside it: the loader is .cold too, so
 ; this whole mechanism reaches nothing through .text.
+;
+; **A FAILED LOAD NEEDS NO BRANCH ROUND THE DISPATCH** (kernel size pass 25).
+; mod_need answers CF = 1 with "nothing left half-done": every CF = 1 exit it
+; has goes through mod_disarm or never armed a slot, so the module's slots
+; rest on mod_gone - `stc / retf`, every register kept - and the far call a
+; thunk makes next IS the refusal it used to jump round: CF = 1 still, nothing
+; run. So paint, onclick, the tick, the flush, the shutdown and the open each
+; lost their `jc` (-2 a thunk), at the price of one far call and `retf` on a
+; path that has just failed to read a floppy.
+;
+; hbf_need is hiber.inc's, here so that it can share this body's tail: the id
+; in AL and a short jump, five bytes where its own copy was eight.
+%ifdef KERN_BIG
+hbf_need:
+    push ax
+    mov al, MOD_HIBER
+    jmp short cpf_need.go
+%endif
 cpf_need:
     push ax
     mov al, MOD_CTRL
+.go:
     call mod_need
     pop ax
+.ret:
     ret
+
+; cp_open_need - cpf_need, and a toast that names the disk when it fails
+; (SPEC.md 2.8.4). out: CF = 0 the image is resident; CF = 1 it is not, and
+; the user has been told. Every register kept.
+;
+; ...AND hbf_nodisk IS ITS TAIL (kernel size pass 25): the sentence Hibernate's
+; refusal, a Sticky App's and a shortcut's say too, out of one table and one
+; body - which was hiber.inc's, called from here with a `stc` and a `ret`
+; behind it. It is entered by fall-through with CF = 1 and toast_say keeps
+; the flags as well as every register, so the fall-through needs neither;
+; kern_small, with no hiber.inc, had the same lines written out with three
+; pops, and takes the ladder now. hbf_nodisk: banks AX, BX and CX, flags kept.
+; CX IS THE TABLE'S BOUND and nothing else - toast_say refuses an index at or
+; past it - so the table's own address, which is far above the index of 1,
+; serves, and `mov cx, bx` is a byte under the immediate. The table's entry 0,
+; which toast_say never reads, is the debug registry's terminator
+; (kernel.asm, where cp_opentab is).
+cp_open_need:
+    call cpf_need
+    jnc cpf_need.ret
+%ifdef KERN_BIG
+hbf_nodisk:
+%endif
+    push ax
+    push bx
+    push cx
+    mov al, 1
+    mov bx, cp_opentab
+    mov cx, bx
+    call ct_toast_say
+    jmp kretc_cx                ; pop cx, bx, ax and ret: CF as it arrived
 
 cpf_shutdown:
     call cp_open_need           ; same refusal as opening the Control Panel
-    jc .out
-    call far [CPFP + CPE_SHUTDOWN*4]
+    call far [CPFP + CPE_SHUTDOWN*4] ; (refused: the slot rests on mod_gone)
     push di
 %ifdef OS88_DRIVERS
     call cp_unpin               ; cancellation must not pin the image, unless
@@ -10055,22 +10110,21 @@ cpf_shutdown:
     KDOOR inst_find_kind
     jnc .kept                  ; an open panel still owns CTRL.DRV
     mov al, MOD_CTRL
-    call mod_drop              ; cancellation must not pin the image
-.kept:
+    call mod_drop              ; cancellation must not pin the image (and a
+.kept:                         ; drop of an image that never loaded is a no-op)
 %endif
     pop di
-.out:
     retf
 
 cpf_cp_paint:
     call cpf_need
-    jc .p_gone
     call far [CPFP + CPE_PAINT*4]
-.p_gone:                        ; the window is up and its content cannot be
-    ret                         ; drawn. ui_cp_open makes this unreachable in
-                                ; practice by loading BEFORE app_launch; it is
+    ret                         ; (a failed load: the window is up and its
+                                ; content cannot be drawn. ui_cp_open makes
+                                ; this unreachable in practice by loading
+                                ; BEFORE app_launch; the slot's mod_gone is
                                 ; here because "unreachable" is a claim about
-                                ; today's callers
+                                ; today's callers)
 
 ; ...and cp_onkey's shim does NOT call mod_need either: a key reaches the
 ; panel only while its window is on screen, and the image is loaded before the
@@ -10084,9 +10138,7 @@ cpf_cp_paint:
 
 cpf_cp_onclick:
     call cpf_need
-    jc .c_gone
     call far [CPFP + CPE_ONCLICK*4]
-.c_gone:
     ret
 cpf_cp_onkey:
     call far [CPFP + CPE_ONKEY*4]
@@ -10123,14 +10175,13 @@ cpf_cp_flush_close:
     cmp byte [cp_wdirty], 0
     je .f_call                  ; clean close still releases sample glyphs;
                                 ; unloaded CPE_FLUSH is the harmless mod_gone
-    call cpf_need
-    jc .f_drop                  ; the disk went away between opening the panel
-                                ; and closing it: [cp_wdirty] stays set, which
-                                ; is exactly what cp_flush_close_x's own
-                                ; failure path does (SPEC.md 59.6)
+    call cpf_need               ; ...and so it is when the disk went away
+                                ; between opening the panel and closing it:
+                                ; [cp_wdirty] stays set, which is exactly
+                                ; what cp_flush_close_x's own failure path
+                                ; does (SPEC.md 59.6)
 .f_call:
     call far [CPFP + CPE_FLUSH*4]
-.f_drop:
     push ax
     mov al, MOD_CTRL
     call mod_drop
@@ -10149,7 +10200,6 @@ cpf_cp_tick:
                                 ; cpf_cp_tick_due (kernel size pass 20)
     jnc .t_gone
     call cpf_need
-    jc .t_gone
     call far [CPFP + CPE_TICK*4]
 .t_gone:
     retf
@@ -10183,16 +10233,16 @@ cpf_cp_open:                    ; (FAR: the slot's, and drv_notice_x's through
 cp_open_x:                      ; COLDCALL - kernel size passes 20 and 21)
     push ax                     ; the bank is the BODY's, not the load's:
     call cp_open_need           ; cpf_need banks AX itself, but `mov al,
-%ifdef KERN_BIG                 ; KIND_CTRL` below and `mov al, 1` at .no do not
-    jc .out                     ; cp_open_need's CF = 1 is the answer as it is
+%ifdef KERN_BIG                 ; KIND_CTRL` below and `mov ah, CPG_OPEN` do not
     mov ah, CPG_OPEN            ; THE IMAGE OPENS IT (SPEC.md 135.2): the face
     call far [CPFP + CPE_GATE*4] ; chosen, cp_tpl's size, KD_INIT's work, and
                                 ; then the app_launch and its beep below, as
                                 ; cpg_open - its CF the answer, straight into
-                                ; the epilogue (kernel size pass 21, -3: the
-                                ; `jmp short .out` and the `stc` it skipped)
+                                ; the epilogue. A refused load is the slot's
+                                ; mod_gone and its CF = 1 (kernel size pass
+                                ; 25, -2: the `jc .out` round these two)
 %else
-    jc .failed
+    jc .out                     ; cp_open_need's CF = 1 is the answer as it is
     mov al, KIND_CTRL
     KDOOR app_launch
     jnc .out                    ; the panel itself refused - no instance slot,
@@ -10203,37 +10253,11 @@ cp_open_x:                      ; COLDCALL - kernel size passes 20 and 21)
                                 ; what every one of these call sites did with
                                 ; a CF=1 from app_launch before cp_open owned
                                 ; the decision
-.failed:
     stc
 %endif
 .out:
     pop ax                      ; (POP keeps CF: one epilogue for all three)
     retf
-
-cp_open_need:
-    call cpf_need
-    jnc .out
-%ifdef KERN_BIG
-    call hbf_nodisk             ; ...but THIS one is about the disk, and a
-                                ; beep cannot say which disk - and it is the
-                                ; SAME sentence Hibernate's refusal says, out
-                                ; of one table AND one body (hiber.inc). It
-                                ; banks AX, BX and CX itself
-%else                           ; kern_small has no hiber.inc arm, so there it
-    push ax                     ; keeps the copy below - where it is the only
-    push bx                     ; one there is
-    push cx
-    mov al, 1
-    mov bx, cp_opentab
-    mov cx, CP_NOPEN
-    call ct_toast_say
-    pop cx
-    pop bx
-    pop ax
-%endif
-    stc
-.out:
-    ret
 
 section .text
 %ifdef KERN_MEGA                ; kernel.asm's [CSEG x] again (the head's

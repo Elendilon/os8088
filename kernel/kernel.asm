@@ -2628,6 +2628,19 @@ DBG_TAG_STKD  equ 0x4453          ; 'SD' - docs/plans/completed/STACK-SLOTS-PLAN
 ; =============================================================================
 cold_entry:
     jmp kmain
+; --- THE HEAD'S HOLES HOLD DATA (kernel size pass 25) ------------------------
+; The fixed words below pin 0x04, 0x0C and 0x0E and the table pins 0x10, which
+; left seven bytes of the first paragraph as zeros: one under the jump, two
+; after boot_cylrun and the four a `jmp near spl_tick` once answered in. They
+; are ordinary `.text` variables now, each reached by its label and by nothing
+; else - no loader writes them (boot.asm and boot2.asm write 0x04 and 0x0C
+; alone) and no reader names an offset - so each is a byte of `.text` that is
+; not spent further up: ctrl.inc's [cp_lfull] here, the PRNG's seed at 0x06
+; and IRQ0's blob pointer at 0x08. The `times` lines stay as the layout's
+; guards: each is zero bytes while the head is full, and a negative count -
+; an assembly error - the moment something in front of it grows.
+cp_lfull:   db 0                ; 0060:0003 - ctrl.inc's (its note is there):
+                                ; cp_list has just laid the list pane's ground
 
     times 0x04 - ($ - $$) db 0
 boot_cylrun:                    ; 0060:0004 - THE BOOT SECTOR'S FINDING about
@@ -2645,16 +2658,32 @@ boot_cylrun:                    ; 0060:0004 - THE BOOT SECTOR'S FINDING about
                                 ; against a volume's spt** - the loader loaded
                                 ; from ONE volume and the kernel mounts others.
                                 ;
-                                ; 0x06..0x07 stay free: the mouse instrument
-                                ; used to have a fixed word at 0x0006 and is
-                                ; now an entry in the registry at 0x000E (57)
+                                ; (0x06..0x07: the mouse instrument had a
+                                ; fixed word at 0x0006 and is an entry in the
+                                ; registry at 0x000E now, SPEC.md 57)
+osapi_seed:  dw 0               ; 0060:0006 - the PRNG's state (inline data:
+                                ; OSAPI_SRAND's cell and osapi_rand, below)
     times 0x08 - ($ - $$) db 0
-                                ; 0x08..0x0B ARE FREE AGAIN. `jmp near
-                                ; spl_tick` answered here for the boot sector,
-                                ; which had to name a kernel symbol and had no
-                                ; other way to. Stage 2 draws the splash and
-                                ; calls it NEAR, in its own segment, so the
-                                ; pinned entry has no caller left (SPEC.md 2.9.4)
+                                ; (0x08..0x0B: `jmp near spl_tick` answered
+                                ; here for the boot sector, which had to name
+                                ; a kernel symbol and had no other way to.
+                                ; Stage 2 draws the splash and calls it NEAR,
+                                ; in its own segment, so the pinned entry has
+                                ; no caller left - SPEC.md 2.9.4)
+; ...AND AN INTERRUPT MAY NOT BORROW spl_fp (SPEC.md 15.3.8.3; that pair and
+; its account are below, above kmain). SPLCALL stages its target in [spl_fp]
+; and does the `call far` two instructions later, so IRQ0 landing in that
+; window with a SPLCALL of its own sends the MAIN LINE's call to the
+; interrupt's target instead. The window is a couple of microseconds of every
+; SPLCALL and a boot makes about two hundred of them, so it is roughly one
+; boot in fifty - which lands dsk_xfer's per-sector notch on the loading
+; screen's animation, silently, and never twice in the same place.
+;
+; sch_isr therefore stages its own, and copies the segment at call time rather
+; than mirroring it: [spl_fseg] is written once when stage 2 publishes the blob
+; and once when kmain gives it back, and the copy is two instructions.
+spl_ifp:    dw mod_gone         ; 0060:0008
+spl_ifseg:  dw 0                ; 0060:000A
 
     times 0x0C - ($ - $$) db 0
 boot_ticks:                     ; 0060:000C - the boot timer (SPEC.md 15.4).
@@ -3698,9 +3727,15 @@ OSAPI_TABLE_LEN equ osapi_table_end - osapi_table
                                 ; went again with OSAPI_KEY_MAP's (9.7.3): the
                                 ; table is EVEN with both cells and no pad.
                                 ; The next three-byte cell brings it back
-    nop                         ; ...and it is back, for OSAPI_WM_DORIGIN's
-                                ; three (SPEC.md 39.16.4.3): PARITY, never
-                                ; executed - nothing falls through the table
+cp_tfull:   db 0                ; ...and it is back, for OSAPI_WM_DORIGIN's
+                                ; three (SPEC.md 39.16.4.3): PARITY - and a
+                                ; byte of DATA in it since kernel size pass
+                                ; 25, ctrl.inc's [cp_tfull] (its note is
+                                ; there), where a `nop` nothing executed
+                                ; stood: the table's last cell is a jump, so
+                                ; nothing falls into it. A cell that takes
+                                ; the parity the other way moves this byte
+                                ; back to ctrl.inc rather than deleting it
 
 %ifdef KERN_MEGA
 ; kern_mega's DATA SEGMENT WORD (KDS/KES above, kernel/mega.inc), and it is
@@ -3783,7 +3818,16 @@ dbg_reg:
 %ifdef DISK_COUNTERS
     dw DBG_TAG_DISK, dsk_dbg_blk    ; SPEC.md 18.94 - `make DISKCNT=1` only
 %endif
-    dw 0                            ; end of list
+cp_opentab:                         ; ...AND THE LIST'S END IS A TABLE'S FIRST
+    dw 0                            ; WORD. end of list - and entry 0 of the
+    dw cp_s_noload                  ; Control Panel's `Needs Sys Disk` table
+                                    ; (ctrl.inc's cp_open_need, SPEC.md 2.8.4),
+                                    ; which toast_say never reads: index 0
+                                    ; says nothing. The table was these two
+                                    ; words with a zero of its own (kernel
+                                    ; size pass 25, -2). A reader of the list
+                                    ; stops at the zero, so the word after it
+                                    ; is nothing to one
 
 ; The three snapshot cells above (0x01F8..0x0204) each fill a buffer the
 ; CALLER owns, and their layouts are ABI like the slot numbers themselves.
@@ -3820,8 +3864,37 @@ api_x:
 ; DS - which was the rare RCX cell's, and the cell stays in the table because
 ; kern_mega's real-mode bracket writes its twin over it (fsx_rkeep). Eight
 ; bytes here against the sixteen of the RCX body it was the last user of.
+
+; ...AND THE THREE DOOR ENTRIES THAT ARE "THE CALLING INSTANCE'S FOLDER, THEN
+; A COLD BODY" (kernel size pass 25): OSAPI_VOL_STAT, OSAPI_FILE_PATH and
+; OSAPI_FILE_DFREE were each `call inst_vol_enter / call COLD_SEG:body / ret`,
+; nine bytes three times over. Each is reached by the rare door alone (RS, RX
+; and RS), and the door's BP is the entry's own address - the caller's is
+; banked under the door's frame - so BP is free here and carries the cold
+; body into the one `call inst_vol_enter` and api_seg's far frame below. 18
+; bytes for 27, and what it costs is a `jmp short` or two and api_far's two
+; pushes, ~100 clocks on three cells that walk a FAT or a directory chain.
+; api_seg itself still falls in: OSAPI_SEG is an FSXF_RATE hook's
+; (SPEC.md 50.6.11), and not an instruction of its path moved. kern_small has
+; FILE_DFREE alone and keeps its own nine bytes: the shared form is one byte
+; less there, and an odd byte ahead of its hot routines (t_hotpar).
+; Their accounts are with the cells' own, further down (SPEC.md 19.2.1).
+%ifndef KERN_SMALL
+osapi_vol_stat:
+    mov bp, dwf_dskw_vstat      ; AX/BX/CX/DX and CF are the body's
+    jmp short osapi_file_dfree.ve
+api_file_path:                  ; (an RX entry: ES = the caller's DS, which
+    mov bp, dsk_path_x          ; the body's buffer rides)
+    jmp short osapi_file_dfree.ve
+osapi_file_dfree:
+    mov bp, dwf_dskw_dfree      ; its outputs and CF are the cell's
+.ve:
+    call inst_vol_enter         ; preserves everything, including the flags
+    jmp short api_seg.far
+%endif
 api_seg:  ; STKBALANCE-OK: `push cs / call api_far` is ONE far call - the cold body's retf takes both words
     mov bp, osapi_seg
+.far:
     push cs                     ; COLD_SEG:BP, the far frame as the door's
     call api_far
     ret
@@ -4161,18 +4234,13 @@ api_ff_go:
 ; folder's name could not have been launched from it.
 ; -----------------------------------------------------------------------------
 %ifndef KERN_SMALL
-api_file_path:
-    call inst_vol_enter         ; preserves everything, including the flags
-    call COLD_SEG:dsk_path_x    ; ...and this banks every register it does
-                                ; not answer in, so the stub banks none
-    ret                         ; NEAR. api_x reaches every X cell with
-                                ; `call bp` and does the segment work itself -
-                                ; ES = the caller's DS, DS = KERNEL - so a
-                                ; stub here neither loads a segment nor
-                                ; returns far. A `retf` popped one word too
-                                ; many and returned into nothing, which
-                                ; presented as a second window whose title
-                                ; read as machine code
+; (api_file_path's body is with api_seg, above: `mov bp, dsk_path_x`, the one
+; inst_vol_enter and the far frame the three doors share - kernel size pass
+; 25. The cold body banks every register it does not answer in, so the stub
+; banks none; and it returns NEAR to the door's `call bp`, which does the
+; segment work itself - ES = the caller's DS, DS = KERNEL. A `retf` here once
+; popped one word too many and returned into nothing, which presented as a
+; second window whose title read as machine code)
 %else
 api_file_path equ xm_copy       ; kern_small carries the cell and no walker
                                 ; (SPEC.md 19.2.4.3): no package on its disks
@@ -4248,7 +4316,17 @@ api_file_write_sys:
     KDS                         ; DS = KERNEL: the fence reaches drv_tab
     call COLD_SEG:dvf_drv_owns_seg
     pop bx
-    jc .refuse
+    mov ax, FERR_PROT           ; THE REFUSAL, STAGED: the same answer
+    jc api_ff_go.tail           ; DSKW_PROT gives a package that names a
+                                ; system file - it is protected, and from out
+                                ; there that is the whole truth. `mov` and
+                                ; `pop` write no flag, so the fence's CF = 1
+                                ; is the cell's, and AX is no argument of the
+                                ; write (its body loads AX first thing), so it
+                                ; may be staged ahead of the branch: the
+                                ; `.refuse` arm that said `mov / stc / jmp`
+                                ; went (kernel size pass 25, -3). DS is
+                                ; already KERNEL; the tail unwinds the rest
                                 ; NO V (SPEC.md 19.2.1): the installer names
                                 ; the volume it is building and must not have
                                 ; its own instance's folder put underneath it
@@ -4256,10 +4334,6 @@ api_file_write_sys:
     call COLD_SEG:dwf_dskw_write_sys
     jmp short api_ff_go.tail    ; the name stubs' one `pop si / pop ds / retf`
                                 ; (kernel size pass 21, -1)
-.refuse:                        ; DS is already KERNEL; unwind what is left
-    mov ax, FERR_PROT           ; the same answer DSKW_PROT gives a package
-    stc                         ; that names a system file: it is protected,
-    jmp short api_ff_go.tail    ; and from out there that is the whole truth
 %endif                          ; OS88_DRIVERS
 
 ; ...and the two-name case, which needs DI as well and so is written out
@@ -4407,8 +4481,9 @@ api_copyname:
     or al, al
     jz .done
     loop .c
-    mov byte [es:di-1], 0
-.done:
+    mov [es:di-1], ch           ; the NUL: CX is 0 here - `loop` fell out of
+.done:                          ; its count - so CH is the zero, and a byte
+                                ; under the immediate (kernel size pass 25)
     pop cx
     pop ax
     ret
@@ -4453,19 +4528,9 @@ api_name2:  times 13 db 0       ; slots are not reached before kmain, and
 spl_fp:     dw mod_gone
 spl_fseg:   dw 0
 
-; ...AND AN INTERRUPT MAY NOT BORROW THAT WORD (SPEC.md 15.3.8.3). SPLCALL
-; stages its target in [spl_fp] and does the `call far` two instructions later,
-; so IRQ0 landing in that window with a SPLCALL of its own sends the MAIN
-; LINE's call to the interrupt's target instead. The window is a couple of
-; microseconds of every SPLCALL and a boot makes about two hundred of them, so
-; it is roughly one boot in fifty - which lands dsk_xfer's per-sector notch on
-; the loading screen's animation, silently, and never twice in the same place.
-;
-; sch_isr therefore stages its own, and copies the segment at call time rather
-; than mirroring it: [spl_fseg] is written once when stage 2 publishes the blob
-; and once when kmain gives it back, and the copy is two instructions.
-spl_ifp:    dw mod_gone
-spl_ifseg:  dw 0
+; (...and IRQ0's own pair, spl_ifp / spl_ifseg, with the reason an interrupt
+; may not borrow this one - SPEC.md 15.3.8.3 - is in the head's first
+; paragraph, at 0060:0008: kernel size pass 25)
 
 
 ; =============================================================================
@@ -5918,9 +5983,12 @@ section .text
 ; ---- osapi_rand - seed = seed*25173 + 13849; out: AX = new seed --------------
 osapi_rand:
     push dx                     ; mul clobbers DX; only AX is an output
-    mov ax, [osapi_seed]
-    mov dx, 25173
-    mul dx                      ; DX:AX = seed * 25173; keep the low word
+    mov ax, 25173
+    mul word [osapi_seed]       ; DX:AX = seed * 25173; keep the low word.
+                                ; The seed is the memory operand, where it was
+                                ; loaded into AX and the constant into DX: a
+                                ; byte less and the same clocks (kernel size
+                                ; pass 25: 12 + 12 + ~125 against 12 + ~137)
     add ax, 13849
     mov [osapi_seed], ax
     pop dx
@@ -5986,6 +6054,7 @@ osapi_font_glyphs:
 ; reason than symmetry: an app asks this to find out whether its save will
 ; fit, so an answer about a volume other than the one the save is going to
 ; is not merely stale, it is about the wrong disk.
+%ifdef KERN_SMALL
 osapi_file_dfree:
     call inst_vol_enter
     call COLD_SEG:dwf_dskw_dfree    ; its outputs and CF are ours. DIRECTLY,
@@ -5994,16 +6063,14 @@ osapi_file_dfree:
                                     ; only reference was a call - every other
                                     ; one is an API cell or a kind template,
                                     ; where the near entry is the contract
+%endif                              ; (every other kernel: with api_seg, above)
 
 ; ---- osapi_vol_stat - the volume this app stands on, in four registers ------
 ; osapi_file_dfree's V and for its reason (SPEC.md 19.2.1): an app asks this
 ; about the disk its writes are going to, so an answer about the machine's
 ; idea of "current" would be about the wrong one.
 %ifndef KERN_SMALL
-osapi_vol_stat:
-    call inst_vol_enter
-    call COLD_SEG:dwf_dskw_vstat    ; AX/BX/CX/DX and CF are ours
-    ret
+; (osapi_vol_stat's body is with api_seg, above - kernel size pass 25)
 %else
 osapi_vol_stat equ osapi_snd_fm     ; a refusal on this kernel (SPEC.md
                                     ; 18.4.7.4): DOS is not on the small disks,
@@ -6238,7 +6305,8 @@ osapi_video:
                                 ; font_run, the ISRs and the scheduler stay at
                                 ; the parity t_hotpar pins, on both kernels)
 
-osapi_seed:  dw 0                ; PRNG state (inline data: .bss takes no init)
+; (osapi_seed, the PRNG's state, is the head's word at 0060:0006: kernel size
+; pass 25)
 
 ; =============================================================================
 ; KFZ - the kernel breadcrumb (make KFZ=1; ships nowhere)
