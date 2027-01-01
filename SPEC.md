@@ -149409,6 +149409,18 @@ white — so every greyed control in every application was correct before this
 and is byte-identical after it. The defect was the chrome pair's alone, and
 only under Dark.
 
+#### 76.6.2 …and the TRANSPARENT glyph loop had lost the white half of it
+
+`font_char`'s 1bpp body asks the ink before the flag and had a stippled loop
+for black ink only, so a disabled glyph whose live ink is white - Dark's
+chrome - took the solid loop: §76.6's own defect back. `menu_drop` letters
+through `font_run`, whose mask stipples either ink (§6.1.12), so one display
+never showed it; what does is the per-cell path a run takes when it crosses
+the seam of an extended desktop (§39.14.6) or a clip edge. The disabled loop
+serves both inks now: the row count's sign says whether a masked row lights
+pixels or clears them. 24 bytes of `.text` on the kernels with a theme, none
+on kern_small, and one test on a live white glyph (kernel size pass 25).
+
 ### 76.7. The diffing painters cannot see a theme change
 
 §12.9's `menu_bcell` is a record of CHARACTERS and §30.3's dock tile key is an

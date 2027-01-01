@@ -921,10 +921,10 @@ font_char_bb:
     mov ds, [vid_rseg]          ; DS = THE framebuffer to font_char's restore:
                                 ; the row loops' writes carry no override, and
                                 ; the kernel words left are read through CS
-    jc .srow                    ; this plane's ink, decided ONCE rather than
+    jc .white                   ; this plane's ink, decided ONCE rather than
     or ch, ch                   ; once per row - and so is the disabled
-    jnz .dstart                 ; dither, which is asked on the clear-bits
-                                ; side alone, as it always was - and the
+    jnz .dstart                 ; dither, asked on BOTH sides (.white's is
+                                ; below: SPEC.md 76.6.2) - and the
                                 ; CLEAR loop is the one that follows, so ink
                                 ; 0 reaches it falling through where it took
                                 ; a `jmp short` (kernel size pass 20, -2 and
@@ -968,6 +968,16 @@ font_char_bb:
 ; always the cell's first (SPEC.md 11.3.2): a clip edge cutting a cell biases
 ; both the glyph pointer and the screen row, and an unbiased seed would flip
 ; the checkerboard's phase against the rows drawn either side of it.
+%ifdef OS88_THEME
+.white:                         ; WHITE INK. Disabled, it is the Dark chrome's
+    or ch, ch                   ; greyed text (SPEC.md 76.6.1) and owes the
+    jz .srow                    ; checkerboard as black does: the third loop,
+    or bh, 0x80                 ; told which way by BH's sign - a row count is
+    jmp short .dstart           ; 1..8. It took .srow until kernel size pass
+                                ; 25, solid, a live glyph's picture
+%else
+.white:                         ; (no theme, so [gfx_disink] is always black)
+%endif
 .srow:
     mov ah, [es:si]             ; glyph row in the window's high byte
 %ifdef KERN_BIG
@@ -1011,6 +1021,10 @@ font_char_bb:
     shr ax, cl
     and ah, ch                  ; ...and half of what is left goes too
     and al, ch
+%ifdef OS88_THEME
+    or bh, bh                   ; white ink: lit, not cleared
+    js .dset
+%endif
     or ah, ah
     jz .dsecond                 ; the mask can empty a byte the glyph filled
     not ah
@@ -1029,9 +1043,20 @@ font_char_bb:
     add di, [cs:vid_wrapfix]
 .dnw:
     dec bh
+%ifdef OS88_THEME
+    test bh, 0x7F               ; (the sign is .white's)
+%endif
     jnz .drow
     pop bp
     ret                         ; ...and the third exit
+%ifdef OS88_THEME
+.dset:
+    or [di], ah
+    or [di+1], al               ; (0 when x is byte-aligned: writes the byte
+    jmp short .dnext            ; back as it was)
+    nop                         ; PARITY, never executed: the three pieces
+                                ; are an odd 23 bytes (tests/unit/t_hotpar.py)
+%endif
 
 ; (font_ink, font_char_bb's ink register, is written into font_char_bb above:
 ; kernel size pass 25. It was this routine's one caller.)
