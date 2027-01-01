@@ -42,6 +42,20 @@ then refused ("wants 323, has 322"). `ffmem.py vga --tables ways` says so.
 `ffe_dlate` gave `FFV_DLATE` the time there was in units timed on a card that holds the bus for nothing; `ffe_display`
 has scaled it since 123.6 (`[ffe_dslow]`). On an OTI-037C a pass wrote 39% more than fitted.
 
+## Figures, with the other three agents' work in (0897bf7d3 / the merge)
+
+The same keys, four steps an image, somebody flipping (`ffclocks.py`), late images: EIGHT WAYS on an OTI-037C 177 / 100
+of 1,042 (seed 5) and 137 / 99 of 771 (seed 11); on a CGA 21 / 8 of 982. One build differs from itself by about ten.
+
+As played (`ffplay.py`, three games; before 240 s each at most, now 120 s): late a minute, late of 100 images in a flip:
+OTI 211, 40.3 / 140, 26.4; CGA 56, 11.8 / 22, 3.4. No stroke went from end to end with nothing between.
+
+A VGA's displays (`ffparts.py`, PVGA1A, four games of 45 s a side): parts of two pages 28 ms at the worst and 14
+before; a page the module has is all on the glass 214 ms on at the worst and 371 before, of 20 and 27 pages seen. How
+long a page takes to reach the module was not measured.
+
+Not sent in the wait: a batch that the rows ahead or the displays left no room for. On a Hercules 559 of 752 go there.
+
 ## Tried and left
 
 - **The sound keeps its counts from the displays** (`ffe_dtime` less `[ffe_sndw]`): more images had "no time", and a
