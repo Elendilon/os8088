@@ -1,3 +1,90 @@
+diff --git a/SPEC.md b/SPEC.md
+index 58880b7a0..90dcdb5fa 100644
+--- a/SPEC.md
++++ b/SPEC.md
+@@ -14368,19 +14368,19 @@ spend, and their samples dominate.
+   only via `task_exit` (usually through `inst_task_die`, §29) or loops
+   forever.
+ - `task_exit` — terminate the CURRENT task; self-exit only, never returns.
+-  In: BX = pointer to a release byte zeroed atomically with the task's
+-  death (an instance record's I_STATE, §29), or 0 for none. Body runs
++  In: nothing. (It took BX = a release byte to zero with the task's death
++  until kernel size pass 25; both callers — `inst_task_die` and a driver
++  worker's exit — had passed 0, "none", since a worker's teardown moved to
++  the UI task (§20.6, BR-4), so the arm was deleted.) Body runs
+   entirely under IF=0 (`cli` with no matching `popf` — control never
+-  returns): charge the final slice via `sch_account`, store 0 to the
+-  release byte, store 0 to the own slot's T_STATE, then `jmp sch_switch`.
+-  Because the release byte and T_STATE are cleared inside one IF=0 window,
+-  an instance slot and its task slot free at the same instant — "instance
+-  free but task table still holding the zombie" is unobservable. The
++  returns): charge the final slice via `sch_account`, store 0 to the own
++  slot's T_STATE, lower `[sch_top]`, then `jmp sch_switch`. It lives in
++  `instance.inc`, directly under `inst_task_die`, which falls into it. The
+   freed record parks a meaningless SP (harmless); the round-robin scan
+   skips it (T_STATE=0), and the "nothing ready" fallback cannot pick a dead
+   task because it picks `[sch_idleslot]`, a task that is always READY and
+-  never exits; the resume-the-outgoing-task arm survives only before
+-  `sch_idle_start`, when nothing can have exited. `task_exit` also lowers
++  never exits (the resume-the-outgoing-task arm is gone: §8.1.2).
++  `task_exit` also lowers
+   `[sch_top]` past every free slot at the top (§8.1.3). PLACEMENT: the
+   routine must sit outside the `sch_isr` → `sch_switch` → `sch_resume`
+   fall-through run (it reaches sch_switch by explicit `jmp` only).
+@@ -14552,8 +14552,12 @@ there names slot 0, the UI task, which the scan below would then skip for ever.
+ 
+ `sch_switch` treats it as a floor rather than a peer: the round-robin scan
+ **skips** the idle slot, and picks it in place of the "nothing ready, resume
+-the outgoing task" fallback. With 0xFF in `sch_idleslot` — before boot has
+-started it, or if no slot was free — that fallback is exactly what it was.
++the outgoing task" fallback. The fallback does not test for 0xFF (it did
++until kernel size pass 25): `kmain` calls `sch_idle_start` straight after
++`sched_init`, nothing between the two sleeps, and until the slot is stored
++task 0 is the only task and READY — so the scan has picked it and the
++fallback is not reached; and the spawn, into an empty table, cannot be
++refused.
+ 
+ **It was inert on a kernel where `ui_task` never sleeps**, and that was not an
+ accident of the build it arrived on, it is why it could ship on its own as
+@@ -15487,8 +15491,10 @@ have left it is three things, and each is one instruction:
+ - **A stack that is not the dead one.** `SP` is below the dead canary,
+   scribbling on the slot underneath. So `SP` moves first — to
+   task 0's, the largest in the machine and, at `IF` = 0 for ever, owned by
+-  nobody — and the evidence (the slot, its parked SP, its instance) is then
+-  pushed there straight out of the task table. If task 0
++  nobody — and the evidence is then read straight out of the task table:
++  the slot and its parked SP are written as hex INTO the sentence (over two
++  runs of placeholder zeros in `sch_s_over`, which is `.text` and DS's to
++  write), and the instance is pushed there for the name. If task 0
+   *is* the corpse, the evidence came from the table and not from its stack,
+   so overwriting that stack costs the panel nothing.
+ - **No armed clip region.** `font_run` honours one (§11.3), and a package that
+@@ -15513,9 +15519,10 @@ lands nowhere. It is not guarded: the guard would cost bytes to turn a panel
+ that may not be visible into one that certainly is not, in the one window
+ where nothing else can report either.
+ 
+-**It cost 209 bytes when it landed** (`.text` +201, `.bss` +8 — the `.bss` is 4
+-now, `sch_dpcol` and `sch_dphc`, since the evidence moved into registers) and
+-it is **unconditional**, not a knob. `KFZTRACE`'s black bar (§8.3.1) is the thing it replaces in
++**It cost 209 bytes when it landed** (`.text` +201, `.bss` +8 — none now: the
++pen and the one-digit string it kept went in kernel size pass 25, when the
++line became one sentence drawn by two `font_run` calls at constant x, the
++owner's name after it) and it is **unconditional**, not a knob. `KFZTRACE`'s black bar (§8.3.1) is the thing it replaces in
+ practice and that one is still there, still knob-only: it answers *"the canary
+ died"* on a machine whose adapter cannot be photographed usefully, where this
+ answers *"which task, whose, how far"* on one that can. The argument for paying
+@@ -74020,8 +74027,9 @@ without its twin, which is the standing arrangement `MAX_TASKS`, `INST_MAX` and
+    is freed the same way once its task has left — the task writes
+    `I_TASK` ← 0xFF, posts its window's close and `task_exit`s with no
+    release byte in one IF=0 window, and `app_close_now`'s `.dying` arm frees
+-   it (§20.6, BR-4). `task_exit`'s release byte remains for any other task
+-   that owns a record and passes it. For a package the free also frees its
++   it (§20.6, BR-4). (`task_exit` took a release byte for any other task
++   that owned a record; nothing passed one, and it went in kernel size pass
++   25.) For a package the free also frees its
+    region (rule 7), so a worker-owning package's region is released on the
+    UI task under the lock, never on its own worker.
+ 3. **Lock-held readers** (dock, wm paint paths) may only dereference
 diff --git a/kernel/apps.inc b/kernel/apps.inc
 index 1342c95d2..1b3184ed4 100644
 --- a/kernel/apps.inc
@@ -71,7 +158,7 @@ index 1342c95d2..1b3184ed4 100644
  .vesa:                          ; 'VESA - 1024x768 - 8-bit': the live mode,
      push bx                     ; read where the Display page reads it
 diff --git a/kernel/instance.inc b/kernel/instance.inc
-index b2c2f7fa2..8ea894e51 100644
+index b2c2f7fa2..4b7236b53 100644
 --- a/kernel/instance.inc
 +++ b/kernel/instance.inc
 @@ -228,7 +228,9 @@ inst_kinds:                     ; indexed by KIND_* * KD_SIZE; caps are binding
@@ -974,14 +1061,17 @@ index b2c2f7fa2..8ea894e51 100644
  
  ; (inst_launch_post, the deferred Disk-window launch, was a far-entered
  ; .text thunk here with one caller in .cold; it is written in at that caller,
-@@ -2456,22 +2558,29 @@ osapi_sys_snapshot_x:
+@@ -2455,25 +2557,34 @@ osapi_sys_snapshot_x:
+     movsb                       ; DS:SI -> ES:DI, both advanced by one...
      add si, T_SIZE - 1          ; ...so the gather's stride is one less here
      loop .ssnap
-     mov bl, [sch_idleslot]      ; ...and the IDLE TASK is named by a state of
+-    mov bl, [sch_idleslot]      ; ...and the IDLE TASK is named by a state of
 -    inc bl                      ; its own (SPEC.md 28.7): it is READY like any
 -    jz .noidle                  ; other ready task and reading it as one makes
 -    xor bh, bh                  ; the process page charge 97% of the machine
-+    xor bh, bh                  ; its own (SPEC.md 28.7): it is READY like any
++    mov al, [sch_idleslot]      ; ...and the IDLE TASK is named by a state of
++    cbw                         ; its own (SPEC.md 28.7): it is READY like any
++    xchg si, ax                 ; (a slot is under 80h; SI is loaded next)
 +                                ; other ready task and reading it as one makes
 +                                ; the process page charge 97% of the machine
                                  ; to a row it cannot explain. A fourth value
@@ -994,8 +1084,9 @@ index b2c2f7fa2..8ea894e51 100644
 -                                ; tested as `inc` reaching 0, a byte under
 -                                ; the compare
 -.noidle:
-+    mov byte [es:bx+di-MAX_TASKS], 3 ; is one past the last state copied, and
-+                                ; BX the slot. THERE IS AN IDLE TASK: this is
++    mov byte [es:bp+si+SS_TSTATE], 3 ; is one past the last state copied; BP
++                                ; is the buffer and SI the slot, through AX
++                                ; (a byte under BX's two). THERE IS AN IDLE TASK: this is
 +                                ; a package's call, and kmain started the idle
 +                                ; task long before the first package ran
 +                                ; (sch_switch's fallback has the proof) - so
@@ -1003,17 +1094,29 @@ index b2c2f7fa2..8ea894e51 100644
 +                                ; not pass (kernel size pass 25, -4)
  
      mov si, sch_cycles          ; ...and the cycle counters, MAX_TASKS dwords
--    lea di, [bp+SS_TCYC]
-+%if SS_TCYC - (SS_TSTATE + MAX_TASKS) == 2
-+    inc di                      ; DI is one past the last state: SS_TCYC is two
-+    inc di                      ; on (SS_TMAX less MAX_TASKS: kern_big's 16 and
-+%else                           ; 14 - a byte under the `lea`, kernel size
-+    lea di, [bp+SS_TCYC]        ; pass 25)
+     lea di, [bp+SS_TCYC]
+-    mov cx, MAX_TASKS * 2       ; ...WORDS: MAX_TASKS dwords, contiguous
+-    rep movsw
++    mov cl, MAX_TASKS * 2       ; ...WORDS: MAX_TASKS dwords, contiguous. CL
++    rep movsw                   ; alone, here and below: the `loop` above and
++                                ; this `rep` each leave CX = 0 (kernel size
++                                ; pass 25, -2)
++%if MAX_TASKS * 2 > 255 || INST_MAX * I_RECSZ / 2 > 255
++  %error "osapi_sys_snapshot_x loads its two word counts into CL over a zero CH"
 +%endif
-     mov cx, MAX_TASKS * 2       ; ...WORDS: MAX_TASKS dwords, contiguous
-     rep movsw
  
-@@ -2497,13 +2606,19 @@ osapi_sys_snapshot_x:
+     ; --- the instance table, VERBATIM (SPEC.md 29.1.2) ----------------------
+     ; The snapshot record IS the instance record - same fields, same offsets,
+@@ -2489,7 +2600,7 @@ osapi_sys_snapshot_x:
+     ; six, exactly as the per-record loop did.
+     mov si, inst_tab
+     lea di, [bp+SS_INST]
+-    mov cx, INST_MAX * I_RECSZ / 2
++    mov cl, INST_MAX * I_RECSZ / 2
+     rep movsw
+     popf
+ 
+@@ -2497,13 +2608,19 @@ osapi_sys_snapshot_x:
      ; A package's claims are stamped with the segment it runs in and a
      ; built-in's with its slot (SPEC.md 50.2), so which owner word to ask for
      ; depends on the record we just copied.
@@ -1036,7 +1139,7 @@ index b2c2f7fa2..8ea894e51 100644
      test byte [es:di+SSI_KIND], KIND_PKG
      jz .cown
      mov bx, [es:di+SSI_SEG]
-@@ -2511,10 +2626,8 @@ osapi_sys_snapshot_x:
+@@ -2511,10 +2628,8 @@ osapi_sys_snapshot_x:
      call mem_owned_kb           ; in BX = owner word; out AX = KB
  .cstore:
      mov [es:di+SSI_KB], ax
@@ -1050,10 +1153,25 @@ index b2c2f7fa2..8ea894e51 100644
      mov bx, INST_MAX
      pop di
 diff --git a/kernel/sched.inc b/kernel/sched.inc
-index eb4d87aa4..f3a24b992 100644
+index eb4d87aa4..e687017d7 100644
 --- a/kernel/sched.inc
 +++ b/kernel/sched.inc
-@@ -277,6 +277,12 @@ SCH_WD_TICKS equ 18             ; cooperative mode: the watchdog forces a
+@@ -127,9 +127,11 @@ SCH_C3      equ 256             ; kern_small's SCH_PARTITION, which shares it
+ ; --- what the KERNEL's own spawners ask for (SPEC.md 8.7) --------------------
+ ; A package says so in its header; these three have no header to say it in, so
+ ; they say it here, each against a measurement rather than a guess.
+-SCH_IDLE_STK    equ 128         ; the idle task. Its own footprint is at most 4
+-                                ; bytes - `pushf` then `cli`, then task_yield's
+-                                ; own `pushf`/`cli` - so what it needs IS the
++SCH_IDLE_STK    equ 128         ; the idle task. Its own footprint is at most 2
++                                ; bytes - the return address of its call of
++                                ; task_yield, under that routine's frame (its
++                                ; own `pushf` went in kernel size pass 25) -
++                                ; so what it needs IS the
+                                 ; interrupt floor, measured at 32 on QEMU and
+                                 ; 40-64 on real iron (docs/plans/completed/STACK-SLOTS-PLAN.md
+                                 ; 7.1). 128 is 2x the worst of those.
+@@ -277,6 +279,12 @@ SCH_WD_TICKS equ 18             ; cooperative mode: the watchdog forces a
                                  ; CPU this many ticks without reaching
                                  ; sch_switch (~1s at 18.2065 Hz, SPEC.md 8.2)
  
@@ -1066,7 +1184,7 @@ index eb4d87aa4..f3a24b992 100644
  ; -----------------------------------------------------------------------------
  ; sched_init - set up the task table and hook int 08h
  ;
-@@ -470,6 +476,7 @@ section .text
+@@ -470,6 +478,7 @@ section .text
  ; sch_fast_on / sch_fast_off - the fsx sub-tick (SPEC.md 53.2.1)
  ;
  ; in: AL = sub-ticks per tick, 2..4 (anything else is refused)
@@ -1074,7 +1192,7 @@ index eb4d87aa4..f3a24b992 100644
  ;
  ; IRQ0 is made to arrive N times a system tick so the round-robin quantum -
  ; the thing that decides how long the drawing side waits when the audio worker
-@@ -531,39 +538,38 @@ sch_pit_now:
+@@ -531,39 +540,38 @@ sch_pit_now:
      ret                         ; 65536 - count, counting up from the tick
  
  ; -----------------------------------------------------------------------------
@@ -1127,15 +1245,37 @@ index eb4d87aa4..f3a24b992 100644
      pushf
      cli
      xor ax, ax                  ; the BIOS-compatible divisor 0 = 65536 back
-@@ -578,7 +584,6 @@ sch_fast_off:
+@@ -578,25 +586,12 @@ sch_fast_off:
                                  ; clobbered, as it always has
      popf
  .out:
 -    pop ax
      ret
  
- ; -----------------------------------------------------------------------------
-@@ -670,11 +675,14 @@ sch_rhook:
+-; -----------------------------------------------------------------------------
+-; sch_pit0 - PIT channel 0 to mode 2, lobyte/hibyte, count AX (0 = 65536): the
+-; rate generator the scheduler's clock reads (SPEC.md 8.1). The caller holds
+-; IF = 0 - an interleaved latch between the two count bytes is undefined on a
+-; real 8253. sch_fast_on/off, and the speaker door's open and close (34.11).
+-; clobbers: AL (= AH)
+-; -----------------------------------------------------------------------------
+-sch_pit0:
+-    push ax
+-    mov al, 0x34
+-    out 0x43, al
+-    pop ax
+-    out 0x40, al
+-    mov al, ah
+-    out 0x40, al
+-    ret
++; (sch_pit0 - channel 0 to mode 2, count AX - stood here. It is below
++; sch_resume's `iret` now: thirteen bytes, moved so that sch_rhook, sch_isr and
++; sch_switch keep an EVEN shift under kernel size pass 25's cuts above them,
++; for no pad byte - tests/unit/t_hotpar.py.)
+ 
+ sch_fdivs:  dw 32768, 21845, 16384      ; N = 2, 3, 4
+ %ifdef KERN_BIG
+@@ -670,11 +665,14 @@ sch_rhook:
  ;
  ; in:       nothing
  ; out:      nothing
@@ -1153,7 +1293,7 @@ index eb4d87aa4..f3a24b992 100644
  
  %ifdef KERN_MEGA
      MEGA_SEG0 es                  ; segment 0 is the NULL selector (no zero:
-@@ -702,11 +710,12 @@ sched_stop:
+@@ -702,11 +700,12 @@ sched_stop:
      out 0x40, al
      out 0x40, al
      popf
@@ -1169,7 +1309,7 @@ index eb4d87aa4..f3a24b992 100644
  
  sched_unhook:
      call sched_stop
-@@ -789,16 +798,21 @@ sch_idle_body:
+@@ -789,16 +788,21 @@ sch_idle_body:
      jne .spin                   ; whose IRQ0 was masked at boot never leaves a
                                  ; hlt, so it does not take one. One compare on
                                  ; a path that is by definition doing nothing
@@ -1194,7 +1334,7 @@ index eb4d87aa4..f3a24b992 100644
      jmp short .loop             ; (SPEC.md 8.1.2.5): round to the guard,
                                  ; rather than into a yield. Every READY-
                                  ; making event posts the byte now -
-@@ -818,7 +832,7 @@ sch_idle_body:
+@@ -818,7 +822,7 @@ sch_idle_body:
  %endif
  .woke:
      mov byte [sch_idlewake], 0  ; spent BEFORE the yield, so a wake posted
@@ -1203,7 +1343,7 @@ index eb4d87aa4..f3a24b992 100644
  .spin:
      sti                         ; ...inside the loop: see above
      call task_yield             ; ...and THIS is what makes a wake immediate
-@@ -1002,8 +1016,8 @@ task_spawn:
+@@ -1002,8 +1006,8 @@ task_spawn:
      pop es
      ; --- THE 0xCC FILL, and it is NOT a debug build's (SPEC.md 8.3) --------
      ; Every byte of the slice, so the deepest one anything ever touched can be
@@ -1214,7 +1354,7 @@ index eb4d87aa4..f3a24b992 100644
      ;
      ; **UNCONDITIONAL, and that is the point.** It was `%ifdef KFZTRACE`, which
      ; meant the only kernel whose margin could be measured was one nobody runs -
-@@ -1022,18 +1036,20 @@ task_spawn:
+@@ -1022,18 +1026,20 @@ task_spawn:
      shr cx, 1                   ; ...as WORDS. SCH_SLOT's own %error is what
                                  ; keeps every size even, which this and the
                                  ; word canary below both need
@@ -1246,7 +1386,7 @@ index eb4d87aa4..f3a24b992 100644
      mov [bx+T_SP], di           ; fill stopped, so no size is banked, -13)
      pop cx                      ; ...and the slot index x 2, which is NOT
                                  ; dead: the cycle counter wants it x 4 and the
-@@ -1151,16 +1167,6 @@ sch_frame:
+@@ -1151,16 +1157,6 @@ sch_frame:
  ; register bank its caller already held were twelve bytes of kern_big.)
  
  
@@ -1263,7 +1403,7 @@ index eb4d87aa4..f3a24b992 100644
  ; -----------------------------------------------------------------------------
  ; sch_currec - BX = the RUNNING task's record offset ([sch_cur] * T_SIZE)
  ; in:  nothing
-@@ -1181,78 +1187,25 @@ sch_frame:
+@@ -1181,78 +1177,25 @@ sch_frame:
  sch_currec:
      mov bl, [sch_cur]
      xor bh, bh
@@ -1355,7 +1495,7 @@ index eb4d87aa4..f3a24b992 100644
  
  ; -----------------------------------------------------------------------------
  ; sch_account - charge the PIT cycles since the last measure point to the
-@@ -1806,6 +1759,38 @@ ddg_buf:    resb 40
+@@ -1806,6 +1749,38 @@ ddg_buf:    resb 40
  section .text
  %endif
  
@@ -1394,7 +1534,7 @@ index eb4d87aa4..f3a24b992 100644
  ; -----------------------------------------------------------------------------
  ; task_yield - give up the rest of this time slice
  ;
-@@ -1819,6 +1804,9 @@ section .text
+@@ -1819,6 +1794,9 @@ section .text
  ; clobbers: flags only (arithmetic flags; IF preserved via the frame)
  ; -----------------------------------------------------------------------------
  task_yield:
@@ -1404,7 +1544,7 @@ index eb4d87aa4..f3a24b992 100644
  %ifdef KERN_EMU
      ; --- the VMware absolute pointer's service point (SPEC.md 9.11.3) --------
      ; vmmouse is POLLED, not interrupt-driven, so every spin loop that waits on
-@@ -2162,10 +2150,14 @@ sch_isr:
+@@ -2162,10 +2140,14 @@ sch_isr:
      jne .sres                   ; 53.2.2, 8.5.1): SP is sch_chstack's, and a
                                  ; switch would save it into a task record
  %endif
@@ -1423,7 +1563,7 @@ index eb4d87aa4..f3a24b992 100644
  %ifdef KHP_FSXSOLO
      jmp .sw                     ; through the fsx fast path (SPEC.md 53.2.4)
  %else
-@@ -2362,11 +2354,11 @@ sch_isr:
+@@ -2362,11 +2344,11 @@ sch_isr:
  %if spl_quiet - spl_busy != 1
    %error "sch_isr tests [spl_busy] and [spl_quiet] as one word: viddet.inc must keep spl_quiet directly after spl_busy"
  %endif
@@ -1438,7 +1578,7 @@ index eb4d87aa4..f3a24b992 100644
      mov [spl_ifseg], ax
      call far [spl_ifp]
      dec byte [spl_busy]
-@@ -2395,6 +2387,18 @@ sch_isr:
+@@ -2395,6 +2377,18 @@ sch_isr:
      add bx, T_SIZE
      loop .wake
  
@@ -1457,7 +1597,7 @@ index eb4d87aa4..f3a24b992 100644
  %ifndef NO_CHAINPRIV
      cmp byte [sch_chbusy], 0    ; a NESTED tick is running on sch_chstack
      jne .tres                   ; (8.5.1): it may account and wake, which fit
-@@ -2402,10 +2406,16 @@ sch_isr:
+@@ -2402,10 +2396,16 @@ sch_isr:
                                  ; task record - the outer tick's frame is the
                                  ; interrupted task's and it is resumed below
  %endif
@@ -1478,7 +1618,7 @@ index eb4d87aa4..f3a24b992 100644
      dec byte [sch_hold]         ; cooperative: only the watchdog switches.
      jz .wd                      ; DOWN, not up: the decrement's own ZF is the
                                  ; test, so a second read and a compare go.
-@@ -2413,9 +2423,10 @@ sch_isr:
+@@ -2413,9 +2413,10 @@ sch_isr:
                                  ; sch_switch re-arms the budget
  .tres:                          ; ONE near jump for the refusals above and
      jmp sch_resume              ; sch_switch's own: a `jne` that far is five
@@ -1492,7 +1632,7 @@ index eb4d87aa4..f3a24b992 100644
                                  ; bytes, a short one to here two - and the
                                  ; common tick (no lock, no coop) now takes no
                                  ; branch at all until .sw
-@@ -2564,11 +2575,17 @@ sch_switch:
+@@ -2564,11 +2565,17 @@ sch_switch:
                                  ; nothing can be posted between the scan and
                                  ; this store
  %endif
@@ -1515,7 +1655,35 @@ index eb4d87aa4..f3a24b992 100644
      mov bl, dl                  ; (BH = 0, the scan's: see above it)
      shl bx, cl                  ; CL = 3, set once above the scan
  .pick:
-@@ -2747,29 +2764,28 @@ sch_diepanel:
+@@ -2618,6 +2625,27 @@ sch_resume:
+                                 ; 20: clip_get's byte, below it and above
+                                 ; ui_task, is the other half - t_hotpar)
+ 
++; HERE since kernel size pass 25, past the `iret` nothing falls through: it
++; was above sch_rhook, and its thirteen bytes are what keep that routine,
++; sch_isr and sch_switch at the parity they were measured at.
++; -----------------------------------------------------------------------------
++; sch_pit0 - PIT channel 0 to mode 2, lobyte/hibyte, count AX (0 = 65536): the
++; rate generator the scheduler's clock reads (SPEC.md 8.1). The caller holds
++; IF = 0 - an interleaved latch between the two count bytes is undefined on a
++; real 8253. sch_fast_on/off, and the speaker door's open and close (34.11).
++; clobbers: AL (= AH)
++; -----------------------------------------------------------------------------
++sch_pit0:
++    push ax
++    mov al, 0x34
++    out 0x43, al
++    pop ax
++    out 0x40, al
++    mov al, ah
++    out 0x40, al
++    ret
++
++
+ ; -----------------------------------------------------------------------------
+ ; sch_stkdie - a task overran its stack slice (SPEC.md 8)
+ ;
+@@ -2747,29 +2775,28 @@ sch_diepanel:
                                  ; any stack, so the order of these two steps
                                  ; is free - and with SP moved, sch_currec's
                                  ; call lands on task 0's stack, not the corpse
@@ -1564,7 +1732,7 @@ index eb4d87aa4..f3a24b992 100644
      mov si, sch_s_ui            ; the UI task owns no instance record...
      pop ax                      ; AL = the instance
      cmp al, 0xFF
-@@ -2777,29 +2793,23 @@ sch_diepanel:
+@@ -2777,29 +2804,23 @@ sch_diepanel:
      call inst_ptr               ; ...and any other slot names its own
      lea si, [di+I_NAME]
  .name:
@@ -1601,7 +1769,7 @@ index eb4d87aa4..f3a24b992 100644
  sch_dphex4:
      push ax
      mov al, ah
-@@ -2812,28 +2822,35 @@ sch_dphex2:
+@@ -2812,28 +2833,35 @@ sch_dphex2:
      call .nib
      pop ax
  .nib:
@@ -1659,7 +1827,7 @@ index eb4d87aa4..f3a24b992 100644
  sch_s_ui:   db 'UI TASK', 0
  
  ; -----------------------------------------------------------------------------
-@@ -3054,6 +3071,27 @@ sch_chskip: resw 1                      ; how many chains a nested tick has
+@@ -3054,6 +3082,27 @@ sch_chskip: resw 1                      ; how many chains a nested tick has
                                          ; [sch_chbusy] is below, beside the lock
  %endif
  ticks:      resw 1                      ; public tick count, wraps at 65536
@@ -1687,7 +1855,7 @@ index eb4d87aa4..f3a24b992 100644
  sch_coop:   resb 1                      ; mode (SPEC.md 8.2): 0 pre-emptive,
                                          ; 1 cooperative. HERE, under sch_cur,
                                          ; so osapi_sys_snapshot_x reads the
-@@ -3084,23 +3122,8 @@ fsx_worker: resb 1                      ; the kept worker's slot, 0xFF none
+@@ -3084,23 +3133,8 @@ fsx_worker: resb 1                      ; the kept worker's slot, 0xFF none
    %error "sch_switch reads [fsx_task] and [fsx_worker] as ONE word (SPEC.md 53.2.4): they must stay adjacent, fsx_task first"
   %endif
  %endif
@@ -1713,7 +1881,7 @@ index eb4d87aa4..f3a24b992 100644
  sch_cycles: resw MAX_TASKS * 2          ; per-task CPU time, PIT cycles, dword
                                          ; each (lo word first); readers snap-
                                          ; shot under pushf/cli (SPEC.md 8.1)
-@@ -3178,6 +3201,14 @@ sch_wd_hits: resw 1                     ; watchdog-forced switches; diagnostic
+@@ -3178,6 +3212,14 @@ sch_wd_hits: resw 1                     ; watchdog-forced switches; diagnostic
  %if sch_cur - sch_coop != 1
    %error "osapi_sys_snapshot_x reads [sch_coop] and [sch_cur] as ONE word: keep sch_coop directly before sch_cur"
  %endif
@@ -1728,3 +1896,98 @@ index eb4d87aa4..f3a24b992 100644
  %if sch_idlewake - sch_uiwake != 1
    %error "sch_wake_ui sets both wake bytes with ONE word store (SPEC.md 8.1.2) - keep sch_uiwake and sch_idlewake adjacent, in that order"
  %endif
+diff --git a/tests/stkpanel.py b/tests/stkpanel.py
+index f2fb4d52a..e82a8a0ca 100644
+--- a/tests/stkpanel.py
++++ b/tests/stkpanel.py
+@@ -5,26 +5,31 @@
+ 
+ `sch_diepanel` is the one path in the scheduler nothing else reaches: it runs
+ only when a task's canary has already been overwritten, and then the machine
+-never runs anything again. Kernel size pass 8 moved its evidence (the slot,
+-the parked SP, the instance) out of four bytes of `.bss` and onto task 0's
+-stack across the move of SP, so the panel is now the order of three pops.
++never runs anything again. Since kernel size pass 25 the line is ONE
++sentence: the slot and the parked SP are written as hex over two runs of
++placeholder zeros in `sch_s_over` (`.text`), the sentence is drawn by one
++`font_run` at x = 8, and the owner's name by a second at the constant x the
++sentence ends at. (Until then it was seven draws and a pen in memory, and
++this row read the pen and the last digit drawn.)
+ This asks for it directly: boot a desktop, pause, zero TASK 0's canary word
+ (the UI task's, at STK0_BOT in LOW_SEG), and let the next switch away from it
+ find the corpse. What must hold:
+ 
+   1. the CPU parks at `sch_diepanel.hang` - the panel ran to its end;
+-  2. the pen advanced by exactly the 41 characters of
+-     "STACK OVERFLOW  TASK 00  SP xxxx  UI TASK" - so each field took the
+-     path its value names (slot 0 is two digits, instance 0xFF is the UI
+-     task's literal), none skipped and none drawn twice;
+-  3. the LAST hex digit drawn is the low nibble of the SP task 0's record
+-     holds - the SP field printed the parked SP and not the slot or the
+-     instance, which is what a crossed pair of pops would print.
++  2. the second draw - the name - was of the UI task's literal, at the x the
++     34-character sentence ends at: SI and CX as `font_run` hands them back
++     (it keeps every register), so instance 0xFF took the literal's arm and
++     the name does not land on the sentence;
++  3. the sentence in memory reads
++     "STACK OVERFLOW  TASK 00  SP xxxx  " with xxxx the SP task 0's record
++     holds - slot 0 as two digits, and the SP field the parked SP and not
++     the slot or the instance.
+ 
+-Broken on purpose - sch_diepanel's first two `push`es swapped (the SP
+-where the instance goes) - 2 FAILS (the pen at 368: the instance field reads
+-the SP's high byte, which is not 0xFF, and letters a record's name) and 3
+-FAILS (the SP field prints the slot/instance word, last digit '0').
++Broken on purpose, BY READING ONLY (kernel size pass 25's agents ran no
++rows; whoever runs this first should do it once): `mov al, [sch_cur]` and
++`mov ax, [bx+sch_tasks+T_SP]` exchanged in sch_diepanel - 3 FAILS (the SP
++field prints the slot word); the `cmp al, 0xFF` made `cmp al, 0xFE` - 2 FAILS
++(SI is a record's name, not the literal).
+ """
+ import argparse
+ import os
+@@ -37,7 +42,7 @@ import os88sym                                              # noqa: E402
+ 
+ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ SDP_X = 8
+-TEXT = "STACK OVERFLOW  TASK " + "00" + "  SP " + "xxxx" + "  " + "UI TASK"
++SENT = "STACK OVERFLOW  TASK 00  SP %04X  "     # 34 characters, then the name
+ 
+ 
+ def main(argv):
+@@ -66,23 +71,23 @@ def main(argv):
+         m.breakpoints([])
+         r = m.regs()
+         ip = (r["cs"] << 4) + r["ip"]
+-        col = int.from_bytes(m.read(m.sym("sch_dpcol"), 2), "little")
+-        dig = m.read(m.sym("sch_dphc"), 1)[0]
+         sp0 = int.from_bytes(m.read(m.sym("sch_tasks") + t_sp, 2), "little")
++        want = SENT % sp0
++        got = m.read(m.sym("sch_s_over"), len(want) + 1)
++        s_ui = m.sym("sch_s_ui") - (os88sym.KERNEL_SEG << 4)
+     print("   canary was %s; the CPU stopped at %05X (.hang is %05X)"
+           % (was.hex(), ip, hang))
+     if st is None or ip != hang:
+         bad.append("1: the panel never reached .hang")
+-    want = SDP_X + 8 * len(TEXT)
+-    print("   the pen at %d, %d characters in (want %d)"
+-          % (col, (col - SDP_X) // 8, len(TEXT)))
+-    if col != want:
+-        bad.append("2: the pen at %d, want %d" % (col, want))
+-    print("   the last hex digit drawn '%s'; task 0's parked SP %04X"
+-          % (chr(dig), sp0))
+-    if chr(dig) != "%X" % (sp0 & 0xF):
+-        bad.append("3: the SP field printed '%s', not the SP's low nibble"
+-                   % chr(dig))
++    x = SDP_X + 8 * len(want)
++    print("   the name's draw: SI %04X (sch_s_ui is %04X), x = %d (want %d)"
++          % (r["si"], s_ui, r["cx"], x))
++    if r["si"] != s_ui or r["cx"] != x:
++        bad.append("2: the name was drawn from %04X at x = %d, want the UI "
++                   "task's literal %04X at %d" % (r["si"], r["cx"], s_ui, x))
++    print("   the sentence %r; task 0's parked SP %04X" % (got, sp0))
++    if got != want.encode("ascii") + b"\0":
++        bad.append("3: the sentence reads %r, want %r" % (got, want))
+     if bad:
+         print("stkpanel: FAIL")
+         for b in bad:

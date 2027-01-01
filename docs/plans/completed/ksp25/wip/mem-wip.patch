@@ -1,5 +1,5 @@
 diff --git a/kernel/clip.inc b/kernel/clip.inc
-index dd2a59f06..bc9281f72 100644
+index dd2a59f06..13182773c 100644
 --- a/kernel/clip.inc
 +++ b/kernel/clip.inc
 @@ -94,7 +94,8 @@ clip_put:
@@ -117,7 +117,18 @@ index dd2a59f06..bc9281f72 100644
      pop ds
      pop di
      pop si
-@@ -240,19 +239,19 @@ clip_size:
+@@ -237,22 +236,30 @@ clip_size:
+                                 ; something different; the contract is
+                                 ; "clobbers: AX (the output) and the flags",
+                                 ; so no caller may read them.
++%ifdef KERN_BIG
++%ifndef KERN_MEGA
++    nop                         ; PARITY PAD, never executed (kern_big and
++%endif                          ; kern_emu): events.inc and this file are 31
++%endif                          ; bytes shorter there since kernel size pass
++                                ; 25, and ui_task sits past them
++                                ; (tests/unit/t_hotpar.py). ONE BYTE HELD FOR
++                                ; PARITY: pair it and it goes
  
  ; -----------------------------------------------------------------------------
  ; clip_drop - give the block back and forget it (module-internal)
@@ -144,7 +155,7 @@ index dd2a59f06..bc9281f72 100644
      call mem_free               ; a refusal cannot happen (we hold it) and
                                  ; would still leave the three fields below
                                  ; consistent with an empty clipboard
-@@ -268,17 +267,14 @@ clip_drop:
+@@ -268,17 +275,14 @@ clip_drop:
                                  ; falls to .toobig with all three just zeroed
                                  ; here, and `je .room` needs [clip_kb] == AL
                                  ; >= 1 which needs a live clip_seg
@@ -318,7 +329,7 @@ index 1fd599d70..d732564e7 100644
  
  section .text
 diff --git a/kernel/xmem.inc b/kernel/xmem.inc
-index 7c371f906..9ddc12a33 100644
+index 7c371f906..240aa67b0 100644
 --- a/kernel/xmem.inc
 +++ b/kernel/xmem.inc
 @@ -404,7 +404,10 @@ xm_dsp:
@@ -396,7 +407,7 @@ index 7c371f906..9ddc12a33 100644
      push bp
      push dx
      mov dx, es                  ; xm_dsp hands the image ES = KERNEL_SEG, so
-@@ -495,6 +501,22 @@ osapi_xmem_walk:
+@@ -495,6 +501,30 @@ osapi_xmem_walk:
      ret
  %endif
  
@@ -415,11 +426,19 @@ index 7c371f906..9ddc12a33 100644
 +xm_stc:                         ; ...and xm_free's own refusal, which is these
 +    stc                         ; two bytes and wants AX left alone
 +    ret
++%ifndef KERN_MEGA
++    nop                         ; PARITY PAD, never executed (kern_big and
++%endif                          ; kern_emu): this file is 19 bytes shorter
++                                ; there since kernel size pass 25, and
++                                ; gfx_blit4, font_run, the mouse and keyboard
++                                ; ISRs, cur_move, sch_isr and sch_switch sit
++                                ; past it (tests/unit/t_hotpar.py). ONE BYTE
++                                ; HELD FOR PARITY: pair it and it goes
 +
  ; -----------------------------------------------------------------------------
  ; xm_alloc - first-fit a run of extended memory (osapi a door cell's body)
  ;
-@@ -506,20 +528,14 @@ osapi_xmem_walk:
+@@ -506,20 +536,14 @@ osapi_xmem_walk:
  ; -----------------------------------------------------------------------------
  xm_alloc:
      call xm_have
@@ -442,7 +461,7 @@ index 7c371f906..9ddc12a33 100644
  
  ; -----------------------------------------------------------------------------
  ; xm_free - give a block back (osapi a door cell's body)
-@@ -531,17 +547,22 @@ xm_alloc:
+@@ -531,17 +555,22 @@ xm_alloc:
  ; -----------------------------------------------------------------------------
  xm_free:
      call xm_have
@@ -470,7 +489,7 @@ index 7c371f906..9ddc12a33 100644
      call xm_dsp
      pop bx                      ; pop leaves CF alone, and BX is no output
      pop bp
-@@ -579,36 +600,39 @@ xm_free:
+@@ -579,36 +608,39 @@ xm_free:
  ; error codes, and a second opinion about what is too long is a second place
  ; to disagree.
  ; -----------------------------------------------------------------------------
@@ -529,7 +548,7 @@ index 7c371f906..9ddc12a33 100644
      mov ax, es                  ; the conventional end, as linear ES*16 + SI,
  %ifdef KERN_MEGA
      inc byte [sch_lock]         ; (kern_mega: from BEFORE the base is read -
-@@ -631,22 +655,24 @@ xm_copy:
+@@ -631,22 +663,24 @@ xm_copy:
      adc dx, 0
      mov [si+XMC_CONV], ax
      mov [si+XMC_CONV+2], dx
@@ -566,7 +585,7 @@ index 7c371f906..9ddc12a33 100644
  
  ; -----------------------------------------------------------------------------
  ; xm_release_rec - force-free every block an instance holds, BY RECORD
-@@ -688,11 +714,17 @@ xm_release_rec:
+@@ -688,11 +722,17 @@ xm_release_rec:
                                  ; AX and BX for this verb; it is HERE and not
                                  ; with the extended-grant sweep for both live
                                  ; teardown and ld_unreserve's abort path
@@ -587,7 +606,7 @@ index 7c371f906..9ddc12a33 100644
      call xm_have
      je .out                     ; no overlay, so no table and nothing to free
      mov bp, [xm_svc+XMV_RELINST]
-@@ -763,10 +795,7 @@ xm_caps:
+@@ -763,10 +803,7 @@ xm_caps:
  ; out:      CF = 1 and AX = 0 - "no store", xm_alloc's .nostore answer
  ; clobbers: nothing else (flags)
  ; -----------------------------------------------------------------------------
@@ -599,7 +618,7 @@ index 7c371f906..9ddc12a33 100644
  
  ; -----------------------------------------------------------------------------
  ; xm_free - give a block back (a door cell). You cannot hold one.
-@@ -784,11 +813,18 @@ xm_free         equ osapi_snd_fm    ; `stc` / `ret` - snd.inc's kern_small
+@@ -784,11 +821,18 @@ xm_free         equ osapi_snd_fm    ; `stc` / `ret` - snd.inc's kern_small
  ; in:       ES:SI, DX:AX, CX, DI as SPEC.md 41.8 documents them
  ; out:      CF = 1 and AX = 1 - "no store", xm_copy's .e1 answer
  ; clobbers: nothing else (ES untouched, so restored by construction; flags)
@@ -619,7 +638,7 @@ index 7c371f906..9ddc12a33 100644
  
  ; -----------------------------------------------------------------------------
  ; xm_release_rec - free every block an instance holds. It holds none.
-@@ -803,7 +839,7 @@ xm_copy:
+@@ -803,7 +847,7 @@ xm_copy:
  ; BUILD IT IS. instance.inc is not a file about extended memory, and a
  ; conditional there is one a fourth teardown site could forget - where a
  ; missing `call` fails silently, which is exactly how these three were lost in

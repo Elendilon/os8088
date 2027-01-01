@@ -79,18 +79,9 @@ index 1e9ec5131..ad71937f9 100644
      stc
      pop si
 diff --git a/kernel/dockmod.inc b/kernel/dockmod.inc
-index e6bbb6669..139a0fdf9 100644
+index e6bbb6669..637edbfec 100644
 --- a/kernel/dockmod.inc
 +++ b/kernel/dockmod.inc
-@@ -310,7 +310,7 @@ dkx_geom:
- .have:
-     mov [dock_side], al
-     and ah, DOCK_F_AUTO
--    CSDO mov [CSEG dock_auto], ah
-+    mov [es:dock_auto], ah      ; (ES = this image, as the stosw below need)
-     mov cx, [vid_pwm1]
-     mov dx, [vid_phm1]          ; every strip ends on the primary's last row
-     mov si, dkx_gbot            ; ...and the orientation's constants (below)
 @@ -490,8 +490,6 @@ dkx_live_set:
      jz .cross
      mov ax, [cs:dock_ffar]         ; the line: the outer edge
@@ -449,7 +440,7 @@ index 9110ac9c0..296fdbd92 100644
  
  ; -----------------------------------------------------------------------------
 diff --git a/kernel/keyboard.inc b/kernel/keyboard.inc
-index 852cf0d3d..5724ef160 100644
+index 852cf0d3d..3e14f2fde 100644
 --- a/kernel/keyboard.inc
 +++ b/kernel/keyboard.inc
 @@ -247,9 +247,8 @@ klm_rearm:
@@ -686,7 +677,7 @@ index 852cf0d3d..5724ef160 100644
 +  %error "the wake's rearm clears the prefix and the dead accent as one word"
 +%endif
 +%if klm_mods != klm_layout + 1
-+  %error "klm_translate reads the layout and the modifiers as one word"
++  %error "the key's translation reads the layout and the modifiers as one word"
 +%endif
  section .text
 diff --git a/kernel/keyfont.inc b/kernel/keyfont.inc
@@ -1172,7 +1163,7 @@ index afd2c76c6..a13dd300d 100644
  SER_IMAGE_SIZE equ mods_ser_end - $$
  section .text
 diff --git a/kernel/winmod.inc b/kernel/winmod.inc
-index a0ffde55b..59593c241 100644
+index a0ffde55b..86c5f1016 100644
 --- a/kernel/winmod.inc
 +++ b/kernel/winmod.inc
 @@ -316,22 +316,23 @@ wn_title:
@@ -1209,15 +1200,7 @@ index a0ffde55b..59593c241 100644
      mov si, wn_cap
      mov cx, [di+W_X]
      add cx, WN_CAPX
-@@ -358,6 +359,7 @@ wn_title:
-     jne .out
-     mov si, di
-     mov ah, [ui_armr]
-+    push cs                     ; (wnx_crect is far: thv's)
-     call wn_crect
-     call KERNEL_SEG:cw_gfx_xor_fill
- .out:
-@@ -367,7 +369,7 @@ wn_title:
+@@ -367,7 +368,7 @@ wn_title:
  ; -----------------------------------------------------------------------------
  ; wn_buttons - minimize, maximize (or restore) and close, right to left
  ; in:  DI = window; gfx lock held
@@ -1226,7 +1209,7 @@ index a0ffde55b..59593c241 100644
  ;
  ; EACH BUTTON IS ONE BAND AND TWO LINES (SPEC.md 76.14.3). The band is the
  ; button without its top row and left column - face, bottom and right edge,
-@@ -378,9 +380,8 @@ wn_title:
+@@ -378,9 +379,8 @@ wn_title:
  ; display: lit is white there, and the pen is not consulted (SPEC.md 5.4.2.2).
  ; -----------------------------------------------------------------------------
  wn_buttons:
@@ -1238,7 +1221,7 @@ index a0ffde55b..59593c241 100644
      push word [gfx_b1ink]       ; THE PEN, banked and put back: a package's
                                  ; W_PAINT runs later in this same lock hold
                                  ; and expects the resting one
-@@ -400,8 +401,8 @@ wn_buttons:
+@@ -400,8 +400,8 @@ wn_buttons:
      mov ax, WN_MIN
      mov si, wnb_min
      call wn_band
@@ -1249,7 +1232,7 @@ index a0ffde55b..59593c241 100644
      call wn_band
      mov ax, WN_CLOSE
      mov si, wnb_close
-@@ -410,17 +411,11 @@ wn_buttons:
+@@ -410,17 +410,11 @@ wn_buttons:
  
      ; --- the lit TOP edges (the left ones went with the bands)
      mov ax, WN_MIN              ; ONE top line across minimize AND maximize,
@@ -1271,7 +1254,7 @@ index a0ffde55b..59593c241 100644
  
  ; wn_bx - AX = a button's offset from the right edge -> AX = its left x
  wn_bx:
-@@ -428,35 +423,27 @@ wn_bx:
+@@ -428,35 +422,27 @@ wn_bx:
      add ax, [di+W_X]
      add ax, [di+W_W]
      ret
@@ -1316,7 +1299,7 @@ index a0ffde55b..59593c241 100644
      call KERNEL_SEG:apic_gfx_vline  ; AX = x, BX = y1, DX = y2
      ret
  ; wn_blit - AX = x, BX = y, CX = width, DX = rows, SI = art (two bytes a row,
-@@ -475,38 +462,30 @@ wn_blit:
+@@ -475,38 +461,30 @@ wn_blit:
      push si
      push di
      push bp
@@ -1371,7 +1354,7 @@ index a0ffde55b..59593c241 100644
      mov si, wn_tmp
      mov bp, 3
      call COLD_SEG:gbz_gfx_blit1 ; CF = refused: an argument error, and these
-@@ -520,15 +499,12 @@ wn_blit:
+@@ -520,15 +498,12 @@ wn_blit:
      ret
  
  ; wn_maxart - SI = the maximize button's art for window DI: RESTORE when it is
@@ -1389,7 +1372,7 @@ index a0ffde55b..59593c241 100644
      mov ax, [vid_band_x0]       ; ZOOMED is DERIVED, never tracked (SPEC.md
      mov cx, [vid_band_xe]       ; 11.95): wm_zoom's standard rect - the band,
      sub cx, ax                  ; bar to one short of the dock...
-@@ -540,25 +516,19 @@ wn_maxart:
+@@ -540,25 +515,19 @@ wn_maxart:
      EXTCALL EXT_SPAN            ; ...on the window's OWN display (39.17.2).
                                  ; NOT wm_ask_size: that calls the package,
                                  ; and a title paint must not
@@ -1420,29 +1403,7 @@ index a0ffde55b..59593c241 100644
  .out:
      ret
  
-@@ -608,10 +578,8 @@ wn_hit:
- ; out: AX, BX, CX, DX = x1, y1, x2, y2 inclusive: the face inside both edges,
- ;      so the inversion leaves them standing; SI preserved
- ; -----------------------------------------------------------------------------
--wnx_crect:
--    call wn_crect
--    retf
--wn_crect:
-+wnx_crect:                      ; (the one body: wn_title's near site pushes
-+wn_crect:                       ; CS for it)
-     mov al, WN_CLOSE
-     cmp ah, 2
-     je .x
-@@ -629,7 +597,7 @@ wn_crect:
-     add cx, WNB_W - 2           ; x2: inside the dark one
-     WM_TITLE_Y bx, si, WN_BTY + 1
-     lea dx, [bx+WN_BTH - 3]
--    ret
-+    retf
- 
- ; -----------------------------------------------------------------------------
- ; wn_grip - the grow box's face: Windows' size grip (SPEC.md 76.14.3)
-@@ -652,7 +620,7 @@ wn_grip:  ; STKBALANCE-OK: wm_grow_paint's TAIL - entered by thv's jmp far with
+@@ -652,7 +621,7 @@ wn_grip:  ; STKBALANCE-OK: wm_grow_paint's TAIL - entered by thv's jmp far with
      pop es
      mov si, wnb_grip
      mov cx, 13
@@ -1451,7 +1412,7 @@ index a0ffde55b..59593c241 100644
      call wn_blit
      pop word [gfx_b1ink]
      pop es
-@@ -751,11 +719,11 @@ wn_stick:
+@@ -751,11 +720,11 @@ wn_stick:
      jmp short .nokey
  .k_up:
      call wn_take
@@ -1465,7 +1426,7 @@ index a0ffde55b..59593c241 100644
  .step:
      call wn_step
  .nokey:
-@@ -793,37 +761,31 @@ wn_stick:
+@@ -793,37 +762,31 @@ wn_stick:
                                  ; still up, as Windows leaves it
  .close:
      WNK cursor_hide             ; the arrow down again: menu_drop's restore
@@ -1516,7 +1477,7 @@ index a0ffde55b..59593c241 100644
      ret
  
  ; wn_mark - CX/DX, the pointer, as the last one seen (wn_stick's and
-@@ -847,10 +809,8 @@ wn_track:
+@@ -847,10 +810,8 @@ wn_track:
      je .out
  .moved:
      call wn_mark
@@ -1529,7 +1490,7 @@ index a0ffde55b..59593c241 100644
  .out:
      ret
  
-@@ -859,35 +819,38 @@ wn_sel:
+@@ -859,35 +820,38 @@ wn_sel:
      cmp ax, [menu_sel]
      je .out
      xchg ax, [menu_sel]
@@ -1578,7 +1539,7 @@ index a0ffde55b..59593c241 100644
      or bx, bx
      jns .go
      mov ax, cx                  ; ...Up at the bottom
-@@ -902,13 +865,8 @@ wn_step:
+@@ -902,13 +866,8 @@ wn_step:
      xor ax, ax
  .test:
      WNK menu_item_dis           ; CF = 1 greyed or a separator

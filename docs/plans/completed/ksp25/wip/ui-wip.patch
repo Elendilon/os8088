@@ -198,7 +198,7 @@ index f72929ff0..101450237 100644
      call thm_bg
      jmp gfx_fill
 diff --git a/kernel/menu.inc b/kernel/menu.inc
-index a84c5169c..afa92c487 100644
+index a84c5169c..8ae5e4102 100644
 --- a/kernel/menu.inc
 +++ b/kernel/menu.inc
 @@ -285,30 +285,30 @@ MENU_CLK_HX equ (MENU_CLK_X - 6) & 0FFF8h   ; 432: hit band left edge, and the
@@ -211,14 +211,15 @@ index a84c5169c..afa92c487 100644
 +; caller, kmain_o. menu_force is INLINED - it is the store below and a `ret`,
 +; so a cw_ shim would have cost `.text` more than the call saved.
 +;
-+; **THE FLAGS AND THE RELAYOUT ARE THE WHOLE OF IT** (kernel size pass 25, -19
++; **THE FLAGS AND THE RELAYOUT ARE THE WHOLE OF IT** (kernel size pass 25, -18
 +; of the overlay). It also stored 0 in [menu_win] and in [menu_sseg] and
 +; banked AX, BX and DX round that: [menu_win] is `.bss`, zero at boot (SPEC.md
 +; 2.5) and written by menu_activate alone, which nothing has reached yet;
 +; [menu_sseg] is a `dw 0` in the image (memory.inc); and with those two
 +; stores gone nothing here writes a register but BP - menu_relayout keeps
-+; every one. The relayout's far door is left by a JUMP: spw_near is
-+; `call bp / retf`, and that `retf` is this routine's own.
++; every one. (A far `jmp` to spw_near, whose `retf` would be this routine's,
++; is a byte less again and os88ovlchk refuses it: its return-kind rule reads
++; menu_init as near-returning.)
  section .ovl
  menu_init:
 -    push ax
@@ -241,12 +242,11 @@ index a84c5169c..afa92c487 100644
 -    pop bx
 -    pop ax
 -    retf                        ; FAR: kmain reaches this through SPLGATE1
-+    jmp KERNEL_SEG:spw_near     ; caller, holds nothing in BP), and its `retf`
-+                                ; is ours: kmain reaches this FAR, through
-+                                ; OVLCALL. The save-under is claimed by
-+                                ; menu_drop for as long as a menu is actually
-+                                ; down, not here for the session (SPEC.md
-+                                ; 12.4/50.2)
++    call KERNEL_SEG:spw_near    ; caller, holds nothing in BP). The save-under
++                                ; is claimed by menu_drop for as long as a
++                                ; menu is actually down, not here for the
++                                ; session (SPEC.md 12.4/50.2)
++    retf                        ; FAR: kmain reaches this through OVLCALL
  section .text
  
  ; -----------------------------------------------------------------------------

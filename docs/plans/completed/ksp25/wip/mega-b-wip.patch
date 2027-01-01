@@ -1,5 +1,5 @@
 diff --git a/kernel/mega.inc b/kernel/mega.inc
-index 314fe68d8..365849ad8 100644
+index 314fe68d8..a13a767d8 100644
 --- a/kernel/mega.inc
 +++ b/kernel/mega.inc
 @@ -3065,30 +3065,26 @@ mega_pcin_x:
@@ -79,367 +79,7 @@ index 314fe68d8..365849ad8 100644
  ; mega_fkivt - DI = the record a fault close is closing (mega_fkill, the
  ; incident's first fault, FAR): each IVT cell mega_ivts holds whose segment
  ; is a descriptor mega_fattr names as THAT instance gets the machine's value
-@@ -3286,30 +3278,30 @@ mega_tlog:
- section .text                   ; (KERN-MEGA-SEGMENTS-PLAN: back from .mega)
- section .mega                   ; the PROTECTED-MODE halves (KERN-MEGA-SEGMENTS-PLAN W3)
- mega_svc:
--    push ax
--    mov ax, ss
--    cmp ax, LOW_SEG
--    pop ax
--    je .low
-+    pusha                           ; (the frame's first eight, BEFORE the
-+    mov ax, ss                      ; stack is asked about: AX is free for the
-+    cmp ax, LOW_SEG                 ; question, and the way every BIOS call
-+    je .low1                        ; takes pays no push/pop for it - kernel
-+    popa                            ; size pass 25)
-     push es
-+    push bx
-     push ds
--    push ax
--    push bx                         ; BX AX DS ES vector IP CS FLAGS
--    mov bx, LOW_SEG
--    mov es, bx
-+    push ax                         ; AX DS BX ES vector IP CS FLAGS
-+    push word LOW_SEG
-+    pop es
-+    cli                             ; (the gate's IF = 0 already: the read and
-+    mov ax, [es:mega_rsseg]         ; the switch below are one)
-     mov bx, ss
--    cmp bx, [es:mega_rsseg]
--    je .nest                        ; on the lent stack already
--    cmp word [es:mega_rsseg], 0
--    je .none
-+    cmp bx, ax
-+    je .nest                        ; on the lent stack already (CF = 0)
-+    or ax, ax
-+    jz .none
-                                     ; THE CALLER IS ON A STACK THAT IS NOT
-                                     ; LOW_SEG'S AND A STACK IS LENT (SEG_LEND):
-                                     ; its frame moved onto the lent stack under
-                                     ; one that returns to mega_svc_fb, and the
-                                     ; reflection goes on there
-     ; STKBALANCE-OK: a STACK SWITCH - the caller's frame is copied onto the stack SEG_LEND lent and mega_svc.low goes on there; mega_svc_fb switches back
--    cli
--    mov ax, [es:mega_rsseg]
-     mov bx, [es:mega_rstop]
-     push ss
-     pop es                          ; ES:BX = the caller's frame, once
-@@ -3321,37 +3313,35 @@ mega_svc:
-     push MEGA_SEL_CODE
-     push mega_svc_fb
-     push word [es:bx + 8]           ; the vector
--    mov ax, [es:bx + 2]
--    mov ds, [es:bx + 4]
--    push word [es:bx + 6]
--    mov bx, [es:bx]
--    pop es
--    jmp short .low
--.none:
--    mov bx, sp
--    cmp byte [ss:bx + 9], 0         ; an IRQ the ROM owns (mega_irqrom)
--    jne .nest
--    pop bx
--    pop ax
--    pop ds
--    pop es
-+    lds ax, [es:bx]                 ; AX and DS, then BX and ES, as the caller
-+    les bx, [es:bx + 4]             ; had them: each pair lies as LDS and LES
-+    jmp short .low                  ; read one (kernel size pass 25, -9)
-+.sfault:
-+    ; STKBALANCE-OK: reached by .nest's `jc` alone, below, its four pops done
-     add sp, 2                       ; the vector: a software int with no
-     push byte 0                     ;   stack lent is the caller's stack
-     push byte 0x0C                  ;   fault, and closes it
-     jmp mega_fault
--.nest:
--    pop bx
--    pop ax
-+.none:
-+    mov bx, sp
-+    cmp byte [ss:bx + 9], 1         ; CF = 0: an IRQ the ROM owns (mega_irqrom:
-+                                    ; the vector word's high byte), reflected
-+.nest:                              ; on the stack it is on
-+    pop ax                          ; (POP writes no flag)
-     pop ds
-+    pop bx
-     pop es
-+    jc .sfault                      ; CF = 1: a software int, nothing lent
- .low:
-     pusha
-+.low1:
-     push ds
-     push es
-     mov bp, sp                      ; +0 ES +2 DS +4..+18 DI..AX +20 vector
-     mov ax, MEGA_SEL_KDATA          ; +22 IP +24 CS +26 FLAGS
-     mov ds, ax
--    cmp byte [bp+20], 0x19          ; int 19h: nothing to come back to - the
-+    mov ax, [bp+20]                 ; AL = the vector (AH = 1: an IRQ's)
-+    cmp al, 0x19                    ; int 19h: nothing to come back to - the
-     jne .refl                       ; 8042's reset line, with the CMOS
-     mov al, 0x0F                    ; shutdown byte cleared so the POST is a
-     out 0x70, al                    ; whole one
-@@ -3368,7 +3358,7 @@ mega_svc:
-     hlt
-     jmp .hang
- .refl:
--    cmp byte [bp+20], 0x13          ; a floppy transfer, natively if it can
-+    cmp al, 0x13                    ; a floppy transfer, natively if it can
-     jne .refl1                      ; be (mega_fd13)
-     call mega_fd13
-     jc .refl1
-@@ -3400,21 +3390,20 @@ mega_svc:
-     mov ax, [bp+0]                  ; ES and DS as SEGMENTS
-     mov [mega_ses], ax
-     call COLD_SEG:mega_s2segc
--    mov [bp+0], ax
-     mov [mega_res], ax
-     cmp ax, 0xFFFF                  ; ES above 1MB: no real-mode address
-     jne .esok                       ; reaches it, and a BIOS transfer there
--    cmp word [bp+18], 0x0200        ; would land wherever FFFF:BX wraps to.
--    jb .esok                        ; A transfer (int 13h 02h/03h) BOUNCES
--    cmp word [bp+18], 0x0400        ; through a buffer below 1MB, a run at a
--    jae .esok                       ; time (KERN-MEGA-PLAN 14.1 answer 11):
-+    mov cl, [bp+19]                 ; would land wherever FFFF:BX wraps to.
-+    shr cl, 1                       ; A transfer (int 13h, AH = 02h or 03h:
-+    dec cl                          ; the two whose half is 1) BOUNCES
-+    jnz .esok                       ; through a buffer below 1MB, a run at a
-+                                    ; time (KERN-MEGA-PLAN 14.1 answer 11):
-     cmp byte [bp+20], 0x13          ; it used to be refused 09h, as the 8237
-     jne .esok                       ; would refuse it
--    mov ax, [mega_ses]
--    mov [bp+0], ax
--    call MEGA_SEL_CODE:mega_hibnc        ; .mega: the segment has no room for it
--    jmp short .fdone
-+    call MEGA_SEL_CODE:mega_hibnc   ; (the frame's ES is the caller's selector
-+    jmp short .fdone                ; still: the segment goes in at .esok)
- .esok:
-+    mov [bp+0], ax
-     mov ax, [bp+2]
-     mov [mega_sds], ax
-     call COLD_SEG:mega_s2segc
-@@ -3422,7 +3411,30 @@ mega_svc:
-     mov [mega_rds], ax
-     mov ax, [bp+20]
-     mov [mega_rv], al
--    mov [mega_irqr], ah             ; 1: an option ROM's IRQ (mega_irqrom)
-+    mov [mega_svc_lo.intop+1], al   ; THE REAL-MODE HALF'S THREE PATCHES, from
-+    mov [mega_irqr], ah             ; here: KDATA is the alias .text is
-+                                    ; written through, and nothing runs
-+                                    ; between this and the `int` but the
-+                                    ; switch (IF = 0). AH = 1: an option
-+                                    ; ROM's IRQ (mega_irqrom), else 0 - so
-+    mov al, 0xFB                    ; a service's `int` runs after STI and an
-+    sub al, ah                      ; IRQ's after CLI, which IF = 0 makes the
-+    mov [mega_svc_lo.stiop], al     ; NOP it was; and A SERVICE CATCHES TOO
-+    and al, 1                       ; (KERN-MEGA-PLAN 14.125: mega_rmaskf
-+    mov [mega_capsw], al            ; leaves an option ROM's line OPEN for
-+                                    ; the call, 14.73, so a PicoMEM's
-+                                    ; multiplexer runs in it and raises its
-+                                    ; Sound Blaster's IRQ as a software int
-+                                    ; 8+n - whose IVT entry is SOUND.DRV's
-+                                    ; protected-mode handler, which real
-+                                    ; mode ran as SEGMENT 1254h and never
-+                                    ; left). [mega_capsw] 1 a service: only
-+                                    ; the SOFTWARE vectors and int 33h - the
-+                                    ; hardware ones keep the mouse's real-
-+                                    ; mode ISR live; 0 an IRQ: kernel lines
-+                                    ; caught, not run. ZF = 1 an IRQ, which
-+                                    ; .imrkeep's branch reads below: MOV,
-+                                    ; PUSH, POP and IN write no flag
- %ifdef MEGA_DIAG
-     cmp byte [mega_fdbusy], 0       ; ...landing INSIDE a native floppy call:
-     je .nofdj                       ; the floppy strip's j and v (14.125)
-@@ -3439,19 +3451,26 @@ mega_svc:
-     mov ax, [es:0x6C]               ; own on both ways down) The tick, so the
-     mov [mega_t0], ax               ; ones the BIOS takes while it holds the
-                                     ; CPU are credited
--    in al, 0x21                     ; every IRQ but the BIOS's own masked:
--    mov [mega_imr1], al             ; 0 tick, 1 keyboard, 2 cascade, 6 floppy
--    in al, 0xA1                     ; on the master, 14 and 15 (the disks) on
--    mov [mega_imr2], al             ; the slave. A kernel ISR running in real
--    cmp byte [mega_irqr], 0         ; mode would load a SELECTOR as a segment.
--    jne .imrkeep                    ; An IRQ's reflection KEEPS the mask: the
--    call MEGA_SEL_CODE:mega_rmaskf       ; BX = B8h/3Fh, less the MOUSE's line
-+    in al, 0xA1                     ; every IRQ but the BIOS's own masked:
-+    mov ah, al                      ; 0 tick, 1 keyboard, 2 cascade, 6 floppy
-+    in al, 0x21                     ; on the master, 14 and 15 (the disks) on
-+    mov [mega_imr1], ax             ; the slave (AL the master's IMR, AH the
-+                                    ; slave's: one word). A kernel ISR running
-+                                    ; in real mode would load a SELECTOR as a
-+                                    ; segment.
-+%if mega_imr2 - mega_imr1 != 1
-+ %error "mega_svc, mega_svc_back and mega_r286 read mega_imr1 and mega_imr2 as one word"
-+%endif
-+%ifdef MEGA_DIAG
-+    test byte [mega_capsw], 1       ; (MEGADIAG=1's marks above spent the ZF)
-+%endif
-+    jz .imrkeep                     ; An IRQ's reflection KEEPS the mask: the
-+    call MEGA_SEL_CODE:mega_rmaskf  ; BX = B8h/3Fh, less the MOUSE's line
-                                     ; when it can run in real mode (14.1
--    mov al, [mega_imr1]             ; answer 18), banked for mega_r286.
--    or al, bl                       ; PicoMEM raises its SB's IRQ only when
-+    mov ax, [mega_imr1]             ; answer 18), banked for mega_r286.
-+    or ax, bx                       ; PicoMEM raises its SB's IRQ only when
-     out 0x21, al                    ; that line is unmasked, and mega_capon
--    mov al, [mega_imr2]             ; catches every kernel line instead
--    or al, bh
-+    mov al, ah                      ; catches every kernel line instead
-     out 0xA1, al
- .imrkeep:
-     ; NO re-initialisation of the 8259 for real mode: ICW1 resets its edge
-@@ -3495,7 +3514,7 @@ mega_svc:
- 
- ; mega_svc_fb - a lent stack's way back (mega_svc): every register the
- ; BIOS's answer, SP four bytes under the lent stack's top, where the caller's
--; SS:SP are. The answer's AX and BP ride in the caller's frame (its BX and AX
-+; SS:SP are. The answer's AX and BP ride in the caller's frame (its DS and AX
- ; slots, spent), its arithmetic FLAGS go into the caller's, and the caller's
- ; stack is its own again
- mega_svc_fb:
-@@ -3504,14 +3523,14 @@ mega_svc_fb:
-     push es
-     push di
-     mov di, sp
--    les di, [ss:di + 4]             ; ES:DI = the caller's BX AX DS ES ...
-+    les di, [ss:di + 4]             ; ES:DI = the caller's AX DS BX ES ...
-     mov [es:di + 2], ax
-     mov [es:di], bp
-     pushf
-     pop ax
--    and ax, 0x08D5
--    and word [es:di + 14], ~0x08D5
--    or [es:di + 14], ax
-+    xor ax, [es:di + 14]            ; the caller's FLAGS with the answer's OF
-+    and ax, 0x08D5                  ; SF ZF AF PF CF: the bits that differ,
-+    xor [es:di + 14], ax            ; flipped (-2)
-     mov bp, di
-     mov ax, es
-     pop di
-@@ -3520,14 +3539,15 @@ mega_svc_fb:
-     mov sp, bp
-     pop bp
-     pop ax
--    add sp, 6                       ; DS ES vector: IP CS FLAGS
-+    add sp, 6                       ; BX ES vector: IP CS FLAGS
-     iret
- section .text                       ; can reach, which is all that stays low
- ; mega_svc_lo - mega_svc's REAL-MODE WINDOW: out of protected mode, the call,
- ; and back in, entered far from `.mega` with the frame on the stack
- mega_svc_lo:
--    cmp byte [cpu_tier], CPU_386
--    jb .r286
-+    cmp byte [cpu_tier], CPU_286    ; (protected mode: the tier is a 286's or
-+    je .r286s                       ; past it - and EQUAL is CF = 0, which is
-+                                    ; a reflection's for the `jc` below)
-     push ds                         ; ES WRITABLE FIRST (Intel SDM 9.9.2): a
-     pop es                          ; 386 keeps a segment's ATTRIBUTES across
-                                     ; the switch and real mode only reloads
-@@ -3545,12 +3565,13 @@ cpu 386
- cpu 286
-     db 0xEA                         ; jmp far KERNEL_SEG:.rm - reloads CS as a
-     dw .rm, KERNEL_SEG              ; real-mode segment, the same base
--.r286:                              ; REAL MODE, THE 286's WAY: reset the CPU.
--    clc                             ; (a reflection's, whose [mega_rss]
--    jmp short .r286s                ;   mega_svc set: a lent stack's selector
--.r286c:                             ;   is not its segment. megados's
--    mov [mega_rss], ss              ;   mega_down enters at .r286c with CF =
--.r286s:                             ;   1, on LOW_SEG, where they are one)
-+                                    ; REAL MODE, THE 286's WAY: reset the CPU.
-+                                    ; (a reflection's arrives at .r286s, with
-+                                    ;   the [mega_rss] mega_svc set: a lent
-+.r286c:                             ;   stack's selector is not its segment.
-+    mov [mega_rss], ss              ;   megados's mega_down enters at .r286c
-+.r286s:                             ;   with CF = 1, on LOW_SEG, where they
-+                                    ;   are one)
-     mov [mega_rsp], sp              ; lmsw cannot clear PE, so the BIOS is told
-                                     ; where to come back to - 40:67, with CMOS
-     push word MEGA_BDA              ; shutdown code 0Ah, "jump there, no POST,
-@@ -3559,7 +3580,9 @@ cpu 286
-                                     ; (ES is not kept: the reset loses it, and
-                                     ; .go takes the caller's from the frame)
-     mov word [es:0x67], mega_r286   ; their state; the CPU loses its registers,
--    mov word [es:0x69], KERNEL_SEG  ; GDTR, IDTR and LDTR, which is why the way
-+    mov [es:0x69], cs               ; GDTR, IDTR and LDTR, which is why the way
-+                                    ; (CS: this is .text, whose selector IS
-+                                    ; KERNEL_SEG's number - mega_up's far jump)
- %ifdef MEGA_DIAG                    ; back reloads all three. The floppy's
-     mov ax, [es:0x3E]               ; 40:3E/3F, for mega_r286 to compare
-     mov [mega_fdpre], ax            ; (MEGADIAG=1's RST line)
-@@ -3942,72 +3965,6 @@ mega_rfclk:
-     ret
- 
- section .text
--; mega_r286 - where a 286's reset comes back to (40:67, CMOS shutdown 0Ah),
--; in real mode with every register undefined and interrupts off. The stack
--; the reflection was on is put back, the shutdown code cleared so the next
--; reset is a real one, and the reflection carries on at mega_svc's real-mode
--; half - which reloads the IDTR (the reset left it at the IVT anyway).
--mega_r286:
--    cli
--    mov ax, KERNEL_SEG
--    mov ds, ax
--    mov ss, [mega_rss]
--    mov sp, [mega_rsp]
--%ifdef MEGA_DIAG
--    inc word [mega_rstn]
--    push es                         ; did the BIOS's way back from the reset
--    mov ax, MEGA_BDA                ; touch the floppy - the calibrate bits,
--    mov es, ax                      ; the IRQ6 flag a controller reset raises,
--    mov ax, [es:0x3E]               ; the motors? The Victory's drive stutters
--    cmp byte [es:0x40], 0           ; through a C: copy, and every C: call on
--    pop es                          ; a 286 comes through here. The first
--    jne .fdcmp                      ; difference of a boot goes on the glass.
--    mov ah, [mega_fdpre+1]          ; A tick that ran the motor count out is
--.fdcmp:                             ; the ROM's job done, so 3F is not asked
--    cmp ax, [mega_fdpre]
--    je .fdsame
--    test byte [mega_tellq], 0x80
--    jnz .fdsame
--    mov [mega_fdpost], ax
--    or byte [mega_tellq], 0x82      ; 2: say it; 80h: said for this boot
--.fdsame:
--%endif
--    push word MEGA_BDA              ; ...and the controller itself: reset on
--    pop es                          ; the way here, with nobody told? (ES is
--%ifdef MEGA_DIAG                    ; the reset's undefined value either way:
--    mov cl, 0                       ; nothing after this reads it - .go pops
--%endif                              ; the frame's, fsx_rland and mega_dropr
--    call mega_fdrprobe              ; load their own. CL, mega_fdrst's index,
--                                    ; is read by MEGADIAG=1 alone)
--    mov al, 0x8F
--    out 0x70, al
--    xor al, al
--    out 0x71, al                    ; shutdown code 0: a normal reset next time
--    mov al, 0x0D                    ; ...and NMI back on (index 0Dh, a read-only
--    out 0x70, al                    ; register, bit 7 clear), as mega_enter
--    mov bx, [mega_rmask]            ; the masks THIS reflection set: a
--    cmp byte [mega_irqr], 0         ; service's ORs B8h/3Fh in, an IRQ's
--    je .msk                         ; keeps the IMR as it was (mega_svc).
--    xor bx, bx                      ; Expecting B8h on an IRQ's read as a
--.msk:                               ; BIOS reset every time, re-initialised
--    in al, 0x21                     ; the 8259 and MASKED the PicoMEM's SB
--    mov ah, [mega_imr1]             ; line - so its multiplexer skipped every
--    or ah, bl                       ; block IRQ and Tracker stopped after the
--    cmp al, ah                      ; pre-roll, on the 286 and never on a
--    je .picok                       ; 386, whose CR0 path does not come here.
--    call mega_pic_pm                ; A BIOS that re-initialised the 8259 on
--    mov al, [mega_imr1]             ; its way here moved its base back to 08h
--    or al, bl                       ; and cleared the masks, and the masks are
--    out 0x21, al                    ; what says so: put ours back (mega_svc's
--    mov al, [mega_imr2]             ; note on why the 8259 is otherwise left
--    or al, bh                       ; alone)
--    out 0xA1, al
--    call mega_kdrain                ; ...and what the two ICW1s stranded in
--.picok:                             ; the 8042 (KERN-MEGA-PLAN 14.62)
--    cmp byte [mega_drop], 0         ; THE DOS PARK's way down (megados.inc)
--    jne mega_rland                  ; and the real-mode bracket's (fsx.inc):
--    jmp mega_svc_lo.rm              ; the same reset, a different landing
--
- ; -----------------------------------------------------------------------------
- ; mega_slidec - FAR: AX = a data selector, DX = paragraphs -> AX = a data
- ; selector for the same memory DX x 16 bytes on. An identity selector by
-@@ -4045,10 +4002,10 @@ mega_slidec:
+@@ -4045,10 +4037,10 @@ mega_slidec:
      popf                            ; mode EVERY selector slides by its
      retf                            ; descriptor, the scratch ones (ODD, SLD)
  .desc:                              ; included (KERN-MEGA-MEMORY-PLAN MC7.4)
@@ -453,7 +93,7 @@ index 314fe68d8..365849ad8 100644
      mov di, MEGA_SEL_SLD            ; the scratch it lands on: SLD, but an LZ
      cmp ax, MEGA_SEL_K0             ; MATCH's source slides onto its own, BACK
      jb .sld                         ; - SLD is the decoder's INPUT, which the
-@@ -4064,12 +4021,9 @@ mega_slidec:
+@@ -4064,12 +4056,9 @@ mega_slidec:
      add ax, cx
      adc dx, bx                      ; DX:AX = the base, slid
      call mega_gdtaim                ; AX = DI aimed there (ES kept by it, and
@@ -468,7 +108,7 @@ index 314fe68d8..365849ad8 100644
  
  mega_bkaimf:
      pushf
-@@ -4097,16 +4051,11 @@ mega_backf:
+@@ -4097,16 +4086,11 @@ mega_backf:
  .aim:
      mov di, MEGA_SEL_BACK
      call mega_gdtaim
@@ -486,7 +126,7 @@ index 314fe68d8..365849ad8 100644
  ; -----------------------------------------------------------------------------
  ; THE FILE LAYER'S HUGE READ (MEGA-HUGE-PLAN F4, KERN-MEGA-PLAN 14.171): a
  ; packed file whose expansion passes 64KB into a selector claim - one above
-@@ -4141,25 +4090,22 @@ mega_hzmap:
+@@ -4141,25 +4125,22 @@ mega_hzmap:
      mov si, mega_hzcb
      jmp short .lin
  .pool:
@@ -517,7 +157,7 @@ index 314fe68d8..365849ad8 100644
      pop si
      pop bx
      ret
-@@ -4183,10 +4129,8 @@ mega_hzslide:
+@@ -4183,10 +4164,8 @@ mega_hzslide:
      shr ax, 11                  ; 800h: one 32KB step, 1000h: two
      add ax, [ss:si]
      mov [ss:si], ax
@@ -529,7 +169,7 @@ index 314fe68d8..365849ad8 100644
  mega_hzbump:
      push di
      mov ax, [ss:mega_hzxo]
-@@ -4194,9 +4138,7 @@ mega_hzbump:
+@@ -4194,9 +4173,7 @@ mega_hzbump:
      inc ax
      mov [ss:mega_hzxo], ax
      mov di, MEGA_SEL_ODD
@@ -540,7 +180,7 @@ index 314fe68d8..365849ad8 100644
  mega_hzback:
      push di
      mov ax, [ss:mega_hzxo]
-@@ -4212,6 +4154,7 @@ mega_hzbkaim:
+@@ -4212,6 +4189,7 @@ mega_hzbkaim:
  .b:
      mov [ss:mega_hzxb], ax
      mov di, MEGA_SEL_BACK
@@ -548,7 +188,7 @@ index 314fe68d8..365849ad8 100644
      call mega_hzaim
      pop di
      ret
-@@ -4225,10 +4168,10 @@ mega_gdtaim:
+@@ -4225,10 +4203,10 @@ mega_gdtaim:
      pushf                           ; one descriptor, written whole: an ISR
      cli                             ; that reloads this selector mid-write
      cld                             ; (its push/pop of DS) would read half of
@@ -563,7 +203,7 @@ index 314fe68d8..365849ad8 100644
      stosw                           ; ...base 15:0...
      xchg ax, dx
      mov ah, 0x92
-@@ -4298,13 +4241,23 @@ mega_oddsegc:
+@@ -4298,13 +4276,23 @@ mega_oddsegc:
      test al, 7
      jz .grid
  .odd:
@@ -589,7 +229,7 @@ index 314fe68d8..365849ad8 100644
  
  section .text
  
-@@ -5333,7 +5286,7 @@ mega_s2segc:
+@@ -5333,7 +5321,7 @@ mega_s2segc:
      jz .ret                         ; the null selector: 0, as it was
      push es
      push bx
@@ -598,7 +238,7 @@ index 314fe68d8..365849ad8 100644
      mov ax, MEGA_SEL_WIN            ; the GDT, as data...
      test bl, 4
      jz .rd
-@@ -5348,14 +5301,14 @@ mega_s2segc:
+@@ -5348,14 +5336,14 @@ mega_s2segc:
      shl ax, 4                       ; the base over 16: 23:8 up a nibble,
      shr bl, 4                       ; and 7:4 into the low one
      or al, bl

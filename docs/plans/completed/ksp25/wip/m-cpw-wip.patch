@@ -20,6 +20,72 @@ index 58880b7a0..ff0d7a85c 100644
  2-bit fields, plane 0's highest; four of those are a 4x4 matrix of fields,
  and two swaps (the 2x2 blocks, then inside each) transpose it into the eight
  pixels' four plane bytes. The key then goes on whole planes: with m = the OR
+diff --git a/docs/plans/completed/ksp25/m-cpw.md b/docs/plans/completed/ksp25/m-cpw.md
+index bb136bccc..0588705b4 100644
+--- a/docs/plans/completed/ksp25/m-cpw.md
++++ b/docs/plans/completed/ksp25/m-cpw.md
+@@ -42,11 +42,14 @@ Relative to `cpw_wa`, the working area is hot (named directly, often) at
+ offsets 0..32 (OX, OY, CW, CH, WIN, ES0, the status cache, the kit's
+ scratch), 144 (`CPW_W_STR`'s base), 240..336 (the page block and the kept
+ bytes), and cold in 32..144 (the list's entries), 146..240 (the line's
+-interior) and 336 on (the icon buffer, `cpw_tpe`/`cpw_tpm`/`cpw_tp`,
+-`cpv_tlab`). The `E8` address is at `cpw_wa + ((0E8h - cpw_wa) & 0FFh)`, so
+-with N bytes out of the image it is at offset `(202 + N) mod 256` on
+-kern_big, `(184 + N)` on kern_mega and `(206 + N)` on kern_emu. All three
+-are cold for **N in [0,34), [152,194) and [218,290)** (mod 256).
++interior) and 336 on (the icon buffer, then `cpw_tpe` / `cpw_tpm` /
++`cpw_tp`). **The bss tail's order is `cpv_tlab` (24, cpw_vid.inc is
++included first), `cpw_dseg` (2, fourteen references), `cpw_wa` (848),
++`cpw_tpe`, `cpw_tpm`, `cpw_tp`.** The `E8` address is at `cpw_wa +
++((0E8h - cpw_wa) & 0FFh)`: with N bytes out of the image that is offset
++`(178 + N) mod 256` on kern_big, `(160 + N)` on kern_mega and `(182 + N)`
++on kern_emu, and offset 254 is `cpw_dseg` itself. All three kernels are
++cold for **N mod 256 in [0,58) and [128,218)**.
+ 
+ What this agent does about it:
+ 
+@@ -177,17 +180,30 @@ over the seven files base against tip; `checkdocs`), then IDEAS 1.
+ All paths here are cold or warm (a press, a drag, a page paint); none is on
+ a hot list. "Packed" must be measured E8-neutral.
+ 
+-1. **PARK E8 for the shipped layout** (no byte of image; up to about 40
+-   packed on an unlucky kernel). When the code is final, run `m.py --raw`
+-   and `e8.py` on all three kernels. If any `xxE8` address is a hot
+-   variable, move a cold block of the bss tail in front of `cpw_wa` in
+-   `cpwide.inc`'s `.modvb`: `cpv_tlab` (24 bytes, now declared in
+-   cpw_vid.inc) shifts everything by 24, the `cpw_tpe`/`cpw_tpm`/`cpw_tp`
+-   group (266) by 10 (`cpw_tpm` must stay at `cpw_tp - 8`). Target: total
+-   saving N (mod 256) in [152,194) or [218,290) without a move, or the
+-   same after subtracting 24, 10 or 34. `cpw_dseg` (14 references) sits at
+-   `cpw_wa - 2` and must stay off E8 too. Say in a comment at `cpw_bss`
+-   why the order is what it is.
++1. **PARK E8 for the shipped layout** (no byte of image; measured cost of
++   NOT doing it at this tip: +7 packed on kern_big, +4 on kern_mega, about
++   +27 on kern_emu against the E8-neutral figure). With N = 328 out
++   (N mod 256 = 72) the `E8` address is `cpw_wa + 250` on kern_big (the
++   page block's sixth word), `cpw_wa + 232` on kern_mega (the line's
++   interior: cold) and `cpw_wa - 2` on kern_emu - **`cpw_dseg` itself**,
++   fourteen references. Two single moves were priced on paper and both are
++   WORSE (`cpw_dseg` to the end puts kern_emu's on `CPW_W_OX`; `cpv_tlab`
++   to the end puts kern_mega's there). What works is an ORDER of the whole
++   tail in which every hot byte sits in one residue band and a wide cold
++   block starts the tail. From the bss start the `E8` bytes are at offsets
++   20 (kern_big), 2 (kern_mega) and 24 (kern_emu), plus 256 k, and each
++   moves up by one for every further byte saved. So: make the working area
++   the tail's FIRST thing and the LIST its first 112 bytes - `cpw_wa` =
++   list (112), then OX..KIT (32), the page block (80), the kept bytes
++   (16), the line (96), the icon buffer (512) - with `cpw_dseg` INSIDE the
++   zeroed area's hot band (store it in `cpw_open` AFTER the `rep stosw`,
++   not before), then `cpv_tlab`, `cpw_tpe`, `cpw_tpm`, `cpw_tp`. Hot
++   residues are then 112..246 and the three kernels' `E8` bytes are cold
++   from 12 bytes of growth to 88 more bytes of saving. It needs every
++   `CPW_W_*` equate renumbered (they are all `cpw_wa + n`, in cpwide.inc's
++   head), `cpw_dseg`'s own `%if`s, and SPEC.md 135.5.1's offset table
++   (line ~272730). Check with `m.py --raw big mega emu` against `m.py`'s
++   neutral figures, and `e8.py`.
+ 2. **A robust E8 fix** (WANTS THE OWNER 1): a pad in front of `cpw_wa`
+    computed at assembly (`resb ((78h - ($ - $$)) & 0FFh)`-style, from
+    `.modv`'s own `$ - $$`), so no future edit can slide a hot variable onto
 diff --git a/kernel/cpw_bak.inc b/kernel/cpw_bak.inc
 index 807bd60ae..1c3ecda4a 100644
 --- a/kernel/cpw_bak.inc

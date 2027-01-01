@@ -1,5 +1,5 @@
 diff --git a/kernel/ctrl.inc b/kernel/ctrl.inc
-index 09731f43d..e872948e6 100644
+index 09731f43d..be42ddde0 100644
 --- a/kernel/ctrl.inc
 +++ b/kernel/ctrl.inc
 @@ -1174,16 +1174,9 @@ modc_unz_no:
@@ -84,7 +84,7 @@ index 09731f43d..e872948e6 100644
  .no:
      stc
      jmp short .out
-@@ -1593,32 +1581,31 @@ cp_wall_gate:
+@@ -1593,9 +1581,8 @@ cp_wall_gate:
      CPXC mod_need               ; CHOOSE: the module first
      pop ax
      jc .nomod
@@ -96,38 +96,19 @@ index 09731f43d..e872948e6 100644
      mov byte [drv_cfg+CFG_WP], 1
      jmp cp_repost               ; ...remembered on close and every window
                                  ; repainted (CF = 0 kept: `mov`, `inc`)
- .fail:
-     or ah, ah                   ; AH = 0: nothing is shown (a fresh load, or
-     jnz .keep                   ; none before) - so the module goes again
-+    call .drop
-+.keep:
-+    stc
-+    ret
-+.drop:                          ; MOD_WALL dropped, every register kept
-     push ax
-     mov al, MOD_WALL
-     CPXC mod_drop
-     pop ax
--.keep:
--    stc
-     ret
+@@ -1612,9 +1599,9 @@ cp_wall_gate:
  .none:
      mov byte [drv_cfg+CFG_WP], 0
      call cp_wdset               ; None is a choice: remembered, shown or not
 -    clc
 -    call far [WLFP]             ; AL = WLV_NONE: unhooked (mod_gone: CF = 1,
 -    jc .zero                    ; nothing was loaded)
--    push ax
--    mov al, MOD_WALL
--    CPXC mod_drop
--    pop ax
 +                                ; (neither writes a flag: CF = 0 is the `je`'s
 +    call far [WLFP]             ; EQUAL compare) AL = WLV_NONE: unhooked
 +    jc .zero                    ; (mod_gone: CF = 1, nothing was loaded)
-+    call .drop
-     call cp_repost
- .zero:
-     xor al, al
+     push ax
+     mov al, MOD_WALL
+     CPXC mod_drop
 @@ -1644,13 +1631,9 @@ cp_wall_gate:
      push di
      xor si, si                  ; no default: SPEC.md 38.10's remembered name
@@ -1212,16 +1193,16 @@ index 09731f43d..e872948e6 100644
 +; cp_drv_mem1 - one driver row's memory column (SPEC.md 31.6.2)
 +; in:  AL = row index, DI = pane left, BP = pane top, [cp_dmpar]; gfx lock held
 +; out: nothing (all registers preserved; leaves [gfx_color] = CBLACK)
-+;
+ ;
+-; '(~34K)', or '~34K' where cp_drv_mempar found no room, or '(~21K+)' for the
+-; RAM disk - whose store is the USER's number and is shown where it is chosen
+-; (SPEC.md 62.9.10.1), so its row prices the driver and says '+' for the rest.
 +; Called from cp_drv_paint's row loop and from nowhere else. The figure is a
 +; constant, so a load or an unload cannot change it and cp_drv_click still
 +; redraws exactly the checkbox and the reason line (SPEC.md 31.6.1) - which is
 +; the whole reason this can be five or six glyph cells without showing up in
 +; the click budget.
- ;
--; '(~34K)', or '~34K' where cp_drv_mempar found no room, or '(~21K+)' for the
--; RAM disk - whose store is the USER's number and is shown where it is chosen
--; (SPEC.md 62.9.10.1), so its row prices the driver and says '+' for the rest.
++;
 +; THE FIGURE AS TEXT is composed here, in cp_dmbuf (it was cp_drv_memstr, a
 +; routine with this one caller and a KENT frame of its own - kernel size pass
 +; 25, -21): '(~34K)', or '~34K' where cp_drv_mempar found no room, or

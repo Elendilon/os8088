@@ -1,3 +1,30 @@
+diff --git a/SPEC.md b/SPEC.md
+index 58880b7a0..871bcca1a 100644
+--- a/SPEC.md
++++ b/SPEC.md
+@@ -2163,7 +2163,9 @@ that may have been swapped, which is the listing's job.
+ one reader of a held row that took it for a loaded one had to learn the
+ difference. `mod_live` answered "resident" for any held `MODR_SEG`; its
+ callers are `sc_modcall`, which runs a desktop gesture in an OPEN panel's
+-copy rather than loading the core, and `hbf_onup`. With the panel kept, a
++copy rather than loading the core, and - until kernel size pass 25, when it
++took `cpf_cp_onup`'s shape and asks its slot's own `mod_gone` instead -
++`hbf_onup`. With the panel kept, a
+ gesture would have far-called its disarmed slot - `mod_gone`, CF = 1 - and
+ done nothing. `mod_live` now makes mod_need's own LIVE test under
+ `MOD_CACHE`: the row's first slot names its segment. `MOD_CTRL` and
+@@ -3095,7 +3097,10 @@ had to be in the image, which meant it had to be resident.
+ 
+ Stage 2 removes every term of that. The splash is **stage 2's own code now**,
+ in `.boot2`, aboard in its entirety before stage 2 runs at all, and called
+-**near** — so `0060:0008` has no caller left and `0x08..0x0B` are free again.
++**near** — so `0060:0008` has no caller left and `0x08..0x0B` are free again
++(and are ordinary `.text` data since kernel size pass 25: `sch_isr`'s
++`spl_ifp:spl_ifseg` pair, with `osapi_seed` at `0x06` and a Control Panel
++byte at `0x03` - the head's holes, each reached by its label alone).
+ Measured: `.text` **57,323 → 56,361**, `KERN_SIZE` **118,272 → 117,248**, the
+ whole 1,024-byte rung.
+ 
 diff --git a/kernel/ctrl.inc b/kernel/ctrl.inc
 index 09731f43d..49b7c6ccc 100644
 --- a/kernel/ctrl.inc

@@ -1,5 +1,5 @@
 diff --git a/kernel/mega.inc b/kernel/mega.inc
-index 314fe68d8..d5e9782c1 100644
+index 314fe68d8..bf994fc0f 100644
 --- a/kernel/mega.inc
 +++ b/kernel/mega.inc
 @@ -399,11 +399,44 @@ mega_enter:
@@ -542,7 +542,7 @@ index 314fe68d8..d5e9782c1 100644
  %ifndef NO_KBDWD
  ; -----------------------------------------------------------------------------
  ; mega_kwd - THE 8042's LOST-EDGE WATCHDOG (KERN-MEGA-PLAN 14.64, SPEC.md
-@@ -1424,9 +1421,9 @@ mega_t08:
+@@ -1424,9 +1421,11 @@ mega_t08:
  ; So a key is not lost and a packet does not desync, and a tick that misjudges
  ; a byte merely delivers it early: its ISR finds the buffer empty after.
  ;
@@ -551,10 +551,12 @@ index 314fe68d8..d5e9782c1 100644
 +; loaded here, three times, and put back at .x). The common tick is one IN
  ; -----------------------------------------------------------------------------
 -mega_kwd:
++mega_kwd equ mega_t08.kwd           ; (a name for the maps and the prose: the
++.kwd:                               ; watchdog is mega_t08's own tail now)
      in al, 0x64
      test al, 1
      jz .x                           ; nothing waiting: every ordinary tick
-@@ -1450,25 +1447,22 @@ mega_kwd:
+@@ -1450,25 +1449,22 @@ mega_kwd:
      mov al, 0x0B                    ; OCW3: the ISR...
      out 0x20, al
      in al, 0x20
@@ -589,7 +591,7 @@ index 314fe68d8..d5e9782c1 100644
  %ifdef MEGA_E9
      push si
      mov si, mega_mkwd               ; "kern_mega: 8042 edge lost, 64=ss"
-@@ -1482,22 +1476,26 @@ mega_kwd:
+@@ -1482,22 +1478,26 @@ mega_kwd:
      test ah, 0x20
      jnz .aux
      int MEGA_PIC_BASE + 1           ; IRQ1's gate: kbm_isr
@@ -626,7 +628,7 @@ index 314fe68d8..d5e9782c1 100644
  %endif
  
  %ifdef MEGA_DIAG                    ; the menu bar's RFL and Q lines (14.65)
-@@ -2107,46 +2105,18 @@ mega_ss:
+@@ -2107,46 +2107,18 @@ mega_ss:
   %error "mega_ss is five bytes a stub"
  %endif
  
@@ -680,7 +682,7 @@ index 314fe68d8..d5e9782c1 100644
      out 0x20, al
      pop ax
      iret
-@@ -2170,11 +2140,15 @@ MEGA_NMIMAX equ 8
+@@ -2170,11 +2142,15 @@ MEGA_NMIMAX equ 8
  mega_nmi:
      push ax
      push ds
@@ -698,7 +700,7 @@ index 314fe68d8..d5e9782c1 100644
  %ifdef MEGA_DIAG                    ; ([mega_nmi61] is mega_nmitell's alone)
      mov [mega_nmi61], al
      push bp                         ; WHERE it landed, which a parity NMI
-@@ -2407,15 +2381,53 @@ mega_fdpre  dw 0                    ; 40:3E/3F before a 286 reset...
+@@ -2407,15 +2383,53 @@ mega_fdpre  dw 0                    ; 40:3E/3F before a 286 reset...
  mega_fdpost dw 0                    ; ...and the first different after one
  %endif ; MEGA_DIAG
  
@@ -755,7 +757,7 @@ index 314fe68d8..d5e9782c1 100644
      pusha                           ; [SP] DI SI BP SP BX DX CX AX, then the
      push ds                         ; vector
      push es
-@@ -2475,9 +2487,10 @@ mega_report:                        ; is finished there, not reported
+@@ -2475,9 +2489,10 @@ mega_report:                        ; is finished there, not reported
      ; first one's line is what stays (MEGA_E9 builds dump each to E9 too).
      ; [mega_infault] and mega_fbuf are also how the harness learns of it
      ; (tools/os88bochs.py's Box.fault), so both are set before the drawing
@@ -769,7 +771,7 @@ index 314fe68d8..d5e9782c1 100644
      push ds
      pop es
      mov di, mega_fbuf + MEGA_FB_V
-@@ -2500,9 +2513,10 @@ mega_report:                        ; is finished there, not reported
+@@ -2500,9 +2515,10 @@ mega_report:                        ; is finished there, not reported
      scasw
      mov ax, [bp+10]                 ; SP as pusha saw it
      call mega_bhex4
@@ -783,7 +785,7 @@ index 314fe68d8..d5e9782c1 100644
      mov cx, 8
      mov dx, MBAR_H + 8
      mov si, mega_fbuf
-@@ -2557,13 +2571,12 @@ mega_fkill:
+@@ -2557,13 +2573,12 @@ mega_fkill:
      push word LOW_SEG               ; ES = .lowbss throughout
      pop es
      mov bx, [bp+20]                 ; --- the vector: a program's own
@@ -802,7 +804,7 @@ index 314fe68d8..d5e9782c1 100644
      shr ax, cl
      jnc .ret
  .vok:
-@@ -2572,7 +2585,9 @@ mega_fkill:
+@@ -2572,7 +2587,9 @@ mega_fkill:
      mov ax, [bp+26]                 ; --- the code: a package's, by its pair
      call mega_fattr                 ; or its BASE (14.140): DI = the record,
      jc .ret                         ; DX = its region
@@ -813,7 +815,7 @@ index 314fe68d8..d5e9782c1 100644
      mov bl, [sch_cur]
      xor bh, bh
      add bx, bx
-@@ -2599,7 +2614,7 @@ mega_fkill:
+@@ -2599,7 +2616,7 @@ mega_fkill:
  .catst:
      mov ax, [es:si+6]               ; the image the catch called into: the
      cmp ax, dx                      ; faulting one's region, or one of its
@@ -822,7 +824,7 @@ index 314fe68d8..d5e9782c1 100644
      push di
      push dx
      call mega_fown                  ; DX = ITS region
-@@ -2608,15 +2623,16 @@ mega_fkill:
+@@ -2608,15 +2625,16 @@ mega_fkill:
      pop di
      jc .ret                         ; (POP and MOV keep CF)
      cmp ax, dx
@@ -847,7 +849,7 @@ index 314fe68d8..d5e9782c1 100644
  .nocatch:
      mov al, [sch_cur]               ; no catch: only the instance's own
      or al, al                       ; worker may be killed
-@@ -2626,47 +2642,51 @@ mega_fkill:
+@@ -2626,47 +2644,51 @@ mega_fkill:
      mov ax, ss                      ; ...on its own stack
      cmp ax, LOW_SEG
      jne .ret
@@ -918,7 +920,7 @@ index 314fe68d8..d5e9782c1 100644
      jz .worker
      cmp word [es:si-4], ..@mega_pcret_l
      je .unwind                      ; the loader aborts the launch itself
-@@ -2675,65 +2695,57 @@ mega_fkill:
+@@ -2675,65 +2697,59 @@ mega_fkill:
      shr bx, 4                       ; the slot x 2
      mov [es:bx+mega_fkq], dx        ; a callback: ui_task tears it down
  .unwind:
@@ -982,14 +984,17 @@ index 314fe68d8..d5e9782c1 100644
 -    lea ax, [bp+30]                 ; the worker's SP at the fault
 -    cli
 -    mov sp, ax
-+    lea sp, [bp+30]                 ; the worker's SP at the fault
-     sti
+-    sti
 -    mov al, [sch_cur]
 -    cmp byte [gfx_lock_flag], 0
 -    je .wnl
 -    cmp al, [gfx_lock_own]
 -    jne .wnl
 -    mov bp, gfx_unlock              ; a lock the dead worker held would
++    lea ax, [bp+30]                 ; the worker's SP at the fault (through
++    mov sp, ax                      ; AX still: tools/stkbalance.py reads a
++    sti                             ; `lea sp, [bp+N]` as a frame's teardown.
++                                    ; One instruction moves SP, so no CLI)
 +    call .unlk                      ; a lock the dead worker held would
                                      ; wedge every draw (and the close
                                      ; pass inst_task_die posts takes it)
@@ -1018,7 +1023,7 @@ index 314fe68d8..d5e9782c1 100644
  
  ; mega_fattr - AX = a CODE selector -> DI = the package instance it is the
  ; code of, DX = that instance's region; CF = 1 nobody's (KERN-MEGA-PLAN
-@@ -2741,9 +2753,12 @@ mega_fkill:
+@@ -2741,9 +2757,12 @@ mega_fkill:
  ; memory its base lies in (mega_fbown). A GDT selector is the kernel's.
  ; mega_fkill's for the faulting CS and mega_fkivt's for a vector. ES =
  ; .lowbss, DS = the kernel's data. Clobbers AX, BX, CX, SI
@@ -1033,7 +1038,7 @@ index 314fe68d8..d5e9782c1 100644
      push ax
      call mega_cs2ds                 ; AX = S
      jc .b
-@@ -2752,9 +2767,6 @@ mega_fattr:
+@@ -2752,9 +2771,6 @@ mega_fattr:
      pop ax                          ; (POP keeps CF: either miss is the
      jc mega_fbown                   ;   block walk's to answer)
      ret
@@ -1043,7 +1048,7 @@ index 314fe68d8..d5e9782c1 100644
  
  ; the cells mega_mxtinit copies into mega_ivts and mega_fkivt puts back: the
  ; NMI's and the software vectors a package may take (mega_i21's 21h and
-@@ -2840,20 +2852,19 @@ mega_fown:
+@@ -2840,20 +2856,19 @@ mega_fown:
      jae .seg
      shl ax, 5
      add ax, inst_tab
@@ -1071,7 +1076,7 @@ index 314fe68d8..d5e9782c1 100644
  .byseg:                             ; DX = a region -> DI its record, CF
      mov di, inst_tab
  .l:
-@@ -2909,7 +2920,8 @@ mega_fkmsg_mk:
+@@ -2909,7 +2924,8 @@ mega_fkmsg_mk:
      call mega_bhex4
      xor al, al
      stosb
@@ -1081,7 +1086,7 @@ index 314fe68d8..d5e9782c1 100644
  %ifdef MEGA_E9
      mov si, mega_mclo
      call mm_puts
-@@ -2966,29 +2978,34 @@ mega_fkdo:                          ; 3. A package that faulted: closed, and
+@@ -2966,29 +2982,34 @@ mega_fkdo:                          ; 3. A package that faulted: closed, and
      je .kn
      test byte [di+I_KIND], KIND_PKG
      jz .kn
@@ -1127,7 +1132,7 @@ index 314fe68d8..d5e9782c1 100644
      cmp byte [di+I_STATE], 0
      je .shut
      mov ax, [es:mega_fks]
-@@ -3012,9 +3029,9 @@ mega_fkdo:                          ; 3. A package that faulted: closed, and
+@@ -3012,9 +3033,9 @@ mega_fkdo:                          ; 3. A package that faulted: closed, and
  ; without asking it (its code is what faulted). With a worker, the die flag
  ; and the hide: the worker leaves by itself and posts the close that
  ; app_close_now's .dying arm finishes (SPEC.md 20.6).

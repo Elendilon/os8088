@@ -1,5 +1,5 @@
 diff --git a/kernel/mega.inc b/kernel/mega.inc
-index 314fe68d8..e10183efd 100644
+index 314fe68d8..4a0e2a846 100644
 --- a/kernel/mega.inc
 +++ b/kernel/mega.inc
 @@ -13785,18 +13785,24 @@ mega_wset:
@@ -39,3 +39,14 @@ index 314fe68d8..e10183efd 100644
      pop di                          ; a program's window to another arena)
      mov di, si                      ; (the match: not wanted)
      and di, 0xFFF8
+@@ -13821,6 +13827,10 @@ mega_wset:
+     mov ax, di
+     clc
+     ret
++    db 0                            ; PARITY PAD, never executed (the `ret`
++                                    ; above it): the DS fix above is one byte
++                                    ; shorter, and mx_inblk, mega_segaim and
++                                    ; mega_rseg stay EVEN (kernel size pass 25)
+ .new:
+     mov bh, 0                       ; not bound (BX: the callers' to keep)
+                                     ; ...and on into mega_wnew

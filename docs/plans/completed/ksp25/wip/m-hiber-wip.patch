@@ -1,24 +1,38 @@
+diff --git a/SPEC.md b/SPEC.md
+index 58880b7a0..17ceb2315 100644
+--- a/SPEC.md
++++ b/SPEC.md
+@@ -17948,7 +17948,7 @@ freeze one vector along):
+ |---|---|
+ | `mouse_unhook` | puts `kbm_old9` back at `[kbm_ivec]` - int 09h or int 15h, whichever was hooked |
+ | Restart, `int 19h` (§20.10), hibernate step 7 (§87.4), `hbm_bye` | through `sched_unhook` → `mouse_unhook` |
+-| the DOS handoff (§96.40.2 step 6) | `hbm_kd mouse_unhook`, before `kern_dos` loads - so `kdx_init` (§96.15.4) banks the ROM's own vector for its filter |
++| the DOS handoff (§96.40.2 step 6) | `HBGK mouse_unhook` (HIBER.DRV's hop, `hbg_kgo`), before `kern_dos` loads - so `kdx_init` (§96.15.4) banks the ROM's own vector for its filter |
+ | a resume from hibernation (§87.5) and DOS's live resume (§96.49) | nothing to do: the stub puts the IMAGE's IVT back, whose hooked vector and `kbm_old9` are that same machine's, exactly as before |
+ | kern_mega entering protected mode (`mega_enter`) | a machine hooked at int 15h is turned into the int 09h shape before the switch: the ROM's int 15h back, `kbm_isr` into int 09h, the ROM's int 09h into `kbm_old9`, `[kbm_ivec]` = 24h. It has to be: `mega_enterf` makes the IDT FROM the IVT, so an int 09h left the ROM's makes IRQ1 the EOI stub - a dead keyboard and an 8042 nobody reads, which stops the PS/2 mouse too (Bochs, `megakbtrip`, measured: the pointer never moved) - and a reflection runs the BIOS's int 09h on that IVT, whose 4Fh must not land in `kbm_i15`, whose `KDS` would load a protected-mode selector in real mode. In protected mode, with `[mega_on]` set, `kbm_isr` ALWAYS reads port 60h - the only read - and leaves the byte in `kbm_kbyte` for `mega_k09`, the ROM half it chains to, which reads that instead of the port |
+ | kern_mega in protected mode: a REFLECTION (`mega_r15`, KERN-MEGA-PLAN 14.119) | a reflected BIOS call runs the ROM in real mode on the IVT, so an IRQ1 taken inside one is the ROM's own int 09h and neither `kbm_isr` nor `mega_k09` sees the byte. `mega_pmtail` therefore points IVT 15h at `mega_r15` (`.text`, real mode, `CS` = `KERNEL_SEG`) and keeps what was there in `mega_old15`: AH = 4Fh hands the ROM's AL to `kbd_track` when the map is armed, every other AH and the 4Fh itself chain on untouched, flags and registers the ROM's. Without it a key let go while a reflection runs - a full-screen bracket's own mode set, a CPU reset each way on a 286 - stays DOWN in the map for good (`tests/megaaltrdg.py`, 3 of 3 on the kernel before) |
 diff --git a/kernel/hiber.inc b/kernel/hiber.inc
-index b8c91da80..a901a077c 100644
+index b8c91da80..314a8b521 100644
 --- a/kernel/hiber.inc
 +++ b/kernel/hiber.inc
-@@ -933,6 +933,15 @@ hbf_closed:
- ; DS; this file's own strings through CS; kernel code through KERNEL_SEG:cw_*
+@@ -934,6 +934,16 @@ hbf_closed:
  ; shims (.text), COLD_SEG:*_x / hbk_* far entries (.cold) and the API cells.
  ; =============================================================================
+ section .modh
 +; HBGK x - this image's hop into the near `.text` routine x (hbg_kgo, below;
 +; HBGC is its `.cold` twin, kernel.asm's): every register and FLAGS reach x as
 +; the site holds them - BP too, which the `call bp` doors spent on the
 +; routine's address - and come back as x leaves them. Five bytes a site where
-+; `mov bp, x / call <door>` was six (kernel size pass 25)
++; `mov bp, x / call <door>` was six (kernel size pass 25). Defined
++; HERE, inside `.modh`: os88ovlchk reads a `dw` under `.cold` as data there
 +%macro HBGK 1
 +    call hbg_kgo
 +    dw %1
 +%endmacro
- section .modh
  modh_hdr:
      dw 0x384F                   ; MOD_H_MAGIC
-@@ -975,12 +984,10 @@ hbm_p2rd:
+     db MOD_VER                  ; MOD_H_VER
+@@ -975,12 +985,10 @@ hbm_p2rd:
  .w:
      in  al, 0x64
      test al, 0x01
@@ -34,7 +48,7 @@ index b8c91da80..a901a077c 100644
      pop cx
      ret
  
-@@ -1077,12 +1084,31 @@ hbm_kstrand:
+@@ -1077,12 +1085,31 @@ hbm_kstrand:
  hbm_knk     db 0xF3, 200, 0xF3, 100, 0xF3, 80, 0xF2 ; mou_p2knk's (SPEC.md 9.9.8)
  hbm_knk_n   equ $ - hbm_knk
  
@@ -69,7 +83,7 @@ index b8c91da80..a901a077c 100644
  
  ; -----------------------------------------------------------------------------
  ; hbm_findimg - find HIBERNAT.IMG in the volume standing now
-@@ -1102,16 +1128,11 @@ hbm_kd:     call KERNEL_SEG:cw_mem_disp     ; BP = a .text body
+@@ -1102,16 +1129,11 @@ hbm_kd:     call KERNEL_SEG:cw_mem_disp     ; BP = a .text body
  ; existence, so it was the reader that no window's cache could ever serve.
  ; The walk it pays for instead is noise beside writing a whole memory image.
  ;
@@ -88,7 +102,7 @@ index b8c91da80..a901a077c 100644
  hbm_vbn:    call COLD_SEG:drvf_drv_vol_bank
              ret
  hbm_vbk:    call COLD_SEG:drvf_drv_vol_back
-@@ -1602,8 +1623,7 @@ hbm_act:
+@@ -1602,8 +1624,7 @@ hbm_act:
  .close:
      mov byte [hb_mode], HB_M_GONE       ; BEFORE the close: app_close_win's
      mov bx, si                          ; KIND_HIBER hook drops the image on
@@ -98,7 +112,7 @@ index b8c91da80..a901a077c 100644
                                          ; GONE is how it knows this is not one.
                                          ; Synchronous: task-less kind; the
                                          ; thunk drops the image on the way back
-@@ -1623,8 +1643,7 @@ hbm_root:
+@@ -1623,8 +1644,7 @@ hbm_root:
      mov dl, [hb_vol]
      xor ax, ax                  ; the root: both files live in it (87.3)
      CLU_HI0R ax
@@ -108,7 +122,7 @@ index b8c91da80..a901a077c 100644
  %ifdef OS88_FAT32
      jc .r
      cmp byte [dsk_fattype], 2   ; NOT ON FAT32: the image's records are
-@@ -2116,8 +2135,7 @@ hbm_hib:
+@@ -2116,8 +2136,7 @@ hbm_hib:
  ;           refusal of an image whose programs did not read back (87.4.1)
  hbm_bye:
      call hbm_kbdrain            ; 7. a key typed during the write is not the
@@ -118,7 +132,7 @@ index b8c91da80..a901a077c 100644
      call hbm_tty
      xor ah, ah
      int 0x16
-@@ -2132,8 +2150,8 @@ hbm_bye:
+@@ -2132,8 +2151,8 @@ hbm_bye:
                                      ; session. NEVER RETURNS, which is why this
                                      ; is a jmp and there is nothing after it
  %else
@@ -129,7 +143,7 @@ index b8c91da80..a901a077c 100644
      int 0x19                        ; kernel's generic BP trampoline and the
      jmp $                           ; int 19h is ours to issue
  %endif
-@@ -2243,9 +2261,7 @@ hbm_hsave:
+@@ -2243,9 +2262,7 @@ hbm_hsave:
      mov cl, 10
      shr ax, cl                  ; AX = KB
      pop cx
@@ -140,7 +154,7 @@ index b8c91da80..a901a077c 100644
      mov bx, dx
      pop ax
      pop dx
-@@ -2317,18 +2333,29 @@ hbm_hmove:
+@@ -2317,18 +2334,29 @@ hbm_hmove:
      popf
      ret
  
@@ -175,7 +189,7 @@ index b8c91da80..a901a077c 100644
  
  ; -----------------------------------------------------------------------------
  ; hbm_sweep / hbm_reload - the drivers that own hardware (SPEC.md 87.4 step 2)
-@@ -2911,11 +2938,8 @@ hbm_res:
+@@ -2911,11 +2939,8 @@ hbm_res:
  .kbres:
  %endif
      push bx
@@ -189,7 +203,7 @@ index b8c91da80..a901a077c 100644
      jc .fail
      mov [hb_xseg], dx
      mov bx, [mem_top]           ; THE IMAGE'S CHAIN AS SECTOR RUNS (SPEC.md
-@@ -2972,11 +2996,7 @@ hbm_res:
+@@ -2972,11 +2997,7 @@ hbm_res:
                                  ; is right that nothing returns here
  
  .failx:
@@ -202,7 +216,7 @@ index b8c91da80..a901a077c 100644
  .fail:
      mov si, hbm_s_lost          ; A RESUME THAT CANNOT BE PUT BACK IS SPENT
      jmp hbm_ask.drop            ; (SPEC.md 87.5): toast, both files deleted,
-@@ -3216,8 +3236,8 @@ hbm_dosrun:
+@@ -3216,8 +3237,8 @@ hbm_dosrun:
      CLU_HI0                             ; (a WORD: DOS.O88 asked FILE_HERE,
                                          ; whose far answer is 0FFFFh, 19.12.8)
      mov dl, [cs:hbm_dosrec + KDH_VOL]   ; DOS.O88 is - a FOLDER cluster, not
@@ -213,7 +227,7 @@ index b8c91da80..a901a077c 100644
      jc .b2
      ; **THE NAME HAS TO BE IN KERNEL_SEG**, which is not what ES says: the
      ; lookup underneath parses it with `dskw_name83`, and that reads DS:SI
-@@ -3240,8 +3260,8 @@ hbm_dosrun:
+@@ -3240,8 +3261,8 @@ hbm_dosrun:
                                  ; segment override loses the prefix to an
                                  ; interrupt on an 8086
      mov si, api_name
@@ -224,7 +238,7 @@ index b8c91da80..a901a077c 100644
      jc .b3                      ; far call where find-then-stage was two, and
  %ifdef KERN_MEGA
      CSDO_ON
-@@ -3263,11 +3283,8 @@ hbm_dosrun:
+@@ -3263,11 +3284,8 @@ hbm_dosrun:
      mov al, [cs:hbm_dosrec + KDH_VOL]
      call hbm_geomd              ; hb_unit / hb_spt / hb_heads / hb_base
      jc .b4
@@ -238,7 +252,7 @@ index b8c91da80..a901a077c 100644
      mov [hb_xseg], dx
      ; **ONE RUN COVERS BOTH PARTS** (SPEC.md 96.44.5.4). The core and
      ; `kern_dos` are parts 2 and 3 (1 and 2 on kern_mega, whose DOS.O88 has no
-@@ -3673,17 +3690,10 @@ hbm_dosrun:
+@@ -3673,17 +3691,10 @@ hbm_dosrun:
      or  al, MOU_P2SL
      out 0xA1, al
      popf
@@ -258,7 +272,7 @@ index b8c91da80..a901a077c 100644
      ; ...and whatever the device still sends behind that 0xFA dropped while
      ; its clock runs, so that mouse_unhook's command-byte write never meets
      ; an AUX byte in the buffer (KERN-MEGA-PLAN 14.62.1). Bochs's 0xFA
-@@ -3695,8 +3705,7 @@ hbm_dosrun:
+@@ -3695,8 +3706,7 @@ hbm_dosrun:
      call hbm_p2drop
  .p2q:
  %endif
@@ -268,7 +282,7 @@ index b8c91da80..a901a077c 100644
  %ifdef KERN_BIG
      ; ...and after the 0xA7, the buffer emptied of any AUX byte still in it
      ; (a keyboard byte is left for int 09h: IRQ1 is open)
-@@ -3705,8 +3714,7 @@ hbm_dosrun:
+@@ -3705,8 +3715,7 @@ hbm_dosrun:
      call hbm_p2drop
  .p2d:
  %endif
@@ -278,7 +292,7 @@ index b8c91da80..a901a077c 100644
  
      ; ...and the PIT, whose divisor is the kernel's fast one (SPEC.md 8.1).
      ; The ROM counts a tick per IRQ0 whatever the rate, so a machine handed
-@@ -3778,14 +3786,10 @@ hbm_dosrun:
+@@ -3778,14 +3787,10 @@ hbm_dosrun:
      mov si, hbm_s_d8
  .b8s:                           ; ...and hbm_wrimg's lock, [sch_lock] and
      push si                     ; detached drivers are given back, as
@@ -297,7 +311,7 @@ index b8c91da80..a901a077c 100644
      CSDO mov byte [CSEG hbm_dosheld], 0
      dec byte [sch_lock]
      call hbm_unlock
-@@ -3796,14 +3800,9 @@ hbm_dosrun:
+@@ -3796,14 +3801,9 @@ hbm_dosrun:
  .b7:
      mov si, hbm_s_d7
  .badv:                          ; the extent list, if it was claimed, and the
@@ -315,7 +329,7 @@ index b8c91da80..a901a077c 100644
      call hbm_vbk
  %endif
  .bad:
-@@ -3999,8 +3998,7 @@ hbm_down:
+@@ -3999,8 +3999,7 @@ hbm_down:
      jne .locked                 ; hbm_wrimg's, still held
      call hbm_lock
  .locked:
@@ -325,7 +339,7 @@ index b8c91da80..a901a077c 100644
      call hbm_stageseg           ; ES = the text framebuffer
      pop cx
      pop si
-@@ -4094,16 +4092,17 @@ hbm_stageseg:
+@@ -4094,16 +4093,17 @@ hbm_stageseg:
  ;            the runs, and [dsk_spc] - which the walk beside it already reads
  ;            - is what turns its sectors into them. HS_XMAX stays the ceiling:
  ;            the staging region is fixed at assembly time and cannot grow.
@@ -350,7 +364,7 @@ index b8c91da80..a901a077c 100644
      jz .worst                   ; by: take the assembly-time bound instead
      mov ax, [mem_top]
      mov cl, 5
-@@ -4123,9 +4122,11 @@ hbm_xcap:
+@@ -4123,9 +4123,11 @@ hbm_xcap:
      add ax, 1023                ; ...and as whole KB, for the claim
      mov cl, 10
      shr ax, cl
@@ -365,7 +379,7 @@ index b8c91da80..a901a077c 100644
      ret
  
  %ifdef KERN_MEGA
-@@ -4422,9 +4423,7 @@ hbm_xsum:
+@@ -4422,9 +4424,7 @@ hbm_xsum:
  ;               linear base; CF = 1 none. Clobbers AX BX CX BP
  hbm_xbounce:
      mov ax, HBX_KB
@@ -376,7 +390,7 @@ index b8c91da80..a901a077c 100644
      jc .out
      mov es, dx
      push dx
-@@ -4437,17 +4436,9 @@ hbm_xbounce:
+@@ -4437,17 +4437,9 @@ hbm_xbounce:
  .out:
      ret
  
@@ -397,7 +411,7 @@ index b8c91da80..a901a077c 100644
  
  ; -----------------------------------------------------------------------------
  ; hbm_xwrite - THE EXTENDED SECTION, after the conventional image (5b)
-@@ -4534,8 +4525,8 @@ hbm_xwrite:
+@@ -4534,8 +4526,8 @@ hbm_xwrite:
      adc dx, 0
      mov [mega_xdst], ax
      mov [mega_xdst + 2], dx
@@ -408,7 +422,7 @@ index b8c91da80..a901a077c 100644
      pop si
      add [mega_hbs], cx
      adc word [mega_hbs + 2], 0
-@@ -4578,12 +4569,12 @@ hbm_xwrite:
+@@ -4578,12 +4570,12 @@ hbm_xwrite:
      mov [CSEG hbm_ptrfix + HBP_XLEN + 2], si
      CSDO_OFF
      pop dx
@@ -423,7 +437,7 @@ index b8c91da80..a901a077c 100644
      stc
      ret
  .flush:                         ; the bounce, summed and appended
-@@ -4865,9 +4856,7 @@ cpu 8086
+@@ -4865,9 +4857,7 @@ cpu 8086
  .bad:
      mov si, hbm_s_lost
  .refuse:
@@ -434,7 +448,7 @@ index b8c91da80..a901a077c 100644
      jmp hbm_ask.drop            ; hbm_res's .fail: spent, GONE (hiber-8)
  .rd:                            ; HBX_CHUNK at file offset DX:AX into ES:0.
      push ax                     ; CF = 1 unless all of it came
-@@ -5089,8 +5078,7 @@ hbm_wake:
+@@ -5089,8 +5079,7 @@ hbm_wake:
      xor al, al
      out 0x40, al
      out 0x40, al
@@ -444,7 +458,7 @@ index b8c91da80..a901a077c 100644
      mov [sch_pit_last], ax
      mov [sch_pit_last + 2], dx
      ; ...AND THE SPEAKER, WHICH IS THE OTHER THING A DOS PROGRAM CAN LEAVE ON.
-@@ -5188,8 +5176,7 @@ hbm_wake:
+@@ -5188,8 +5177,7 @@ hbm_wake:
      sub [clk_last], ax          ; ...which is exactly what clk_tick reads
      push bx
      push cx
@@ -454,7 +468,7 @@ index b8c91da80..a901a077c 100644
      pop cx
      pop bx
      jmp short .clkcat
-@@ -5202,8 +5189,7 @@ hbm_wake:
+@@ -5202,8 +5190,7 @@ hbm_wake:
      xor al, al
  .drop:
      push ax
@@ -464,7 +478,7 @@ index b8c91da80..a901a077c 100644
      pop ax
      inc al
      cmp al, DVOL_MAX
-@@ -5224,8 +5210,7 @@ hbm_wake:
+@@ -5224,8 +5211,7 @@ hbm_wake:
      dec ax
      mov [dsk_fatd0], ax         ; 0xFFFF: no FAT sector in either cache
      mov [dsk_fatw0], ax
@@ -474,7 +488,7 @@ index b8c91da80..a901a077c 100644
      xor ax, ax
      mov [mem_pinseg], ax        ; dsk_xfer's pin, mid-transfer in the image
  %ifdef OS88_BIGVOL
-@@ -5266,14 +5251,7 @@ hbm_wake:
+@@ -5266,14 +5252,7 @@ hbm_wake:
      ; The guard is not decoration - `hbm_perform`'s own save claims no list at
      ; all, so a plain hibernate's image has [hb_xseg] = 0 and this is the path
      ; every resume but one takes.
@@ -490,7 +504,7 @@ index b8c91da80..a901a077c 100644
  %ifdef HMA_DRV
      call hbm_hfree              ; ...and the HMA pool's copy, spent at 0b
  %endif
-@@ -5322,12 +5300,11 @@ hbm_wake:
+@@ -5322,12 +5301,11 @@ hbm_wake:
      mov [mou_hpt], ax           ; and [mou_dstamp] the quiet test's
      mov byte [mou_drain], 1
      mov ax, 0x040B              ; MCR: DTR|RTS|OUT2. Normally already this -
@@ -506,7 +520,7 @@ index b8c91da80..a901a077c 100644
      ; ...AND THE LINE, WHICH IS THE OTHER HALF AND WAS MEASURED (96.45.2.1).
      ; `kd_mou_stop` masks the mouse's IRQ as well as clearing IER, and
      ; `kdentry.inc` calls it BEFORE `kd_resume` samples `HS_MASKM` - so the
-@@ -5411,22 +5388,18 @@ hbm_wake:
+@@ -5411,22 +5389,18 @@ hbm_wake:
      cmp byte [mou_p2st], 2
      jb .kbon                    ; the boot never read one: nothing to put back
      mov al, 0xA7                ; the aux port as the boot left it - off
@@ -533,7 +547,7 @@ index b8c91da80..a901a077c 100644
      call hbm_kbak               ; its 0xFA, off the buffer before IRQ1 opens
  .kbunm:
      pushf                       ; ...AND IRQ1 AT THE 8259 ON EVERY MACHINE: the
-@@ -5490,13 +5463,11 @@ hbm_wake:
+@@ -5490,13 +5464,11 @@ hbm_wake:
      out 0xA1, al
      popf
      mov al, 0xA8                ; the auxiliary interface back on - 0xA7 undone
@@ -549,7 +563,7 @@ index b8c91da80..a901a077c 100644
      ; ...AND THE WHEEL'S KNOCK AGAIN (SPEC.md 9.9.8). A power-off hibernate
      ; brings the device back from POST in three-byte mode, and a DOS mouse
      ; driver may have reset it - and a decoder still counting to four on a
-@@ -5509,21 +5480,12 @@ hbm_wake:
+@@ -5509,21 +5481,12 @@ hbm_wake:
      ; behind any packet already in flight, and 60h is drained before the
      ; replies are read by position - each of which must be 0xFA, as
      ; mou_p2dev insists at boot
@@ -575,7 +589,7 @@ index b8c91da80..a901a077c 100644
      jne .wzno
      mov cx, 16                  ; mou_p2flush's drain (that one is the
  .dr:                            ; overlay's): 60h empty before the knock
-@@ -5536,13 +5498,9 @@ hbm_wake:
+@@ -5536,13 +5499,9 @@ hbm_wake:
      mov si, hbm_knk
      mov cx, hbm_knk_n
  .knk:
@@ -590,7 +604,7 @@ index b8c91da80..a901a077c 100644
      call hbm_p2rd               ; its ACK, and nothing else will do
      cmp al, 0xFA
      jne .wzno
-@@ -5553,31 +5511,21 @@ hbm_wake:
+@@ -5553,31 +5512,21 @@ hbm_wake:
  .wzno:
      mov byte [mou_p2wz], 0
  .wzok:
@@ -628,7 +642,7 @@ index b8c91da80..a901a077c 100644
                                  ; (MOU_P2KOFF) set, so without this the PS/2
                                  ; mouse came home working and the keyboard
                                  ; dead - found on a 286 after a DOS run and
-@@ -5606,8 +5554,7 @@ hbm_wake:
+@@ -5606,8 +5555,7 @@ hbm_wake:
  %endif
      ; 4. the desktop, the way fsx_restore gets it back (SPEC.md 53) - before
      ;    any disk work, so the progress widget has a graphics mode to draw in
@@ -638,7 +652,7 @@ index b8c91da80..a901a077c 100644
  %ifdef KERN_BIG
      call hbm_vxchk              ; 4v. ...display 1's mode too, and a VESA
  %endif                          ;     card ASKED whether it took the mode
-@@ -5660,13 +5607,10 @@ hbm_wake:
+@@ -5660,13 +5608,10 @@ hbm_wake:
      call hbm_win                ; leaves a GONE window's image to the thunk
      jc .nowin                   ; (SPEC.md 87.1), and this code IS the image
      mov bx, si
@@ -655,7 +669,7 @@ index b8c91da80..a901a077c 100644
      ; 4b. THE DRIVERS, BEFORE THE PAINT (SPEC.md 87.6 step 4b, 51.2.5). The
      ; kept ones are WOKEN here - milliseconds each, and the desktop the
      ; paint below shows is then one whose card, mouse and Web drive are
-@@ -5725,8 +5669,7 @@ hbm_wake:
+@@ -5725,8 +5670,7 @@ hbm_wake:
      ; ready and then ignores the user for seconds was the DOS return's whole
      ; complaint. gfx_unlock takes it off (SPEC.md 7.5), so nothing here has to
      ; - and the reload's own file reads find it worn (cur_busy_on.wornh)
@@ -665,7 +679,7 @@ index b8c91da80..a901a077c 100644
      call hbm_forget
      pop dx
      call hbm_reload_m
-@@ -5776,12 +5719,10 @@ hbm_wake:
+@@ -5776,12 +5720,10 @@ hbm_wake:
      mov bx, [es:di+KDH_WIN]
      or bx, bx
      jz .nodos

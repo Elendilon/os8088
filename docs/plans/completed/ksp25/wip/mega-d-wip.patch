@@ -1,5 +1,5 @@
 diff --git a/kernel/mega.inc b/kernel/mega.inc
-index 314fe68d8..ee286ad50 100644
+index 314fe68d8..47327562b 100644
 --- a/kernel/mega.inc
 +++ b/kernel/mega.inc
 @@ -7021,6 +7021,22 @@ MEGA_FD_CCR equ 0x3F7               ; write: data rate. read: DIR, bit 7
@@ -520,9 +520,9 @@ index 314fe68d8..ee286ad50 100644
 -; CL the drive, DI the drive as a word (40:94's index), BH the drive's bit
 -; (40:3E, 40:3F) until the seek, CH bit 7 the change line - every routine it
 +    sti
-+; mega_fdgo - THE TRANSFER ITSELF, written into mega_fd13 (its one caller;
-+; the label is kept for what names it: tests/megasbgap.py's poke). IF = 1 and
-+; the switch lock held. ES = BDA, BP = 40h, DI = the drive, DS = KDATA. Its
++; .go - THE TRANSFER ITSELF (it was mega_fdgo, a routine with this one
++; caller; the plans and the rows' notes still call it that). IF = 1 and the
++; switch lock held. ES = BDA, BP = 40h, DI = the drive, DS = KDATA. Its
 +; registers, for the whole transfer:
 +; DI the drive (the DOR's select, the recalibrate's byte, 40:94's index), BL
 +; the drive's bit (40:3E, 40:3F), BH a count or a cylinder, CH bit 7 the
@@ -531,13 +531,14 @@ index 314fe68d8..ee286ad50 100644
 -; out: CF = 1 fall back to the BIOS; CF = 0 and AX = the int 13h answer -
 -; AH = 0 and AL = the sectors, or AX = 0300h write protected - and CX = 0.
 -; Clobbers BX DX SI
-+; It ends at .done, below: CF = 1 fall back to the BIOS ([mega_fdpend] set);
-+; CF = 0 and AX = the int 13h answer - AH = 0 and AL = the sectors, or AX =
-+; 0300h write protected - with 40:41 and [mega_fdfail] written
- mega_fdgo:
+-mega_fdgo:
 -    mov [mega_fdsp], sp             ; where mega_fdlj returns from
 -    mov cx, di
 -    mov byte [es:bp+0], 0xFF        ; 40:40: no motor-off while we work
++; It ends at .done, below: CF = 1 fall back to the BIOS ([mega_fdpend] set);
++; CF = 0 and AX = the int 13h answer - AH = 0 and AL = the sectors, or AX =
++; 0300h write protected - with 40:41 and [mega_fdfail] written
++.go:
 +    mov [mega_fdsp], sp             ; where mega_fdlj comes back to: nothing
 +                                    ; of this transfer's is on the stack
 +    mov [es:bp+0], bl               ; 40:40: no motor-off while we work (BL is
@@ -557,12 +558,12 @@ index 314fe68d8..ee286ad50 100644
 -    test ah, bh
 -    pushf                           ; ZF = 1: the motor was OFF
 -    and ah, 0xCF                    ; 3F: bits 4-5 = the drive selected
--    or ah, al
--    mov al, [mega_fdwr]
--    and al, 0x80                    ; bit 7: a write in progress
 +    mov ah, [mega_fdwr]
 +    and ah, 0x80                    ; bit 7: a write in progress
      or ah, al
+-    mov al, [mega_fdwr]
+-    and al, 0x80                    ; bit 7: a write in progress
+-    or ah, al
 -    mov [es:bp-1], ah
 -    mov al, ah
 +    mov al, [es:bp-1]               ; 40:3F
@@ -748,7 +749,7 @@ index 314fe68d8..ee286ad50 100644
  .cmd:
      lodsb
      call mm_fdout
-@@ -7607,96 +7574,163 @@ mega_fdgo:
+@@ -7607,96 +7574,169 @@ mega_fdgo:
      loop .dpt
      call mega_fdirq
      MEGA_FDSTEP 7
@@ -809,9 +810,9 @@ index 314fe68d8..ee286ad50 100644
 +    mov bl, [dsk_dpt+2]
 +    mov [es:bp+0], bl               ; the motor-off count, ROM's own value
 +    pushf
-+    and word [es:bp-2], 0x7F7F      ; ...no write in progress (3F), and the
-+    popf                            ; IRQ6 flag (3E) down as the BIOS expects
-+    pop bp                          ; to find it (mega_fdirq leaves it up)
++    and byte [es:bp-1], 0x7F        ; ...and no write in progress
++    popf
++    pop bp
 +    dec byte [sch_lock]
 +%ifdef MEGA_E9
 +    jc .fall
@@ -882,10 +883,8 @@ index 314fe68d8..ee286ad50 100644
  ; wait for IRQ6 (40:3E bit 7), at most two seconds, spinning - and when it
 -; never came, mega_fdgo's failure (mega_fdlj). Clears the flag. Clobbers AX
 -; and DX (no caller holds either across: each loads AL straight after)
-+; never came, mega_fdgo's failure (mega_fdlj, below it). The flag STAYS UP:
-+; mm_fdcmd takes it down ahead of every command that ends in an interrupt,
-+; and mega_fd13 on the way out, which is where the BIOS next looks. Clobbers
-+; DX (MEGADIAG=1: AL too; no caller holds either across)
++; never came, mega_fdgo's failure (mega_fdlj, which it falls into). Clears
++; the flag. Clobbers DX (MEGADIAG=1: AL too; no caller holds either across)
  mega_fdirq:
      mov dx, [ticks]
 -%ifdef MEGA_DIAG
@@ -895,13 +894,12 @@ index 314fe68d8..ee286ad50 100644
  %endif
  .l:
      test byte [es:bp-2], 0x80       ; SPUN, not halted: the Victory 286 took
--    jnz .ok                         ; a PARITY NMI on this loop's hlt twice,
+     jnz .ok                         ; a PARITY NMI on this loop's hlt twice,
 -    mov ax, [ticks]                 ; both times during a native track WRITE
 -    sub ax, dx                      ; - the 8237 reading RAM under a halted
 -    cmp ax, 37                      ; CPU, which the BIOS's own spin never
 -    ja mega_fdlj                    ; does - and ten 1MB copies through the
 -%ifdef MEGA_DIAG                    ; BIOS raised none (KERN-MEGA-PLAN 10.3)
-+    jnz mega_fdgo.r                 ; a PARITY NMI on this loop's hlt twice,
 +    cmp [ticks], dx                 ; both times during a native track WRITE
 +%ifndef MEGA_DIAG                   ; - the 8237 reading RAM under a halted
 +    js .l                           ; CPU, which the BIOS's own spin never
@@ -914,8 +912,19 @@ index 314fe68d8..ee286ad50 100644
  %endif
 -    jmp short .l
 -.ok:
--    and byte [es:bp-2], 0x7F        ; (CF = 0)
--    ret
++; mega_fdlj - a FAILURE inside mega_fdgo, at any depth: the stack as it was
++; at mega_fdgo's head ([mega_fdsp]) and mega_fdgo's own failure (fall back to
++; the BIOS). mm_fdout and mm_fdin come here on a time-out while
++; [mega_fdbusy] is set, and mega_fdirq falls into it - so neither mega_fdgo
++; nor mega_fdseek tests CF after any of them, which is a `jc` fewer per
++; command byte. Whatever was pushed below that is abandoned: mega_fdgo
++; clobbers AX..DI
++mega_fdlj:
++    mov sp, [mega_fdsp]
++    jmp ..@mega_fdfall
++mega_fdirq.ok:
+     and byte [es:bp-2], 0x7F        ; (CF = 0)
+     ret
 -
 -; A TIME-OUT IN THE BYTE LEVEL, per copy: in `.mega`'s, while mega_fdgo is
 -; running, it is mega_fdgo's own failure (mega_fdlj); `.text`'s is called in
@@ -935,17 +944,7 @@ index 314fe68d8..ee286ad50 100644
 -%endmacro
 -%macro mega_fdtmi 0
 -%endmacro
-+; mega_fdlj - a FAILURE inside mega_fdgo, at any depth: the stack as it was
-+; at mega_fdgo's head ([mega_fdsp]) and mega_fdgo's own failure (fall back to
-+; the BIOS). mm_fdout and mm_fdin come here on a time-out while
-+; [mega_fdbusy] is set, and mega_fdirq falls into it - so neither mega_fdgo
-+; nor mega_fdseek tests CF after any of them, which is a `jc` fewer per
-+; command byte. Whatever was pushed below that is abandoned: mega_fdgo
-+; clobbers AX..DI
-+mega_fdlj:
-+    mov sp, [mega_fdsp]
-+    jmp ..@mega_fdfall
- 
+-
 -; THE 765's BYTE LEVEL and the reset probe, twice from one body: mega_r286
 -; probes in REAL mode, so `.text` keeps a copy (mega_*), and the native path
 -; in `.mega` calls its own (mm_*) rather than far-calling per command byte
@@ -962,6 +961,12 @@ index 314fe68d8..ee286ad50 100644
 -; Clobbers DX (and in `.text`'s copy CX)
 -%1 %+ fdout:
 -%ifidn %1, mm_
++    db 0                            ; PARITY PAD, never executed (the `ret`
++                                    ; above it): the floppy's `.mega` is 89
++                                    ; bytes shorter, and the byte level below,
++                                    ; mega_selbase and mx_*copy stay EVEN
++                                    ; (kernel size pass 25)
++
 +; THE 765's BYTE LEVEL, `.mega`'s - the native path's, called per command
 +; byte rather than far-called (KERN-MEGA-SEGMENTS-PLAN 3.6); `.text` keeps
 +; what mega_r286's probe needs in REAL mode (mega_fdin, below). These keep CX
@@ -981,7 +986,7 @@ index 314fe68d8..ee286ad50 100644
      push ax
      mov dx, MEGA_FD_MSR
      xor cx, cx
-@@ -7709,56 +7743,70 @@ mega_fdirq:
+@@ -7709,56 +7749,70 @@ mega_fdirq:
      jne .t
      inc dx
      out dx, al
@@ -1077,7 +1082,7 @@ index 314fe68d8..ee286ad50 100644
  ; believes every head is at cylinder 0 wherever it really is, so the next
  ; seek to N steps N more and can run the carriage into its end stop - which
  ; the Victory 286 reported as a drive that stutters through a C: copy and
-@@ -7768,37 +7816,47 @@ mega_fdirq:
+@@ -7768,37 +7822,47 @@ mega_fdirq:
  ; Seen: the rest are sensed, every drive is marked uncalibrated in 40:3E (the
  ; BIOS's own record, which it then also obeys) and its motor off in 40:3F,
  ; and (MEGADIAG=1) [mega_fdrst + CL] counts it for mega_tell (14.65).
@@ -1143,7 +1148,7 @@ index 314fe68d8..ee286ad50 100644
                                      ; (3E), no motor running (3F)
  %ifdef MEGA_DIAG
      pop bx                          ; ...and the menu bar's FDC RESET line:
-@@ -7812,35 +7870,29 @@ mega_fdirq:
+@@ -7812,35 +7876,29 @@ mega_fdirq:
      pop cx
  %endif
      ret
@@ -1201,7 +1206,7 @@ index 314fe68d8..ee286ad50 100644
  section .mega                   ; protected mode only (KERN-MEGA-SEGMENTS-PLAN)
  
  %ifdef MEGA_DIAG
-@@ -8966,23 +9018,32 @@ section .bss
+@@ -8966,23 +9024,32 @@ section .bss
  mega_ivtboot resw 512               ; the IVT as mega_enter found it
  section .text
  %endif
@@ -1248,7 +1253,7 @@ index 314fe68d8..ee286ad50 100644
  %ifdef MEGA_DIAG                    ; MEGADIAG=1's two toasts (14.65)
  mega_fdop   db 0                    ; 02h / 03h (mega_nmi's readout)
  TOASTSTR mega_tfdoff, "Floppy: BIOS from now"
-@@ -9016,6 +9077,10 @@ mega_vsw    dw 0, 0, 0, 0           ; [vid_seg] and [k_vsa] as SELECTORS while
+@@ -9016,6 +9083,10 @@ mega_vsw    dw 0, 0, 0, 0           ; [vid_seg] and [k_vsa] as SELECTORS while
                                      ; displays the two records' [vid_seg] words
                                      ; (SPEC.md 7.4.6)
  mega_fdsp   dw 0                    ; SP at mega_fdgo's entry (mega_fdlj)

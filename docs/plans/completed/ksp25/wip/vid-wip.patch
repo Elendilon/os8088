@@ -1,3 +1,44 @@
+diff --git a/SPEC.md b/SPEC.md
+index 58880b7a0..484052986 100644
+--- a/SPEC.md
++++ b/SPEC.md
+@@ -88141,7 +88141,7 @@ alias into the 64KB under mode 11h (§39.35) is never written. The pair's two
+ apertures are A000 and B000, which do not meet.
+ 
+ **`OSAPI_FSX_*` and the page API are per display and need no new rule.**
+-`fsx_kcard` answers an MCGA's row for a `VID_CGA` display on an MCGA machine;
++`fsx_krow` answers an MCGA's row for a `VID_CGA` display on an MCGA machine;
+ `fsx_page`'s Hercules arm refuses the second page whenever `vid_dual_ok`
+ holds, which is now true here and right: the dual-card page 0 must not decode
+ B8000h, where the MCGA's own alias lives.
+@@ -118875,6 +118875,27 @@ rung. kern_small +9, kern_big +9 (+2 `.vga`), kern_mega +11, with 53.10.2's
+ below. No rung crossed on any of the three, which, per CLAUDE.md, is not
+ what decides whether they were worth it.
+ 
++**Kernel size pass 25 (2027-01-01) made these smaller and changed no
++answer** (docs/plans/completed/ksp25/vid.md). `fsx_wait` and `fsx_page`
++bank BX, DX, AX - **AX last** - so `.pgtail` reads the flag off the top of
++the frame by a `pop ax` / `push ax` and a `test al`, six bytes for the nine
++above. **The start-address arm's page count is the plane itself**:
++`fsx_page_v` multiplies (page + 1) by the page's bytes and refuses on the
++carry - the page whose END is past a VGA's 64KB plane, which is Mode X's
++fourth and mode 0Dh's ninth, the two counts `fsx_page` used to hand it in BL
++(an `%if` at the door holds the four products to 65,536). The door tests
++`[fsx_cur]` less `FSXM_HERC`: 1 is mode 0Dh, 4 is Mode X. The Hercules arm
++rotates the page bit into 3B8h's byte (`shr al, 1` / `rcr bh, 1`) and writes
++the same two ports, in the same order, with the same values. **`fsx_mine` is
++one compare, `cmp word [sch_cur], 0`**: a bracket is only ever armed for
++the UI task (`fsx_run`'s door), so `[fsx_task]` is 0 or FFh and "armed, and
++the running task's" is that word being zero. **`fsx_insync` answers in CF
++first** - CF = 1 out of retrace; CF = 0 with ZF = 0 in it; CF = 0 with
++ZF = 1 the three-tick timeout, counted in the low byte of `[ticks]` - and
++`fsx_wait`'s phase A falls into phase B on a timeout, whose first poll times
++out again. `fsx_wait` tells `FSXW_VSYNC` from `FSXW_TICK` by the parity of
++its one compare against `FSXW_FRAME`.
++
+ ### 53.10.2 `FSXC_PAGE1` — whether the Hercules page will flip, asked before the bracket
+ 
+ `fsx_page` refuses the Hercules page 1 on a machine with a colour card
 diff --git a/kernel/cpudet.inc b/kernel/cpudet.inc
 index 45d10b6dd..758a9ded3 100644
 --- a/kernel/cpudet.inc
@@ -804,7 +845,7 @@ index 65dfb2396..ac48e6642 100644
                                  ; to no kind there, in THIS file, so the proof
                                  ; no longer crosses into viddet.inc - and id
 diff --git a/kernel/viddet.inc b/kernel/viddet.inc
-index c27151921..361250c91 100644
+index c27151921..0637b078a 100644
 --- a/kernel/viddet.inc
 +++ b/kernel/viddet.inc
 @@ -420,7 +420,13 @@ vid_planes_w dw 4               ; the same, where a word is wanted. A planar
@@ -1115,13 +1156,15 @@ index c27151921..361250c91 100644
      mov cx, SCREEN_H * ROW_BYTES / 2
      jne .wipego                     ; ZF is still the cmp's - `mov cx, imm16`
      mov cx, EGA_H * ROW_BYTES / 2   ; sets no flags.  EGA: 350 rows, not 480.
-@@ -1537,71 +1650,12 @@ vid_setmode:
+@@ -1537,71 +1650,15 @@ vid_setmode:
      out dx, ax                  ;      kernel size pass 16) GC5  Mode: write mode 0
      mov ax, 0xFF08              ; GC8  Bit Mask: every bit ours
      out dx, ax
--    VSEG ax, VGA_SEG             ; ...and CX is the count .wipego settled
 +.wtail:                         ; (the MCGA joins here, its count in CX)
-+    VSEGD ax, VGA_SEG            ; ...and CX is the count .wipego settled
+     VSEG ax, VGA_SEG             ; ...and CX is the count .wipego settled
++                                ; (VSEG and not VSEGD: the byte would put
++                                ; kern_mega's hot routines below at an ODD
++                                ; shift - one to pair, kernel size pass 25)
      call vid_wipe
 -    jmp short .nowipe
 -.mcgawipe:                      ; MODE 11h's 38,400 bytes, cleared OURSELVES
@@ -1191,7 +1234,7 @@ index c27151921..361250c91 100644
  
  ; -----------------------------------------------------------------------------
  ; vid_wipe - zero CX words at AX:0000, the three framebuffer clears above
-@@ -1629,7 +1683,7 @@ vid_wipe:
+@@ -1629,7 +1686,7 @@ vid_wipe:
  ; -----------------------------------------------------------------------------
  ; vid_cga_equip - tell the BIOS this is a colour machine, if it thinks it is not
  ;
@@ -1200,7 +1243,7 @@ index c27151921..361250c91 100644
  ; out:      -
  ; clobbers: flags
  ;
-@@ -1673,28 +1727,26 @@ vid_cga_equip:
+@@ -1673,28 +1730,26 @@ vid_cga_equip:
      db VX_LEAVE | VX_CONT       ; included after this file)
  .novx:
  %endif
@@ -1247,7 +1290,7 @@ index c27151921..361250c91 100644
      ret
  
  ; Apply a desktop mode-6 ink without re-entering the mode or touching VRAM.
-@@ -2075,7 +2127,10 @@ vid_text:
+@@ -2075,7 +2130,10 @@ vid_text:
                                  ; (kernel size pass 17, -1), and
                                  ; vid_cga_equip keeps AX
      cmp byte [vid_kind], VID_HERC
@@ -1259,7 +1302,7 @@ index c27151921..361250c91 100644
      xor al, al                  ; blank before anything else moves, for the
      mov dx, 0x3B8               ; same reason vid_setmode does: the BIOS mode
      out dx, al                  ; 7 set below reprograms the 6845 with video
-@@ -2084,7 +2139,7 @@ vid_text:
+@@ -2084,7 +2142,7 @@ vid_text:
      mov al, 0x07                ; the ROM's mode 7 (AH is still 0)...
  %ifdef GFX_VGA
      test byte [vid_avail], VID_A_VGA | VID_A_MCGA ; ...unless int 10h would
@@ -1268,7 +1311,7 @@ index c27151921..361250c91 100644
                                  ; (`mov` sets no flag, so the test may follow
                                  ; it): then the card is programmed by hand,
                                  ; HERE, in line (kernel size pass 17: the
-@@ -2104,8 +2159,17 @@ vid_text:
+@@ -2104,8 +2162,17 @@ vid_text:
  ; front of both paths: they are this card's registers either way.
      mov si, vid_6845t           ; MDA 80x25, cursor off (above)
      call vid_6845_prog
@@ -1286,7 +1329,7 @@ index c27151921..361250c91 100644
      xor di, di                  ; 720x348 graphics desktop, and read as
      mov ax, 0x0720              ; characters it is noise. Space on attribute 7
      mov cx, 2000                ; (DF = 0, SPEC.md 1: no `cld`, kernel size
-@@ -2115,20 +2179,53 @@ vid_text:
+@@ -2115,20 +2182,53 @@ vid_text:
                                  ; rep stosw moves no DX)
      mov al, 0x29                ; mode 7 value, and the last write for the same
      out dx, al                  ; reason vid_setmode's is (39.6): onto a page
