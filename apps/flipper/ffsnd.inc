@@ -2120,17 +2120,17 @@ fs_fm:
     call fs_fmmake              ; (on to what fs_ahead has made and not sent)
     jmp fs_fmsend
 fs_fmmake:
-    test byte [fs_dirty], 7Fh
+%else
+    mov word [fs_fmn], 0
+%endif
+    test byte [fs_dirty], 7Fh   ; (the usual frame: the chip has caught up)
     jz fs_spkr
     push bp
+%ifdef FS_AHEAD
     mov bp, [fs_fmn]
     shl bp, 1
     add bp, fs_fmb
 %else
-    mov word [fs_fmn], 0
-    test byte [fs_dirty], 7Fh  ; (the usual frame: the chip has caught up)
-    jz fs_spkr
-    push bp
     mov bp, fs_fmb
 %endif
     cld
