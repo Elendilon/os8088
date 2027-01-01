@@ -88998,7 +88998,9 @@ banks `DS` for its inner loop so the table costs no override on the hot path —
 it used to bank `LOW_SEG` and now banks `VGABUF_SEG`. Everything reached
 bare inside that bank changed meaning: `vga_p4tab` and `vga_pbuf` moved WITH
 it, but **`vga_pr_sh`, `vga_pr_n` and `vga_pr_ps` stayed in `.lowbss`** and
-each needed an `ss:` it did not have before. And `vga_p4build` wrote the table
+each needed an `ss:` it did not have before. (`vga_pr_sh`, the odd-x flag, is
+gone since kernel size pass 25: the row's x is pushed once and popped at the
+rcr pass, which asks its low bit, so two `ss:` reads remain in the bank.) And `vga_p4build` wrote the table
 through `SS`, which no longer reaches it, so it banks `ES` for the build and
 puts it back. `vga_prow_emit` needed nothing at all, and that is not luck: it
 reads its whole geometry `ss:` by contract precisely so `DS` can belong to
