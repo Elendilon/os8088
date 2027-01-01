@@ -14,12 +14,43 @@ checkdocs. No resident byte moves; no `int 13h` call moves.
 | DISKOPS.DRV, kern_emu | -208 | -149 |
 | DISKOPS.DRV, kern_mega | -211 | -159 |
 
-**DEFERRED: `diskops.inc` (IN HAND C, the clone's registers; about -280 image
-kern_small more, and the 16 -> 15 granule step).** It strips the register banks
-off some forty routines of the disk clone, which WRITES the user's disks, and
-has no harness: a caller that still held one register would be silent damage on
-a disk. Its text is `docs/plans/completed/ksp25/wip/m-disk-wip.patch`; it wants
-a harness over the clone's read / write / seek sequence first.
+**`diskops.inc` (IN HAND C, the clone's registers) is LANDED too** (the
+harness agent, in a commit of its own), the draft as it stood: every hunk was
+read against every caller once more and none was dropped. `clo_wpos`,
+`clo_want` and `clo_fadv` are written in at their one site each (SPEC.md
+18.99.8 follows).
+
+| DISKOPS.DRV | image | file (packed) |
+|---|---:|---:|
+| kern_big | **-340** (10,481 -> 10,141) | **-220** |
+| kern_emu | **-340** | **-224** |
+| kern_mega | **-340** (11,552 -> 11,212) | **-235** |
+| kern_small | **-312** (7,684 -> 7,372) | **-223** |
+
+kern_small's claim while a verb runs goes 8,192 -> 7,680 bytes. No resident
+byte moves on any kernel.
+
+Proof: `fix-harness/t_clone.py`. Each side starts from its own machine - 640KB
+of RAM dumped off a desktop booted from that build's floppy (`dump.py`) - and
+the kernel runs on under unicorn: `mod_need` reads DISKOPS.DRV off A:, and the
+mounts, the FAT, the heap, READ_SEQ and WRITE_SEQ are its own code; only the
+BIOS is the script's, over real floppy images. Driven: Clone Disk between two
+drives and in one (the swap made, or forgotten; Y, Esc, dead keys), a disk
+that will not mount, Clone Disk to an image file, Write Img (a good image, a
+short one, an empty one, a missing one, sizes that are no floppy's), the
+extended store (kern_big, its failures included), every prompt line, a second
+clone refused, New Folder, the tree delete and Mount Image; buffers from 20KB
+up; a transfer that fails anywhere, once or for good, write protection, a
+failing LBA 0 or FAT, a drive that empties under the prompt. Compared: EVERY
+`int 13h` call in order with its registers, address and answer, every sector
+of every disk afterwards, each verb's answer and the registers its contract
+keeps. 2,500 operations on each of kern_big, kern_small and kern_mega, 458,075
+`int 13h` calls a side: 0 differ. Fourteen planted breaks go red.
+Not reached: `clo_geom`'s refusal of a source that is no floppy, a claim of no
+sectors (`clo_size`, `clo_imgsize` `.nomem`), a target FULL at a later chunk
+and the image close's own failure: read, and each is a tail the base had.
+kern_mega runs here in REAL MODE, as it does on an 8088; its protected-mode
+arms are the rows'.
 
 Kernel size pass 25 (BRIEF.md), MODULES, branch `ksp25-m-disk`, cut from
 `f04724c0a` (build 897). The row: DISKOPS.DRV (`.modl`: `diskops.inc`,

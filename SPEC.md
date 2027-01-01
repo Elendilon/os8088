@@ -45738,7 +45738,7 @@ File to disk is `dskw_read_at`, which is **stateless and takes the offset
 outright** (§18.4.4). That is not a convenience: the write half between two
 reads walks directories and the FAT, so a resume token living in the kernel
 would be destroyed by the very work it is feeding. The offset is also the LBA,
-times 512 — an image *is* the disk — so `clo_wpos` derives where each chunk
+times 512 — an image *is* the disk — so `clo_imgrun` derives where each chunk
 belongs from the offset the read left behind.
 
 §18.99.2's sector-0-last rule still applies **on the disk side only**. A file's
