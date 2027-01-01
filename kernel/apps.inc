@@ -63,6 +63,9 @@ app_about_s3c:  db 'cooperative', 0
 ; [vid_kind], so it can never disagree with what is on the glass - the old
 ; third line asserted '640x480 - 16 colors' unconditionally, which stopped
 ; being true the moment the kernel learned to drive a mono card.
+; ...as BYTES, each string's distance from the first (kernel size pass 25:
+; -6 of table for +2 of code on the VGA kernels, -3 for +2 on kern_small; the
+; strings are under 128 bytes end to end - the %if below them)
 app_about_vid:  dw app_about_v0, app_about_v1, app_about_v2
 %ifdef GFX_VGA                  ; the EGA row is kern_big's alone - a build
                 dw app_about_v3 ; with no VGA renderer never detects one
@@ -117,8 +120,13 @@ section .cold
 ; re-measures every string, so unequal lengths are fine.
 ; -----------------------------------------------------------------------------
 app_about_paint_x:
-    call kentc_di               ; KENT: push ax..di (DI rides along for the
-                                ; ladder; it is not touched)
+    push si                     ; W_PAINT OWES BACK SI AND DF = 0, NOTHING ELSE
+                                ; (SPEC.md 11.1): wm_draw_win, the one site
+                                ; that dispatches a paint, banks AX/BX/CX/DX/
+                                ; SI/DI and BP round it. The KENT frame that
+                                ; stood here banked six registers for a
+                                ; caller that had already (kernel size pass
+                                ; 25, -3)
 
                                 ; ...and no pen: app_about_center is an
                                 ; OPAQUE run now (SPEC.md 6.6.5) and nothing
@@ -150,11 +158,12 @@ app_about_paint_x:
     xchg si, ax                 ; string anyway, rather than borrowing BX -
     add si, si                  ; that is the window ptr app_about_center
     mov si, [si + app_about_vid]   ; wants. cbw is safe because [vid_kind] is
-.line4:                            ; 0..5 here (kernel/viddet.inc). xchg, not
-    call app_about_center_x        ; mov: AX is the helper's to write next
-                                   ; (kernel size pass 17, -1)
+.line4:                         ; serves the row's byte too (under 80h). xchg,
+    call app_about_center_x     ; not mov: AX is the helper's to write next
+                                ; (kernel size pass 17, -1)
 
-    jmp kretc_di
+    pop si
+    ret
 %ifdef VID_EXT
 .vesa:                          ; 'VESA - 1024x768 - 8-bit': the live mode,
     push bx                     ; read where the Display page reads it

@@ -228,7 +228,9 @@ inst_kinds:                     ; indexed by KIND_* * KD_SIZE; caps are binding
 ; works; nothing in the tree uses it now except a package that ships without
 ; one, which apps/hello does deliberately.
 ; inst_ico_pool - the row VALUES the three icons below are RUNS over (size pass 4):
-; each icon is bytes of (count-1) << 6 | index into this table, 32 rows in all
+; each icon is bytes of count << 5 | index << 1 into this table (the count 1
+; to 4, the index doubled: the word offset itself, so the expansion shifts
+; nothing and adds nothing - kernel size pass 25), 32 rows in all
 ; (16 mask then 16 data, icon_draw16's layout), and inst_icon_ptr expands one
 ; into inst_icobuf - the slot a PACKAGE icon is already staged through. The
 ; Timer's and Bounce's rows left with their kinds (SPEC.md 14.8): the two
@@ -257,8 +259,8 @@ inst_ico_pool:
 ;   ................
 ;   ................
 inst_ico_about:
-    db 0x00, 0x01, 0xC2, 0xC2, 0x82, 0x01, 0xC0, 0x03, 0x04, 0x05
-    db 0x04, 0x05, 0x04, 0x05, 0x04, 0x05, 0x04, 0x05, 0x80
+    db 0x20, 0x22, 0x84, 0x84, 0x64, 0x22, 0x80, 0x26, 0x28, 0x2A
+    db 0x28, 0x2A, 0x28, 0x2A, 0x28, 0x2A, 0x28, 0x2A, 0x60
 
 ; inst_ico_disk - a folder: the Disk window browses a volume, so it is
 ; the browser that gets an icon here, not the drive - desk.inc
@@ -280,8 +282,8 @@ inst_ico_about:
 ;   ................
 ;   ................
 inst_ico_disk:
-    db 0x06, 0xC2, 0xC2, 0xC2, 0x42, 0x40, 0x07, 0x08, 0xC9, 0xC9
-    db 0x49, 0x04, 0x40
+    db 0x2C, 0x84, 0x84, 0x84, 0x44, 0x40, 0x2E, 0x30, 0x92, 0x92
+    db 0x52, 0x28, 0x40
 
 ; inst_ico_ctrl - a panel of three sliders, each knob somewhere else
 ;   ................
@@ -301,8 +303,8 @@ inst_ico_disk:
 ;   ................
 ;   ................
 inst_ico_ctrl:
-    db 0xC2, 0xC2, 0xC2, 0x42, 0x80, 0x04, 0x09, 0x0A, 0x0B, 0x09
-    db 0x0A, 0x0C, 0x09, 0x0A, 0x0D, 0x09, 0x04, 0x80
+    db 0x84, 0x84, 0x84, 0x44, 0x60, 0x28, 0x32, 0x34, 0x36, 0x32
+    db 0x34, 0x38, 0x32, 0x34, 0x3A, 0x32, 0x28, 0x60
 
 ; -----------------------------------------------------------------------------
 ; inst_init - clear the instance table and the deferred-launch byte
@@ -427,35 +429,16 @@ inst_of_seg:
 ; has to handle.
 ; -----------------------------------------------------------------------------
 ; inst_park_hold - mark the RUNNING TASK parked, spin until the request is
-;                  withdrawn, and unmark it
-; in:  nothing
-; out: nothing; clobbers BX and the flags, which both callers already bank
+;                  withdrawn, and unmark it - IS INLINE in inst_task_park, its
+;                  one caller since kernel size pass 25 (inst_pkg_alive parks
+;                  through that routine now). Its notes are there.
 ;
-; PER TASK and not per instance (SPEC.md 66.5.5): a driver's worker has
-; T_INST = 0xFF and no record to be parked in at all. The two callers differ
-; only in the guard they ask BEFORE this - inst_pkg_alive validates DI as a
-; record, inst_task_park tests [inst_parkreq] - and each keeps its own.
-; -----------------------------------------------------------------------------
-inst_park_hold:
-    mov bl, [sch_cur]
-    xor bh, bh
-    mov byte [bx+sch_parked], 1
-.spin:
-    cmp byte [inst_parkreq], 0
-    je .done
-    call task_yield
-    jmp short .spin
-.done:
-    mov byte [bx+sch_parked], 0
-    ret
-
-; (inst_park_wait, inst_park_hold's other caller, is INLINE in inst_pkg_alive
-; since size pass 9 - that was its one caller, and that routine already banks
-; the flags. Its notes are there.)
+; (inst_park_wait was INLINE in inst_pkg_alive from size pass 9 to kernel size
+; pass 25, whose note is there.)
 ; -----------------------------------------------------------------------------
 ; inst_park_lk / inst_park_unlk - park while BLOCKED ON THE GFX LOCK (66.5.4)
 ; in:  nothing (the running task's own instance)
-; out: nothing (all registers and the flags preserved)
+; out: nothing (all registers preserved; flags spent - see the entries)
 ;
 ; THE LIMIT THIS EXISTS TO LIFT. A worker parks at OSAPI_TASK_ALIVE; a worker
 ; that DRAWS takes the gfx lock once a pass; and a claim that triggers
@@ -479,18 +462,18 @@ inst_park_hold:
 ; the mark in that gap simply waits another tick - inst_park_req's walk is a poll -
 ; and one sampling it late refuses the move, which is the safe direction.
 ; -----------------------------------------------------------------------------
-; The two differ by one immediate, so they are two doors into one body. The
-; pushf comes BEFORE the mov, which is what keeps "all registers and the flags
-; preserved" true of both entries; AX is banked here rather than left to the
-; caller because gfx_lock - which is where both of these are called from - is
-; itself documented "clobbers: flags".
+; The two differ by one immediate, so they are two doors into one body. AX is
+; banked here rather than left to the caller because gfx_lock - which is where
+; both of these are called from, and nowhere else - is itself documented
+; "clobbers: flags". And THAT is why the flags are NOT banked (kernel size
+; pass 25, -3): gfx_lock's retry loop, the one site, goes from these straight
+; to a `cli` and a `cmp`, and nothing here touches IF.
+; out: nothing (all registers preserved; the flags are spent)
 inst_park_lk:
-    pushf
     push ax
     mov al, 1
     jmp short inst_park_mk
 inst_park_unlk:
-    pushf
     push ax
     mov al, 0
 inst_park_mk:
@@ -515,7 +498,6 @@ inst_park_mk:
 .no:
     pop bx
     pop ax
-    popf
     ret
 
 ; -----------------------------------------------------------------------------
@@ -567,7 +549,11 @@ inst_restart_set:
 ; -----------------------------------------------------------------------------
 ; inst_park_req - ask every package worker to stand still, and wait for them
 ; in:  nothing
-; out: nothing (all registers and the flags preserved)
+; out: nothing
+; clobbers: AX, BX, DX and the flags (kernel size pass 25, -6: its ONE caller,
+;      mem_compact's .nowt, goes from here to `inc byte [sch_lock]` and back
+;      round to .plan, which recomputes CX and DX and reads AX and BX only
+;      after writing them; it keeps DI, the claim being made room for)
 ;
 ; Bounded by INST_PARKW ticks and NOT by the workers agreeing: whoever has
 ; parked by the deadline gets its claims compacted and whoever has not keeps
@@ -590,10 +576,8 @@ inst_park_req:                  ; FAR-ENTERED (SPEC.md 2.6.1): no near caller
                                 ; refusing - the A/B for SPEC.md 66.5 alone,
                                 ; with the compactor itself left in place
 %else
-    pushf
-    push ax
-    push dx                     ; and NOT CX: this body never writes it, and
-    push di                     ; task_yield banks it through the whole frame
+    push di                     ; and NOT CX: this body never writes it, and
+                                ; task_yield banks it through the whole frame
     mov byte [inst_parkreq], 1
     mov dx, [ticks]             ; DX = the deadline, built in DX itself (AX
     add dx, INST_PARKW          ; is not read before .wait's reload: kernel
@@ -624,9 +608,6 @@ inst_park_req:                  ; FAR-ENTERED (SPEC.md 2.6.1): no near caller
     jmp short .wait
 .out:
     pop di
-    pop dx
-    pop ax
-    popf
     retf
 %endif
 
@@ -634,14 +615,15 @@ inst_park_req:                  ; FAR-ENTERED (SPEC.md 2.6.1): no near caller
 ; mem_compact's .end, makes it itself since size pass 9.)
 
 ; inst_wk_parked - ZF = 0 when record DI's worker (its I_TASK, which the caller
-; has seen is not 0xFF) has parked; preserves every register. One copy of the
-; sch_parked lookup inst_park_req's walk and inst_seg_parked both make.
+; has seen is not 0xFF) has parked. One copy of the sch_parked lookup
+; inst_park_req's walk and inst_seg_parked both make.
+; out: the flags, and BX = the worker's task slot (BH = 0) - not banked since
+;      kernel size pass 25 (-2): inst_park_req spends BX, and inst_seg_parked,
+;      which banks it at its entry, wants the slot for the record next
 inst_wk_parked:
-    push bx
     mov bl, [di+I_TASK]         ; the worker's OWN task slot
     xor bh, bh
     cmp byte [bx+sch_parked], 0
-    pop bx
     ret
 
 ; -----------------------------------------------------------------------------
@@ -680,11 +662,11 @@ inst_seg_parked:
                                 ; own plan, whose answer is followed by moves. A
                                 ; driver's task is not asked about here
                                 ; ...and NOT AX: DI is spent once the slot is
-    mov bl, [di+I_TASK]         ; read, so the arithmetic below takes it
-    xor bh, bh
-    shl bx, 1
-    shl bx, 1
-    shl bx, 1                   ; T_SIZE = 8: BX = the worker's task record
+                                ; read, so the arithmetic below takes it
+    call sch_x8                 ; BX = the worker's slot still, inst_wk_parked's
+                                ; (`cmp` wrote no register): x T_SIZE is its
+                                ; task record (kernel size pass 25, -8: the
+                                ; slot read a second time, and the shifts)
     mov di, [bx+sch_tasks+T_WAKE]
     sub di, [ticks]
     sub di, INST_PARKW          ; SPEC.md 45.15: by the SIGN of the difference
@@ -760,13 +742,32 @@ inst_seg_parked:
 ; Its own slot rather than a branch of ALIVE, for drv_task's reason: ALIVE's
 ; whole body is a chain of tests on an INSTANCE RECORD and a driver has none.
 ; It costs one compare when nothing is asking.
+;
+; ...AND IT IS THE PARK ITSELF, for a package's worker too (kernel size pass
+; 25): inst_pkg_alive, having found its record live and a request standing,
+; calls this. The mark is PER TASK and not per instance (SPEC.md 66.5.5) - a
+; driver's worker has T_INST = 0xFF and no record to be parked in at all - so
+; there was never anything of the instance's for ALIVE's own copy to do.
+; What was inst_park_hold is written here, at its one call: mark the RUNNING
+; task parked, spin until the request is withdrawn, unmark it. The loop
+; yields FIRST and asks after, because the test above it has just seen the
+; request standing (-2 against asking twice): a pass that withdrew it in
+; between costs this task one yield, marked, at the very point it declared
+; it holds nothing.
 ; -----------------------------------------------------------------------------
 inst_task_park:
     pushf
     push bx
     cmp byte [inst_parkreq], 0
     je .out
-    call inst_park_hold
+    mov bl, [sch_cur]
+    xor bh, bh
+    mov byte [bx+sch_parked], 1
+.spin:
+    call task_yield
+    cmp byte [inst_parkreq], 0
+    jne .spin
+    mov byte [bx+sch_parked], 0
 .out:
     pop bx
     popf
@@ -793,18 +794,23 @@ inst_task_park:                 ; 0x0410 - a driver worker's park point
                                 ; nothing here is asked for an answer
 %endif                          ; OS88_COMPACT
 
+; inst_ptr - an instance index to its record (SPEC.md 29.4)
+; in:  AL = the index, 0..INST_MAX-1 (AH is not read)
+; out: DI = the record; CF = 0 (inst_of_win answers with it)
+; clobbers: nothing else (flags)
 inst_ptr:
     push ax
-    push cx
-    cbw                         ; AH = 0: an index is 0..INST_MAX-1 (a byte
-                                ; under `mov ah, 0`, size pass 10)
-    mov di, ax
-    mov cl, 5
-    shl di, cl
-    add di, inst_tab
-    pop cx
-    pop ax
-    ret
+    mov ah, I_RECSZ             ; AX = index x I_RECSZ by an 8-bit `mul`, which
+    mul ah                      ; reads AL alone and borrows no CX: the shift
+    add ax, inst_tab            ; by 5 was `mov cl` and a push / pop round it
+    xchg di, ax                 ; (kernel size pass 25, -5; 3 to 10 clocks a
+    pop ax                      ; call dearer on an 8088, whose `mul r8` is
+    ret                         ; 70-77: 148 against 138 at the worst, in the
+                                ; fetch-floor count). The `add` cannot carry -
+                                ; the table is inside the kernel's segment
+%if I_RECSZ > 255
+  %error "inst_ptr multiplies the index by I_RECSZ as a byte"
+%endif
 
 ; -----------------------------------------------------------------------------
 ; inst_idx - inst_ptr's inverse (SPEC.md 29.4)
@@ -877,10 +883,13 @@ inst_of_win:
     call wm_ptr2idx             ; AL = window index, AH = 0
     xchg si, ax                 ; (AX is banked and reloaded next; inst_ptr
     mov al, [wm_owner+si]       ; reads AL alone) owning instance, 0xFF = none
-    cmp al, 0xFF
-    je .none
-    call inst_ptr               ; DI = record (and CF = 0 off its `add`)
-    CLC_OR_STC .none            ; CF = 0 owned, or (.none) CF = 1
+    cmp al, INST_MAX            ; an owner is BELOW it and borrows; 0xFF does
+    cmc                         ; not - so, turned over, CF = 1 is "unowned",
+    jc .none                    ; the answer itself (kernel size pass 25, -1
+                                ; against the compare, a branch and a
+                                ; CLC_OR_STC pair)
+    call inst_ptr               ; DI = record, and CF = 0 off its `add`
+.none:
     pop si
     pop ax
     ret
@@ -910,10 +919,8 @@ inst_find_kind:
 ; out: CF = 0, DI = a record WHOLLY ZEROED - I_NAME, I_WIN and I_TASK included,
 ;      which the six hand-written stores left to the caller - and the slot's
 ;      inst_parksafe byte with it; CF = 1 table full
-; clobbers: nothing else. DF is left CLEAR: both callers are kernel UI-task
-;      code (app_launch below, and loader.inc through cw_inst_alloc) where
-;      DF = 0 is already the invariant every string op here rests on, so the
-;      cld re-establishes it rather than changing it - wm_create's precedent.
+; clobbers: nothing else (DF included, since kernel size pass 25: the zeroing
+;      is plain stores).
 ;
 ; I_TASK momentarily reads 0 (task slot 0 is the UI task) where it used to hold
 ; whatever the last tenant left. Nothing can see it: I_STATE is 0 across the
@@ -922,66 +929,71 @@ inst_find_kind:
 ; I_TASK = 0xFF before the record publishes.
 ; -----------------------------------------------------------------------------
 inst_alloc:
-    push cx
     mov di, inst_tab
-    mov cx, INST_MAX
 .scan:
     cmp byte [di+I_STATE], 0
-    je inst_alloc.hit
+    je inst_alloc_di
     add di, I_RECSZ
-    loop .scan
-    stc
-    pop cx                      ; (.out's two, written here: the tail below
-    ret                         ; is inst_alloc_di's scope from its label on)
-%ifdef KERN_BIG
+    cmp di, inst_tab + INST_MAX * I_RECSZ
+    jb .scan                    ; (the bound is the POINTER, inst_next's way,
+    stc                         ; so the scan banks no CX and the refusal pops
+    ret                         ; none: the tail below pushes its own - kernel
+                                ; size pass 25, -1 on kern_big, whose
+                                ; inst_alloc_di pushed it a second time)
 ; inst_alloc_di - inst_alloc's zeroing tail on a record the CALLER chose
 ; in: DI = a FREE record (I_STATE = 0); out: inst_alloc's, CF = 0
 ; The loader's top-down pick for a package with header flag OS88_F_DESK
 ; (SPEC.md 11.103.9, 30): the widget takes the LAST free slot, so its empty
-; tile position is at the strip's far end. ONE byte: the scan is the caller's,
-; and everything a reused record must lose is this tail's, which it FALLS INTO
-; - it sits between the scan's refusal and the tail, where its `jmp short
-; inst_alloc.hit` was two bytes (kernel size pass 18, -2). The tail's label
-; is spelled in full because this global ends inst_alloc's scope.
+; tile position is at the strip's far end. NO BYTE OF ITS OWN: the scan is the
+; caller's, and everything a reused record must lose is this tail's, which the
+; scan above jumps to as well (kern_small has no caller of the name)
 inst_alloc_di:
     push cx
-%endif
-inst_alloc.hit:
     push ax                     ; a reused record never inherits a dead
     push bx                     ; instance's CPU tally (SPEC.md 8.1), nor
     push si                     ; anything else it left: the whole 32 bytes
     push di                     ; go, not the six fields somebody remembered
-    push es
-    push ds
-    pop es
-    mov cx, I_RECSZ / 2         ; CX is already banked by the push above
+    mov cx, I_RECSZ / 2
     xor ax, ax
-    cld
-    rep stosw                   ; ...and leaves AX = 0 and CX = 0, which the
-    pop es                      ; side tables below are cleared with
-    pop di
+.zero:
+    mov [di], ax                ; ...by plain stores: no ES to point at DS and
+    inc di                      ; put back, and no `cld` (kernel size pass 25,
+    inc di                      ; -1 against the `rep stosw` and its four
+    loop .zero                  ; bytes of segment care, for ~400 clocks a
+                                ; LAUNCH). It leaves AX = 0 and CX = 0, which
+    pop di                      ; the side tables below are cleared with
     call inst_fhome_idx         ; BX = the slot (AX survives it)
     mov [inst_fpick+bx], al     ; ...nor its Standard File location (38.10):
                                 ; the drive is not one the user has CHOSEN
 %ifdef OS88_COMPACT
     mov [bx+inst_parksafe], al  ; ...nor a dead instance's PARKSAFE (66.5.4):
-    shl bx, 1                   ; a package that never declared it must not be
-    mov [bx+inst_restart], ax   ; parked in gfx_lock because the last tenant of
-    shr bx, 1                   ; its slot said so - and the restart point with
-%endif                          ; it (SPEC.md 66.6.2): a reused slot inheriting
-                                ; a dead package's offset would re-enter a new
-                                ; one at it. Neither table exists on kern_small
+                                ; a package that never declared it must not be
+                                ; parked in gfx_lock because the last tenant of
+                                ; its slot said so (its restart point goes
+                                ; below, where BX is the word row's)
+%endif
     mov al, bl                  ; ...and the NAME row goes while BX is still
     mov cl, INST_FNSZ           ; the plain slot (this, and the drive above
     mul cl                      ; and the folder below, were inst_fhome_clr -
-    mov si, ax                  ; its notes are below - inline since size pass
+    xchg si, ax                 ; its notes are below - inline since size pass
     mov [inst_fname+si], ch     ; 9). AL is 0..11, so AX = slot * INST_FNSZ;
-                                ; CH is still the rep's 0
+                                ; CH is still the loop's 0
     call inst_fhome_here        ; ...then SEED the drive and the folder, in the
-    pop si                      ; body inst_vol_mark shares
-    pop bx
+                                ; body inst_vol_mark shares - which leaves BX
+                                ; the WORD row's index and CF = 0
+%ifdef OS88_COMPACT
+    and word [bx+inst_restart], 0 ; ...and the restart point with PARKSAFE
+                                ; (SPEC.md 66.6.2): a reused slot inheriting a
+                                ; dead package's offset would re-enter a new
+                                ; one at it. HERE, on the doubled index
+                                ; inst_fhome_here leaves, where it was a
+                                ; `shl` / store / `shr` round the byte rows
+                                ; (kernel size pass 25, -3). Neither table
+                                ; exists on kern_small. CF = 0 either way:
+%endif                          ; the `and`'s, or inst_fhome_here's `shl` of
+    pop si                      ; a slot under 8000h - so the `clc` that stood
+    pop bx                      ; here said nothing (-1)
     pop ax
-    clc
     pop cx
     ret
 
@@ -1171,7 +1183,8 @@ inst_vol_mark:
 ; inst_fhome_here - THIS SLOT'S FILE HOME IS WHERE THE MACHINE IS STANDING
 ; in:  BX = the slot index
 ; out: nothing; BX is left SHIFTED (the word row) and AX spent - both callers
-;      are done with them
+;      are done with them (inst_alloc reads the shifted BX). CF = 0: the
+;      `shl` of a slot, and nothing after it writes a flag
 ; clobbers: AX, BX, flags
 ;
 ; Two routines wrote the same five instructions into the same two side tables:
@@ -1253,14 +1266,19 @@ inst_fhome_idx:
 ; -----------------------------------------------------------------------------
 ; inst_set_name_x - inst_set_name with the source at ES:SI (SPEC.md 20.1)
 ; in:  DI = record, ES:SI = the name; at most 15 chars are taken
-; out: nothing (all registers preserved)
+; out: nothing; DI preserved
+; clobbers: AX, CX, SI, flags (kernel size pass 25, -3: the KENT frame went.
+;      app_launch banks its own SI round the call and writes AX and CX before
+;      it reads them; the loader's step 9 loads AX next and reads neither of
+;      the others again - it RETURNS from the package's entry proc, whose
+;      registers they already were)
 ;
 ; The loader's copy of a package's header name crosses a segment boundary
 ; now that a package owns its segment, and this is the one place that has to
 ; know it.
 ; -----------------------------------------------------------------------------
 inst_set_name_x:
-    call kent_di                ; (kernel size pass 15)
+    push di
     add di, I_NAME
     mov cx, 15                  ; 15 characters, and the terminator after them
 .copy:                          ; ONE loop rather than a zero-fill
@@ -1273,7 +1291,8 @@ inst_set_name_x:
     inc di
     loop .copy
     mov [di], cl                ; ...I_NAME+15 = 0, so a 16-byte source with no
-    jmp kret_di                 ; room for a NUL still terminates: CL is the
+    pop di                      ; room for a NUL still terminates: CL is the
+    ret
                                 ; spent `loop` count's 0, a 2-byte store where
                                 ; the 4-byte immediate one stood first (kernel
                                 ; size pass 18, -2). The record is not
@@ -1283,10 +1302,11 @@ inst_set_name_x:
 ; -----------------------------------------------------------------------------
 ; inst_bind_win - attach a window to a record and claim wm_owner
 ; in:  DI = record, BX = window ptr
-; out: nothing (all registers preserved)
+; out: nothing
+; clobbers: AX, flags (kernel size pass 25, -2: both callers - app_launch and
+;      the loader's step 9 - load AX next)
 ; -----------------------------------------------------------------------------
 inst_bind_win:
-    push ax
     push si                     ; and NOT CX: this body never writes it and
                                 ; BOTH callees say so in their banners -
                                 ; inst_idx "clobbers nothing else - CX
@@ -1298,7 +1318,6 @@ inst_bind_win:
     call inst_idx               ; AX = this record's instance index (it was
     mov [wm_owner+si], al       ; the other order and a bank, size pass 10)
     pop si
-    pop ax
     ret
 
 ; -----------------------------------------------------------------------------
@@ -1328,6 +1347,18 @@ inst_icon_ptr:
     push dx
     push di
     mov si, [di+I_ICON]
+    mov dx, [di+I_SPTR]         ; (the REGION, if the icon is a package's) -
+    mov di, inst_icobuf         ; and the staging slot, which BOTH arms fill:
+                                ; read and loaded once, ahead of the compare
+                                ; (kernel size pass 25, -3). ITS OWN slot, not
+                                ; dsk_ico: this runs out of dock_draw_tile,
+                                ; which wm_destroy reached from inst_task_die
+                                ; ON THE WORKER (until BR-4 posted that
+                                ; teardown to the UI task), while task 0 may
+                                ; be inside disk_mount_x's icon pass
+                                ; (osapi_file_goto takes no lock) - so it was
+                                ; not dsk_ico's fifth tenant, and is kept
+                                ; apart still
 %if I_ICO_PKG != 1
   %error "inst_icon_ptr's one compare tells 0 (none), 1 (the package's own) and a run pointer apart"
 %endif
@@ -1335,33 +1366,29 @@ inst_icon_ptr:
     jb .none                    ; pass 20, -2): 0 is no icon, 1 the package's
     jne .runs                   ; own, anything else a built-in's RUN record:
                                 ; expand it below
-    cmp word [di+I_SIZE], 0
-    je .none                    ; not a package: I_SPTR is a state block
-    mov dx, [di+I_SPTR]         ; the REGION, and byte 32 of it is the body
-    mov si, LD_HDR_SIZE
-    mov di, inst_icobuf         ; ITS OWN slot, not dsk_ico: this runs out of
-    mov cx, DSK_ICO_SIZE        ; dock_draw_tile, which wm_destroy reaches
-    mov ax, cs                  ; from inst_task_die ON THE WORKER (until
-    call COLD_SEG:dkf_dsk_copy_seg  ; BR-4 posted that teardown to the UI
-    jmp short .have             ; task), while task 0 may be inside
-                                ; disk_mount_x's icon pass (osapi_file_goto
-                                ; takes no lock) - so it was not dsk_ico's
-                                ; fifth tenant, and is kept apart still
-.runs:                          ; SI -> (count-1) << 6 | pool index, bytes,
+                                ; (NO "is it a package at all?" test on I_SIZE
+                                ; here: I_ICO_PKG is written by ONE store, the
+                                ; loader's step 9, two instructions after it
+                                ; writes I_SIZE = the region's bytes, never 0 -
+                                ; and a built-in's I_ICON is 0 or a `.text`
+                                ; pointer. Kernel size pass 25, -6)
+    mov si, LD_HDR_SIZE         ; byte 32 of the region is the body
+    mov cx, DSK_ICO_SIZE
+    mov ax, cs
+    call COLD_SEG:dkf_dsk_copy_seg
+    jmp short .have
+.runs:                          ; SI -> count << 5 | pool index << 1, bytes,
     push bx                     ; until 32 rows are down (inst_ico_pool)
-    mov di, inst_icobuf
     cld
 .run:
     lodsb
     mov bl, al
-    and bx, 0x3F
-    shl bx, 1
+    and bx, 0x1E                ; the index, doubled as it is stored
     mov bx, [inst_ico_pool+bx]
-    mov cl, 6
+    mov cl, 5
     shr al, cl
     cbw
-    xchg ax, cx                 ; CX = count - 1
-    inc cx
+    xchg ax, cx                 ; CX = count
 .row:
     mov [di], bx
     inc di
@@ -1409,42 +1436,44 @@ inst_win_owner:
 ; ui_ptcall, which was already two of them.
 ;
 ; THE PAYLOAD IS BANKED ON THE STACK AND READ BACK THROUGH BP, because
-; task_cycles answers in DX:AX and inst_win_owner takes BX. `[bp+n]` addresses
-; SS, and SS IS the stack - this is the one place in the kernel where that is
-; what is wanted rather than the trap CLAUDE.md warns about. CX survives all
-; three calls (inst_win_owner "clobbers nothing else", task_cycles "DX:AX...
-; clobbers nothing else", snd_disp_set "clobbers: nothing") and is never
-; banked.
+; task_cycles answers in DX:AX. `[bp+n]` addresses SS, and SS IS the stack -
+; this is the one place in the kernel where that is what is wanted rather than
+; the trap CLAUDE.md warns about. CX survives all three calls (inst_win_owner
+; "clobbers nothing else", task_cycles "DX:AX... clobbers nothing else",
+; snd_disp_set "clobbers: nothing") and is never banked - AND NEITHER IS BX
+; (kernel size pass 25, -3, a word shallower and ~35 clocks a dispatch): it
+; changes places with SI round inst_win_owner, which wants the window in BX
+; and keeps both, and the same three calls keep it after.
 ;
 ; The caller checks the handler is non-zero. BP is the offset because that is
 ; what wm_pkgcall wants and what the record already holds.
 ;
-; Stack: +4 bytes deeper at the moment a package callback runs, against
+; Stack: +2 bytes deeper at the moment a package callback runs, against
 ; STK0_SIZE 512 and SPEC.md 2.1's measured 246-byte watermark - it was +8
-; until the start stamp took over the payload's own slots (kernel size pass 10).
+; until the start stamp took over the payload's own slots (kernel size pass
+; 10), and +4 until BX stopped being banked (kernel size pass 25).
 ; -----------------------------------------------------------------------------
 ui_bill:
     push bp                     ; the handler...
-    push ax                     ; ...and the three payload registers the stamp
-    push bx                     ; shuffle destroys: AX and DX (task_cycles),
-    push dx                     ; BX (inst_win_owner's input)
-    mov bx, si
-    call inst_win_owner         ; DI = the owning record, 0 = unowned window
+    push ax                     ; ...and the two payload registers the stamp
+    push dx                     ; shuffle destroys: AX and DX (task_cycles)
+    xchg bx, si                 ; BX = the window for inst_win_owner, and the
+    call inst_win_owner         ; payload's BX waits in SI, which it keeps
+    xchg bx, si                 ; DI = the owning record, 0 = unowned window
     push di
     push word [snd_inst]        ; stamp the dispatched instance for sound
     call snd_disp_set           ; grants made inside the handler (SPEC 34.3)
     call task_cycles            ; DX:AX = start stamp
     mov bp, sp
-    xchg ax, [bp+8]             ; the payload back, off SS, and the START
+    xchg ax, [bp+6]             ; the payload back, off SS, and the START
     xchg dx, [bp+4]             ; STAMP banked in the two slots it leaves -
-    mov bx, [bp+6]              ; lo where AX was, hi where DX was, so it
-    mov bp, [bp+10]             ; needs no pushes of its own (kernel size
+    mov bp, [bp+8]              ; lo where AX was, hi where DX was, so it
+                                ; needs no pushes of its own (kernel size
                                 ; pass 10, -4, and 4 bytes shallower)
     call wm_pkgcall             ; SI = window, BP = the handler
     pop word [snd_inst]         ; the outer dispatch's stamp, back
     pop di
     pop dx                      ; the stamp: hi...
-    pop ax                      ; (BX's slot, dead)
     pop ax                      ; ...and lo
     pop bp
     or di, di                   ; unowned: inst_win_owner's own `ret`, just
@@ -1563,8 +1592,8 @@ app_launch:
     jc .counted                 ; register is needed to walk (see its banner)
     cmp al, [di+I_KIND]
     jne .count
-    inc cl
-    jmp short .count
+    inc cx                      ; (CH is 0 and a table holds under 256: the
+    jmp short .count            ; word `inc`, a byte under `inc cl`)
 .counted:
     cmp cl, [si+KD_CAP]
     jb .alloc
@@ -1677,31 +1706,37 @@ app_launch:
                                 ; word now, born in wm_create: SPEC.md 11.104)
 
     ; --- fill + bind + init --------------------------------------------------
+    mov di, bp                  ; THE RECORD IS IN DI FROM HERE (and in BP
+                                ; still): the walks that spent DI are over, so
+                                ; every field below is `[di+n]` and not
+                                ; `[ds:bp+n]` - a prefix each, and I_STATE's
+                                ; displacement too (kernel size pass 25, -2 on
+                                ; the three and the bank round KD_INIT)
     mov ax, [si+KD_ICON]
-    mov [ds:bp+I_ICON], ax
+    mov [di+I_ICON], ax
     push si
-    mov si, [si+KD_NAME]
-    mov di, bp                  ; ES = DS already: .tpl set it for the
+    mov si, [si+KD_NAME]        ; ES = DS already: .tpl set it for the
                                 ; template copy and wm_create preserves it
                                 ; (kernel size pass 16, -2). The kernel's own
                                 ; strings: this was inst_set_name, ES = DS
                                 ; around the ES-taking
     call inst_set_name_x        ; body, and app_launch was its one caller.
     pop si                      ; ES is app_launch's to restore (kret_es), and
-                                ; the body preserves DI, so it is still BP
+                                ; the body preserves DI, the record
     call inst_bind_win          ; I_WIN + wm_owner
 
     mov ax, [si+KD_INIT]
     or ax, ax
     jz .noinit
-    mov di, [ds:bp+I_SPTR]      ; DI = state ptr (0 if stateless)
+    mov di, [di+I_SPTR]         ; DI = state ptr (0 if stateless)
     push si
     mov si, bp                  ; SI = record (KD_INIT contract)
     call ax
     pop si
-.noinit:
+    mov di, bp                  ; ...and the record again (no deeper stack
+.noinit:                        ; under the init than before)
 
-    mov byte [ds:bp+I_STATE], 1    ; publish - the LAST record write
+    mov byte [di+I_STATE], 1    ; publish - the LAST record write
 
     ; NO TASK ARM. A built-in kind's row named a task entry until SPEC.md
     ; 14.8 - Bounce was the last to have one, spawned here on a
@@ -1710,7 +1745,13 @@ app_launch:
     ; launch that reaches this line has nothing left that can fail. A
     ; PACKAGE's worker is its own to spawn (OSAPI_TASK_SPAWN, SPEC.md 20.6),
     ; after the loader has published it, which is why it is not here either.
-    mov bx, [ds:bp+I_WIN]
+                                ; BX IS THE WINDOW STILL: wm_create's answer,
+                                ; which inst_set_name_x and inst_bind_win do
+                                ; not write and a KD_INIT proc hands back
+                                ; ("preserves all": fm_kinit_x banks AX..DI,
+                                ; hbm_kinit is one store) - so the reload out
+                                ; of I_WIN that stood here read back what BX
+                                ; already held (kernel size pass 25, -4)
     mov bp, wm_show             ; BP is spent: the record's last use was above
 .lcall:                         ; (the singleton front's way in, BP = restore)
     cmp byte [inst_lkhd], 0     ; the Standard File chooser is launched by a
@@ -1859,7 +1900,12 @@ app_close_ret equ app_close_now.ret
 ; -----------------------------------------------------------------------------
 ; inst_minimize - send a window's instance to the dock
 ; in:  BX = window ptr; caller holds the gfx lock
-; out: nothing (all registers preserved)
+; out: nothing; BX, SI, DI and BP preserved
+; clobbers: AX, CX, DX where the window flies (WM_ANIM), and the flags (kernel
+;      size pass 25, -6: the three callers - the title bar's minimize box in
+;      ui_task, and the dock's front-or-minimize click resident and in
+;      DOCK.DRV - go from here to gfx_unlock and an epilogue or the event
+;      loop, which load them afresh)
 ; -----------------------------------------------------------------------------
 inst_minimize:
     push di
@@ -1888,17 +1934,14 @@ inst_minimize:
                                 ; an fsx bracket owns the screen drew an XOR
                                 ; outline over somebody's borrowed surface,
                                 ; which is the hazard 11.99 names
-    push ax                     ; SPEC.md 11.99: the window flies to its tile -
-    push bx                     ; BEFORE wm_hide, while it is still on the
-    push cx                     ; glass. wm_an_d = this record's dock tile:
-    push dx                     ; inst_an_tile, written at its one call site
+    push bx                     ; SPEC.md 11.99: the window flies to its tile -
+                                ; BEFORE wm_hide, while it is still on the
+                                ; glass. wm_an_d = this record's dock tile:
+                                ; inst_an_tile, written at its one call site
     call inst_tile_rect         ; (size pass 9)
     call rect_put               ; <- AX..DX, four adjacent words
     dw wm_an_d
-    pop dx
-    pop cx
     pop bx
-    pop ax
     push si
     mov si, bx
     mov di, wm_an_s             ; DI is the routine's own to spend from here:
@@ -1960,7 +2003,13 @@ inst_unmin:
                                 ; I_STATE and never look at this bit - and an
                                 ; arm there flies an outline out of a dock tile
                                 ; onto a window that never left the screen
-    and byte [di+I_FLAGS], 0xFE
+    dec byte [di+I_FLAGS]       ; bit 0 off - it is the 1 the test above just
+                                ; read, under the caller's gfx lock, so the
+                                ; `dec` borrows from nothing else (kernel size
+                                ; pass 25, -1 on the `and`)
+%if IF_MIN != 1
+  %error "inst_unmin clears IF_MIN with a dec: it must be bit 0"
+%endif
     test byte [di+I_FLAGS], IF_FSMIN
     jz .zoom                    ; SPEC.md 11.99.5: it went down from fullscreen
     and byte [di+I_FLAGS], 0xFD
@@ -1987,19 +2036,21 @@ inst_unmin:
 ; -----------------------------------------------------------------------------
 ; inst_restore - bring a minimized instance back
 ; in:  DI = instance record (I_STATE = 1); caller holds the gfx lock
-; out: nothing (all registers preserved)
+; out: nothing
+; clobbers: BX (= the window), flags - kernel size pass 25, -3: wm_show is a
+;      TAIL now and BX is not banked round it. Its four callers - the dock's
+;      click resident and in DOCK.DRV, the Task Manager's front in ui.inc and
+;      app_launch's singleton front - each go on to gfx_unlock and an
+;      epilogue that pops BX, and none reads it between
 ; -----------------------------------------------------------------------------
 inst_restore:
-    push bx
 %ifdef WM_ANIM
     call inst_unmin             ; the bit, AND where it is flying from (11.99.3)
 %else
     and byte [di+I_FLAGS], 0xFE
 %endif
     mov bx, [di+I_WIN]
-    call wm_show
-    pop bx
-    ret
+    jmp wm_show
 
 ; -----------------------------------------------------------------------------
 ; inst_task_die - a worker leaves its instance (SPEC.md 20.6, 29.4)
@@ -2121,18 +2172,25 @@ inst_wchk:
 ; -----------------------------------------------------------------------------
 inst_pkg_fence:
     call inst_wchk              ; a package pointer: bound it before any deref,
-    jc .fail                    ; and DI = its live owner's record
-    test byte [di+I_KIND], KIND_PKG ; a package instance...
-    jz .fail
+    jc .out                     ; and DI = its live owner's record (CF = 1 is
+                                ; already the refusal)
     mov dx, es                  ; ...whose SEGMENT is the one calling us: ES
     cmp dx, [di+I_SPTR]         ; is the caller's DS and a package's DS is its
-    jne .fail                   ; own segment, so this is an identity test
+    stc                         ; own segment, so this is an identity test -
+    jne .out                    ; and a mismatch leaves on the `stc` (which
+                                ; writes no ZF)
     cmp ax, [di+I_SIZE]         ; ...and an entry inside its own image+bss.
     cmc                         ; CF=1 (below) is the ACCEPT here, so one cmc
-    ret                         ; is the whole answer - no clc, no branch
-.fail:
-    stc
-    ret
+.out:                           ; is the whole answer - no clc, no branch.
+    ret                         ; AND THAT COMPARE IS THE "a package
+                                ; instance..." TEST TOO, which stood above the
+                                ; segment's as `test byte [di+I_KIND],
+                                ; KIND_PKG` until kernel size pass 25 (-6, and
+                                ; -1 more for the refusals sharing this `ret`):
+                                ; a built-in's I_SIZE is 0 (inst_alloc zeroes
+                                ; it and only the loader writes it), so no
+                                ; entry is below it and a built-in's window is
+                                ; refused here, whatever its I_SPTR compared as
 
 ; -----------------------------------------------------------------------------
 ; inst_pkg_spawn - give a package instance its one worker task (SPEC.md 20.6)
@@ -2277,7 +2335,6 @@ inst_pkg_alive:
     push di                     ; sits inside the worker's inner loop
     call inst_wchk              ; DI = the LIVE record owning BX, or CF = 1:
     jc .die                     ; not a window, unowned, or close requested
-.live:
 %ifdef OS88_COMPACT
 %ifndef NOPARK
     cmp byte [inst_parkreq], 0  ; THE COMPACTION PARK (SPEC.md 66.5). This is
@@ -2285,23 +2342,21 @@ inst_pkg_alive:
                                 ; once per outer loop, and therefore the one
                                 ; point at which a worker is known to hold no
                                 ; pointer derived from any claim of its own
-    push ax                     ; --- what was inst_park_wait (size pass 9).
-    push bx                     ; And NOT DI: this only READS it, and neither
-                                ; callee writes it - inst_idx takes it as its
-                                ; input, inst_park_hold touches BX alone, and
-                                ; task_yield restores the whole frame
-    call inst_idx               ; AX = the index. inst_idx BANKS CX, which is
-    cmp ax, INST_MAX            ; why there is no copy of it here: the first
-    jae .np                     ; cut wrote CL and then pushed, so the pop
-                                ; restored a 5, and OSAPI_TASK_ALIVE - which
-                                ; promises every register back - handed a
-                                ; worker CL = 5 on exactly the pass a
-                                ; compaction was pending. Not a record at
-                                ; all: park nothing
-    call inst_park_hold
-.np:
-    pop bx
-    pop ax
+    call inst_task_park         ; ...and the park is the DRIVER worker's own
+                                ; (SPEC.md 66.5.5), which keeps every register
+                                ; and the flags: the mark is the running
+                                ; TASK's, so there is nothing of the record's
+                                ; in it. This arm banked AX and BX, asked
+                                ; inst_idx whether DI was a record at all and
+                                ; called inst_park_hold (size pass 9's inline
+                                ; inst_park_wait) until kernel size pass 25:
+                                ; -12. The record question had ONE case, the
+                                ; UI task sent round from .die with whatever
+                                ; DI inst_wchk left - and that arm returns
+                                ; WITHOUT coming here now, which is what it
+                                ; always meant: nothing reads the UI task's
+                                ; mark ([sch_parked] is asked of a worker's
+                                ; slot or a TF_SERVICE task, never slot 0)
 %endif
 %endif
 .out:                           ; point at which a worker is known to hold no
@@ -2311,11 +2366,12 @@ inst_pkg_alive:
 
 .die:                           ; NEVER RETURNS - the frame above is abandoned
     cmp byte [sch_cur], 0       ; ...unless we are the UI task, which must
-    je .live                    ; never exit (see the banner)
+    je .out                     ; never exit (see the banner) - and never
+                                ; parks either: see the park above
     call sch_currec             ; our OWN record, via the task record's
     mov al, [bx+sch_tasks+T_INST] ; T_INST
     cmp al, INST_MAX
-    jae inst_task_die.x         ; no record of ours at all - cannot happen:
+    jae task_exit               ; no record of ours at all - cannot happen:
                                 ; no release byte - the sbl_refill_task
                                 ; precedent (SPEC.md 34.5); never returns
     call inst_ptr               ; DI = inst_tab + index*32 - and INTO
@@ -2354,11 +2410,57 @@ inst_task_die:
                                 ; or a kern_mega fault-kill (mega_fkill set
                                 ; it), 1 when ALIVE was handed a BX that is
                                 ; not ours - app_close_now takes both
-.x:                             ; (inst_pkg_alive's .orphan too, which has
-    xor bx, bx                  ; no record to post: kernel size pass 20)
-    jmp task_exit               ; no release byte: the UI task frees the
-                                ; record (the .orphan precedent); never
-                                ; returns
+    ; ...and FALLS INTO task_exit, which never returns: the UI task frees
+    ; the record (the .orphan precedent). inst_pkg_alive's .orphan, which has
+    ; no record to post, jumps to it.
+
+; -----------------------------------------------------------------------------
+; task_exit - terminate the CURRENT task (self-exit only; NEVER RETURNS)
+;
+; in:  nothing. (It took BX = a release byte to zero with the task's death, an
+;      instance record's I_STATE, until kernel size pass 25: BOTH callers had
+;      passed 0, "none", since a worker's teardown moved to the UI task -
+;      inst_task_die above and driver.inc's drv_task_x - so the arm that
+;      stored through it had no way in. -9 here, and the `xor bx, bx` above.)
+;
+; Runs entirely under IF=0 (the cli below has no matching popf - control
+; never returns): charges the final slice, frees the own task record, lowers
+; [sch_top], and jumps into sch_switch, which parks a now-meaningless SP into
+; the freed record (harmless) and resumes the next ready task. The freed slot
+; is skipped by the round-robin scan (T_STATE=0); the fallback cannot pick a
+; dead task because it picks [sch_idleslot], a task that is always READY, owns
+; no instance and never exits - and sch_idle_start spawns it at boot, before
+; any task can be created let alone exit.
+;
+; PLACEMENT: sched.inc's routine, HERE so that inst_task_die falls into it
+; (kernel size pass 25, -3: its `jmp`). It is outside the sch_isr ->
+; sch_switch -> sch_resume fall-through run, and reaches sch_switch by an
+; explicit jmp only.
+; -----------------------------------------------------------------------------
+task_exit:
+    cli                         ; IF=0 to the end - we never return (and
+                                ; inst_pkg_alive's .orphan arrives with IF=1)
+    call sch_account            ; charge the final slice to the dying slot -
+    shl si, 1                   ; and it answers SI = 4 * [sch_cur], so twice
+                                ; that is our own task record (T_SIZE = 8: a
+                                ; byte under the `call sch_currec` it was)
+    mov byte [si+sch_tasks+T_STATE], 0  ; ...which is free
+    mov al, [sch_top]           ; ...and LOWER THE BOUND past every free slot
+    cbw                         ; at the top (SPEC.md 8.1.3), so a closed app
+    mov bx, ax                  ; stops costing the wake loop and the scan.
+    call sch_x8                 ; [sch_top] <= MAX_TASKS < 80h, so cbw makes
+                                ; AH = 0, and BX = [sch_top] * T_SIZE. The
+.lower:                         ; walk stops at slot 0 at the latest: the UI
+    dec ax                      ; task never exits, so its T_STATE is never 0.
+    sub bx, T_SIZE              ; IF=0 since the cli above, so nothing spawns
+    cmp byte [bx+sch_tasks+T_STATE], 0  ; under it; AX and BX are dead -
+    je .lower                   ; sch_switch re-derives both
+    inc ax
+    mov [sch_top], al
+    jmp sch_switch              ; explicit jump - placement-safe
+%if T_SIZE != 8
+  %error "task_exit doubles sch_account's SI (4 * the slot) into the task record's offset"
+%endif
 
 ; (inst_launch_post, the deferred Disk-window launch, was a far-entered
 ; .text thunk here with one caller in .cold; it is written in at that caller,
@@ -2455,25 +2557,34 @@ osapi_sys_snapshot_x:
     movsb                       ; DS:SI -> ES:DI, both advanced by one...
     add si, T_SIZE - 1          ; ...so the gather's stride is one less here
     loop .ssnap
-    mov bl, [sch_idleslot]      ; ...and the IDLE TASK is named by a state of
-    inc bl                      ; its own (SPEC.md 28.7): it is READY like any
-    jz .noidle                  ; other ready task and reading it as one makes
-    xor bh, bh                  ; the process page charge 97% of the machine
+    mov al, [sch_idleslot]      ; ...and the IDLE TASK is named by a state of
+    cbw                         ; its own (SPEC.md 28.7): it is READY like any
+    xchg si, ax                 ; (a slot is under 80h; SI is loaded next)
+                                ; other ready task and reading it as one makes
+                                ; the process page charge 97% of the machine
                                 ; to a row it cannot explain. A fourth value
                                 ; costs no byte of the snapshot, which a slot
                                 ; index in the header would have - and every
                                 ; field after it moving is an ABI break for
                                 ; something the Task Manager alone reads. DI
-    mov byte [es:bx+di-MAX_TASKS-1], 3 ; is one past the last state copied,
-                                ; and BX the slot PLUS ONE: 0xFF (none) is
-                                ; tested as `inc` reaching 0, a byte under
-                                ; the compare
-.noidle:
+    mov byte [es:bp+si+SS_TSTATE], 3 ; is one past the last state copied; BP
+                                ; is the buffer and SI the slot, through AX
+                                ; (a byte under BX's two). THERE IS AN IDLE TASK: this is
+                                ; a package's call, and kmain started the idle
+                                ; task long before the first package ran
+                                ; (sch_switch's fallback has the proof) - so
+                                ; the "0xFF, none" test that stood here could
+                                ; not pass (kernel size pass 25, -4)
 
     mov si, sch_cycles          ; ...and the cycle counters, MAX_TASKS dwords
     lea di, [bp+SS_TCYC]
-    mov cx, MAX_TASKS * 2       ; ...WORDS: MAX_TASKS dwords, contiguous
-    rep movsw
+    mov cl, MAX_TASKS * 2       ; ...WORDS: MAX_TASKS dwords, contiguous. CL
+    rep movsw                   ; alone, here and below: the `loop` above and
+                                ; this `rep` each leave CX = 0 (kernel size
+                                ; pass 25, -2)
+%if MAX_TASKS * 2 > 255 || INST_MAX * I_RECSZ / 2 > 255
+  %error "osapi_sys_snapshot_x loads its two word counts into CL over a zero CH"
+%endif
 
     ; --- the instance table, VERBATIM (SPEC.md 29.1.2) ----------------------
     ; The snapshot record IS the instance record - same fields, same offsets,
@@ -2489,7 +2600,7 @@ osapi_sys_snapshot_x:
     ; six, exactly as the per-record loop did.
     mov si, inst_tab
     lea di, [bp+SS_INST]
-    mov cx, INST_MAX * I_RECSZ / 2
+    mov cl, INST_MAX * I_RECSZ / 2
     rep movsw
     popf
 
@@ -2497,13 +2608,19 @@ osapi_sys_snapshot_x:
     ; A package's claims are stamped with the segment it runs in and a
     ; built-in's with its slot (SPEC.md 50.2), so which owner word to ask for
     ; depends on the record we just copied.
-    lea di, [bp+SS_INST]
-    xor si, si                  ; SI = slot
+    ;
+    ; FROM THE LAST RECORD DOWN (kernel size pass 25, -4): the copy above left
+    ; DI one past the table, so the walk steps back from where it stands
+    ; rather than being aimed at the first record again, and the slot counts
+    ; down to 0 on its own flag. mem_owned_kb is a question, so the order it
+    ; is asked in is nobody's to see.
+    mov si, INST_MAX            ; SI = slot + 1
 .claim:
+    sub di, SSI_RECSZ
     xor ax, ax
     cmp byte [es:di+SSI_STATE], 0
     je .cstore
-    mov bx, si
+    lea bx, [si-1]              ; the slot
     test byte [es:di+SSI_KIND], KIND_PKG
     jz .cown
     mov bx, [es:di+SSI_SEG]
@@ -2511,10 +2628,8 @@ osapi_sys_snapshot_x:
     call mem_owned_kb           ; in BX = owner word; out AX = KB
 .cstore:
     mov [es:di+SSI_KB], ax
-    add di, SSI_RECSZ
-    inc si
-    cmp si, INST_MAX
-    jb .claim
+    dec si
+    jnz .claim
 
     mov bx, INST_MAX
     pop di

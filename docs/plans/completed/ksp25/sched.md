@@ -1,5 +1,30 @@
 # Kernel size pass 25: sched
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+IN HAND's items 1-30 are committed as one batch, and item 31's SI bank. Each
+was re-read against its callers; the icon runs were decoded old against new
+(identical); `task_exit`'s `shl si` was checked against `sch_account`'s `.idle`
+exit. Gates: the four builds (hotpar green, parity fix-ups in), stkbalance 0,
+ovlchk, checkdocs.
+
+| kernel | `.text` | `.cold` | resident |
+|---|---:|---:|---:|
+| kern_big | -178 | -14 | **-192** |
+| kern_small | -134 | -14 | **-148** |
+| kern_emu | -176 | -14 | **-190** |
+| kern_mega | -178 | -14 | **-192** |
+
+**REVERTED, and a defect in the draft: `app_about_vid` as byte offsets.** The
+code left AX's high byte holding the old SI after `xchg si, ax`, so the About
+box's fourth line would have been drawn from a wild pointer. Put right it costs
+another byte: -3 kern_big, 0 kern_small. Not worth taking.
+
+Cross-agent contracts to keep: KD_INIT procs preserve BX (`fm_kinit_x`,
+`hbm_kinit`); `gfx_lock`'s `.block` arm carries no flag across
+`inst_park_lk`; `sched_stop` spends AX, SI, DI.
+`tests/stkpanel.py` is rewritten for the one-sentence panel and has not been run.
+
 The `sched` agent's record (RESIDENT). Files: `kernel/sched.inc`,
 `kernel/instance.inc`, `kernel/apps.inc`. Branch `ksp25-sched`, base
 `f04724c0a` (build 897). **CHECKPOINT NOTE** (the owner's instruction,
