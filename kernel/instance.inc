@@ -2135,12 +2135,21 @@ inst_sweep_seg:
 ; W_SEG instead (SPEC.md 20.2).
 ; -----------------------------------------------------------------------------
 inst_wchk:
+%ifndef PKG_GUARDS              ; A SHIPPED KERNEL TRUSTS THE POINTER (SPEC.md
+    call inst_of_win            ; 34.11.1.2): every package passes the window
+    jc .out                     ; it was given, which is a record for as long
+    cmp byte [di+I_STATE], 1    ; as the package runs, closed or not. Whose it
+    jne .bad                    ; is and whether it is live are still asked -
+    CLC_OR_STC .bad             ; a closed window is an ordinary answer, and
+.out:                           ; the one ALIVE exists to give
+    ret
+%else
     push ax
     push cx
     mov ax, bx
     sub ax, wm_wins             ; BELOW the table wraps high, so the one
-    cmp ax, MAX_WIN * WIN_SIZE  ; unsigned compare is both ends - wm_isrec's
-    jae .bad                    ; test (kernel size pass 17: a `jc` went)
+    cmp ax, MAX_WIN * WIN_SIZE  ; unsigned compare is both ends
+    jae .bad                    ; (kernel size pass 17: a `jc` went)
     mov cl, WIN_SIZE            ; AX <= 239 here, so the 8-bit div is safe
     div cl                      ; AH = offset mod WIN_SIZE
     test ah, ah
@@ -2153,6 +2162,7 @@ inst_wchk:
     pop cx                      ; POP touches no flags: CF survives
     pop ax
     ret
+%endif
 
 ; -----------------------------------------------------------------------------
 ; inst_pkg_fence - the package ownership fence (SPEC.md 20.6, 53.1)
@@ -2169,7 +2179,13 @@ inst_wchk:
 ; fence, which is why the scratch is DX and costs no bank.
 ; inst_pkg_spawn keeps its own `cmp byte [di+I_TASK], 0xFF` after this: one
 ; worker per instance is its rule, not the fence's.
+;
+; THE TWO TESTS ARE PKG_GUARDS=1's (SPEC.md 34.11.1.2). A shipped kernel asks
+; who owns the window and no more, which is inst_wchk.
 ; -----------------------------------------------------------------------------
+%ifndef PKG_GUARDS
+inst_pkg_fence equ inst_wchk
+%else
 inst_pkg_fence:
     call inst_wchk              ; a package pointer: bound it before any deref,
     jc .out                     ; and DI = its live owner's record (CF = 1 is
@@ -2191,6 +2207,7 @@ inst_pkg_fence:
                                 ; it and only the loader writes it), so no
                                 ; entry is below it and a built-in's window is
                                 ; refused here, whatever its I_SPTR compared as
+%endif
 
 ; -----------------------------------------------------------------------------
 ; inst_pkg_spawn - give a package instance its one worker task (SPEC.md 20.6)
@@ -2214,7 +2231,7 @@ inst_pkg_fence:
 ; this lock - W_PAINT is dispatched by whichever task drives the repaint,
 ; while app_launch spawns lock-free on the UI task. See SPEC.md 8.)
 ;
-; OWNERSHIP FENCE (SPEC.md 20.6). BX is package input, so finding a live
+; OWNERSHIP FENCE (SPEC.md 20.6), on a PKG_GUARDS=1 kernel. BX is package input, so finding a live
 ; record is not enough: the record found must be a PACKAGE instance whose
 ; own region contains the entry point in AX. Without that test a package
 ; could hand over a stranger's window - a stale pointer, or one harvested

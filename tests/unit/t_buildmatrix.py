@@ -498,6 +498,11 @@ KNOBS = [
     # its own and never paired; NOMOUPRIV/NOCHAINPRIV are `make stkdiag`'s
     # arms 2 and 3 and were built by nothing in the suite.
     ("stkdiag",     ["STKDIAG=1"]),
+    # the package-argument guards no shipped kernel carries (SPEC.md
+    # 34.11.1.2): each kernel has arms of its own behind it
+    ("pkgguards",   ["PKG_GUARDS=1"]),
+    ("pkgguards-small", ["KERN_SMALL=1", "PKG_GUARDS=1"]),
+    ("pkgguards-mega", ["KERN_MEGA=1", "PKG_GUARDS=1"]),
     ("nomoupriv",   ["NOMOUPRIV=1"]),
     ("nochainpriv", ["NOCHAINPRIV=1"]),
     ("ethprof",     ["ETHPROF=1"], "ether.drv"),

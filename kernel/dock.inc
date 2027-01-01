@@ -164,15 +164,30 @@ dock_init:
 section .text
 
 %ifdef DOCK_OPT
-; Optional advanced operations are reached through ONE TABLE AND NO
-; DISPATCHER. Each operation is a four-byte far indirect jump through its own
-; slot of dkv: KERNEL_SEG:<basic body> on a machine with no DOCK.DRV, this
-; image's segment and body while one is mounted. It is a JUMP, so the
-; caller's own near return address is never touched, no register is banked
-; and nothing is pushed - the basic Dock runs at the stack depth it always
-; had, and the whole mechanism costs it one indirect far jump.
+; Optional advanced operations are reached through FOURTEEN PATCHED FAR JUMPS
+; AND NO DISPATCHER (SPEC.md 30.5). Each operation is a five-byte `jmp far
+; seg:off` whose four immediate bytes are its SLOT: KERNEL_SEG:<basic body> on
+; a machine with no DOCK.DRV, this image's segment and landing pad while one
+; is mounted. It is a JUMP, so the caller's own near return address is never
+; touched, no register is banked and nothing is pushed - the basic Dock runs
+; at the stack depth it always had. They were `jmp far [dkv + i]` through a
+; 56-byte table until kernel size pass 25: 42 bytes more, and slower.
 ;
-; **THE MODULE OWNS BOTH HALVES OF THE TABLE.** It writes its own offsets in
+; THIS IS SELF-MODIFYING CODE, and these are what make it safe:
+; - `.text` is RAM on every machine and never moves: the ROM, the HMA and the
+;   mono slide take `.cold` alone (SPEC.md 2.10). The doors stay in `.text`.
+; - The writes go through DS, which is KERNEL_SEG or, on kern_mega in
+;   protected mode, the writable alias over it. Nothing writes through CS.
+; - Nobody can be at a door while it is written. dkx_hook and dkx_unhook run
+;   on the boot or on the UI task under the gfx lock; every caller of a door
+;   holds the lock too, or is the UI task itself. No ISR calls one.
+; - The prefetch queue (and a 286's or a Pentium's) never holds a stale door:
+;   the writer is another segment's code, and its `retf` empties the queue.
+; - The bytes written are what the table's were, in the same segment, so a
+;   hibernation image and the heap see nothing new: a live DOCK.DRV is a
+;   pinned claim, and dkx_unhook runs before its claim goes.
+;
+; **THE MODULE OWNS BOTH HALVES OF A SLOT.** It writes its own offsets in
 ; on the way (dkx_hook) and the kernel's back out on the way out
 ; (dkx_unhook), because it is assembled with this kernel and knows them. That
 ; is what deletes the two things the index-in-BP router cost: a resident
@@ -184,25 +199,32 @@ section .text
 ; dkb_ret/dkb_clc, so the kernel-side `cmp [dock_auto]` / `cmp [gfx_hole]`
 ; tests that used to stand in front of them - and which dkx_pass, dkx_hole_sub
 ; and dkx_hole_win each make again for themselves - are gone.
-DKI_GEOM      equ 0             ; ...and the DKI_* are BYTE OFFSETS into dkv
-DKI_BAND      equ 4
-DKI_FORCE     equ 8
-DKI_PAINT     equ 12
-DKI_PX_HIT    equ 16
-DKI_CLICK     equ 20
-DKI_RCLICK    equ 24
-DKI_SLOT_RECT equ 28
-DKI_FORCE_R   equ 32
-DKI_DROP      equ 36
-DKI_PASS      equ 40
-DKI_HOLE_ARM  equ 44
-DKI_HOLE_SUB  equ 48
-DKI_HOLE_WIN  equ 52
+DKI_STEP      equ 5             ; one door, and so the distance between slots
+DKI_GEOM      equ 0              ; the DKI_* are door INDICES, in dkv's order
+DKI_BAND      equ 1
+DKI_FORCE     equ 2
+DKI_PAINT     equ 3
+DKI_PX_HIT    equ 4
+DKI_CLICK     equ 5
+DKI_RCLICK    equ 6
+DKI_SLOT_RECT equ 7
+DKI_FORCE_R   equ 8
+DKI_DROP      equ 9
+DKI_PASS      equ 10
+DKI_HOLE_ARM  equ 11
+DKI_HOLE_SUB  equ 12
+DKI_HOLE_WIN  equ 13
 DKI_N         equ 14
 DK_NENT       equ 2             ; DOCK.DRV's mod_fp entries: hook, unhook
 
-%macro DKCALL 1
-    jmp far [dkv + %1]
+; DKDOOR index, basic body - one door at rest. The module's own copy of the
+; bodies (dkb_tab) is in the same order, and each door refuses to assemble
+; anywhere but at its index.
+%macro DKDOOR 2
+%if ($ - dock_geom) != (%1) * DKI_STEP
+  %error "a Dock door is not at its DKI_* index - DOCK.DRV counts them"
+%endif
+    jmp KERNEL_SEG:%2
 %endmacro
 
                                 ; entry 0 is dkx_hook and entry 1 dkx_unhook
@@ -311,14 +333,14 @@ dkb_band:
     jz .basic
     %3 mod_need
     jc .fell
-    call far [DKFP]            ; dkx_hook: the image takes dkv over, and CF=0
+    call far [DKFP]            ; dkx_hook: the image takes the doors, and CF=0
     jmp short .apply
 .fell:
     mov byte [dock_cfg], DOCK_P_BOTTOM ; live controls describe the fallback
     jmp short .apply           ; ...carrying mod_need's CF = 1 to the caller
 .basic:
-    call far [DKFP+4]          ; dkx_unhook: forget an open strip, then dkv
-                               ; back to the kernel's own bodies, BEFORE the
+    call far [DKFP+4]          ; dkx_unhook: forget an open strip, then the
+                               ; doors back to the kernel's own bodies, BEFORE the
                                ; claim goes. With nothing mounted this is
                                ; mod_gone's refusal, which is exactly right
                                ; and is why it needs no test - and is what
@@ -344,45 +366,27 @@ DOCK_APPLY dock, KSWK, KSWC, wm
 section .text
 
 
-dock_geom:      DKCALL DKI_GEOM
-dock_band:      DKCALL DKI_BAND
-dock_force:     DKCALL DKI_FORCE
-dock_paint:     DKCALL DKI_PAINT
-dock_px_hit:    DKCALL DKI_PX_HIT
-dock_click:     DKCALL DKI_CLICK
-dock_rclick:    DKCALL DKI_RCLICK
-dock_slot_rect: DKCALL DKI_SLOT_RECT
-dock_force_r:   DKCALL DKI_FORCE_R
-dock_drop:      DKCALL DKI_DROP
-gfx_hole_arm:   DKCALL DKI_HOLE_ARM
-
-dock_pass:      DKCALL DKI_PASS
-dock_hole_win:  DKCALL DKI_HOLE_WIN
-dock_hole_sub:  DKCALL DKI_HOLE_SUB
-
-; THE TABLE, at rest: every slot the kernel's own body, in this segment.
-; dkx_unhook carries this same list and writes it back, so the only copy of
-; it that is RESIDENT is the one being used. A far pointer rather than a near
-; one because the mounted half is in another segment and `jmp far [mem]` is
-; the one instruction that reaches either without a register, a push or a
-; test - the 28 bytes of repeated KERNEL_SEG are what that buys.
-dkv:
-    dw dkb_geom,     KERNEL_SEG ; DKI_GEOM
-    dw dkb_band,     KERNEL_SEG ; DKI_BAND
-    dw db_force,     KERNEL_SEG ; DKI_FORCE
-    dw db_paint,     KERNEL_SEG ; DKI_PAINT
-    dw db_px_hit,    KERNEL_SEG ; DKI_PX_HIT
-    dw db_click,     KERNEL_SEG ; DKI_CLICK
-    dw db_rclick,    KERNEL_SEG ; DKI_RCLICK
-    dw db_tile_rect, KERNEL_SEG ; DKI_SLOT_RECT
-    dw dkb_force_r,  KERNEL_SEG ; DKI_FORCE_R
-    dw dkb_ret,      KERNEL_SEG ; DKI_DROP - nothing to forget with no module
-    dw dkb_ret,      KERNEL_SEG ; DKI_PASS - no strip hides without one
-    dw dkb_ret,      KERNEL_SEG ; DKI_HOLE_ARM
-    dw dkb_clc,      KERNEL_SEG ; DKI_HOLE_SUB - CF = 0: no hole, no overflow
-    dw dkb_clc,      KERNEL_SEG ; DKI_HOLE_WIN - CF = 0: no window is under it
-%if ($ - dkv) != DKI_N * 4 || DKI_HOLE_WIN + 4 != DKI_N * 4
-  %error "dkv and the DKI_* offsets disagree"
+; THE DOORS, at rest: every one the kernel's own body, in this segment. dkv is
+; the FIRST SLOT, dock_geom's operand, and the rest follow DKI_STEP apart:
+; dkx_hook and dkx_unhook walk them from there, and so does kern_mega's switch
+; (mega_mods_fix, mega_modhi).
+dock_geom:      DKDOOR DKI_GEOM,      dkb_geom
+dock_band:      DKDOOR DKI_BAND,      dkb_band
+dock_force:     DKDOOR DKI_FORCE,     db_force
+dock_paint:     DKDOOR DKI_PAINT,     db_paint
+dock_px_hit:    DKDOOR DKI_PX_HIT,    db_px_hit
+dock_click:     DKDOOR DKI_CLICK,     db_click
+dock_rclick:    DKDOOR DKI_RCLICK,    db_rclick
+dock_slot_rect: DKDOOR DKI_SLOT_RECT, db_tile_rect
+dock_force_r:   DKDOOR DKI_FORCE_R,   dkb_force_r
+dock_drop:      DKDOOR DKI_DROP,      dkb_ret  ; nothing to forget
+dock_pass:      DKDOOR DKI_PASS,      dkb_ret  ; no strip hides
+gfx_hole_arm:   DKDOOR DKI_HOLE_ARM,  dkb_ret
+dock_hole_sub:  DKDOOR DKI_HOLE_SUB,  dkb_clc  ; CF = 0: no hole, no overflow
+dock_hole_win:  DKDOOR DKI_HOLE_WIN,  dkb_clc  ; CF = 0: no window is under it
+dkv equ dock_geom + 1           ; (past the EAh)
+%if ($ - dock_geom) != DKI_N * DKI_STEP
+  %error "the Dock's doors and DKI_N disagree"
 %endif
 
 dkb_clc:

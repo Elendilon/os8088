@@ -23,6 +23,11 @@ import dockpos
 
 S = os88sym.linear
 
+# the doors' bodies at rest, in dock.inc's DKI_* order
+BODIES = ("dkb_geom", "dkb_band", "db_force", "db_paint", "db_px_hit",
+          "db_click", "db_rclick", "db_tile_rect", "dkb_force_r", "dkb_ret",
+          "dkb_ret", "dkb_ret", "dkb_clc", "dkb_clc")
+
 
 def word(m, name):
     return int.from_bytes(m.read(S(name), 2), "little")
@@ -49,14 +54,20 @@ def check_basic(m, cfg):
     assert m.read(base, eq["DK_NENT"] * 4) == expected * eq["DK_NENT"], \
         "an unloaded callback still points into module memory"
     # ...and the same question about the OPERATIONS (SPEC.md 30.5): every
-    # slot of dkv must rest on this kernel's own body. A fallback that left
+    # door must be the build's own `jmp far KERNEL_SEG:<basic body>`, which
+    # is patched in place while a module is mounted. A fallback that left
     # one naming the image would far-jump into freed memory, which is the one
     # failure the mechanism has to be unable to produce - and it would not
     # fault, because the claim is still readable.
-    dkv = m.read(S("dkv"), eq["DKI_N"] * 4)
+    step, syms = eq["DKI_STEP"], os88sym.syms()
     ks = eq["KERNEL_SEG"].to_bytes(2, "little")
-    assert all(dkv[i + 2:i + 4] == ks for i in range(0, len(dkv), 4)), \
-        "an unloaded Dock operation still points into module memory"
+    for i, body in enumerate(BODIES):
+        door = m.read(S("dock_geom") + i * step, step)
+        want = b"\xea" + syms[body].to_bytes(2, "little") + ks
+        assert door == want, "Dock door %d is %s, not %s's %s: an unloaded " \
+            "operation still points into module memory" % (
+                i, door.hex(), body, want.hex())
+    assert len(BODIES) == eq["DKI_N"]
 
 
 # kern_mega (OS88_MEGA, docs/BOCHS.md): the same fixture out of its own tree -

@@ -14835,7 +14835,8 @@ sch_hold     resb 1       ; ticks of watchdog budget LEFT to the running task:
                           ; armed to SCH_WD_TICKS on every entry to sch_switch
                           ; and counted DOWN, so the test is the decrement's
                           ; own ZF and needs no second read and no compare
-sch_wd_hits  resw 1       ; diagnostic count of watchdog-forced switches;
+sch_wd_hits  resw 1       ; STKDIAG=1 KERNELS ONLY (kernel size pass 25): a
+                          ; diagnostic count of watchdog-forced switches;
                           ; wraps mod 65536, never reset after init, read
                           ; only by a debugger (QMP `xp` on segment 0x0060)
 ```
@@ -14858,7 +14859,7 @@ and can never trip the watchdog. The tail of the ISR is exactly:
     je .sw                      ; pre-emptive: switch every tick
     dec byte [sch_hold]         ; cooperative: only the watchdog switches
     jnz sch_resume
-    inc word [sch_wd_hits]
+                                ; (STKDIAG=1: inc word [sch_wd_hits])
 .sw:
     ; fall through into sch_switch
 ```
@@ -15128,8 +15129,10 @@ this loses at most one more. `[ticks]`, the OS's own clock, is incremented on
 this path either way and is unaffected, and §37's RTC ladder does not read the
 BIOS count.
 
-`[sch_chskip]` counts the skips so the claim above is a reading rather than an
-argument; `STKDIAG=1` publishes it (docs/plans/completed/STACK-SLOTS-PLAN.md 10).
+On a `STKDIAG=1` kernel `[sch_chskip]` counts the skips and the panel shows it,
+so the claim above is a reading rather than an argument. No shipped kernel
+counts: the owner gated it, and `[sch_wd_hits]` with it, in kernel size pass 25
+(docs/plans/completed/STACK-SLOTS-PLAN.md 10).
 
 **If the ROM's handler never returns, the flag stays set and no tick chains
 again.** That is a machine that has already stopped, and the alternative — a
@@ -37616,8 +37619,8 @@ suspect. The cell rides in **BP** now, across both the fetch and the eight rows.
     In cooperative mode Timers keep ticking, Bounce keeps moving, menus
     still pull down and Note Pad still types — every wait loop yields
     (§8.2) — and a runaway package's callback is still cut off after
-    `SCH_WD_TICKS` ticks (`sch_wd_hits` advances, readable with QMP `xp` on
-    segment 0x0060).
+    `SCH_WD_TICKS` ticks (on a `STKDIAG=1` kernel `sch_wd_hits`
+    advances, readable with QMP `xp` on segment 0x0060).
 12. **Writing works and the volume stays a legal FAT volume** (§18.4/§27.1):
     type into Note Pad, `Ctrl-S` saves ("Saved NOTES.TXT"), `Ctrl-O` in a *second*
     Note Pad instance loads the same text back; the Disk window's Refresh
@@ -41044,9 +41047,9 @@ So the transfer loop reads such a disk that way:
 - Resident: **52 bytes of `.cold`** in `dsk_xfer` (the `jmp .attempt` it relaxes to near and its parity pad among them) and the byte in `.text`.
   18.95.12's no-fill test is 10 more of `.cold`.
   The probe is window-half code and costs no resident byte - but the window
-  half was full (5,119 of 5,120), so the DSK_PMHD builds drop four of
+  half was full (5,119 of 5,120), so the DSK_PMHD builds drop
   `sched_init`'s zero stores (its slot-clearing and cycle-clearing loops,
-  `sch_wd_hits`, `sch_pit_last`'s high word), which wrote zero over zero:
+  `sch_wd_hits`, since gone from shipped kernels, and `sch_pit_last`'s high word), which wrote zero over zero:
   `.bss` lies wholly in the file's zero gap between `.text` and `.ovl` and
   stage 2's one read lands it (SPEC.md 10's `evq_init` went on the same fact). The
   window half is 5,112 now; the boot blob and its read are as they were.
@@ -51117,8 +51120,10 @@ own segment, put there by the X stub of §20.3 — matching `[I_SPTR]`, plus
 AX < I_SIZE); the instance already owns a task (`I_TASK != 0xFF`); or the task table is full. Else CF=0 and AL = the task slot. Preserves every register except AL and the flags. |
 | 0x0158 | `inst_pkg_alive` | in BX = the package's own window ptr; **called from the worker**, with the gfx lock **NOT** held. Returns with every register **and the flags** preserved while the owning instance is live — and also, unconditionally, when the caller is the UI task (§8: task 0 never exits, so a wrong-context call is refused rather than obeyed). Otherwise **never returns**: the worker leaves via `inst_task_die` — `I_TASK` ← 0xFF, its window's close request posted (`wm_close_req`, §75.2), `task_exit` with BX = 0, all inside one IF=0 window — and ui_task's close pass tears the instance down on its own stack (`app_close_now`: `toast_owner_gone`, `inst_rel_rec`, `wm_destroy`, `mem_free_rec` — every heap claim, region included (§50.4) — `desk_drop_x`, `I_STATE` ← 0). |
 
-`inst_wchk` (module-internal, in BX; out CF=1 if BX is not a
-record-aligned pointer inside `wm_wins`) fences both. These are the first
+`inst_wchk` (module-internal, in BX; out CF=1 if no live instance owns the
+window) fronts both, and on a `PKG_GUARDS=1` kernel (§34.11.1.2) it first
+fences the pointer: CF=1 if BX is not a record-aligned pointer inside
+`wm_wins`. A shipped kernel trusts it. These are the first
 slots that hand a *package-supplied* pointer to `inst_of_win`, and
 `inst_of_win` is not defensive: `wm_ptr2idx`'s `div cl` faults with no int 0
 handler once `BX − wm_wins` exceeds 255 × `WIN_SIZE`, and the `wm_owner`
@@ -51145,7 +51150,8 @@ exclusion is `task_spawn`'s own IF=0 window (§8), which is what makes the
 slot scan and the publish one step. Before §20.6 every caller was UI-task
 only and single-threading did the job; it no longer does.
 
-**The ownership fence.** BX is package input, so "it names *a* live
+**The ownership fence, on a `PKG_GUARDS=1` kernel (§34.11.1.2); a shipped one
+trusts the package and asks only who owns BX.** BX is package input, so "it names *a* live
 instance" is not enough. The record `inst_of_win` returns must additionally
 be a **package** instance (`I_KIND` bit 7) whose own region contains the
 entry point: the calling segment (ES, stamped by the API stub) is
@@ -51369,8 +51375,8 @@ on its canvas rather than half-rendering: with no frame buffer, a fallback
 that renders under the *caller's* lock either loses its band to the next
 repaint or holds the lock for a whole frame, which rule 3 forbids.
 
-**The entry point in AX is bounded, not verified.** The ownership fence
-above requires AX to lie inside the calling record's own region, so
+**The entry point in AX is bounded at most, and never verified.** The ownership
+fence above, where it is assembled, requires AX to lie inside the calling record's own region, so
 `task_spawn` cannot be made to `iret` into kernel code — but *which* byte of
 the region it lands on is the package's business, exactly like the
 `W_PAINT`/`W_ONKEY`/`W_ONCLICK` near pointers a package plants in its own
@@ -74190,8 +74196,8 @@ its own (Hibernate's follows it on kern_big):
 | `inst_minimize` | in BX = window ptr, lock held: set I_FLAGS bit0 (unowned → skip), wm_hide. |
 | `inst_restore` | in DI = record, lock held: clear I_FLAGS bit0, wm_show I_WIN. |
 | `inst_task_die` | in DI = the CURRENT task's instance record; no lock held; **never returns**, and **tears nothing down**: `cli`, I_TASK ← 0xFF, `wm_close_req` on I_WIN (never 0 for a worker's record, §20.6), then `jmp task_exit` with BX = 0 — one IF=0 window, so the UI task's close pass, which does the teardown on its own stack, cannot run while this task does (BR-4). Until BR-4 it ran `inst_rel_rec`, `toast_owner_gone`, gfx_lock, `inst_unwin`, `desk_drop_x`, gfx_unlock and `mem_free_rec` on the worker's slice and passed the record as `task_exit`'s release byte. Reached from `inst_pkg_alive` (§20.6) and from kern_mega's fault-kill of a worker (`mega_fkill`, on the stack that faulted). |
-| `inst_wchk` | module-internal (§20.6). in BX = an untrusted window ptr; out CF=0 if BX lies inside `wm_wins`, is record-aligned and is owned by a live (I_STATE 1) instance, with DI = that record; CF=1 otherwise. Clobbers DI and the flags. The fence in front of `inst_of_win` for package-supplied pointers, whose `div cl` would otherwise fault. |
-| `inst_pkg_fence` | module-internal (§20.6, §53.1). in AX = a near entry offset, BX = an untrusted window ptr, ES = the caller's DS; out CF=1 refused, or CF=0 and DI = the instance record. `inst_wchk`, `inst_of_win`, I_STATE = 1, I_KIND bit 7, `ES == I_SPTR`, `AX < I_SIZE`. Clobbers DX (the ES scratch) and DI; both callers write DX immediately after it, which is why the scratch costs no bank. Written out twice until size pass 2 — `inst_pkg_spawn` below and `fsx_run` (§53.1), whose copy carried the comment "the fence is `inst_pkg_spawn`'s, verbatim". `inst_pkg_spawn`'s own `I_TASK = 0xFF` test is NOT part of it and now runs after it rather than between the I_STATE and I_KIND arms; every arm answers the same CF=1 with nothing changed, so the order is not observable. |
+| `inst_wchk` | module-internal (§20.6). in BX = a package's window ptr; out CF=0 if BX is owned by a live (I_STATE 1) instance, with DI = that record; CF=1 otherwise. Clobbers DI and the flags. On a `PKG_GUARDS=1` kernel (§34.11.1.2) BX must also lie inside `wm_wins` and be record-aligned, or `inst_of_win`'s `div cl` could fault on it. |
+| `inst_pkg_fence` | module-internal (§20.6, §53.1). **`inst_wchk` itself on a shipped kernel**; on a `PKG_GUARDS=1` kernel (§34.11.1.2): in AX = a near entry offset, BX = an untrusted window ptr, ES = the caller's DS; out CF=1 refused, or CF=0 and DI = the instance record. `inst_wchk`, `inst_of_win`, I_STATE = 1, I_KIND bit 7, `ES == I_SPTR`, `AX < I_SIZE`. Clobbers DX (the ES scratch) and DI; both callers write DX immediately after it, which is why the scratch costs no bank. Written out twice until size pass 2 — `inst_pkg_spawn` below and `fsx_run` (§53.1), whose copy carried the comment "the fence is `inst_pkg_spawn`'s, verbatim". `inst_pkg_spawn`'s own `I_TASK = 0xFF` test is NOT part of it and now runs after it rather than between the I_STATE and I_KIND arms; every arm answers the same CF=1 with nothing changed, so the order is not observable. |
 | `inst_pkg_spawn` | a door cell (§20.6). in AX = near worker entry, BX = the package's own window ptr; **caller holds the gfx lock** (exclusion against another *spawner* is `task_spawn`'s own IF=0 window, §8, not this lock). Refuses (CF=1, nothing created) when BX fails `inst_wchk`, names no owner, names a record with I_STATE ≠ 1, that record already has I_TASK ≠ 0xFF, or the **ownership fence** rejects it — the record must be a package (I_KIND bit 7) and the caller's segment (ES, the stub's stamp) must be I_SPTR with AX < I_SIZE, which is what ties the spawn to the *calling* instance — or when `task_spawn` finds the table full. Else `task_spawn` (AX = entry, DX = instance index, off `inst_fhome_idx` — the one place that `(record − inst_tab) >> 5` lives), I_TASK ← slot, CF=0, AL = slot. Preserves every register but AL and the flags. No rollback exists or is needed — the instance is already published and stays live on refusal. |
 | `inst_pkg_alive` | API slot 0x00E1 (§20.6). in BX = the package's own window ptr; **gfx lock NOT held**; called from the worker only. Returns with every register and the flags preserved while BX names a record with I_STATE = 1 — and returns unconditionally, without exiting anything, when `sch_cur` = 0: the UI task must never `task_exit` (§8), so a wrong-context call is refused. Otherwise recovers the *running task's* record from `T_INST` (§8) and `jmp inst_task_die` — never returns; the record is closed whatever BX said, by the close it posts. T_INST ≥ INST_MAX exits straight to `task_exit` with BX = 0 and posts nothing — there is no record — the `sbl_refill_task` precedent (§34.5). |
 | `inst_launch_post` | written in at its one caller, `fm_newwin`, since PR 490's size pass (it was a far-entered `.text` thunk: -10 `.text`, +3 `.cold`); no input: one atomic byte store of `KIND_FILES`+1 into `inst_launch` — the deferred launch channel for lock-held posters (drained by ui_task step 3, §13), which since §14.8 is the Disk window's New Window alone, so the kind is a constant (kernel size pass 13: it took AL = kind and stored a word while the Builtins menu posted the Timer and Bounce through it). Rapid double posts coalesce. |
@@ -74863,16 +74869,33 @@ lock, so drawing callbacks cannot still be executing the module at unload.
 Painting, hit testing and UI ticks never perform disk I/O.
 
 The module owns advanced geometry, tile packing, hover/linger and clip-region
-maintenance, drawing and input. **Every Dock operation is a four-byte far
-indirect jump through its own slot of `dkv`, and there is no dispatcher.** A
-slot at rest is `KERNEL_SEG:<basic body>`; while a module is mounted it is
-that image's segment and body. The jump is a JUMP, so the caller's own near
-return address is never touched, no register is banked and nothing is pushed:
-the basic Dock runs at the stack depth it always had and pays **42 guest
-cycles** for the whole mechanism, measured (the index-in-BP router it replaced
-was 227).
+maintenance, drawing and input. **Every Dock operation is a five-byte `jmp far
+seg:off` whose operand is PATCHED, and there is no dispatcher and no table.** A
+door at rest jumps to `KERNEL_SEG:<basic body>`; while a module is mounted its
+four operand bytes name that image's segment and landing pad. The jump is a
+JUMP, so the caller's own near return address is never touched, no register is
+banked and nothing is pushed: the basic Dock runs at the stack depth it always
+had. The doors were `jmp far [dkv + 4i]` through a 56-byte table until kernel
+size pass 25 (42 resident bytes more, and 42 guest cycles a call, measured,
+where the immediate form is about 22, predicted from its clocks and fetch
+bytes; the index-in-BP router before that was 227). `dkv` is the first door's
+operand now and the rest follow `DKI_STEP` (5) apart.
 
-**The module owns both halves of the table.** `mod_fp` entry 0 is `dkx_hook`,
+**This is self-modifying code, and the owner allowed it on the condition that
+it causes no issue (2027-01-01).** Each place it could have:
+
+| case | why it is clean |
+|---|---|
+| the ROM, the HMA, the mono slide (§2.10) | all three take `.cold`; the doors are `.text`, which is RAM and never moves |
+| kern_mega in protected mode | the writes go through DS, the writable alias over the kernel's segment, never through CS. A module the boot hooked in real mode is renamed at the switch by `mega_mods_fix` and `mega_modhi`, which step the doors by `DKI_STEP` as they step `thv` by 4 |
+| the prefetch queue | the writer is the module's own code in another segment, and its `retf` empties the queue before any door can run |
+| pre-emption | the gfx lock, as for the table: the hook and the unhook run at boot or on the UI task under the lock, every caller of a door holds the lock or is the UI task, and no ISR calls one. Nothing can be at a door between its two word writes |
+| a hibernation image | the same four bytes a slot, in the same segment, that the table held. A live module is a pinned claim saved with them |
+| the module's drop | `dkx_unhook` writes every door back before `mod_drop` frees the claim |
+
+`os88marty.py verify` names the doors when they differ from `kernel.bin`.
+
+**The module owns both halves of a door.** `mod_fp` entry 0 is `dkx_hook`,
 which writes this image's landing pads in, and entry 1 is `dkx_unhook`, which
 writes the kernel's own bodies back and forgets an open strip on its way out;
 `dock_apply` (`dkf_apply` until kernel size pass 13, when it became
@@ -74880,7 +74903,7 @@ writes the kernel's own bodies back and forgets an open strip on its way out;
 calls each directly, so neither needs a kernel entry point. A module is refused unless it was assembled with this very
 kernel — build number and layout stamp both (§2.8.2) — so its copy of the
 basic table is not a guess about the kernel's offsets, it *is* them. That is
-what lets the kernel store the basic table once, as `dkv`'s rest state, with
+what lets the kernel store the basic set once, as the doors at rest, with
 no second copy to restore from and no per-operation trampoline to carry an
 index the module no longer needs. `mod_disarm` rests both entries on
 `mod_gone`, so calling one with nothing mounted is a refusal rather than a
@@ -74893,8 +74916,8 @@ reading a list, and each pad refuses to assemble anywhere but at its own
 index. Only the kernel's half, whose bodies are wherever they are, is a
 table.
 
-**A slot's basic body is the whole guard.** Five operations exist only while a
-module is mounted (a hidden strip's tick, an open hole); their slots rest on
+**A door's basic body is the whole guard.** Five operations exist only while a
+module is mounted (a hidden strip's tick, an open hole); their doors rest on
 `dkb_ret`/`dkb_clc`, so the kernel-side `[dock_auto]` and `[gfx_hole]` tests
 that used to stand in front of them — and which `dkx_pass`, `dkx_hole_sub` and
 `dkx_hole_win` each make again for themselves — are gone. Kernel
@@ -79918,6 +79941,46 @@ divisor 0 before it leaves protected mode and puts `[spk_n]` back when it
 returns: the play pauses for the call, as it must, since its ISR cannot run
 in real mode. The native floppy path and HDD.DRV's PIO stay in protected
 mode with interrupts on, so the play goes on through those.
+
+##### 34.11.1.2 `PKG_GUARDS=1`: the guards a trusted package does not need
+
+**No shipped kernel checks what a package passes it, and one define puts the
+checks back.** The owner, 2027-01-01: *"Gate them instead of removing them
+entirely; since we control all of our code so far, we can fix our bugs instead
+of needing to guard against bad code, but if the OS ever does start getting
+external apps it would be nice to have a single define to flip instead of
+having to go rewrite them all."* `make PKG_GUARDS=1` is that define
+(`-DPKG_GUARDS`, every kernel). With it, every routine of all four kernels
+assembles to the bytes it had before kernel size pass 25; the `buildmatrix`
+row builds kern_big, kern_small and kern_mega that way. Without it the kernels
+are smaller by 80 (kern_big, kern_emu, kern_mega) and 40 (kern_small).
+
+Behind it:
+
+| guard | where | what a shipped kernel does instead |
+|---|---|---|
+| `OSAPI_TASK_SPAWN`, `OSAPI_TASK_ALIVE`, `OSAPI_FSX_RUN`: BX is inside `wm_wins` and record-aligned | `inst_wchk` | asks `inst_of_win` whose window it is, and that the owner is live. A BX that is no window can fault in `wm_ptr2idx`'s `div` or name another window |
+| `OSAPI_TASK_SPAWN`, `OSAPI_FSX_RUN`: the window's owner is the caller's own segment, and the entry is inside its image and bss | `inst_pkg_fence` | nothing: the name is `inst_wchk`'s |
+| `OSAPI_FSX_RUN`: the `FSXF_RATE` hook is inside the same image and bss | `fsx_run` | nothing |
+| a relocation proc that claims, frees, regrows or compacts inside the walk that called it (§66.3 rule 3) | `mem_claim_x`, `mem_free_x`, `mem_regrowp`, `mem_compact` | nothing: the proc breaks the map. The calls of every proc under `apps/` and `drivers/` were walked when the guards went, and none makes such a call |
+
+**`mem_avail`'s `[mem_cp_busy]` test looks like the last row's and is not.**
+The compactor runs the machine with that byte up while it waits for the
+workers to park (`inst_park_req`), so a worker with every right to ask arrives
+there, as the Task Manager's sample does. Without the test its question would
+overwrite the pass's rank, and a walk already turned round would answer it
+wrong. It stays in every kernel. A worker's claim, free or regrow in that gap
+was refused too, a free leaving its claim behind until the package closed;
+those succeed now. No walk is standing in the gap, and the pass plans again
+after it.
+
+**Not behind it, and never to be**: a check on a byte read off a disk, out of
+`SYSTEM.CFG` or out of a package's FILE (§19, §20.2); a guard on the kernel's
+own mistakes, such as the stack canary; and a refusal that is an answer, such
+as a full task table, a second worker, an undefined `OSAPI_FSX_RUN` flag (how
+a package asks whether this kernel has one) or a window already closed.
+
+A new check on a package's arguments goes behind this define or is not written.
 
 #### 34.11.2 The library
 
@@ -117199,9 +117262,9 @@ everything (§53.6) and returns CF=0 to the callback.
 
 Refusals, CF=1, one predicate each: already inside a bracket; the file
 dialog is up (`[fdlg_win]`); the running task is not task 0 (a worker may
-not enter); the ownership fence — the same test as `inst_pkg_spawn`'s: BX
-must be a live package instance's window whose segment is the caller's own
-DS, and AX must lie inside its image+bss. Undefined flag bits in CX also
+not enter); BX not a live instance's window - and, on a `PKG_GUARDS=1` kernel
+(§34.11.1.2), the whole of `inst_pkg_spawn`'s ownership fence: a package's
+window whose segment is the caller's own DS, and AX inside its image+bss. Undefined flag bits in CX also
 refuse, so the word stays extensible.
 
 Why a bracket and not an enter/exit pair like `wm_fullscreen`: a latch that
@@ -118296,7 +118359,11 @@ a 640x480x8 record (`kern_big`, `kern_emu` and `kern_mega`; `kern_small` has
 no VESA). It is the one id whose bit is not a function of `[vid_kind]` alone:
 `fsx_caps` strikes bit 9 from the VGA and VESA rows unless `[vid_avail]`'s
 `VID_A_VBE8` is lit - the fact `vx_boot_x` publishes at attach (SPEC.md
-120.16).
+120.16). On kern_mega it is struck inside a real-mode bracket too (53.2.3),
+where `fsx_mode` refuses it: one strike, in `fsx_krow`, for both answers.
+Until kernel size pass 25 `fsx_mode` refused it there and `fsx_caps` did not.
+`OSAPI_FSX_CAPS` is not one of a real-mode bracket's kept cells, so no package
+could read the old answer.
 
 The EGA column is the **CGA-compatible modes and its own mode 0Dh**
 (§39.24). Mode 10h has no `FSXM_*` id — a fullscreen mode the desktop is
@@ -118334,7 +118401,7 @@ nothing a 0Dh bracket did to an EGA outlives it.
 id n; bit 15 is `FSXC_PAGE1`, §53.10.2, not an id), DL = `vid_kind`; callable from any context, lock held or not (the
 `osapi_video` precedent), so an app can grey its mode menu per §47
 *before* entering. The masks: VGA 0x1EF (0x3EF with VESA.DRV attached and a 640x480x8 mode in
-its table, 120.16), CGA 0x00F, HERC 0x011, EGA 0x02F.
+its table, 120.16, and on kern_mega no real-mode bracket up), CGA 0x00F, HERC 0x011, EGA 0x02F.
 On kern_small, which has no VGA renderer and never answers `VID_VGA` (a VGA
 card runs there as a CGA), the table's VGA slot holds the CGA's 0x00F, so no
 kind offers ids 5-8 and `fsx_mode`'s row and BIOS-mode tables stop at id 4
@@ -129726,7 +129793,8 @@ package worker is not. NO-PINNING-PLAN K9 is that case.
    keep it in** — and, between calls, re-read your base at each use rather
    than carrying a derived pointer across a claim.
 3. **Do not claim, free, resize, yield, draw, sleep or touch a file slot.** It
-   runs inside the allocator, with task switching paused, mid-walk. The
+   runs inside the allocator, with task switching paused, mid-walk. A shipped
+   kernel does not check (§34.11.1.2). On a `PKG_GUARDS=1` kernel the
    `[mem_cp_busy]` re-entry guard makes the first three *bounded* rather than
    permitted: while it is raised `mem_claim` (every entry, and the shed behind
    it), `mem_free` and `mem_regrow` all answer CF=1 without touching the map.
@@ -149890,7 +149958,8 @@ the resident bytes — kernsize is the figure to quote (§76.14.11).
 
 #### 76.14.2 Five doors, `thv`
 
-`DOCK.DRV`'s mechanism (§30.5) with the same reasoning. `thv` is a table of
+`DOCK.DRV`'s mechanism as it was before its doors were patched in place
+(§30.5), with the same reasoning. `thv` is a table of
 five far pointers whose resting values are the kernel's own bodies; the
 module's one entry writes its own bodies in (`CF = 0`) or the kernel's back
 out (`CF = 1`) — it knows them because a module is refused unless it was
@@ -249277,7 +249346,8 @@ its fill past the row copy, at `FSI_MODE`; on kern_mega it then puts A000h's
 selector (`[k_vsa]`) over `FSI_SEG`, as `mega_vwalk` does for every row of
 `fsx_mtab`. Pages: one (`FSI_PAGES` = 1);
 `OSAPI_FSX_PAGE` refuses it. **kern_mega, bracket in REAL mode
-(`FSXF_REAL`, 53.2.3): id 9 refuses (CF = 1)** - the image is reached through
+(`FSXF_REAL`, 53.2.3): id 9 refuses (CF = 1)**, its bit struck from
+`fsx_caps`' mask with it (`fsx_krow`) - the image is reached through
 an LDT selector pair that real mode cannot load, and the kernel's own `4F02h`
 would run on the task stack above. This is a GAP and not a design: closing it
 is a real-mode hop for the call (the driver's `vx_stktop` idiom in `.text`)

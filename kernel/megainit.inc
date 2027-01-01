@@ -352,11 +352,7 @@ mega_xminit:                        ; (the table empty: mega_mxtinit zeroed
 ; disarmed slot (mod_gone, KERNEL_SEG) is already right. mod_fpr's
 ; arithmetic, inline: that one is `.cold`.
 mega_mods_fix:
-    push ax
-    push bx
-    push cx
-    push dx
-    push di
+    pusha                           ; (once, at the switch: 286 code)
     mov bx, mod_tab
 .r:
     cmp bx, mod_tab_end
@@ -374,31 +370,27 @@ mega_mods_fix:
     sub cx, di
     shr cx, 2
     jcxz .n
-.s:
-    cmp [di+2], ax
-    jne .k
-    mov [di+2], dx
-.k:
-    add di, 4
-    loop .s
+    mov bp, 4
+    call mega_modhi.t               ; each slot naming it: its code half
 .n:
     add bx, MODR_SIZE
     jmp short .r
 .done:
-    mov di, dkv                     ; ...and the two vector tables a module
+    mov di, dkv                     ; ...and the two vector sets a module
     mov cx, DKI_N                   ; writes ITSELF into with `mov reg, cs`
-    call mega_vfix                  ; (DOCK.DRV's dkv, WIN95.DRV's thv): right
+    mov bp, DKI_STEP                ; (the Dock's doors, whose pointers are
+    call mega_vfix                  ; code bytes, and WIN95.DRV's thv): right
     mov di, thv                     ; in protected mode, a real-mode segment
     mov cx, THV_N                   ; if the boot hooked them
+    dec bp                          ; (thv is a plain table: 4 apart)
     call mega_vfix
-    pop di
-    pop dx
-    pop cx
-    pop bx
-    pop ax
+    popa
     ret
+%if DKI_STEP != 5
+  %error "the `dec bp` from DKI_STEP to thv's 4 (twice in this file)"
+%endif
 
-; DI = a table of CX far pointers: every segment that is a claim's base - a
+; DI = CX far pointers, BP bytes apart: every segment that is a claim's base - a
 ; module image's - becomes that claim's CODE half. Clobbers AX, CX, DI, flags.
 mega_vfix:
     push dx
@@ -409,7 +401,7 @@ mega_vfix:
     sub dx, 8
     mov [di+2], dx
 .k:
-    add di, 4
+    add di, bp
     loop .l
     pop dx
     ret
@@ -923,12 +915,14 @@ mega_modhi:
     je .n                       ; refused: it stays low, hooks and all
     sub ax, 8                   ; AX = the code half the tables hold
     pushf                       ; ...and in the two tables a module writes
-    cli                         ; ITSELF into (DOCK.DRV's dkv, WIN95.DRV's
+    cli                         ; ITSELF into (the Dock's doors, WIN95.DRV's
     mov di, dkv                 ; thv), each far pointer that named the alias
     mov cx, DKI_N               ; names the pair. A module loaded in protected
-    call .t                     ; mode moves before it hooks and never needs
-    mov di, thv                 ; this; one the BOOT loaded hooked in real
-    mov cx, THV_N               ; mode
+    mov bp, DKI_STEP            ; mode moves before it hooks and never needs
+    call .t                     ; this; one the BOOT loaded hooked in real
+    mov di, thv                 ; mode
+    mov cx, THV_N
+    dec bp
     call .t
     popf
 .n:
@@ -936,12 +930,12 @@ mega_modhi:
     cmp bx, mod_tab_end
     jb .l
     ret
-.t:
+.t:                             ; CX far pointers from DI, BP apart: AX -> DX
     cmp [di+2], ax
     jne .k
     mov [di+2], dx
 .k:
-    add di, 4
+    add di, bp
     loop .t
     ret
 

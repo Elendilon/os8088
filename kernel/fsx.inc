@@ -219,7 +219,8 @@ fsx_caps:
 ; FSXM_VBE8's BIT IS STRUCK HERE (SPEC.md 120.16), for fsx_caps' answer and
 ; fsx_mode's test alike: it sits in the VGA's and VESA's rows, and it is a
 ; fact only while VID_A_VBE8 is lit - ONE bit of [vid_avail], lit by the
-; attach's VXV_FSX ask and cleared by the detach with VID_A_VESA. Asked of
+; attach's VXV_FSX ask and cleared by the detach with VID_A_VESA - and, on
+; kern_mega, while no real-mode bracket is up. Asked of
 ; every row: no other row has bit 9, so the `and` changes none of them.
 ; (fsx_vbeok and the 7-byte fsx_vbe it read went in size pass vsp1 round 2;
 ; the two row fetches and the two strikes became this in kernel size pass
@@ -239,7 +240,14 @@ fsx_krow:
     mov bx, [bx+fsx_capstab]
  %ifdef VID_EXT
     test byte [vid_avail], VID_A_VBE8
-    jnz .nv
+%ifdef KERN_MEGA
+    jz .strike
+    cmp byte [fsx_rmode], 0     ; ...and in a REAL-MODE bracket, which cannot
+    je .nv                      ; reach the image (SPEC.md 120.16 - a gap said
+.strike:                        ; where it is): fsx_mode's own test until
+%else                           ; kernel size pass 25, so fsx_caps offered an
+    jnz .nv                     ; id there that fsx_mode refused
+%endif
     and bh, ~(1 << (FSXM_VBE8 - 8)) & 0xFF
 .nv:
  %endif
@@ -395,10 +403,13 @@ fsx_run:
     jne fsx_rfail
     call inst_pkg_fence         ; the ownership fence (SPEC.md 53.1), which is
     jc fsx_rfail                    ; inst_pkg_spawn's and now shared with it: BX
-                                ; bounded, a live package instance whose
-                                ; segment is the caller's own DS, and AX an
-                                ; entry inside its image+bss.  DI = the record
+                                ; a live instance's window, DI = its record -
+                                ; and under PKG_GUARDS=1, BX bounded, its
+                                ; segment the caller's own DS, and AX an
+                                ; entry inside its image+bss
 %ifdef KERN_BIG
+ %ifdef PKG_GUARDS              ; (SPEC.md 34.11.1.2: a shipped kernel trusts
+                                ; the hook, as it does the entry)
     test cl, FSXF_RATE
     jz .nohook
     pop dx                      ; the hook - the caller's DI, which is the
@@ -406,6 +417,7 @@ fsx_run:
     cmp dx, [di+I_SIZE]         ; as the entry is: inside the SAME instance's
     jae fsx_rfail                   ; image+bss (DX is the fence's scratch, dead
 .nohook:                        ; here)
+ %endif
 %endif
 %ifdef KERN_MEGA
     cmp byte [ss:mega_pm], 0    ; THE REAL-MODE BRACKET (SPEC.md 53.2.3): its
@@ -744,16 +756,8 @@ fsx_mode:
                                 ; pass 25, -1; CL <= 10, so CH is untouched
                                 ; and a 286's five-bit count is the same).
                                 ; Id 9's bit is a FACT by now: fsx_krow
-                                ; struck it without the driver
-%ifdef VID_EXT
-%ifdef KERN_MEGA
-    cmp al, FSXM_VBE8           ; (kern_mega: and not in a REAL-MODE bracket,
-    jne .fact                   ; which cannot reach the image - SPEC.md
-    cmp byte [fsx_rmode], 0     ; 120.16 - a gap said where it is)
-    jne fsx_mfail
-.fact:
-%endif
-%endif
+                                ; struck it without the driver, and on
+                                ; kern_mega inside a real-mode bracket
 
                                 ; **NO KERNEL CHROME SURVIVES INTO A FOREIGN
                                 ; MODE** (SPEC.md 12.8.5) - and nothing has to
@@ -1694,7 +1698,9 @@ fsx_rtick:
 .tskip:                         ; a NESTED tick: no chain, no driver tick (the
                                 ; tails sit here, inside every jump's short
                                 ; reach - kern_mega size pass 3)
+%ifdef STK_DIAG
     inc word [sch_chskip]
+%endif
     inc word [ticks]            ; ...and falls into its own EOI
 %endif
 .eoi:

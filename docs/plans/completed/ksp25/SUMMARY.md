@@ -183,24 +183,58 @@ granule (m-desk).
 
 ## LEFT FOR THE OWNER
 
-Trades the notes put to the owner, none built (bytes saved, then the price):
+The owner has since decided four of them (2027-01-01), built on
+`ksp25-trades`:
+
+* **The Dock's fourteen far doors as patched jumps** (desk): *"If the self
+  modifying code doesn't cause an issue, this is ok."* BUILT, -42 `.text` on
+  kern_big, kern_emu and kern_mega (kern_small has no such doors). Every place
+  the code runs was checked and none is an issue: SPEC.md 30.5's table.
+* **The two diagnostic counters behind their knob** (sched 1): *"They can be
+  gated off from released kernels yes."* BUILT behind `STKDIAG=1`, whose panel
+  reads one of them: -12 on kern_big, kern_emu and kern_small, -16 on
+  kern_mega (its real-mode tick counted too). No row read either; the field
+  note that tells a reader to watch `[sch_chskip]` names the knob now.
+* **`fsx_caps` inside kern_mega's real-mode bracket** (vid): TAKEN, -4 `.text`
+  on kern_mega, because it makes the answer MORE truthful: id 9 is struck from
+  `fsx_caps`' mask where `fsx_mode` refuses it, by one test for both. No
+  shipped package uses id 9 or can ask there (`OSAPI_FSX_CAPS` is not a kept
+  cell of that bracket).
+* **The `[mem_cp_busy]` guards (mem 1) and the package-argument guards on
+  TASK_SPAWN / TASK_ALIVE / FSX_RUN (sched 2)**: *"Gate them instead of
+  removing them entirely ... a single define to flip"*. BUILT behind
+  `make PKG_GUARDS=1`, off in every shipped kernel: -80 on kern_big, kern_emu
+  and kern_mega (52 `.text`, 28 `.cold`), -40 on kern_small. SPEC.md
+  34.11.1.2 lists what is behind it. **`mem_avail`'s test (14 of mem's 35) is
+  NOT**: it is reached by a legitimate worker while the compactor waits for
+  the park, so it guards the kernel's own pass.
+
+The four were checked together: 50 soak rows on kern_big, kern_small and
+kern_mega (Bochs), `buildmatrix` with the new `pkgguards` rows, and two one-off
+boots no row makes: a hibernate and resume with DOCK.DRV mounted (kern_big),
+and a kern_mega boot with a saved left Dock, whose doors the switch renames.
+All passed.
+
+Package-argument checks that could go behind `PKG_GUARDS` next, not built
+(bytes estimated from the instructions): `wm_band`'s edge and width, 10;
+`osapi_dsk_cache_x`'s width, 8; `toast_say`'s printable-only filter, 8;
+`drv_task_x`'s entry past the header, 5; `fsx_run`'s `FSX_RATE_MIN`, 5;
+`fsx_mode`'s and `fsx_wait`'s id, 4 each; `wm_cursor`'s and `cur_shape_set`'s
+shape, 4 each; and in SERIAL.DRV, not resident, the ring's segment and bound,
+about 20.
+
+Trades the notes put to the owner and still open, none built (bytes saved,
+then the price):
 
 * kern_big's blob to six sectors, the status line in `.boot3`: a sector less
   before the bar, +430 `.boot3` and 512 bytes of boot-time lift (boot 1).
 * kmain's tail into `.boot3`: -30 on every kernel, and the first desktop
   frame is drawn before the heap is compacted (core 2).
-* The Dock's fourteen far doors as patched jumps: -42, self-modifying (desk).
-* The `[mem_cp_busy]` guards against a relocation proc that claims or frees:
-  -35 (mem 1). The package-argument guards on TASK_SPAWN / TASK_ALIVE /
-  FSX_RUN: about -30 (sched 2).
-* Two diagnostic counters behind their knobs: -12 on every kernel (sched 1).
 * Speed for bytes: `drv_blk_call_x` -12 for 51 cycles a block call (drv);
   `dsk_clus2lba_x` -6 for 60 clocks (disk-a); the decoder's feed tests -13
   (load); three UI-pass tests -15 (ui); `wm_clip_t1` -10 and `wm_su_owed` -5
   (wm-b); kern_mega's 4-byte exception stubs -16 (mega-a 1), the floppy's
   write-flag mirror -10 (mega-d 1), `mega_ldt_alloc` and `mx_maxrun` -13
   (mega-e); HIBER.DRV `hbm_extat` -6 for 32 to 129 ms a resume (m-hiber).
-* `fsx_caps` offering a mode `fsx_mode` refuses inside a real-mode bracket:
-  -4 on kern_mega and a changed answer (vid).
 * Whether kern_mega's parity should be gated in `t_hotpar.py`: every later
   cut would then owe it a pad.
