@@ -58,6 +58,14 @@ The three open claims: (1) `fcp_lnext`'s `.gone` leaves AL = 0, which is
 the base repeated; (3) `fcp_srcclus` is the door's old two calls. What it does
 not run is the disk layer under those calls: the rows do.
 
+**DEFECT, fixed** (the harness's finding, its own commit): an EMPTY file
+copied by Paste or by `OSAPI_FILE_COPY` was created TWO bytes long on kern_big,
+kern_emu and kern_mega. `fcp_xfer`'s "0 bytes after the first chunk" test
+loaded `FERR_IO` into AX before it asked `[fcp_made]`, and a FIRST chunk of 0
+fell through it into `mov [fcp_flen], ax`. The count is stored first now
+(`.cold` -2). `t_filecp.py --no-empty` leaves that one case out and is equal
+against the base.
+
 ## BASE AND TIP
 
 Base (assembled): kern_big `.cold` 37,461; kern_emu 37,325; kern_mega 50,162;

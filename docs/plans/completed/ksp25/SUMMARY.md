@@ -166,6 +166,12 @@ Every one is in its area's DEFECTS FOUND, with the routine and the fix.
 | `gfx-softgfx` (softgfx.inc S1-S7) | `.text` -76 big / emu / mega, -70 small; every 1bpp fill, save, restore, span and blit faster | `t_softgfx.py`, 14 planted breaks |
 | `assoc`'s batch B (filecp.inc) | `.cold` -50 big / emu, -59 mega; FILECP.DRV -44 image / -28 packed (kern_small) | `t_filecp.py`, 8 planted breaks |
 
+And one defect `t_filecp.py` found, fixed in a commit of its own: **a copied
+EMPTY file arrived two bytes long** on kern_big, kern_emu and kern_mega
+(`fcp_xfer` loaded `FERR_IO` = 2 over the first chunk's count of 0 before it
+stored it, so the create wrote two bytes of the copy buffer). `.cold` -2;
+`fcpcopy` copies an empty file now and compares it.
+
 What is left has its text in `wip/`, and `wm_timer` is in `wm-a.md`:
 
 | | est. | why not |

@@ -1994,15 +1994,20 @@ fcp_xfer:
 %endif
 .jerr:
     jc .err
-%ifdef KERN_BIG
+    mov FCV(fcp_flen), ax       ; (ahead of the test: a copy that stops here
+%ifdef KERN_BIG                 ; never reads it)
     or ax, ax                   ; 0 bytes AFTER the first chunk is a source
     jnz .got                    ; that shrank under the copy (a host file
-    cmp byte [fcp_made], 0      ; rewritten, a disk swapped): the cursor would
-    mov ax, FERR_IO             ; never reach the size and the loop would spin
+    cmp [fcp_made], al          ; rewritten, a disk swapped): the cursor would
+    mov al, FERR_IO             ; never reach the size and the loop would spin
     jne .err                    ; for ever, so it is a short source, and .err
-.got:                           ; deletes the partial copy (SPEC.md 22.5)
-%endif
-    mov FCV(fcp_flen), ax
+.got:                           ; deletes the partial copy (SPEC.md 22.5). 0
+%endif                          ; bytes AS the first chunk is an EMPTY FILE,
+                                ; created with the 0 banked above: the code
+                                ; was loaded over AX before the count was
+                                ; stored, so an empty file arrived FERR_IO =
+                                ; 2 bytes long, the buffer's (kernel size
+                                ; pass 25; fix-harness/t_filecp.py)
     call fcp_gofd               ; the destination, with the chunk in hand
     jc .err
     cmp byte [fcp_made], 0      ; the FIRST chunk creates: that arm is past
