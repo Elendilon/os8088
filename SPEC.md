@@ -268588,7 +268588,7 @@ timing moves when the kernel is rebuilt (docs/FIELD-NOTES.md 61).
 the recorder and is entered at 0000:7C00), adds `BOOTREC.SYS` and
 `BOOTLOG.TXT`, drops drivers a machine under test does without (`DROP`,
 `DROP2`), and writes the `.json` that names the report's numbers. The recorder
-takes 48KB off the top of memory and int 12h, then:
+takes 56KB off the top of memory and int 12h, then:
 
 1. **a hardware page**: CPU, ROM date and model, option ROMs, ports (reads
    only), what the ROM answers to the kernel's own questions (int 15h
@@ -268611,13 +268611,7 @@ takes 48KB off the top of memory and int 12h, then:
    they stand still while a program holds the screen (`[fsx_task]`). Each
    field is written as it happens, so **a freeze with interrupts off leaves
    its place on the glass**;
-5. **the HLT test** (`H` on the menu; `N` is its control, a `nop` for the
-   `hlt`): before a byte of os8088 is read, with every vector the ROM's own but
-   the CPU faults', `sti` / `hlt` for ever, each register and the 32 words
-   above SP checked after every wake, for four minutes with the 8253 as the
-   ROM left it and then in os8088's mode 2. It says whether a machine that
-   dies out of the idle `hlt` does so without us (docs/FIELD-NOTES.md 79);
-6. **the report**, on a text screen: 30 s without a step or a BIOS call in the
+5. **the report**, on a text screen: 30 s without a step or a BIOS call in the
    boot (3 minutes without a step), 2 minutes without an `int 16h` poll once
    `ui_task` ran, a CPU fault (0, 6, 7, 0Dh told from IRQ5 by the 8259), a
    stray `INT 3`, or Ctrl and both Shifts. Four pages, then written to
@@ -268664,6 +268658,51 @@ its old vector, so each new hook gets a front of its own (`irqhook`).
 spin|cli|ud:LABEL` makes a run stop on purpose; `tests/bootrec.py` is that.
 Every hook costs a little: a tick is some milliseconds longer on an 8 MHz 286
 and more on an 8088, so a freeze that needs exact timing may move.
+
+#### 127.6.1 The automatic session (`make debugauto`)
+
+`build/debug-auto{-720,}.img`, `os88bootrec.py wrap --auto`: the same recorder
+on a disk with no programs, for a user there is time for ONE round with. The
+menu has `A`, which starts by itself: fourteen tests, one after another, each
+result on the floppy before the next, about 30 minutes with nobody there.
+`DROP`'s and `STRIP`'s files make the room; every other driver stays, so the
+boot is the shipped disk's. At 360KB there is not the room.
+
+**`AUTOLOG.TXT`'s first sector is the state**, one line a test (`a=P 00000640
+why=00 rep=-`), written when a test starts (`>`) and when it ends: `P` it ran
+its time, `X` it ended in a report. So a machine that hangs hard costs one turn
+of its power switch: the boot finds a `>` nobody finished, makes it `H`, and
+goes on with the next test.
+
+| | what runs |
+|---|---|
+| a b | **no os8088**: `sti`/`hlt` with the ROM's handlers; 18.2 ticks a second, then 291 with the 8253 in mode 2, as os8088 has it |
+| c | our int 08h, which looks at the frame the CPU pushed; no ROM; 1165 a second |
+| d e f | `sch_isr`'s shape: nine pushes, the ROM called from the chain's own stack, SP in BX, at the addresses kern_big's idle task and chain have; 18.2, 291, and 291 with every other line masked |
+| g | `e` with a `nop` for the `hlt`: the control |
+| h | **os8088**, two minutes of desktop, as it is |
+| i j | ...the CPU taken for an 8088; IRQ3 masked |
+| k l m | ...only the timer may end a `hlt`; the ROM's int 08h never entered; the CPU's cache flushed either side of the `hlt` |
+| n | `h` again, and the screen asks for somebody on the arrow keys |
+
+In a to g every register and the 32 words above SP are checked after every
+wake, and SP and BX across the ROM's int 08h. A fault, or os8088's time being
+up, writes the four pages into `AUTOLOG.TXT` (room for nine), **the first two
+faults in os8088 a dump each** (`DUMP1.BIN`, `DUMP2.BIN`: 0000:0000 up for
+112KB - the vectors, the kernel, its stacks - and all the recorder holds), and
+the PC restarts by int 19h with the BIOS's vectors, data area, timer and masks
+put back: `FFFF:0000` warm can fail the XT ROM's timer test (`101`) and halt.
+
+**Two things every mode of the recorder has since**: the last 512 interrupt
+edges are kept whole (mark, `CS:IP`, FLAGS, `SS:SP`), and a handler's return is
+matched to the frame that stood where SP says it is. A return that matches none
+is reported there and then - *an interrupt handler came back with a wrong SP* -
+and not at whatever the next return runs into.
+
+`python3 tools/os88bootrec.py auto X.json DIR|IMAGE` prints the table, the
+reports of the tests that did not run to their end (`--all`: every one), and
+for each dump the last edges with names, the interrupt stacks, and the kernel's
+code against what was built. `tests/bootauto.py` is the row.
 
 ## 128. Wire Arena — a text-mode arena shooter (`apps/wirearena/`, `WIRERENA.O88`)
 

@@ -4811,7 +4811,7 @@ nothing waited.
 same in REDLINE's two `int 15h` calls. The reporter ran the fixed 360KB disk on
 the 5155 and it works.
 
-## 79. The same 5155 and 286 card: hard freezes in the OS about 25 seconds after each boot (OPEN - it needs the idle `hlt`; whether the card or os8088 is at fault is the HLT test's to say)
+## 79. The same 5155 and 286 card: hard freezes in the OS about 25 seconds after each boot (OPEN - it needs the idle `hlt`; whether the card or os8088 is at fault is the automatic session's to say)
 
 **Reported 2026-12-30**, note 78's reporter, on that fix's kernel: three hard
 freezes - *"once accessing A:"*, *"second time playing solitaire"*, *"third
@@ -4844,10 +4844,13 @@ as the `hlt` being the fault. With the `nop` the interrupts land on the same
 address and the same stack and run the same handlers, and DOS and Windows 3.0
 run on the card, apparently without halting: both point at the card. But the
 card wakes from a `hlt` thousands of times before it fails, and taking the
-`hlt` out could as well hide a fault of ours. The recorder's HLT test (menu
-`H`, and `N` its control; SPEC.md 127.6) runs the loop with the ROM's handlers
-and nothing of ours in the machine. If it fails there, the card cannot halt;
-if it does not, the fault is ours to find.
+`hlt` out could as well hide a fault of ours. The recorder's automatic session
+(`make debugauto`, SPEC.md 127.6.1) asks the whole question in one round: the
+loop with the ROM's handlers and nothing of ours in the machine, then in
+`sch_isr`'s shape one step at a time, then os8088 with one thing changed at a
+time, each crash dumped to the disk. If `a` or `b` fails, the card cannot halt;
+if `a` to `f` pass and `h` does not, the fault is ours, and which of `i` to `m`
+ran says where.
 
 **A workaround was written and NOT taken**, so that the cause is not hidden
 before it is known: `sch_idle_start`, boot-only, writing `nop` over the

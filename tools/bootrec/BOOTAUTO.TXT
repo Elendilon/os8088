@@ -1,0 +1,30 @@
+os8088 AUTOMATIC TEST DISK
+
+This disk tests the PC by itself and writes what it finds onto itself. It
+has no programs on it. It does not write to your hard disk.
+
+1. TAKE THE DISK'S WRITE PROTECTION OFF. It has to write.
+
+2. Boot from it. On the first page press A. (It starts by itself after a
+   minute and a half.)
+
+3. Leave it alone for about 30 minutes. It runs 14 tests, a to n: the
+   first ones without os8088, then os8088 two minutes at a time. It
+   restarts by itself between them. A test that crashes is what we are
+   looking for; it saves the crash, restarts and goes on.
+
+4. If nothing on the screen changes for 5 minutes, switch the PC off and
+   on with the disk in the drive. It goes on with the next test. Do this
+   as often as it needs.
+
+5. The last test, n, beeps and asks for you: when the desktop comes up,
+   keep moving the pointer with the arrow keys until the PC restarts.
+   (If nobody is there it runs without you.)
+
+6. It is done when the first page says TESTS FINISHED.
+
+Please send: AUTOLOG.TXT, DUMP1.BIN and DUMP2.BIN from this disk, or an
+image of the whole disk. No photographs are needed.
+
+If the card has a switch for its speed or for the 8088, tell us how it
+was set.

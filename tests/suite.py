@@ -12110,6 +12110,16 @@ SOAK = [
         "8s is 7.2 measured.",
         needs=("86box",),
         wants=("build/os8088.img", "build/apps.img", "build/kernel.map")),
+    Row("bootauto", "soak", py("tests/bootauto.py"), 60.0,
+        "THE RECORDER'S AUTOMATIC SESSION (SPEC.md 127.6.1), on 86Box's IBM XT "
+        "with a 286 and a 720KB drive, every test 1/64th of its length. Leg "
+        "one: a fresh disk, os8088 made to run into an invalid opcode: the "
+        "seven bare tests pass, h's report and dump are on the FLOPPY, and the "
+        "PC restarts by itself into i. Leg two: a disk switched off in m: m is "
+        "called hung, n runs its time, and the disk says it is finished. Red "
+        "with autochk leaving the unfinished test's mark alone",
+        needs=("86box",),
+        wants=("build/os8088-720.img", "build/kernel.map")),
     Row("xt286boot", "soak", py("tests/xt286boot.py"), 8.0,
         "SPEC.md 41.12.1, docs/FIELD-NOTES.md 78: a 286 CPU card in an IBM XT. "
         "The XT's 11/08/82 ROM refuses INT 15h AH=88h with RETF 2, IF clear, "
