@@ -56911,7 +56911,7 @@ allocated and cascaded by `app_launch` and handed to `fm_kinit` in DI:
 | 11 | `FS_MOK` b | 1 = that listing came from a fully successful mount |
 | 12 | `FS_VIEW` b | 0 = list view, 1 = icon view |
 | 13 | `FS_EDIT` b | status-line editor: 0 = off, 1 = new folder, 2 = rename, 3 = delete confirm, 4-7 the two-line prompts, 8 = a Save chooser's name box (§38.5) |
-| 14 | `FS_2UP` b | 1 = this window's last paint left a two-line prompt's first line up in the row area (§22.20.1) |
+| 14 | `FS_2UP` b | non-zero (0FFh) = this window's last paint left a two-line prompt's first line up in the row area (§22.20.1); read for zero alone |
 | 15 | `FS_IOFH` b | the high byte of where the icon slots start in this window's own cache, 0 = it has none (§22.6.1) |
 | 16 | `FS_VSEG` w | this window's listing-cache claim (§50.2), 0 = none |
 | 18 | `FS_VKB` b | how many KB that claim actually is (§22.6) |
@@ -60112,8 +60112,8 @@ right while the prompt is up and the edge is missing only once it has gone.
 cells, which reaches `[fm_rgt] - 5` — correct on the status line, where the
 bar has already stopped, and wrong in the row area, where it erased the bar's
 frame, its track and its lower arrow. `fm_stat_row` is the same body with
-`FM_SB_W` of extra right inset; `[fm_statin]` carries it, so there is one
-truncation and not two that have to agree.
+`FM_SB_W` of extra right inset: each of the two entries loads its own inset
+(and its own row), so there is one truncation and not two that have to agree.
 
 **And clicking away left it there for ever.** Escape had a fallback
 (`.cancelfull`, docs/FIELD-NOTES.md 17.1) and the click path did not: it banks
@@ -130707,7 +130707,11 @@ whose `FS_VSEG` equals the old base — because the compactor knows a claim and
 not a window, and no two live windows share a listing (it walked the Disk
 instances until kernel size pass 21). A free block's stale `FS_VSEG` may be
 re-pointed with it, which nothing reads: `fm_kinit_x` stores 0 over it before
-a new window uses the block.
+a new window uses the block. **The mirror is the walk's last turn** (kernel
+size pass 25): `[fm_vseg]` is laid exactly `FS_VSEG` bytes past the pool's
+end - eight other words of `.bss` stand between - so the stride that visits
+each block's `FS_VSEG` lands on it as a sixth block's, and the compare and
+store are written once; an `%if` beside the word holds the layout.
 
 **Every one of them is safe for the same reason**: each reader loads its
 segment immediately before a short in-memory burst and never carries it across
