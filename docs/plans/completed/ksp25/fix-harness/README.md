@@ -17,3 +17,4 @@ harness agent) run the base's bytes against the new ones, and go red with
 the planted bytes. `KSP25_H` names the directory `lst.sh` wrote to (`/tmp/h`).
 
     python3 t_softgfx.py big|small|emu|mega 400 7 --cost
+    python3 t_filecp.py big|small|emu|mega 5000 2 --cover

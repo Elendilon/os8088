@@ -412,24 +412,8 @@ fcp_n13:
     FCPXJ dsk_ncopy                ; kern_big: a tail jump (size pass 14, -1)
 %endif
 
-; fcp_x5 - the epilogue of the three bodies that bank BX..DI: fcp_paste,
-; fcp_answer and fcp_door. Below them nothing banks those five at all - that
-; is fcp_run's free set - so this is the module's one save ladder.
-;
-; Reached by `jmp`, never `call`, so SP here is exactly what it was at the
-; routine's own epilogue and the `ret` finds that routine's caller.  Each
-; site's flag is already set above its jump.
-;
-; The order ENDS at bx, so it is not a suffix of any other pop ladder in the
-; kernel and the two cannot be mistaken for one another.
-fcp_x5:
-    pop di
-    pop si
-    pop dx
-    pop cx
-    pop bx
-    ret
-
+; fcp_x5 - the epilogue of the three bodies that bank BX..DI - is at the foot
+; of fcp_door, which falls into it (kernel size pass 25).
 
 ; -----------------------------------------------------------------------------
 ; fcp_paste - start a paste into (AL = drive, BX = folder) (SPEC.md 22.3)
@@ -460,16 +444,19 @@ FCPBODY fcp_paste
     push dx
     push si
     push di
-    mov ah, [fcp_cbop]          ; (AH: AL is the target drive, fcp_run's)
-    test ah, ah                 ; FCP_NONE
+    mov si, fcp_cbop            ; the clipboard record - through SI from its
+    mov ah, [si]                ; first byte on, which the copy keeps there
+                                ; (kernel size pass 25, -6 with the two
+                                ; stores below). AH: AL is the target drive,
+    test ah, ah                 ; fcp_run's. FCP_NONE
     je .empty
-    mov si, fcp_cbop            ; the clipboard record, whole, into the
-    mov di, fcp_op              ; operation's (FCP_CBSZ, asserted below)
-    mov cx, FCP_CBSZ            ; ...and dsk_ncopy hands CX back, so CH = 0
-    FCPX dsk_ncopy              ; below: FCP_NONE, and [fcp_all]'s 'ask'
+    mov di, fcp_op              ; ...whole, into the operation's (FCP_CBSZ,
+    mov cx, FCP_CBSZ            ; asserted below) - and dsk_ncopy hands CX
+    FCPX dsk_ncopy              ; back, so CH = 0 below: FCP_NONE, and
+                                ; [fcp_all]'s 'ask'
     cmp ah, FCP_CUT
     jne .keep                   ; a Cut is spent by its paste - however that
-    mov [fcp_cbop], ch          ; paste ends - and a Copy stays, so it can
+    mov [si], ch                ; paste ends - and a Copy stays, so it can
 .keep:                          ; be pasted again. It USED to be spent in
 %ifdef FM_MSEL
     ; ...and is it a LIST's (SPEC.md 22.27)? Then the clipboard is spent by its
@@ -480,7 +467,7 @@ FCPBODY fcp_paste
     ; size pass 12: -6)
     cmp word [fcp_lcnt], 0
     je .single                  ; a single entry
-    mov [fcp_cbop], ch          ; FCP_NONE: CH (asserted below)
+    mov [si], ch                ; [fcp_cbop] = FCP_NONE: CH (asserted below)
     cmp word [fcp_lseg], 1      ; CF = 1 exactly when it was purged - and the
     jc .empty                   ; stale count goes at the next arm's lfree
     mov dh, [sch_cur]           ; OSAPI_MEM_FLOOR's one store, for this task
@@ -550,8 +537,9 @@ FCPBODY fcp_paste
   %error "fcp_lnext splits FCPS_* three ways with one compare against ASK"
 %endif
 fcp_lnext:
-    cmp word [fcp_lcnt], 0
-    je .ret                     ; a single entry
+    mov si, [fcp_lcnt]          ; (read ONCE, and stepped in SI: kernel size
+    or si, si                   ; pass 25, -1)
+    jz .ret                     ; a single entry
     cmp al, FCPS_ASK            ; below it DONE (FERR_EXIST - the folder it
     je .ret                     ; came from - is a DONE, and the list goes
     jnc .stop                   ; on), above it ERR
@@ -563,9 +551,9 @@ fcp_lnext:
     ; 0000:SI, and an unlocked copy from a freed one. It was fcp_lrec, a far
     ; routine in .text "where it costs no .cold rung", called from here
     ; alone (kernel size pass 13, -6)
-    sub word [fcp_lcnt], 16
+    sub si, 16
+    mov [fcp_lcnt], si          ; (`mov` keeps the subtraction's ZF)
     jz .stop                    ; record 0 was the clipboard's: AL = DONE
-    mov si, [fcp_lcnt]
     push es
     push ds
     pop es
@@ -580,13 +568,13 @@ fcp_lnext:
     mov ds, ax
     rep movsb
     pop ds
-.gone:
     popf
     pop es
-    or ax, ax                   ; (popf put the flags back)
-    jz .stop
     call fcp_run2
     jmp short fcp_lnext
+.gone:                          ; (its own unwind, where a second test of AX
+    popf                        ; chose between the two after a shared one:
+    pop es                      ; kernel size pass 25, -2)
 .stop:
     FCPX fcp_lend
 .ret:
@@ -825,24 +813,37 @@ fcp_srcclus:
 ;    fcp_xfer cannot tell from "finished", and the copy would truncate in
 ;    silence.
 ; -----------------------------------------------------------------------------
+; FCP_SPAN1 - step 1's two switches as ONE body, .span: smaller where a switch
+; costs more than its bare call (kern_mega clears the folder's high word, and
+; the image's calls out are FCPX's five bytes), a byte larger on kern_big
+%ifdef OS88_FAT32
+  %define FCP_SPAN1
+%endif
+%ifdef FCP_MOD
+  %define FCP_SPAN1
+%endif
 fcp_claim:
     mov al, [fcp_drv]           ; 1. the span
+%ifdef FCP_SPAN1
+    call .span                  ; (the two volumes' one body, at the foot)
+    jc .nodisk
+%else
     xor bx, bx
-%ifdef OS88_FAT32
-    mov [dsk_ch], bx
-%endif
     FCPX dsk_goto
     jc .nodisk
     FCPX dskw_clbytes
+%endif
     xchg ax, dx                 ; DX = the source's cluster bytes - in DX
     mov al, [fcp_ddrv]          ; because dsk_goto keeps it on EVERY arm,
-    xor bx, bx                  ; where CX, SI and DI are a redirected
-%ifdef OS88_FAT32
-    mov [dsk_ch], bx
-%endif
-    FCPX dsk_goto               ; volume's driver's (SPEC.md 19.2.2's clobber
+%ifdef FCP_SPAN1                ; where CX, SI and DI are a redirected
+    call .span                  ; volume's driver's (SPEC.md 19.2.2's clobber
     jc .nodisk                  ; note)
+%else
+    xor bx, bx
+    FCPX dsk_goto
+    jc .nodisk
     FCPX dskw_clbytes
+%endif
     cmp ax, dx
     jae .have
     xchg ax, dx                 ; AX = the larger (DX is not read again until
@@ -853,8 +854,8 @@ fcp_claim:
     FCPX mem_bytes_kb_x
     cmp ax, FCP_MINKB
     jae .floor
-    mov ax, FCP_MINKB
-.floor:
+    mov al, FCP_MINKB           ; (AX is below it, so AH is 0: kernel size
+.floor:                         ; pass 25, -1)
     xchg ax, cx                 ; CX = the smallest buffer that can work here
     FCPX mem_avail_x            ; AX = largest free run in KB
     cmp ax, cx
@@ -884,8 +885,11 @@ fcp_claim:
     mov cl, 4                   ; 4. the chunk: paragraphs -> bytes. 64KB
     shl ax, cl                  ; exactly wraps to 0 - the one count that does,
     jnz .round                  ; FCP_MAXKB being the cap - and takes the
-    mov ax, FCP_MAXCH           ; largest whole-sector run below it instead
-.round:
+    mov ah, FCP_MAXCH >> 8      ; largest whole-sector run below it instead
+.round:                         ; (AL is the 0 the shift left: -1)
+%if FCP_MAXCH & 0xFF
+  %error "fcp_claim loads FCP_MAXCH as its high byte over an AX of 0"
+%endif
     xor dx, dx
     div si
     mul si                      ; floor(bytes / clusterbytes) * clusterbytes,
@@ -897,6 +901,18 @@ fcp_claim:
 .nodisk:
     mov al, FERR_NODISK         ; ...and here, from the `jc`
     ret
+%ifdef FCP_SPAN1
+.span:                          ; AL = a volume: stand in its root, and AX =
+    xor bx, bx                  ; its cluster bytes - CF = 0 then, which is
+%ifdef OS88_FAT32               ; dskw_clbytes' `shl` (a cluster is at most
+    mov [dsk_ch], bx            ; 32KB: SPEC.md 19's mount rule 4). Kernel
+%endif                          ; size pass 25: -3
+    FCPX dsk_goto
+    jc .spr
+    FCPX dskw_clbytes
+.spr:
+    ret
+%endif
 
 ; -----------------------------------------------------------------------------
 ; fcp_stop - end the operation, however it ended
@@ -1056,6 +1072,7 @@ fcp_step:
                                 ; case already took
 .tree:
     call fcp_mkroot             ; create (or adopt) the folder in the target
+.tjc:                           ; (...and a subdirectory's mirror, below)
     jc .fail                    ; ([fcp_depth] is 0: fcp_run2 zeroed it)
     call fcp_push               ; BX = the new folder's cluster
     jc .fail
@@ -1064,6 +1081,7 @@ fcp_step:
     cmp byte FCV(fcp_pend), 0   ; an answered question: finish that file
     je .next
     call fcp_file2
+.wchk:                          ; (...and a file copied without a question)
     jc .fail
     cmp byte FCV(fcp_pend), 0
     jne .ask
@@ -1075,17 +1093,14 @@ fcp_step:
     jc .updir
     cmp word FCV(fcp_ctype), 2  ; a subdirectory: mirror it and descend
     jne .plain
-    call fcp_mksub
-    jc .fail
-    call fcp_push
-    jc .fail
-    jmp short .walk
+    call fcp_mksub              ; ...through .tree's own `jc .fail`, push and
+    jmp short .tjc              ; fall into the walk, which were written out
+                                ; here again (kernel size pass 25, -7)
 .plain:
-    call fcp_file1
-    jc .fail
-    cmp byte FCV(fcp_pend), 0
-    jne .ask
-    jmp short .walk
+    call fcp_file1              ; ...and .walk's `jc .fail` and its question
+    jmp short .wchk             ; test, likewise: with nothing pending that
+                                ; falls into .next, where the `jmp .walk` that
+                                ; stood here went by one more compare (-9)
 .updir:
 %ifdef DSK_DSCAN
     cmp ax, FERR_NOENT          ; dsk_dscan's end; anything else is a read
@@ -1309,9 +1324,8 @@ fcp_push:
 %ifdef OS88_FAT32
     call fcp_chi                ; the destination's high word: BX's caller's
     mov FF(FCP_FDSTH), ax       ; stat (fcp_ensure) left it in [dsk_ch]
-    mov ax, [fcp_csrc+2]
-    mov FF(FCP_FSRCH), ax
-    clc                         ; (fcp_chi's compare wrote CF)
+    mov ax, [fcp_csrc+2]        ; (CF = 0 out of fcp_chi, as it is without
+    mov FF(FCP_FSRCH), ax       ; it)
 %endif
     ret                         ; fcp_faddr's `add`: no `mov` writes a flag
 .deep:
@@ -1375,12 +1389,13 @@ fcp_scan:
 %ifdef OS88_FAT32
     call fcp_chi                ; dsk_synth's [dsk_ch] (the listing's +14)
     mov [fcp_csrc+2], ax
-    clc                         ; (fcp_chi's compare wrote CF)
-%endif                          ; ...and elsewhere CF = 0 is the `jc .out`'s,
-    jmp short .out              ; which fcp_n13 and the `mov`s keep (kernel
-.ioerr:                         ; size pass 21, -1)
-    mov ax, FERR_IO             ; CF = 1: the `jc` that got here (-1)
-.out:
+%endif
+    SKIPF2                      ; `test ax, imm16` over .ioerr's load: CF = 0,
+                                ; the answer, and no register (kernel size
+                                ; pass 25, -2 against a `jmp short`)
+.ioerr:
+    mov al, FERR_IO             ; CF = 1: the `jc` that got here - and AH is
+.out:                           ; 0, dsk_goto's refusal being a FERR_* word
     pop bx
     ret
 %else
@@ -1856,9 +1871,12 @@ fcp_undo:
 ; INTO the transfer (size pass 10: a `jmp fcp_xfer` and a `ret` of its own).
 ; -----------------------------------------------------------------------------
 fcp_file2:
-    mov byte FCV(fcp_pend), 0
-    cmp byte FCV(fcp_ovw), 0    ; answered 'no': leave the target alone
-    je fcp_undo.out             ; (CF = 0: the compare was EQUAL)
+    and word FCV(fcp_pend), 0xFF00  ; [fcp_pend] = 0 and the verdict - the
+                                ; byte after it, fcp_ovw, as the %error in
+                                ; the `.bss` pins - tested, in one (kernel
+                                ; size pass 25, -4)
+    je fcp_undo.out             ; answered 'no': leave the target alone
+                                ; (CF = 0: `and` clears it)
                                 ; ...and 'yes' is the transfer below, whose
                                 ; CF and AX are this routine's
 
@@ -1888,7 +1906,11 @@ fcp_xfer:
     push es                     ; (the rest is fcp_run's free set)
     call fcp_gofs               ; open the source stream AND take its first
                                 ; chunk: we are here, and the alternative is
-    jc .err                     ; coming back for it
+    jc .jerr                    ; coming back for it. (.err is out of a
+                                ; short jump's reach from here on kern_big
+                                ; and had relaxed to five bytes; .jerr is the
+                                ; read's own `jc .err`, which a set carry
+                                ; takes - kernel size pass 25, -3)
 
     ; --- BOTH ENDS ON ONE REDIRECTED VOLUME: let the far side do it -------
     ; A remote-to-remote copy streamed every byte across the cable and back
@@ -1970,6 +1992,7 @@ fcp_xfer:
 %else
     call fcp_rdnext             ; AX = bytes; a chain that ended early says so
 %endif
+.jerr:
     jc .err
 %ifdef KERN_BIG
     or ax, ax                   ; 0 bytes AFTER the first chunk is a source
@@ -2016,29 +2039,6 @@ fcp_xfer:
     jmp short .out              ; partial destination goes with it (SPEC.md
                                 ; 22.5.2). It preserves AX and the flags, the
                                 ; FERR_* being on its way out
-.first:                         ; THE FIRST CHUNK, the arm .more's `je` skips -
-                                ; out here, so the loop's back edge is short
-%ifdef FPG_OPS
-    mov cx, [fcp_rcur+RSQ_SIZE] ; the copy is ONE operation to the user: its
-    mov dx, [fcp_rcur+RSQ_SIZE+2]   ; read and its write, every chunk of
-    shl cx, 1                   ; both, on one bar (SPEC.md 12.8.8) - armed
-    rcl dx, 1                   ; HERE, off the size READ_SEQ's first call
-    sub cx, FCV(fcp_flen)       ; statted, and less that first chunk, whose
-    sbb dx, 0                   ; read nothing counted. fcp_room clobbers DX
-    call KERNEL_SEG:fpg_opbegin ; and fcp_wprep reloads CX
-%endif
-    call fcp_room               ; ...but ASK FIRST (SPEC.md 22.5.2). Here and
-    mov ax, FERR_FULL           ; not earlier, because this is the first moment
-    jc .err                     ; the destination volume is current - so the
-                                ; check costs no switch of its own - and it is
-                                ; still before anything has been created
-                                ; (`mov` writes no flag: CF is fcp_room's)
-    call fcp_wprep
-    xor dx, dx                  ; DX:CX = the chunk (SPEC.md 18.4.1) - the one
-    FCPX dskw_write_x           ; argument the two sites do not share
-    jc .err
-    mov byte [fcp_made], 1      ; ...and from HERE a failure owes a delete
-    jmp short .next             ; ...and back into the loop
 .fin:
 %ifdef KERN_BIG
     xor cx, cx                  ; THE CLOSE: the stream's link, FAT and size.
@@ -2059,6 +2059,39 @@ fcp_opend:                      ; (a label for tests/fpgop.py's trace)
 %endif
     pop es
     ret
+fcp_xfer.first:                 ; THE FIRST CHUNK, the arm .more's `je` skips -
+                                ; out here, so the loop's back edge is short,
+                                ; and BEHIND the exit rather than in front of
+                                ; it, which puts .fin inside a short jump's
+                                ; reach of the redirected arm's `jnc` at the
+                                ; top (it had relaxed to five bytes on
+                                ; kern_big: kernel size pass 25, -3).
+                                ; The names are spelt WHOLE down here: where
+                                ; FPG_OPS is built, fcp_opend above is the
+                                ; label a bare `.err` would belong to
+%ifdef FPG_OPS
+    mov cx, [fcp_rcur+RSQ_SIZE] ; the copy is ONE operation to the user: its
+    mov dx, [fcp_rcur+RSQ_SIZE+2]   ; read and its write, every chunk of
+    shl cx, 1                   ; both, on one bar (SPEC.md 12.8.8) - armed
+    rcl dx, 1                   ; HERE, off the size READ_SEQ's first call
+    sub cx, FCV(fcp_flen)       ; statted, and less that first chunk, whose
+    sbb dx, 0                   ; read nothing counted. fcp_room clobbers DX
+    call KERNEL_SEG:fpg_opbegin ; and fcp_wprep reloads CX
+%endif
+    call fcp_room               ; ...but ASK FIRST (SPEC.md 22.5.2). Here and
+    mov ax, FERR_FULL           ; not earlier, because this is the first moment
+    jc fcp_xfer.err             ; the destination volume is current - so the
+                                ; check costs no switch of its own - and it is
+                                ; still before anything has been created
+                                ; (`mov` writes no flag: CF is fcp_room's)
+    call fcp_wprep
+    xor dx, dx                  ; DX:CX = the chunk (SPEC.md 18.4.1) - the one
+    FCPX dskw_write_x           ; argument the two sites do not share
+    jc fcp_xfer.err
+    inc byte [fcp_made]         ; ...and from HERE a failure owes a delete
+                                ; (0 -> 1: the compare that chose this arm
+                                ; found it 0 - kernel size pass 25, -1)
+    jmp short fcp_xfer.next     ; ...and back into the loop
 
 ; fcp_wprep - the four arguments dskw_write and dskw_append share
 ; out: ES:BX -> the chunk, CX = its length, SI -> the destination name.
@@ -2165,13 +2198,15 @@ FCPBODY fcp_door
     mov FCV(fcp_dcwd), cx
     mov di, fcp_name            ; the staged name into the record; SI is
     call fcp_n13                ; api_name and dsk_ncopy preserves it
-    call fcp_gosrc
-    jc .ans                     ; AX = FERR_NODISK: the source volume would
-                                ; not mount, and that is the whole answer
-    mov si, fcp_name
-    FCPX dskw_stat_x            ; dskw_raw = its 32 bytes...
-    jc .ans                     ; ...or AX = FERR_NOENT et al., which is this
-                                ; door's answer too - the engine would find
+    call fcp_srcclus            ; stand in its folder and stat it there -
+                                ; fcp_srcclus is those two calls, which were
+                                ; written out here again (kernel size pass
+                                ; 25, -8). dskw_raw = its 32 bytes, AL = the
+                                ; attribute...
+    jc .ans                     ; ...or AX = FERR_NODISK: the source volume
+                                ; would not mount, and that is the whole
+                                ; answer - or FERR_NOENT et al., which is this
+                                ; door's answer too: the engine would find
                                 ; the same thing a directory walk later
     and ax, DSKW_DIR            ; AL = the raw attribute byte: the folder
     mov cl, 3                   ; bit, 0x10, becomes SPEC.md 19's folder type
@@ -2184,19 +2219,47 @@ FCPBODY fcp_door
 %endif
     call fcp_run2
     mov al, [fcp_err]
-.ans:
-    cbw                         ; every FERR_* is under 128
-    cmp ax, 1                   ; CF = (AX == 0)...
-    cmc                         ; ...so CF = (AX != 0): 0 is FERR_OK
-    jmp fcp_x5
+    jmp short .ans
 .bad:
     mov al, FERR_NAME           ; "bad argument", which is the SDK's own
     SKIPF2                      ; reading of that code (test ax, imm16 over
 .busy:                          ; the load below: .ans writes every flag it
                                 ; reads - kernel size pass 18, -1)
     mov al, FERR_NODISK         ; the nearest true thing: the machinery this
-    jmp short .ans              ; needs is not available to you right now,
-                                ; which is fcp_pfail's own precedent
+                                ; needs is not available to you right now,
+                                ; which is fcp_pfail's own precedent. The two
+                                ; refusals FALL INTO the answer, and the
+                                ; answer into the epilogue, which is this
+                                ; body's last bytes now: the engine's arm is
+                                ; the one that jumps (kernel size pass 25, -3
+                                ; here and +1 at fcp_paste, whose `jmp
+                                ; fcp_x5` was short; on kern_mega it also
+                                ; brings .busy back inside the busy test's
+                                ; short reach, -3)
+.ans:
+    cbw                         ; every FERR_* is under 128
+    cmp ax, 1                   ; CF = (AX == 0)...
+    cmc                         ; ...so CF = (AX != 0): 0 is FERR_OK
+
+; fcp_x5 - the epilogue of the three bodies that bank BX..DI: fcp_paste,
+; fcp_answer and fcp_door. Below them nothing banks those five at all - that
+; is fcp_run's free set - so this is the module's one save ladder.
+;
+; Reached by `jmp` - or, from fcp_door, by falling in - never `call`, so SP
+; here is exactly what it was at the routine's own epilogue and the `ret`
+; finds that routine's caller.  Each site's flag is already set above its
+; jump.
+;
+; The order ENDS at bx, so it is not a suffix of any other pop ladder in the
+; kernel and the two cannot be mistaken for one another.
+fcp_x5:
+    pop di
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    ret
+
 ; -----------------------------------------------------------------------------
 ; fcp_srcdel - a Cut's second half: remove the source, once the copy is whole
 ; out: CF=0, or CF=1 with AX = FERR_*
@@ -2420,12 +2483,14 @@ section .modp
 ; fcp_chi - AX = [dsk_ch] when the current volume is FAT32, else 0: a FAT12/16
 ; stat answers 0 there already, but a REDIRECTED volume's leaves [dsk_ch] as
 ; it found it, and its "cluster" is a handle word (SPEC.md 62.9.1)
-; clobbers: AX (the output), flags
+; clobbers: AX (the output), flags - and CF = 0 out of it on both arms, the
+; equal compare's and the `xor`'s, which fcp_push's answer rides on (kernel
+; size pass 25: it loaded the 0 first and a `clc` followed the call)
 fcp_chi:
-    xor ax, ax
-    cmp byte [dsk_fattype], 2
-    jne .r
     mov ax, [dsk_ch]
+    cmp byte [dsk_fattype], 2
+    je .r
+    xor ax, ax
 .r:
     ret
 %endif
