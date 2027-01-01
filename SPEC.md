@@ -132575,6 +132575,45 @@ compactor and is byte-identical. `soak -k trkcompact` is the gate: red at the
 base on the shifted heap, green with the fix, and `mega-trkcompact`,
 `modcache`, `megamodcache`, `heapcheck` and `trackmove` stay green.
 
+#### 66.10.7 ...and a movable cache OVER THE POSTER'S REGION is a wall after the pass
+
+§66.10.6 is about a bottom-up cache. A **top-down** one is this pass's to move,
+so the descending pass packed it against the ceiling, and the poster's region
+packed beneath it. `mem_avail`'s plan counts that cache as free. On the wake
+the poster's region is pinned (a frame is standing in it), so the room the
+cache holds ABOVE the region cannot be joined to the run below it by any later
+shed: the plan promised it and no claim could be served it.
+
+The only top-down cache is the kept module image (§2.8.3), and the gap is as
+old as it is: `50968828b` (2026-11-16) hands over 453K of a promised 468K in
+`tests/doskept.py`'s first state, and its parent keeps no image at all. The
+wide Control Panel's second image made it 30K larger. Reported from the field on a 286 with the heap at 583K: the
+Control Panel had been open once, so `CPWIDE.DRV` (29.5K) and `CTRL.DRV` (19K)
+were kept above DOS, with `HIBER.DRV` (8K, which `OSAPI_DRV_SUSPEND` loads on
+the way into every launch) beside them, and Test Drive III was handed **470K**
+of the 526K the machine had. Reproduced on 86Box's `mr286`:
+
+| DOS run `Inside the OS`, 583K heap | promised | delivered | after |
+|---|---:|---:|---:|
+| Control Panel opened and closed, then the first launch | 503K | **454K** | 503K |
+| a later launch (`HIBER.DRV` kept above DOS) | 526K | **517K** | 525K |
+| booted from a hard disk, every launch (nothing sheds the three) | 526K | **469K** | 525K |
+
+**A package's posted pass dissolves every cache its rank allows.**
+`mem_cpq_run_x` stores the poster's `W_SEG` in `[mem_cp_ask]` for the one pass,
+and `mem_cp_walk` sends a cheap cache to `.pinned`, where it is dissolved,
+rather than pack it. Sparing one that stands BELOW the poster was built first
+and is wrong: another package's region packs beneath it, and the poster's own
+claim then depends on that region being free to move a second time. A post from
+a kernel window (`W_SEG` is 0) keeps every cache, so §2.8.3's rows hold, and an
+ordinary claim needs none of this, because its retry loop sheds and compacts
+again. What it costs the user is one read of a module the next time it is
+wanted, after a program that asked for the heap.
+
+**+22 bytes of `.cold` and +2 of `.bss` on kern_big, kern_emu and kern_mega.**
+kern_small has no compactor and is byte-identical. `soak -k doskept` is the
+gate.
+
 ## 67. Cyclone 88 — the seventeenth package (`apps/cyclone/cyclone.asm`)
 
 A Tempest 2000 clone. A `.o88` at org 0 that owns a segment (§20.1), prefix
@@ -194902,7 +194941,7 @@ rest of the reader, every setting's VALUE (the radio's, the dial's and the
 boxes' records, `[dos_memkb]`, the limit field's block), and everything
 `dos_run` asks - `dos_mem_fix`, `dos_mem_whole`, `dos_mem_take`,
 `dos_spmask`, `dos_pkt_want`, the cache bracket - stay in the host.
-`dos_mem_arena` and the cache arithmetic only it reads (`dos_cache_give`,
+`dos_mem_arena` and the cache arithmetic only it reads (`dos_mem_top`,
 `dos_cache_kb`, `dos_rah_kb`, `dos_cache_ask`) are NOT among them: `dos_run`
 asks none of them, the page's figure is their only caller, and they are the
 part's (§96.32.2.3.2). So do the strings the page draws, which `os88ui`'s records and
@@ -194992,7 +195031,8 @@ So `dos_sp_get` prices the wall when it fetches: the what-if at
 `DOS_PG_FLOOR` once before the claim and once after, the difference (never
 below zero) banked in `[dos_spwall]`, and `dos_mem_arena` adds it to every
 reading on arm 0 (and the window's figure, which starts from the same
-what-if). The figure stays LIVE - each paint still asks the what-if -
+what-if). **That is `kern_small`'s arm only since §96.36.3.2**, which excuses
+the claim inside the what-if instead wherever claims move. The figure stays LIVE - each paint still asks the what-if -
 and the correction is the one term the what-if cannot see. It is re-priced at
 every fetch, which is every open of the page. 32 bytes of host image and 2 of
 bss; kern_mega's and the inline build's page have no part and no term.
@@ -201064,6 +201104,20 @@ whatever the other side did — with `[hb_susp]` already spent the resume puts
 back nothing and costs one module read, and with it standing it puts back the
 rows.
 
+#### 96.35.6 ...and a wake is asked the same question once more
+
+The posted pass parks a worker that is merely running. It does not wait for one
+that is INSIDE a call into another image: `mem_in_nest` refuses the region and
+raises no `[mem_wpin]`, so nobody is asked to stand. The Task Manager just
+opened is that case on a 4.77 MHz machine, and its region then stays where it
+is, with the room above it out of DOS's reach: 469K handed of 477K promised,
+in some launches and not others.
+
+So the wake runs the comparison the first pass ran, `dos_avkb` against the
+what-if, and posts a SECOND time if a pass would still add something.
+`[dos_cpw]` counts the wakes, and the second one takes what is there. Where the
+heap is packed the two agree and nothing is posted.
+
 ### 96.27 `AH=36h` — and it was the REFUSAL that was the defect
 
 §96.21.8 named this call and predicted exactly how it would fail:
@@ -202426,6 +202480,46 @@ the reason this was invisible is that the zero is only ever seen by the
 arithmetic — `[dos_msnk]` reads 34 by the time the paint returns, so a probe
 that looks after the fact sees nothing wrong. `tests/dosram.py` compares the
 first paint's row against a recompute instead.
+
+##### 96.36.3.2 …and they are read at ONE instant, in paragraphs
+
+Arm 0's base was three readings at three moments: a what-if at `DOS_PG_FLOOR`,
+which counts the read-ahead as KEPT; the page's own wall, priced when the page
+was read (§96.32.2.3.1); and the difference between the width the cache had
+when it was asked and the width the dial leaves. Anything that changed between
+them went into the sum twice. A read-ahead that was shed when the what-if ran
+and back when its width was asked over-promised by what the dial leaves off
+it; a claim born under the page's code after the fetch stayed in the wall. And
+each term was rounded to a KB on its own, so a dial on `9K` promised **526K**
+where the launch delivered **525K** with nothing wrong at all.
+
+**`dos_mem_top` asks once.** The what-if is `MEMC_WHATIF_P` at `MEM_LVL_TOP`,
+where every cache counts as free whether it is held or not, and what the launch
+will KEEP comes off it: the dial's chunks, or the width held where that is less
+(the kernel's own two bounds hold it down), or the dial's again where the cache
+has been shed, since `dos_cache_arm` solves it afresh. On Auto it is what is
+held. The sum is rounded down once, as `dos_avkb`'s is. Measured on the same `mr286`
+with the read-ahead shed as Setup opened and the dial on `9K`: the page said
+**557K**, and 525K is what the machine has.
+
+**The page's claim is cut to its code at the fetch.** `op_self` claims the
+read's whole clusters, which is the volume's size and not the part's: 5K off a
+floppy, **17K** off a disk of 8KB clusters and **33K** at 16KB, pinned for as
+long as Setup is open. `dos_sp_get` regrows it to the part's own length, 4.5K,
+which is also the one number `dos_mem_top` can count it at.
+
+**The page's code is excused by DECLARING IT MOVABLE round the what-if** and
+pinning it again after it: the what-if plans and moves nothing, so the pin that
+§96.32.2.3 needs is never off while anything could move the claim, and the plan
+packs it like any other claim and owes back its size alone, wherever it stands.
+The relocation proc named is never called.
+
+`kern_small` refuses the declaration and moves nothing (§66.0), so there a
+claim's PLACE is the question: that arm keeps the wall as it was priced at the
+fetch and the level that leaves the read-ahead where it stands. `[dos_spwall]`
+is that arm's now.
+
+`tests/doskept.py` holds the page to the launch, in the four states below.
 
 #### 96.36.4 A pitch is a SUBSECTION, so the hit test runs inside out
 

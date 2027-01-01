@@ -3436,6 +3436,11 @@ mem_cp_walk:
                                 ; without advancing its fill point. Two fixes
                                 ; to one question, and the survivor answers
                                 ; both halves
+    cmp word [mem_cp_ask], 0    ; ...BUT NOT A CACHE IN A PACKAGE'S POSTED PASS
+    je .mine                    ; (SPEC.md 66.10.7): there is no shed behind
+    call mem_pg_cheap           ; it, so a cache packed over a region is a wall
+    jnc .pinned                 ; where mem_avail's plan counted free space
+.mine:
     call mem_cp_dest            ; DI = where its bytes go: the fill point going
     cmp di, [ss:si+MC_SEG]      ; up, a block-length below it coming down, and
     je .stay                    ; off a 64KB page boundary its MC_DMA head
@@ -6118,10 +6123,16 @@ mem_cpq_run_x:
                                 ; which its AX = 0 arm leaves alone for this
                                 ; store's sake (SPEC.md 66.4.3.3). Nothing
                                 ; clears it after: every reader sets it first
+    push word [bx+W_SEG]        ; WHOSE POST IT IS (SPEC.md 66.10.7): 0 for a
+    pop word [mem_cp_ask]       ; kernel window, whose pass keeps every cache
+                                ; (seven bytes and not AX's six: an even
+                                ; growth, t_hotpar)
     xor ax, ax
     mov [mem_cpq], ax           ; cleared first (AX is 0 for the call below)
     call mem_compact            ; "compact regardless", which is BOTH passes
                                 ; (SPEC.md 66.4.1)
+    mov [mem_cp_ask], ax        ; ...and its asker with it (AX is still 0:
+                                ; mem_compact preserves it)
     call KERNEL_SEG:apic_wm_wake ; ...and the asker's next turn is its wake
                                 ; handler, where plain mem_avail is EXACT: the
                                 ; heap is packed both ways, so the plan and
@@ -6630,6 +6641,11 @@ mem_cpq:     resw 1             ; OSAPI_MEM_COMPACT's post: the window to wake
 mem_cpq_lvl: resb 1             ; ...and the shed rank it asked the pass to
                                 ; respect, which mem_compact cannot derive with
                                 ; no claim pending
+mem_cp_ask:  resw 1             ; a PACKAGE posted the pass that is running
+                                ; (its W_SEG), or 0 (SPEC.md 66.10.7): while it
+                                ; stands mem_cp_walk dissolves a cheap cache
+                                ; rather than pack it. mem_cpq_run_x sets it and
+                                ; clears it round its one pass
 mem_cp_self: resw 1             ; THE WHAT-IF'S ASKER, or 0 (SPEC.md 66.4.3).
                                 ; A package asking "how much would I have if I
                                 ; moved too" is asking about a state the posted
