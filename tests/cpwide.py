@@ -18,6 +18,12 @@ of docs/plans/CPWIDE-PLAN.md checked by hand:
      a visit to Theme, and after one to Display, is pixel for pixel the
      Drivers page drawn first - before the fix Theme's state landed on the
      Drivers page's filter and selection;
+     ...and a window over the panel's LOWER RIGHT leaves nothing behind
+     (135.3.2): on the Drivers and the Backup page B:'s Disk window is raised
+     over that corner and the panel raised again, and the panel is pixel for
+     pixel what it was. `cpw_paint` asked the damage about the status line
+     with the CX the page's paint had left (184, 136), so a rect right of
+     that was "not owed" and the Disk window's pixels stayed on the line;
   4. QA-1, the face fits the WORK AREA (135.2 step 4): the Dock page (hosted
      compact code) moves the Dock to the Left, the panel is closed, and the
      next open is COMPACT (320 wide) - where the Dock page is in reach to put
@@ -77,6 +83,12 @@ class Q(heapmap.Qmp):
 
     def readseg(self, seg, off, n):
         return self.read(os88qemu.lin(seg, off), n)
+
+    def status(self):
+        """os88marty.pace's clock, off the BIOS tick (b4wake.Q's adapter)"""
+        import os88marty
+        t = int.from_bytes(self.read(0x46C, 4), "little")
+        return {"cycles": int(t / 18.2065 * os88marty.GUEST_HZ)}
 
     def close(self):
         pass
@@ -187,6 +199,19 @@ def main():
 
     sel = lambda: q.read(S("cp_sel"), 1)[0]                 # noqa: E731
 
+    # leg 3c's covering window, opened while drive B:'s zone is in reach and
+    # dragged to the lower right; the panel opens over it
+    disk = ui.open_drive("B")
+    os88qemu.ui_done(q, S, cap=2.0)
+    x, y = disk.x + disk.w // 2, disk.y + TITLE_H // 2
+    ui.mo.to(x, y)
+    ui.mo._edge(True)
+    ui.mo.to(min(x + 640 - disk.w - disk.x, 630), 300, l=True)
+    os88qemu.pace(q, 0.3)           # the outline catches the pointer
+    ui.mo._edge(False)
+    os88qemu.ui_done(q, S, cap=2.0)
+    disk = ui.window(disk.title)
+
     # --- 1. wide ---------------------------------------------------------
     win = open_panel()
     check("the panel opens", win is not None)
@@ -229,6 +254,38 @@ def main():
     # --- 3b. the Backup page, HOSTED (31.17, 135.3) ----------------------
     page(CP_IBAK, "Backup")
     dump("04b-backup")
+
+    # --- 3c. the lower right, covered and raised back (135.3.2) ----------
+    def panel(name):
+        w, h, pix = dump(name)
+        x1, y1 = win[0] + win[2] - 2, win[1] + win[3] - 2
+        return [b"".join(pix[(y * w + x0) * 3:(y * w + x1) * 3]
+                         for y in range(y0, y1))
+                for x0, y0 in ((ox, oy), (disk.x, y1 - 12))]
+
+    check("the Disk window is over the status line, right of both CXs",
+          disk.x > ox + 184 and disk.x < win[0] + win[2] - 50
+          and disk.y < win[1] + win[3] - 20 < disk.y + disk.h,
+          "%d,%d %dx%d" % (disk.x, disk.y, disk.w, disk.h))
+    # the status line's right end, before anything was over it: a page change
+    # does not draw the line, so the first page's leavings would otherwise be
+    # in the second page's "before"
+    line = panel("04c-before")[1]
+    for rec, name in ((CP_IDRV, "Drivers"), (CP_IBAK, "Backup")):
+        page(rec, name)
+        ui.mo.to(300, 5)
+        was = panel("04c-%s" % name.lower())
+        ui.raise_window(disk)
+        ui.mo.to(300, 5)
+        os88qemu.ui_done(q, S, cap=2.0)
+        check("...it covers the %s page" % name,
+              panel("04c-%s-covered" % name.lower()) != was)
+        ui.raise_window("Control Panel")
+        ui.mo.to(300, 5)
+        os88qemu.ui_done(q, S, cap=2.0)
+        check("135.3.2: %s raised from under it is %s as it was"
+              % (name, name),
+              panel("04c-%s-raised" % name.lower()) == [was[0], line])
 
     # --- 4. the work area (QA-1) -----------------------------------------
     page(CP_IDOCK, "Dock")

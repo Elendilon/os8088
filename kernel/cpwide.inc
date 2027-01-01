@@ -466,15 +466,16 @@ cpw_paint:
 .nl:
     mov ax, CPW_PX              ; --- the header strip
     xor bx, bx
-    mov cx, [es:CPW_W_CW]
-    mov dx, CPW_HDRH - 1
-    call cpw_dhit
-    jc .nh
+    mov ch, 7Fh                 ; CX = past any damage's left, AT EACH of the
+    mov dx, CPW_HDRH - 1        ; three tests from here: these regions reach
+    call cpw_dhit               ; the content's right edge, and a region DRAWN
+    jc .nh                      ; spends CX
     mov al, 1
     call cpw_hdr
 .nh:
     mov ax, CPW_PX              ; --- the page body
     mov bx, CPW_BY
+    mov ch, 7Fh                 ; (cpw_hdr left the x past its words)
     call cpw_sty2
     call cpw_dhit
     jc .np
@@ -484,8 +485,9 @@ cpw_paint:
     xchg ax, bx
     dec bx
     xor ax, ax
-    mov dx, [es:CPW_W_CH]
-    call cpw_dhit
+    mov ch, 7Fh                 ; (the page's: 136 off Backup, 184 off Drivers,
+    mov dx, [es:CPW_W_CH]       ; and a window over the status line's right
+    call cpw_dhit               ; stayed on it - tests/cpwide.py, 135.3.2)
     jc .r
     mov al, 1
     call cpw_status

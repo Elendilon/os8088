@@ -140,10 +140,13 @@ Nothing out of place was seen on any of them.
 
 Every one is in its area's DEFECTS FOUND, with the routine and the fix.
 
-* **`cpw_paint` tests the page's and the status line's damage with a stale
-  CX** (`m-cpw.md` 1): a damage rect in the lower right of the wide Control
-  Panel may not be repainted. +5 to +10 of CPWIDE.DRV. Read, not yet seen on a
-  machine.
+**Fixed after the pass**: `cpw_paint`'s stale CX (`m-cpw.md` 1). It was real
+and older than the pass: on the wide panel's Drivers and Backup pages, a
+window over the lower right, raised past, moved straight up or closed, left
+its pixels on the status line. CPWIDE.DRV +1 byte of code (image 0 / 0 / +2,
+packed file +2 / +5 / +6 on kern_big / kern_emu / kern_mega, and the tables
+above are the pass's own, without it); `tests/cpwide.py` is red without it.
+
 * `OSAPI_XMEM_SEL` refuses a block NAMED at or above 16MB (`mega-e.md` 1,
   -4).
 * The reflection and `mega_hibnc` read `.lowbss` through SS on a lent stack
