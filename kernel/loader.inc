@@ -237,20 +237,226 @@ ld_unreserve:
     KDOOR inst_rel_rec          ; DI = unpublished record: all entry grants
     call ld_slot
     call mem_free_owner_x
-    mov bx, [ld_base]
-    or bx, bx
-    jz .out
-    call mem_free_owner_x
+    xor bx, bx                  ; READ AND CLEARED IN ONE (kernel size pass
+    xchg bx, [ld_base]          ; 25, -4: the `mov word [ld_base], 0` that
+    or bx, bx                   ; followed the frees). The region itself went
+    jz .out                     ; with the slot's claims, just above, so the
+    call mem_free_owner_x       ; word names nothing from there on; the free
+                                ; reads the register, under its own cli, and
+                                ; keeps every flag (pushf .. popf) - so this
+                                ; routine's flags out are the `or`'s, as they
+                                ; were (pass 19's refusal of an `and` here)
 %ifdef KERN_MEGA
     push dx
     mov dx, bx                  ; a region placed ABOVE 1MB (ld_hi): its
-    call ld_slot                ; pair and pool block (BX = [ld_base] here;
+    call ld_slot                ; pair and pool block (BX = the old [ld_base];
     call ld_hifree              ; ld_slot reads DI, still [ld_rec])
     pop dx
 %endif
-    mov word [ld_base], 0
 .out:
     pop bx
+    ret
+
+; -----------------------------------------------------------------------------
+; ld_expand - turn the compressed file step 6 read HIGH into the image
+;             (module-internal; SPEC.md 20.13)
+; in:  [ld_base] the region, [ld_roff] where the file landed, [ld_fsz] the
+;      file, [ld_img] the image; the clear prefix and the format come off the
+;      header the file carries, at [ld_roff]
+; out: CF = 0 done; CF = 1 the stream was refused
+; clobbers: AX BX CX DX SI DI (DS is restored)
+;
+; TWO MOVES, and the first is easy to miss: the file was read high, so the
+; region's first `prefix` bytes - the header the disk-swap re-check below is
+; about to validate - are otherwise NEVER WRITTEN. They come down first. R is
+; at least 512 and the prefix at most 320, so the copy cannot overlap.
+;
+; Then the body. `lz_decomp_x` wants its destination at offset 0 of a segment
+; (SPEC.md 20.13.3) and the body belongs at `prefix`, which would be a
+; problem if the prefix were not always a multiple of 16 - 32 to 320, by 16.
+; It is, so the destination is a SEGMENT `prefix/16` paragraphs along and DI
+; stays 0, which keeps the offset bound one instruction.
+; -----------------------------------------------------------------------------
+; (THE CODE IS ld_run_body_x's step 6a since size pass 9, its one caller.)
+
+; -----------------------------------------------------------------------------
+; ld_check_hdr - validate a .o88 v3 header (module-internal)
+; in:  ES:SI -> 32 readable header bytes; [ld_fsz] = the file's byte count
+; out: CF = 0 and [ld_img]/[ld_bss]/[ld_ent] filled, or CF = 1 and
+;      AL = LD_EBAD / LD_EBIG / LD_EVER
+; clobbers: AX, CX, DX
+;
+; ES:SI AND NOT DS:SI, which is what drv_check and mod_check have always
+; taken. It used to read through DS alone, so both callers STAGED 32 bytes
+; into a kernel-segment buffer first - step 3 out of the LOW_SEG sector
+; buffer, step 6 out of the package's own region with a hand-rolled
+; push ds/pop ds and a rep movsb - and then validated the COPY. Nothing ever
+; compared the two: each call just re-ran the same ten tests. The staging
+; buffer and 34 bytes of copying went with the override, and the disk-swap
+; guard step 6 exists for is untouched, because what catches a swap is
+; re-running this routine on what the full read delivered, not the copy.
+;
+; v3 (SPEC.md 20.2) has no relocation table: a package is linked at org 0 and
+; loaded at a paragraph boundary in its own segment, so the file IS the
+; image. The three dispatcher bytes are checked here too - they are how the
+; kernel calls in, and a package whose header does not carry them would jump
+; the kernel into its data on the first paint.
+; clobbers, exactly: AX (the entry offset on success), CL (the `shr` count)
+; and DX (image + bss, ld_hdr_size's). The flags byte lives in AL and the image
+; size in DX for the whole ladder, so its four bit tests are the accumulator's
+; two-byte form (kernel size pass 25, -14 with the three items below).
+;
+; IT FALLS INTO ld_hdr_size, which is why it stands directly above it: the
+; three fields' bounds are its last question and ld_hdr_size's CF and AL are
+; its answer, so there is no call, no test of the carry and no `ret` of its
+; own. [ld_cfmt] IS THEREFORE STORED BEFORE THOSE BOUNDS, and that is free for
+; [ld_bss]'s reason (ld_hdr_size's banner): every reader of it - ld_where,
+; step 6a's test, ld_alloc's two - sits behind a `jc` on THIS routine in the
+; same load, and a refused load reads it nowhere (ld_unreserve does not).
+; -----------------------------------------------------------------------------
+ld_check_hdr:
+    mov al, PKG_FMT             ; magic, version, link and the dispatcher, in
+    call ld_hdr_ok              ; the body the driver loader shares. v1/v2
+    jc ld_hdr_size.ret          ; files - and any built for another API
+                                ; table (SPEC.md 20.2.0) - fail on the version,
+                                ; never a far call into cells that moved: AL
+                                ; is LD_EVER or LD_EBAD as ld_hdr_ok leaves it
+                                ; (a bare `ret`, ld_hdr_size's own)
+    ; A PARTED PACKAGE WITH A PACKED IMAGE (SPEC.md 20.13.8): ld_hdr_ok has
+    ; let a non-zero link word through only beside flags bits 2 AND 3, and it
+    ; is the packed image's length - the one figure everything below reads
+    ; [ld_fsz] for, the size ladder, step 6's R and read and step 6a's stream.
+    ; So it simply BECOMES [ld_fsz] - ld_hdr_ok stores it, the link word
+    ; being in AX there already (kernel size pass 13, -7) - and every test
+    ; after this is the plain compressed package's, unchanged: a length at or
+    ; past the image still takes the ladder's refusal, and zero (bits 2 and
+    ; 3, no length) does too, the file being longer than the image with the
+    ; compression bits set.
+    mov dx, [es:si+LD_H_IMG]    ; DX = the image, for the whole ladder
+    cmp dx, LD_HDR_SIZE
+    jb ld_hdr_size.bad          ; image smaller than the header
+    cmp dx, APP_MAX_SIZE
+    ja ld_hdr_size.toobig
+    ; THE SIZE IS 32 BITS (SPEC.md 19.1) and which test bounds it is the
+    ; flags byte's to say. Decided on the HIGH WORD first - "is this file
+    ; bigger than a segment?" - and only then on the comparison:
+    ;
+    ;   hi != 0, bit2 = 0   TOO LARGE   a file past 64KB with no bit 2 cannot
+    ;                                   be an image, which is what SPEC.md
+    ;                                   19.1 gave up saying when the mount's
+    ;                                   rule moved out to PKG_FILE_HI
+    ;   hi != 0, bit2 = 1   ok          the file is longer than the image ON
+    ;                                   PURPOSE and what is past it is the
+    ;                                   package's own (SPEC.md 20.12)
+    ;   hi == 0, img > lo   BAD         the image runs past the file, always
+    ;   hi == 0, img == lo  ok          exact, always
+    ;   hi == 0, img < lo, bit2 = 0  BAD    a truncated file, not a match
+    ;   hi == 0, img < lo, bit2 = 1  ok     parts
+    ;
+    ; ONE BIT IS THE WHOLE OF WHAT THE KERNEL LEARNS about a package's parts.
+    mov al, [es:si+LD_H_FLAGS]  ; AL = the flags, for the four tests below
+                                ; and for [ld_cfmt] after them
+    cmp word [ld_fsz+2], 0      ; (the high word asked where it lies: it was
+    jz .lowword                 ; loaded into DX and `or`ed, a byte more)
+                                ; under 64KB: compare exactly
+    test al, 4
+    jz ld_hdr_size.toobig
+    jmp short .notover
+.lowword:
+    cmp dx, [ld_fsz]
+    je .notover                 ; exact
+    ja .over                    ; the image runs PAST the file
+    test al, 4                  ; short of it: parts, or truncated
+    jz ld_hdr_size.bad
+.notover:                       ; ...AND THE COMPRESSION BITS ARE A LIE ON
+    test al, 0x18               ; EVERY ARM BUT .over (SPEC.md 20.13.2). Step
+    jnz ld_hdr_size.bad         ; 6 reads a compressed file at R =
+    jmp short .imgok            ; roundup512(image - file), a plain 16-bit
+                                ; subtract: with the file at or past the image
+                                ; it BORROWS, and an R of tens of KB lands the
+                                ; read outside a region step 4 sized from
+                                ; image + bss. Both bits and not bit 3 alone -
+                                ; bit 4 without it is a format os88pkg.py never
+                                ; writes, and [ld_cfmt] below reads it as LZB,
+                                ; which is non-zero and takes that same path
+.over:                          ; ...which is COMPRESSION (SPEC.md 20.13.2):
+    test al, 8                  ; `image` keeps meaning the UNPACKED bytes, so
+    jz ld_hdr_size.bad          ; the file is legitimately shorter. Without
+                                ; the bit it is a truncated file and the guard
+                                ; is unchanged
+.imgok:
+    ; ...and SPEC.md 20.13's two facts about compression, captured here because
+    ; this is where the flags byte is already in hand - AL, still - and both
+    ; callers of this routine want them.
+    mov cl, 3                   ; bits 3 and 4, as a number: 0 = plain, 1 =
+    shr al, cl                  ; LZ4, 3 = LZB - and 2, bit 4 without bit 3,
+    and al, LD_CFMT_KEEP        ; is not a thing os88pkg.py writes; it reads
+    mov [ld_cfmt], al           ; as LZB and the decoder refuses the plain
+                                ; bytes it is then given, which is a refusal
+                                ; by the right route. CX IS SPENT on the
+                                ; count: none of the three callers reads it
+                                ; after (kernel size pass 16)
+                                ; ...AND THE THREE FIELDS every .o88 header
+                                ; carries, bounded - the body the RE-HOME arm
+                                ; shares, ld_hdr_size, directly below: its
+                                ; CF, and its AL = LD_EBAD / LD_EBIG on a
+                                ; refusal, are this routine's own
+
+; -----------------------------------------------------------------------------
+; ld_hdr_size - the IMAGE, BSS and ENTRY a .o88 header declares, bounded
+;               (module-internal; SPEC.md 20.2, 20.12.10.4)
+; in:  ES:SI -> the header
+; out: CF = 0 with [ld_img], [ld_bss] and [ld_ent] filled and DX = image + bss;
+;      CF = 1 with AL = LD_EBAD / LD_EBIG
+; clobbers: AX, DX, flags
+;
+; TWO PATHS VALIDATE A HEADER and this is everything they agree about.
+; ld_check_hdr is about the FILE - the 32-bit size ladder and the flags-bit
+; arithmetic above belong to the container and a PART has no file to be
+; compared against (SPEC.md 20.12.10.4) - but the three fields, and every
+; bound on them, are the same question in both places. They were written out
+; twice, and the second copy had already lost the entry test.
+;
+; THE CARRY IS THE WHOLE FENCE on `image + bss`: each operand is separately a
+; 16-bit header field and the sum is 17 bits, so `img = 0xF000, bss = 0x1001`
+; wraps to 1, sizes a ONE KILOBYTE claim at step 4 and reads 61,440 bytes into
+; it at step 6 - 60,416 of them through whatever mem_claim_hi placed under it,
+; top-down, which is a resident package's CODE. Every byte off a disk is
+; hostile (SPEC.md 19) and os88pkg.py is not a gate on a foreign .O88. The
+; bss-alone test that used to sit beside it is implied: image >= LD_HDR_SIZE,
+; so bss < APP_MAX_SIZE follows.
+;
+; TWO WAYS IN: ld_check_hdr FALLS INTO IT from directly above (kernel size
+; pass 25), and step 8a's re-home calls it. Both read CF and, refused, AL.
+;
+; [ld_bss] is stored BEFORE the fence and that is free: both of its readers
+; (step 4's `add ax` and step 7's `mov cx`) sit downstream of a `jc` on this,
+; so a refused value is never read.
+; -----------------------------------------------------------------------------
+ld_hdr_size:
+    mov ax, [es:si+LD_H_IMG]
+    mov [ld_img], ax
+    mov dx, [es:si+LD_H_BSS]
+    mov [ld_bss], dx
+    add dx, ax
+    jc .toobig
+    cmp dx, APP_MAX_SIZE
+    ja .toobig
+    mov ax, [es:si+LD_H_ENTRY]  ; ...and the entry is INSIDE the image, which
+    cmp ax, LD_HDR_SIZE         ; the re-home arm did not ask before this body
+    jb .bad                     ; was shared and now does
+    cmp [ld_img], ax            ; ...asked image-first, so the `jbe` not
+    jbe .bad                    ; taken leaves CF = 0 and is the answer: the
+    mov [ld_ent], ax            ; `clc` it needed the other way round is gone
+.ret:                           ; (kernel size pass 12). (ld_check_hdr's first
+    ret                         ; refusal, ld_hdr_ok's, leaves by this `ret`)
+.toobig:
+    mov al, LD_EBIG
+    SKIPF2                      ; test ax, imm16 over .bad's `mov al` (pass
+.bad:                           ; 17, -1). BOTH REFUSALS ARE ld_check_hdr's TOO:
+    mov al, LD_EBAD             ; its own ladder above jumps here rather than
+.stc:                           ; carrying a second pair four bytes long - and
+    stc                         ; so are ld_hdr_ok's, the body just above
     ret
 
 ; -----------------------------------------------------------------------------
@@ -280,7 +486,9 @@ ld_unreserve:
 ; independent gates working, and merging it would delete them.
 ;
 ; All three call sites - two in this file, drv_check's in driver.inc - are
-; .cold and so is this (SPEC.md 2.6), so the call is near.
+; .cold and so is this (SPEC.md 2.6), so the call is near. It stands BELOW
+; ld_check_hdr and ld_hdr_size (kernel size pass 25, so that the first can
+; fall into the second): its six refusals jump back to ld_hdr_size's tail.
 ; -----------------------------------------------------------------------------
 ld_hdr_ok:
     cmp word [es:si+LD_H_MAGIC], 0x384F      ; 'O','8'
@@ -321,204 +529,6 @@ ld_hdr_ok:
                                              ; is CF = 0, the answer)
 
 ; -----------------------------------------------------------------------------
-; ld_expand - turn the compressed file step 6 read HIGH into the image
-;             (module-internal; SPEC.md 20.13)
-; in:  [ld_base] the region, [ld_roff] where the file landed, [ld_fsz] the
-;      file, [ld_img] the image; the clear prefix and the format come off the
-;      header the file carries, at [ld_roff]
-; out: CF = 0 done; CF = 1 the stream was refused
-; clobbers: AX BX CX DX SI DI (DS is restored)
-;
-; TWO MOVES, and the first is easy to miss: the file was read high, so the
-; region's first `prefix` bytes - the header the disk-swap re-check below is
-; about to validate - are otherwise NEVER WRITTEN. They come down first. R is
-; at least 512 and the prefix at most 320, so the copy cannot overlap.
-;
-; Then the body. `lz_decomp_x` wants its destination at offset 0 of a segment
-; (SPEC.md 20.13.3) and the body belongs at `prefix`, which would be a
-; problem if the prefix were not always a multiple of 16 - 32 to 320, by 16.
-; It is, so the destination is a SEGMENT `prefix/16` paragraphs along and DI
-; stays 0, which keeps the offset bound one instruction.
-; -----------------------------------------------------------------------------
-; (THE CODE IS ld_run_body_x's step 6a since size pass 9, its one caller.)
-
-; -----------------------------------------------------------------------------
-; ld_hdr_size - the IMAGE, BSS and ENTRY a .o88 header declares, bounded
-;               (module-internal; SPEC.md 20.2, 20.12.10.4)
-; in:  ES:SI -> the header
-; out: CF = 0 with [ld_img], [ld_bss] and [ld_ent] filled and DX = image + bss;
-;      CF = 1 with AL = LD_EBAD / LD_EBIG
-; clobbers: AX, DX, flags
-;
-; TWO PATHS VALIDATE A HEADER and this is everything they agree about.
-; ld_check_hdr is about the FILE - the 32-bit size ladder and the flags-bit
-; arithmetic above belong to the container and a PART has no file to be
-; compared against (SPEC.md 20.12.10.4) - but the three fields, and every
-; bound on them, are the same question in both places. They were written out
-; twice, and the second copy had already lost the entry test.
-;
-; THE CARRY IS THE WHOLE FENCE on `image + bss`: each operand is separately a
-; 16-bit header field and the sum is 17 bits, so `img = 0xF000, bss = 0x1001`
-; wraps to 1, sizes a ONE KILOBYTE claim at step 4 and reads 61,440 bytes into
-; it at step 6 - 60,416 of them through whatever mem_claim_hi placed under it,
-; top-down, which is a resident package's CODE. Every byte off a disk is
-; hostile (SPEC.md 19) and os88pkg.py is not a gate on a foreign .O88. The
-; bss-alone test that used to sit beside it is implied: image >= LD_HDR_SIZE,
-; so bss < APP_MAX_SIZE follows.
-;
-; [ld_bss] is stored BEFORE the fence and that is free: both of its readers
-; (step 4's `add ax` and step 7's `mov cx`) sit downstream of a `jc` on this,
-; so a refused value is never read.
-; -----------------------------------------------------------------------------
-ld_hdr_size:
-    mov ax, [es:si+LD_H_IMG]
-    mov [ld_img], ax
-    mov dx, [es:si+LD_H_BSS]
-    mov [ld_bss], dx
-    add dx, ax
-    jc .toobig
-    cmp dx, APP_MAX_SIZE
-    ja .toobig
-    mov ax, [es:si+LD_H_ENTRY]  ; ...and the entry is INSIDE the image, which
-    cmp ax, LD_HDR_SIZE         ; the re-home arm did not ask before this body
-    jb .bad                     ; was shared and now does
-    cmp [ld_img], ax            ; ...asked image-first, so the `jbe` not
-    jbe .bad                    ; taken leaves CF = 0 and is the answer: the
-    mov [ld_ent], ax            ; `clc` it needed the other way round is gone
-    ret                         ; (kernel size pass 12)
-.toobig:
-    mov al, LD_EBIG
-    SKIPF2                      ; test ax, imm16 over .bad's `mov al` (pass
-.bad:                           ; 17, -1). BOTH REFUSALS ARE ld_check_hdr's TOO:
-    mov al, LD_EBAD             ; its own ladder above jumps here rather than
-.stc:                           ; carrying a second pair four bytes long - and
-    stc                         ; so are ld_hdr_ok's, the body just above
-    ret
-
-; -----------------------------------------------------------------------------
-; ld_check_hdr - validate a .o88 v3 header (module-internal)
-; in:  ES:SI -> 32 readable header bytes; [ld_fsz] = the file's byte count
-; out: CF = 0 and [ld_img]/[ld_bss]/[ld_ent] filled, or CF = 1 and
-;      AL = LD_EBAD / LD_EBIG / LD_EVER
-; clobbers: AX, CX, DX
-;
-; ES:SI AND NOT DS:SI, which is what drv_check and mod_check have always
-; taken. It used to read through DS alone, so both callers STAGED 32 bytes
-; into a kernel-segment buffer first - step 3 out of the LOW_SEG sector
-; buffer, step 6 out of the package's own region with a hand-rolled
-; push ds/pop ds and a rep movsb - and then validated the COPY. Nothing ever
-; compared the two: each call just re-ran the same ten tests. The staging
-; buffer and 34 bytes of copying went with the override, and the disk-swap
-; guard step 6 exists for is untouched, because what catches a swap is
-; re-running this routine on what the full read delivered, not the copy.
-;
-; v3 (SPEC.md 20.2) has no relocation table: a package is linked at org 0 and
-; loaded at a paragraph boundary in its own segment, so the file IS the
-; image. The three dispatcher bytes are checked here too - they are how the
-; kernel calls in, and a package whose header does not carry them would jump
-; the kernel into its data on the first paint.
-; -----------------------------------------------------------------------------
-ld_check_hdr:
-    mov al, PKG_FMT             ; magic, version, link and the dispatcher, in
-    call ld_hdr_ok              ; the body the driver loader shares. v1/v2
-    jc .out                     ; files - and any built for another API
-                                ; table (SPEC.md 20.2.0) - fail on the version,
-                                ; never a far call into cells that moved: AL
-                                ; is LD_EVER or LD_EBAD as ld_hdr_ok leaves it
-    ; A PARTED PACKAGE WITH A PACKED IMAGE (SPEC.md 20.13.8): ld_hdr_ok has
-    ; let a non-zero link word through only beside flags bits 2 AND 3, and it
-    ; is the packed image's length - the one figure everything below reads
-    ; [ld_fsz] for, the size ladder, step 6's R and read and step 6a's stream.
-    ; So it simply BECOMES [ld_fsz] - ld_hdr_ok stores it, the link word
-    ; being in AX there already (kernel size pass 13, -7) - and every test
-    ; after this is the plain compressed package's, unchanged: a length at or
-    ; past the image still takes the ladder's refusal, and zero (bits 2 and
-    ; 3, no length) does too, the file being longer than the image with the
-    ; compression bits set.
-    mov ax, [es:si+LD_H_IMG]
-    cmp ax, LD_HDR_SIZE
-    jb ld_hdr_size.bad                                 ; image smaller than the header
-    cmp ax, APP_MAX_SIZE
-    ja ld_hdr_size.toobig
-    ; THE SIZE IS 32 BITS (SPEC.md 19.1) and which test bounds it is the
-    ; flags byte's to say. Decided on the HIGH WORD first - "is this file
-    ; bigger than a segment?" - and only then on the comparison:
-    ;
-    ;   hi != 0, bit2 = 0   TOO LARGE   a file past 64KB with no bit 2 cannot
-    ;                                   be an image, which is what SPEC.md
-    ;                                   19.1 gave up saying when the mount's
-    ;                                   rule moved out to PKG_FILE_HI
-    ;   hi != 0, bit2 = 1   ok          the file is longer than the image ON
-    ;                                   PURPOSE and what is past it is the
-    ;                                   package's own (SPEC.md 20.12)
-    ;   hi == 0, img > lo   BAD         the image runs past the file, always
-    ;   hi == 0, img == lo  ok          exact, always
-    ;   hi == 0, img < lo, bit2 = 0  BAD    a truncated file, not a match
-    ;   hi == 0, img < lo, bit2 = 1  ok     parts
-    ;
-    ; ONE BIT IS THE WHOLE OF WHAT THE KERNEL LEARNS about a package's parts.
-    mov dx, [ld_fsz+2]
-    or dx, dx
-    mov dl, [es:si+LD_H_FLAGS]              ; DL = the flags, for the four
-                                            ; tests below: `mov` writes no
-                                            ; flag, so the `or` decides the
-                                            ; jump, and the high word is spent
-                                            ; (kernel size pass 12)
-    jz .lowword                             ; under 64KB: compare exactly
-    test dl, 4
-    jz ld_hdr_size.toobig
-    jmp short .notover
-.lowword:
-    cmp ax, [ld_fsz]
-    je .notover                             ; exact
-    ja .over                                ; the image runs PAST the file
-    test dl, 4                              ; short of it: parts, or truncated
-    jz ld_hdr_size.bad
-.notover:                                   ; ...AND THE COMPRESSION BITS ARE
-    test dl, 0x18                           ; A LIE ON EVERY ARM BUT .over
-    jnz ld_hdr_size.bad                                ; (SPEC.md 20.13.2). Step 6 reads a
-    jmp short .imgok                        ; compressed file at R =
-                                            ; roundup512(image - file), a plain
-                                            ; 16-bit subtract: with the file at
-                                            ; or past the image it BORROWS, and
-                                            ; an R of tens of KB lands the read
-                                            ; outside a region step 4 sized
-                                            ; from image + bss. Both bits and
-                                            ; not bit 3 alone - bit 4 without
-                                            ; it is a format os88pkg.py never
-                                            ; writes, and [ld_cfmt] below reads
-                                            ; it as LZB, which is non-zero and
-                                            ; takes that same path
-.over:                                      ; ...which is COMPRESSION (SPEC.md
-    test dl, 8                              ; 20.13.2): `image` keeps meaning
-    jz ld_hdr_size.bad                                 ; the UNPACKED bytes, so the file
-                                            ; is legitimately shorter. Without
-                                            ; the bit it is a truncated file
-                                            ; and the guard is unchanged
-.imgok:
-    call ld_hdr_size            ; ...and the three fields every .o88 header
-    jc .out                     ; carries, bounded - the body the RE-HOME arm
-                                ; shares (see it above). AL is already
-                                ; LD_EBAD / LD_EBIG on the refusal
-
-    ; ...and SPEC.md 20.13's two facts about compression, captured here because
-    ; this is where the flags byte is already in hand and both callers of this
-    ; routine want them. AX is spent by now and DX is documented as clobbered.
-    mov al, [es:si+LD_H_FLAGS]
-    mov cl, 3                               ; bits 3 and 4, as a number: 0 =
-    shr al, cl                              ; plain, 1 = LZ4, 3 = LZB - and 2,
-    and al, LD_CFMT_KEEP                    ; bit 4 without bit 3, is not a
-    mov [ld_cfmt], al                       ; thing os88pkg.py writes; it reads
-                                            ; as LZB and the decoder refuses
-                                            ; the plain bytes it is then given,
-                                            ; which is a refusal by the right
-                                            ; route. CX IS SPENT on the count:
-                                            ; none of the three callers reads
-                                            ; it after (kernel size pass 16)
-.out:
-    ret
-
-; -----------------------------------------------------------------------------
 ; ld_say_status - record a load's verdict and SAY it (SPEC.md 59, 22.9)
 ; in:  AL = the LD_* status
 ; out: [ld_status] = AL; a toast off fm_stattab
@@ -543,7 +553,7 @@ ld_say_status:
     cmp byte [ld_said], 0       ; SPEC.md 20.12.4: the entry proc's own toast
     je .say                     ; is up, and it names the reason better than
     mov byte [ld_said], 0       ; `Load failed` would - record, and say nothing
-.r: ret                         ; (ld_run_name_x's `.fail`: a bare ret)
+    ret
 .say:
     mov bx, fm_stattab
     mov cx, LD_NSTAT
@@ -634,16 +644,16 @@ loader_run_x:
     FS_CWD_LD ax, di            ; stand where the poster stands, QUIETLY
     call dsk_chdir_q_x          ; (assoc_back's shape, SPEC.md 18.9/54.9)
     pop ax
-    jc .loud                    ; the folder is gone or the disk changed:
-                                ; fmv_sync carries the recovery for that -
-                                ; it re-lists, falls back to the root and
-                                ; retitles (SPEC.md 19.2) - so this arm
-                                ; hands the case to it rather than growing a
-                                ; second copy of it
-.stage:
-    call fmv_ld_ent             ; SI -> the entry, out of the POSTER's claim
-    jnc .body
-    jmp short .badix            ; past FS_N: step 1's own refusal, unchanged
+    jnc .stage                  ; (the stage is BELOW .body, so that its
+                                ; refusal falls into .badix: kernel size pass
+                                ; 25, -1, for one taken jump after the load,
+                                ; against a launch's disk reads.) CF = 1 FALLS
+                                ; INTO .loud: the folder is gone or the disk
+                                ; changed, and fmv_sync carries the recovery
+                                ; for that - it re-lists, falls back to the
+                                ; root and retitles (SPEC.md 19.2) - so this
+                                ; arm hands the case to it rather than growing
+                                ; a second copy of it
 .loud:
     call fmv_sync_x             ; ...make the globals BE that listing. NO ax
                                 ; bank: files.inc's own banner is "out:
@@ -659,7 +669,10 @@ loader_run_x:
                                 ; the kernel segment (SPEC.md 2.1)
 .body:
     call ld_run_body_x          ; in: SI -> the staged entry; out: AL = LD_*
-    SKIPF2                      ; over .badix's `mov al` (pass 17, -1)
+    jmp short .said
+.stage:
+    call fmv_ld_ent             ; SI -> the entry, out of the POSTER's claim
+    jnc .body                   ; past FS_N: step 1's own refusal, unchanged
 .badix:
     mov al, LD_EBAD             ; ld_take.bad's verdict, reached without it:
 .said:                          ; an index past the end is not a file
@@ -668,446 +681,9 @@ loader_run_x:
 
     jmp kretfc_es
 
-; -----------------------------------------------------------------------------
-; ld_run_body - the load pipeline (module-internal; loader_run saves regs)
-; in:  SI -> the staged directory entry (loader_run_x stages it)
-; out: AL = LD_* status
-;
-; Steps (SPEC.md 21): the entry's type and size (ld_take); peek the first
-; sector (dsk_peek_x) and validate the header where it landed; size and
-; reserve the record and its region, roundup512(img + bss) (ld_alloc); read
-; the image - or the compressed file, high in the region - and expand it;
-; re-check the header in the region (disk-swap guard); then ld_start: zero
-; the bss, call the entry, register + publish the instance and wm_show its
-; window. Every failure path leaves running instances untouched: the
-; reserved record was never published, and ld_unreserve gives the region
-; back.
-; -----------------------------------------------------------------------------
-; -----------------------------------------------------------------------------
-; ld_run_name - the load pipeline, resolved by NAME (SPEC.md 21.4)
-; in:  SI -> a NUL-terminated 8.3 name, in the CURRENT directory
-; out: AL = LD_* status
-;
-; ld_run_body's twin, and it exists so a caller does not need a LISTING. An
-; index is only meaningful against disk_dir, and making disk_dir be a given
-; folder is a FULL mount - the directory scan, the sort and one icon-harvest
-; read per file (SPEC.md 18.9) - where dskw_stat walks the directory sectors
-; and answers the same three questions step 1 asks. Every caller that had to
-; mount only to turn a name it already had into an index can stop.
-;
-; It is also the SAFER resolution, which is worth saying because it looks
-; like a pure optimisation. An index is resolved against a snapshot that can
-; have shifted underneath it - a name sorting into place moves everything
-; after it (SPEC.md 19.4) - and that is docs/FIELD-NOTES.md 4, "Bad package"
-; about a file nobody clicked. A name cannot be shifted into somebody else's
-; entry: it either exists in this directory now or it does not.
-; -----------------------------------------------------------------------------
-ld_run_name_x:
-    call ld_res_name            ; ...which ends in ld_take, and ld_take leaves
-                                ; the cluster IN AX as well as in [ld_clus].
-                                ; `.peek` takes it from the register - it used
-                                ; to be an undocumented contract at a jump
-                                ; target with a `mov ax, [ld_clus]` at each of
-                                ; the two entries honouring it, which is
-                                ; exactly the kind of difference that
-                                ; assembles cleanly and runs wrong: without it
-                                ; AL was still dskw_stat's ATTRIBUTE byte and
-                                ; dsk_clus2lba was handed 0x20 as a cluster.
-                                ; One producer now, not two.
-    jc .fail
-    ; --- 1b, for THIS entry: the launching file's NAME, banked --------------
-    ; The index path copies it out of dsk_ent in ld_run_body_x's own step 1b,
-    ; which sits ABOVE .peek - so joining at .peek used to leave ld_lname
-    ; holding whatever the last index launch wrote, and step 8 handed a
-    ; package opened by association, or by the Task Manager, a stale name
-    ; (SPEC.md 21 step 1b). SI is the caller's NUL-terminated 8.3 name and
-    ; dskw_stat_x/ld_take left it alone. At most LD_NAMELEN characters, then
-    ; the terminator: the same shape 1b writes.
-    call ld_lname_cp            ; ...and AX - the cluster `.peek` takes from
-                                ; the register - is one of the four it banks
-    jmp ld_run_body_x.peek      ; joins the pipeline exactly where the index
-.fail equ ld_say_status.r   ; a bare ret (kernel size pass 16)
-
-; -----------------------------------------------------------------------------
-; ld_res_name - fill [ld_fsz]/[ld_clus] from a name (module internal)
-; in:  SI -> a NUL-terminated 8.3 name
-; out: CF=0 and AX = the first cluster/handle; CF=1 with AL = LD_EBAD / LD_EBIG
-; -----------------------------------------------------------------------------
-ld_res_name:
-    call dskw_stat_x            ; AL = raw attribute, BX = first cluster,
-    jc ld_take.bad              ; DX:CX = size. A near call - loader.inc and
-                                ; diskw.inc are both .cold (SPEC.md 2.6)
-    test al, 0x1E               ; hidden | system | volume | directory: the
-    jnz ld_take.bad             ; species disk_mount's own filter drops, so
-                                ; this and "type 1" agree on what may be
-                                ; loaded. READ-ONLY is deliberately allowed -
-                                ; TASKMGR.O88 is read-only and is an app
-                                ; (SPEC.md 19.6). BOTH REFUSALS ARE ld_take's
-                                ; OWN, four bytes further down, and the same
-                                ; AL = LD_EBAD with CF set - so this routine
-                                ; carries no stub and does not even jump: it
-                                ; FALLS THROUGH into the three questions
-                                ; below, shared with step 1
-
-; -----------------------------------------------------------------------------
-; ld_take - "is this a file this loader will take?", asked ONCE (SPEC.md 21
-;           step 1).  ld_res_name and ld_run_body_x's step 1 asked the same
-;           three questions of the same three values and stored them in the
-;           same three words - and THE TWO COPIES HAD DRIFTED.  Step 1 knows
-;           that on a DVK_FILE volume the "first cluster" is an OPAQUE HANDLE
-;           (SPEC.md 62.9.1) and that [dsk_maxclus] belongs to the last FAT
-;           volume mounted; ld_res_name range-checked it anyway.  Sharing the
-;           body gives the by-NAME resolver that exception, which is a
-;           BEHAVIOUR CHANGE and the point rather than a side effect.
-; in:  DX:CX = the file's byte size, BX = its first cluster or handle
-;      (dskw_stat_x's own output registers, which is why they are these)
-; out: CF=0, [ld_fsz]/[ld_clus] filled and AX = BX for `.peek`;
-;      CF=1 with AL = LD_EBAD / LD_EBIG
-; -----------------------------------------------------------------------------
-ld_take:
-    cmp dh, PKG_FILE_HI >> 8    ; (DH: disk.inc's three bytes, its reason)
-    jae .big                    ; past what the mount will type at all: a file
-                                ; under 32MB is a package now (SPEC.md 19.1),
-                                ; so a 70KB one arrives with a LOW word of
-                                ; 4,608 - a plausible small package - and
-                                ; reading it without this is the wrap SPEC.md
-                                ; 21.4 warns about
-    mov [ld_fsz+2], dx          ; the rest is ld_check_hdr's to bound, because
-    mov [ld_fsz], cx            ; a package carrying parts is bigger than its
-    or cx, cx                   ; image by construction (SPEC.md 20.12) and
-    jnz .szok                   ; only the flags byte says so
-    or dx, dx
-    jz .bad                     ; empty file
-.szok:
-%ifdef OS88_REDIR                   ; SPEC.md 62.9.2.3
-    cmp byte [dsk_vkind], DVK_FILE  ; ...unless the cluster word is AN OPAQUE
-    je .clusok                      ; HANDLE (SPEC.md 62.9.1), in which case
-                                    ; the kernel has no opinion about its range
-                                    ; - and [dsk_maxclus] is the LAST FAT
-                                    ; volume's, so the test is not merely wrong
-                                    ; here, it is answered by a number
-                                    ; belonging to another disk
-%endif
-%ifdef OS88_FAT32
-    xchg ax, bx                 ; BX:[dsk_ch], range-checked whole (19.12.3):
-    call dskw_clok              ; dskw_clok keeps AX, and `xchg` the flags
-    xchg ax, bx
-    jc .bad
-%else
-    cmp bx, 2                   ; mount already validated (SPEC.md 21 step 1 -
-    jb .bad                     ; this check stands alone if the mount code
-    cmp [dsk_maxclus], bx       ; ever changes). Turned round, dskw_clok's
-    jb .bad                     ; way: CF = 1 exactly when BX is past the
-%endif                          ; last, so the `jb` not taken IS CF = 0
-.clusok:                        ; (the REDIR arm's `je` too, and the FAT32
-                                ; arm's `jc`): no `clc` (kernel size pass
-                                ; 21, -1)
-    xchg ax, bx                 ; ...AND IN AX: `.peek` takes the cluster (or
-                                ; the handle) from the register, and one byte
-                                ; does it - BX becomes the old AX, which is
-                                ; the directory index on step 1's path and
-                                ; dskw_stat_x's attribute byte on the name
-                                ; one, and .peek writes BX on every arm
-                                ; before anything reads it
-    CLU_ST ld_clus              ; ...and stored out of AX, the accumulator's
-    ret                         ; short form (msp3, -1)
-.bad:                           ; ld_hdr_size's two refusals ARE these, and
-    jmp ld_hdr_size.bad         ; a near jmp to them is two bytes under a
-.big:                           ; second copy of each (size pass 10); they
-    jmp ld_hdr_size.toobig      ; are out of short reach of the jcc's here
-
-; -----------------------------------------------------------------------------
-; ld_where - step 6's WHERE and HOW MUCH, for both arms that fill a region
-;           (module-internal; SPEC.md 20.13, 21.5)
-; in:  [ld_img], [ld_fsz] and [ld_cfmt], as ld_check_hdr left them
-; out: BX = [ld_roff] = where in the region the bytes land - 0 for a plain
-;      image, R = roundup512(image - file) for a compressed one - and
-;      AX = how many: the IMAGE plain, the FILE compressed
-; clobbers: flags
-;
-; TWO CALLERS, and the second is the reason this is a routine. The disk path
-; reads the file here; OSAPI_PKG_START's image arm COPIES it here (SPEC.md
-; 21.5) and then enters step 6a exactly where the read would have - so a
-; compressed image a caller is holding is expanded by the same body a
-; compressed file on a disk is. The image arm used to copy [ld_img] bytes to
-; offset 0 whatever the flags said: on a packed .O88 that is the unpacked
-; length read out of a buffer holding the packed one, which is an over-read
-; of the caller's claim and a region of LZ4 bytes far-called as code - The
-; Wire's Load Program on any release package (SPEC.md 21.5.1.2).
-; -----------------------------------------------------------------------------
-ld_where:
-    xor bx, bx                  ; BX = where in the region the bytes land
-    mov ax, [ld_img]            ; THE IMAGE, NOT THE FILE. On a v3 package the
-                                ; two are equal and always were; on one
-                                ; carrying parts the region holds the primary
-                                ; alone and the rest is the package's to read
-                                ; (SPEC.md 20.12)
-%ifdef KERN_BIG
-    test byte [ld_cfmt], 3      ; the FORMAT bits (bit 3 is the desk flag)
-    jz .rdgo
-%else
-    cmp byte [ld_cfmt], 0
-    je .rdgo
-%endif
-    ; COMPRESSED (SPEC.md 20.13): the FILE, and HIGH, so step 6a
-    ; can expand it DOWNWARDS into the same region - no second buffer and no
-    ; second claim, which is what makes this admissible on a 128KB machine.
-    ;   R = roundup512(image - file)
-    ; and 512 because that is what int 13h needs of a destination. There is no
-    ; margin in it: the stream's own raw tail makes image - file exactly
-    ; enough (SPEC.md 20.13.7). os88pkg.py computes the same R and REFUSES to
-    ; compress anything for which R + file does not fit the region this
-    ; loader was going to claim anyway - so the sizing at step 4 is untouched
-    ; and this cannot overflow it FOR A FILE os88pkg.py WROTE: a foreign
-    ; header can, by up to 512 bytes, and nothing here refuses it (SPEC.md
-    ; 20.13.8.1).
-    mov bx, ax                  ; (AX = the image, just loaded)
-    mov ax, [ld_fsz]
-    sub bx, ax
-    add bx, 511
-    and bx, 0FE00h
-.rdgo:
-    mov [ld_roff], bx
-    mov es, [ld_base]           ; ...and ES:BX = the region at that offset,
-    ret                         ; which both callers loaded next (kernel size
-                                ; pass 19, -4)
-
-ld_run_body_x:
-    ; --- 1. validate the directory entry --------------------------------------
-    ; **THE ENTRY IS STAGED BY THE CALLER**, and so is the bound it was
-    ; resolved against. An index is an index into the listing ONE window is
-    ; showing (SPEC.md 22.1), and loader_run_x is where that window is known -
-    ; so `cmp ax, [disk_nfiles]` + dsk_get_dir_x moved up there, where it can
-    ; read the poster's own cache instead of making the global snapshot be
-    ; that folder. What is left of step 1 is the question that is about the
-    ; ENTRY rather than about which listing it came out of.
-    cmp word [si+LD_DE_TYPE], 1
-    jne ld_take.bad             ; not an application package
-
-    ; --- 1b. the launching file's NAME, banked (SPEC.md 21 step 1b) --------
-    ; HERE AND NOT AT STEP 9, because dsk_get_dir stages into dsk_ent, which
-    ; is shared scratch that the icon harvest and every read below will spend.
-    ; ONE BUFFER FOR THE MACHINE and not one per instance: the kernel does not
-    ; remember where an instance came from - it says so once, at the only
-    ; moment a package needs telling, and the package copies it (SPEC.md
-    ; 20.2, 20.12.1). That is the whole of the third fact this design adds.
-    call ld_lname_cp            ; SI -> the 16-byte NUL-padded display name.
-                                ; **SI COMES BACK**, which is what lets the
-                                ; three reads below name their own offsets: the
-                                ; copy used to be an inline `rep movsb` leaning
-                                ; on SI being advanced by exactly LD_NAMELEN,
-                                ; so they were written as subtractions from it.
-                                ; Both spellings assemble to the same disp8 and
-                                ; the shared body is one loop instead of three
-                                ; (see it above)
-    mov dx, [si+LD_DE_SIZE+2]   ; the size and the cluster, in dskw_stat_x's
-    mov cx, [si+LD_DE_SIZE]     ; own registers, because ld_take answers for
-    mov bx, [si+LD_DE_CLUS]     ; both entries and that is its input shape.
-%ifdef OS88_FAT32
-    push word [si+14]           ; ...and the listing's high word, the name's
-    pop word [dsk_ch]           ; +14 (SPEC.md 19.12.6)
-%endif
-    call ld_take                ; BX, CX and DX are loader_run_x's to bank and
-    jc .ret1                    ; it does. On the error arm ld_take answers
-                                ; with CF=1 as well as AL, and CF=1 on the way
-                                ; out is already this routine's normal
-                                ; failure - ld_check_hdr's `jc .ret1` below is
-                                ; the same shape; the caller reads AL only
-                                ; (loader_run_x: `mov [ld_status], al`)
-
-    ; --- 2. peek the header: first sector into dsk_secbuf ---------------------
-    ; dsk_secbuf is disk.inc's mount scratch - safe to reuse here because
-    ; both disk_mount and loader_run run only on the UI task. It lives in
-    ; LOW_SEG, so the sector lands there and is validated where it landed:
-    ; ld_check_hdr reads it through ES.
-.peek:
-%ifdef DSK_RAHINT
-%ifdef KERN_BIG
-    push word [dsk_mntok]       ; BR-16's gate as the prefetch finds it
-%endif
-    call dsk_rah_pre            ; THE FILE IS ABOUT TO BE READ, so its first
-                                ; cylinder is read now, in one int 13h, and the
-                                ; peek and step 6 are served out of the cache
-                                ; (SPEC.md 18.95.13). An explicit call that
-                                ; leaves nothing armed; AX, the cluster, kept
-%ifdef KERN_BIG
-    pop cx                      ; ...and a prefetch whose 06h SHUT it (SPEC.md
-    cmp [dsk_mntok], cl         ; 18.9.1) fails the load: the peek would read
-    jb .edisk                   ; the NEW disk at the old cluster. CF = 1
-%endif
-%endif
-    mov cx, 512                 ; ...whichever transport (SPEC.md 20.14.6.2).
-    call dsk_peek_x             ; A redirected volume has no sectors at all -
-    jnc .hdr                    ; dsk_xfer refuses one outright - so without
-                                ; the arm inside dsk_peek_x every package on
-                                ; one is "Bad package"; FSV_READAT at offset 0
-                                ; is exactly the same 512 bytes and lands in
-                                ; the same dsk_secbuf, so step 3 below is
-                                ; untouched.
-                                ;
-                                ; **AND THE COUNT IS NOT CHECKED**, which is
-                                ; this site's difference from the other two:
-                                ; build/filler.o88 is 370 bytes, so a package
-                                ; shorter than the ask is an ordinary thing
-                                ; and ld_check_hdr is what judges it. A
-                                ; cluster out of range now reads as LD_EDISK
-                                ; where it read as LD_EBAD - the honest
-                                ; verdict on a directory entry naming a
-                                ; cluster this volume has not got, and the
-                                ; only behaviour this factoring moved
-.edisk:
-    mov al, LD_EDISK            ; (the tails HERE, where the peek's refusal
-.ret1:                          ; falls into them and the steps below jump
-    ret                         ; back: no `jmp short .read` over them -
-.ret2:                          ; kernel size pass 20, -2) step 6 or 6a
-    jmp ld_unreserve            ; failed with a region already
-                                ; (AL is the status): give it back, or a
-                                ; failed load would hold heap for the session.
-                                ; The record itself is unpublished, so it
-                                ; needs nothing - and AL is NOT banked:
-                                ; ld_unreserve preserves AX (its banner, and
-                                ; every callee down to mem_free_owner_x's
-                                ; "all registers preserved")
-.hdr:
-
-    ; --- 3. validate the peeked header -----------------------------------------
-    mov si, bx                  ; ...WHERE IT LANDED, which is where
-                                ; dsk_peek_x left BX. ES is LOW_SEG from
-    call ld_check_hdr           ; .peek and ld_check_hdr reads through it, so
-    jc .ret1                    ; there is no staged copy to make and none to
-                                ; go stale. AL = LD_EBAD / LD_EBIG on failure
-
-    call ld_alloc               ; --- 4 and 5, shared with OSAPI_PKG_START
-    jc .ret1                    ; (SPEC.md 21.5): AL = LD_ENOMEM, and no
-                                ; region was left claimed
-
-    ; --- 6. read the whole file into the region --------------------------------
-.read:
-    call ld_where               ; BX = where in the region the read lands and
-                                ; AX = how many bytes (ld_where, above: the
-                                ; image arm asks the same two questions) -
-                                ; BX HELD to the read: dsk_bytes_secs_x spends
-                                ; CL alone (kernel size pass 18, -10)
-    call dsk_bytes_secs_x       ; DX = ceil(AX/512)
-    CLU_LD ld_clus              ; (ES = the package's OWN segment: ld_where)
-    call dsk_read_chain_x ; in: AX=cluster, DX=sectors, ES:BX -> dest.
-    jc .ret2                    ; on CF, AL is ALREADY the status: 1 =
-                                ; LD_EDISK (disk error), 2 = LD_EBAD (chain
-                                ; corrupt is bad data, not a disk error) -
-                                ; SPEC.md 21 step 6
-
-    ; --- 6a. expand it, if it came compressed (SPEC.md 20.13) -----------------
-.expand:                        ; ...OSAPI_PKG_START's image arm enters HERE,
-                                ; its copy standing in for the read above
-                                ; (SPEC.md 21.5.1.2): ES = [ld_base], and AL
-                                ; is not an input - .ret2 below sets it
-%ifdef KERN_BIG
-    test byte [ld_cfmt], 3      ; (the format bits alone, as at step 6)
-    jz .expanded
-%else
-    cmp byte [ld_cfmt], 0
-    je .expanded
-%endif
-                                ; LD_EXPAND, inlined (its header, above, is
-                                ; the account of both moves)
-    push ds
-    mov si, [ld_roff]           ; every kernel variable this needs is read
-    mov cx, [ld_fsz]            ; while DS is still KERNEL_SEG
-    mov dx, [ld_img]
-    mov ax, [ld_base]           ; (the format comes off the header itself,
-    mov es, ax                  ; below, once DS reaches it)
-    mov ds, ax                  ; source and destination are one region
-    mov al, [si+LD_H_FLAGS]     ; the CLEAR prefix, off the header the file
-    mov bx, LD_HDR_SIZE / 16    ; carries at R: what the mount reads out of
-    test al, 1                  ; the first sector and must never have to
-    jz .noico                   ; decompress to get (SPEC.md 20.13.1) - the
-    add bx, 64 / 16             ; header, the icon, the association block,
-.noico:                         ; the glyph, the card. At most 320, and ALWAYS
-    test al, 2                  ; a multiple of 16, which is what lets the
-    jz .noasc                   ; body's destination be a SEGMENT below - so
-    inc bx                      ; it is counted IN PARAGRAPHS, where the two
-.noasc:                         ; 16-byte blocks are an `inc` each (kernel
-    test al, LD_HF_GLYPH        ; size pass 21, -5). ...and the document
-    jz .nogly                   ; glyph (SPEC.md 54.3.2), sixteen bytes for
-    inc bx                      ; eight of glyph for that reason
-.nogly:
-    test al, LD_HF_STIK         ; ...and the Sticky App card (SPEC.md 110.12),
-    jz .nostk                   ; 192 bytes, so at most 320 in all - still
-    add bx, LD_STIK_SIZE / 16   ; inside the first sector and under R's 512
-.nostk:
-%if LD_HDR_SIZE % 16 || LD_STIK_SIZE % 16
-  %error "ld_run_body_x counts the clear prefix in paragraphs: every block in it is a multiple of 16"
-%endif
-    test al, 0x10               ; bit 4 says which format (SPEC.md 20.13): the
-    mov al, LZ_LZ4              ; decoder wants 0 or 1, and CX - the file's
-    jz .fmt                     ; length - is not a register to shift by
-    inc ax                      ; LZ_LZB, one past LZ_LZ4 (pass 17, -1)
-%if LZ_LZB != LZ_LZ4 + 1
-  %error "ld_run_body_x steps LZ_LZ4 to LZ_LZB with one inc"
-%endif
-.fmt:
-    xor di, di
-    push ax                     ; ...the format, across the copy
-    push cx                     ; (the file's length: CL is the shift now)
-    mov cl, 4
-    mov ax, bx                  ; AX = the prefix in PARAGRAPHS...
-    shl bx, cl                  ; ...and BX in bytes, for the copy and the
-    mov cx, bx                  ; two lengths below
-    cld
-    rep movsb                   ; the prefix, down to offset 0 - and this
-                                ; leaves SI on the compressed body
-    mov cx, es
-%ifdef KERN_MEGA
-    xchg ax, cx                 ; (the region is its pair's DATA selector in
-    COLDCALL mega_s2segc        ; protected mode, KERN-MEGA-MEMORY-PLAN MC7.4:
-    xchg ax, cx                 ; its real segment, a conventional claim's)
-%endif
-    add ax, cx                  ; ...is where the body's segment starts
-%ifdef KERN_MEGA
-    COLDCALL mega_oddsegc       ; off the identity grid: a selector for it
-                                ; (both `.cold`'s: COLDCALL, vsp1, -1 each)
-%endif
-    pop cx
-    sub cx, bx                  ; the body's length
-    sub dx, bx                  ; ...and what it must produce
-    mov es, ax
-    xor di, di
-    xor bx, bx                  ; BX:DX is the expected output (SPEC.md 20.14.5)
-                                ; and an image is 16 bits by ld_check_hdr
-    pop ax                      ; AL = the format
-    call lz_decomp_x
-    pop ds
-    mov es, [ld_base]           ; ES BACK TO THE REGION'S BASE. The destination
-                                ; above is a segment `prefix/16` paragraphs
-                                ; along, and step 6's disk-swap re-check reads
-                                ; the header at ES:0 - which without this is 96
-                                ; bytes into the image, and every launch of a
-                                ; compressed package answers "Bad package".
-                                ; `mov` leaves the flags alone, so the CF
-                                ; lz_decomp_x set is still the answer
-    jnc .expanded               ; (no flag is written after lz_decomp_x)
-    mov al, LD_EBAD             ; a stream that does not decode is BAD DATA and
-.ret2j:                         ; not a disk error - the same class as a
-    jmp .ret2                   ; corrupt chain, and the same status (and
-                                ; ld_check_hdr's refusal below rides this
-                                ; jump, .ret2 being out of its short reach)
-.expanded:
-
-    xor si, si                  ; re-check against the in-region header - the
-    call ld_check_hdr           ; disk could have been swapped between the
-    jc .ret2j                   ; peek and the read. ES IS STILL [ld_base]:
-                                ; dsk_read_chain_x is "everything else
-                                ; preserved", so the header is read where the
-                                ; read just put it. This used to stage 32
-                                ; bytes back into the kernel segment with a
-                                ; push ds/pop ds and a rep movsb, purely
-                                ; because ld_check_hdr read through DS
-
-    jmp ld_start                ; --- 7, 8 and 9, shared with OSAPI_PKG_START
-                                ; (SPEC.md 21.5). A TAIL jump: ld_start
-                                ; answers in AL exactly as this routine does,
-                                ; frees the region itself when the entry proc
-                                ; aborts, and is near - both are .cold
+; (ld_alloc - and kern_mega's ld_hi / ld_hifree - stand HERE, above the
+; pipeline that calls them, since kernel size pass 25: step 6a's re-check then
+; FALLS INTO ld_start, where it used to jump over them.)
 
 %ifdef KERN_MEGA
 ; -----------------------------------------------------------------------------
@@ -1189,15 +765,16 @@ ld_hifree:
 ld_alloc:
     mov ax, [ld_img]            ; need = roundup512(img + bss)
     add ax, [ld_bss]            ; <= APP_MAX_SIZE, and NOW that is enforced:
-    add ax, 511                 ; ld_check_hdr's `jc` above is what makes both
-                                ; of these adds overflow-free, so `<= 0xFE00 +
-                                ; 511 = 0xFFFF: no 16-bit overflow` is a fact
-                                ; rather than the assumption it was - and it
-                                ; is exactly WHY APP_MAX_SIZE is 0xFE00
+                                ; ld_check_hdr's `jc` above is what makes
+                                ; this add overflow-free, and the round-up
+                                ; below ends at 0xFE00 at most - which is
+                                ; exactly WHY APP_MAX_SIZE is 0xFE00
                                 ; (SPEC.md 20.1.1)
-    and ax, 0FE00h              ; ...and down to the 512 boundary. `>>9 <<9`
-                                ; through CL is the same operation in six
-                                ; bytes instead of three, and clobbers CL
+    dec ax                      ; ...and up to the 512 boundary, as
+    or ax, 511                  ; `(x - 1) | 511, + 1`: what `add ax, 511 /
+    inc ax                      ; and ax, 0FE00h` gave for every x, a byte
+                                ; shorter (kernel size pass 25; x is at least
+                                ; LD_HDR_SIZE here, and the flags are dead)
                                 ;
                                 ; NO SECOND BOUND TEST, and no `.big2`: with
                                 ; the fence repaired this value is at most
@@ -1209,11 +786,24 @@ ld_alloc:
                                 ; harmless only because loader_run reads AL
                                 ; and never the flag
                                 ;
-                                ; ...AND NO `mov [ld_need], ax` HERE: step 5
-                                ; below stores the CLAIM's size into the same
-                                ; word and the one reader (step 9's I_SIZE) is
-                                ; downstream of it. This was the size ASKED
-                                ; FOR, never the size got
+    mov [ld_need], ax           ; I_SIZE, what the region occupies - THE SIZE
+                                ; ASKED FOR IS THE SIZE GOT, since the claim
+                                ; went to paragraphs (SPEC.md 50.2.1): step 5
+                                ; asks for exactly these bytes >> 4, a
+                                ; multiple of 32 paragraphs, and used to shift
+                                ; the same register back by the same four to
+                                ; store it after the claim - the identity on a
+                                ; multiple of 16 (kernel size pass 25, -2).
+                                ; Stored before the record and the region are
+                                ; had, which is free: its readers (step 9's
+                                ; I_SIZE, the re-home, kern_mega's ld_hi) are
+                                ; all behind this routine's CF = 0.
+                                ; WHAT A WRONG VALUE COSTS: I_SIZE is the
+                                ; bound in two OWNERSHIP FENCES - fsx.inc's
+                                ; "an entry inside its image+bss" (SPEC.md
+                                ; 53.1) and instance.inc's copy on the
+                                ; package-entry path - so too large a value
+                                ; widens a security fence, silently
 
     ; --- 5. reserve an instance record + a pool region -------------------------
     mov bp, inst_alloc
@@ -1264,38 +854,15 @@ ld_alloc:
                                 ; to clear it. One store on the one path every
                                 ; launch takes (SPEC.md 20.12.10)
 %endif
-    shl ax, cl                  ; I_SIZE is bytes, and it is what the region
-                                ; occupies now: the paragraphs asked for, back
-                                ; to bytes. **CL IS STILL 4**, set above, which
-                                ; rests on TWO DOCUMENTED CONTRACTS either side
-                                ; of it: ld_slot preserves CX (it pushes it -
-                                ; and its header says "clobbers: nothing
-                                ; else") and mem_claimp_hi_x "clobbers: DX (an
-                                ; output) and the flags - every other register
-                                ; preserved", which holds through mem_compact's
-                                ; far calls into package relocation procs. The
-                                ; `jc` between them jumps AWAY, not through.
-                                ; WHAT A WRONG SHIFT COSTS: [ld_need] becomes
-                                ; I_SIZE, and I_SIZE is the bound in two
-                                ; OWNERSHIP FENCES - fsx.inc's "an entry inside
-                                ; its image+bss" (SPEC.md 53.1) and
-                                ; instance.inc's copy on the package-entry
-                                ; path. Too large a value widens a security
-                                ; fence, silently. Loosen either contract and
-                                ; this line has to come back.
-                                ; NO SATURATION any more: the value is
-                                ; roundup512(image + bss) <= APP_MAX_SIZE =
-                                ; 0xFE00, and the granule divides 512, so the
-                                ; claim is that and the shift cannot carry. It
-                                ; was a whole KB, and 64 << 10 is 0 in a word,
-                                ; which is what `sbb ax, 0` was for (SPEC.md
-                                ; 20.1.1)
-    mov [ld_need], ax           ; ...and CF = 0 is the answer: `shl ax, cl`
-    ret                         ; writes CF as the last bit shifted out, bit
-                                ; 12 of a paragraph count, which a 16-bit
-                                ; byte count cannot reach (paragraphs <=
-                                ; 0FFFh) - so the `clc` that stood here wrote
-                                ; the 0 the shift had (kernel size pass 21, -1)
+    ret                         ; CF = 0 is the answer, and it is the last
+                                ; flag written above on every build: the
+                                ; `and` that clears [ld_rehome] (kern_big's
+                                ; `test` / `or` before it likewise), and on
+                                ; kern_small the `jc` not taken - `mov` writes
+                                ; none. (`shl ax, cl / mov [ld_need], ax`
+                                ; stood here: [ld_need] is stored at step 4
+                                ; now.) CL is still 4 and AX the paragraphs;
+                                ; neither caller reads either
 .nodrv:
 %ifdef KERN_BIG
     COLDCALL desk_drop_x        ; the region refused AFTER desk_need: DI is
@@ -1304,6 +871,482 @@ ld_alloc:
     mov al, LD_ENOMEM
     stc
     ret
+
+; -----------------------------------------------------------------------------
+; ld_res_name - fill [ld_fsz]/[ld_clus] from a name (module internal)
+; in:  SI -> a NUL-terminated 8.3 name
+; out: CF=0 and AX = the first cluster/handle; CF=1 with AL = LD_EBAD / LD_EBIG
+; -----------------------------------------------------------------------------
+ld_res_name:
+    call dskw_stat_x            ; AL = raw attribute, BX = first cluster,
+    jc ld_take.bad              ; DX:CX = size. A near call - loader.inc and
+                                ; diskw.inc are both .cold (SPEC.md 2.6)
+    test al, 0x1E               ; hidden | system | volume | directory: the
+    jnz ld_take.bad             ; species disk_mount's own filter drops, so
+                                ; this and "type 1" agree on what may be
+                                ; loaded. READ-ONLY is deliberately allowed -
+                                ; TASKMGR.O88 is read-only and is an app
+                                ; (SPEC.md 19.6). BOTH REFUSALS ARE ld_take's
+                                ; OWN, four bytes further down, and the same
+                                ; AL = LD_EBAD with CF set - so this routine
+                                ; carries no stub and does not even jump: it
+                                ; FALLS THROUGH into the three questions
+                                ; below, shared with step 1
+
+; -----------------------------------------------------------------------------
+; ld_take - "is this a file this loader will take?", asked ONCE (SPEC.md 21
+;           step 1).  ld_res_name and ld_run_body_x's step 1 asked the same
+;           three questions of the same three values and stored them in the
+;           same three words - and THE TWO COPIES HAD DRIFTED.  Step 1 knows
+;           that on a DVK_FILE volume the "first cluster" is an OPAQUE HANDLE
+;           (SPEC.md 62.9.1) and that [dsk_maxclus] belongs to the last FAT
+;           volume mounted; ld_res_name range-checked it anyway.  Sharing the
+;           body gives the by-NAME resolver that exception, which is a
+;           BEHAVIOUR CHANGE and the point rather than a side effect.
+; in:  DX:CX = the file's byte size, BX = its first cluster or handle
+;      (dskw_stat_x's own output registers, which is why they are these).
+;      AX is NOT an input and is spent
+; out: CF=0, [ld_fsz]/[ld_clus] filled and AX = BX for `.peek`;
+;      CF=1 with AL = LD_EBAD / LD_EBIG
+; -----------------------------------------------------------------------------
+ld_take:
+    cmp dh, PKG_FILE_HI >> 8    ; (DH: disk.inc's three bytes, its reason)
+    jae .big                    ; past what the mount will type at all: a file
+                                ; under 32MB is a package now (SPEC.md 19.1),
+                                ; so a 70KB one arrives with a LOW word of
+                                ; 4,608 - a plausible small package - and
+                                ; reading it without this is the wrap SPEC.md
+                                ; 21.4 warns about
+    mov [ld_fsz+2], dx          ; the rest is ld_check_hdr's to bound, because
+    mov [ld_fsz], cx            ; a package carrying parts is bigger than its
+    mov ax, cx                  ; image by construction (SPEC.md 20.12) and
+    or ax, dx                   ; only the flags byte says so
+    jz .bad                     ; empty file. THROUGH AX, which is dead here
+                                ; on both ways in (the directory index, or
+                                ; dskw_stat_x's attribute byte): `.clusok`
+                                ; below hands it to BX, which `.peek` writes
+                                ; before anything reads it - so it is one
+                                ; garbage for another, and two bytes under
+                                ; the `or cx, cx / jnz / or dx, dx` it was
+                                ; (kernel size pass 25)
+%ifdef OS88_REDIR                   ; SPEC.md 62.9.2.3
+    cmp byte [dsk_vkind], DVK_FILE  ; ...unless the cluster word is AN OPAQUE
+    je .clusok                      ; HANDLE (SPEC.md 62.9.1), in which case
+                                    ; the kernel has no opinion about its range
+                                    ; - and [dsk_maxclus] is the LAST FAT
+                                    ; volume's, so the test is not merely wrong
+                                    ; here, it is answered by a number
+                                    ; belonging to another disk
+%endif
+%ifdef OS88_FAT32
+    xchg ax, bx                 ; BX:[dsk_ch], range-checked whole (19.12.3):
+    call dskw_clok              ; dskw_clok keeps AX, and `xchg` the flags
+    xchg ax, bx
+    jc .bad
+%else
+    cmp bx, 2                   ; mount already validated (SPEC.md 21 step 1 -
+    jb .bad                     ; this check stands alone if the mount code
+    cmp [dsk_maxclus], bx       ; ever changes). Turned round, dskw_clok's
+    jb .bad                     ; way: CF = 1 exactly when BX is past the
+%endif                          ; last, so the `jb` not taken IS CF = 0
+.clusok:                        ; (the REDIR arm's `je` too, and the FAT32
+                                ; arm's `jc`): no `clc` (kernel size pass
+                                ; 21, -1)
+    xchg ax, bx                 ; ...AND IN AX: `.peek` takes the cluster (or
+                                ; the handle) from the register, and one byte
+                                ; does it - BX becomes the old AX, the empty
+                                ; test's scratch above, and .peek writes BX on
+                                ; every arm before anything reads it
+    CLU_ST ld_clus              ; ...and stored out of AX, the accumulator's
+    ret                         ; short form (msp3, -1)
+.bad:                           ; ld_hdr_size's two refusals ARE these, and
+    jmp ld_hdr_size.bad         ; a near jmp to them is two bytes under a
+.big:                           ; second copy of each (size pass 10); they
+    jmp ld_hdr_size.toobig      ; are out of short reach of the jcc's here
+
+; -----------------------------------------------------------------------------
+; ld_where - step 6's WHERE and HOW MUCH, for both arms that fill a region
+;           (module-internal; SPEC.md 20.13, 21.5)
+; in:  [ld_img], [ld_fsz] and [ld_cfmt], as ld_check_hdr left them
+; out: BX = [ld_roff] = where in the region the bytes land - 0 for a plain
+;      image, R = roundup512(image - file) for a compressed one - and
+;      AX = how many: the IMAGE plain, the FILE compressed
+; clobbers: flags
+;
+; TWO CALLERS, and the second is the reason this is a routine. The disk path
+; reads the file here; OSAPI_PKG_START's image arm COPIES it here (SPEC.md
+; 21.5) and then enters step 6a exactly where the read would have - so a
+; compressed image a caller is holding is expanded by the same body a
+; compressed file on a disk is. The image arm used to copy [ld_img] bytes to
+; offset 0 whatever the flags said: on a packed .O88 that is the unpacked
+; length read out of a buffer holding the packed one, which is an over-read
+; of the caller's claim and a region of LZ4 bytes far-called as code - The
+; Wire's Load Program on any release package (SPEC.md 21.5.1.2).
+; -----------------------------------------------------------------------------
+ld_where:
+    xor bx, bx                  ; BX = where in the region the bytes land
+    mov ax, [ld_img]            ; THE IMAGE, NOT THE FILE. On a v3 package the
+                                ; two are equal and always were; on one
+                                ; carrying parts the region holds the primary
+                                ; alone and the rest is the package's to read
+                                ; (SPEC.md 20.12)
+%ifdef KERN_BIG
+    test byte [ld_cfmt], 3      ; the FORMAT bits (bit 3 is the desk flag)
+    jz .rdgo
+%else
+    cmp byte [ld_cfmt], 0
+    je .rdgo
+%endif
+    ; COMPRESSED (SPEC.md 20.13): the FILE, and HIGH, so step 6a
+    ; can expand it DOWNWARDS into the same region - no second buffer and no
+    ; second claim, which is what makes this admissible on a 128KB machine.
+    ;   R = roundup512(image - file)
+    ; and 512 because that is what int 13h needs of a destination. There is no
+    ; margin in it: the stream's own raw tail makes image - file exactly
+    ; enough (SPEC.md 20.13.7). os88pkg.py computes the same R and REFUSES to
+    ; compress anything for which R + file does not fit the region this
+    ; loader was going to claim anyway - so the sizing at step 4 is untouched
+    ; and this cannot overflow it FOR A FILE os88pkg.py WROTE: a foreign
+    ; header can, by up to 512 bytes, and nothing here refuses it (SPEC.md
+    ; 20.13.8.1).
+    mov bx, ax                  ; (AX = the image, just loaded)
+    mov ax, [ld_fsz]
+    sub bx, ax
+    dec bx                      ; roundup512, as `(x - 1) | 511, + 1`: the
+    or bx, 511                  ; same value as `(x + 511) & 0FE00h` for every
+    inc bx                      ; 16-bit x, 0 and the wrap past 0FE00h
+                                ; included, in six bytes for eight (kernel
+                                ; size pass 25; the flags are nobody's)
+.rdgo:
+    mov [ld_roff], bx
+    mov es, [ld_base]           ; ...and ES:BX = the region at that offset,
+    ret                         ; which both callers loaded next (kernel size
+                                ; pass 19, -4)
+
+; -----------------------------------------------------------------------------
+; ld_run_body - the load pipeline (module-internal; loader_run saves regs)
+; in:  SI -> the staged directory entry (loader_run_x stages it)
+; out: AL = LD_* status
+;
+; Steps (SPEC.md 21): the entry's type and size (ld_take); peek the first
+; sector (dsk_peek_x) and validate the header where it landed; size and
+; reserve the record and its region, roundup512(img + bss) (ld_alloc); read
+; the image - or the compressed file, high in the region - and expand it;
+; re-check the header in the region (disk-swap guard); then ld_start: zero
+; the bss, call the entry, register + publish the instance and wm_show its
+; window. Every failure path leaves running instances untouched: the
+; reserved record was never published, and ld_unreserve gives the region
+; back.
+; -----------------------------------------------------------------------------
+; -----------------------------------------------------------------------------
+; ld_run_name - the load pipeline, resolved by NAME (SPEC.md 21.4)
+; in:  SI -> a NUL-terminated 8.3 name, in the CURRENT directory
+; out: AL = LD_* status
+;
+; ld_run_body's twin, and it exists so a caller does not need a LISTING. An
+; index is only meaningful against disk_dir, and making disk_dir be a given
+; folder is a FULL mount - the directory scan, the sort and one icon-harvest
+; read per file (SPEC.md 18.9) - where dskw_stat walks the directory sectors
+; and answers the same three questions step 1 asks. Every caller that had to
+; mount only to turn a name it already had into an index can stop.
+;
+; It is also the SAFER resolution, which is worth saying because it looks
+; like a pure optimisation. An index is resolved against a snapshot that can
+; have shifted underneath it - a name sorting into place moves everything
+; after it (SPEC.md 19.4) - and that is docs/FIELD-NOTES.md 4, "Bad package"
+; about a file nobody clicked. A name cannot be shifted into somebody else's
+; entry: it either exists in this directory now or it does not.
+; -----------------------------------------------------------------------------
+ld_run_name_x:
+    call ld_res_name            ; ...which ends in ld_take, and ld_take leaves
+                                ; the cluster IN AX as well as in [ld_clus].
+                                ; `.peek` takes it from the register - it used
+                                ; to be an undocumented contract at a jump
+                                ; target with a `mov ax, [ld_clus]` at each of
+                                ; the two entries honouring it, which is
+                                ; exactly the kind of difference that
+                                ; assembles cleanly and runs wrong: without it
+                                ; AL was still dskw_stat's ATTRIBUTE byte and
+                                ; dsk_clus2lba was handed 0x20 as a cluster.
+                                ; One producer now, not two.
+    jnc ld_run_body_x.name      ; ...and on into the pipeline at step 1b, the
+    ret                         ; NAME's banking, which both entries share
+                                ; now (kernel size pass 25, -4: this routine
+                                ; called ld_lname_cp itself and jumped to
+                                ; `.peek`, and its refusal jumped to a `ret`
+                                ; in ld_say_status). It stands directly above
+                                ; ld_run_body_x for that `jnc`. SI is the
+                                ; caller's NUL-terminated 8.3 name here, and
+                                ; dskw_stat_x and ld_take left it alone. The
+                                ; refusal is AL = LD_EBAD / LD_EBIG, ld_take's
+
+ld_run_body_x:
+    ; --- 1. validate the directory entry --------------------------------------
+    ; **THE ENTRY IS STAGED BY THE CALLER**, and so is the bound it was
+    ; resolved against. An index is an index into the listing ONE window is
+    ; showing (SPEC.md 22.1), and loader_run_x is where that window is known -
+    ; so `cmp ax, [disk_nfiles]` + dsk_get_dir_x moved up there, where it can
+    ; read the poster's own cache instead of making the global snapshot be
+    ; that folder. What is left of step 1 is the question that is about the
+    ; ENTRY rather than about which listing it came out of.
+    cmp word [si+LD_DE_TYPE], 1
+    jne ld_take.bad             ; not an application package
+
+    mov dx, [si+LD_DE_SIZE+2]   ; the size and the cluster, in dskw_stat_x's
+    mov cx, [si+LD_DE_SIZE]     ; own registers, because ld_take answers for
+    mov bx, [si+LD_DE_CLUS]     ; both entries and that is its input shape.
+%ifdef OS88_FAT32
+    mov ax, [si+14]             ; ...and the listing's high word, the name's
+    mov [dsk_ch], ax            ; +14 (SPEC.md 19.12.6) - through AX, which is
+%endif                          ; ld_take's to spend (its banner; -1)
+    call ld_take                ; BX, CX and DX are loader_run_x's to bank and
+    jc .ret1                    ; it does. On the error arm ld_take answers
+                                ; with CF=1 as well as AL, and CF=1 on the way
+                                ; out is already this routine's normal
+                                ; failure - ld_check_hdr's `jc .ret1` below is
+                                ; the same shape; the caller reads AL only
+                                ; (loader_run_x: `mov [ld_status], al`)
+
+    ; --- 1b. the launching file's NAME, banked (SPEC.md 21 step 1b) --------
+    ; HERE AND NOT AT STEP 9, because dsk_get_dir stages into dsk_ent, which
+    ; is shared scratch that the icon harvest and every read below will spend.
+    ; ONE BUFFER FOR THE MACHINE and not one per instance: the kernel does not
+    ; remember where an instance came from - it says so once, at the only
+    ; moment a package needs telling, and the package copies it (SPEC.md
+    ; 20.2, 20.12.1). That is the whole of the third fact this design adds.
+    ;
+    ; ONE CALL FOR BOTH ENTRIES (kernel size pass 25): ld_run_name_x joins
+    ; HERE, its SI the caller's 8.3 name, where it used to make the call
+    ; itself and join at .peek - which is how a by-name launch once came to
+    ; hand step 8 the LAST index launch's name (SPEC.md 21 step 1b). It is
+    ; BELOW ld_take now, on the index path too: ld_take spends nothing of
+    ; dsk_ent (a range check and three stores; FAT32's is dsk_f32_clok, a
+    ; compare), so SI still names the entry, and a refused entry banks no
+    ; name - which nothing reads after a refusal, step 8 being [ld_lname]'s
+    ; one reader.
+.name:
+    call ld_lname_cp            ; SI -> the 16-byte NUL-padded display name,
+                                ; or the 8.3 name. AX - the cluster `.peek`
+                                ; takes from the register - is one of the
+                                ; four it banks, and SI comes back
+
+    ; --- 2. peek the header: first sector into dsk_secbuf ---------------------
+    ; dsk_secbuf is disk.inc's mount scratch - safe to reuse here because
+    ; both disk_mount and loader_run run only on the UI task. It lives in
+    ; LOW_SEG, so the sector lands there and is validated where it landed:
+    ; ld_check_hdr reads it through ES.
+.peek:
+%ifdef DSK_RAHINT
+%ifdef KERN_BIG
+    push word [dsk_mntok]       ; BR-16's gate as the prefetch finds it
+%endif
+    call dsk_rah_pre            ; THE FILE IS ABOUT TO BE READ, so its first
+                                ; cylinder is read now, in one int 13h, and the
+                                ; peek and step 6 are served out of the cache
+                                ; (SPEC.md 18.95.13). An explicit call that
+                                ; leaves nothing armed; AX, the cluster, kept
+%ifdef KERN_BIG
+    pop cx                      ; ...and a prefetch whose 06h SHUT it (SPEC.md
+    cmp [dsk_mntok], cl         ; 18.9.1) fails the load: the peek would read
+    jb .edisk                   ; the NEW disk at the old cluster. CF = 1
+%endif
+%endif
+    mov cx, 512                 ; ...whichever transport (SPEC.md 20.14.6.2).
+    call dsk_peek_x             ; A redirected volume has no sectors at all -
+    jnc .hdr                    ; dsk_xfer refuses one outright - so without
+                                ; the arm inside dsk_peek_x every package on
+                                ; one is "Bad package"; FSV_READAT at offset 0
+                                ; is exactly the same 512 bytes and lands in
+                                ; the same dsk_secbuf, so step 3 below is
+                                ; untouched.
+                                ;
+                                ; **AND THE COUNT IS NOT CHECKED**, which is
+                                ; this site's difference from the other two:
+                                ; build/filler.o88 is 370 bytes, so a package
+                                ; shorter than the ask is an ordinary thing
+                                ; and ld_check_hdr is what judges it. A
+                                ; cluster out of range now reads as LD_EDISK
+                                ; where it read as LD_EBAD - the honest
+                                ; verdict on a directory entry naming a
+                                ; cluster this volume has not got, and the
+                                ; only behaviour this factoring moved
+.edisk:
+    mov al, LD_EDISK            ; (the tails HERE, where the peek's refusal
+.ret1:                          ; falls into them and the steps below jump
+    ret                         ; back: no `jmp short .read` over them -
+                                ; kernel size pass 20, -2. The region's own
+                                ; tail, `.ret2`, is below step 6a)
+.hdr:
+
+    ; --- 3. validate the peeked header -----------------------------------------
+    mov si, bx                  ; ...WHERE IT LANDED, which is where
+                                ; dsk_peek_x left BX. ES is LOW_SEG from
+    call ld_check_hdr           ; .peek and ld_check_hdr reads through it, so
+    jc .ret1                    ; there is no staged copy to make and none to
+                                ; go stale. AL = LD_EBAD / LD_EBIG on failure
+
+    call ld_alloc               ; --- 4 and 5, shared with OSAPI_PKG_START
+    jc .ret1                    ; (SPEC.md 21.5): AL = LD_ENOMEM, and no
+                                ; region was left claimed
+
+    ; --- 6. read the whole file into the region --------------------------------
+.read:
+    call ld_where               ; BX = where in the region the read lands and
+                                ; AX = how many bytes (ld_where, above: the
+                                ; image arm asks the same two questions) -
+                                ; BX HELD to the read: dsk_bytes_secs_x spends
+                                ; CL alone (kernel size pass 18, -10)
+    call dsk_bytes_secs_x       ; DX = ceil(AX/512)
+    CLU_LD ld_clus              ; (ES = the package's OWN segment: ld_where)
+    call dsk_read_chain_x ; in: AX=cluster, DX=sectors, ES:BX -> dest.
+    jc .ret2                    ; (FORWARD, below 6a) on CF, AL is ALREADY the status: 1 =
+                                ; LD_EDISK (disk error), 2 = LD_EBAD (chain
+                                ; corrupt is bad data, not a disk error) -
+                                ; SPEC.md 21 step 6
+
+    ; --- 6a. expand it, if it came compressed (SPEC.md 20.13) -----------------
+.expand:                        ; ...OSAPI_PKG_START's image arm enters HERE,
+                                ; its copy standing in for the read above
+                                ; (SPEC.md 21.5.1.2): ES = [ld_base], and AL
+                                ; is not an input - .ret2 below sets it
+%ifdef KERN_BIG
+    test byte [ld_cfmt], 3      ; (the format bits alone, as at step 6)
+    jz .expanded
+%else
+    cmp byte [ld_cfmt], 0
+    je .expanded
+%endif
+                                ; LD_EXPAND, inlined (its header, above, is
+                                ; the account of both moves)
+    push ds
+    push es                     ; THE REGION, which ES IS on both ways in -
+                                ; ld_where loaded it, and neither the read nor
+                                ; the image arm's copy moves it (the re-check
+                                ; below has always leaned on that) - banked
+                                ; for after the decode, whose ES is the body's
+    mov si, [ld_roff]           ; every kernel variable this needs is read
+    mov cx, [ld_fsz]            ; while DS is still KERNEL_SEG
+    mov dx, [ld_img]            ; (the format comes off the header itself,
+    push es                     ; below, once DS reaches it)
+    pop ds                      ; source and destination are one region - and
+                                ; out of ES, not out of [ld_base] a second
+                                ; and a third time (kernel size pass 25, -7
+                                ; with the `pop es` below, for one word more
+                                ; of stack across the decode, far under the
+                                ; entry proc's own depth at step 8)
+    mov al, [si+LD_H_FLAGS]     ; the CLEAR prefix, off the header the file
+    mov bx, LD_HDR_SIZE / 16    ; carries at R: what the mount reads out of
+    test al, 1                  ; the first sector and must never have to
+    jz .noico                   ; decompress to get (SPEC.md 20.13.1) - the
+    add bx, 64 / 16             ; header, the icon, the association block,
+.noico:                         ; the glyph, the card. At most 320, and ALWAYS
+    test al, 2                  ; a multiple of 16, which is what lets the
+    jz .noasc                   ; body's destination be a SEGMENT below - so
+    inc bx                      ; it is counted IN PARAGRAPHS, where the two
+.noasc:                         ; 16-byte blocks are an `inc` each (kernel
+    test al, LD_HF_GLYPH        ; size pass 21, -5). ...and the document
+    jz .nogly                   ; glyph (SPEC.md 54.3.2), sixteen bytes for
+    inc bx                      ; eight of glyph for that reason
+.nogly:
+    test al, LD_HF_STIK         ; ...and the Sticky App card (SPEC.md 110.12),
+    jz .nostk                   ; 192 bytes, so at most 320 in all - still
+    add bx, LD_STIK_SIZE / 16   ; inside the first sector and under R's 512
+.nostk:
+%if LD_HDR_SIZE % 16 || LD_STIK_SIZE % 16
+  %error "ld_run_body_x counts the clear prefix in paragraphs: every block in it is a multiple of 16"
+%endif
+    test al, 0x10               ; bit 4 says which format (SPEC.md 20.13): the
+    mov al, LZ_LZ4              ; decoder wants 0 or 1, and CX - the file's
+    jz .fmt                     ; length - is not a register to shift by
+    inc ax                      ; LZ_LZB, one past LZ_LZ4 (pass 17, -1)
+%if LZ_LZB != LZ_LZ4 + 1
+  %error "ld_run_body_x steps LZ_LZ4 to LZ_LZB with one inc"
+%endif
+.fmt:
+    xor di, di
+    push ax                     ; ...the format, across the copy
+    mov al, 16                  ; THE PREFIX IN BYTES, a byte product: BX is
+    mul bl                      ; its paragraphs, 2..20, so AX <= 320 and DX
+%if (LD_HDR_SIZE + 64 + 16 + 16 + LD_STIK_SIZE) / 16 > 255
+  %error "ld_run_body_x turns the clear prefix's paragraphs into bytes with a byte `mul`"
+%endif                          ; is not written. (Kernel size pass 25, -5:
+                                ; the count went through CL = 4 with the
+                                ; file's length banked round it, and the two
+                                ; lengths were cut after the copy)
+    sub cx, ax                  ; the body's length
+    sub dx, ax                  ; ...and what it must produce
+    xchg ax, cx                 ; CX = the prefix, AX the body's length
+    cld
+    rep movsb                   ; the prefix, down to offset 0 - and this
+                                ; leaves SI on the compressed body, CX = 0
+    xchg ax, cx                 ; CX = the body's length again (AX = 0)
+%ifdef KERN_MEGA
+    mov ax, es                  ; (the region is its pair's DATA selector in
+    COLDCALL mega_s2segc        ; protected mode, KERN-MEGA-MEMORY-PLAN MC7.4:
+                                ; its real segment, a conventional claim's)
+    add ax, bx                  ; ...is where the body's segment starts: the
+                                ; prefix's paragraphs along
+    COLDCALL mega_oddsegc       ; off the identity grid: a selector for it
+                                ; (both `.cold`'s: COLDCALL, vsp1, -1 each;
+                                ; each keeps every register but AX)
+    mov es, ax
+    xor di, di
+    xor bx, bx                  ; BX:DX is the expected output (SPEC.md 20.14.5)
+%else
+    xchg ax, bx                 ; BX = 0 - BX:DX is the expected output (SPEC.md
+                                ; 20.14.5), an image being 16 bits by
+                                ; ld_check_hdr - and AX the prefix's paragraphs
+    mov di, es
+    add di, ax                  ; ...along from the region is where the body's
+    mov es, di                  ; segment starts
+    xor di, di
+%endif
+    pop ax                      ; AL = the format
+    call lz_decomp_x
+    pop es                      ; ES BACK TO THE REGION'S BASE. The destination
+    pop ds                      ; above is a segment `prefix/16` paragraphs
+                                ; along, and step 6's disk-swap re-check reads
+                                ; the header at ES:0 - which without this is 96
+                                ; bytes into the image, and every launch of a
+                                ; compressed package answers "Bad package".
+                                ; `pop` leaves the flags alone, so the CF
+                                ; lz_decomp_x set is still the answer
+    jnc .expanded               ; (no flag is written after lz_decomp_x)
+    mov al, LD_EBAD             ; a stream that does not decode is BAD DATA and
+                                ; not a disk error - the same class as a
+                                ; corrupt chain, and the same status
+.ret2:                          ; STEP 6, 6a OR THE RE-CHECK FAILED WITH A
+    jmp ld_unreserve            ; REGION ALREADY (AL is the status): give it
+                                ; back, or a failed load would hold heap for
+                                ; the session. The record itself is
+                                ; unpublished, so it needs nothing - and AL is
+                                ; NOT banked: ld_unreserve preserves AX (its
+                                ; banner, and every callee down to
+                                ; mem_free_owner_x's "all registers
+                                ; preserved"). ONE JUMP HERE since kernel size
+                                ; pass 25 (-3): it stood above step 3 with a
+                                ; second one here to reach it, and step 6's
+                                ; `jc` reaches this one short, forward
+.expanded:
+
+    xor si, si                  ; re-check against the in-region header - the
+    call ld_check_hdr           ; disk could have been swapped between the
+    jc .ret2                    ; peek and the read. ES IS STILL [ld_base]:
+                                ; dsk_read_chain_x is "everything else
+                                ; preserved", so the header is read where the
+                                ; read just put it. This used to stage 32
+                                ; bytes back into the kernel segment with a
+                                ; push ds/pop ds and a rep movsb, purely
+                                ; because ld_check_hdr read through DS
+
+                                ; --- 7, 8 and 9, shared with OSAPI_PKG_START
+                                ; (SPEC.md 21.5): IT FALLS INTO ld_start,
+                                ; directly below, which answers in AL exactly
+                                ; as this routine does and frees the region
+                                ; itself when the entry proc aborts (kernel
+                                ; size pass 25: a tail jump over ld_alloc -
+                                ; and on kern_mega ld_hi - until they moved
+                                ; above the pipeline, -2 and -3)
 
 ; -----------------------------------------------------------------------------
 ; ld_start - steps 7, 8 and 9: zero the package bss, call its entry proc
@@ -1373,12 +1416,16 @@ ld_start:
     KDOOR snd_disp_set                  ; DI = record: this instance is asking
 %ifdef KERN_MEGA
     call mega_pkgok             ; kern_big's DOS.O88 refuses here, in a toast
-    jnc .pkgok                  ; raised under this launch's stamp, so step
-    pop word [snd_inst]         ; 10 keeps it (kernel/megados.inc)
-    jmp .abort
-.pcf:                           ; (MEGA_PCALLC's frame half, below, behind
-    MEGA_PCFRAME [es:ld_fp], [es:ld_base] ; the jmp: fix8088, D3b)
-.pkgok:
+    jc .pkgno                   ; raised under this launch's stamp, so step
+                                ; 10 keeps it (kernel/megados.inc). CF = 1
+                                ; LEAVES BY STEP 8'S OWN TAIL, below: the
+                                ; stamp's `pop` and the `jc .abort` after it
+                                ; are what this arm wrote out again, and the
+                                ; stack is the same one word deep at both
+                                ; (kern_mega size, kernel size pass 25: -7).
+                                ; (MEGA_PCALLC's frame half, `.pcf`, stood
+                                ; here behind that arm's jump: it is behind
+                                ; `.sweep`'s now)
 %endif
 
     mov bp, [ld_ent]            ; ...and NOTHING assembles a far pointer here:
@@ -1426,19 +1473,26 @@ ld_start:
                                 ; this step's contract wants. The far pointer
                                 ; is then read through ES, the only register
                                 ; still naming KERNEL_SEG here
+.pkgno:                         ; (kern_mega: mega_pkgok's refusal, CF = 1)
     pop word [snd_inst]         ; ...and the stamp comes off, CF untouched
     jc .abort
 
 %ifndef KERN_SMALL
     cmp word [ld_rehome], 0     ; --- 8a. THE RE-HOME (SPEC.md 20.12.10) -----
-    jne .rehome                 ; six bytes on the ordinary launch, which falls
-                                ; straight through into step 9 exactly as it
-                                ; always did. The arm itself is out of line,
-                                ; below .reg, because it runs once per re-homing
-                                ; package and never otherwise. NOT ON
-                                ; kern_small, test or arm: the cell is mod_gone
-                                ; there, so nothing can ever set the word
-                                ; (SPEC.md 20.12.10.7)
+    jne short .rehome           ; SEVEN bytes on the ordinary launch, which
+                                ; falls straight through into step 9 exactly
+                                ; as it always did. The arm itself is out of
+                                ; line, below .reg, because it runs once per
+                                ; re-homing package and never otherwise.
+                                ; SHORT, and it says so: NASM had spelt it
+                                ; `je $+5 / jmp near` - ten bytes and a TAKEN
+                                ; jump on every launch - the arm being 139
+                                ; bytes on; `.abort`'s `.rehtoast` moved below
+                                ; `.sweep` to bring it inside a byte (kernel
+                                ; size pass 25, -3, and 12 clocks a launch).
+                                ; NOT ON kern_small, test or arm: the cell is
+                                ; mod_gone there, so nothing can ever set the
+                                ; word (SPEC.md 20.12.10.7)
 %endif
 
     ; --- 9. register + publish the instance, show the window ---------------------
@@ -1452,9 +1506,21 @@ ld_start:
                                 ; worker later (SPEC.md 20.6). The entry
                                 ; proc cannot: neither I_STATE nor
                                 ; wm_owner is published until right here.
-    push es
-    mov ax, [ld_base]
-    mov es, ax                  ; the name field is in the package's image
+    mov ax, [ld_base]           ; (NO `push es` / `pop es` round this block
+    mov es, ax                  ; any more - kernel size pass 25, -2. What it
+                                ; banked was whatever ES the ENTRY PROC left,
+                                ; which step 8's contract does not promise
+                                ; back, and every caller of this pipeline
+                                ; reloads ES itself, its failure exits having
+                                ; always left ES adrift: loader_run_x pops
+                                ; its own, ldf_ld_pkg_start, ui.inc and
+                                ; assoc_run_x each `push ds / pop es`. From
+                                ; here to the `ret` ES is the region, and
+                                ; nothing below reads it: inst_bind_win,
+                                ; desk_drop_x, the lock pair and wm_show,
+                                ; which every package calls with an ES of
+                                ; its own.) The name field is in the
+                                ; package's image
     mov [di+I_SPTR], ax         ; the region's base SEGMENT (SPEC.md 20.1)
     mov ax, [ld_need]           ; (ES loaded from the register that already
     mov [di+I_SIZE], ax         ; held it: kernel size pass 18, -2) -
@@ -1481,7 +1547,6 @@ ld_start:
                                 ; 1, so the bit is the field (AX is free here:
                                 ; its last reader was I_SIZE, just up)
     mov [di+I_ICON], ax
-    pop es
 %ifdef KERN_BIG
     test byte [bx+W_FLAGS+1], WF_DESK >> 8
     jnz .isdesk                 ; the window it RETURNS is a widget: the
@@ -1593,17 +1658,8 @@ ld_start:
                                 ; claimed before it declared itself broken
     mov al, LD_EABORT
     ret
-%ifdef TOAST_Q
-.rehtoast:                      ; SI = a message's raiser byte, AL = 0 when
-    cmp bl, [si]                ; it is not live: the reserved slot's live
-    jne .rht                    ; message re-homed to the kernel, and said.
-    or al, al                   ; SI and AX are dead after (ld_unreserve
-    jz .rht                     ; banks what it needs)
-    mov byte [si], 0xFF
-    mov byte [ld_said], 1
-.rht:
-    ret
-%endif
+                                ; (.rehtoast is below .sweep: out of the way
+                                ; of step 8a's short jump to the arm below)
 
 %ifndef KERN_SMALL
 .rehome:
@@ -1670,7 +1726,8 @@ ld_start:
     shr ax, cl
     mov cx, [ld_rehkp]
     cmp ax, cx
-    jae .abort                  ; CX survives to mem_reown_x: ld_slot banks it
+    jae .abort                  ; CX survives to mem_reown_x, and on kern_mega
+                                ; to step 8b: ld_slot banks it
     mov [ld_need], dx           ; **I_SIZE, AND IT IS NOT OPTIONAL.** Step 9
                                 ; publishes this word and ld_alloc left the
                                 ; LOADER's region size in it - so without this
@@ -1737,8 +1794,25 @@ ld_start:
     call ld_slot                ; BX = this record's slot
     mov dx, bx                  ; DX = the owner to write...
     mov bx, [ld_base]           ; ...and BX the one to match: the loader's
-    mov ax, [ld_rehome]         ; segment, which every claim it made carries -
-    call mem_reown_x            ; and AX where the program RUNS, which is
+    xor ax, ax                  ; segment, which every claim it made carries -
+    xchg ax, [ld_rehome]        ; and AX where the program RUNS, READ AND
+                                ; CLEARED IN ONE: ONCE, AND THIS IS THE
+                                ; INSTRUCTION THAT SAYS SO. The cell's own
+                                ; "already asked" test only stops a second
+                                ; CALL; without the clear the test six lines
+                                ; below .call8 fires again on the way back,
+                                ; and the arm re-homes the program to itself
+                                ; over and over - claiming memory and creating
+                                ; a window each time round - until wm_create
+                                ; runs out of slots and the launch aborts.
+                                ; tests/rehome.py caught it. (It was a `mov
+                                ; word [ld_rehome], 0` after the two calls
+                                ; below - kernel size pass 25, -3: every
+                                ; refusal of this arm is above, so nothing
+                                ; between here and there could leave the word
+                                ; standing, and nothing outside this file
+                                ; reads it.)
+    call mem_reown_x            ; AX is where the carve's base goes (below) -
                                 ; where the carve's base goes (below) - and,
                                 ; on kern_big, CX what of it the program
                                 ; KEEPS, which is where its tail goes
@@ -1768,15 +1842,6 @@ ld_start:
 .rhfreed:                       ; LDT entries leaked on every launch until ld_hi
                                 ; had no LDT left (KERN-MEGA-PLAN 14.14).
                                 ; ld_unreserve's own arm, shared (ld_hifree)
-    mov word [ld_rehome], 0     ; ONCE, AND THIS IS THE INSTRUCTION THAT SAYS
-                                ; SO. The cell's own "already asked" test only
-                                ; stops a second CALL; without this the test
-                                ; six lines below .call8 fires again on the
-                                ; way back, and the arm re-homes the program
-                                ; to itself over and over - claiming memory and
-                                ; creating a window each time round - until
-                                ; wm_create runs out of slots and the launch
-                                ; aborts. tests/rehome.py caught it
     mov [ld_base], ax           ; ...AND [ld_fp+2] IS THIS WORD, so step 8's
                                 ; `call far [es:ld_fp]` now reaches the part
 %ifdef KERN_MEGA
@@ -1788,10 +1853,14 @@ ld_start:
     ; or no room above 1MB, and it runs low as before - not a refusal.
     ; ld_hicx tests protected mode and the bit; [ld_base] comes back as the
     ; pair's DATA selector, so .call8's far call and step 9's I_SPTR follow
-    mov cx, [ld_rehkp]          ; CX = the keep, in paragraphs
     mov es, ax                  ; ES = the program, whose class byte is read
-    cmp cx, 0x0FFF
-    ja .rhbig                   ; ...over one segment: KERN-MEGA-PLAN 14.48
+    cmp ch, 0x10                ; CX IS STILL THE KEEP, in paragraphs, from
+    jae .rhbig                  ; the bound above: ld_slot banks it, and
+                                ; mem_reown_x, ld_hifree and mem_free_x keep
+                                ; every register (kernel size pass 25, -4:
+                                ; the reload). Over 0FFFh, which the high
+                                ; byte alone says (-1), is over one segment:
+                                ; KERN-MEGA-PLAN 14.48
     xchg ax, cx                 ; paragraphs -> bytes, through AX: ld_hisi
     mov cl, 4                   ; reloads it before it reads it (kernel size
     shl ax, cl                  ; pass 21, -2)
@@ -1818,6 +1887,23 @@ ld_start:
     mov bp, wm_destroy_seg
     call ct_cw_mem_disp
     jmp ct_cw_gfx_unlock
+
+%ifdef TOAST_Q
+.rehtoast:                      ; SI = a message's raiser byte, AL = 0 when
+    cmp bl, [si]                ; it is not live: the reserved slot's live
+    jne .rht                    ; message re-homed to the kernel, and said.
+    or al, al                   ; SI and AX are dead after (ld_unreserve
+    jz .rht                     ; banks what it needs)
+    mov byte [si], 0xFF
+    mov byte [ld_said], 1
+.rht:
+    ret
+%endif
+
+%ifdef KERN_MEGA
+.pcf:                           ; MEGA_PCALLC's frame half (step 8's), out of
+    MEGA_PCFRAME [es:ld_fp], [es:ld_base] ; every fall-through: fix8088, D3b
+%endif
 
 ; -----------------------------------------------------------------------------
 ; ld_pkg_start - OSAPI_PKG_START: START THE PACKAGE CALLED NAME
@@ -1889,13 +1975,15 @@ ld_pkg_start_x:
                                 ; and ES is nobody's to promise across that
     mov [ld_fsz], cx            ; the size, in the two words ld_check_hdr
     mov [ld_fsz+2], dx          ; bounds the image against
-    push si                     ; the staged name, across the header check
-    mov si, di                  ; ES:SI = the image, ld_check_hdr's own shape
-    test byte [es:si+LD_H_FLAGS], 4
-    jnz .badpop                 ; parts, and no file to read them out of -
+    test byte [es:di+LD_H_FLAGS], 4
+    jnz .bad                    ; parts, and no file to read them out of -
                                 ; asked BEFORE ld_check_hdr, which allows the
                                 ; bit, and true of THIS ARM rather than of the
-                                ; slot (SPEC.md 21.5.1)
+                                ; slot (SPEC.md 21.5.1). Through DI, ahead of
+                                ; the name's bank, so the refusal has nothing
+                                ; to pop (kernel size pass 25, -1: `.badpop`)
+    push si                     ; the staged name, across the header check
+    mov si, di                  ; ES:SI = the image, ld_check_hdr's own shape
     call ld_check_hdr           ; ES:SI IS where it reads - the same call the
     pop si                      ; disk path makes against dsk_secbuf in
     jc .fail                    ; LOW_SEG. `pop` writes no flag, so the carry
@@ -1950,8 +2038,6 @@ ld_pkg_start_x:
                                 ; It answers in AL, gives the region back
                                 ; itself on a stream that does not decode
                                 ; (.ret2) and when the entry proc aborts
-.badpop:
-    pop si
 .bad:
     mov al, LD_EBAD
 .fail:
@@ -2022,7 +2108,7 @@ ld_pkg_byname:
                                 ; against the two fields SI had been left on
 %ifdef OS88_FAT32
     cmp word [assoc_dclus], 0xFFFF  ; ARG_FILE's far folder, which refuses
-    je .ebad                    ; wherever it is taken (19.12.8)
+    je ld_pkg_start_x.bad       ; wherever it is taken (19.12.8)
 %endif
 
     ; --- THE CACHE IS SEEDED HERE, because no caller's path does it ---------
@@ -2088,16 +2174,22 @@ ld_pkg_byname:
                                 ; verdict to the user (ld_say_status) -
                                 ; 21.5.3's thinner answer. The `xor al, al`
                                 ; that stood here is gone (kernel size pass 18)
-.nodoc:
 %ifdef OS88_SHORTCUTS
+.nodoc:
     call lnk_is                 ; ...but a LINK is opened by nothing, being
-    jne .ebad                   ; followed (SPEC.md 26.10.3): on to
+    jne ld_pkg_start_x.bad      ; followed (SPEC.md 26.10.3): on to
     mov al, ASSOC_FIND          ; assoc_run, which knows - with the search
     jmp short .have             ; for a program, should it not be ours. The
-.ebad:                          ; equal compare cleared CF for .have's `jc`
+                                ; equal compare cleared CF for .have's `jc`
+%else
+.nodoc equ ld_pkg_start_x.bad
 %endif
-    mov al, LD_EBAD             ; the one thing the caller could not know:
-    ret                         ; nothing on this machine opens it
+                                ; THE REFUSAL - AL = LD_EBAD, the one thing
+                                ; the caller could not know: nothing on this
+                                ; machine opens it - is ld_pkg_start_x's own
+                                ; `.bad`, `mov al, LD_EBAD / ret`, a short
+                                ; jump back (kernel size pass 25, -3: it was
+                                ; written out here again)
 %else
     jmp ld_run_name_x           ; kern_small has no associations at all
 %endif                          ; (SPEC.md 54.0), so a document is silently
@@ -2116,8 +2208,17 @@ ldf_ld_pkg_start:
                                 ; below may inherit that (ui.inc's note)
     cmp al, 1                   ; every LD_* but LD_OK, ld_start's own
     cmc                         ; LD_EABORT included, is CF = 1 - `cmp`
-    mov ah, 0                   ; borrows on 0 alone. AH = 0 writes no flag,
-    retf                        ; so LD_OK is AX = 0 (pass 17, -3)
+    cbw                         ; borrows on 0 alone. AH = 0 writes no flag,
+    retf                        ; so LD_OK is AX = 0 (pass 17, -3) - and by
+                                ; `cbw`, AL being an LD_* code under 80h on
+                                ; every arm (kernel size pass 25, -1: it was
+                                ; `mov ah, 0`; ui.inc's by-name caller takes
+                                ; the same zero the same way). The one AL
+                                ; that is not written from an LD_* constant
+                                ; is dsk_read_chain_x's, 1 or 2
+%if LD_EVER >= 0x80 || LD_EABORT >= 0x80 || LD_ENOMEM >= 0x80
+  %error "ldf_ld_pkg_start zeroes AH with `cbw`: every LD_* code must be under 80h"
+%endif
 
 ; -----------------------------------------------------------------------------
 section .bss
@@ -2258,10 +2359,11 @@ ldf_ld_run_name:        call ld_run_name_x
 ; -----------------------------------------------------------------------------
 %ifndef KERN_SMALL
 osapi_pkg_rehome_x:
-    push bx
-    mov bx, es
-    cmp bx, [ld_base]
-    jne .no
+    mov bp, es                  ; (BP: the door entered this body THROUGH it
+    cmp bp, [ld_base]           ; and restores the caller's on the way out -
+    jne .no                     ; kernel size pass 25, -2: a `push bx` / `pop
+                                ; bx` round the compare. CELL-ONLY: nothing in
+                                ; the kernel calls this body)
     cmp word [ld_rehome], 0     ; ...and ONCE. A second call would leak the
     jne .no                     ; region the first one is about to free, the
                                 ; arm having only one [ld_base] to free by
@@ -2275,7 +2377,6 @@ osapi_pkg_rehome_x:
     mov [ld_rehkp], cx          ; ...and the keep (SPEC.md 20.12.10.5): step
                                 ; 8a reads it only when the word above says so
     CLC_OR_STC .no              ; CF = 0 recorded, or (.no) CF = 1 refused
-    pop bx                      ; `pop` writes no flag, so the answer survives
     retf
 %else
 ; No re-homing loader ships on kern_small: the only two callers of the slot -

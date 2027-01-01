@@ -219,16 +219,16 @@ osapi_vol_check:                ; the door's RCS body: far-called, DS = KERNEL
                                 ; BP is the door's to restore and an input to
                                 ; no rare cell (kernel size pass 17)
     push si
-    push di
     push cx
-    mov byte [mod_hdrt + MOD_H_ID], MOD_FSCK ; mod_check's own compare: the
-    mov si, mod_hdrt            ; magic, MOD_VER with MOD_FSCK, the BUILD and
-    xor di, di                  ; the layout STAMP - mod_hdrt's four words,
-    mov cx, 4                   ; its id byte stamped per call as mod_check
-    cld                         ; stamps it (kernel size pass 17: two
-    repe cmpsw                  ; compares and a cmpsw were the same words)
+    push ax                     ; (the verb, and AH its argument)
+    mov al, MOD_FSCK            ; mod_check's own compare, ITS ROUTINE since
+    call mod_hcmp               ; kernel size pass 25 (mod.inc, `.cold` like
+                                ; this): the magic, MOD_VER with MOD_FSCK, the
+                                ; BUILD and the layout STAMP - mod_hdrt's four
+                                ; words, its id byte stamped per call as
+                                ; mod_check stamps it. It keeps DI
+    pop ax
     pop cx
-    pop di
     pop si                      ; (pop writes no flag)
     jne .bad
 %ifdef KERN_MEGA

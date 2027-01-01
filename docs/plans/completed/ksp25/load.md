@@ -11,6 +11,27 @@ kernels (`os88rdiff`), keeps the hot list at an even shift, and is saved as
 this note). What is left for them is the GATE (four `make`s, stkbalance,
 ovlchk, checkdocs) and the equivalence harness named under each.
 
+## LANDED (2027-01-01, landing agent land-a) - supersedes STATE / IN HAND
+
+All 23 items of IN HAND are TAKEN as written. Assembled (`secs.py`), `.cold`
+only: **kern_big -75**, **kern_small -55**, **kern_emu -75**, **kern_mega
+-103**. Every hunk was re-read.
+
+What LEFT TO PROVE named, over the base's and the tip's own assembled bytes on
+kern_big, kern_small and kern_mega, 0 differ: `ld_check_hdr` on 6,000 random
+headers a kernel (every refusal's AL, and on success the four words, the
+format byte and DX); step 6a from `.expand` on all 44 packed packages of
+`build/`, each clean and each corrupted in two bits (the region's bytes, ES,
+DS, SP, the exit taken and its AL); roundup512 over all 65,536 values; and
+the decoder's `ab_lz.py` (LZ4 and LZB, filtered, corrupt, dictionary, fed and
+unfed), whose planted break goes red. Gates: the four makes (fast tier,
+hotpar, which builds OS88CZ.COM too), stkbalance 0 unbalanced, checkdocs.
+
+Item 22 (`lz_rep`, -1 on kern_big and kern_mega) costs a FED decode one call
+and `ret` per 4KB of source, about 35 clocks beside that report's own far
+call; the match and literal loops are not touched and item 21 makes every
+decode about 12 clocks faster.
+
 ## BASE AND IN-TREE (os88rdiff, assembled; `.cold` is the only section moved)
 
 | kernel | `.cold` base | in tree | delta |
