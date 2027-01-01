@@ -10,3 +10,10 @@ own assembled bytes and prints `ok` or `FAIL`.
 
 `kh.py` and `lst.sh` are the mem agent's, `ldr.py` and `ldrun.py` the boot
 agent's (with the `eot8b` ROM added).
+
+The DIFFERENTIAL harnesses behind the batches landed after the close (the
+harness agent) run the base's bytes against the new ones, and go red with
+`--break <name>`. `dh.py` is their driver: a pair of kernels, a clock model,
+the planted bytes. `KSP25_H` names the directory `lst.sh` wrote to (`/tmp/h`).
+
+    python3 t_softgfx.py big|small|emu|mega 400 7 --cost

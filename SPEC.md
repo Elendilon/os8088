@@ -8914,7 +8914,9 @@ a harmless tidy-up in the other direction:
    well, around a body that is a `rep movsb` of two or three bytes.
 7. **`[sw_pat]` is staged by whoever needs it**, not by `sw_rect` for all
    three modes: `SWM_GRAY` starts from the dither byte, `SWM_SOLID`'s own
-   dither branch stages it in `sw_ink`, and `SWM_XOR` never reads it.
+   dither branch stages it in `sw_ink`, and `SWM_XOR` never reads it. `[sw_altm]`
+   goes with it, in the one word store `sw_ink` ends on: 0 for a solid class,
+   FFh for the dither.
 
 Together those took a `gfx_pixel` from 196 instructions to 158 and a
 `GFX_FILL 64x64` by 14.5%, with the output byte-identical on all three

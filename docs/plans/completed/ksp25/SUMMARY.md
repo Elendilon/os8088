@@ -158,11 +158,17 @@ Every one is in its area's DEFECTS FOUND, with the routine and the fix.
 
 ## DEFERRED (sound or nearly, not built)
 
-Four batches have their text in `wip/`, and `wm_timer` is in `wm-a.md`:
+**LANDED AFTER THE CLOSE**, each in a commit of its own with its harness in
+`fix-harness/` (the figures above are the close's and do not include them):
+
+| batch | assembled | proof |
+|---|---|---|
+| `gfx-softgfx` (softgfx.inc S1-S7) | `.text` -76 big / emu / mega, -70 small; every 1bpp fill, save, restore, span and blit faster | `t_softgfx.py`, 14 planted breaks |
+
+What is left has its text in `wip/`, and `wm_timer` is in `wm-a.md`:
 
 | | est. | why not |
 |---|---:|---|
-| `gfx-softgfx` (softgfx.inc S1-S7) | -73 kern_big | never assembled or harnessed |
 | `assoc`'s batch B (filecp.inc) | -50 a kernel | never assembled on kern_mega; three claims unproved |
 | `mega-b` batch 2 (the reflection, R1-R16) | -130 kern_mega | the hottest kern_mega path, half applied; R10 runs only on a 286's reset path |
 | `m-disk`'s clone registers (diskops.inc) | -280 of DISKOPS.DRV's image | it writes the user's disks and has no harness |
