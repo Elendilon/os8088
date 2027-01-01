@@ -536,9 +536,14 @@ vid_reboot:
     test byte [vid_avail], VID_A_VGA | VID_A_MCGA
     jz .out                     ; no VGA or MCGA: int 10h drove the primary
                                 ; already (SPEC.md 39.35.1)
-    call vid_cga_equip          ; 40:10 -> colour, or the ROM's mode set can
-    mov ax, 0x0003              ; refuse on a machine flagged mono
-    int 0x10
+    mov al, 3                   ; mode 3 on the colour card: 40:10 -> colour
+    jmp fsx_setbios             ; first, or the ROM's mode set can refuse on
+                                ; a machine flagged mono - which is
+                                ; fsx_setbios's body (viddet.inc), AL = the
+                                ; mode, tail-jumped (kernel size pass 25, -3:
+                                ; it was that routine's three instructions
+                                ; again; it banks every register, this one
+                                ; clobbers AX)
 .out:
     ret
 .other:                         ; A COLOUR PRIMARY WITH A HERCULES BESIDE IT
@@ -1255,17 +1260,21 @@ vid_bk:
     cmp al, VID_HERC
     je .mono
 %ifdef GFX_VGA                  ; no planar adapter in the build: [vid_kind]
-    cmp al, VID_MCGA            ; THE MCGA IS THE CGA'S ARM (SPEC.md 39.35):
-    je .cga                     ; 3D8h's video enable, no AC to write
-    dec al                      ; is never VID_VGA or VID_EGA and vid_disp_set
-    cmp al, 2                   ; is inside %ifdef KERN_BIG, so no caller can
-    jae .planar                 ; pass either. ONE compare for both planar
-%endif                          ; kinds: dec maps VGA -> FF, HERC -> 0,
-                                ; CGA -> 1, EGA -> 2, so planar is `al >= 2`
-                                ; unsigned. AL is dead below - the load into
-                                ; it is the next thing to write it. Neither
-                                ; planar kind decodes 3D8h: both blank through
-                                ; the Attribute Controller
+    cmp al, VID_CGA             ; is never VID_VGA or VID_EGA and vid_disp_set
+    je .cga                     ; is inside %ifdef KERN_BIG, so no caller can
+    cmp al, VID_MCGA            ; pass either. THE MCGA IS THE CGA'S ARM
+    jne .planar                 ; (SPEC.md 39.35): 3D8h's video enable, no AC
+%endif                          ; to write. EVERYTHING ELSE IS PLANAR - VGA,
+                                ; EGA and the driver's kind, the Hercules
+                                ; having left above - so the two 3D8h kinds
+                                ; are named and the rest falls out (kernel
+                                ; size pass 25, -2: it was the MCGA by name
+                                ; and then vid_setmode's `dec` map for the
+                                ; CGA). AL is dead below - the load into
+                                ; it is the next thing to write it - and
+                                ; STILL THE KIND at .planar, which tests it.
+                                ; Neither planar kind decodes 3D8h: both
+                                ; blank through the Attribute Controller
 .cga:
     mov al, [vid_cgamode]       ; OUR OWN shadow of 3D8h and NOT the BIOS's at
                                 ; 40:65h (SPEC.md 39.18.1.1): a BIOS keeps one
@@ -1286,8 +1295,8 @@ vid_bk:
                                 ; left the screen dark for ever (SPEC.md
                                 ; 39.18.1)
     mov dx, 0x3D8
-    out dx, al
-    jmp short .out
+    jmp short .o8               ; (the mono arm's `out dx, al` and its way
+                                ; out: kernel size pass 25, -1)
 .mono:
     or dh, dh                   ; the two directions are NOT symmetric here
     mov al, 0x02                ; and the merge keeps both exactly: `mov`
@@ -1307,6 +1316,7 @@ vid_bk:
     mov al, 0x0A
 .m8:
     mov dl, 0xB8                ; 3B8h: DH is 3 on both arms
+.o8:
     out dx, al
 %ifdef GFX_VGA                  ; (without the planar arm .out is the next
     jmp short .out              ; instruction, and the jump is not assembled)
@@ -1353,7 +1363,7 @@ vid_bk:
                                 ; direction byte as ZERO / NONZERO, so 0 dark,
                                 ; 8 lit is already the argument
 %ifdef VID_EXT
-    cmp al, VID_VESA - 1        ; ...and the packed one, its own arm (.seq)
+    cmp al, VID_VESA            ; ...and the packed one, its own arm (.seq)
 %endif
     mov al, dh                  ; (`mov`, `pushf` and `cli` keep ZF)
     pushf
@@ -1572,7 +1582,8 @@ vid_ctx_rect:
 ; -----------------------------------------------------------------------------
 ; vid_ctx_ptr - internal: DI = the record for display AL
 ; in:       AL = display index (0..VID_NDISP_MAX-1)
-; out:      DI = record address
+; out:      DI = record address. CF = 0 (the `or`'s, and the `add` cannot
+;           carry out of a `.bss` address) - fsx_surf's answer rests on it
 ; clobbers: DI, flags. AX is preserved, because every caller still needs it.
 ; -----------------------------------------------------------------------------
 vid_ctx_ptr:
@@ -1691,11 +1702,18 @@ vid_ctx_act:
                                 ; become the record's KIND below and nothing
                                 ; between reads [vid_cur]
                                 ; ...and republish the origin every hook reads
-    mov ax, [si+VID_CTX_VX-VID_CTX_W*2]
-    mov [vid_ox], ax
-    mov ax, [si+VID_CTX_VY-VID_CTX_W*2]
-    mov [vid_oy], ax
-    mov al, [si+VID_CTX_KIND-VID_CTX_W*2]   ; ...and HOW DEEP this display is, which is not
+    mov di, vid_ox              ; ...BY THE SAME STRING MOVE (kernel size pass
+    movsw                       ; 25, -8 and ~7 clocks faster): SI is at the
+    movsw                       ; record's VID_CTX_VX - the run's `rep movsw`
+                                ; left it there - VY follows it and the kind
+                                ; follows that, [vid_oy] follows [vid_ox],
+                                ; ES = DS and DF = 0 from the run, and DI is
+                                ; rewritten below. Four loads and stores
+                                ; through AX were here
+%if VID_CTX_VX != VID_CTX_W*2 || VID_CTX_VY != VID_CTX_VX + 2 || VID_CTX_KIND != VID_CTX_VX + 4 || vid_oy - vid_ox != 2
+  %error "vid_ctx_act walks the record's origin and kind off the end of its run: VX, VY, KIND in that order, into vid_ox, vid_oy"
+%endif
+    lodsb                       ; ...and HOW DEEP this display is, which is not
     call vid_depth_set          ; in the sixteen-word run and is what every
                                 ; primitive dispatches on. Two 1bpp displays
                                 ; agree about it and a VGA beside a Hercules
@@ -1918,20 +1936,23 @@ vid_disp_planes:
     call vid_disp_of            ; AL = the display holding it...
     call vid_kind_of            ; ...and AL = that display's adapter
     mov cx, 1
-%ifdef GFX_VGA
-    cmp al, VID_MCGA            ; one plane (SPEC.md 39.35): `dec` would take
-    je .out                     ; it to 4, which the compare calls planar
-%endif
-    dec al                      ; vid_bk's mapping: VGA -> FF, HERC -> 0,
-    cmp al, 2                   ; CGA -> 1, EGA -> 2, so planar is `al >= 2`
-    jb .out                     ; unsigned. VID_EGA IS PLANAR (SPEC.md 39.24):
-    mov cl, 4                   ; counted as one plane, its cache kept plane 0
+    test al, 3                  ; vid_depth_set's test (viddet.inc, and its
+    jpo .out                    ; %if): the 1bpp kinds - HERC 1, CGA 2, MCGA
+                                ; 5 (one plane, SPEC.md 39.35) - have an ODD
+                                ; number of their low two bits set; VGA 0,
+                                ; EGA 3 and the driver's kind, 4, an even one
+    mov cl, 4                   ; VID_EGA IS PLANAR (SPEC.md 39.24):
+                                ; counted as one plane, its cache kept plane 0
                                 ; and a reveal broadcast it to all four
 %ifdef VID_EXT
-    cmp al, 3                   ; ...and VID_VESA -> 3: the DEPTH, 8 or 16
+    cmp al, VID_VESA            ; ...and VID_VESA: the DEPTH, 8 or 16
     jne .out                    ; (SPEC.md 120.4), so a save-under over it is
     mov cx, [vx_bpp]            ; sized in packed bytes
-%endif
+ %if VID_VESA != 4
+  %error "vid_disp_planes: VID_VESA's low two bits are 00, the planar parity, and its depth is loaded after"
+ %endif
+%endif                          ; (kernel size pass 25, -6: it was the MCGA by
+                                ; name, then vid_bk's `dec` map)
 .out:
     pop ax
     ret
@@ -2043,16 +2064,11 @@ vid_dual_ok:
     test byte [vid_avail], VID_A_HERC
     jz .no                      ; nothing to extend ONTO...
     test byte [vid_avail], VID_A_VGA | VID_A_CGA
-    jz .no                      ; ...or nothing to extend FROM
-    ret
-.no:
-    stc
-    ret
-%ifdef GFX_VGA
-    nop                         ; PARITY, never executed: the MCGA refusal's
-%endif                          ; seven bytes went (SPEC.md 39.35.1), and an
-                                ; ODD cut ahead of the hot routines costs each
-                                ; a second bus cycle per word (t_hotpar)
+    jnz .r                      ; ...and something to extend FROM: CF = 0,
+.no:                            ; the `test`'s. (One `ret` for both answers,
+    stc                         ; and the PARITY `nop` that stood under it
+.r:                             ; went with the byte: kernel size pass 25,
+    ret                         ; -2, an even cut ahead of the hot routines)
 
 ; -----------------------------------------------------------------------------
 ; vid_disp_other - which adapter is the display that is NOT the primary?

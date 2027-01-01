@@ -420,7 +420,13 @@ vid_planes_w dw 4               ; the same, where a word is wanted. A planar
 ; R0..R11 for 720x348: 45 char clocks of 16 px across, 87 rows of 4 scan
 ; lines down.
 vid_6845    db 0x35, 0x2D, 0x2E, 0x07, 0x5B, 0x02
-            db 0x57, 0x57, 0x02, 0x03, 0x00, 0x00
+            db 0x57, 0x57, 0x02, 0x03
+vid_zero    db 0x00, 0x00       ; R10 and R11, the cursor's start and end -
+                                ; AND THE WORD OF ZERO vid_cga_equip loads DS
+                                ; from (`mov ds, [vid_zero]`): a value the
+                                ; table owes the 6845 anyway, so the label
+                                ; costs nothing. Change either byte and that
+                                ; routine writes through the wrong segment
 
 ; ...and R0..R11 for MDA 80x25 TEXT, which vid_text's .mono needs for the same
 ; reason: on a machine whose int 10h belongs to a VGA there is no BIOS call
@@ -693,6 +699,34 @@ vid_detect:                     ; in it - the splash's first tick, and vid_init
 vid_mdamsg: db 13, 10, 'MDA cannot run os8088', 0 ; SPEC.md 39.1
 section .text
 
+; VSEGD reg, seg - VSEG (kernel.asm) THROUGH DS: kern_mega's word for a frame
+; buffer's segment read as `mov reg, [k_vsX]`, a byte under VSEG's `[cs:k_vsX]`
+; form (the accumulator's own, with AX); the constant itself on every other
+; kernel, as VSEG's. VSEG goes through CS for the splash's ticks and the ISRs,
+; where DS may be anybody's - so this one is for a routine that is NOT hot,
+; already reads the kernel's data through DS, and is reached by no ISR:
+; vid_setmode's clears and fsx_mode's Mode X here (kern_mega size pass of
+; kernel size pass 25: -1 a site in its `.text`, and that much off
+; tests/megaseg.txt's figure). `.text` only.
+%macro VSEGD 2
+%ifdef KERN_MEGA
+ %ifnidni __?SECT?__, [section .text]
+  %error "VSEGD outside .text"
+ %endif
+ %if (%2) == 0xA000
+    mov %1, [k_vsa]
+ %elif (%2) == 0xB000
+    mov %1, [k_vsb]
+ %elif (%2) == 0xB800
+    mov %1, [k_vsc]
+ %else
+    mov %1, %2                  ; (a HERCSEG= test build's heap segment)
+ %endif
+%else
+    mov %1, %2
+%endif
+%endmacro
+
 ; -----------------------------------------------------------------------------
 ; vid_apply - publish [vid_kind]'s geometry into the live and derived blocks
 ;
@@ -776,28 +810,32 @@ vid_depth_set:
                                 ; (vidext.inc)
 .notext:
 %endif
-%ifdef GFX_VGA                  ; **CF IS THE ANSWER AND IT SURVIVES TO THE
-    cmp al, VID_MCGA            ; (an MCGA is 1bpp - SPEC.md 39.35 - and `dec`
-    jne .notmcga                ; would map it to 4, past the 1bpp pair: so
-    mov al, VID_HERC            ; it is named, and folded onto HERC, which
-.notmcga:                       ; `dec` takes to 0 and the `jb` calls mono)
-    dec al                      ; `jb` BELOW**. WITHOUT A VGA RENDERER THERE
-    cmp al, 2                   ; IS NO QUESTION AT ALL: kern_small's kind is a
+%ifdef GFX_VGA                  ; **PF IS THE ANSWER AND IT SURVIVES TO THE
+    test al, 3                  ; `jpo` BELOW**: the PLANAR kinds are VID_VGA
+                                ; (0) and VID_EGA (3) - the same four-plane
+                                ; 16-colour depth, mode 10h just shorter
+                                ; (SPEC.md 39.24) - and their low two bits
+                                ; are 00 and 11, an EVEN number set; the 1bpp
+                                ; ones are VID_HERC (1), VID_CGA (2) and
+                                ; VID_MCGA (5 - SPEC.md 39.35), 01, 10 and 01,
+                                ; ODD. One `test` for the kind's whole
+                                ; question (kernel size pass 25, -8: it was
+                                ; MCGA folded onto HERC by name, then vid_bk's
+                                ; `dec` map and a compare; VESA, kind 4, is
+                                ; answered above and never reaches this).
+                                ; WITHOUT A VGA RENDERER THERE
+                                ; IS NO QUESTION AT ALL: kern_small's kind is a
                                 ; CGA or a Hercules on every machine (SPEC.md
-                                ; 39.27.1), and its compare could only ever
+                                ; 39.27.1), and its test could only ever
                                 ; answer "1bpp" - so the whole test and its
                                 ; jump are a planar kernel's, and AL is not
-                                ; read there (kernel size pass 13). EGA is the
-                                ; same four-plane 16-colour depth as VGA -
-                                ; mode 10h, just shorter (SPEC.md 39.24) - so
-                                ; `colour` is VGA or EGA, which vid_bk's `dec`
-                                ; map answers in ONE unsigned compare: VGA ->
-                                ; FF, HERC -> 0, CGA -> 1, EGA -> 2 (kernel
-                                ; size pass 17, -2: it was two compares and a
-                                ; jump; VESA, kind 4, is answered above). The
+                                ; read there (kernel size pass 13). The
                                 ; `mov` between here and the jump sets no
                                 ; flag. Do not put a flag-setting instruction
                                 ; in this gap.
+ %if VID_VGA != 0 || VID_EGA != 3 || VID_HERC != 1 || VID_CGA != 2 || VID_MCGA != 5
+  %error "vid_depth_set and vid_disp_planes tell planar from 1bpp by the PARITY of the kind's low two bits: VGA 0 and EGA 3 even, HERC 1, CGA 2 and MCGA 5 odd"
+ %endif
 %endif
 %ifdef VDS_PLANAR
     mov ax, 0x0101              ; 1bpp: AL -> [vid_mono], AH -> [vid_planes].
@@ -806,7 +844,7 @@ vid_depth_set:
  %define VDS_SRC word 0x0101    ; or a Hercules on every machine) the pair is
 %endif                          ; an immediate, and AX is never touched
 %ifdef GFX_VGA                  ; (kernel size pass 21, -2 there)
-    jb .st                      ; The software renderer IS the direct path
+    jpo .st                     ; The software renderer IS the direct path
     mov ax, 0x0400              ; there (SPEC.md 39.5); a VGA is 0 and 4.
 .st:
 %endif
@@ -1319,8 +1357,66 @@ vid_setmode:
                                 ; reaches here through spl_chrome
     mov al, [vid_kind]          ; ONE load answers all three questions below:
     cmp al, VID_HERC            ; AL is idle until `mov ax, 0x0010`, and
-    je .herc                    ; `cmp reg,imm8` is 2 bytes where
-%ifdef GFX_VGA                  ; `cmp byte [mem],imm8` is 5
+    jne .nh                     ; `cmp reg,imm8` is 2 bytes where
+                                ; `cmp byte [mem],imm8` is 5
+    ; THE HERCULES ARM AND THE WAY OUT ARE HERE, UNDER THE DISPATCH (kernel
+    ; size pass 25, -3 on kern_big): at the foot of the routine the arm was
+    ; past a short jump's reach - `je .herc` assembled as five bytes - and
+    ; the driver's arm below took a near jump to .done. From here the first
+    ; is a two-byte `jne` over it, the second is short, and one near jump at
+    ; the foot pays for both.
+    mov dx, 0x3BF               ; configuration: graphics allowed. Bit 1 - the
+    mov al, 1                   ; second 32KB page - is deliberately NOT set:
+    out dx, al                  ; that page is at B8000, where a CGA in the
+                                ; same machine lives, and this 5150 has both
+                                ; cards in it. We only ever address page 0
+                                ; (max offset 7E96h), so enabling the second
+                                ; decode buys nothing and puts two cards on
+                                ; the bus for the same addresses.
+    mov dl, 0xB8                ; graphics + page 0, video DISABLED (bit 3
+    inc ax                      ; clear: 02h, one up from the 01h above).
+    out dx, al                  ; From here to the last write of this
+                                ; routine the tube is dark - see the header.
+    mov si, vid_6845
+    call vid_6845_prog
+    mov ax, [vid_seg]           ; 32KB clear - nobody else will do it, and it
+    mov cx, 0x4000              ; happens BEHIND the blank, so the powered-up
+    call vid_wipe               ; contents of the card's DRAM are never shown
+    mov dl, 0xB8                ; graphics, page 0, video ON - last, onto a
+    mov al, 0x0A                ; framebuffer that is already black. DL
+                                ; alone, here and above: every port this
+                                ; arm touches is 3Bxh, vid_6845_prog leaves
+                                ; DX at 3B4h and vid_wipe moves no DX
+    out dx, al
+.done:
+    dec byte [spl_busy]         ; ...and the card describes itself again
+
+; vid_setmode's eight-register epilogue: its OWN pop run. It was vid_pop8,
+; shared with vid_text, until kernel size pass 17 moved vid_text past
+; spw_resident_end and onto the ladder (kent_bp / kret_es) - and with nothing
+; left to jump here the label went (tools/stkbalance.py walks a label nothing
+; reaches as an ENTRY). vid_detect and vid_apply pop their own (SPEC.md
+; 2.5.3.3, kernel size pass 14).
+;
+; IT KEEPS ITS OWN POP RUN, and SPEC.md 15.1.2's ladder may never have it.
+; `jmp kret_es` here BOOTS NOTHING: vid_setmode runs from the splash, whose
+; first tick is gated on SPL_RESIDENT sectors (splash.inc), and the ladder is
+; at the far end of `.text`, past the window the boot sector has read. The
+; jump lands in RAM the disk has not filled yet, and every adapter comes up
+; dead with no message. tests/unit/t_resident.py is the mechanical guard.
+    pop es
+    pop bp
+    pop di                      ; (vid_pop7, one label in, was vid_apply's
+                                ; entry with a seven-push frame; vid_apply has
+                                ; no resident copy since kernel size pass 14)
+    pop si
+    pop dx
+    pop cx
+    pop bx
+    pop ax
+    ret
+.nh:
+%ifdef GFX_VGA
     cmp al, VID_EGA             ; A build with no VGA renderer never detects
     jne .colorbios              ; an EGA either (2.4: the gated probes fall
     mov ax, 0x0010             ; through to the equipment word), so the arm
@@ -1351,7 +1447,7 @@ vid_setmode:
     jne .notvx                  ; and loads the DAC's first sixteen; the
     call far [vx_ep]            ; caller owes the repaint as on every kind.
     db VX_SETMODE | VX_CONT     ; (VXCALL's two lines: vidext.inc is
-    jmp .done                   ; included after this file.) The driver COMES
+    jmp short .done             ; included after this file.) The driver COMES
 .notvx:                         ; BACK HERE - the pushes and the spl_busy
 %endif                          ; count above are still ours to undo, at
                                 ; .done. 40:10 COLOUR FIRST (SPEC.md 120.22),
@@ -1366,25 +1462,34 @@ vid_setmode:
                                 ; `nop`. VID_VESA is neither VID_HERC nor
                                 ; VID_EGA, so both compares fall through to
                                 ; the shared call above for it exactly as for
-                                ; a VGA, and AL survives that call (`push ax`
-                                ; .. `pop ax`; the hook inside gives every
+                                ; a VGA, and AL survives that call (it spends
+                                ; DS alone; the hook inside gives every
                                 ; register back). Every other kind runs the
                                 ; instructions it ran before; VESA adds the
                                 ; two not-taken compares, once a mode set.
-                                ; Twelve bytes, even, with no pad
+                                ; Eleven bytes now the jump to .done is short
 %ifdef GFX_VGA
-    cmp al, VID_MCGA            ; MCGA: mode 11h, 640x480 at ONE bit a pixel,
-    mov ah, 0                   ; linear at A000 (SPEC.md 39.35). Its own clear
-    jne .notmcga                ; is below, after the mode set - A000 is not
-    mov al, 0x11                ; the text screen, so there is nothing on the
-    jmp short .bios             ; tube to hide while it runs. `mov` sets no
-.notmcga:                       ; flag, so the compare decides; AL survives it
-    cmp al, VID_CGA             ; BEFORE the mov - `mov` sets no flags, and the
-    mov ax, 0x0012              ; mov is what destroys AL. AL survives
-    jne .bios                   ; vid_cga_equip above: that routine opens on
-%endif                          ; `push ax` and closes on `pop ax`, which is
-                                ; also why those two are not a saving of their
-                                ; own. VGA: 640x480x16 planar
+    cmp al, VID_CGA             ; ONE COMPARE, THREE KINDS (kernel size pass
+    mov ax, 0x0012              ; 25, -6: the MCGA had a compare and a jump
+    jb .bios                    ; of its own). What is left here is VID_VGA
+    mov al, 0x11                ; (0), VID_CGA (2) and VID_MCGA (5) - the
+    ja .bios                    ; Hercules, the EGA and the driver's kind
+                                ; branched away above - so BELOW is the VGA:
+                                ; 640x480x16 planar, mode 12h; ABOVE is the
+                                ; MCGA: mode 11h, 640x480 at ONE bit a pixel,
+                                ; linear at A000 (SPEC.md 39.35) - its own
+                                ; clear is below, after the mode set: A000 is
+                                ; not the text screen, so there is nothing on
+                                ; the tube to hide while it runs; and EQUAL
+                                ; falls into the CGA's arm. `mov` sets no
+                                ; flag, so the compare decides all three
+                                ; BEFORE the movs that destroy AL - which
+                                ; survives vid_cga_equip above (that routine
+                                ; spends DS alone)
+ %if VID_VGA >= VID_CGA || VID_MCGA <= VID_CGA
+  %error "vid_setmode's one compare against VID_CGA puts VID_VGA below it and VID_MCGA above"
+ %endif
+%endif
 
     ; --- ZERO B800 WHILE THE CARD IS STILL IN TEXT MODE ---------------------
     ; The Hercules path below blanks the tube for its whole mode change and
@@ -1402,7 +1507,7 @@ vid_setmode:
     ; a hard-disk boot leaves the POST's own text, which is not regular at
     ; all. NO EMULATOR HERE CAN SHOW IT - they clear instantly - and on a
     ; 4.77MHz machine the ROM's own 16KB clear is tens of milliseconds.
-    VSEG ax, 0xB800
+    VSEGD ax, 0xB800
     mov cx, 8192
     call vid_wipe
 
@@ -1429,11 +1534,12 @@ vid_setmode:
     jne .nocga                  ; its video-enable bit in mode 11h, so the
 .cgabank:                       ; blank is the CGA's arm (SPEC.md 39.35)
 %endif                          ; and needs the same shadow
-    xor ax, ax                  ; there and the test is dead weight.
+                                ; there and the test is dead weight.
 %ifdef KERN_MEGA
-    MEGA_SEG0 es                  ; segment 0 is the NULL selector
-%else
-    mov es, ax                  ; NO PUSH: this routine banks ES at entry and
+    MEGA_SEG0 es                  ; segment 0 is the NULL selector (and no
+%else                             ; `xor` with it: AL is loaded below and AH
+    xor ax, ax                    ; is read by nobody - kernel size pass 25,
+    mov es, ax                  ; -2 there). NO PUSH: this routine banks ES at entry and
 %endif
     mov al, [es:0x0465]         ; nothing below reads it - the planar arms and
                                 ; (0000:0465 = 0040:0065, segment 0 being a byte
@@ -1445,25 +1551,32 @@ vid_setmode:
 .inkdone:                       ; too (39.35.2), so the CGA's call serves it
 %ifdef GFX_VGA
     cmp byte [vid_kind], VID_MCGA
-    je .mcgawipe                ; its framebuffer is ours to clear
-%endif
+    jne .done                   ; THE CGA IS DONE - it did its clear above
+    mov cx, SCREEN_H * ROW_BYTES / 2 ; ...and the MCGA's framebuffer is ours
+    jmp short .wtail            ; to clear: MODE 11h's 38,400 bytes, cleared
+                                ; OURSELVES for 39.23's reason - no ROM's
+                                ; clear is trusted - through the planar
+                                ; clear's own last two instructions, PAST its
+                                ; port writes: an MCGA has no Sequencer and
+                                ; no Graphics Controller, and mode 11h is one
+                                ; plane: every CPU byte is eight pixels
+                                ; (SPEC.md 39.35). ~110 ms on a 4.77MHz 8088,
+                                ; ONCE: vid_init skips the mode set while
+                                ; [spl_live] is up, and every later caller
+                                ; owes a full repaint
 .nocga:
-%ifdef GFX_VGA
     ; THE TWO PLANAR ARMS CLEAR A0000 THEMSELVES (SPEC.md 39.23) - the ROM's
     ; clear is not to be trusted on either; CGA and Hercules did their own
-    ; above.  ONE compare answers both of the questions this arm asks, "is it
-    ; planar?" and "is it the SHORT planar one?", because `dec al` maps
-    ; VGA -> FF, HERC -> 0, CGA -> 1, EGA -> 2: planar is `al >= 2` unsigned
-    ; and EGA is `al == 2`, and the same `cmp` sets the flags for both.  The
-    ; row count is therefore decided ONCE, above the VGA_DIRTY arm, which is
+    ; above.  AL IS STILL THE KIND, and only VID_VGA or VID_EGA arrives: the
+    ; branch above sent the CGA and the MCGA to the bank, and neither comes
+    ; back here (kernel size pass 25, -13 with the MCGA's shared tail: this
+    ; reloaded the kind, mapped it through `dec` and tested for a CGA that
+    ; only ever fell in from the ink). The row count is decided ONCE, above
+    ; the VGA_DIRTY arm, which is
     ; what makes it structurally impossible for the dirty arm and the clean
     ; arm to disagree about how many rows they cover - the one thing the
     ; comment on that arm says it must not do.
-    mov al, [vid_kind]
-    dec al
-    cmp al, 2
-    jb .nowipe                  ; (MCGA, 5 -> 4, never reaches here: it
-                                ; branched to .mcgawipe off the bank above)
+    cmp al, VID_EGA
     mov cx, SCREEN_H * ROW_BYTES / 2
     jne .wipego                     ; ZF is still the cmp's - `mov cx, imm16`
     mov cx, EGA_H * ROW_BYTES / 2   ; sets no flags.  EGA: 350 rows, not 480.
@@ -1537,71 +1650,15 @@ vid_setmode:
     out dx, ax                  ;      kernel size pass 16) GC5  Mode: write mode 0
     mov ax, 0xFF08              ; GC8  Bit Mask: every bit ours
     out dx, ax
+.wtail:                         ; (the MCGA joins here, its count in CX)
     VSEG ax, VGA_SEG             ; ...and CX is the count .wipego settled
+                                ; (VSEG and not VSEGD: the byte would put
+                                ; kern_mega's hot routines below at an ODD
+                                ; shift - one to pair, kernel size pass 25)
     call vid_wipe
-    jmp short .nowipe
-.mcgawipe:                      ; MODE 11h's 38,400 bytes, cleared OURSELVES
-    mov cx, SCREEN_H * ROW_BYTES / 2 ; for 39.23's reason: no ROM's clear is
-    VSEG ax, VGA_SEG             ; trusted. NO port write - an MCGA has no
-    call vid_wipe               ; Sequencer and no Graphics Controller, and
-                                ; mode 11h is one plane: every CPU byte is
-                                ; eight pixels (SPEC.md 39.35)
-                                ; ~110 ms on a 4.77MHz 8088, ONCE: vid_init
-                                ; skips the mode set while [spl_live] is up,
-                                ; and every later caller owes a full repaint
 %endif                          ; ...end of the mode 12h arm and its clear
-.nowipe:
-    jmp short .done
-.herc:
-    mov dx, 0x3BF               ; configuration: graphics allowed. Bit 1 - the
-    mov al, 1                   ; second 32KB page - is deliberately NOT set:
-    out dx, al                  ; that page is at B8000, where a CGA in the
-                                ; same machine lives, and this 5150 has both
-                                ; cards in it. We only ever address page 0
-                                ; (max offset 7E96h), so enabling the second
-                                ; decode buys nothing and puts two cards on
-                                ; the bus for the same addresses.
-    mov dl, 0xB8                ; graphics + page 0, video DISABLED (bit 3
-    mov al, 0x02                ; clear). From here to the last write of this
-    out dx, al                  ; routine the tube is dark - see the header.
-    mov si, vid_6845
-    call vid_6845_prog
-    mov ax, [vid_seg]           ; 32KB clear - nobody else will do it, and it
-    mov cx, 0x4000              ; happens BEHIND the blank, so the powered-up
-    call vid_wipe               ; contents of the card's DRAM are never shown
-    mov dl, 0xB8                ; graphics, page 0, video ON - last, onto a
-    mov al, 0x0A                ; framebuffer that is already black. DL
-                                ; alone, here and above: every port this
-                                ; arm touches is 3Bxh, vid_6845_prog leaves
-                                ; DX at 3B4h and vid_wipe moves no DX
-    out dx, al
-.done:
-    dec byte [spl_busy]         ; ...and the card describes itself again
-
-; vid_setmode's eight-register epilogue: its OWN pop run. It was vid_pop8,
-; shared with vid_text, until kernel size pass 17 moved vid_text past
-; spw_resident_end and onto the ladder (kent_bp / kret_es) - and with nothing
-; left to jump here the label went (tools/stkbalance.py walks a label nothing
-; reaches as an ENTRY). vid_detect and vid_apply pop their own (SPEC.md
-; 2.5.3.3, kernel size pass 14).
-;
-; IT KEEPS ITS OWN POP RUN, and SPEC.md 15.1.2's ladder may never have it.
-; `jmp kret_es` here BOOTS NOTHING: vid_setmode runs from the splash, whose
-; first tick is gated on SPL_RESIDENT sectors (splash.inc), and the ladder is
-; at the far end of `.text`, past the window the boot sector has read. The
-; jump lands in RAM the disk has not filled yet, and every adapter comes up
-; dead with no message. tests/unit/t_resident.py is the mechanical guard.
-    pop es
-    pop bp
-    pop di                      ; (vid_pop7, one label in, was vid_apply's
-                                ; entry with a seven-push frame; vid_apply has
-                                ; no resident copy since kernel size pass 14)
-    pop si
-    pop dx
-    pop cx
-    pop bx
-    pop ax
-    ret
+    jmp .done                   ; (near on a planar kernel: the one jump the
+                                ; arm's place under the dispatch costs)
 
 ; -----------------------------------------------------------------------------
 ; vid_wipe - zero CX words at AX:0000, the three framebuffer clears above
@@ -1629,7 +1686,7 @@ vid_wipe:
 ; -----------------------------------------------------------------------------
 ; vid_cga_equip - tell the BIOS this is a colour machine, if it thinks it is not
 ;
-; in:       -
+; in:       DS = the kernel's (every caller reads [vid_kind] through it)
 ; out:      -
 ; clobbers: flags
 ;
@@ -1673,28 +1730,26 @@ vid_cga_equip:
     db VX_LEAVE | VX_CONT       ; included after this file)
 .novx:
 %endif
-    push ax
-    push ds
-%ifdef KERN_MEGA
-    MEGA_SEG0 ds                ; segment 0 is the NULL selector (and no
-%else                           ; `xor`: AL is loaded below, AH read by
-    xor ax, ax                  ; nobody - size pass vsp1, -2). The BIOS data
-    mov ds, ax                  ; area, by segment 0 and the LINEAR offset
-%endif                          ; (0040:0010 = 0000:0410, a byte
-    mov al, [0x0410]            ; cheaper than mov ax, 40h - size pass 9):
-    and al, 0x30                ; equipment flag, bits 5:4 = the display
-    cmp al, 0x30                ; 11b = monochrome at B000
-    jne .out
-    and byte [0x0410], 0xEF     ; 11b -> 10b is "clear bit 4, leave bit 5", and
-                                ; ONE and does it. Correct only because the
-                                ; `cmp al, 0x30 / jne .out` above has already
-                                ; proved the pair IS 11b - relax that guard and
-                                ; this line stops being equivalent to the
-                                ; clear-then-set it replaced. Every other bit
-                                ; of 40:10 is untouched, as before.
+    push ds                     ; NO REGISTER BUT DS IS SPENT (kernel size
+%ifdef KERN_MEGA                ; pass 25: AX was banked for a zero and a
+    MEGA_SEG0 ds                ; copy of the flag): kern_mega - segment 0 is
+%else                           ; the NULL selector - has its word, and every
+    mov ds, [vid_zero]          ; other kernel loads DS from a WORD OF ZERO
+%endif                          ; the image already holds (vid_6845's R10 and
+                                ; R11, above - inside the splash's window, as
+                                ; this routine is). The BIOS data area, by
+                                ; segment 0 and the LINEAR offset (0040:0010
+                                ; = 0000:0410)
+    test byte [0x0410], 0x20    ; equipment flag, bits 5:4 = the display, and
+    jz .out                     ; 11b = monochrome at B000 -> 10b: "IF BIT 5
+    and byte [0x0410], 0xEF     ; IS SET, CLEAR BIT 4", which is that edit and
+                                ; no other - 10b is rewritten as itself, and
+                                ; 00b and 01b (bit 5 clear) are not touched.
+                                ; It was a load, a mask, a compare against
+                                ; 30h and the same `and` (-2). Every other
+                                ; bit of 40:10 is untouched, as before.
 .out:
     pop ds
-    pop ax
     ret
 
 ; Apply a desktop mode-6 ink without re-entering the mode or touching VRAM.
@@ -2075,7 +2130,10 @@ vid_text:
                                 ; (kernel size pass 17, -1), and
                                 ; vid_cga_equip keeps AX
     cmp byte [vid_kind], VID_HERC
-    jne .colour
+    jne fsx_setbios.eq          ; THE COLOUR ARM IS fsx_setbios's BODY, below
+                                ; (kernel size pass 25): the same frame, the
+                                ; same `call vid_cga_equip / int 10h`, the
+                                ; same rung out - AX = 0003h is its mode
     xor al, al                  ; blank before anything else moves, for the
     mov dx, 0x3B8               ; same reason vid_setmode does: the BIOS mode
     out dx, al                  ; 7 set below reprograms the 6845 with video
@@ -2084,7 +2142,7 @@ vid_text:
     mov al, 0x07                ; the ROM's mode 7 (AH is still 0)...
 %ifdef GFX_VGA
     test byte [vid_avail], VID_A_VGA | VID_A_MCGA ; ...unless int 10h would
-    jz .go                      ; land on a VGA or an MCGA (SPEC.md 39.35.1)
+    jz fsx_setbios.go           ; land on a VGA or an MCGA (SPEC.md 39.35.1)
                                 ; (`mov` sets no flag, so the test may follow
                                 ; it): then the card is programmed by hand,
                                 ; HERE, in line (kernel size pass 17: the
@@ -2104,8 +2162,17 @@ vid_text:
 ; front of both paths: they are this card's registers either way.
     mov si, vid_6845t           ; MDA 80x25, cursor off (above)
     call vid_6845_prog
+%ifdef KERN_MEGA
+ %if VID_HERC_SEG == 0xB000
+    mov es, [k_vsb]             ; (kern_mega: B000h's selector, the word
+ %else                          ; straight into ES through DS - two bytes
+    mov ax, VID_HERC_SEG        ; under VSEG and a `mov es, ax`; AX is loaded
+    mov es, ax                  ; below. Kernel size pass 25)
+ %endif
+%else
     VSEG ax, VID_HERC_SEG        ; and clear the page, which the ROM's mode set
     mov es, ax                  ; would have done: what is in there is a
+%endif
     xor di, di                  ; 720x348 graphics desktop, and read as
     mov ax, 0x0720              ; characters it is noise. Space on attribute 7
     mov cx, 2000                ; (DF = 0, SPEC.md 1: no `cld`, kernel size
@@ -2115,20 +2182,53 @@ vid_text:
                                 ; rep stosw moves no DX)
     mov al, 0x29                ; mode 7 value, and the last write for the same
     out dx, al                  ; reason vid_setmode's is (39.6): onto a page
-    jmp short .out              ; that is already blank - and NO int 10h at
+    jmp short fsx_setbios.out   ; that is already blank - and NO int 10h at
                                 ; all
 %else
-    jmp short .go
+    jmp short fsx_setbios.go
 %endif
-.colour:
-    call vid_cga_equip          ; 39.19.4 ONE ROUTINE ALONG: the ROM's mode set
-                                ; is EQUIPMENT-driven, so asking for mode 3
+
+; -----------------------------------------------------------------------------
+; fsx_setbios - int 10h AH=00h with everything banked. A mode set is rare
+; and some BIOSes scribble more than AX, so the insurance is cheap where it
+; matters and paid nowhere hot.
+; in: AL = BIOS mode number
+;
+; HERE, UNDER vid_text, AND NOT IN fsx.inc (kernel size pass 25, -8 on every
+; kernel): from `.eq` on it is vid_text's colour arm word for word - that
+; routine's frame is this one's (kent_bp and ES), its AX = 0003h is a mode
+; with AH = 0, and both leave by kret_es - so vid_text jumps in and the
+; eight bytes are written once. fsx_mode's BIOS rows and vid_reboot's mode 3
+; for a VGA beside a mono primary are its callers.
+; -----------------------------------------------------------------------------
+fsx_setbios:
+    call kent_bp                ; = push ax/bx/cx/dx/si/di/bp, banked only so
+                                ; the exit is kret_es's: AX comes back too,
+                                ; which nobody reads
+    push es
+    xor ah, ah                  ; (above the call: vid_cga_equip keeps AX)
+.eq:
+    call vid_cga_equip          ; THE THIRD SITE OF SPEC.md 39.19.4's defect,
+                                ; and the same fix: fsx_mode reaches this
+                                ; only with a COLOUR [vid_kind] (fsx_capstab
+                                ; gives a Hercules display ids 0 and 4 alone,
+                                ; and both branch away above the xlatb), so on
+                                ; a MONO-primary machine with the bracket on a
+                                ; colour second display 40:10 still says mono
+                                ; and the ROM would force mode 7 and the 3B4h
+                                ; CRTC - retiming the PRIMARY over its own
+                                ; graphics framebuffer and leaving this card
+                                ; untouched. TANK's FSXM_CGA320 (SPEC.md 85.3)
+                                ; is the shipped consumer; vid_fsx_leave puts
+                                ; the flag back (SPEC.md 39.19.4.1).
+                                ; AND vid_text's COLOUR ARM, 39.19.4 ONE
+                                ; ROUTINE ALONG: asking for mode 3
                                 ; with 40:10 saying mono forces mode 7 and the
                                 ; 3B4h CRTC - which retimes the HERCULES for
                                 ; 80x25 text over its own graphics framebuffer
                                 ; and never touches the colour card at all.
                                 ; vid_setmode moved this call above its own
-                                ; VID_CGA test for exactly that; this arm is
+                                ; VID_CGA test for exactly that; that arm is
                                 ; reached with a colour [vid_kind] on a MONO
                                 ; primary by an fsx bracket on the second
                                 ; display (SPEC.md 39.19.4.1), and the flag is
