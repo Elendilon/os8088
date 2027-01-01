@@ -868,6 +868,29 @@ sch_idle_start:
                                 ; LATER is out of this guard's reach and is a
                                 ; driver bug; this is the boot-time case, and
                                 ; it is the one docs/FIELD-NOTES.md has seen
+    ; --- A CPU CARD IN AN XT IS NEVER HALTED (SPEC.md 8.1.2.1.1) -------------
+    ; A key that wakes one from a hlt can come in through vector FFh. So on a
+    ; 286 or better whose ROM is no AT's (FCh) and no PS/2's (F8h) the three
+    ; resident hlts become nops, and the loops they stand in spin. Written over
+    ; the code, so the test is boot-only and the idle path carries none
+    cmp byte [cpu_tier], CPU_8086
+    je .halts
+    push es
+    mov ax, 0xF000
+    mov es, ax
+    mov al, [es:0xFFFE]
+    pop es
+    cmp al, 0xFC
+    je .halts
+    cmp al, 0xF8
+    je .halts
+    mov al, 0x90
+    mov [sch_idle_body.rearm - 1], al
+    mov [fsx_wait.tick], al
+%ifdef KERN_BIG
+    mov [fsx_wait.fh], al
+%endif
+.halts:
     mov ax, sch_idle_body
     xor bx, bx                  ; KERNEL_SEG
     mov cx, SCH_IDLE_STK        ; the smallest class: its own footprint is 4

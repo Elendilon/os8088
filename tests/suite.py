@@ -12127,7 +12127,10 @@ SOAK = [
         "(patch 10), one drive fitted and two claimed, so the drive B: probe "
         "waits on the timer: check the ROM's return, tier 1, the probe run, a "
         "live desktop and advancing ticks. Red on the image before xm_sniff's "
-        "sti (IF = 0 in fdd_wait), passed with its map",
+        "sti (IF = 0 in fdd_wait), passed with its map. Then SPEC.md 8.1.2.1.1: "
+        "86Box brings every key that ends a hlt in through vector FFh, as that "
+        "card does; twelve arrow keys later the desktop must be alive. Red "
+        "with sch_idle_start leaving the hlt in",
         needs=("86box",),
         wants=("build/os8088-360.img", "build/kernel.map")),
     Row("kbd4f", "soak", py("tests/kbd4f.py"), 8.0,
