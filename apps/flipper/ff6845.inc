@@ -2842,6 +2842,25 @@ ffv_fresh:
     ret
 .w:
     mov bp, [ffv_fa]
+    mov cx, [ffv_sle]           ; UP TO THE FIRST ONE THAT IS WANTED none is moved, and as a
+.q:                             ; rule there is none: read alone, half the clocks an entry
+    cmp si, cx
+    jae .q9
+    lodsb
+    cbw
+    xchg ax, bx
+    shl bx, 1
+    cmp [bx + ffv_sy0], dx
+    jae .q
+    cmp [bx + ffv_sy1], bp
+    jbe .q
+    lea di, [si - 1]
+    mov ax, bx
+    shr ax, 1                   ; (AL = its number)
+    jmp short .in
+.q9:
+    mov di, si
+    jmp short .end
 .f:
     cmp si, [ffv_sle]
     jae .end
@@ -3893,12 +3912,10 @@ ffv_v_ballc:
     and di, ~1
     mov [ffv_fx0], si
     mov [ffv_fx1], di
-    mov byte [ffv_flo], 2       ; (...and of those, the ones ffv_sover leaves)
     and ax, ~(FV_RL - 1)        ; (...and whole rows)
     add dx, 2 * FV_RL - 1
     and dx, ~(FV_RL - 1)
-    call ffv_fresh
-    mov byte [ffv_flo], 0
+    call ffv_under1
 .wf:
     cmp byte [ffv_nv], 0
     jne .w1
@@ -4161,6 +4178,68 @@ ffv_fill:
 .r:
     ret
 
+; ffv_under1 - lines AX to DX, bytes [ffv_fx0] to [ffv_fx1]: WHAT THE PICTURE IS BEHIND FOR UNDER
+; THE BALL'S BOXES, in one walk of the list: [ffv_ul] = the sprites ffv_sover is to lay, and the
+; picture brought up to date where one's box meets another's. ffv_fresh walked the list and then
+; ffv_sover did, for each box: 5k clocks of a late image of ESCAPEMENT, most of it lamps elsewhere.
+; A sprite whose picture is right after all stays on the list for ffv_fresh to drop.
+; Clobbers all but DS
+ffv_under1:
+    push ds
+    pop es
+    mov bp, ax                  ; the lines: BP, DX
+    mov cx, [ffv_sle]
+    mov si, ffv_sl
+    mov di, ffv_ul
+    mov byte [ffv_flo], 0
+.s:
+    cmp si, cx
+    jae .e
+    lodsb
+    cbw                         ; (a sprite's number is under 128)
+    xchg ax, bx
+    shl bx, 1
+    cmp [bx + ffv_sy0], dx
+    jae .s
+    cmp [bx + ffv_sy1], bp
+    jbe .s
+    push bx
+    mov bx, [bx + ffv_srec]
+    mov ax, [bx + FFJF_X]
+    cmp ax, [ffv_fx1]
+    jae .n
+    add ax, [bx + FFJF_W]
+    cmp ax, [ffv_fx0]
+    jbe .n
+    pop bx
+    shr bx, 1
+    cmp byte [ffv_smt + bx], 0
+    jne .m
+    mov al, [ffv_poset + bx]
+    cmp al, [ffv_pose + bx]
+    je .s
+    mov al, bl
+    stosb
+    jmp short .s
+.m:
+    mov byte [ffv_flo], 2
+    jmp short .s
+.n:
+    pop bx
+    jmp short .s
+.e:
+    mov [ffv_ule], di
+    cmp byte [ffv_flo], 0
+    je .r
+    mov ax, bp
+    call ffv_fresh
+    mov byte [ffv_flo], 0
+.r:
+    ret
+%if FFJ_MAXSPR2 > 127
+ %error "ffv_under1: a sprite's number is a signed byte"
+%endif
+
 ; ffv_sover - the box at DI has been filled from the picture: THE SPRITES THE PICTURE
 ; IS BEHIND FOR, in the poses asked for, over it - what of each lies in the box,
 ; straight from the store, which is the plate with the sprite on it. Only one whose
@@ -4172,18 +4251,14 @@ ffv_fill:
 ffv_sover:
     push di
     mov bp, di                  ; BP = the box
-    mov si, ffv_sl
+    mov si, ffv_ul              ; (ffv_under1: those there are, of the ball's boxes)
 .s:
-    cmp si, [ffv_sle]
+    cmp si, [ffv_ule]
     jae .r
     lodsb
     xor ah, ah
     mov bx, ax
-    cmp byte [ffv_smt + bx], 0
-    jne .s
     mov cl, [ffv_poset + bx]
-    cmp cl, [ffv_pose + bx]
-    je .s
     shl bx, 1
     mov ax, [ds:bp + BX_Y]
     mov dx, ax
@@ -4264,17 +4339,25 @@ ffv_sover:
     pop es
     push ds
     mov ds, [ffv_sseg]
+    shr bp, 1
+    jc .o
 .l:
     mov cx, bp
-    shr cx, 1
     rep movsw
-    jnc .e
-    movsb
-.e:
     add si, dx
     add di, bx
     dec ax
     jnz .l
+    jmp short .e
+.o:
+    mov cx, bp
+    rep movsw
+    movsb
+    add si, dx
+    add di, bx
+    dec ax
+    jnz .o
+.e:
     pop ds
     pop bp
     pop bx
@@ -4754,6 +4837,9 @@ ffv_gln:    dw 0                ; the sprites owed to the glass: how many...
 ffv_sle:    dw ffv_sl           ; ...and the end of those the picture is behind for
 ffv_gl:     times 2 * FFJ_MAXSPR2 db 0
 ffv_sl:     times 2 * FFJ_MAXSPR2 db 0
+ffv_ule:    dw ffv_ul           ; ...and of those, the ones under the ball's boxes (ffv_under1)
+ffv_ul:     times FFJ_MAXSPR2 db 0
+    align 2, db 0
 ffv_gin:    times FFJ_MAXSPR2 db 0 ; (a sprite is on the list)
 ffv_sin:    times FFJ_MAXSPR2 db 0
 ffv_wlo:    dw 0                ; the lines the ring holds, for ffv_glass
