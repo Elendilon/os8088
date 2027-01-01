@@ -2159,6 +2159,7 @@ ffe_ahead:
 %endif
 .l:
     mov ax, FFE_AHMARG
+    add ax, [ffe_sndw]          ; (and what the sound that is ready is to go in)
     xchg ax, [ffe_dlmarg]
     push ax
     call ffe_dtime
@@ -2192,15 +2193,10 @@ ffe_ahead:
     mov cx, 4
     FFE_VCALL FFV_HALF
     jc .e
-    or byte [ffe_dlw], 2
-    call ffe_ksamp
+    mov byte [ffe_dlw], 0       ; (the image's own wait samples the Shifts from here: a wait of
+    call ffe_ksamp              ; this one's left ffe_sndo 3,072 counts, three registers' worth)
     jmp short .l
 .e:
-    test byte [ffe_dlw], 2
-    jz .r
-    call ffe_wnow
-    jc .r
-    jmp ffe_kwait
 .r:
     ret
 
