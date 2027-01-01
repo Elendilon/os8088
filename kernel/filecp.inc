@@ -113,6 +113,10 @@ FCPS_DONE   equ 0               ; the operation finished
 FCPS_ASK    equ 1               ; suspended: fcp_cname needs a verdict
 FCPS_ERR    equ 2               ; stopped, [fcp_err] = FERR_*
 
+%if FERR_NODISK != 1
+  %error "assoc_go (assoc.inc, which is included before diskw.inc defines the code) tests dsk_goto's refusal for FERR_NODISK with one dec"
+%endif
+
 %ifdef FCP_MOD
 FCP_NENT    equ 4               ; entries FILECP.DRV publishes (SPEC.md 2.8):
                                 ; arm, paste, answer and the door. NOT

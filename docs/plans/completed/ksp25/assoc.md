@@ -20,6 +20,23 @@ can collide textually with m-disk's branch. m-disk had not touched either
 file when this note was written (its tree held edits to `compress.inc` and
 `diskops.inc` only); it could not be reached by name to be told.
 
+## LANDED (2027-01-01, landing agent land-a) - supersedes TAKEN / IN HAND
+
+**Batch A (`assoc.inc`) is TAKEN as its table says**, with the one-line
+`FERR_NODISK` pin in `filecp.inc`. Assembled (`secs.py`): **kern_big -154**,
+**kern_emu -154**, **kern_mega -160**, kern_small 0, all `.cold`. Every hunk
+was re-read, and the seven external callers in CONTRACTS re-read in
+`disk.inc`, `loader.inc` and `ctrl.inc`: none holds a newly clobbered
+register. Gates: the four makes (fast tier, hotpar; megaseg 3,387),
+stkbalance 0 unbalanced, checkdocs. The unicorn harness (0 failures, planted
+breaks 4,702) is the earlier agent's.
+
+**Batch B (`filecp.inc`) is DEFERRED, not landed**: it never assembled on
+kern_mega, its bytes were estimates (about -50 a kernel), and three of its
+claims were still unproved. The earlier agent took it out of the tree; it is
+kept as `wip/` and `/home/user/ksp25/scratch/assoc/filecp-B.patch`, and the
+table below is the work list.
+
 ## BASE AND TIP
 
 Base (assembled): kern_big `.cold` 37,461; kern_emu 37,325; kern_mega 50,162;
