@@ -398,6 +398,10 @@ ffe_v_frame:
     call ffe_sdrain
 ..@ffe_t_mid:
     call ffe_wnow               ; WHAT AN IMAGE NEEDS AFTER ITS STEPS: this one's, or
+    mov [ffe_kel], ax
+    jnc .kel
+    mov word [ffe_kel], 0FFFFh  ; (ffe_passed's, below: it is asked only when this does not say)
+.kel:
     sub ax, [ffe_sat]           ; the dearest of late, an eighth nearer to this one's
     sub ax, [ffe_dtk]           ; (less what its display took of the time there was;
     mov bx, [ffe_nc]            ; by what was redrawn in it, as ffe_poses found; never
@@ -425,7 +429,19 @@ ffe_v_frame:
     mov byte [ffe_kmid], 0
     test byte [ffe_set], FFS_RATE2
     jnz .present
-    call ffe_passed             ; half refresh: is the first rise behind us?
+    mov ax, [ffe_k + FFK_REFP]  ; half refresh: is the first rise behind us?
+    mov dx, ax
+    shl dx, 1
+    add ax, FFE_BAND
+    cmp [ffe_kel], ax
+    jb .ask
+    sub dx, [ffe_kel]           ; (long, and THE SECOND IS ALL BUT HERE: nothing more is
+    jb .present                 ; begun or asked. The wheel, the late pass and the rows ahead
+    cmp dx, FFE_NEAR            ; took 3k clocks to find that there was no time, and one late
+    jb .near                    ; image in eight of EIGHT WAYS' on a VGA was late by them)
+    jmp short .present
+.ask:
+    call ffe_passed
     jc .present
     mov byte [ffe_kmid], 1
     pushf                       ; no: wait for it, and its window is the
@@ -465,10 +481,19 @@ ffe_v_frame:
 ..@ffe_t_dlate1:
     call ffe_ahead              ; ...and the ring's rows beside the view (90)
 ..@ffe_r_ahead1:
+.near:
     test byte [ffe_k + FFK_FLAGS], FFKF_PRE
-    jz ..@ffe_t_wait            ; a card that takes its start address as the
+    jz ..@ffe_t_sndo            ; a card that takes its start address as the
     call ffe_vout               ; retrace begins gets it now, well before -
     FFE_VCALL FFV_FLIP          ; but never INSIDE the retrace before it
+..@ffe_t_sndo:
+    mov al, [ffe_hide]          ; THIS IMAGE'S BALL, FOR THE NEXT (ffe_dbox, ffe_half,
+    mov [ffe_dch], al           ; ffe_queue, ffe_display): kept EVERY image, and AFTER the
+    mov ax, [ffe_bcx]           ; late pass, which reads the last image's here (it kept a
+    mov [ffe_dcx], ax           ; second copy, three words exchanged an image:
+    mov ax, [ffe_bcy]           ; FLIPPER-SPEC 118.6)
+    mov [ffe_dcy], ax
+    call ffe_sndo               ; (the sound that is ready, when its time comes)
 ..@ffe_t_wait:
     pushf                       ; IF, for the stretch from the rise (ffe_vr
     mov al, [ffe_k + FFK_FLAGS] ; may shut interrupts there)
@@ -601,6 +626,7 @@ ffe_v_frame:
 ; it is never called, and the spine sends as it always did. Clobbers all but DS, ES
 ffe_snd:
     xor ax, ax                  ; (AH = 0: what is owed is sent)
+.call:
     mov bx, [ffe_l + FFL_SDS]
     call far [ffe_l + FFL_SND]
     ret
@@ -1888,6 +1914,9 @@ ffe_dtime:
     sub dx, ax
     jbe .gone
     mov ax, dx
+.snd:
+    sub ax, [ffe_sndw]          ; (less what the sound that is ready takes: ffe_sndo)
+    jbe .none
     ret
 .gone:                          ; ITS SYNC HAS GONE BY: the image waits for the next,
     neg dx                      ; and that refresh is the displays' - it was spent in
@@ -1899,8 +1928,7 @@ ffe_dtime:
     jb .none
     sub ax, FFE_BAND
     sub ax, dx
-    jbe .none
-    ret
+    ja .snd
 .none:
     xor ax, ax
     ret
@@ -1932,17 +1960,7 @@ FFE_OWNMIN  equ 900             ; PIT counts worth asking a table's page with
 ffe_dlate:
     mov byte [ffe_dlw], 0
     cmp byte [ffe_near], 0      ; (its rise is all but here: ffe_snda)
-    jne .near
-    call .pass
-.near:
-    mov al, [ffe_hide]          ; THIS IMAGE'S BALL, FOR THE NEXT (ffe_dbox, ffe_half,
-    mov [ffe_dch], al           ; ffe_queue, ffe_display): kept EVERY image, whether or
-    mov ax, [ffe_bcx]           ; not the pass had anything to do in it - and AFTER the
-    mov [ffe_dcx], ax           ; pass, which reads the last image's here (it kept a
-    mov ax, [ffe_bcy]           ; second copy, three words exchanged an image:
-    mov [ffe_dcy], ax           ; FLIPPER-SPEC 118.6)
-    ret
-.pass:
+    jne .r
     test byte [ffe_set], FFS_PATH
     jnz .r
     test byte [ffe_set], FFS_RATE2 ; (every refresh: the frame's second image
@@ -2150,6 +2168,8 @@ ffe_ahead:
 .e:
     test byte [ffe_dlw], 2
     jz .r
+    cmp word [ffe_sndw], 0      ; (ffe_sndo waits)
+    jne .r
     call ffe_wnow
     jc .r
     jmp ffe_kwait
@@ -4528,6 +4548,7 @@ ffe_sfx:    dw 00FFh            ; the frame's effect (low) and priority
 ffe_mus:    dw 0FFFFh           ; ...and its music: a sting (low), a cut
 ffe_fxl:    dw 00FFh            ; ...an effect that waits (low), a hang
 ffe_fit:    db 0                ; ...and the fitting
+ffe_sndw:   dw 0                ; the counts the sound that waits is sent in (ffe_snda), 0 none
 ffe_near:   db 0                ; 1: no time for anything more in this image (ffe_snda)
 ffe_mwd:    db 0                ; 1: the song was asked for in this frame's wait (ffe_mwant)
 %if ffe_mus != ffe_sfx + 2 || ffe_fxl != ffe_sfx + 4

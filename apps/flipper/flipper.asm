@@ -215,7 +215,8 @@ ff_ksamp:
 ; frame's period, known though it is not over; DI = the PIT counts there are; DS:SI = the
 ; engine's [ffe_sfx], [ffe_mus] and [ffe_fxl], AL its fitting: FFE_FRAME's own answers, and
 ; they are its answers still when it is done. What was heard of them is kept (ff_ahx), and
-; the frame's own turn leaves it out
+; the frame's own turn leaves it out. -> AX = PIT counts to the rise that what there is to send
+; is to be sent in, 0 none. OR, AH = 2: that is sent, now
 ff_sndcb:
     or ah, ah
     jnz .ahead
@@ -226,7 +227,17 @@ ff_sndcb:
 ..@ff_t_sndb1:
     pop ds
     retf
+.now:
+    push ds
+    mov ds, bx
+..@ff_t_sndc0:
+    call fs_aheadsend
+..@ff_t_sndc1:
+    pop ds
+    retf
 .ahead:
+    cmp ah, 2
+    je .now
     push es
     push ds
     push ds
@@ -275,7 +286,21 @@ ff_sndcb:
     mov dx, [ff_ahp + 2]
     call fs_ahead
 ..@ff_t_ahd1:
+    mov ax, FF_AHTONE
+    cmp byte [fs_arm], FS_A_FM
+    jne .ret
+    mov al, [fs_fmn]
+    or al, al
+    jz .no
+    mov ah, FF_AHREG / 8
+    mul ah
+    mov cl, 3
+    shl ax, cl
+    add ax, FF_AHCALL
+    jmp short .ret
 .no:
+    xor ax, ax
+.ret:
     pop ds
     pop es
     retf
@@ -284,6 +309,11 @@ ff_sndcb:
 FF_AHROW    equ 6500
 FF_AHQUIET  equ 2900
 FF_AHSONG   equ 1500
+; ...and to send: a tone; an AdLib's batch, a call and a register, a real OPL2's waits in it
+; (SPEC.md 34.12.1: 790 clocks a write, and the driver's own 570), and the interrupt
+FF_AHTONE   equ 2000
+FF_AHCALL   equ 1700
+FF_AHREG    equ 344
 
 ; ff_heard - WHAT A FRAME'S EVENTS DO TO THE SOUND (FLIPPER-SPEC 14): BX, SI and DI are
 ; FFE_FRAME's answers - the effect they chose, what they do to the music, an effect that

@@ -23,30 +23,17 @@ FFE_NEAR    equ 700             ; ...and under these nothing more is begun, or a
                                 ; of EIGHT WAYS' was late by them
 ffe_snda:
     mov byte [ffe_near], 0
+    mov word [ffe_sndw], 0
     test byte [ffe_set], FFS_PATH | FFS_RATE2 | FFS_ONE
     jnz .r
-    cmp byte [ffe_attr], 0
-    jne .r
-    call ffe_wnow
+    call ffe_torise
     jc .r
-    mov di, [ffe_k + FFK_REFP]
-    mov cx, di
-    shl cx, 1
-    xor dx, dx                  ; DX:CX = the frame's period
-    mov bx, cx
-    sub bx, ax                  ; BX = counts to its rise
-    jnb .in
-    add cx, di                  ; ITS RISE HAS GONE BY, and not within FFE_BAND (that one may
-    adc dx, dx                  ; yet be it): it waits for the next
-    cmp bx, -FFE_BAND
-    ja .r
-    add bx, di
-    jnc .r
-.in:
     cmp bx, FFE_NEAR
-    rcl byte [ffe_near], 1
+    jb .near
     cmp bx, FFE_SNDMIN
     jb .r
+    cmp byte [ffe_attr], 0
+    jne .r
     cmp word [ffs_state], FFST_OVER
     je .r
     push bx
@@ -60,8 +47,65 @@ ffe_snda:
     mov si, ffe_sfx
     mov al, [ffe_fit]
     mov ah, 1
-    mov bx, [ffe_l + FFL_SDS]
-    call far [ffe_l + FFL_SND]
+    call ffe_snd.call           ; AX = the counts it is to be sent in, 0 none
+    mov [ffe_sndw], ax
+.r:
+    ret
+.near:
+    inc byte [ffe_near]
+    ret
+
+; ffe_torise - BX = the PIT counts to the rise the image waits for, DX:CX = the period its frame
+; has then: two refreshes, or three when the second rise has gone by. CF = 1: not to be said
+; (within FFE_BAND behind a rise, which may yet be it; or over that). Clobbers AX, DI
+ffe_torise:
+    call ffe_wnow
+    jc .r
+    mov di, [ffe_k + FFK_REFP]
+    mov cx, di
+    shl cx, 1
+    xor dx, dx
+    mov bx, cx
+    sub bx, ax
+    jnb .r
+    add cx, di
+    adc dx, dx
+    cmp bx, -FFE_BAND
+    cmc
+    jb .r
+    add bx, di
+    cmc
+.r:
+    ret
+
+; -----------------------------------------------------------------------------
+; ffe_sndo - ...AND WHAT IT CAME TO, SENT BEHIND THE IMAGE'S LAST WORK, just before its rise:
+; the driver's part, 4k clocks in the mean and 12k of a full batch, was the next image's too.
+; It is sent when [ffe_sndw] counts are left - what it takes on the slowest chip, with a
+; timer's interrupt in it - so at one distance from the rise, as it was always sent at one
+; behind it: some 3 ms sooner, and the song keeps its time. Fewer are left: nothing is sent,
+; and it goes behind the rise as it did. The Shifts are sampled while it waits (27).
+; Clobbers all but DS, ES
+; -----------------------------------------------------------------------------
+FFE_SNDWIN  equ 300             ; counts: over a round of the loop
+ffe_sndo:
+    cmp word [ffe_sndw], 0
+    je .r
+.l:
+    call ffe_torise
+    jc .no
+    sub bx, [ffe_sndw]
+    jb .no
+    cmp bx, FFE_SNDWIN
+    jb .go
+    call ffe_ksamp
+    jmp short .l
+.go:
+    or byte [ffe_dlw], 4        ; (the wait has been waited)
+    mov ah, 2
+    call ffe_snd.call
+.no:
+    mov word [ffe_sndw], 0
 .r:
     ret
 ; the song the state wants, once a frame: here, when ffe_snda has not had it

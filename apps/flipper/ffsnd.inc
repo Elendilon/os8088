@@ -907,6 +907,9 @@ fs_frame:
     cwd
 .have:
     mov [fs_acc], ax
+%ifdef FS_AHEAD
+    jcxz .run                   ; (one that waited is heard from a sub-tick on: behind a wait that
+%endif                          ; had them, it waits for the next frame's as it did)
     cmp byte [fs_late], 0       ; (an effect that waited, and the channel idle)
     je .run
     cmp word [fs_fx + FSF_PTR], 0
@@ -919,6 +922,13 @@ fs_frame:
     call fs_trig
     pop cx
 .run:
+%ifdef FS_AHEAD
+    cmp byte [fs_split], 3      ; (SENT IN THE WAIT: no sub-tick since, and nothing goes - what the
+    jne .st                     ; batch's cap left over is the next frame's, as it was)
+    mov byte [fs_split], 0
+    jcxz ..@fs_t_end
+.st:
+%endif
     call fs_steps               ; CX sub-ticks, then the arm's output (bzs_run)
     cmp byte [fs_split], 0
     jne .owe
@@ -957,6 +967,12 @@ fs_ahead:
     push es
     mov byte [fs_split], 2
     jmp fs_frame.mine
+
+; fs_aheadsend - ...and sent, before the frame is over
+fs_aheadsend:
+    call fs_flush
+    mov byte [fs_split], 3
+    ret
 %endif
 
 ; fs_send - THE ARM'S OUTPUT, APART (FLIPPER-SPEC 118.12). fs_frame is two things with
