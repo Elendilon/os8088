@@ -1522,7 +1522,7 @@ sc_m_pdel:
     push ax                     ; in its frame: its kretm_cx is our ret
     push bx
     push cx
-    mov bl, 1
+    mov bx, 1                   ; (BH = 0: the verdict indexes its table)
     jmp cp_flush_x.have
 .sys:
     mov es, dx
