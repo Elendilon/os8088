@@ -27,7 +27,7 @@
 kernel/desksc.inc ovl_sc_load movsi,sp  # 'Autostart' composed on the stack, 18 bytes, a fixed word pushed as immediates
 kernel/files.inc fm_hdrbuf buffer  # 48 bytes: the Disk window's header line, a volume or file name composed in (diskops, files)
 kernel/hiber.inc hbm_dosrec buffer  # the DOS handoff record's own refusal line, written by DOS.O88 into the record (SPEC.md 96.40) and bounded there
-kernel/mega.inc mega_fkmsg buffer  # MEGA_FKMSG = TOAST_MAX + 1 bytes (kernel.asm holds the two equal): the 286 fault line, bounded by its buffer
+kernel/mega.inc mega_fkq buffer  # mega_fkdo's walk leaves SI on mega_fkmsg, which follows mega_fkq (its own build-time guard): MEGA_FKMSG = TOAST_MAX + 1 bytes (kernel.asm holds the two equal): the 286 fault line, bounded by its buffer
 
 # --- packages: composed buffers ---------------------------------------------
 apps/arcade/arcade.asm ar_msg buffer  # a ROM file name then the reason (ar_romload .tell): the name first by design, the reason a TOASTSTR

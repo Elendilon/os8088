@@ -704,6 +704,19 @@ class Gate(object):
             if what == "x":
                 if L.data or (L.op and UNCOND.match(L.op)):
                     continue            # control does not fall out of it
+                if L.op == "popa" and fz is None:
+                    # every register is what the proc's own `pusha` banked
+                    # (kern_mega's: a 286 instruction), so the path resumes
+                    # above that, whatever the body between them wrote
+                    k, top = j - 1, S.top(j)
+                    while k >= 0 and S.top(k) == top and \
+                            S.parse(k).op != "pusha":
+                        k -= 1
+                    if k >= 0 and S.parse(k).op == "pusha":
+                        nk = ("p", f, k, reg, None, None)
+                        work.append(nk)
+                        par.setdefault(nk, key)
+                        continue
                 if L.op in CF_TAKEN:    # falling through = NOT taken
                     want = 1 - CF_TAKEN[L.op]
                     if cf is not None and cf != want:

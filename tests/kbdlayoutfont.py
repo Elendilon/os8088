@@ -57,7 +57,7 @@ def source():
         # Range branches precede the arithmetic in the run walkers. Their
         # bounds have already been established by the requested byte here.
         lines = [l for l in ("sub al, FONT_FIRST" + part).splitlines()
-                 if not re.match(r"\s*(?:cmp|ja)\b", l)]
+                 if not re.match(r"\s*(?:cmp|ja|jbe|mov al, FONT_BLANK_IX)\b", l)]
         indexes.append(("\n".join(lines) + "\n    " + end + "\n    ret\n", out))
     pre = """cpu 8086
 bits 16

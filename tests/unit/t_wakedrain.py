@@ -36,7 +36,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-WINDOW = 14                     # lines after the call to look in
+WINDOW = 14                     # lines of CODE after the call to look in: a
+                                # comment alone moves nothing out of reach
 
 
 def main() -> int:
@@ -62,7 +63,13 @@ def main() -> int:
                     line):
                 continue
             seen += 1
-            after = "\n".join(lines[i:i + WINDOW])
+            after, code = [], 0
+            for ln in lines[i:]:
+                after.append(ln)
+                code += bool(ln.split(";", 1)[0].strip())
+                if code >= WINDOW:
+                    break
+            after = "\n".join(after)
             if "wm_wake_eaten" in after or "EVT_WAKE" in after:
                 continue
             bad.append("%s:%d: a drain that can DISCARD the record, with no "

@@ -261,6 +261,11 @@ def tick_refs(lines, sym):
     # checked like one (gfx_rowbase reads four such words on every tick)
     psec = dict(order)
     nxt = {}
+    # one entry a proc: -Le lists a label a macro made, or one a macro's
+    # expansion follows, twice running, and a proc whose NEXT is itself ends
+    # the walk there - which hid vid_detect's fall into bvs_apply (kernel
+    # size pass 25)
+    order = [o for i, o in enumerate(order) if not i or order[i - 1] != o]
     for i, (p, sc) in enumerate(order[:-1]):
         if order[i + 1][1] == sc:
             nxt.setdefault(p, order[i + 1][0])

@@ -167,6 +167,15 @@ def main():
     shift = re.search(r"^\s*mov cl, (\d+)\b[^\n]*\n\s*shl ax, cl\b", post,
                       re.M)
     sh = int(shift.group(1)) if shift else None
+    # ...or ONE multiply by both at once (kernel size pass 25): `mov bx,
+    # DSK_RAH_SECS * 32 / mul bx`, AX still the width and AH its `cbw`'s 0.
+    # The literal is the chunk's own equate, so it cannot drift from the
+    # divisor the next check pins; nothing may write BX between the two
+    one = re.findall(r"^\s*mov bx, DSK_RAH_SECS \* 32\b[^\n]*\n"
+                     r"(?:\s*;[^\n]*\n)*\s*mul bx\b", body, re.M)
+    if len(one) == 1 and not re.search(r"^\s*(?:mul c|shl ax)", body, re.M) \
+            and re.search(r"^\s*cbw\b", body, re.M):
+        muls, sh, clob = 1, 5, []
     check(m is not None and muls == 1 and not clob and sh == 5,
           "the claim in the source IS n * <the divisor> * 32 paragraphs",
           "paras_of above is a transcription of this, so without this check "
