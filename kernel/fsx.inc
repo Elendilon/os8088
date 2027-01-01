@@ -184,23 +184,19 @@ fsx_caps:
                                 ; onto the packed desktop. The depth is
                                 ; OSAPI_VIDEO's and OSAPI_WM_DISPLAY's DH
 %ifdef GFX_VGA
-    call fsx_kcard              ; the CARD, not the desktop (SPEC.md 39.35)
-%endif
+    call fsx_krow               ; the CARD, not the desktop (SPEC.md 39.35),
+    xchg ax, bx                 ; and ITS ROW - FSXM_VBE8 (SPEC.md 120.16)
+                                ; struck from it unless the driver is attached
+                                ; AND its table has the mode: fsx_mode's mask
+                                ; too, so the row fetch and the strike are
+                                ; written once (kernel size pass 25). CF = 0.
+                                ; (BX is the `pop`'s)
+%else
     mov bl, dl
     xor bh, bh
     shl bx, 1                   ; (CF = 0: BX is a kind, 0..5)
     mov ax, [bx+fsx_capstab]
-%ifdef VID_EXT
-    test dl, dl                 ; FSXM_VBE8 (SPEC.md 120.16) sits in VGA's and
-    jnz .nv                     ; VESA's rows - DL is VGA for both - and is
-    test byte [vid_avail], VID_A_VBE8   ; struck from the answer unless the
-    jnz .nv                     ; driver is attached AND its table has the
-    mov ah, FSX_CAPS_VGA >> 8 & 0xFD    ; mode: ONE bit, lit by the attach's
-.nv:                            ; VXV_FSX ask and cleared by the detach with
-%endif                          ; VID_A_VESA. Bit 9 off by a `mov`: AH is
-                                ; the VGA row's whatever DL named
-                                ; (fsx_vbeok and the 7-byte fsx_vbe it read
-                                ; went in size pass vsp1 round 2: -11, -7)
+%endif
 %ifdef KERN_BIG                 ; FSXC_PAGE1 (SPEC.md 53.10.2): the Hercules
     test al, 1 << FSXM_HERC     ; row, and no colour card beside it - the
     jz .out                     ; question fsx_page's refusal asks, asked
@@ -213,19 +209,40 @@ fsx_caps:
     ret                         ; is 0 (`test` cleared it on every path)
 
 %ifdef GFX_VGA
-; fsx_kcard - DL = a display's kind -> DL = the kind of the CARD (SPEC.md
-; 39.35). One answer differs: a VID_CGA desktop on an MCGA, whose user chose
+; fsx_krow - DL = a display's kind -> DL = the kind of the CARD (SPEC.md
+; 39.35) and BX = that card's row of fsx_capstab, the ids it can set. One
+; kind differs: a VID_CGA desktop on an MCGA, whose user chose
 ; mode 6, is still an MCGA to a bracket - so it gets the MCGA's row (13h, and
 ; none of a real CGA's) and DL = VID_MCGA, which keeps a package's 6845
 ; programming (C160, a start-address scroll) off a card that has no 6845.
-; Flags spent; every register but DL kept.
-fsx_kcard:
+;
+; FSXM_VBE8's BIT IS STRUCK HERE (SPEC.md 120.16), for fsx_caps' answer and
+; fsx_mode's test alike: it sits in the VGA's and VESA's rows, and it is a
+; fact only while VID_A_VBE8 is lit - ONE bit of [vid_avail], lit by the
+; attach's VXV_FSX ask and cleared by the detach with VID_A_VESA. Asked of
+; every row: no other row has bit 9, so the `and` changes none of them.
+; (fsx_vbeok and the 7-byte fsx_vbe it read went in size pass vsp1 round 2;
+; the two row fetches and the two strikes became this in kernel size pass
+; 25: fsx_caps -22, fsx_mode -21, here +20.)
+; CF = 0 out (a kind is 0..5 and `test`/`and` clear it); every register but
+; DL and BX kept.
+fsx_krow:
     cmp dl, VID_CGA
     jne .r
     test byte [vid_avail], VID_A_MCGA
     jz .r
     mov dl, VID_MCGA
 .r:
+    mov bl, dl
+    xor bh, bh
+    shl bx, 1                   ; (CF = 0: BX is a kind, 0..5)
+    mov bx, [bx+fsx_capstab]
+ %ifdef VID_EXT
+    test byte [vid_avail], VID_A_VBE8
+    jnz .nv
+    and bh, ~(1 << (FSXM_VBE8 - 8)) & 0xFF
+.nv:
+ %endif
     ret
 %endif
 
@@ -420,7 +437,10 @@ fsx_run:
                                 ; fsx_restore repaints the whole screen anyway
 %endif
     mov dx, 0xFF00              ; DH = the kept worker's slot, or none; DL =
-                                ; task 0, checked above. 0xFF00 AND NOT
+                                ; task 0, checked above - THE ONLY SLOT A
+                                ; BRACKET IS EVER ARMED WITH, which is what
+                                ; fsx_mine's one compare against zero rests
+                                ; on (see there). 0xFF00 AND NOT
                                 ; 0x00FF: the store below is little-endian, so
                                 ; DL lands in fsx_task and DH in fsx_worker -
                                 ; the other way round arms the freeze with
@@ -599,6 +619,18 @@ fsx_run:
                                 ; arm is) - sleepers marked ready during the
                                 ; bracket run from the next tick
     mov [fsx_cur], al           ; ...and no foreign mode
+%ifdef KERN_MEGA
+    xchg al, [fsx_rwhy]         ; FSXF_REAL's ANSWER in the caller's SI
+    cmp al, 0xFF                ; (SPEC.md 53.2.3), and the byte at rest
+    je .nwhy                    ; again - out of the FFh AL holds HERE, which
+    cbw                         ; is why this is not at the foot any more
+    pop di                      ; (kernel size pass 25, -2: the `mov al, FFh`).
+    pop dx                      ; FFh = not asked here, SI kept; else AH = 0
+    push ax                     ; (FSXR_* < 80h) and kent_di's frame, [DI]
+    push di                     ; [SI]..., takes it: the caller's SI, answered
+.nwhy:                          ; instead. DX and DI are dead here (DI is
+%endif                          ; kret_di's to pop back), and nothing below
+                                ; reads the frame or [fsx_rwhy]
 %ifdef KERN_BIG                 ; (AX is free from the drain above to the
     mov ah, EXTF_LEAVE          ; pop at the foot: nothing here reads it)
     EXTCALL EXT_FSX             ; the DESKTOP's shape back - the union, the
@@ -636,18 +668,6 @@ fsx_run:
                                 ; The bracket WAS the user. CF is not read:
                                 ; the screen cannot be dark here, because
                                 ; entering a bracket took the input that lit it
-%ifdef KERN_MEGA
-    mov al, 0xFF                ; FSXF_REAL's ANSWER in the caller's SI
-    xchg al, [fsx_rwhy]         ; (SPEC.md 53.2.3), and the byte at rest
-    cmp al, 0xFF                ; again: FFh = not asked here, SI kept
-    je .nwhy
-    cbw                         ; (FSXR_* < 80h: AH = 0)
-    pop di                      ; kent_di's frame: [DI][SI]...
-    pop dx                      ; the caller's SI, answered instead (DX is
-    push ax                     ; kret_di's to pop back)
-    push di
-.nwhy:
-%endif
     clc
 .out:
     jmp kret_di
@@ -704,12 +724,10 @@ fsx_mode:
                                 ; second fsx_mode call keeps BL - as does one
                                 ; display, mod_gone's answer. AH is free: the
                                 ; id is AL, and AX is restored at .out
-    xchg bx, dx                 ; ...and the CARD's row, fsx_caps' own map
-    call fsx_kcard              ; (SPEC.md 39.35): DX is kent_di's to
-    xchg bx, dx                 ; restore, and the swap puts it back
-    xor bh, bh
-    shl bx, 1
-    mov bx, [bx+fsx_capstab]    ; the mask itself, in BX...
+    mov dl, bl                  ; ...and the CARD's row, fsx_caps' own map
+    call fsx_krow               ; and its own strike of id 9 (SPEC.md 39.35,
+                                ; 120.16): the mask itself, in BX. DX is
+                                ; kent_di's to restore
 %else
     push ax                     ; ...which on kern_small IS fsx_caps' answer,
     xor bx, bx                  ; one card and no window to ask about: BX = 0
@@ -718,21 +736,23 @@ fsx_mode:
     pop ax                      ; its four lines again (kernel size pass 20,
 %endif                          ; -4; a call dearer, once a mode set)
     mov cl, al
-    shr bx, cl                  ; ...the id's bit down to bit 0...
-    shr bx, 1                   ; ...and into CF. TWO shifts, not one variable
-    jnc fsx_mfail                   ; one: `shr bx, cl` with CL = 0 leaves the
-                                ; flags alone on an 8086, so the fixed shift
-                                ; is what actually sets CF. Do not fold them
+    inc cx                      ; ...the id's bit OUT through CF: a count of
+    shr bx, cl                  ; id + 1, which is never 0 - `shr bx, cl`
+    jnc fsx_mfail               ; with CL = 0 leaves the flags alone on an
+                                ; 8086, and that is what the second, fixed
+                                ; shift that stood here was for (kernel size
+                                ; pass 25, -1; CL <= 10, so CH is untouched
+                                ; and a 286's five-bit count is the same).
+                                ; Id 9's bit is a FACT by now: fsx_krow
+                                ; struck it without the driver
 %ifdef VID_EXT
-    cmp al, FSXM_VBE8           ; ...and id 9's bit is a row's, not a fact:
-    jne .fact                   ; the same bit fsx_caps strikes it with
 %ifdef KERN_MEGA
-    cmp byte [fsx_rmode], 0     ; (kern_mega: and not in a REAL-MODE bracket,
-    jne fsx_mfail               ; which cannot reach the image - SPEC.md
-%endif                          ; 120.16 - a gap said where it is)
-    test byte [vid_avail], VID_A_VBE8
-    jz fsx_mfail
+    cmp al, FSXM_VBE8           ; (kern_mega: and not in a REAL-MODE bracket,
+    jne .fact                   ; which cannot reach the image - SPEC.md
+    cmp byte [fsx_rmode], 0     ; 120.16 - a gap said where it is)
+    jne fsx_mfail
 .fact:
+%endif
 %endif
 
                                 ; **NO KERNEL CHROME SURVIVES INTO A FOREIGN
@@ -755,31 +775,24 @@ fsx_mode:
                                 ; because vid_fsx_enter no-ops at ndisp <= 1
 
     mov ch, al                  ; CH = the id, live across the mode set
-    cmp al, FSXM_TEXT80
-    je .text
     cmp al, FSXM_HERC
     je .herc
-%ifdef GFX_VGA
-    cmp al, FSXM_MODEX          ; no VGA in the build = fsx_capstab's VGA row
-    je .modex                   ; is unreachable ([vid_kind] can never be
-%endif                          ; VID_VGA), so this id never arrives
 %ifdef VID_EXT
     cmp al, FSXM_VBE8
     je .vbe
 %endif
-    mov bx, fsx_bmodes - 1      ; the plain BIOS rows, indexed FROM 1: ids 0
-                                ; and 4 branch away above the xlatb on every
-                                ; build, so id 0's row was never read
-    xlatb                       ; AL = the BIOS mode number
-    call fsx_setbios
-    jmp short .fill
-.text:
-    call vid_text               ; mode 3, or 3BFh<-0 + mode 7 on Hercules
-    jmp short .fill
-.herc:
-    call vid_setmode            ; the 6845 body + the load-bearing 32KB clear
-%ifdef GFX_VGA                  ; (without a VGA .fill is the next instruction,
-    jmp short .fill             ; and a jump onto it is two dead bytes)
+    or al, al                   ; FSXM_TEXT80 is 0
+    jnz .bios                   ; THE ARMS IN THIS ORDER (kernel size pass
+    call vid_text               ; 25): text and Hercules written where the
+    jmp short .fill             ; dispatch falls, the driver's between them
+.herc:                          ; and the BIOS rows, and the BIOS rows LAST -
+    call vid_setmode            ; so Mode X is a BIOS row too (mode 13h, its
+    jmp short .fill             ; byte in fsx_bmodes) with the unchain behind
+                                ; it, falling into .fill: a compare, a `mov
+                                ; al, 13h`, a call and a jump fewer (-6).
+                                ; vid_text: mode 3, or 3BFh<-0 + mode 7 on
+                                ; Hercules. vid_setmode: the 6845 body + the
+                                ; load-bearing 32KB clear
 %ifdef VID_EXT
 .vbe:                           ; SPEC.md 120.16: the DRIVER sets the mode (a
     push bp                     ; VBE BIOS is a deep call and the driver hops
@@ -797,20 +810,19 @@ fsx_mode:
     EXTCALL EXT_FSX             ; the one refusal AFTER EXTF_ENTER (4F02h can
     mov ah, EXTF_UNBLANK        ; fail on a listed mode), so the union and the
     EXTCALL EXT_FSX             ; dark card come back first, fsx_vndisp 2 -> 1
-    stc                         ; and the exit's pair no-ops (SPEC.md 39.18):
-    jmp fsx_run.out             ; fsx_mfail's two, as it is out of short reach
-%else
-    jmp short fsx_mfail
+%endif                          ; and the exit's pair no-ops (SPEC.md 39.18).
+    jmp short fsx_mfail         ; Its `stc`, in short reach again from here
+                                ; (kernel size pass 25, -2)
 %endif
-%ifdef KERN_MEGA                ; kern_mega: FSI_SEG is A000h's
-    db 0                        ; SELECTOR, the one VXV_PM handed the image -
-%endif                          ; mega_useg's, as every other row's. (PARITY,
-                                ; never executed: fsx_rtick and the rest of
-                                ; the file keep kern_mega's entry parity)
-%endif
-.modex:
-    mov al, 0x13
-    call fsx_setbios
+.bios:
+    mov bx, fsx_bmodes - 1      ; the plain BIOS rows, indexed FROM 1: ids 0
+                                ; and 4 branch away above the xlatb on every
+                                ; build, so id 0's row was never read
+    xlatb                       ; AL = the BIOS mode number
+    call fsx_setbios            ; (CX kept: CH is still the id)
+%ifdef GFX_VGA                  ; no VGA in the build = fsx_capstab's VGA row
+    cmp ch, FSXM_MODEX          ; is unreachable ([vid_kind] can never be
+    jne .fill                   ; VID_VGA), so this id never arrives
     push cx                     ; FSX_MODEX, inlined: unchain + retime to
     push di                     ; 320x240 (SPEC.md 53.4). CH is the id, ES:DI
     push es                     ; the buffer .fill writes; vid_wipe spends all three
@@ -841,7 +853,7 @@ fsx_mode:
     mov dl, 0xC4                ; (DX was 3D4h: the CRTC loop moves no DX)
     mov ax, 0x0F02              ; map mask: all four planes...
     out dx, ax
-    VSEG ax, 0xA000             ; ...and clear the whole 256KB. vid_wipe is
+    VSEGD ax, 0xA000            ; ...and clear the whole 256KB. vid_wipe is
     mov cx, 0x8000              ; this body, factored (viddet.inc): both ends
     call vid_wipe               ; are .text in KERNEL_SEG so the call is near,
                                 ; the four registers it clobbers - AX, CX, DI
@@ -876,7 +888,7 @@ fsx_mode:
   %error "fsx_mode stosw's FSI_MODE and FSI_RSVD as one word and leaves DI at FSI_SIZE"
 %endif
     ; the four per-adapter fixups (SPEC.md 53.4)
-    cmp ch, FSXM_HERC
+    cmp al, FSXM_HERC           ; (AL is still the id: a byte under `cmp ch`)
     jne .f1
     mov ax, [vid_seg]           ; NOT a constant: a HERCSEG= test build
     mov [es:di+FSI_SEG-FSI_SIZE], ax ; (SPEC.md 39.9) flows through to the app,
@@ -912,8 +924,10 @@ fsx_mode:
     mov ah, 1                   ; the PAGE COUNT through AH, one register store
     jmp short .fp               ; for both arms where each carried a five-byte
 .f2:                            ; immediate one (kernel size pass 18, -2)
-    cmp al, VID_CGA
-    jne .f3
+    xor al, VID_CGA             ; `xor`, not `cmp`: AL is spent, ZF is the
+    jne .f3                     ; compare's, and CF = 0 - which `cmp` would
+                                ; leave SET for a VGA (0 < 2) and is what
+                                ; lets .f3 end without a `clc`
     mov ah, 4
 %ifdef GFX_VGA
     SKIPF2                      ; (`test ax, imm16` over the two bytes below:
@@ -923,10 +937,12 @@ fsx_mode:
 .fp:
     mov [es:di+FSI_PAGES-FSI_SIZE], ah
 .f3:
-    mov [fsx_cur], ch
-    clc
-.out:
-    jmp kret_di
+    mov [fsx_cur], ch           ; CF = 0 ON EVERY ARRIVAL, the answer (kernel
+    jmp kret_di                 ; size pass 25, -1): the Hercules id's `cmp
+                                ; al` was equal, `or ch, ch` and .f2's `xor`
+                                ; clear it, and .fp is reached off an equal
+                                ; compare (.fe, the text-on-Hercules arm) or
+                                ; SKIPF2's `test` - `mov` writes no flag
 
 ; -----------------------------------------------------------------------------
 ; fsx_surf - the rect this bracket owns (SPEC.md 53.7.1, slot 0x0172)
@@ -988,38 +1004,19 @@ fsx_surf:
     mov dx, [di+VID_CTX_CH]
 .done:
 %endif
-    clc
+                                ; CF = 0 HERE, the answer, with no `clc`
+                                ; (kernel size pass 25, -1): the two `xor`s
+                                ; left it clear, `mov` keeps it - and on
+                                ; kern_big `cmp [vid_ndisp], 1` borrows
+                                ; nothing ([vid_ndisp] is 1 or 2, never 0),
+                                ; and vid_ctx_ptr returns CF = 0 (its header)
 .out:
     pop di
     ret
 
-; -----------------------------------------------------------------------------
-; fsx_setbios - int 10h AH=00h with everything banked. A mode set is rare
-; and some BIOSes scribble more than AX, so the insurance is cheap where it
-; matters and paid nowhere hot.
-; in: AL = BIOS mode number
-; -----------------------------------------------------------------------------
-fsx_setbios:
-    call kent_bp                ; = push ax/bx/cx/dx/si/di/bp, banked only so
-                                ; the exit is kret_es's: AX comes back too,
-                                ; which nobody reads
-    push es
-    call vid_cga_equip          ; THE THIRD SITE OF SPEC.md 39.19.4's defect,
-                                ; and the same fix: this routine is reached
-                                ; only with a COLOUR [vid_kind] (fsx_capstab
-                                ; gives a Hercules display ids 0 and 4 alone,
-                                ; and both branch away above the xlatb), so on
-                                ; a MONO-primary machine with the bracket on a
-                                ; colour second display 40:10 still says mono
-                                ; and the ROM would force mode 7 and the 3B4h
-                                ; CRTC - retiming the PRIMARY over its own
-                                ; graphics framebuffer and leaving this card
-                                ; untouched. TANK's FSXM_CGA320 (SPEC.md 85.3)
-                                ; is the shipped consumer; vid_fsx_leave puts
-                                ; the flag back (SPEC.md 39.19.4.1)
-    xor ah, ah
-    int 0x10
-    jmp kret_es
+; (fsx_setbios - int 10h AH=00h with everything banked - is viddet.inc's
+; since kernel size pass 25, under vid_text: its body IS that routine's
+; colour arm, and the two share it.)
 %ifdef GFX_VGA
 
 ; -----------------------------------------------------------------------------
@@ -1088,18 +1085,24 @@ fsx_xcrtc:                      ; Mode X CRTC retiming, index in the low byte
 ; crystal instead of by whatever the drawing loop managed last tick.
 ; -----------------------------------------------------------------------------
 fsx_wait:
-    push ax
-    push bx
-    push dx
+    push bx                     ; AX LAST (kernel size pass 25): fsx_page's
+    push dx                     ; tail reads the AL it pushed off the TOP of
+    push ax                     ; this frame, and the exit pops it first
     call fsx_mine               ; a bracket, and ours (SPEC.md 53.1)
     jne .fail
     cmp al, FSXW_FRAME          ; the argument is checked BEFORE the present,
     ja .fail                    ; so an unknown clock never flushes and then
     je .frame                   ; refuses (SPEC.md 53.1's all-or-nothing).
-                                ; ONE compare: `ja` reads flags and writes
-                                ; none, so ZF is still the compare's here
-    or al, al
-    jnz .vsync
+    jp .vsync                   ; ONE compare, three answers and the fourth
+                                ; by PARITY: `ja` and `je` read flags and
+                                ; write none, and of the two values left
+                                ; FSXW_VSYNC (1) - 2 is FFh, eight bits set,
+                                ; PF = 1, where FSXW_TICK (0) - 2 is FEh,
+                                ; seven, PF = 0 (kernel size pass 25, -2: the
+                                ; `or al, al` that stood here)
+%if FSXW_TICK != 0 || FSXW_VSYNC != 1 || FSXW_FRAME != 2
+  %error "fsx_wait tells FSXW_VSYNC from FSXW_TICK by the parity of AL - FSXW_FRAME: 1 and 0 against 2"
+%endif
     mov bx, [ticks]             ; AL = 0: the next tick
 .tick:
     hlt                         ; IF=1 in callback context - the tick wakes it
@@ -1111,26 +1114,32 @@ fsx_wait:
 .fw:                            ; is set - and the wait itself is the yield,
 %ifdef KERN_BIG
     cmp word [spk_seg], 0       ; ...EXCEPT under a sample ISR (SPEC.md
-    je .fy                      ; 34.11): a yield spends its switch at IF = 0,
-.fh:                            ; and a loop of them loses the samples that
-    hlt                         ; land there. hlt waits with IF = 1, and the
-    jmp short .fc               ; rate period's own entry still switches
-.fy:
+    jne .fh                     ; 34.11): a yield spends its switch at IF = 0,
+                                ; and a loop of them loses the samples that
+                                ; land there. hlt waits with IF = 1, and the
+                                ; rate period's own entry still switches
  %ifdef KERN_MEGA
     cmp byte [fsx_rmode], 0     ; ...and in a REAL-MODE bracket (SPEC.md
     jne .fh                     ; 53.2.3), which has no scheduler to yield to:
  %endif                         ; fsx_rtick counts [sch_subs] all the same
 %endif
     call task_yield             ; so the time we do not use is the worker's
-.fc:
+%ifdef KERN_BIG
+    SKIPF1                      ; (`test al, imm8` over the hlt: flags alone,
+.fh:                            ; and the compare below writes them - a byte
+    hlt                         ; and a taken jump under `jmp short` round
+%endif                          ; it, kernel size pass 25)
     cmp bx, [sch_subs]
     je .fw
     jmp short .ok
 .pgtail:                        ; fsx_page's tail (SPEC.md 53.10.1): FSXP_NOW
-    mov bx, sp                  ; in the AL it pushed - the frame is AX, BX,
-    test byte [ss:bx + 4], FSXP_NOW ; DX - returns at once, CF = 0 (.ok's
-    jnz .ok                     ; skip byte), with the page selected; else
-.vsync:                         ; the retrace wait that latches it
+    pop ax                      ; in the AL it pushed - the top of the frame,
+    push ax                     ; BX, DX, AX - returns at once, CF = 0 (.ok's
+    test al, FSXP_NOW           ; skip byte), with the page selected; else
+    jnz .ok                     ; the retrace wait that latches it. (Off the
+.vsync:                         ; top by a pop and a push: three bytes under
+                                ; `mov bx, sp / test byte [ss:bx+4]`, and the
+                                ; reason AX is pushed last)
     mov dx, 0x3DA               ; the port by the CURRENT mode: on a Hercules
     cmp byte [vid_kind], VID_HERC ; machine every settable mode is the 3BAh
     jne .pa                     ; family, on VGA/CGA every one is 3DAh - so
@@ -1139,17 +1148,19 @@ fsx_wait:
 .pa:
     mov bx, [ticks]             ; phase A: wait until OUT of retrace, so a
 .paw:                           ; call landing mid-retrace syncs to the NEXT
-    call fsx_insync             ; one. fsx_insync owns the timeout (its
-    jz .ok                      ; header): ZF = 1 is a dead port, timed out,
-    jnc .paw                    ; return anyway. CF = 0 is IN retrace
+    call fsx_insync             ; one. CF = 1 is out of it: phase B. ZF = 0
+    jc .pb                      ; is still in it. What falls through is the
+    jnz .paw                    ; TIMEOUT, which fsx_insync owns (its header)
+                                ; - a dead port - into phase B, whose first
+                                ; poll times out again and returns
 .pb:                            ; phase B: wait until retrace begins - and a
-    call fsx_insync             ; timeout here is ZF = 1 with CF = 0, which
-    jc .pb                      ; falls out of this loop by itself
+    call fsx_insync             ; timeout here is CF = 0 too, which falls out
+    jc .pb                      ; of this loop by itself
 .ok:
     CLC_OR_STC .fail            ; CF = 0 waited, or (.fail) CF = 1 refused
+    pop ax
     pop dx
     pop bx
-    pop ax
     ret
 
 ; -----------------------------------------------------------------------------
@@ -1181,29 +1192,35 @@ fsx_wait:
 ; learn it, which is where that belongs.
 ; -----------------------------------------------------------------------------
 fsx_page:
+    push bx                     ; fsx_wait's frame, in its order: the tails
+    push dx                     ; below are its
     push ax
-    push bx
-    push dx
     call fsx_mine               ; a bracket, and ours (SPEC.md 53.1)
     jne fsx_wait.fail
-    mov ah, [fsx_cur]
-    cmp ah, FSXM_HERC
 %ifndef GFX_VGA
-    jne fsx_wait.fail               ; no VGA renderer: no ids 5..8 (fsx_capstab),
-%else                               ; and the Hercules page is the only one
-    jne .door                       ; (the start-address modes: below the
-%endif                              ; Hercules arm, whose own tail jump must
-                                    ; stay in short reach of fsx_wait)
+    cmp byte [fsx_cur], FSXM_HERC   ; no VGA renderer: no ids 5..8
+    jne fsx_wait.fail               ; (fsx_capstab), and the Hercules page is
+                                    ; the only one - the byte where it lies
+%else
+    mov ah, [fsx_cur]
+    sub ah, FSXM_HERC               ; AH = THE ID LESS FSXM_HERC, which is what
+    jne .door                       ; the door below tests (the start-address
+%endif                              ; modes: below the Hercules arm, whose own
+                                    ; tail jump must stay in short reach of
+                                    ; fsx_wait)
     test al, ~(FSXP_NOW | 1) & 0FFh ; the Hercules arm: page 0 or 1, the
     jnz fsx_wait.fail               ; FSXP_NOW bit aside (SPEC.md 53.10.1)
-    mov bx, 0x030A                  ; graphics + video, both lone-Hercules pages
+    mov bx, 0x1403                  ; BL = 3BFh's byte: graphics, and both
+                                    ; lone-Hercules pages. BH = 3B8h's -
+                                    ; graphics + video, 0Ah - ONE BIT LEFT:
+                                    ; the page bit is rotated in below
 %ifdef KERN_BIG
     call vid_dual_ok                ; **AND THE SECOND PAGE IS REFUSED ON A
     jc .single                      ; (AX survives it, vid_dual_ok's contract)
     test al, 1
     jnz fsx_wait.fail               ; MACHINE THAT HAS A COLOUR CARD TOO**
-    mov bh, 1                       ; dual-card page 0 must not decode B8000h,
-.single:                            ; and AL = 0 takes the `jz .h0` below
+    mov bl, 1                       ; dual-card page 0 must not decode B8000h
+.single:
 %endif                              ; (SPEC.md 53.10). vid_setmode leaves 3BFh
                                     ; bit 1 clear for a reason it states at the
                                     ; write: that page is at B8000, where a CGA
@@ -1216,22 +1233,26 @@ fsx_page:
                                     ; NOT [vid_ndisp]: vid_fsx_enter has
                                     ; already forced that to 1 by the time any
                                     ; call can reach here
-    test al, 1
-    jz .h0
-    or bl, 0x80                     ; ...and page 1, whose decode BH = 3
-.h0:                                ; already allows (kernel size pass 13, -6)
+    shr al, 1                       ; THE PAGE, bit 0, out through CF...
+    rcr bh, 1                       ; ...and in at 3B8h's bit 7: 0Ah or 8Ah,
+                                    ; whose decode BL = 3 already allows (a
+                                    ; `test`, a jump and an `or` were here:
+                                    ; kernel size pass 25, -3)
+    xchg ax, bx                     ; AL = 3BFh's, AH = 3B8h's (the argument
+                                    ; is spent: fsx_wait.pgtail reads the
+                                    ; pushed one)
     mov dx, 0x3BF                   ; ALLOW the second page: bit 0 graphics,
-    mov al, bh                      ; retain both pages on a lone Hercules
-    out dx, al                      ; dual-card page 0 retains only its own RAM
+    out dx, al                      ; retain both pages on a lone Hercules;
+                                    ; dual-card page 0 retains only its own RAM
     mov dl, 0xB8                    ; and is the state the desktop comes back
-    mov al, bl                      ; to (3B8h: DH is still 3)
+    mov al, ah                      ; to (3B8h: DH is still 3)
     out dx, al
                                     ; the latch happens at the retrace, so the
     jmp short fsx_wait.pgtail       ; page is only really shown after one -
                                     ; and fsx_wait's own timeout means a dead
                                     ; status port cannot hang this. A TAIL
                                     ; JUMP into its retrace wait: the frame is
-                                    ; ours to the word (AX, BX, DX pushed in
+                                    ; ours to the word (BX, DX, AX pushed in
                                     ; that order), its bracket test is the one
                                     ; passed above, and its exit is CF = 0 and
                                     ; the same three pops. So are the
@@ -1244,23 +1265,31 @@ fsx_page:
     ; is the value every machine holds at rest. fsx_capstab gives those ids
     ; to a VGA, an EGA and a VESA display alone, and [fsx_cur] is stored only
     ; by an fsx_mode call that passed that table - so a machine whose `.cold`
-    ; slid over the rung cannot get past these two compares.
+    ; slid over the rung cannot get past these two tests. AH is the id LESS
+    ; FSXM_HERC (4): 1 is mode 0Dh, 4 is Mode X, and nothing else is either.
     ;
     ; A page is FSI_STRIDE x FSI_H bytes of each plane and the CRTC counts
     ; bytes in both modes (CR17 = E3h, byte mode: the BIOS's 0Dh on a VGA and
-    ; on an EGA, and fsx_xcrtc), so DX x the page IS the start address. BL is
-    ; the page count that keeps it inside a VGA's 64KB plane.
-    mov dx, 19200                   ; Mode X: three pages of 19,200 bytes
-    mov bl, 3
-    cmp ah, FSXM_MODEX
-    je .v
+    ; on an EGA, and fsx_xcrtc), so DX x the page IS the start address - and
+    ; the pages that FIT a VGA's 64KB plane are the pages there are: three of
+    ; Mode X's 19,200, eight of mode 0Dh's 8,000 (fsx_page_v's one test).
+ %if FSXM_VGA0D != FSXM_HERC + 1 || FSXM_MODEX != FSXM_HERC + 4
+  %error "fsx_page's door tests the id less FSXM_HERC: 1 is mode 0Dh, 4 Mode X"
+ %endif
+ %if 3 * 19200 > 65536 || 4 * 19200 <= 65536 || 8 * 8000 > 65536 || 9 * 8000 <= 65536
+  %error "fsx_page_v refuses the page whose END is past 64KB: that must be Mode X's fourth and mode 0Dh's ninth"
+ %endif
     mov dx, 8000                    ; mode 0Dh: 40 x 200 a plane, eight of
-    mov bl, 8                       ; them - ON A VGA. An EGA is told 2
-    cmp ah, FSXM_VGA0D              ; (FSI_PAGES, fsx_mode's fixup) and is NOT
-    jne fsx_wait.fail               ; held to it here: a package is trusted
-.v:                                 ; with its own page index (SPEC.md
+    dec ah                          ; them - ON A VGA. An EGA is told 2
+    jz .v                           ; (FSI_PAGES, fsx_mode's fixup) and is NOT
+                                    ; held to it here: a package is trusted
+                                    ; with its own page index (SPEC.md
                                     ; 34.11.1), and what page 2 shows on an
                                     ; EGA is what that card's memory holds
+    mov dx, 19200                   ; Mode X: three pages of 19,200 bytes
+    cmp ah, FSXM_MODEX - FSXM_VGA0D
+    jne fsx_wait.fail
+.v:
  %ifdef COLD_SLIDE
     jmp fsx_page_v
 section .vga
@@ -1268,11 +1297,18 @@ section .vga
 ; -----------------------------------------------------------------------------
 ; fsx_page_v - the CRTC START ADDRESS arm: Mode X and mode 0Dh (SPEC.md 53.10)
 ;
-; in:       AL = the page, DX = a page's bytes, BL = the mode's page count;
-;           fsx_page's frame on the stack - AX, BX, DX pushed, in that order
-; out:      by tail jump: fsx_wait.vsync with the start address written (CF=0
+; in:       AL = the page, DX = a page's bytes;
+;           fsx_page's frame on the stack - BX, DX, AX pushed, in that order
+; out:      by tail jump: fsx_wait.pgtail with the start address written (CF=0
 ;           after the retrace that latches it), or fsx_wait.fail (CF=1,
 ;           nothing written). Both pop that frame.
+;
+; THE PAGE COUNT IS THE PLANE: (page + 1) x the page's bytes is the page's
+; END, and the one that carries out of sixteen bits does not fit a VGA's 64KB
+; plane - Mode X's fourth (4 x 19,200), mode 0Dh's ninth (9 x 8,000), and
+; every index above them, a page being at least 8,000 bytes. So `mul`'s own
+; carry is the refusal, and the count each mode handed down in BL, with its
+; compare, went (kernel size pass 25; the %if at the door pins the two).
 ;
 ; AN EGA IS REACHED HERE AND NEEDS NOTHING OF ITS OWN: its CRTC is at 3D4h in
 ; a colour mode, CR0C/CR0D are the same two registers (write-only there, and
@@ -1284,23 +1320,24 @@ section .vga
 ; slide): the body is inline in `.text` there and its refusals are short.
 ; -----------------------------------------------------------------------------
 fsx_page_v:
-    ; STKBALANCE-OK: entered by fsx_page's jump with fsx_page's three pushes (AX, BX, DX) on the stack and left by tail jumps into fsx_wait, whose exit pops exactly those three - fsx_wait.fail is CLC_OR_STC's label, which a static walk cannot see the depth of
+    ; STKBALANCE-OK: entered by fsx_page's jump with fsx_page's three pushes (BX, DX, AX) on the stack and left by tail jumps into fsx_wait, whose exit pops exactly those three - fsx_wait.fail is CLC_OR_STC's label, which a static walk cannot see the depth of
     and al, ~FSXP_NOW & 0FFh        ; the index (the flag is in the pushed AL)
-    cmp al, bl
+    cbw                             ; AL < 128: AH = 0
+    inc ax                          ; ...the page's END: (page + 1) x its bytes
+    mov bx, dx
+    mul dx
  %ifdef COLD_SLIDE
-    jae .no
+    jc .no
  %else
-    jae fsx_wait.fail
+    jc fsx_wait.fail
  %endif
-    cbw                             ; AL < 8: AH = 0
-    mul dx                          ; AX = the start address (DX = 0: it fits)
-    xchg ax, bx                     ; BH:BL = high:low
+    sub ax, bx                      ; AX = the start address
     mov dx, 0x3D4
+    mov bl, al
     mov al, 0x0C
-    mov ah, bh
-    out dx, ax                      ; start address high...
-    inc ax                          ; (AL = 0Dh: no carry out of the low byte)
-    mov ah, bl
+    out dx, ax                      ; start address high (AH as the `sub` left
+    inc ax                          ; it)... (AL = 0Dh: no carry out of the low
+    mov ah, bl                      ; byte)
     out dx, ax                      ; ...and low, which is not 0 in mode 0Dh
     jmp fsx_wait.pgtail             ; the latch is at the retrace: wait for it
  %ifdef COLD_SLIDE
@@ -1317,72 +1354,71 @@ section .text
 ; fsx_mine - is a bracket up, and is it THIS task's? (SPEC.md 53.1)
 ;
 ; in:       nothing
-; out:      ZF = 1 iff a bracket is armed and [sch_cur] owns it
-; clobbers: flags. AX IS PRESERVED, and that is a difference from the four
-;           guards this replaces: each of them left AH = [fsx_task] behind.
-;           AH is dead at all four sites, checked one by one - fsx_mode
-;           overwrites it with its only `mul` (AX = the product), fsx_surf
-;           did `pop ax / xor ax,ax`, fsx_wait never reads AH, and fsx_page
-;           reloads it with [fsx_cur]. AL is the argument at three of them and
-;           survives either way.
+; out:      ZF = 1 iff a bracket is armed and [sch_cur] owns it. CF = 0.
+; clobbers: flags alone
 ;
-; IT REFUSES ON THE RANGE, not on 0xFF. The four copies this replaces compared
-; [fsx_task] against 0xFF and then against [sch_cur], and collapsing that to
-; the equality alone rests on [sch_cur] never being 0xFF - true today, and
-; exactly the kind of thing a later change breaks in silence, because
-; 0xFF-as-none is this kernel's house idiom (sch_idleslot, fsx_task,
-; fsx_worker, T_INST all use it). If a "nothing running" sentinel ever landed
-; in sch_cur, the equality would MATCH with no bracket up and fsx_mode would
-; set a video mode for nobody. Refusing anything that is not a slot costs six
-; bytes and is immune to any sentinel, in either byte.
+; ONE COMPARE, AGAINST ZERO (kernel size pass 25: it was sixteen bytes that
+; loaded the pair, range-tested [fsx_task] and compared the two). A bracket
+; is the UI TASK's and nobody else's: fsx_run's door takes `cmp word
+; [sch_cur], 0xFF00` - slot 0 running, no bracket up - and arms [fsx_task]
+; with DL = 0, so that byte is only ever 0 (a bracket, the UI task's) or FFh
+; (none: sched_init's and fsx_restore's). "Armed, and the running task owns
+; it" is therefore [sch_cur] = 0 AND [fsx_task] = 0: the word, zero.
+;
+; IT STILL REFUSES ANY SENTINEL. The compare it replaces refused on the RANGE
+; of [fsx_task] so that a "nothing running" FFh in [sch_cur], were one ever
+; to land there, could not match a resting FFh and set a video mode for
+; nobody. Zero is immune the same way and for the same reason: no sentinel
+; in either byte is 0, and 0 is a slot - the one slot a bracket can have. A
+; bracket granted to any OTHER task has to change fsx_run's own door first,
+; and this with it.
 ; -----------------------------------------------------------------------------
 fsx_mine:
-    push ax
-    mov ax, [sch_cur]           ; AL = sch_cur, AH = fsx_task - adjacent, see
-    cmp ah, MAX_TASKS           ; the %if above
-    jae .no                     ; not a slot: no bracket, whatever the value
-    cmp al, ah
-    SKIPAX2                     ; mov ax, imm16 over the `or`: no flag, and AX
-.no:                            ; is the pop's (kernel size pass 21, -1: one
-    or ah, ah                   ; `pop ax / ret`). AH >= MAX_TASKS, so AH != 0
-    pop ax                      ; and ZF = 0. pop leaves the flags alone
+    cmp word [sch_cur], 0
     ret
 
 ; -----------------------------------------------------------------------------
 ; fsx_insync - one poll of fsx_wait's retrace spin, timeout included
 ;
-; in:       DX = the status port, BX = the [ticks] the wait began at
-; out:      ZF = 1 (and CF = 0): three ticks have passed - a dead port, and
-;           the wait returns anyway (SPEC.md 37.90's rule). Otherwise ZF = 0
-;           and CF = 1 when the adapter is NOT in vertical retrace, CF = 0
-;           when it is.
+; in:       DX = the status port, BL = the low byte of the [ticks] the wait
+;           began at
+; out:      CF = 1: the adapter is NOT in vertical retrace (ZF unspecified).
+;           CF = 0 and ZF = 0: it is. CF = 0 and ZF = 1: three ticks have
+;           passed - a dead port, and the wait returns anyway (SPEC.md
+;           37.90's rule). fsx_wait's two loops read them in that order.
 ; clobbers: AX - both callers are fsx_wait's .paw and .pb, which bank it
 ;
 ; VGA/CGA (3DAh): bit 3 set. Hercules (3BAh): bit 7 LOW while vertical sync
-; is active - the polarity is inverted there.
+; is active - the polarity is inverted there, and each has its own two
+; instructions rather than a mask, a `not` and a shared pair: a Hercules byte
+; at or above 80h is OUT of retrace, which `cmp al, 80h / cmc` says in CF
+; (kernel size pass 25, -3 with the byte-wide delta below, and an instruction
+; fewer on either card's poll).
 ;
 ; THE TIMEOUT LIVES HERE (size pass 10, -9 bytes): both phases spelled the
 ; same three-instruction [ticks] delta out, phase A after its poll and phase
 ; B before it. Checking before every read changes no outcome - a timed-out
 ; phase A went to phase B, whose first act was that same check - and the
-; poll lost its push/pop of AX, ~27 clocks off every iteration.
+; poll lost its push/pop of AX, ~27 clocks off every iteration. THE DELTA IS
+; A BYTE's: three ticks are counted in the low byte of [ticks] alone, which
+; is exact until 256 ticks - fourteen seconds - pass between two polls of
+; one wait, and a wait polls continuously.
 ; -----------------------------------------------------------------------------
 fsx_insync:
-    mov ax, [ticks]
-    sub ax, bx
-    cmp ax, 3
+    mov al, [ticks]
+    sub al, bl
+    cmp al, 3
     jae .tmo
     in al, dx
-    mov ah, 8                   ; VGA/CGA (3DAh): bit 3, active HIGH
     cmp dl, 0xBA
-    jne .go
-    mov ah, 0x80                ; Hercules (3BAh): bit 7, active LOW - so
-    not al                      ; invert the byte and ONE test serves both
-.go:
-    and al, ah                  ; 0, or the bit alone (8 or 80h)
-    sub al, 1                   ; CF = "that bit was CLEAR", and ZF = 0
-    ret                         ; either way: 0 - 1 is FFh, the bit less one
-                                ; is 7 or 7Fh. The callers read both flags
+    jne .c
+    cmp al, 0x80                ; Hercules (3BAh): bit 7, active LOW - CF = 1
+    cmc                         ; for a byte at or above 80h, out of retrace;
+    ret                         ; below it CF = 0 and ZF = 0 (AL is not 80h)
+.c:
+    and al, 8                   ; VGA/CGA (3DAh): bit 3, active HIGH - 8 less
+    cmp al, 1                   ; 1 borrows nothing and is not 0; 0 less 1
+    ret                         ; borrows: CF = 1, out of retrace
 .tmo:
     xor ax, ax                  ; ZF = 1, CF = 0
     ret                         ; (The retrace test without the timeout:
@@ -1444,10 +1480,10 @@ fsx_bmodes:                     ; the plain-BIOS rows' mode numbers, INDEXED
     db 0x01, 0x04, 0x06        ; FROM 1 (see the `- 1` at the xlatb): id 0
 %ifdef GFX_VGA                  ; dispatches to .text before it and never read
     db 0x00, 0x0D, 0x13, 0x12   ; its row. Id 4's hole stays, because the index
-    db 0x13                     ; has to stay linear; and SO DOES ID 8'S ROW on
-%endif                          ; a VGA build, deliberately - it is dead only
-                                ; while the GFX_VGA dispatch above catches
-                                ; Mode X. WITHOUT a VGA renderer ids 5..8 stop
+    db 0x13                     ; has to stay linear; and ID 8'S ROW IS READ
+%endif                          ; since kernel size pass 25 - Mode X is mode
+                                ; 13h through the xlatb, then its unchain.
+                                ; WITHOUT a VGA renderer ids 5..8 stop
                                 ; at fsx_mtab's row 4: fsx_capstab gives them
                                 ; to no kind there, in THIS file, so the proof
                                 ; no longer crosses into viddet.inc - and id

@@ -1,5 +1,25 @@
 # Kernel size pass 25: vid
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+All of IN HAND is committed as one batch. Proof: the unicorn A/B (`ab.py`,
+ports, ints, VRAM, registers, flags) on kern_big, kern_small and kern_mega:
+fsx_wait / fsx_page / fsx_page_v / fsx_insync / fsx_mine (18,900 and 3,480
+cases), vid_depth_set, vid_dual_ok, vid_cga_equip, vid_blank/unblank, and on
+kern_small vid_setmode and vid_text (288): 0 differ for every state the kernel
+can be in. The one state that differs is `[fsx_task]` = `[sch_cur]` = 1, which
+fsx_run's door (UI task only) never makes. fsx_krow, fsx_mode's arms, and
+vid_setmode's planar kinds are by reading. Gates: the four builds (hotpar
+green), stkbalance 0, ovlchk, checkdocs.
+
+| kernel | `.text` | `.vga` | resident | `.ovl` |
+|---|---:|---:|---:|---:|
+| kern_big / kern_emu | -129 | +2 | **-127** | -4 |
+| kern_small | -42 | - | **-42** | -4 |
+| kern_mega | -133 | - | **-133** | -4 |
+
+megaseg's overhead falls to 3,381 on this branch.
+
 The RESIDENT agent for `kernel/fsx.inc` (all of it, its `.mega` and kern_mega
 `.cold` included), `viddet.inc` and `vidsel.inc` outside `.boot2` and `.modu`,
 `vidext.inc` and `cpudet.inc`. Branch `ksp25-vid`, base `f04724c0a`. The

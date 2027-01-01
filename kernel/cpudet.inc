@@ -150,9 +150,9 @@ cpu_detect:
     popf
     pushf
     pop ax
-    and ax, 0xF000
-    cmp ax, 0xF000
-    je .xt                      ; upper nibble fixed on Intel and NEC XTs
+    cmp ax, 0xF000              ; (all four set is "at or above F000h": no
+    jae .xt                     ; mask first - kernel size pass 25, -3)
+                                ; upper nibble fixed on Intel and NEC XTs
     mov ax, cx
     or ax, 0xF000               ; try to set bits 12..15
     push ax
@@ -162,7 +162,10 @@ cpu_detect:
     and ax, 0xF000
     mov al, CPU_286             ; the verdict travels in AL and is stored ONCE
     jz .store                   ; - all four forced to zero: 286 in real mode.
-    mov al, CPU_386
+    inc ax                      ; CPU_386, the tier above (no carry out of AL)
+%if CPU_386 != CPU_286 + 1
+  %error "cpu_detect makes CPU_386 of CPU_286 by an inc"
+%endif
     jmp short .store
 .xt:
     mov ax, 0100h

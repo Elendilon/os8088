@@ -88179,7 +88179,7 @@ alias into the 64KB under mode 11h (§39.35) is never written. The pair's two
 apertures are A000 and B000, which do not meet.
 
 **`OSAPI_FSX_*` and the page API are per display and need no new rule.**
-`fsx_kcard` answers an MCGA's row for a `VID_CGA` display on an MCGA machine;
+`fsx_krow` answers an MCGA's row for a `VID_CGA` display on an MCGA machine;
 `fsx_page`'s Hercules arm refuses the second page whenever `vid_dual_ok`
 holds, which is now true here and right: the dual-card page 0 must not decode
 B8000h, where the MCGA's own alias lives.
@@ -118914,6 +118914,27 @@ or EGA machine) and the same 2 bytes of `.text` on kern_mega, which has no
 rung. kern_small +9, kern_big +9 (+2 `.vga`), kern_mega +11, with 53.10.2's
 below. No rung crossed on any of the three, which, per CLAUDE.md, is not
 what decides whether they were worth it.
+
+**Kernel size pass 25 (2027-01-01) made these smaller and changed no
+answer** (docs/plans/completed/ksp25/vid.md). `fsx_wait` and `fsx_page`
+bank BX, DX, AX - **AX last** - so `.pgtail` reads the flag off the top of
+the frame by a `pop ax` / `push ax` and a `test al`, six bytes for the nine
+above. **The start-address arm's page count is the plane itself**:
+`fsx_page_v` multiplies (page + 1) by the page's bytes and refuses on the
+carry - the page whose END is past a VGA's 64KB plane, which is Mode X's
+fourth and mode 0Dh's ninth, the two counts `fsx_page` used to hand it in BL
+(an `%if` at the door holds the four products to 65,536). The door tests
+`[fsx_cur]` less `FSXM_HERC`: 1 is mode 0Dh, 4 is Mode X. The Hercules arm
+rotates the page bit into 3B8h's byte (`shr al, 1` / `rcr bh, 1`) and writes
+the same two ports, in the same order, with the same values. **`fsx_mine` is
+one compare, `cmp word [sch_cur], 0`**: a bracket is only ever armed for
+the UI task (`fsx_run`'s door), so `[fsx_task]` is 0 or FFh and "armed, and
+the running task's" is that word being zero. **`fsx_insync` answers in CF
+first** - CF = 1 out of retrace; CF = 0 with ZF = 0 in it; CF = 0 with
+ZF = 1 the three-tick timeout, counted in the low byte of `[ticks]` - and
+`fsx_wait`'s phase A falls into phase B on a timeout, whose first poll times
+out again. `fsx_wait` tells `FSXW_VSYNC` from `FSXW_TICK` by the parity of
+its one compare against `FSXW_FRAME`.
 
 ### 53.10.2 `FSXC_PAGE1` — whether the Hercules page will flip, asked before the bracket
 
