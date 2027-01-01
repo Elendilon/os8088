@@ -845,7 +845,7 @@ fin_show:
 .f:
     mov ax, FIN_AWAY
     shr cl, 1
-    jnc .ask
+    jnc .none
     cmp [ffe_pose + bx], ax
     jne .n
     mov ax, [ffs_fp + bx]       ; (the engine's own rounding, ffe_poses)
@@ -857,6 +857,10 @@ fin_show:
     add ax, dx
     xor dx, dx
     div di
+    jmp short .ask
+.none:
+    cmp [ffe_pose + bx], ax     ; (one that is not there and has been told so)
+    je .n
 .ask:
     push cx
     call ffe_setpose

@@ -68,6 +68,9 @@ ffoq_look:
 
 ; ffoq_new - all as a new game has it. ES = DS after
 ffoq_new:
+%ifdef FFT_VGA
+    push word [ffs_t]
+%endif
     call ffp_reset
     call ffow_new
     push ds
@@ -76,6 +79,13 @@ ffoq_new:
     mov cx, (FFOL_N + 1) / 2
     xor ax, ax
     rep stosw
+%ifdef FFT_VGA
+    pop ax
+    or ax, ax                   ; THE STEP CLOCK IS 0 AGAIN, and whoever goes by it with it: the sea, the light and
+    jz .r                       ; the currents stood for as long as the game before had been, up to four minutes.
+    jmp ffov_new                ; (At the launch it was 0, and everybody has his time)
+.r:
+%endif
     ret
 
 ; ffoq_target - FFTH_ATARGET: a game was asked for. AX = the place whose line brings the view

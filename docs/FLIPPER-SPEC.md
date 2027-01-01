@@ -11427,3 +11427,21 @@ The 270 commits from where `elendilon` was cut (8d657bf1) are replayed onto `ele
 - **The help pages lift the mood on an EGA too**: by `ffv_cregs`, which writes a look for either card (124.1).
 - **"Reload tables" kept nothing on a VGA**: with `main`'s mends the VGA's module and the window's part, packed to launch soon, were 29,184 bytes by whole sectors where `FF_KEEPKB` is 28KB. Both are packed the small way in both packages now: 26,112 bytes, a disk's three clusters less, and 0.1 to 0.2 s more of a VGA's launch. `ffsize.py --keep` fails the build when a package's do not fit.
 - **EIGHT WAYS had two of the faults, and is mended with the others**: `ffow_pageq` ends in `ffg_asked`, so the display is whole again behind a word of the engine's own, and `ffoq_target` keeps SI, the camera's speeds.
+
+### 126.20 What a review of the round found (2027-01-01)
+
+All of 2619f9807..1e8503ccb read by someone who had not written it.
+
+- **The show behind a long game stood still on a VGA**: a game's reset puts the step clock to 0, and the sea's, the light's and the currents' next times were the old game's, up to four minutes on. `ffoq_new` begins them again (`ffov_new`). `ffscene.py attract`: 77, 44 and 43 changes in 5 s at the launch, 11, 36 and 11 behind a game of 20,000 steps before, 79, 44 and 44 now.
+- **Both Shifts in one image**, CGA and Hercules: what lies on a flipper was put away for the left side's alone, and the right side's paid 2k to 4k clocks each to find it (`ffocx.inc`).
+- **A stroke's `FLIP`**, one in each of its steps, went to four that have no use for it, some 2k clocks a step on a VGA; only `ffo_event` has it (`ffoc.asm`). **A fin that is not there** is told so once (`fffin.inc`).
+- `ffk2.py` let a flipper's picture be six images old where it says three; it holds with three.
+
+**As played, where the time goes** (`ffplay.py`, three games each, half refresh; late a minute):
+
+| | VGA, 6 clocks a byte | CGA | Hercules |
+|---|---|---|---|
+| Event Horizon | 4 | 8 | 11 |
+| 640K | 20 | 38 | 24 |
+| ESCAPEMENT | 18 | 45 | 35 |
+| EIGHT WAYS | **211** (134 at 2 clocks a byte) | 56 | 28 |

@@ -59,7 +59,9 @@ ffo_cell:                       ; (nothing comes and goes over the map)
     xor al, al
     ret
 ffo_ev:                         ; AN EVENT: what the displays say, what the music does, how the
-    call ffow_event             ; cast takes it, what the colours do
+    cmp ah, FFEV_FLIP           ; cast takes it, what the colours do. (A STROKE THAT MEETS THE BALL is one in
+    je .own                     ; every step of it, and only the last of them has a use for it)
+    call ffow_event
     call ffos_event
     call ffoc_event
 %ifdef FFT_VGA
@@ -67,6 +69,7 @@ ffo_ev:                         ; AN EVENT: what the displays say, what the musi
     call ffov_event
     pop ax
 %endif
+.own:
     jmp ffo_event
 
 %include "ffoc.inc"             ; the model: the step, the sea, what holds a ball

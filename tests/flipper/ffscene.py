@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """EIGHT WAYS ON A VGA: TWO THINGS THAT HAVE TO COME IN THEIR ORDER (FLIPPER-SPEC 126), read off the finished picture of every refresh.
 
-    python3 tests/flipper/ffscene.py [lost] [moray] [fish] [flat] [duck] [idle] [breath] [--machine os8088_xt_vga_sb_pvga1a] [--shots]
+    python3 tests/flipper/ffscene.py [lost] [moray] [fish] [flat] [duck] [idle] [breath] [attract] [--machine os8088_xt_vga_sb_pvga1a] [--shots]
 
   lost    three balls are lost, and the next is thrown after 0.4, 1 and 2 seconds: how long he is white, wide-eyed and open-mouthed after each, and whether he still is when he is next in the view
   moray   the moray is hit and loses its fin, as is the clam, the wreck's duck and the boy: no picture may have the fin of any of them twice - with who had it, and won - and how soon he is in his hole, and the
@@ -11,6 +11,7 @@
   duck    the ball goes down and comes up again, slowly and fast: his head is under the board in no view that has his eyes above
   idle    the ball by the crab, then by the moray, who has his paddle and then has not, a few seconds each: how often the glass has them otherwise there
   breath  the moray without his paddle, whose breaths and blinks are over before they are drawn: what lies over him then is of him as he is, and never of him with the paddle
+  attract a game is over that was long (its clock is put far on): the sea, the light and the currents of the show behind it go on as they did at the launch
 
 Exit 1 when he is startled with the next ball in play, a fin is there twice, or the shoal is not struck in 6 refreshes or not gone in 80.
 """
@@ -337,9 +338,44 @@ def breath(job):
     return [("breath", drawn, wrong)]
 
 
+def attract(job):
+    machine, _ = job
+    import ffplay as P
+    rig = P.Rig("ways", "vga", machine, False)
+    m, g = rig.m, rig.g
+    try:
+        frames = lambda: m.read(g.eat("ffo_fr"), 15)                                     # noqa: E731
+
+        def moved(secs):
+            ch, was = [0] * 15, frames()
+            for _ in range(int(secs * 70 / 4)):
+                m.advance(frames=4); now = frames()
+                ch = [n + (a != b) for n, a, b in zip(ch, was, now)]; was = now
+            return ch[2:5]                                                                   # (the currents, the sea, the light under it)
+        m.pause()
+        first = moved(5)
+        for _ in range(40):
+            m.advance(cycles=P.TICK * 20, exact=True)
+            if not m.read(g.eat("ffe_attr"), 1)[0]:
+                break
+            m.key("Enter")
+        m.advance(frames=140)
+        m.write(g.eat("ffs_t"), struct.pack("<H", 20000)); m.advance(frames=70)
+        m.write(g.eat("ffs_state"), struct.pack("<H", 4))
+        for _ in range(900):
+            m.advance(frames=4)
+            if m.read(g.eat("ffe_attr"), 1)[0]:
+                break
+        again = moved(5)
+        on = m.read(g.eat("ffe_attr"), 1)[0]
+    finally:
+        rig.close()
+    return [("attract", first, again, on)]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("what", nargs="*", default=["lost", "moray", "fish", "flat", "duck", "idle", "breath"])
+    ap.add_argument("what", nargs="*", default=["lost", "moray", "fish", "flat", "duck", "idle", "breath", "attract"])
     ap.add_argument("--machine", default="os8088_xt_vga_sb_pvga1a")
     ap.add_argument("--shots", action="store_true")
     a = ap.parse_args()
@@ -361,6 +397,9 @@ def main():
         elif q[0] == "idle":
             print("%s is seen otherwise %d times in seven seconds" % q[1:])
             ok &= q[2] >= 2
+        elif q[0] == "attract":
+            print("attract's currents, sea and light change %s times in 5 s at the launch, and %s behind a long game" % (q[1], q[2]))
+            ok &= bool(q[3]) and all(b * 2 >= a > 0 for a, b in zip(q[1], q[2]))
         elif q[0] == "breath":
             print("the moray's short breaths and blinks: %d were drawn, and %d times he was put back with the paddle" % q[1:])
             ok &= q[1] >= 5 and not q[2]
