@@ -11669,7 +11669,14 @@ behind what is said:
 | the sound left out of an image whose rows had waited for two (`[ffe_dage]`) | 66 | 23 | 30 | 143 |
 | the sound left out while a page is on its way | 22 | 0 | 17 | 138 |
 | **the sound behind the page**, three runs alike | 12 | 0 | 16 | 127 |
-| ...and the faces' normals made in `ffe_sndo`, below, two runs | 13, 18 | 0 | 17 | 134 (one run) |
+| ...and the faces' normals made in `ffe_sndo`, below, its guard still 1,024, two runs | 13, 18 | 0 | 17 | 134 (one run) |
+| **...as it is, its guard 2,048**, two runs | 24, 19 | 10, 7 | 27, 22 | 137, 129 |
+
+The last row's images over half a second are at 3,041 and on in one run ('stand') and at 3,110 and 3,131 and on in the other ('go0',
+'stand'), which are the places they were at before the round. One cause was read off image by image, at 3,036 to 3,050: a page that STANDS and has a
+figure to change. An image with 900 counts or more, but fewer than the figure takes, draws nothing of it and still
+sets `[ffe_dst]` to 0, so its forced turn does not come. A page on its way has a count of its own for that
+(`[ffow_over + 1]`), a standing one has none. Not mended; it would be in `ffow_draw`, a table's code, and cost the engine no byte.
 
 So it was the sound: with it alone off the counts are no worse than before the round. The round's other changes were not
 turned off one by one for that reason (`[ffe_dslow]` is 243 of 256 on this card, 5%).
