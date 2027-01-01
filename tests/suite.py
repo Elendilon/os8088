@@ -9504,7 +9504,9 @@ SOAK = [
         "opens 618x408 on 640x480; the page list selects Drivers, Theme, "
         "Display, Backup and Dock (each answered by cp_sel); the Drivers page drawn "
         "after Theme and after Display is pixel for pixel the one drawn "
-        "first (QA-3, 135.5.1); the hosted Dock page puts the Dock on the "
+        "first (QA-3, 135.5.1); raised from under a Disk window over its lower "
+        "right, the Drivers and the Backup page are pixel for pixel as they "
+        "were (135.3.2); the hosted Dock page puts the Dock on the "
         "left and the next open is COMPACT, whose Dock page puts it back and "
         "the next open is wide again (QA-1, 135.2 step 4). The one row that "
         "drives the wide face - the compact rows are pinned (tests/cpface.py)",

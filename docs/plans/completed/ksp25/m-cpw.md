@@ -434,8 +434,8 @@ kern_mega. For what is in hand:
 ## DEFECTS FOUND
 
 1. **`cpw_paint` tests the page body's and the status line's damage with a
-   stale CX** (cpwide.inc, at the base; NOT fixed, not yet confirmed on a
-   machine). The header's test loads `mov cx, [es:CPW_W_CW]`; the body's
+   stale CX** (cpwide.inc, at the base). **CONFIRMED on a machine and FIXED
+   after the pass - see the end of this item.** The header's test loads `mov cx, [es:CPW_W_CW]`; the body's
    test (`.nh`) and the status line's (`.np`) load AX, BX and DX and reuse
    CX. If the header was drawn, CX is what `cpw_hdr` left (the x past the
    description, 488 for a 40-character line); if the page was drawn, CX is
@@ -448,9 +448,29 @@ kern_mega. For what is in hand:
    lies in the right part of the window: a window over the panel's lower
    right moved away, with the Drivers or Backup page showing, should leave
    the status line's right part unpainted. Usually hidden because a full
-   paint's damage starts at x = 0. The fix is `mov cx, [es:CPW_W_CW]`
-   before each of the two tests (+10 bytes, or +5 with CX banked). To
-   confirm: one boot, the wide panel on the Drivers page, a small window
-   dragged off its lower right corner.
+   paint's damage starts at x = 0.
+
+   **Settled on QEMU's 640x480 VGA** (Calculator, 226 wide, and Mines, 146,
+   as the covering window; the panel compared pixel for pixel with its page
+   before the cover). Backup and Drivers: the status line's right part keeps
+   the other window's pixels after the panel is RAISED over it, after that
+   window is dragged straight up, and after it is closed (3,093 and 1,165
+   pixels wrong, from the window's left edge to the content's). What hides
+   it: a drag's damage is ONE rect round where the window was and where it
+   is, so a drag to the left begins left of 136 and repaints the line; and
+   no window can be pushed past the screen's right edge, so the cover has to
+   sit on the right from the start. The other nine pages leave CX right of
+   anything a window there can uncover.
+
+   The HEADER's half (the body skipped after the header was drawn) was not
+   seen: with the bands banked the kernel keeps the top 44 rows out of the
+   rect, so a narrow rect never draws the header. It needs a refused or shed
+   cache and a rect starting right of the header's words; fixed with the
+   other, for the same bytes a test.
+
+   **The fix is `mov ch, 7Fh` at each of the three tests** (+1 byte in all):
+   the regions reach the content's right edge and the damage is already cut
+   to the content, so any CX past the damage's left answers the same as the
+   edge. `tests/cpwide.py` leg 3c is red without it.
 2. The E8 effect above is a property of the packer, not a defect of this
    module; it is in CROSS-FILE.

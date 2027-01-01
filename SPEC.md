@@ -272667,6 +272667,12 @@ Three things make it correct:
   with no cache (no heap, a band refused) the damage is the whole content
   and the paint is what it always was. The list is LAID OUT at every paint
   whatever is drawn, because the clicks read it.
+  **Each test loads its own rect**: the header, the body and the status line
+  all reach the content's right edge, and a region that was drawn spends CX,
+  so CX is set again at each. It was set once, and the status line was asked
+  about with what the page's paint had left (136 after Backup, 184 after
+  Drivers): a window over the panel's lower right, raised past, moved off
+  straight up or closed, left its own pixels on the line.
 
 
 #### 135.3.3 Drawing the body: on a byte, in planes, over a fresh ground
