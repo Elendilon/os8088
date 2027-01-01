@@ -14608,6 +14608,30 @@ machine did before. One compare on a path that is by definition doing nothing.
 **It is a BOOT-TIME guard.** A driver that masks IRQ0 later is outside its
 reach, and is a driver bug.
 
+##### 8.1.2.1.1 …and a CPU card in an XT is never halted
+
+**A 286 or better on a machine whose ROM is not an AT's or a PS/2's** (the
+model byte at `F000:FFFE` neither `FCh` nor `F8h`) is taken for a CPU card in
+an XT's 8088 socket, and the kernel executes no `hlt` there. On an IBM 5155
+with an Orchid Tiny Turbo 286 **a key that wakes the CPU from a `hlt` can come
+in through vector FFh**: the 8259 is never asked (the request stays in its IRR,
+nothing is in its ISR) and the bus reads as nothing. An XT's POST has left
+`F000 0206` in that vector, its own old stack, so the machine goes on at
+`0206:F000`, and dies. The timer and the diskette woke it from thousands. It
+needs nothing of ours: the ROM's own handlers under `sti`/`hlt` died on the
+first key, and under `sti`/`nop` ran on (docs/FIELD-NOTES.md 79).
+
+`sch_idle_start` decides, in boot-only code, and writes `90h` over the three
+resident `hlt`s: the idle task's (`sch_idle_body.rearm` - 1) and `fsx_wait`'s
+two. So it costs no resident byte and no test on the idle path; each of them
+is in a loop that asks its question again, and with a `nop` the loop spins, in
+the idle task's own time. The Shut Down screen's reads the idle task's byte.
+**A package may not `hlt`**: it cannot know, and `OSAPI_FSX_WAIT` is the wait.
+An 8088 keeps its `hlt`, and so does every AT. A real 286 board with an XT's
+model byte (some Tandys) spins too, which costs it warmth and nothing else.
+`tests/xt286boot.py` is the row, on an 86Box with the card's fault in it
+(`OS88_HLTBUG`, tools/86box/patches/11-hlt-card.patch).
+
 #### 8.1.2.2 Waking the UI task
 
 A blocked `ui_task` is made ready again by `sch_wake_ui` — a byte store to

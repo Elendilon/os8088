@@ -1,0 +1,29 @@
+diff --git a/src/cpu/386.c b/src/cpu/386.c
+index 5c77d4c..4ec8767 100644
+--- a/src/cpu/386.c
++++ b/src/cpu/386.c
+@@ -380,7 +380,23 @@ exec386_2386(int32_t cycs)
+                 nmi = 0;
+ #endif
+             } else if ((cpu_state.flags & I_FLAG) && pic.int_pending && !cpu_end_block_after_ins) {
+-                vector = picinterrupt();
++                /* os8088: a CPU card that cannot be woken from a HLT by the
++                   keyboard (an Orchid Tiny Turbo 286 in an IBM 5155): the 8259
++                   is never asked, and the vector is the floating bus's FFh.
++                   $OS88_HLTBUG = N: every Nth such wake. */
++                static int hltbug = -1;
++                static int hltn   = 0;
++                if (hltbug < 0)
++                    hltbug = getenv("OS88_HLTBUG") ? atoi(getenv("OS88_HLTBUG")) : 0;
++                if (hltbug && cpu_halted && (pic.interrupt == 1) &&
++                    ((readmemb(cs, cpu_state.pc) == 0xf4) ||
++                     (readmemb(cs, (cpu_state.pc - 1) & 0xffff) == 0xf4)) &&
++                    !(++hltn % hltbug)) {
++                    fprintf(stderr, "os88: HLTBUG vector FFh at %04X:%04X\n", CS,
++                            cpu_state.pc & 0xffff);
++                    vector = 0xff;
++                } else
++                    vector = picinterrupt();
+                 if (vector != -1) {
+                     flags_rebuild();
+                     if (msw & 1)

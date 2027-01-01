@@ -4810,50 +4810,30 @@ nothing waited.
 same in REDLINE's two `int 15h` calls. The reporter ran the fixed 360KB disk on
 the 5155 and it works.
 
-## 79. The same 5155 and 286 card: hard freezes in the OS about 25 seconds after each boot (OPEN - it needs the idle `hlt`; whether the card or os8088 is at fault is the automatic session's to say)
+## 79. The same 5155 and 286 card: hard freezes in the OS once keys are pressed (FIXED, SPEC.md 8.1.2.1.1 - the card cannot be woken from a `hlt` by the keyboard; the reporter has yet to run the fix)
 
 **Reported 2026-12-30**, note 78's reporter, on that fix's kernel: three hard
 freezes - *"once accessing A:"*, *"second time playing solitaire"*, *"third
-time when I tried using sticky apps"* - *"within a similar timespan after
-loading the program"*. Ctrl+Alt+Del does nothing and the keyboard's lights do
-not change. The card's CPU is an AMD 286; DOS and Windows 3.0 run on it.
+time when I tried using sticky apps"*. Ctrl+Alt+Del does nothing. The card's
+CPU is an AMD 286; DOS and Windows 3.0 run on it. They move the pointer with
+the arrow keys.
 
-**The recorder's two reports (2027-01-01, SPEC.md 127.6, menu 1)**: both CPU
-faults and not hangs, 464 and 483 ticks after `sched_init` whatever the user
-was doing (arrow keys, the keyboard mouse). In both the idle task was the one
-running and the last tick's sample was its `hlt`.
+**The cause**: an interrupt from the keyboard that ends a `hlt` can reach the
+CPU as **vector FFh**. Nothing of ours is in it:
 
-- One: `CS:IP 0206:EFFE` (a stray `INT 3`), SP directly under the frame the
-  interrupt pushed out of the `hlt`, every register idle's own. `0206` is a
-  FLAGS word: a return through a frame one word out.
-- Two: an invalid opcode at `77CA:7990`, 228 single steps after a return that
-  popped `77CA` for IP, CS and FLAGS alike, SP odd.
+- The recorder's HLT test, no os8088 in the machine and every handler the
+  ROM's: `sti`/`hlt` ran 25 seconds on the timer and **died on the first key**;
+  `sti`/`nop` ran its full ten minutes, 73 keys, two million passes.
+- In os8088 (menus 1, 2 and 4, so neither the 286's own code paths nor the
+  PicoMEM's IRQ3): three crashes, each with the `hlt` as the last event, **no
+  handler entered**, the request still in the 8259's IRR and its ISR empty.
+  Every one at `CS = 0206`. 0:03FC on this ROM is `F000 0206`, the top of
+  POST's old stack.
+- 86Box with that one fault put in reproduces the photographs: `0206:1999`,
+  the same words on the stack, the HLT test dead on its first key and its
+  control not.
 
-**With `hlt` replaced by `nop` (menu 3) it ran past 15 minutes.**
-
-**Ruled out**: the early Intel 286's `POPF` letting an interrupt in (the
-kernel executes a `POPF` from IF = 0 to IF = 0 a handful of times a session,
-counted in a patched 86Box); the card's cache over floppy DMA (the hardware
-page); the keyboard path by itself (2,300 burst keys on the replica); and the
-logic of the path as 86Box's 286 XT with a PicoMEM 2 executes it, which has
-never failed.
-
-**What is not settled**: the fault needs the `hlt`, and that is not the same
-as the `hlt` being the fault. With the `nop` the interrupts land on the same
-address and the same stack and run the same handlers, and DOS and Windows 3.0
-run on the card, apparently without halting: both point at the card. But the
-card wakes from a `hlt` thousands of times before it fails, and taking the
-`hlt` out could as well hide a fault of ours. The recorder's automatic session
-(`make debugauto`, SPEC.md 127.6.1) asks the whole question in one round: the
-loop with the ROM's handlers and nothing of ours in the machine, then in
-`sch_isr`'s shape one step at a time, then os8088 with one thing changed at a
-time, each crash dumped to the disk. If `a` or `b` fails, the card cannot halt;
-if `a` to `f` pass and `h` does not, the fault is ours, and which of `i` to `m`
-ran says where.
-
-**A workaround was written and NOT taken**, so that the cause is not hidden
-before it is known: `sch_idle_start`, boot-only, writing `nop` over the
-resident `hlt`s (the idle task's and `fsx_wait`'s two) when the CPU is a 286
-or better and the ROM's model byte at `F000:FFFE` is neither `FCh` nor `F8h`.
-It costs no resident byte, and built and passed the fast tier. Menu 3 does the
-idle task's for the reporter meanwhile.
+**What was wrong with the earlier readings**: "about 25 seconds after each
+boot" was when the user first touched a key, and `0206` was taken for a
+return through a frame one word out. It was neither: read what a vector HOLDS
+before concluding that CS came off a stack.

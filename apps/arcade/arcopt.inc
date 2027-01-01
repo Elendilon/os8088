@@ -78,8 +78,7 @@ ar_holdit:
     call ar_snd_close
     call ar_ovbox
 .w:
-    sti
-    hlt
+    sti                         ; (no hlt: SPEC.md 8.1.2.1.1)
     mov ah, 1
     int 0x16
     jz .w

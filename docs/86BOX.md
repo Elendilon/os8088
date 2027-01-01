@@ -122,6 +122,10 @@ rows on 86Box*, below), and each is inert until something asks for it:
   freeze report needs to say whether IRQ0 is masked, stuck in service or
   never raised: `snapshot` (*Playing on Windows*, below) records it.
 
+- **`11-hlt-card.patch`** - `OS88_HLTBUG=N` in the environment: every Nth key
+  that ends a 286's `hlt` arrives as vector FFh with the 8259 never asked, as
+  an Orchid Tiny Turbo 286 in an IBM 5155 does it (docs/FIELD-NOTES.md 79).
+  Off without it.
 - **`10-xt-286.patch`** - the IBM XT (`ibmxt`) takes a 286, which is a CPU
   card in an XT: an XT's ROM, one 8259, no 8042, no CMOS, and a CPU the
   kernel detects as tier 1. `tests/xt286boot.py` is its row

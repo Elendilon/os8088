@@ -13,6 +13,10 @@ fitted. 86Box sets the switches from the drives it has, so the second drive is
 CLAIMED here: the equipment word at 0040:0010 is written once POST has read the
 boot sector, which is after POST wrote it. The negative control is
 --system/--map from a build without the sti.
+
+Then THE CARD THAT CANNOT BE WOKEN FROM A HLT BY A KEY (SPEC.md 8.1.2.1.1,
+FIELD-NOTES 79): $OS88_HLTBUG=1 makes 86Box bring every such key in through
+vector FFh, arrow keys are pressed at the desktop, and it must live.
 """
 import argparse
 import os
@@ -33,6 +37,7 @@ def main():
     ap.add_argument("--map", default=os88build.at("build/kernel.map"))
     ap.add_argument("--evidence", default=os88build.at("build/xt286boot.png"))
     a = ap.parse_args()
+    os.environ["OS88_HLTBUG"] = "1"
     with os88box.launch(
             "xt640", name="xt286boot-%d" % os.getpid(), a=a.system,
             kmap=a.map, hold=True, fresh=True, temp=True,
@@ -69,6 +74,21 @@ def main():
             b.until(lambda: b.word("ticks") != t0, "IRQ0 after the desktop",
                     guest_ms=1000, step_ms=20)
             check(True, "timer ticks advance after the desktop")
+            check(b.memr(b.sym("sch_idle_body.rearm") - 1, 1) == b"\x90",
+                  "a CPU card in an XT is not halted")
+            x0 = b.pointer()
+            for c in (0x4B, 0x48) * 6:
+                b.cmd("key down 0x%X" % c)
+                b.cmd("step 150")
+                b.cmd("key up 0x%X" % c)
+                b.cmd("step 150")
+            t0 = b.word("ticks")
+            b.cmd("step 1000")
+            n = (b.word("ticks") - t0) & 0xFFFF
+            check(15 <= n <= 21, "twelve keys later the desktop is alive",
+                  "a key that ends a hlt comes in through vector FFh here",
+                  got={"ticks in 1 s": n, "regs": b.cmd("regs")})
+            check(b.pointer() != x0, "...and the keys moved the pointer")
             b.shot(a.evidence)
     done("xt286boot")
 

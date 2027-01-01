@@ -110,6 +110,8 @@ modc_e_shutdown:
     CSDO mov [CSEG sd_last], al
     call sd_spin
 .idle:
+    cmp byte [sch_idle_body.rearm - 1], 0x90 ; a CPU card in an XT: no hlt
+    je .loop                   ; on it, here either (SPEC.md 8.1.2.1.1)
     hlt                        ; wake on IRQ0 or IRQ1; no scheduler or disk I/O
     jmp .loop
 
