@@ -96,16 +96,27 @@ evq_push:
     pushf
     cli
 
+    ; THE SLOT FIRST, AND IT IS THE SAME SLOT ON BOTH PATHS (kernel size pass
+    ; 25, -15): a record goes in at the tail, and a FULL ring's tail IS its
+    ; head - sixteen records of eight bytes round a ring of 128 - so the
+    ; oldest record, which the full arm has to look at, is the one DI
+    ; already names. The full arm used to index the head a second time (nine
+    ; bytes) and step it with a copy of the tail's own three instructions;
+    ; now the tail's step is made ONCE, ahead of the fork, and the full arm
+    ; is two stores. The common path runs the instructions it always ran, in
+    ; a different order: not one clock either way.
+    mov al, [evq_tail]          ; the ring offset, ONCE, kept in AX across the
+    cbw                         ; copy - movsw touches neither half of it
+    mov di, evq_buf             ; (the ring base is an immediate, so the index
+    add di, ax                  ; register is built from it)
+    add al, EVQ_RECSIZE
+    and al, EVQ_MASK           ; AL = the tail AFTER this record: AL alone -
+                                ; see the %if beside EVQ_MASK
     cmp byte [evq_count], EVQ_CAP
     jb .room
     ; --- SPEC.md 10.1: full, so something is lost. Lose the OLDEST ----------
-    mov al, [evq_head]          ; ...unless the oldest is a WAKE, which is a
-    cbw                         ; PROMISE and not a sample: wm_wake coalesces
-    mov di, evq_buf             ; on a per-window flag that only a DISPATCH
-    add di, ax                  ; clears. THE OFFSET IS READ ONCE AND KEPT IN
-                                ; AX: the ring base is an immediate, so the
-                                ; index register is built from it rather than
-                                ; the word being loaded a second time below
+    ; ...unless the oldest is a WAKE, which is a PROMISE and not a sample:
+    ; wm_wake coalesces on a per-window flag that only a DISPATCH clears
     cmp word [ss:di + EV_TYPE], EVT_WAKE ; `ss:` because the ring is in LOW_SEG
                                 ; now (SPEC.md 10.1.1), which SS names for
                                 ; every kernel task and for an ISR that
@@ -118,10 +129,11 @@ evq_push:
                                 ; A ring full of input has input at its head,
                                 ; so this falls back to dropping the newest
                                 ; about as often as a wake is the oldest
-    add al, EVQ_RECSIZE
-    and al, EVQ_MASK           ; AL alone - see the %if beside EVQ_MASK
-    mov [evq_head], al
-    dec byte [evq_count]        ; ...and the copy below puts it straight back
+    mov ah, EVQ_CAP - 1         ; THE OLDEST GOES: the head steps past it - to
+    mov [evq_head], ax          ; where the tail is about to be - and the count
+                                ; drops by one, AS ONE WORD ([evq_count] is the
+                                ; byte after [evq_head]: the %if at the .bss).
+                                ; The copy below puts the count straight back
 .room:
     push ss                     ; copy runs DS:SI -> ES:DI, and ES is LOW_SEG
     pop es                      ; rather than the kernel's since SPEC.md 10.1.1
@@ -138,21 +150,15 @@ evq_push:
                                 ; pair's 21.7 on the prefetch floor. evq_push
                                 ; runs once per input event, so it is under
                                 ; 0.01% of the machine and the 8 bytes win.
-    mov al, [evq_tail]          ; put the ring there: the SOURCE is the caller's
-    cbw                         ; record and stays DS-relative. The offset
-    mov di, evq_buf             ; survives the copy in AX - movsw touches
-    add di, ax                  ; neither half of it - so the wrap below reads
-    cld                         ; no memory
-    movsw                       ; EVQ_RECSIZE / 2 = 4, unrolled: four `movsw`
-    movsw                       ; is 4 bytes and 72 clocks against `mov cx,4 /
-    movsw                       ; rep movsw` at 5 and 77 - and it stops
-    movsw                       ; spending CX. GROW EVQ_RECSIZE AND THIS COPY
-                                ; TRUNCATES SILENTLY.
+    cld                         ; the SOURCE is the caller's record and stays
+    movsw                       ; DS-relative. EVQ_RECSIZE / 2 = 4, unrolled:
+    movsw                       ; four `movsw` is 4 bytes and 72 clocks against
+    movsw                       ; `mov cx,4 / rep movsw` at 5 and 77 - and it
+    movsw                       ; stops spending CX. GROW EVQ_RECSIZE AND THIS
+                                ; COPY TRUNCATES SILENTLY.
 
-    add al, EVQ_RECSIZE
-    and al, EVQ_MASK           ; AL alone - see the %if beside EVQ_MASK
-    mov [evq_tail], al
-    inc byte [evq_count]
+    mov [evq_tail], al          ; (AL: the step made above, AH is the full
+    inc byte [evq_count]        ; arm's to have spent)
 
 .full:
     popf
@@ -258,15 +264,23 @@ evq_pop:
     pushf
     cli
 
-    cmp byte [evq_count], 0
-    je .empty
-
+    mov ax, [evq_head]          ; AL = the oldest record's offset, AH = the
+    dec ah                      ; count - ONE LOAD, the two being neighbours
+    js .empty                   ; (the %if at the .bss) - and the count less
+                                ; one, which is what goes back: 0 went to FFh,
+                                ; and 1..EVQ_CAP cannot set the sign. (Kernel
+                                ; size pass 25, -6: a `cmp byte`, a second
+                                ; load, a byte store and a `dec byte` were
+                                ; here. A pop that finds a record is ~25
+                                ; clocks shorter; one that finds the ring
+                                ; EMPTY - a drain's last - is 2 longer, the
+                                ; word load against the byte compare.)
+    mov si, ax                  ; bank the pair...
+    cbw                         ; ...AX = the offset (under 128: the %if beside
+    add ax, evq_buf             ; EVQ_MASK), so SI -> the record, and the pair
+    xchg ax, si                 ; comes back
     push ds                     ; copy runs DS:SI -> ES:DI: the DESTINATION is
     pop es                      ; the caller's buffer and is still the kernel's
-    mov al, [evq_head]          ; the offset once, kept in AX across the copy -
-    cbw                         ; push/pop ds and movsw leave it alone
-    mov si, evq_buf
-    add si, ax
     cld
     push ds                     ; ...and the SOURCE is the ring, in LOW_SEG
     push ss                     ; since SPEC.md 10.1.1. DS is BANKED rather than
@@ -279,8 +293,8 @@ evq_pop:
 
     add al, EVQ_RECSIZE
     and al, EVQ_MASK           ; AL alone - see the %if beside EVQ_MASK
-    mov [evq_head], al
-    dec byte [evq_count]
+    mov [evq_head], ax          ; the head past it and the count less one, as
+                                ; the one word they were read as
 
     popf                        ; restore caller's IF first, then report:
     db 0xA9                     ; test ax, imm16 - the imm16 is .empty's popf
@@ -352,10 +366,17 @@ section .bss
 ; ALL THREE ARE BYTES, and the %if beside EVQ_MASK is what keeps them so: the
 ; two offsets index a ring of EVQ_RECSIZE * EVQ_CAP = 128 bytes and the count
 ; is 0..EVQ_CAP, so every value fits seven bits and every reader widens with
-; `cbw`. Nothing here is stored wider than its own field - the three are only
-; ever written by the byte forms above - so no neighbour covers a neighbour.
+; `cbw`. [evq_head] and [evq_count] are NEIGHBOURS and are read and written as
+; one word (kernel size pass 25); [evq_tail] is only ever stored as a byte, so
+; it covers nobody.
 evq_head:   resb 1                      ; byte offset of the oldest record
+evq_count:  resb 1                      ; records currently queued (0..EVQ_CAP) -
+                                        ; THE BYTE AFTER evq_head: evq_pop reads
+                                        ; and writes the two as one word and
+                                        ; evq_push's full arm stores them as one
 evq_tail:   resb 1                      ; byte offset of the next free slot
-evq_count:  resb 1                      ; records currently queued (0..EVQ_CAP)
+%if evq_count - evq_head != 1
+  %error "evq_pop and evq_push take [evq_head] and [evq_count] as ONE word, the head in its low byte: keep evq_count the byte after evq_head"
+%endif
 
 section .text
