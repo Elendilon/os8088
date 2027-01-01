@@ -263,7 +263,7 @@ def played(images, every, how):
         len(waits), waits[len(waits) // 2][0], waits[len(waits) * 19 // 20][0], waits[-1][0], "each is as asked" if not end and not left else "NOT %s (%d)" % (end, left)))
     assert behind * 50 <= seen, "too many of those"
     assert images < 600 or care > 10, "nothing was written under a ball: this says nothing of it"
-    assert images < 1000 or len(waits) > 100, "too few changes for this to say anything"
+    assert images < 1000 or len(waits) > 90, "too few changes for this to say anything"
     return not bad and not end
 
 

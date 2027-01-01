@@ -70,6 +70,7 @@ def run(silent, glass=5):
         m.run()
         assert m.wait_stop(60) == "breakpoint"
         m.bp_exec(r.end)
+        snda = g.eat("..@ffe_t_snda")
         if silent:
             m.write(g.at("ff_nomus"), b"\1")
         for _ in range(4):
@@ -88,9 +89,13 @@ def run(silent, glass=5):
                 late0 = m0
             if held is None and r.w("ffs_state")[0] == 0 and r.w("ffs_song")[0] == 2 and r.w("ffs_song_t")[0] < 285:
                 held = dict(x=r.w("ffs_x", "i")[0], y=r.w("ffs_y", "i")[0], vx=0, vy=0)
-            r.image(0)                             # (held at the frame's end: the sound's own words are still what this image was made by)
-            i += 1
+            m.bp_exec(snda)                        # (at the image's last work, before its sound is made in its own wait, FLIPPER-SPEC 126.25:
+            r.image(0)                             # till there the sound's own words are what this image was made by)
             place = head("fs_ord"), head("fs_row"), head("fs_fitn"), head("fs_stg"), head("fs_live")
+            m.bp_exec(r.end)
+            m.run()
+            assert m.wait_stop(60) == "breakpoint"
+            i += 1
             on = m.read(g.eat("ffz_mch"), 1)[0]
             rec = m.read(zrn, 10 * A["FFZ_NCYC"])
             src = m.read(gw, 8 * A["FFZ_NG"])
