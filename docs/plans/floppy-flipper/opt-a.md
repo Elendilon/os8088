@@ -36,3 +36,18 @@ Under `FFE_HURRY` counts from the sync, 1,600, which is the least that any of th
 Of 76 images in the replays ("played" and flipping, OTI-037C) that had over 35k clocks of display most were writing the display OUT OF THE VIEW: a page on its way has `FFE_DLCHUNK` in every third image, whatever that has, and that is 48k clocks there.
 It was made to write that one in lots of 24k and 12k, and to copy to the one in the view in two goes, the upper half before the compose and the lower behind the next image's ball. Late images that had over 15k of display went from 64 to 46, and all late images
 from 120 to 122 as played and from 317 to 322 flipping: what one image no longer had, two others had. In two games with the two goes alone parts of two pages were seen for 28 ms at the worst, as before. Nothing gained, so it is out.
+
+## What raised the late images
+
+The same keys (seeds 5 and 11, flipping, OTI-037C) on `e4f366f5b`, the commit before `ffocv.inc`, on the code this round began with, and on `672b01c8b` one rule short of it. Thousand clocks an image, in the mean:
+
+| | before the cast of 126 | the round's beginning | now |
+|---|---|---|---|
+| late, of 1,813 | 163 | 296 | 236 |
+| an image | 108.1 | 114.3 | 113.9 |
+| the table's walk: who looks how, the draws, the colours told | 15.7 | 18.7 | 18.8 |
+| poses (`ffe_poses`) | 1.8 | 3.9 | 3.8 |
+| what goes to the glass behind the sync (`FFV_BALLW`) | 7.0 | 9.5 | 9.6 |
+| `ffe_play`, in the steps | 4.2 | 6.4 | 6.4 |
+
+So 6k clocks an image more, and not one thing: three of them are the cast (3k in its walk, 2.5k in the cells it pays), and as many are the engine's, which changed between the two as well: whose flipper is shown when, and how many steps an image takes.
