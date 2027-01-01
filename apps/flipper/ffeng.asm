@@ -1914,9 +1914,6 @@ ffe_dtime:
     sub dx, ax
     jbe .gone
     mov ax, dx
-.snd:
-    sub ax, [ffe_sndw]          ; (less what the sound that is ready takes: ffe_sndo)
-    jbe .none
     ret
 .gone:                          ; ITS SYNC HAS GONE BY: the image waits for the next,
     neg dx                      ; and that refresh is the displays' - it was spent in
@@ -1928,7 +1925,8 @@ ffe_dtime:
     jb .none
     sub ax, FFE_BAND
     sub ax, dx
-    ja .snd
+    jbe .none
+    ret
 .none:
     xor ax, ax
     ret
@@ -2055,6 +2053,13 @@ ffe_dlate:
     mov byte [ffe_dhold], 0
 .wr:
     call ffe_dtime
+    mov dx, [ffe_dslow]         ; (a VGA that holds the bus: as ffe_display has it. Here the
+    or dx, dx                   ; time was taken for what it is worth on a card that does not,
+    jz .wr1                     ; and on an OTI-037C a pass wrote a third more than fitted)
+    mul dx
+    mov al, ah
+    mov ah, dl
+.wr1:
     mov cl, [ffe_dshift]
     shr ax, cl
     jz .r

@@ -250,22 +250,35 @@ ff_sndcb:
     mov [fs_fit], al
     mov [ff_ahp], cx
     mov [ff_ahp + 2], dx
-    mov ax, FF_AHROW            ; WHAT IT MAY TAKE, AT THE WORST: a row's reads and keys...
+    mov ax, FF_AHLEAST          ; WHAT IT MAY TAKE, AT THE WORST...
+    cmp byte [fs_start], 0
+    je .rows
     or dx, dx
-    jnz .need                   ; (three refreshes: as many sub-ticks as a row, or so)
-    cmp byte [fs_start], dl
-    je .need
+    jnz .rows                   ; (three refreshes: as many sub-ticks as a row, or so)
     add cx, [fs_acc]
-    jc .need
-    mov dl, [fs_rtick]          ; ...or none, when the row that plays outlasts the sub-ticks
+    jc .rows
+    mov dl, [fs_rtick]          ; ...and when the row that plays ends in these sub-ticks,
 .t:
     sub cx, FS_SUB
-    jb .quiet
+    jb .need
     dec dl
     jns .t
-    jmp short .need
-.quiet:
-    mov ax, FF_AHQUIET
+.rows:                          ; each channel of four that has a note to read there, and
+    mov bx, fs_ch               ; all of them where a pattern begins with it
+    mov cl, [fs_row]
+    sub cl, [fs_rows]
+    mov ch, 4
+.c:
+    or cl, cl
+    jz .c2
+    cmp byte [bx + FSC_WAIT], 0
+    jne .c1
+.c2:
+    add ax, FF_AHREAD
+.c1:
+    add bx, FSC_SIZE
+    dec ch
+    jnz .c
 .need:
     cmp word [es:si + 2], 0FFFFh ; (another song, and what it begins with)
     je .n1
@@ -306,8 +319,8 @@ ff_sndcb:
     retf
 
 ; PIT counts: the dearest seen of each, the 500 of FFTH_MUSWANT and a timer's interrupt (docs/plans/floppy-flipper/opt-d.md)
-FF_AHROW    equ 6500
-FF_AHQUIET  equ 2900
+FF_AHLEAST  equ 4600
+FF_AHREAD   equ 550
 FF_AHSONG   equ 1500
 ; ...and to send: a tone; an AdLib's batch, a call and a register, a real OPL2's waits in it
 ; (SPEC.md 34.12.1: 790 clocks a write, and the driver's own 570), and the interrupt

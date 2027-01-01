@@ -16,8 +16,8 @@
 ; Not in attract (its images are made in MUSWANT) nor over a game's end (ffn_end is before
 ; the song). Clobbers all but DS, ES
 ; -----------------------------------------------------------------------------
-FFE_SNDMIN  equ 2900            ; PIT counts to the rise that are worth asking with
-FFE_NEAR    equ 700             ; ...and under these nothing more is begun, or asked: the
+FFE_SNDMIN  equ 4600            ; PIT counts to the rise that are worth asking with
+FFE_NEAR    equ 1100            ; ...and under these nothing more is begun, or asked: the
                                 ; late pass and the rows ahead took 1,260 and 800 clocks to
                                 ; find that there was no time, and one late image in twelve
                                 ; of EIGHT WAYS' was late by them
