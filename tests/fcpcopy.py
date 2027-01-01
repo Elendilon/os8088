@@ -95,6 +95,7 @@ SRC_APPS = os88build.at(os.environ.get("OS88_APPSIMG", "build/apps.img"))
 OUT = os.path.abspath(os88build.at(os.path.join("build", "fcpcopy")))
                                 # ...and a path this row WRITES is its own to
                                 # resolve (docs/WRITING-TESTS.md 5.5, row 62)
+EMPTY = "ZEMPTY.TXT"
 KERNEL_SEG = 0x0060
 MB_ENTSZ, MB_SEG, MB_XL, MB_XR = 12, 10, 6, 8
 BAR_Y = 8
@@ -249,11 +250,33 @@ def room_disk():
         f = os.path.join(d, parts[-1])
         open(f, "wb").write(body)
         args.append("/".join(["MEDIA"] + parts[:-1]) + ":" + f)
+    # ...and A FILE OF NO BYTES, which the shipped disk has none of: its copy
+    # arrived two bytes long on every kernel but kern_small until kernel size
+    # pass 25 (fcp_xfer stored FERR_IO as the first chunk's count), and the
+    # byte-for-byte tree compare below is what sees it. Last in the listing,
+    # so nothing above it moves
+    f = os.path.join(src, EMPTY)
+    open(f, "wb").write(b"x")   # (os88disk refuses an empty file: one byte,
+    args.append("MEDIA:" + f)   # and empty_it below takes it back)
     img = os.path.join(OUT, "room-%d.img" % os.getpid())
     subprocess.run([sys.executable, "tools/os88disk.py", "-o", img, "--size",
                     "1440"] + args + ["--folder", "SYSTEM/APPDATA"],
                    check=True, capture_output=True)
+    empty_it(img)
     return img, src
+
+
+def empty_it(img):
+    """Make EMPTY on the built image the file DOS would have made of no
+    bytes: its cluster back in both FATs, first cluster and size 0."""
+    v = os88fat.Fat12(img)
+    e = v.img.find(v.raw11(EMPTY), v.data_off)
+    if e < 0 or e % 32:
+        sys.exit("fcpcopy: %s is not in the image it was just put in" % EMPTY)
+    for c in v.chain(u16(v.img, e + 26)):
+        v.put(c, 0)
+    v.img[e + 26:e + 32] = bytes(6)
+    v.save()
 
 
 def main():

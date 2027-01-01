@@ -16,9 +16,30 @@ reading. Gates: the four builds (hotpar green), stkbalance 0, ovlchk, checkdocs.
 `tests/vidext.txt`'s font.inc line goes from 4 dispatch sites to 3 (the gate
 asked): `font_ink`'s unreachable `[vid_mono]` test is gone with the routine.
 
-**DEFERRED: the softgfx.inc items S1-S7** are not in the tree: written, never
-assembled or harnessed (about -73 kern_big est.). Their text is the
-patch `docs/plans/completed/ksp25/wip/gfx-softgfx-wip.patch`.
+**softgfx.inc's S1-S7 are LANDED too** (the harness agent, in a commit of
+their own), as drafted, with S5 and S7 written from IDEAS I1 and I2 and one
+byte more in `sw_spans` (`xchg ax, dx` for `mov al, dl`), which also keeps the
+hot routines behind the file at an even shift.
+
+| kernel | `.text` (all resident) |
+|---|---:|
+| kern_big / kern_emu / kern_mega | **-76** |
+| kern_small | **-70** |
+
+Proof: `fix-harness/t_softgfx.py` runs the base's bytes and the new ones over
+the same noise framebuffer - `sw_fill`, `sw_fill_gray`, `sw_xor_fill`,
+`sw_fill_pat`, `sw_save`, `sw_restore` (whole and sub-rect), `gfx_spans`,
+`gfx_blit4` and `sw_pairbuild`, on CGA, Hercules and a linear 1bpp geometry,
+with and without the row table, clipped and empty rects, random reduction
+tables - and compares the whole 64KB, the caller's buffer, every register, CF
+and the segments: 1,200 calls a routine on each of the four kernels, 0 differ.
+All fourteen planted breaks go red (`--break`). The VGA, `KHP_*` and
+two-display arms are not in it (no hunk is in them).
+
+Clocks a call by the brief's model, kern_big, and no call of the 1,200 is
+slower: `sw_fill` -48 (-1.4%), gray -40, XOR -69, pattern -18, save -27,
+restore -26, `gfx_spans` -25, `gfx_blit4` -293 (-3.7%, its small blits).
+`sw_pairbuild` is **+2,860 clocks (0.6 ms), once a boot** (S3: three bytes).
 
 Kernel size pass 25 ([BRIEF.md](BRIEF.md)), section 2's `gfx` row:
 `kernel/softgfx.inc`, `kernel/font.inc`, `kernel/icons.inc`,

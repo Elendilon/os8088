@@ -31,11 +31,40 @@ register. Gates: the four makes (fast tier, hotpar; megaseg 3,387),
 stkbalance 0 unbalanced, checkdocs. The unicorn harness (0 failures, planted
 breaks 4,702) is the earlier agent's.
 
-**Batch B (`filecp.inc`) is DEFERRED, not landed**: it never assembled on
-kern_mega, its bytes were estimates (about -50 a kernel), and three of its
-claims were still unproved. The earlier agent took it out of the tree; it is
-kept as `wip/assoc-filecp-wip.patch`, and the
-table below is the work list.
+**Batch B (`filecp.inc`) is LANDED too** (the harness agent, in a commit of
+its own): every row of table B below, as drafted. The assembly error was one
+line's: `fcp_opend:`, a whole label inside `fcp_xfer`, took the locals of the
+`.first` arm the batch moved below it, so that arm spells its names whole.
+One item more: `fcp_claim`'s two volume switches are one body, `.span`, where a
+switch is more than its bare call (idea 12: kern_mega and kern_small's image
+-3, kern_mega's `fcp_run2` jump to `fcp_stop` short again -1).
+
+| | `.cold` | FILECP.DRV image / packed |
+|---|---:|---:|
+| kern_big / kern_emu | **-50** | |
+| kern_mega | **-59** | |
+| kern_small | 0 | **-44 / -28** |
+
+Proof: `fix-harness/t_filecp.py` stops every routine the engine calls OUT to,
+logs it with its documented inputs and answers from a seeded generator -
+success, each refusal, short reads, a purged list, redirected volumes, trees
+past `FCP_MAXD` - with noise in whatever the callee may spend. 5,000 cases a
+kernel, 50,000 calls out: the same calls with the same arguments in the same
+order, and the same record and answer. It reaches every instruction of the
+engine but `fcp_push.deep`'s three (unchanged) and, on kern_small,
+`fcp_scan`'s whole-sector skip (unchanged). All eight planted breaks go red.
+The three open claims: (1) `fcp_lnext`'s `.gone` leaves AL = 0, which is
+`[fcp_lseg]`'s; (2) `.plain`'s way through `.wchk` skips only the pending test
+the base repeated; (3) `fcp_srcclus` is the door's old two calls. What it does
+not run is the disk layer under those calls: the rows do.
+
+**DEFECT, fixed** (the harness's finding, its own commit): an EMPTY file
+copied by Paste or by `OSAPI_FILE_COPY` was created TWO bytes long on kern_big,
+kern_emu and kern_mega. `fcp_xfer`'s "0 bytes after the first chunk" test
+loaded `FERR_IO` into AX before it asked `[fcp_made]`, and a FIRST chunk of 0
+fell through it into `mov [fcp_flen], ax`. The count is stored first now
+(`.cold` -2). `t_filecp.py --no-empty` leaves that one case out and is equal
+against the base.
 
 ## BASE AND TIP
 

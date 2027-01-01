@@ -8914,7 +8914,9 @@ a harmless tidy-up in the other direction:
    well, around a body that is a `rep movsb` of two or three bytes.
 7. **`[sw_pat]` is staged by whoever needs it**, not by `sw_rect` for all
    three modes: `SWM_GRAY` starts from the dither byte, `SWM_SOLID`'s own
-   dither branch stages it in `sw_ink`, and `SWM_XOR` never reads it.
+   dither branch stages it in `sw_ink`, and `SWM_XOR` never reads it. `[sw_altm]`
+   goes with it, in the one word store `sw_ink` ends on: 0 for a solid class,
+   FFh for the dither.
 
 Together those took a `gfx_pixel` from 196 instructions to 158 and a
 `GFX_FILL 64x64` by 14.5%, with the output byte-identical on all three
@@ -45739,7 +45741,7 @@ File to disk is `dskw_read_at`, which is **stateless and takes the offset
 outright** (§18.4.4). That is not a convenience: the write half between two
 reads walks directories and the FAT, so a resume token living in the kernel
 would be destroyed by the very work it is feeding. The offset is also the LBA,
-times 512 — an image *is* the disk — so `clo_wpos` derives where each chunk
+times 512 — an image *is* the disk — so `clo_imgrun` derives where each chunk
 belongs from the offset the read left behind.
 
 §18.99.2's sector-0-last rule still applies **on the disk side only**. A file's
@@ -117572,7 +117574,7 @@ instruction**: a byte the entry proc sets when it is ready is enough.
 **On kern_mega a REFLECTED BIOS service runs the hook when it returns**
 (`mega_svc_back`, docs/plans/KERN-MEGA-PLAN.md 14.73). Under protected mode
 a BIOS call goes to real mode and back (`mega_svc`), and every IRQ0 that
-falls inside it is the ROM's: `mega_rfclk` already counts those periods into
+falls inside it is the ROM's: its way back counts those periods into
 `[sch_rpend]`, so none is lost, but no hook ran at them - where a real-mode
 kernel's hook interrupts the same `int 13h` and works through it. A caller
 that issues reads back to back then starved the hook outright, because the
@@ -226359,7 +226361,7 @@ frames ahead of it**, so the reader was not short. Every 32 KB read is one
 reflected `int 13h` of ~27 ms - the same as kern_big's own call, 28.7 against
 30.5 ms timed off a play's buffering reads - but under kern_big the hook runs
 INSIDE that call and under kern_mega it is shut out, and the periods that
-fell in the call come back as ONE hook call (`mega_rfclk`). A flipped file
+fell in the call come back as ONE hook call (`mega_svc_back`). A flipped file
 draws a frame a call (`vp_fcap` = 1), so a read cost the picture a call it
 never got back: same draws, same reads, frames behind median 14-35 against
 kern_big's 0. The kern_mega arm, flipping (`vp_flip` = 1) and with more
