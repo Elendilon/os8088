@@ -3922,8 +3922,7 @@ ffv_v_ballc:
     mov si, ffv_o               ; only the old: its rows from the picture
     mov di, [ffv_bs0]
     mov bx, [ffv_bp0]
-    call ffv_mkbox
-    call ffv_fill
+    call ffv_mkold
     mov word [ffv_nbox], 1
     jmp .made
 .w1:
@@ -4012,8 +4011,7 @@ ffv_v_ballc:
                                 ; share: FLIPPER-SPEC 105.4)
     mov di, [ffv_bs0]
     mov bx, [ffv_bp0]
-    call ffv_mkbox
-    call ffv_fill
+    call ffv_mkold
     mov si, ffv_n
     mov di, [ffv_bs1]
     mov bx, [ffv_bp1]
@@ -4031,8 +4029,7 @@ ffv_v_ballc:
     mov si, ffv_o
     mov di, [ffv_bs1]
     mov bx, [ffv_bp1]
-    call ffv_mkbox
-    call ffv_fill
+    call ffv_mkold
 .t2:
     mov word [ffv_nbox], 2
 .made:
@@ -4115,6 +4112,29 @@ ffv_mkbox2:
     mov [di + BX_H], cx
     mov [di + BX_BUF], bx
     ret
+
+; ffv_mkold - the box of the footprint at SI, where the ball WAS and is not: the picture and nothing
+; over it, as a rule, and then it is not made at all but goes FROM THE PICTURE TO THE RING (ffv_boxw;
+; BX_BUF 0), 2k to 3k clocks less. It is made in the buffer BX as any other when a sprite the picture is
+; behind for lies on it (ffv_ul), a loose thing is about, or it lies in both of a Hercules's claims.
+; Clobbers all but DS, DI
+ffv_mkold:
+    call ffv_mkbox
+    cmp byte [ffv_lon], 0
+    jne .made
+    cmp byte [ffv_stale], 0
+    je .clear
+    cmp word [ffv_ule], ffv_ul
+    jne .made
+.clear:
+    mov ax, [di + BX_Y]
+    call ffv_src                ; DX = the lines from there to the claim's end
+    cmp dx, [di + BX_H]
+    jb .made
+    mov word [di + BX_BUF], 0
+    ret
+.made:
+    ; (falls into ffv_fill)
 
 ; -----------------------------------------------------------------------------
 ; ffv_fill - the box at DI refilled from the picture into its buffer: a REP
@@ -4662,15 +4682,18 @@ ffv_clear:
 ; a row that crosses the ring's end goes by ffv_wrun. Clobbers everything
 ; but DS
 ; -----------------------------------------------------------------------------
-%macro FV_BLOCK 1               ; %1 = the box's words a line
-ffv_blk %+ %1:
+%if FV_BW != 12 || FV_IMGB != 80
+ %error "FV_BLOCK's two steps are 12 and 80"
+%endif
+%macro FV_BLOCK 2               ; %1 = the box's words a line, %2 = from a line to the next: 12 in a
+ffv_blk%1_%2:                   ; buffer, 80 in the picture
  %assign %%n FV_RL
  %rep FV_RL
   %rep %1
     movsw
   %endrep
-  %if FV_BW - 2 * %1
-    add si, FV_BW - 2 * %1
+  %if %2 - 2 * %1
+    add si, byte %2 - 2 * %1
   %endif
   %assign %%n %%n - 1
   %if %%n
@@ -4679,14 +4702,16 @@ ffv_blk %+ %1:
  %endrep
     jmp ffv_boxw.next
 %endmacro
+ffv_boxw0:
+    ret
 ffv_boxw:
-    push ds
     mov bx, [di + BX_W]
     mov cx, [di + BX_H]
 %rep FV_LSH
     shr cx, 1                   ; CX = the card rows
 %endrep
-    jcxz .out
+    jcxz ffv_boxw0
+    push ds
     mov ax, [di + BX_Y]
 %rep FV_LSH
     shr ax, 1
@@ -4698,11 +4723,25 @@ ffv_boxw:
     add ax, [di + BX_X]
     add ax, FV_LEFT
     and ax, FV_RING - 1
-    mov si, [di + BX_BUF]
-    mov di, ax                  ; DI = the first row's place in bank 0
-    mov es, [ffv_vseg]
     shl bx, 1
     mov dx, [ffv_blktab + bx - 4] ; DX = the block for this width
+    mov si, [di + BX_BUF]
+    or si, si
+    jnz .buf
+    push ax
+    mov ax, [di + BX_Y]         ; (ffv_mkold's: straight from the picture)
+    call ffv_src
+    add si, [di + BX_X]
+    mov dx, [ffv_blktab + bx - 4 + FV_BLKP]
+    pop di
+    push es
+    mov es, [ffv_vseg]
+    pop ds
+    jmp short .to
+.buf:
+    mov di, ax                  ; DI = the first row's place in bank 0
+    mov es, [ffv_vseg]
+.to:
     mov bp, FV_RING
     sub bp, bx                  ; BP = a bank's step, and the last place a
 .row:                           ; whole line starts at
@@ -4720,9 +4759,13 @@ ffv_boxw:
     push cx
     push dx
     push bp
+    mov cx, dx
     mov dx, di
     xor bp, bp
-    mov ah, FV_RL
+    mov ax, FV_RL * 256 + FV_BW ; (AL = from a line to the next: the picture's blocks are last)
+    cmp cx, ffv_blk2_80
+    jb .cl
+    mov al, FV_IMGB
 .cl:
     push dx
     mov cx, bx
@@ -4730,7 +4773,9 @@ ffv_boxw:
     call ffv_wrun
     pop ax
     pop dx
-    add si, FV_BW
+    xor ch, ch
+    mov cl, al
+    add si, cx
     sub si, bx
     add bp, FV_RING
     dec ah
@@ -4747,18 +4792,25 @@ ffv_boxw:
 .out:
     pop ds
     ret
-    FV_BLOCK 2
-    FV_BLOCK 3
-    FV_BLOCK 4
-    FV_BLOCK 5
-    FV_BLOCK 6
+    FV_BLOCK 2, 12
+    FV_BLOCK 3, 12
+    FV_BLOCK 4, 12
+    FV_BLOCK 5, 12
+    FV_BLOCK 6, 12
+    FV_BLOCK 2, 80
+    FV_BLOCK 3, 80
+    FV_BLOCK 4, 80
+    FV_BLOCK 5, 80
+    FV_BLOCK 6, 80
 
 %include "ffhelp.inc"           ; THE HELP PAGES (FLIPPER-SPEC 66)
 
 ; --- data -----------------------------------------------------------------------
     align 2, db 0
 ffv_flltab: dw ffv_fll2, ffv_fll3, ffv_fll4, ffv_fll5, ffv_fll6 ; ffv_fill's lines
-ffv_blktab: dw ffv_blk2, ffv_blk3, ffv_blk4, ffv_blk5, ffv_blk6
+ffv_blktab: dw ffv_blk2_12, ffv_blk3_12, ffv_blk4_12, ffv_blk5_12, ffv_blk6_12
+FV_BLKP     equ $ - ffv_blktab
+            dw ffv_blk2_80, ffv_blk3_80, ffv_blk4_80, ffv_blk5_80, ffv_blk6_80
     align 2, db 0
 ; what the host reads back (tests/flipper/ffe1.py)
 ffv_line:   dw 0                ; the top line asked for
