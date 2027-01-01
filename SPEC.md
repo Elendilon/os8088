@@ -29785,7 +29785,11 @@ MENU_POPMAX equ 11              ; items ANY pull-down may have - the shortest
 ;                 [menu_btn]   the mouse_btn bit mask that keeps it open
 ;                 gfx lock held by the caller
 ;            out: AX = item index, or 0xFFFF if released outside
-;            clobbers: nothing else
+;            clobbers: BX, CX, DX, SI, DI (ES and BP kept). Its ONE way in
+;                 is menu_pull's fall-through, which leaves it the rect in
+;                 AX = y2, BX = x2, DX = y1, SI = x1 as well as in the
+;                 four words; menu_track and menu_popup bank the five on
+;                 frames of their own (kernel size pass 25)
 ```
 
 `menu_drop` is the body of the old `menu_track` from the save-under to the

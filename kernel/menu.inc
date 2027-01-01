@@ -285,30 +285,30 @@ MENU_CLK_HX equ (MENU_CLK_X - 6) & 0FFF8h   ; 432: hit band left edge, and the
 ;      it, and the one caller holds nothing there)
 ; -----------------------------------------------------------------------------
 ; IN THE BOOT OVERLAY (SPEC.md 2.5.2, docs/plans/LAST-DROP-BYTES.md row 17). One
-; caller, kmain:4299. menu_force is INLINED - it is the two stores below and a
-; `ret`, one of which menu_init was already making itself, so a cw_ shim would
-; have cost `.text` more than the call saved.
+; caller, kmain_o. menu_force is INLINED - it is the store below and a `ret`,
+; so a cw_ shim would have cost `.text` more than the call saved.
+;
+; **THE FLAGS AND THE RELAYOUT ARE THE WHOLE OF IT** (kernel size pass 25, -18
+; of the overlay). It also stored 0 in [menu_win] and in [menu_sseg] and
+; banked AX, BX and DX round that: [menu_win] is `.bss`, zero at boot (SPEC.md
+; 2.5) and written by menu_activate alone, which nothing has reached yet;
+; [menu_sseg] is a `dw 0` in the image (memory.inc); and with those two
+; stores gone nothing here writes a register but BP - menu_relayout keeps
+; every one. (A far `jmp` to spw_near, whose `retf` would be this routine's,
+; is a byte less again and os88ovlchk refuses it: its return-kind rule reads
+; menu_init as near-returning.)
 section .ovl
 menu_init:
-    push ax
-    push bx
-    push dx
     mov word [menu_bdirty], 0x0101 ; [menu_bovr] too. Both rest at 1, which
                                 ; .bss's load-time 0 is not, and the
                                 ; furniture has never been drawn: menu_force's
-                                ; whole body, and the second store is the one
-                                ; this routine used to make before calling it
-    xor bx, bx
-    mov [menu_win], bx
-    mov word [menu_sseg], 0     ; the save-under is claimed by menu_drop for
+                                ; whole body
     mov bp, menu_relayout       ; (spw_near's `call bp`: kmain_o, the one
-    call KERNEL_SEG:spw_near    ; caller, holds nothing in BP) as long as a
-                                ; menu is actually down, not
-                                ; here for the session (SPEC.md 12.4/50.2)
-    pop dx
-    pop bx
-    pop ax
-    retf                        ; FAR: kmain reaches this through SPLGATE1
+    call KERNEL_SEG:spw_near    ; caller, holds nothing in BP). The save-under
+                                ; is claimed by menu_drop for as long as a
+                                ; menu is actually down, not here for the
+                                ; session (SPEC.md 12.4/50.2)
+    retf                        ; FAR: kmain reaches this through OVLCALL
 section .text
 
 ; -----------------------------------------------------------------------------
@@ -501,12 +501,13 @@ menu_relayout:
     mov bx, [menu_win]
     or bx, bx
     jnz .app
-    mov si, menu_loc_set        ; no window owns the bar: Locator does, and
-    mov [menu_set], si          ; its set is kernel data - so its name is
-    mov si, [si + AM_NAME]      ; read through DS - the kernel's here, as the
-    jmp short .kseg             ; `mov bx, [menu_win]` above already assumes;
-                                ; the `cs:` it wore was a byte (kernel size
-                                ; pass 18) - and .kseg below makes the
+    mov word [menu_set], menu_loc_set ; no window owns the bar: Locator does,
+    jmp short .locname          ; and its set's AM_NAME is menu_loc_name - the
+                                ; nameless window's label, loaded below, where
+                                ; this read the pointer back out of the set it
+                                ; had just named (kernel size pass 25, -3;
+                                ; menu_loc_set's own comment holds the two
+                                ; together). .kseg after it makes the
                                 ; label's segment ours (it is never 0)
 
 .app:
@@ -547,6 +548,7 @@ menu_relayout:
 .name_done:
     or si, si                   ; a nameless window still gets a label
     jnz .have_name
+.locname:                       ; (Locator's own name arrives here too)
     mov si, menu_loc_name
 .kseg:                          ; ...the ONE place the three kernel-data
     and word [menu_seg], 0      ; names set the segment (kernel size pass 9:
@@ -579,7 +581,9 @@ menu_relayout:
     ; --- the app's own menus, left to right after the name label -----------
     call font_width_x           ; SI = the name at ES:SI; AX = its width
     add ax, MENU_NAME_X + MENU_NAME_PAD
-    mov bx, ax                  ; BX = running left edge
+    xchg ax, bx                 ; BX = running left edge (AX is dead: the
+                                ; cell walk measures into it, and the name
+                                ; cell below zeroes it - size pass 25, -1)
 
     mov si, [menu_set]
     or si, si
@@ -597,10 +601,9 @@ menu_relayout:
     mov si, [es:si + AMENU_TITLE]   ; take none - kernel size pass 21, -4)
     call font_width_x           ; AX = title width
     pop si
-    add ax, MENU_TITLE_PAD      ; AX = cell width
-    mov dx, bx
-    add dx, ax
-    cmp dx, [vid_clk_hx]        ; would it reach the clock's band (12.1)?
+    add ax, MENU_TITLE_PAD      ; AX = cell width...
+    add ax, bx                  ; ...and the x the NEXT cell starts at
+    cmp ax, [vid_clk_hx]        ; would it reach the clock's band (12.1)?
     ja .done                    ; out of bar: stop here, never clip a cell -
                                 ; and never skip one and keep laying out the
                                 ; rest, or a cell's bar index would stop
@@ -617,21 +620,24 @@ menu_relayout:
     movsw                       ; on the string op, so the restart hazard does
     movsw                       ; not arise; SI -> the next entry, DI -> MB_XL
     pop ds                      ; ...and the record's other three words are
-    xchg ax, bx                 ; STORED the same way, ES still the bar's
+    xchg ax, bx                 ; STORED the same way, ES still the bar's -
+                                ; and the exchange IS the step: AX = this
+                                ; cell's left, BX = the next one's, where the
+                                ; edge went through DX and back (kernel size
+                                ; pass 25, -4)
     stosw                       ; (kernel size pass 20, -10 against three
                                 ; SS:-prefixed stores and the `add di`): XL,
                                 ; where the text is centred at XL + PAD/2 -
                                 ; 8-aligned, since BX was and a glyph width
                                 ; is a multiple of 8, so every cell after
                                 ; this one is too. menu_bent re-derives it
-    mov ax, dx
+    mov ax, bx
     dec ax
     stosw                       ; XR = left + width - 1
     mov ax, [menu_seg]          ; ...and the owner's segment, which leaves DI
     stosw                       ; on the next record
     pop es                      ; the set's segment again, for the next entry
-    mov bx, dx                  ; next cell starts where this one ended
-    inc word [menu_nbar]
+    inc word [menu_nbar]        ; (BX is where the next cell starts)
     loop .cell
 %if AMENU_TITLE != MB_TITLE || AMENU_ITEMS != MB_ITEMS || AMENU_NITEM != MB_NITEM || MB_TITLE != 0 || MB_ITEMS != 2 || MB_NITEM != 4 || AMENU_ENTSZ != 6
   %error "menu_relayout copies an AMENU entry's first three words into the MB record with three movsw, and steps SI by the copy alone"
@@ -710,32 +716,40 @@ menu_relayout:
     call menu_es                ; ...the name is the owner's (SPEC.md 12.2)
     mov si, [menu_namep]
     call menu_ab_cat
-    mov byte [di], 0
+    mov [di], ah                ; the NUL: AH is the 0 of the `xor` at the
+                                ; top still - menu_ab_cat loads AL alone and
+                                ; menu_es banks AX (kernel size pass 25, -1)
     pop di
                                 ; --- the items: About if it is offered, then
                                 ; Close, which every application gets (12.7):
     mov si, bx                  ; the About slot of the window's CLASS
-    xor dx, dx                  ; (SPEC.md 11.104) - SI is reloaded below.
-    mov bp, WC_ABOUT            ; DX is Close's index: BX comes back from
-    call wm_hnd                 ; wm_hnd as the window (its output, kernel
-    jz .noab                    ; size pass 19), and DX is dead in this body
+    cwd                         ; (SPEC.md 11.104) - SI is reloaded below.
+                                ; DX = 0, Close's index: AX is under 100h
+                                ; (AH = 0, above), so `cwd` is the `xor`, a
+                                ; byte less. BX comes back from
+    mov bp, WC_ABOUT            ; wm_hnd as the window (its output, kernel
+    call wm_hnd                 ; size pass 19), and DX is dead in this body
                                 ; (kent_bp banked it). wm_hnd's ZF is the
                                 ; answer, offset unread (kernel size pass 19,
                                 ; -6 with kent_bp/kret_es; +2 here, even, for
                                 ; wm_hnd's -19 clocks a callback)
-    mov word [menu_abitems], menu_abstr
+    mov ax, menu_s_appclose     ; (a `mov` writes no flag, and wm_hnd keeps AX)
+    jz .noab
+    mov [menu_abitems + 2], ax  ; About above it: Close is item 1...
+    mov ax, menu_abstr          ; ...and item 0 the About
     inc dx
 .noab:
-    mov bx, dx
-    mov cx, bx                  ; CX = item count = Close's index + 1, which
-    inc cx                      ; is MENU_ABMAX when About is offered (kernel
-                                ; size pass 10: 5 bytes over two immediates)
+    mov [menu_abitems], ax      ; item 0: the About, or Close alone - the two
+                                ; pointers through AX and the accumulator's
+                                ; store, where each was a six-byte immediate
+                                ; store and Close's was indexed (kernel size
+                                ; pass 25, -4; the same words written)
+    mov [menu_abclose], dl      ; Close's index...
+    mov cx, dx                  ; ...and CX = item count = Close's index + 1,
+    inc cx                      ; which is MENU_ABMAX when About is offered
 %if MENU_ABMAX != 2
   %error "menu_ab_cell counts its items as Close's index + 1: About and Close are the only two"
 %endif
-    mov [menu_abclose], bl
-    add bx, bx                  ; ...to a word offset
-    mov word [menu_abitems + bx], menu_s_appclose
 
     push ds                     ; --- the cell, over the label's own rect ---
     pop es                      ; the copy is kernel data now, so measure it:
@@ -923,12 +937,13 @@ menu_draw_bar:
 %ifdef OS88_SNDCARD
     or word [menu_mixcap], -1   ; the speaker is lost with the field: 0FFFFh
 %endif                          ; = unknown, so menu_sound draws it again
-    call thm_bg
-    xor ax, ax                  ; white field, rows 0..MBAR_H-2
-    xor bx, bx
-    mov cx, [vid_pwm1]
-    mov dx, MBAR_H - 2
-    call gfx_fill
+    xor ax, ax                  ; white field, rows 0..MBAR_H-2: fpg_bed's
+    mov cx, [vid_pwm1]          ; own rows, ground and fill (fprog.inc), over
+    call fpg_bed.rows           ; the whole bar's span where its is the
+                                ; widget's - BX = 0, DX = MBAR_H - 2, thm_bg,
+                                ; gfx_fill, the four instructions that stood
+                                ; here (kernel size pass 25, -8: a `jmp` more
+                                ; on a forced bar, against its fill)
 
     call thm_ink                ; the black rule along the bottom, out of
     mov bx, cx                  ; the field's own registers: gfx_fill keeps
@@ -1104,7 +1119,9 @@ menu_sound:
                                 ; holds nothing across it
     mov ax, [vid_pw]
     sub ax, 8 + MENU_CLK_W + 6
-    and ax, 0FFF8h             ; the clock's field with no speaker
+    and al, 0F8h               ; the clock's field with no speaker (the
+                                ; low byte is the whole of the mask: kernel
+                                ; size pass 25, -1; the flags are the `and dx`'s)
     mov dx, SND_CAP_MIXER       ; the immediate in the 3-byte `mov` and the
     and dx, [drv_svc+DSV_CAPS]  ; word in the `and` (pass 14: 1). DX is now
     jz .origin                  ; SND_CAP_MIXER itself, so DL is a ZERO the
@@ -1258,8 +1275,10 @@ menu_bt_raw:
     call menu_bput
     loop .cg
 
-    mov cx, [toast_scn]         ; --- and the toast strip over it, if one is
-    jcxz .diff                  ; up and within its time (SPEC.md 59.9)
+    mov cl, [toast_scn]         ; --- and the toast strip over it, if one is
+    jcxz .diff                  ; up and within its time (SPEC.md 59.9). A
+                                ; BYTE (toast.inc), and CH is 0: the clock's
+                                ; `loop .cg` above has just run CX out
     mov di, [toast_scell]
     mov si, toast_buf
     mov al, ' '                 ; the gap cell FIRST, into the loop past its
@@ -1295,10 +1314,16 @@ menu_bt_raw:
     or al, al                   ; inverts - and wherever a cell is 0, which is
     jnz .pz                     ; a cell nobody composed: the widget's, when a
     inc bx                      ; menu and the clock moved in one composition
-    jmp short .pnext            ; on either side of it
-.pz:
-    and al, 0x80
-    mov si, bx
+.pnext:                         ; on either side of it
+    cmp bx, dx
+    jbe .piece
+.out:
+    pop es
+    ret
+
+.pz:                            ; (out of line, behind the `ret`: the walk's
+    and al, 0x80                ; own tests stay in a short jump's reach of
+    mov si, bx                  ; each other with the emit written in below)
 .pscan:
     inc si
     cmp si, dx
@@ -1308,42 +1333,19 @@ menu_bt_raw:
     jz .pemit
     xor ah, al                  ; same highlight as the piece? AL is 0 or
     jns .pscan                  ; 80h, so the XOR's sign IS the answer
-.pemit:
-    push dx                     ; the piece is BX .. SI-1, and SI is the next
-    push si                     ; piece's first cell
-    dec si
-    mov dx, si
-    add al, al                  ; SPEC.md 76.3: the STRIP, SAID rather than
-                                ; inferred - AL is 0 or 80h, so CF = 1 is the
-                                ; inverted piece, and it rides in CF into
-                                ; menu_bemit: thm_rpair and thm_pair are a
-                                ; `mov` and an `xchg`, which write no flag
-    call thm_rpair              ; INVERSE VIDEO, the one distinction that
-    jc .pgo                     ; survives SPEC.md 39.4's reduction intact -
-    xchg al, ah                 ; and thm_pair IS thm_rpair swapped, so the
-.pgo:                           ; normal piece is one xchg on it (kernel
-                                ; size pass 16, -3)
-    call menu_bemit
-    pop bx
-    pop dx
-.pnext:
-    cmp bx, dx
-    jbe .piece
-.out:
-    pop es
-    ret
 
 ; -----------------------------------------------------------------------------
-; menu_bemit - letter cells BX..DX of the menus segment in one font_run
-; in:  BX = first cell, DX = last cell (inclusive), AL = ink, AH = background,
-;      CF = 1 the run is the toast strip's (inverted), 0 it is not
-; out: nothing; AX, BX, CX, DX, SI and DI clobbered (flags). Its one call is
-;      menu_bt_raw's `.pemit`, which banks the two words its walk wants
-;      (DX, and the next piece's first cell) round it and reads nothing else
-;      after - so the kent_di/kret_di bank this made went (kernel size pass
-;      17, -5)
+; menu_bemit - letter cells BX..SI-1 of the menus segment in one font_run.
+; NOT A ROUTINE since kernel size pass 25: it is the piece walk's own step,
+; written at its one call (-26 with what follows), and the name is an `equ`
+; for the documents and breakpoints that say it.
+; in:  BX = the piece's first cell, SI = one past its last (the next piece's
+;      first), DX = the span's last cell, AL = 80h the piece is the toast
+;      strip's (inverted), 0 it is not
+; out: BX = SI, DX kept - the walk's two words, banked here; AX, CX, SI and DI
+;      are the walk's to spend
 ;
-; Split back out of menu_bar_text when SPEC.md 59.9 put the toast strip in the
+; Split out of menu_bar_text when SPEC.md 59.9 put the toast strip in the
 ; segment's free tail: the strip is inverse video, so a differing span that
 ; crosses one of its edges is more than one run with different colours rather
 ; than one. What is unchanged is the rest - the byte just past the run is
@@ -1351,87 +1353,96 @@ menu_bt_raw:
 ; spare cell for exactly that.
 ;
 ; **BIT 7 IN A CELL IS THE INVERSION FLAG AND NOT A CHARACTER** (SPEC.md 59.2),
-; so it is masked off across the run before the glyphs are drawn and put back
-; after - without the mask font_char indexes past the 95 glyphs it has. That is
+; so it is taken off across the run before the glyphs are drawn and put back
+; after - without that font_char indexes past the 95 glyphs it has. That is
 ; exact rather than approximate: an inverted run is wholly inside the strip by
-; construction, its caller having split the span on that very bit, so every
-; cell in it carries the bit and every cell in it gets it back.
+; construction, the walk above having split the span on that very bit, so every
+; cell in it carries the bit - which is what lets ONE loop, an XOR, take it off
+; and put it back (`.tog`: it was an AND loop and an OR loop).
 ;
 ; **IS THIS THE INVERTED RUN is SAID, in CF** (SPEC.md 76.3). It used to be
 ; `cmp di, CWHITE` - the run's own colours read as a proxy for the answer,
 ; which the Dark theme swaps: the PLAIN run then matches, bit 7 is never masked
 ; off, and font_char indexes past the 95 glyphs it has. Then it was a byte in
-; .text, menu_binv, written by the caller and read three times here; it is the
-; caller's carry now, banked across font_run with `pushf` (kernel size pass
-; 14: 17 bytes with the byte and its store). The popf restores the entry's IF
-; and DF with it, which are what they were - this runs with neither changed.
+; .text, menu_binv; it is the carry of the `add al, al` below, banked across
+; font_run with `pushf` (kernel size pass 14: 17 bytes with the byte and its
+; store). The popf restores the entry's IF and DF with it, which are what they
+; were - this runs with neither changed.
+;
+; THE COLOURS STAY IN AX from thm_rpair to font_run, and the run's x is built
+; in CX: they went out to DI and back round an x computed in AX. DI is the
+; piece's last cell for the whole step instead, so neither loop bound nor the
+; spare cell's address is reloaded; and BX is not banked round font_run, which
+; keeps every register.
 ; -----------------------------------------------------------------------------
-menu_bemit:
-
-    mov di, ax                  ; the colours, out of the way of the x
-    mov si, dx                  ; arithmetic below
-    mov al, 0                   ; (the +1 in the displacement, not an `inc`:
-    xchg al, [menu_bcell+1+si]  ; SI is reloaded below either way) - banked
-                                ; and cleared in ONE exchange, and `mov` and
-                                ; `xchg` write no flag, so the caller's CF
-                                ; reaches the `pushf` (kernel size pass 21, -3)
-    push ax                     ; AL = the banked byte
+.pemit:
+menu_bemit equ $
+    push dx                     ; the span's last cell, and the next piece's
+    push si                     ; first - the walk's, back at .rb
+    lea di, [si-1]              ; DI = the piece's last cell
+    add al, al                  ; SPEC.md 76.3: the STRIP, SAID rather than
+                                ; inferred - AL is 0 or 80h, so CF = 1 is the
+                                ; inverted piece, and it rides in CF down to
+                                ; the `pushf`: thm_rpair and thm_pair are a
+                                ; `mov` and an `xchg`, which write no flag,
+                                ; and neither do the three lines after them
+    call thm_rpair              ; INVERSE VIDEO, the one distinction that
+    jc .pgo                     ; survives SPEC.md 39.4's reduction intact -
+    xchg al, ah                 ; and thm_pair IS thm_rpair swapped, so the
+.pgo:                           ; normal piece is one xchg on it (kernel
+                                ; size pass 16, -3)
+    mov cl, 0                   ; the byte past the run - cell SI - banked and
+    xchg cl, [menu_bcell+si]    ; cleared in ONE exchange: font_run's NUL
+    push cx
     pushf                       ; CF = the answer, past font_run
-    push bx
-    push dx
-
-    jnc .go                     ; plain: nothing to mask
-    mov si, bx
-.m:
-    and byte [menu_bcell+si], 0x7F
-    inc si
-    cmp si, dx
-    jbe .m
+    jnc .go                     ; plain: nothing to take off
+    call .tog
 .go:
 %if MENU_TXT_X0 % 8
   %error "menu_bemit's x is (cell + MENU_TXT_X0/8) * 8: the segment must start on a cell"
 %endif
-    lea ax, [bx + MENU_TXT_X0 / 8]  ; CX = the run's x, (cell + X0/8) * 8
-    mov cl, 3                   ; (8-aligned, so font_run takes its
-    shl ax, cl                  ; single-pass path on mono)
-    xchg ax, cx
+    lea cx, [bx + MENU_TXT_X0 / 8]  ; CX = the run's x, (cell + X0/8) * 8
+    shl cx, 1                   ; (8-aligned, so font_run takes its
+    shl cx, 1                   ; single-pass path on mono)
+    shl cx, 1
     lea si, [bx + menu_bcell]
     mov dx, MENU_TEXT_Y
-    mov ax, di
-    call font_run
+    call font_run               ; AX = the pair; every register kept
 
-    pop dx
-    pop bx
     popf
     jnc .rb                     ; plain: nothing to put back either
+    call .tog                   ; bit 7 back on every cell of it
     cmp bx, [toast_scell]       ; the STRIP: take its first cell's left 4px
-    jne .nogap                  ; back to the ground, so the gap home pads
+    jne .rb                     ; back to the ground, so the gap home pads
                                 ; - ITS first cell, not the first of a run
                                 ; that began inside it because only the
                                 ; message's tail changed
-    push bx                     ; as the clock home does (SPEC.md 59.8.1).
-    push dx                     ; Drawn and then half-erased rather than
+                                ; as the clock home does (SPEC.md 59.8.1).
+                                ; Drawn and then half-erased rather than
     mov ax, cx                  ; composed as two halves, because menu_bcell
     add cx, 3                   ; is a record of CELLS and half a cell is not
     call thm_bg
-    mov bx, MENU_TEXT_Y
-    mov dx, MENU_TEXT_Y + 7
+    mov bx, dx                  ; rows MENU_TEXT_Y .. +7: DX is the run's y
+    mov dl, MENU_TEXT_Y + 7     ; still (and DH 0), and BX is popped below
     call gfx_fill
-    pop dx
-    pop bx
-.nogap:
-    mov si, bx
-.s:
-    or byte [menu_bcell+si], 0x80
-    inc si
-    cmp si, dx
-    jbe .s
 .rb:
-    pop ax
-    mov si, dx
-    mov [menu_bcell+1+si], al
+    pop ax                      ; AL = the banked byte, back past the run
+    mov [menu_bcell+1+di], al
+    pop bx                      ; the next piece's first cell
+    pop dx
+    jmp short .pnext
 
+.tog:                           ; flip bit 7 of cells BX..DI (SI, flags spent)
+    mov si, bx
+.t:
+    xor byte [menu_bcell+si], 0x80
+    inc si
+    cmp si, di
+    jbe .t
     ret
+%if MENU_TEXT_Y + 7 > 0xFF
+  %error "menu_bemit loads the gap fill's last row into DL alone"
+%endif
 
 ; -----------------------------------------------------------------------------
 ; menu_bpad  - spaces up to absolute x AX  |  menu_bpadc - up to cell index AX
@@ -1481,22 +1492,25 @@ menu_bent:
                                 ; (menu_bar is .lowbss: read through SS,
                                 ; which [bp+] is with no override - menu_bt_raw
                                 ; banks BP for it, kernel size pass 20, -2)
-    cmp word [bp + MB_TITLE], 0
-    je menu_bpadc.d             ; the logo cell has no text (that `ret`,
+    mov si, [bp + MB_TITLE]     ; the title, ONCE, into the register it is
+    or si, si                   ; used from - tested there, and kept across
+    je menu_bpadc.d             ; the pad below, which writes AX, CX, DX and
+                                ; DI alone (kernel size pass 25, -2: it was a
+                                ; compare against memory and a second read).
+                                ; The logo cell has no text (that `ret`,
                                 ; just above)
     mov ax, [bp + MB_XL]
     add ax, MENU_TITLE_PAD / 2  ; the cell's pen x (SPEC.md 12.2: no MB_TX)
     call menu_bpad              ; spaces up to this cell's pen (BP it keeps)
-    mov cx, [bp + MB_SEG]
-    mov si, [bp + MB_TITLE]     ; read last, into the register it is used
-    push ds                     ; from: no AX bank (pass 14: 2 bytes)
-    pop es                      ; this cell's own segment (SPEC.md 12.2).
-                                ; ES = DS, the kernel's - menu_bstr below
-                                ; reads [menu_blim] through it (kernel size
-                                ; pass 22: KES, -3 on kern_mega)
-    or cx, cx
-    jz .seg
+    mov cx, [bp + MB_SEG]       ; this cell's own segment (SPEC.md 12.2)...
+    jcxz .kes
     mov es, cx
+    SKIPF2                      ; ...or, for 0, the kernel's - DS, which
+.kes:                           ; menu_bstr below reads [menu_blim] through
+    push ds                     ; (kernel size pass 22: KES, -3 on kern_mega).
+    pop es                      ; The package's arm steps over the pair as a
+                                ; `test ax, imm16` (flags only, and menu_bstr
+                                ; writes them first): kernel size pass 25, -1
 .seg:                           ; ...and FALLS INTO menu_bstr, a tail whose
                                 ; `ret` is ours: it sits after the pads now,
                                 ; where its `jmp short` was (kernel size pass
@@ -1662,20 +1676,30 @@ menu_track:
     call menu_title_xor         ; highlight the title cell (VRAM-direct, so
                                 ; no flush needed - SPEC.md 32)
 %ifdef KERN_BIG
-    mov ax, [bp + MB_SEG]       ; THE STICKY APPS CELL (SPEC.md 110.12): the
-    or ax, [bp + MB_NITEM]      ; kernel's own (MB_SEG 0, which no package's
-    jnz .plain                  ; cell is) and the one of those with no items.
+    mov ax, [bp + MB_SEG]       ; the dropped menu's segment: this CELL's,
+    mov [menu_dseg], ax         ; not the bar owner's (SPEC.md 12.2)
+    xchg ax, cx                 ; THE STICKY APPS CELL (SPEC.md 110.12): the
+    mov ax, [bp + MB_NITEM]     ; kernel's own (MB_SEG 0, which no package's
+    or cx, ax                   ; cell is) and the one of those with no items.
+    jnz .plain                  ; The two words are read ONCE, for this test
+                                ; and for the drop below (kernel size pass 25,
+                                ; -3) - so the Sticky cell stores its 0 in
+                                ; [menu_dseg] too, which only a dropped menu
+                                ; reads and every drop writes first.
     mov bx, [bp + MB_XL]        ; Its panel is STIKMENU.DRV's, drawn and
     call COLD_SEG:stm_track_x   ; tracked there; AX = 0xFFFF back, because a
     jmp short .untitle          ; pick is posted and never dispatched
 .plain:
-%endif
+    mov bx, [bp + MB_ITEMS]     ; (AX = the cell's item count, above)
+%else
 
     ; --- menu rect: width = widest item + 16, items are 16px cells -----------
     mov bx, [bp + MB_ITEMS]
     mov ax, [bp + MB_SEG]       ; the dropped menu's segment: this CELL's,
     mov [menu_dseg], ax         ; not the bar owner's (SPEC.md 12.2)
     mov ax, [bp + MB_NITEM]
+%endif
+    ; --- menu rect: width = widest item + 16, items are 16px cells -----------
     call menu_setup             ; the height clamp a bar menu never had: a
                                 ; package's set is not trusted for count any
                                 ; more than for width (SPEC.md 12.2/2.2)
@@ -1746,7 +1770,7 @@ menu_popup:
     stc                         ; EXT_MENU's clamp (CF = 1 in): on an
     EXTCALL EXT_MENU            ; extended desktop the menu is shifted onto
     jnc .y_lo                   ; the display UNDER THE ANCHOR, whole (SPEC.md
-                                ; 12.4) - BX/DX = x1/y1, SI = the width;
+                                ; 12.4) - BX/DX = x1/y1, AX the width still;
 %endif                          ; CF = 1 is one display, and the primary's
     mov si, [vid_pw]
     sub si, ax                  ; SI = rightmost x1 that still fits
@@ -1760,23 +1784,24 @@ menu_popup:
 .x_lo:
 
     ; --- height, and the upward shift off the bottom edge --------------------
-    mov si, ax                  ; the width, across the height's arithmetic
-    mov ax, [menu_cnt]
-    mov cl, 4
-    shl ax, cl                  ; count * 16 ...
-    inc ax                      ; ... + the top and bottom frame rows
-    inc ax
-    mov cx, [vid_ph]            ; DX = candidate y1 (the anchor y)
-    sub cx, ax                  ; CX = lowest y1 that still fits
-    cmp dx, cx
+    mov si, [vid_ph]            ; SI = the lowest y1 that still fits: the
+    mov cx, [menu_cnt]          ; screen's height less count * 16 and the top
+.y_fit:                         ; and bottom frame rows. Counted down, a cell
+    sub si, MENU_ITEM_H         ; a turn - [menu_cnt] is 1..[vid_popmax] here,
+    loop .y_fit                 ; menu_setup's clamp of a count tested non-zero
+    dec si                      ; above - so the WIDTH stays in AX, where it
+    dec si                      ; went out to SI and back round a shift
+                                ; (kernel size pass 25, -3: at most eleven
+                                ; turns, ~200 clocks, on a popup's open)
+    cmp dx, si                  ; DX = candidate y1 (the anchor y)
     jle .y_hi
-    mov dx, cx
+    mov dx, si
 .y_hi:
     cmp dx, MBAR_H              ; never over the menu bar: it is the one
     jge .y_lo                   ; surface no window may cover either
     mov dx, MBAR_H
-.y_lo:
-    xchg ax, si                 ; AX = the width again
+.y_lo:                          ; (AX = the width on both arms: EXT_MENU's
+                                ; clamp keeps it, SPEC.md 12.4)
 
     mov cl, 3                   ; EITHER button keeps a popup open. It was
                                 ; 2, the right, when every popup was a
@@ -1888,7 +1913,8 @@ menu_reloc  equ mem_rr_none
 ; menu_pull - lay out the dropped rect and run menu_drop over it
 ; in:  BX = x1, AX = width, DX = y1, CL = the [menu_btn] mask; [menu_cnt] set
 ; out: menu_drop's: AX = item index, or 0xFFFF
-; clobbers: BX, CX (both callers have them banked)
+; clobbers: BX, CX, DX, SI, DI (both callers have all five banked, and read
+;           none of them after it: menu_track's frame, menu_popup's)
 ;
 ; menu_track's and menu_popup's last eleven lines were one sum written twice:
 ; x2 = x1 + width - 1, y2 = y1 + count * 16 + 1 (the frame's top row; the
@@ -1898,6 +1924,7 @@ menu_reloc  equ mem_rr_none
 menu_pull:
     mov [menu_btn], cl
     mov [menu_x1], bx
+    mov si, bx                  ; x1, for menu_drop's claim below
     add bx, ax
     dec bx
     mov [menu_x2], bx
@@ -1914,23 +1941,28 @@ menu_drop:
 %if menu_drop - menu_pull.fall != 0
   %error "menu_pull falls into menu_drop: nothing may sit between them"
 %endif
-    push bx
-    push cx
-    push dx
-    push si
-    push di
-    push es
+    push es                     ; ES ALONE (kernel size pass 25): it banked
+                                ; BX, CX, DX, SI and DI too, and left through
+                                ; menu_track's five pops - but menu_pull is
+                                ; the one way in, and its two callers have
+                                ; those five on frames of their own and read
+                                ; none after the call. -7, with the `jmp` to
+                                ; that tail a `ret`
 
     ; --- claim the save-under for as long as this menu is down ----------------
-    xor ax, ax                  ; AX is dead on entry (menu_pull's last use is
-    mov [menu_sseg], ax         ; [menu_y2]) and the arithmetic fills it next
+    ; [menu_sseg] IS 0 HERE and is not stored again (kernel size pass 25, -5):
+    ; it is 0 in the image, every claim below is handed back through the
+    ; exchange at `.sel` - this loop's one way out - stm_open's is handed back
+    ; by stm_shut the same way, and a shed zeroes the word before it frees
+    ; (mem_pg_own). One menu is down at a time (SPEC.md 12.4).
     ; --- how big a save-under does THIS menu need? (SPEC.md 12.4/50.2) ------
     ; This was menu_save_kb, with this as its one caller: written here it
-    ; costs no call, no return and no bank of BX, CX and DX, all three of
-    ; which are reloaded below before anything reads them (kernel size pass
-    ; 10: 12 bytes, with the planes multiplied straight out of memory).
-    ; It reads [menu_x1]/[menu_x2]/[menu_y1]/[menu_y2] and leaves AX = the KB
-    ; to claim, never 0 (mem_claim refuses that).
+    ; costs no call, no return and no bank. **AND IT READS THE RECT OUT OF
+    ; THE REGISTERS menu_pull LEFT IT IN** - AX = y2, BX = x2, DX = y1, SI =
+    ; x1, the four words stored a line above - where it loaded all four back
+    ; and x1 and y1 a second time for the display's depth (kernel size pass
+    ; 25, -10). It leaves AX = the KB to claim, never 0 (mem_claim refuses
+    ; that).
     ;
     ; gfx_save costs planes x rows x (byte span + 1), which is exactly what the
     ; build-time assert in kernel.asm bounds - and the claim used to BE that
@@ -1952,26 +1984,26 @@ menu_drop:
     ; makes. Every factor is clamped (MENU_MAXW, MENU_POPMAX, [vid_popmax]), so
     ; the multiplies cannot leave 16 bits - the assert is the proof of that, and
     ; it still holds as the ceiling this can never exceed.
-    mov ax, [menu_x2]
+    sub ax, dx
+    inc ax                      ; AX = rows, y2 - y1 + 1
     mov cl, 3
-    shr ax, cl                  ; the rect's last byte column...
-    mov bx, [menu_x1]
-    shr bx, cl                  ; ...and its first
-    sub ax, bx
-    inc ax                      ; span -> count, plus the misalignment byte
-    inc ax
-    mov bx, [menu_y2]
-    sub bx, [menu_y1]
-    inc bx                      ; BX = rows
-    mul bx                      ; AX = bytes for one plane
+    shr bx, cl                  ; the rect's last byte column...
+    mov di, si
+    shr di, cl                  ; ...and its first
+    sub bx, di
+    inc bx                      ; span -> count, plus the misalignment byte
+    inc bx
+    xchg bx, dx                 ; DX = the byte count, and BX = y1 - kept out
+    mul dx                      ; of the product's way: AX = bytes, one plane
 %ifdef KERN_BIG
     push ax                     ; ...times the depth of the display the rect
-    mov ax, [menu_x1]           ; is ON, which EXT_MENU's clamp may have made
-    mov bx, [menu_y1]           ; display 1 (SPEC.md 12.4): gfx_save writes at
-    call vid_disp_planes        ; THAT depth, and the current context's
-    pop ax                      ; [vid_planes_w] may be the primary's - a 1bpp
-    mul cx                      ; claim under a VGA or 16bpp save, the heap
-                                ; overrun wm_su_flay's WM_SU_PW answers
+    xchg ax, si                 ; is ON, which EXT_MENU's clamp may have made
+                                ; display 1 (SPEC.md 12.4): gfx_save writes at
+    call vid_disp_planes        ; THAT depth (AX = x1, BX = y1), and the
+    pop ax                      ; current context's [vid_planes_w] may be the
+    mul cx                      ; primary's - a 1bpp claim under a VGA or
+                                ; 16bpp save, the heap overrun wm_su_flay's
+                                ; WM_SU_PW answers
 %elifdef GFX_VGA
     mul word [vid_planes_w]     ; ...times the planes this adapter HAS: 4 on
                                 ; VGA, 1 on Hercules and CGA (SPEC.md 39.2).
@@ -2050,10 +2082,12 @@ menu_drop:
     call thm_ink
     call gfx_frame
 
+    lea dx, [bx + 1 + 4]        ; first cell top + 4px pad centers 8px glyphs:
+                                ; BX is [menu_y1] still - the rect's, and
+                                ; gfx_frame keeps it as the three before it
+                                ; do (kernel size pass 25, -4)
     mov bx, [menu_iptr]
     mov cx, [menu_cnt]
-    mov dx, [menu_y1]
-    add dx, 1 + 4               ; first cell top + 4px pad centers 8px glyphs
     jcxz .drawn
     push es
 .item:
@@ -2158,7 +2192,21 @@ menu_drop:
     mov es, si
     xor si, si
     call gfx_restore
-    jmp short .sel
+.sel:
+    xor dx, dx                  ; the menu is off the screen: hand the buffer
+    xchg dx, [menu_sseg]        ; back rather than hold 20KB until the next
+                                ; one (SPEC.md 12.4/50.2). Taken and zeroed in
+                                ; ONE exchange rather than read, freed and then
+    mov bx, MEM_P_MSAVE         ; stored 0 (kernel size pass 10: 4 bytes) -
+    call mem_free               ; nothing between reads [menu_sseg], and a
+                                ; menu_reloc then finds no match, which is
+                                ; right. ON THE RESTORE'S ARM ALONE (kernel
+                                ; size pass 25, -4): it stood below both and
+                                ; asked again whether there was a buffer, and
+                                ; the repaint's arm is the one that has just
+                                ; found there is none - nothing between the
+                                ; load above and here can claim or shed
+    jmp short .nofree
 .repaint:                       ; no buffer: put back what the MENU covered,
     mov byte [menu_bdirty], 0   ; ...but FIRST disarm the bar, because the
                                 ; title above is XOR-HIGHLIGHTED right now and
@@ -2189,14 +2237,7 @@ menu_drop:
                                 ; shadow outside it, and everything beyond it
                                 ; is still correct on screen (SPEC.md 11.91)
     call wm_paint_dmg
-.sel:
-    xor dx, dx                  ; the menu is off the screen: hand the buffer
-    xchg dx, [menu_sseg]        ; back rather than hold 20KB until the next
-    or dx, dx                   ; one (SPEC.md 12.4/50.2). Taken and zeroed in
-    jz .nofree                  ; ONE exchange rather than read, freed and then
-    mov bx, MEM_P_MSAVE         ; stored 0 (kernel size pass 10: 4 bytes) -
-    call mem_free               ; nothing between reads [menu_sseg], and a
-.nofree:                        ; menu_reloc then finds no match, which is right
+.nofree:
     mov byte [menu_bdirty], 1   ; put back only the flag .repaint cleared -
                                 ; NOT menu_force, which now means "our pixels
                                 ; were destroyed" and would redraw the logo
@@ -2211,11 +2252,9 @@ menu_drop:
     mov ax, [menu_sel]
 
     pop es
-    jmp menu_track.out          ; pop di, si, dx, cx, bx and ret: menu_track's
-                                ; own tail, this frame's push order exactly
-                                ; (kernel size pass 21, -3; menu_popup leaves
-                                ; through it too). A near jump: it is out of
-                                ; short reach, behind the tracker loop
+    ret                         ; (it left through menu_track's five pops until
+                                ; kernel size pass 25: this frame is ES alone
+                                ; now - see the entry)
 
 ; (menu_dropd - a pull-down is on the screen, SPEC.md 9.6.3 - is defined in
 ; wm.inc above wm_hit_ttl_b on kern_big and in ui.inc after ui_task on
@@ -2274,6 +2313,11 @@ menu_kbnav:
                                 ; arms below that start from it: nothing
                                 ; between here and either reads or writes DI
                                 ; first (kernel size pass 20, -3)
+    mov bx, [menu_cnt]          ; ...and BX = the item count, ONCE for the
+                                ; five sites below that compared or loaded it
+                                ; out of memory (kernel size pass 25, -6):
+                                ; nothing writes BX before `.place` loads it -
+                                ; the door's menu_item_dis banks its own
 
     ; --- which row is the pointer on? -1 above the menu, [menu_cnt] below ----
     mov dx, [mouse_x]           ; the same x test menu_hover makes, so the two
@@ -2290,7 +2334,7 @@ menu_kbnav:
     or si, si                   ; AWAY from, so Down enters at the first item
                                 ; and Up at the
     jns .step                   ; last
-    mov di, [menu_cnt]
+    mov di, bx
     jmp short .step
 .noj:                           ; ...and the two swallows above, at 2 bytes
     stc                         ; each instead of NASM's inverted pair (-3).
@@ -2308,17 +2352,17 @@ menu_kbnav:
     mov cl, 4
     shr ax, cl                  ; / MENU_ITEM_H -> the cell under the pointer
     mov di, ax
-    cmp di, [menu_cnt]
+    cmp di, bx
     jb .step
-    mov di, [menu_cnt]          ; below the last cell
+    mov di, bx                  ; below the last cell
 
     ; --- one cell that way, over any that cannot be selected ------------------
 .step:
     add di, si
     js .top                     ; off the top...
-    cmp di, [menu_cnt]
+    cmp di, bx
     jb .live
-    mov di, [menu_cnt]          ; ...or off the bottom: park one cell OUTSIDE
+    mov di, bx                  ; ...or off the bottom: park one cell OUTSIDE
     jmp short .place            ; the frame, where the mouse would be if it had
 .top:                           ; left the menu the same way - nothing is
     mov di, -1                  ; highlighted there, and a button press
@@ -2336,8 +2380,12 @@ menu_kbnav:
     shl ax, cl                  ; DI x MENU_ITEM_H, SIGNED - which is what lets
     add ax, [menu_y1]           ; the two off-the-end rows fall out of the one
     add ax, 1 + MENU_ITEM_H / 2 ; formula instead of needing cases of their own
-    mov bx, ax                  ; BX = y, the cell's middle row
-    mov ax, dx                  ; x is left alone while it is inside the menu,
+    xchg ax, bx                 ; BX = y, the cell's middle row...
+    xchg ax, dx                 ; ...and AX = x (two exchanges, a byte each:
+                                ; the count and the x have no reader left -
+                                ; mou_clamp takes AX and BX, and kretfc_di
+                                ; puts DX back - kernel size pass 25, -2).
+                                ; x is left alone while it is inside the menu,
                                 ; so a pointer the user has put in a column
                                 ; stays in it - and otherwise it is where the
                                 ; item text starts (.beside)
@@ -2453,8 +2501,10 @@ menu_item_xor:
     mov cl, 4
     shl ax, cl                  ; index * 16
     add ax, [menu_y1]
-    inc ax                      ; cell top row (the frame row is not a cell)
-    mov bx, ax
+    xchg ax, bx                 ; (AX is loaded next: a byte under `mov`,
+    inc bx                      ; kernel size pass 25, and neither writes CF)
+                                ; BX = cell top row (the frame row is not a
+                                ; cell)
     lea dx, [bx + MENU_ITEM_H - 1]  ; cell bottom row (kernel size pass 21,
                                 ; -2 against a `mov` and an `add`)
     mov ax, [menu_x1]
@@ -2705,7 +2755,9 @@ MENU_FILE_N equ 1
 ; it; a file-manager window carries fm_menus instead, which shares this
 ; set's AM_NAME so the bar still reads 'Locator' either way (SPEC.md 12.3).
 menu_loc_set:
-    dw menu_loc_name            ; AM_NAME
+    dw menu_loc_name            ; AM_NAME - and menu_relayout's Locator arm
+                                ; loads menu_loc_name WITHOUT reading this
+                                ; word: change one and change the other
     dw 0                        ; AM_ONCMD: kernel-dispatched
 %ifdef KERN_BIG
     dw 2                        ; AM_COUNT: File and Sticky Apps (SPEC.md

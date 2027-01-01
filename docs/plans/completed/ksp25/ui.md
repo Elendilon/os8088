@@ -1,5 +1,25 @@
 # ksp25 agent "ui" - the UI task, the menu bar, the toast, the progress widget
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+All of IN HAND is committed as one batch. Re-read hunk by hunk against the
+callers: `ui_cmd_reboot` never returns; `app_close_now` keeps AX on every arm
+(the posted ladder now reads it); `ext_e_menu` keeps AX = the width;
+`menu_popup`'s count is at least 1 at the new loop; `menu_pull` has two callers
+and both bank the five registers; `wm_su_precover` keeps DX, which `ui_drag`
+now holds across `wm_dg_precover`. Gates: the four builds (hotpar green),
+stkbalance 0 (the SKIPF1 over a `popf` included), ovlchk (menu_init's far jmp
+accepted), checkdocs.
+
+| kernel | `.text` | `.cold` | resident | `.ovl` |
+|---|---:|---:|---:|---:|
+| kern_big / kern_mega | -178 | -8 | **-186** | -18 |
+| kern_emu | -176 | -8 | **-184** | -18 |
+| kern_small | -140 | -8 | **-148** | -18 |
+
+`ui_drag` banks AX, BX, CX and SI round `wm_dg_precover`, which (wm-a) spends
+DI as well: ui_drag holds nothing in DI there.
+
 Kernel size pass 25 (`docs/plans/completed/ksp25/BRIEF.md`), section 2's `ui`
 row: `kernel/ui.inc`, `kernel/menu.inc`, `kernel/toast.inc`,
 `kernel/fprog.inc`. Branch `ksp25-ui`, base `f04724c0a` (build 897).
