@@ -829,15 +829,16 @@ ffv_lstale:
 ; ffv_dunder - the other display's rows that a loose thing's box lies on: AX = the first x 2, DX = the last x 2, and
 ; 2; none, AX = 0FFFFh. Clobbers BX, CX, SI, DI
 ffv_dunder:
-    mov ax, 0FFFFh
-    xor dx, dx
-    cmp byte [ffv_lon], 0
-    je .r
     mov bl, [ffv_dcur]
     xor bl, 1
     xor bh, bh
     shl bx, 1
     shl bx, 1
+.at:                            ; (BX = 4 x a display)
+    mov ax, 0FFFFh
+    xor dx, dx
+    cmp byte [ffv_lon], 0
+    je .r
     mov si, ffv_ls
 .s:
     cmp byte [si + LS_ON], 0
