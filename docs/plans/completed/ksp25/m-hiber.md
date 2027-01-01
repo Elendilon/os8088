@@ -1,5 +1,21 @@
 # ksp25 agent "m-hiber" - HIBER.DRV (`.modh` / `.modhb`)
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+All of IN HAND is committed as one batch. Proof: the differential harness
+(`t1.py`) on kern_big and kern_mega, every module entry, `hbm_wake` and the
+inner routines. The only differences are the explained ones: `[hb_xseg]` zeroed
+before its free instead of after, and CX/SI junk a callee does not read. (On
+kern_mega the harness seeds `k_kcode`, a constant the hop reads; it was given
+its value.) Gates: `make`, `make emu`, `make mega`, stkbalance 0, ovlchk,
+checkdocs. No resident byte moves.
+
+| module, kernel | image | file (packed) |
+|---|---:|---:|
+| HIBER.DRV, kern_big | -141 | -42 |
+| HIBER.DRV, kern_emu | -141 | -43 |
+| HIBER.DRV, kern_mega | -185 | -55 |
+
 Kernel size pass 25, branch `ksp25-m-hiber`, cut from `f04724c0a` (build
 897). MODULES agent: the module half of `kernel/hiber.inc` (line 936 to the
 end), `kernel/hbstub.inc`, `kernel/hbstage.inc`, `kernel/hbmark.inc` and
