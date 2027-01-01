@@ -42844,9 +42844,14 @@ it is in the blob: `.rerun` sets it so the Floppy page's Cylinder can tell a
 fallback from a machine that never looked). **The bar climbs from 0 again**, because the sector
 no longer counts the sectors done alongside `[left]` — it derives them,
 `KERNEL_SECTORS - [left]`, and `.reload` re-arms `[left]`. That is a word of the
-sector recovered and the honest reading besides: the second pass re-reads
-`splash.inc`'s own bytes, `spl_on` among them, so the chrome IS redrawn once —
-one mode set, one dialog — whatever a counter says. A bar frozen at 100% that
+sector recovered and the honest reading besides: the second pass re-reads the
+image, `[spl_live]` and every `vid_*` word the first tick published among it,
+and `.rerun` clears the latch the blob keeps (`spl_on`, §2.9.4) and gives
+INT 08h back, so the next tick is a first tick again and the chrome IS redrawn
+once — one mode set, one dialog — whatever a counter says. (From §2.9.4, which
+moved the latch into the blob, until kernel size pass 25 `.rerun` cleared
+neither: the kernel read `[spl_live]` = 0, set the mode over the loading screen
+and the machine was black from there to the desktop.) A bar frozen at 100% that
 then repaints itself half way is the thing that reads like a fault. `spl_tick`'s
 clamp stays as a bound on what a *caller* may pass, not as a repair for a stale
 counter.

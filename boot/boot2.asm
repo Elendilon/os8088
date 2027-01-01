@@ -501,6 +501,20 @@ boot2_entry:
 .rerun:
     mov ax, [b2_spt]
     mov [b2_runmax], ax
+    mov byte [spl_on], 0        ; THE LOADING SCREEN STARTS AGAIN (SPEC.md
+    call spl_unhook             ; 18.93.1). Its latch is in this blob, which
+                                ; the second load does not touch; [spl_live]
+                                ; and every vid_* word the first tick
+                                ; published are in the image, which it does.
+                                ; So the next tick is a FIRST tick: it
+                                ; publishes them, sets the mode and draws the
+                                ; chrome - and its spl_hook chains to the
+                                ; BIOS's int 08h, which the swap puts back.
+                                ; Off before .reload, so no IRQ0 frame runs
+                                ; on the words the head is landing on. Without
+                                ; the pair the kernel read "no splash" and the
+                                ; screen was black from there to the desktop
+                                ; (kernel size pass 25, +8)
     mov sp, B2_STACK
     jmp .reload
 %endif
