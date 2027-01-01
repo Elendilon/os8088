@@ -895,19 +895,12 @@ dos_mem_arena:
     cmp byte [dos_keepc], DOS_MEM_WHOLE
     je .whole
 
-    ; --- ARM 0: the kernel's own answer, plus what the boxes would hand back --
-    mov ax, DOS_PG_FLOOR            ; AH = MEMC_WHATIF, AL = the level, which is
-    call OSAPI_MEM_COMPACT          ; the floor dos_run will set - ON EVERY RUNG
-                                    ; of the dial now (SPEC.md 18.95.8), so this
-                                    ; no longer picks between two levels. The
-                                    ; what-if reads its level from AL rather
-                                    ; than from the task's floor the way
-                                    ; OSAPI_MEM_AVAIL does
-%ifdef DOS_SETPART
-    add ax, [dos_spwall]            ; ...PLUS what the page's own code walls
-%endif                              ; off while it is held (SPEC.md 96.32.2.3.1)
-    call dos_cache_give             ; ...PLUS what the dial hands back out of
-    add ax, cx                      ; the cache, which is the one term the
+    ; --- ARM 0: the kernel's own answer, less what the dial keeps, plus what
+    ; the boxes would hand back ----------------------------------------------
+    call dos_mem_top                ; AX = KB (SPEC.md 96.36.3.2): the largest
+                                    ; run with the page's own code gone and the
+                                    ; read-ahead at the width the launch will
+                                    ; leave it
 %ifdef DVW
     cmp byte [dos_mwin + OS88UI_CK_ON], 0   ; **A WINDOW'S FIGURE** (SPEC.md
     je .full                        ; 96.32.2.4): no driver comes out for it
@@ -928,11 +921,6 @@ dos_mem_arena:
     add ax, DOS_WTAILKB             ; that region never holds part 1, so the
 .nohead:                            ; program gets its KB as well (floor)
 %endif
-                                    ; what-if cannot see: it was asked at a
-                                    ; floor that counts the window as KEPT, and
-                                    ; the dial is about to narrow it. Auto
-                                    ; answers 0 here, which is right - it
-                                    ; commands nothing
     ; ...AND AN UNTICKED BOX IS A DRIVER THAT WILL NOT BE THERE (96.36.7) -
     ; **ASKED OF THE ROUTINE THE LAUNCH ITSELF ASKS** (SPEC.md 96.36.7.3).
     ; This used to read the two check boxes directly, which is the same
@@ -1061,41 +1049,83 @@ dos_line:
     ret
 
 ; -----------------------------------------------------------------------------
-; dos_cache_give - the KB the dial is going to hand back out of the cache
-; out: CX = the KB, 0 = none; every other register preserved
+; dos_mem_top - what a launch's claim would be served, before the boxes' terms
+;               (SPEC.md 96.36.3.2)
+; out: AX = KB; BX, CX, DX spent
 ;
-; The one term arm 0's estimate cannot get from the what-if. `OSAPI_MEM_COMPACT`
-; is asked at `DOS_PG_FLOOR`, which counts the read-ahead window as KEPT - and
-; that is right, because the dial usually keeps some of it. What the dial gives
-; up is the difference between the two widths, and it is computed as two KB
-; figures rather than one width: `ceil(a * 4.5) - ceil(b * 4.5)` is not
-; `ceil((a - b) * 4.5)` when one of them is odd (7 and 2 agree at 23, 2 and 1
-; disagree at 4 against 5), and a figure that is 1 KB over is a promise the
-; claim does not keep.
+; **THREE QUANTITIES ASKED AT ONE INSTANT, IN PARAGRAPHS.** The figure used to
+; be a what-if that counted the read-ahead as kept, plus the page's wall as it
+; was priced when the page was READ, plus the difference between two widths:
+; three readings at three moments, each rounded to a KB. A cache shed between
+; them, or a claim born under the page's code after it was priced, went into
+; the sum twice. So the what-if is asked at MEM_LVL_TOP, where every cache is
+; free whether it is held or not, and what the launch will KEEP comes off it.
+;
+; **THE PAGE'S CODE IS EXCUSED BY DECLARING IT MOVABLE ROUND THE WHAT-IF**,
+; which plans and moves nothing: the plan then packs the claim like any other
+; and owes back its size alone, wherever it stands. The proc is never called;
+; the claim is PINNED again before anything can claim (SPEC.md 96.32.2.3).
+;
+; kern_small packs nothing and refuses the declaration (SPEC.md 66.0), so a
+; claim's PLACE is the whole question there: it keeps the wall priced at the
+; fetch and the level that leaves the read-ahead standing where it is.
 ; -----------------------------------------------------------------------------
-dos_cache_give:
+dos_mem_top:
+    call dos_cache_ask              ; AX = the width held now, in chunks
+    mov bl, [dos_cache]
+    cmp bl, DOS_CA_AUTO
+    je .auto                        ; Auto commands nothing: what is held stays
+    xor bh, bh
+    mov bl, [bx + dos_ca_runs]      ; BX = the chunks the launch will keep: the
+    or ax, ax                       ; dial's, or what is held where that is
+    jz .keep                        ; less - the kernel's own two bounds hold
+    cmp bx, ax                      ; it down and this cannot lift them - but
+    jbe .keep                       ; a cache that was SHED is solved afresh
+.auto:
+    mov bx, ax
+.keep:
     push ax
     push bx
-    push dx
-    xor cx, cx
-    cmp byte [dos_cache], DOS_CA_AUTO
-    je .out                         ; Auto commands nothing, so nothing moves
-    call dos_cache_ask              ; AX = what is held now...
-    call dos_rah_kb
-    mov dx, cx                      ; DX = what it costs
-    mov bl, [dos_cache]
-    xor bh, bh
-    mov al, [bx + dos_ca_runs]      ; ...and what the dial leaves standing
-    xor ah, ah
-    call dos_rah_kb
-    sub dx, cx
-    mov cx, dx
-    jnc .out
-    xor cx, cx                      ; a dial ASKING FOR MORE than is held frees
-.out:                               ; nothing - the kernel's own two bounds are
-    pop dx                          ; what held it down and this cannot lift
-    pop bx                          ; them (SPEC.md 18.95.8)
+%ifdef DOS_SETPART
+    mov dx, [dos_spdoor+2]          ; the page's code...
+    mov ax, 1
+    call OSAPI_MEM_MOVABLE
+    jc .small
+%endif
+    mov ax, (MEMC_WHATIF_P << 8) | MEM_LVL_TOP
+    clc
+    call OSAPI_MEM_COMPACT          ; AX = paragraphs (BX = the total: spent)
+%ifdef DOS_SETPART
+    push ax
+    xor ax, ax
+    call OSAPI_MEM_MOVABLE          ; ...pinned again
     pop ax
+    add ax, SP_PARA
+%else
+    jc .small
+%endif
+    pop bx                          ; BX = the chunks that come off it
+    pop cx
+    jmp short .less
+.small:
+    mov ax, DOS_PG_FLOOR            ; AH = MEMC_WHATIF, AL = dos_run's floor
+    call OSAPI_MEM_COMPACT
+%ifdef DOS_SETPART
+    add ax, [dos_spwall]            ; (SPEC.md 96.32.2.3.1)
+%endif
+    mov cl, 6
+    shl ax, cl
+    pop bx
+    pop cx
+    sub bx, cx                      ; ...the HELD width is off it already, so
+.less:                              ; only the change is owed, either way round
+    xchg ax, bx
+    mov cx, 288                     ; a chunk's paragraphs: 4,608 bytes
+    imul cx                         ; (DX is the sign alone: 7 chunks at most)
+    sub bx, ax
+    xchg ax, bx
+    mov cl, 6
+    shr ax, cl                      ; rounded DOWN once, as dos_avkb's is
     ret
 
 ; -----------------------------------------------------------------------------
@@ -1242,7 +1272,7 @@ dos_paint_mem:
     push di
     call dos_mem_org                ; [dos_mx]/[dos_my] = the block's top-left
 
-    ; **THE FIGURES BEFORE THE FIGURE THEY ARE TERMS OF** (SPEC.md 96.36.3.1).
+    ; **THE FIGURES BEFORE THE FIGURE THEY ARE TERMS OF** (SPEC.md 96.36.3.2).
     ; dos_mck_place reads the three class words the arena is a sum of, and it
     ; DRAWS NOTHING - it is rects and literals - so it sat two blocks below,
     ; where the boxes it places are. That made the FIRST paint of a fresh
@@ -2156,6 +2186,9 @@ dos_lnk_hdr:
     dd 0                            ; Reserved2
     dd 0                            ; Reserved3
 DOS_LNK_HDRLEN equ $ - dos_lnk_hdr
+%ifdef DOS_SETPART
+SP_PARA equ (($ - sp_base + 511) / 512) * 32    ; the part's claim, which the
+%endif                              ; heap counts in 512s (dos_mem_top)
 %if DOS_LNK_HDRLEN != LNK_HDR
  %error "the Shell Link header is 76 bytes and this template is not"
 %endif

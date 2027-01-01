@@ -1845,10 +1845,15 @@ dos_run:
 .kept:
     mov [dvw_cap], ax
 %endif
-    cmp byte [dos_cpw], 0
-    jne .ask                        ; on the wake the heap IS packed, so plain
-                                    ; avail is exact and posting again is how a
-                                    ; program spins (SPEC.md 66.4.3.2)
+    cmp byte [dos_cpw], 2
+    jae .ask                        ; on the wake the heap IS packed - unless a
+                                    ; neighbour's worker was inside a call when
+                                    ; the pass ran, which pins its region and
+                                    ; asks nobody to park (SPEC.md 96.35.6). So
+                                    ; the same question is asked ONCE more, and
+                                    ; the second wake takes what there is:
+                                    ; posting for ever is how a program spins
+                                    ; (SPEC.md 66.4.3.2)
     cmp word [DOS_ACAP], 0
     je .unmount                     ; NO CAP: we want the maximum, so the
                                     ; question is only whether a pass adds any
@@ -1873,6 +1878,8 @@ dos_run:
     jbe .ask                        ; no - claim what is there
     jmp short .post
 .capmax:
+    cmp byte [dos_cpw], 0
+    jne .ask                        ; (a wake takes what there is)
     cmp ax, [DOS_ACAP]             ; a cap: could a pass even fill it?
     jb .lift                        ; no, and nothing else will either - CF is
                                     ; set, and .lift keeps it
@@ -1887,7 +1894,7 @@ dos_run:
                                     ; or the window is not ours. Carry on with
                                     ; the heap as it is rather than waiting for
                                     ; a wake that is not coming
-    mov byte [dos_cpw], 1
+    inc byte [dos_cpw]              ; the wakes this launch has asked for
     mov byte [dos_state], DST_CPWAIT
     jmp .outq                       ; **RETURN.** The pass cannot run while we
                                     ; are executing in the region it is going
@@ -12894,6 +12901,14 @@ dos_sp_get:
     push ax                         ; claim, against the one after it below
     mov si, dos_setrow
     call dos_pself0                 ; DX = the claim, CX = the part's length
+    jc .got
+    xchg ax, cx                     ; **CUT TO THE PART** (SPEC.md 96.36.3.2):
+    add ax, 15                      ; op_self claims the read's whole clusters,
+    mov cl, 4                       ; which is the VOLUME's size and not this
+    shr ax, cl                      ; code's - 5K off a floppy, 17K off a disk
+    mov bl, MEMP_REGROW             ; of 8KB clusters - and dos_mem_top counts it
+    call OSAPI_MEM_P                ; at its length (a shrink stays put: CF = 0)
+.got:
     pop cx                          ; CX = the what-if with no part held
     jc .no
     mov ax, DOS_PG_FLOOR            ; ...and with it: a PINNED claim, so the

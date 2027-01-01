@@ -13375,6 +13375,22 @@ SOAK = [
         "part); the .ready pin removed -> 4 (MC_RLOC 3C86 while it runs)",
         needs=("marty",), serial=True,
         wants=("build/DOSHELLO.COM", "build/notepad.o88")),
+    Row("doskept", "soak", py("tests/doskept.py"), 45.0,
+        "DOS IS HANDED WHAT SETUP PROMISED, with kept modules on the heap "
+        "(SPEC.md 66.10.7, 96.36.3.2; the field's 286: 545K promised, 470K "
+        "handed). The Control Panel opened and closed leaves its images KEPT "
+        "at the top of the heap; DOS's region loads under them, and the "
+        "posted compaction used to pack them above it, where no shed can "
+        "reach once DOS is running. Five states of one boot - the first "
+        "launch, Auto, the 9K dial, the read-ahead shed as Setup opens, the "
+        "Task Manager over Setup - and in each the page's figure and the next "
+        "launch's arena must be the SAME number, with no cache above DOS's "
+        "region while the program runs. SEEN RED on the tree before the fix: "
+        "450K handed for 469K promised, 461/469, 484/492, 484/524, 469/477. "
+        "box-doskept is the field machine's: the mr286, its HMA and a Sound "
+        "Blaster",
+        needs=("marty", "nasm"),
+        wants=("build/os8088-360.img", "build/kdos/DOS.O88"), timeout=600),
     Row("dosarena", "soak", py("tests/dosarena.py"), 30.0,
         "THE DOS ARENA'S UNMOUNT-AND-COMPACT (SPEC.md 96.35, 51.11.1, 66.4.3): "
         "SOUND.DRV is ~14KB at the TOP of the heap and DOS unmounts it, "
