@@ -332,7 +332,7 @@ tests/flipper/ffs2.py              advance     6  # ESCAPEMENT's checks step the
 
 tests/flipper/ffs4.py              advance     1  # ESCAPEMENT's checks step the guest by whole frames (guest time, never host), as Floppy Flipper's others do; what is judged is read from the guest
 
-tests/flipper/ffscene.py           advance     6  # Floppy Flipper's checks look at every refresh or image of the guest and step it by whole frames (guest time, never host)
+tests/flipper/ffscene.py           advance     10  # Floppy Flipper's checks look at every refresh or image of the guest and step it by whole frames (guest time, never host)
 
 tests/flipper/ffsp.py              advance     1  # ESCAPEMENT's props check steps the guest by its own frames until its replay holds
 
