@@ -93,9 +93,12 @@ ffox_props:
     xor al, ah
     and al, FFI_LEFT | FFI_RIGHT
     jz .none
-    mov cl, 55h                 ; (what is on one of that side's goes first: before the
-    test al, FFI_LEFT           ; flipper has moved it is the plate back and no more. CH = those
-    jnz .left                   ; that have one, which ffox_loose knows)
+    mov cl, 0FFh                ; (what is on one of that side's goes first: before the
+    cmp al, FFI_LEFT | FFI_RIGHT ; flipper has moved it is the plate back and no more. CH = those
+    je .left                    ; that have one, which ffox_loose knows)
+    mov cl, 55h
+    test al, FFI_LEFT
+    jnz .left
     shl cl, 1
 .left:
     xor ch, ch

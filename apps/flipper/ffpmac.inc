@@ -274,7 +274,8 @@
     ret
 %%hit:                          ; SOLID, and the map's own cell (no patch can
     mov al, [es:bx]             ; be the reason): straight to the bounce,
-    mov byte [ffp_half], %3     ; with no second look. It answers CF = 1, ZF = 1:
+    mov ah, %3                  ; with no second look. It answers CF = 1, ZF = 1:
+    mov [ffp_half], ah
     mov bx, %2                  ; the move is made
     jmp ffp_mhit
 %endmacro

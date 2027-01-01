@@ -563,6 +563,9 @@ def look(card):
     return True
 
 
+HOLD = 1250                     # the race's shortest, x 17 clocks: with it half of its hundred come before the blank (1900 before 126.25's sound in the wait)
+
+
 def race(broken=None):
     """THE BLANK BEGINS WHILE A BANK IS PUT TOGETHER (FLIPPER-SPEC 120.20): the view sent out of the top end again and again, the engine held a little longer each time between its look at the
     blank and the flip, and the first frames behind each judged. The sixteen lines of the sky with the low end's colours in them are what is looked for."""
@@ -575,7 +578,7 @@ def race(broken=None):
         if broken == "race":                       # (the flip goes out whether or not the blank has begun)
             m.write(g.vat("ffv_sflip.out"), b"\xC3")
         # `call ffe_vout`, the first behind ffe_ahead, goes by a loop in the test's own inputs, which no replay uses here
-        b, at, vout, stub = m.read(g.ebase, 0x8000), g.e["..@ffe_r_ahead1"], g.e["ffe_vout"], g.e["ffe_tin"] + 128
+        b, at, vout, stub = m.read(g.ebase, 0x8000), g.e["..@ffe_r_ahead1"], g.e["ffe_vout"], g.e["ffe_tin"] + 112
         while b[at] != 0xE8 or (at + 3 + struct.unpack_from("<h", b, at + 1)[0]) & 0xFFFF != vout:
             at += 1
         m.write(g.ebase + stub, b"\xE8" + struct.pack("<H", vout - stub - 3 & 0xFFFF) + b"\xB9\1\0\xE2\xFE\xC3")
@@ -589,7 +592,7 @@ def race(broken=None):
             s, low = m.status(), i // 6 & 1
             if m.lin(s["cs"], s["ip"]) == pose:
                 m.write(g.eat("ffe_cam"), struct.pack("<H", 207 if low else 6))
-                m.write(g.ebase + stub + 4, struct.pack("<H", 1900 + 12 * tot if low and i % 6 == 0 else 1))
+                m.write(g.ebase + stub + 4, struct.pack("<H", HOLD + 12 * tot if low and i % 6 == 0 else 1))
                 continue
             st, older = g.state(), st
             pic.note(st)
@@ -600,7 +603,7 @@ def race(broken=None):
                     m.advance(frames=1)
                     obs, pic.slow = pic.observed(m), LATEST
                     if ffs1.Picture.either(pic, obs, st, older)[1] > 1500:
-                        bad.append(1900 + 12 * (tot - 1))
+                        bad.append(HOLD + 12 * (tot - 1))
                 m.bp_exec(pose, end)
             i, was = i + 1, m.status()["cycles"]
         print("  the view out of the top end %d times, %d of them late: %d with the low end's colours in the old view%s" % (tot, late, len(bad), ", held %s x 17 clocks" % bad[:12] if bad else ""))

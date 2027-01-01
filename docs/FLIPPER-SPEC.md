@@ -11427,3 +11427,317 @@ The 270 commits from where `elendilon` was cut (8d657bf1) are replayed onto `ele
 - **The help pages lift the mood on an EGA too**: by `ffv_cregs`, which writes a look for either card (124.1).
 - **"Reload tables" kept nothing on a VGA**: with `main`'s mends the VGA's module and the window's part, packed to launch soon, were 29,184 bytes by whole sectors where `FF_KEEPKB` is 28KB. Both are packed the small way in both packages now: 26,112 bytes, a disk's three clusters less, and 0.1 to 0.2 s more of a VGA's launch. `ffsize.py --keep` fails the build when a package's do not fit.
 - **EIGHT WAYS had two of the faults, and is mended with the others**: `ffow_pageq` ends in `ffg_asked`, so the display is whole again behind a word of the engine's own, and `ffoq_target` keeps SI, the camera's speeds.
+
+### 126.20 What a review of the round found (2027-01-01)
+
+All of 2619f9807..1e8503ccb read by someone who had not written it.
+
+- **The show behind a long game stood still on a VGA**: a game's reset puts the step clock to 0, and the sea's, the light's and the currents' next times were the old game's, up to four minutes on. `ffoq_new` begins them again (`ffov_new`). `ffscene.py attract`: 77, 44 and 43 changes in 5 s at the launch, 11, 36 and 11 behind a game of 20,000 steps before, 79, 44 and 44 now.
+- **Both Shifts in one image**, CGA and Hercules: what lies on a flipper was put away for the left side's alone, and the right side's paid 2k to 4k clocks each to find it (`ffocx.inc`).
+- **A stroke's `FLIP`**, one in each of its steps, went to four that have no use for it, some 2k clocks a step on a VGA; only `ffo_event` has it (`ffoc.asm`). **A fin that is not there** is told so once (`fffin.inc`).
+- `ffk2.py` let a flipper's picture be six images old where it says three; it holds with three.
+
+**As played, where the time goes** (`ffplay.py`, three games each, half refresh; late a minute):
+
+| | VGA, 6 clocks a byte | CGA | Hercules |
+|---|---|---|---|
+| Event Horizon | 4 | 8 | 11 |
+| 640K | 20 | 38 | 24 |
+| ESCAPEMENT | 18 | 45 | 35 |
+| EIGHT WAYS | **211** (134 at 2 clocks a byte) | 56 | 28 |
+
+### 126.21 The optimization round (2027-01-01)
+
+Four went over the game at once, each with its own files: EIGHT WAYS on a VGA (126.22), the engine and the model (126.23), drawing on a CGA and a Hercules (126.24), sound and displays (126.25). No model's result changed, nor any picture but for when it comes.
+
+As played (`ffplay.py`, half refresh), late images a minute, before (1e8503ccb, 126.20's table) and with all four. Before is three games each; now as it says. Games differ by a third.
+
+| | VGA, 6 clocks a byte | CGA | Hercules |
+|---|---|---|---|
+| Event Horizon | 4 / not played | 8 / not played | 11 / 6 (one) |
+| 640K | 20 / 11 (two) | 38 / 25 (three, without 126.22 and 126.25) | 24 / 10 (one) |
+| ESCAPEMENT | 18 / 11 (two) | 45 / 21 (three, without 126.22 and 126.25) | 35 / 15 (one) |
+| EIGHT WAYS | 211 / 140 (three) | 56 / 22 (three) | 28 / not played |
+
+The diver on a Hercules (`ffthere.py`, six games of 42 s, before / now): not there 4 of 100 of the time he should be, both; the longest at once 0.63 / 0.55 s, where the view comes down upon him while somebody flips. The row's half a second was too little for either: 0.7.
+
+**The shipped engine is 64,000 bytes at most, a whole number of sectors (they are all used), and EIGHT WAYS on a VGA at 454KB free has nothing to spare**: a byte over and that launch is refused. `ffmem.py vga --tables ways` says so.
+
+### 126.22 EIGHT WAYS on a VGA pays for less
+
+| the same keys, somebody flipping, late images | before | `672b01c8b`, one rule short of it |
+|---|---|---|
+| OTI-037C, three seeds | 405 | 328 |
+| PVGA1A, three seeds | 278 | 192 |
+| CGA, Hercules, two seeds each | 51, 53 | 40, 46 |
+
+As played (`ffplay.py`, three games, OTI-037C): 211 late a minute before, 164 now; 40.3 and 33.3 of 100 in a flip. Games differ by more than that, and three of `ffwhole.py --busy` showed nothing.
+
+Figures are `ffclocks.py --mode flipping` on an OTI-037C (`FF_WAITS=oti037c`) unless they say otherwise: the same keys, 2,817 images of play of seeds 5, 11 and 31.
+One build's late images differ by about ten of a seed's 120 from run to run.
+
+#### An image that is done just before its sync shows first
+
+Every table, every card (`ffeng.asm`, `..@ffe_t_mid`). Between the last of an image's work and the start address lay what the next image is to be given (`[ffe_need]`), a look whether the first
+rise is past, the wheel, the displays' late pass and the rows ahead: 4.9k clocks when none of them had time for anything. Of 1,367 late images in three games 361 had been composed in those last 5k clocks.
+Under `FFE_HURRY` counts from the sync, 1,600, which is the least that any of them keeps, the card has the start address first (a VGA; a ring card goes straight to the wait), and the rest is reckoned behind it with the clock that was read before.
+
+#### The cast on a VGA (`ffocv.inc`)
+
+- **Its colours are told before anything is drawn** (`ffov_drawn`, `ffo_props`): they are told whatever there is, and were 4k to 8k clocks nobody had reckoned with.
+- **What a thing takes is an OTI-037C's**, nine times of ten, and holds for the PVGA1A, which is quicker: his mouth 14k clocks, a loose thing 39k, its cell alone 20k, the rest of it 20k.
+- **An image that is late has till the next sync and no longer** (it was given 68k clocks whatever the hour), and one in which a page is being drawn is not late for that (its 4,500 counts were taken off before the question).
+- **Nothing is begun in the image that copies a page to the display in the view**, but for whom the ball has met, and the diver when he has waited as long as he may.
+- **Nobody stands longer than he did.** The diver waits no longer behind a flipper than else, and no longer for the second half of a move that was forced; one who stands waits 12 images and then goes, whatever the time; his head waits two.
+  With no limit on who stands 300 images were late and not 328, and the boy stood for 0.97 s once: the two counts differ by little more than chance.
+- **His head under the board goes in the image whose view has his eyes**, whatever that image has (`ffov_drawn`).
+
+#### The cast in RAM is the test build's (FLIPPER-SPEC 121)
+
+`ffcast.inc`, its spine part and `ffe_ahead`'s are under `FF_TEST`: no table that ships has one. 1.2KB of `FLIPPER.O88`; the module's claim is what it was, for the writer lay in the cover's room.
+
+#### Tried and left: a page by lots and in two goes (branch history, `228db31f6`)
+
+Of 76 images in the replays ("played" and flipping, OTI-037C) that had over 35k clocks of display most were writing the display OUT OF THE VIEW: a page on its way has `FFE_DLCHUNK` in every third image, whatever that has, and that is 48k clocks there.
+It was made to write that one in lots of 24k and 12k, and to copy to the one in the view in two goes, the upper half before the compose and the lower behind the next image's ball. Late images that had over 15k of display went from 64 to 46, and all late images
+from 120 to 122 as played and from 317 to 322 flipping: what one image no longer had, two others had. In two games with the two goes alone parts of two pages were seen for 28 ms at the worst, as before. Nothing gained, so it is out.
+
+#### What raised the late images
+
+The same keys (seeds 5 and 11, flipping, OTI-037C) on `e4f366f5b`, the commit before `ffocv.inc`, on the code this round began with, and on `672b01c8b` one rule short of it. Thousand clocks an image, in the mean:
+
+| | before the cast of 126 | the round's beginning | now |
+|---|---|---|---|
+| late, of 1,813 | 163 | 296 | 236 |
+| an image | 108.1 | 114.3 | 113.9 |
+| the table's walk: who looks how, the draws, the colours told | 15.7 | 18.7 | 18.8 |
+| poses (`ffe_poses`) | 1.8 | 3.9 | 3.8 |
+| what goes to the glass behind the sync (`FFV_BALLW`) | 7.0 | 9.5 | 9.6 |
+| `ffe_play`, in the steps | 4.2 | 6.4 | 6.4 |
+
+So 6k clocks an image more, and not one thing: three of them are the cast (3k in its walk, 2.5k in the cells it pays), and as many are the engine's, which changed between the two as well: whose flipper is shown when, and how many steps an image takes.
+
+### 126.23 The engine and the model pay for less
+
+What changed in `ffphys.inc`, `ffpmac.inc`, `ffeng.asm` and `fffin.inc`; no value of any model
+changes, and no picture.
+
+#### What changed
+
+- **A stroke from rest is read from a list** (`ffp_flippers_move`). A flipper that leaves an end of its swing standing
+  has the same rates every time: `ffp_setup` works them out once, up (`ffp_fup`) and back (`ffp_fdn`), each with the
+  address of the next; the last is its own next. `[ffp_fst]` is where in the list a flipper is, 1 when it stands, 0 when
+  the model's rule is to be asked: for a stroke turned on its way, and for one the ball slows (`ffp_flipper_cap` writes
+  0 where the cap's rate is under `W_UP`). A list is begun where the key changes (`.keys`), and past an end comes one
+  rate of 0 (`ffp_fz`), with which the flipper stands. Places are added up, never kept. The flipper's words are read by
+  a byte's distance from `[ffs_fp]`, so `ffp_swg` and `ffp_fst` stay right in front of `ffstate.inc`: elsewhere it
+  assembles to the same with two bytes of distance, and is longer and slower.
+- **A pose without MUL and DIV** (`ffe_poses` `.pose`): the product by shifts, the quotient, 5 at the most, by
+  subtracting. It takes tables with 5 or 6 poses a flipper, which are all there are. Which Shift a flipper is on is read
+  (`ffp_fkey`, eight places now; `ffe_homes` fills them for a table with eight).
+- **A look at the clock** (`ffe_play` `.looks`) has the clock's lines in `ffe_wnow` itself and keeps its figures in
+  registers. Where there is room for this step and the next at `FFE_SURE` each, the look before the next is not made;
+  the one after it halves what the two took. A strike cancels that, as it cancels "sure of all of them".
+- **Fins** (`fffin.inc`): how many steps to an end is a byte's division where the answer fits; which way one that goes
+  either way goes is decided by the high parts' products where they come to 32,768 or more (two units from its line:
+  the low bytes' are 32,640 at the most).
+- **Bytes**: a fast ball's first half move calls the whole move's lines (`ffp_mfast0`, `[ffp_hm]`; 230 bytes for some 95
+  clocks in such a step, by the count); `ffp_fnorm` has one pair of sums for both sides (the other side is `TCOS` with
+  its sign turned); `ffp_at`, `ffp_take` and the copies round `ffp_move` are one `MOVSW` run; what `FFE_INIT` has just
+  made 0 is not written again by `ffp_setup`; and the box that does not fit the flipper (`FBOX_FIT` off) is gone:
+  `fftable.py` refuses a model that asks for it, as `ffk640.py` and `ffesc.py` do.
+
+#### Counted and left
+
+- **Refusing the other lower flipper's test before its multiplies.** 60,000 steps of Event Horizon's model: of the tests
+  in a stroke 15% are out of the flipper's reach, and a third of those still have to say which side of it the ball is on.
+  The compares cost the strikes what the rest would save.
+- **The product across put off until the one along says "on the flipper"**: 22% of a stroke's tests are off an end; the
+  two products saved there are what the other 78% pay for keeping the first one.
+- **Flippers out of the view keep `ffe_poses`' walk alive while a Shift is held** (some 2k clocks by the count). Writing
+  their place as "told" would change which picture one that comes into the view in mid-stroke has. Keeping the last
+  walk's places and passing it over when nothing moved is exact, and wants some 135 bytes. By the recorded games it
+  would answer in 7% of EIGHT WAYS' late images in a flip on a VGA, 0.8% on a CGA and none of 41 of 640K's: 0.1k a late
+  image in the mean. Not done.
+- **The wait for the first rise at half refresh on the ring cards** (`ffe_kwait`, `ffe_vrmid`): not touched in this round.
+
+### 126.24 Drawing on a CGA and a Hercules
+
+Every clock below is a replay's (MartyPC): one game a card, the same images on both builds.
+
+#### What a late image is late by
+
+Of 2,604 late images in the base's 24 games (ffplay.py, half refresh), 18 to 32 of 100 were over by nothing to speak of (52 on
+Event Horizon's CGA), 36 to 49 by less than 4k clocks (79 there) and 53 to 65 by less than 10k (88). Each 2k clocks off a late image
+is worth 6 to 10 late images in 100.
+
+**Rows ahead are no cause.** They began behind the missed deadline in 2,255 of the 2,287 late images that had them; in the other 32 they ran 2k clocks past it at the most.
+
+#### What changed
+
+- **The sprites the picture is behind for are walked once for the ball** (`ffv_under1`, `[ffv_ul]`), not once by `ffv_fresh` and again by `ffv_sover` for each
+  box. `ffv_fresh` itself reads its list and moves nothing up to the first entry it wants.
+- **The ball's old box goes from the picture to the ring** (`ffv_mkold`, `BX_BUF` 0) and is not made in a buffer, when no sprite the picture is behind for lies on it,
+  no loose thing is about, and it lies in one of a Hercules's claims. `ffv_boxw` has a block a width for each of the two steps, and a block goes round by itself.
+- **Flippers' code for more than neighbours** (`ffpcode.inc`, `.more`). On the three tables with six poses, 23 to 48 changes of 100 are not to the next pose. Behind the
+  neighbours' code, as far as the claim has room: 0-2, 3-5 and 2-5, and on a Hercules 0-3. On a CGA 0-3 is ESCAPEMENT's alone (187 of its changes, 30 of 640K's, one of Event Horizon's).
+  No claim is larger for it. Without the claim everything is as it was.
+
+#### Built, measured and taken out
+
+- **Code for a change that is asked for, made in spare time.** The claim filled with pairs seen once; the writes behind the flip cost what they had.
+- **Props by spans of eight lines.** ESCAPEMENT's wheel, pendulum and hour hand differ in 74, 36 and 30 of 100 bytes by spans, but change seldom: 0.2k clocks an image in all, by each prop's own number of changes.
+- **Runs of equal words in the view's rows** (126.7 refused them by a sum): by pixel, one run a row saves 9 of 100 of EIGHT WAYS' row clocks and 1 to 3 of the others'.
+
+- **A loose thing's move after 20 images that somebody flipped in, and not 20 that had no time alone.** One flipping game a card: 357 moves for 363 on a CGA and 311 both ways on a Hercules, the
+  longest wait 23 and 36 images both ways, a Hercules's images over two refreshes 14 for 12. What keeps a gull standing is not that count.
+
+#### Measured
+
+As played (ffplay.py, half refresh, seeds 21, 11, 5), late a minute and late of 100 in a flip, before / now:
+
+| | CGA | Hercules |
+|---|---|---|
+| ESCAPEMENT | 45, 9.8 / 30, 7.3 | 35, 6.9 / 20, 4.4 |
+| 640K | 38, 10.3 / 31, 6.6 | 24, 7.0 / 24, 6.0 |
+| EIGHT WAYS | seeds 21 and 11 alone: 64, 12.9 / 30, 6.5 | not played: the host stalled |
+| Event Horizon | not played | not played |
+
+ESCAPEMENT's launch: a CGA 17.82 s / 18.19 s, a Hercules 22.96 s / 23.39 s. With 454KB free all four tables launch and play on both cards.
+
+#### For the owner: how fast the view goes
+
+Late images a slower chase would have had in time, by the base's games; rows put off to the next image are not counted against it, so these are the most it can win.
+
+| lines an image at most (now 28 on a Hercules, its own lines; a CGA goes 12 to 16 and seldom 24) | EIGHT WAYS | ESCAPEMENT | 640K | Event Horizon |
+|---|---|---|---|---|
+| Hercules, 24 | 9% | 15% | 14% | 25% |
+| Hercules, 20 | 16% | 27% | 24% | 42% |
+| CGA, 12 | 11% | 16% | 20% | 46% |
+
+### 126.25 Sound and displays: where their time falls
+
+Clocks are MartyPC's, 4.77 MHz, the ball at half refresh, a Sound
+Blaster whose AdLib passes for an OPL3 (a real OPL2 is 460 clocks a register more).
+
+#### What it was
+
+An image's sound was made behind its flip, which is the next image's time: EIGHT WAYS on a VGA, 2,019 images of a game,
+9.6k clocks in the mean, 19.8k at 90 of 100, 35.9k at the worst. By part, of 9.6k: the driver 2.2k and the kernel's door
+to it with the interrupts 1.3k; the sequencer and the batch 5k. ("spine fs_owed" in ffplay.py's tables is SOUND.DRV:
+it lies behind the spine's last symbol.) The image that made the sound then waited for its retrace, 30k to 60k clocks in
+most; and one that was late waited for the third.
+
+#### A frame's sound in its own wait (`ffdisp.inc` `ffe_snda`, `ffe_sndo`; `flipper.asm` `ff_sndcb`; `ffsnd.inc` `fs_ahead`)
+
+Behind an image's work and the wheel, before the displays' late pass (but for a page that is on its way, below), in
+goes, each begun only where the clock says it ends `FFE_NEAR` (1,536 counts) before the rise:
+
+1. the song the state wants (`FFTH_MUSWANT`; `ffe_mwant` leaves it out behind the flip, `[ffe_mwd]`);
+2. the frame's events heard and its sub-ticks stepped. The period is known though the frame is not over: two refreshes,
+   or three when the second rise has gone by. The spine says what it may take (`FF_AHSTEP` and on: a row's reads by the
+   channels that have one);
+3. the AdLib's batch made, by the voices it is owed for;
+4. the batch SENT when `[ffe_sndw]` counts are left, 1,900 and 344 a register: a real OPL2's waits and a timer's
+   interrupt. So always at one distance from the rise, some 3 ms sooner than it was, and the song keeps its time.
+
+What has no time is done behind the flip, as all of it was. There `fs_frame` has the period that was, less what was
+taken for it: a few counts, of either sign, so `[fs_acc]` is signed. At every refresh of the ball nothing is changed
+(118.12), nor in attract, nor over a game's end. The Christmas cards assemble `ffsnd.inc` without `FS_AHEAD`: byte for
+byte what they had.
+
+**The same sound**: `tests/flipper/ffahead86.py`, on the host, plays the four tables' songs, effects, cuts, stings,
+hangs and fittings twice, as it was and with random frames of it ahead, with late frames and waits that were too short
+among them. Every register in its order, every tone, and the song's clock to the count are the same.
+
+**What it costs**: the looks at the clock and the sums, 2k to 3k clocks of an image's wait. The engine is at most 64,000
+bytes, a whole number of sectors: one byte over is 512 more of every launch, and EIGHT WAYS on a VGA at 454KB free is
+then refused ("wants 323, has 322"). `ffmem.py vga --tables ways` says so.
+
+#### A page on its way has the wait before the sound (`ffeng.asm`, `..@ffe_t_snda`)
+
+With the sound always first a display came late: what the sound left was under the least a page's next piece asks for,
+image after image, and a page went on by its forced turns alone, one piece in four images; one that stood and had a
+figure to change waited twelve for each look. `ffo3.py vga`, the same 8,165 images, how many images the layer's words are
+behind what is said:
+
+| EIGHT WAYS, PVGA1A | 13 and more | over half a second (18 and more) | the worst | late images |
+|---|---|---|---|---|
+| before the round (1e8503ccb), two runs | 25, 26 | 2, 6 | 18, 21 | 182, 184 |
+| the sound always first, two runs | 103, 125 | 35, 58 | 32, over 40 | 130 (one run) |
+| ...the same build with the sound not ahead at all | 20 | 3 | 20 | 137 |
+| the sound left out of an image whose rows had waited for two (`[ffe_dage]`) | 66 | 23 | 30 | 143 |
+| the sound left out while a page is on its way | 22 | 0 | 17 | 138 |
+| **the sound behind the page**, three runs alike | 12 | 0 | 16 | 127 |
+| ...and the faces' normals made in `ffe_sndo`, below, its guard still 1,024, two runs | 13, 18 | 0 | 17 | 134 (one run) |
+| **...as it is, its guard 2,048**, two runs | 24, 19 | 10, 7 | 27, 22 | 137, 129 |
+
+The last row's images over half a second are at 3,041 and on in one run ('stand') and at 3,110 and 3,131 and on in the other ('go0',
+'stand'), which are the places they were at before the round. One cause was read off image by image, at 3,036 to 3,050: a page that STANDS and has a
+figure to change. An image with 900 counts or more, but fewer than the figure takes, draws nothing of it and still
+sets `[ffe_dst]` to 0, so its forced turn does not come. A page on its way has a count of its own for that
+(`[ffow_over + 1]`), a standing one has none. Not mended; it would be in `ffow_draw`, a table's code, and cost the engine no byte.
+
+So it was the sound: with it alone off the counts are no worse than before the round. The round's other changes were not
+turned off one by one for that reason (`[ffe_dslow]` is 243 of 256 on this card, 5%).
+
+An image whose page is on its way (`[ffe_owns]`, which a table sets while it draws one) or whose last had no time for a
+look (`[ffe_dst]`) has the late pass first and `ffe_snda` behind it. What that leaves the sound no time for goes behind the
+flip, as all of it did. Every other image has the order it had. Late images, the same keys, flipping (`ffclocks.py`),
+before / now, and with the normals of below: on an OTI-037C 100 / 101 / 95 (seed 5) and 99 / 88 / 90 (seed 11), on a CGA
+(seed 5) 18, 9, 12 / 17, 10, 13, 15, 17 / 14.
+With the sound left out of such images and not behind the page, 116 and 114 on the OTI.
+
+It is paid for in `ffe_dline1`, which takes a line's counts once for all four kinds and gives them back in one place, and
+in `ffe_display`'s six times the wait's age: the engine was 63,984 bytes with it, 16 under its 125 sectors.
+
+#### The wait for the batch's time makes the faces' normals (`ffe_sndo`)
+
+`ffp_nfill` was called in `ffe_kwait`'s rounds and nowhere else at half refresh, and `ffe_sndo` waits that wait itself when
+there is a batch to send: on Event Horizon, a VGA, two of three flippers had their places 40 s on, where all had been there
+in 2 s, and a strike worked its normal out in its own image. A round of `ffe_sndo`'s loop makes a place as `ffe_kwait`'s
+does, while `FFE_SNDFILL` (2,048 counts) or more stay to the batch's time; all there, it is two compares. From the end of
+the launch to all places, to the second:
+
+| | VGA | CGA | Hercules |
+|---|---|---|---|
+| Event Horizon | 3 | 5 | 5 |
+| 640K | 3 | 5 | 6 |
+| ESCAPEMENT | 3 | 6 | 5 |
+
+In the first two or three of them no place is made yet. A round that makes a place is 1,000 counts and 1,945 with a timer's tick in it
+(Event Horizon, a VGA and a Hercules, 2,657 such rounds; 1,024 had been the guard first, by 1.7k clocks a place, and
+was too little), so a batch is never sent later for one: with places always to make 7 of 160 and 7 of 150 batches found no
+time in the wait, with none made 8 of 55 and 6 of 72.
+
+#### The late pass knows a slow VGA
+
+`ffe_dlate` gave `FFV_DLATE` the time there was in units timed on a card that holds the bus for nothing; `ffe_display`
+has scaled it since 123.6 (`[ffe_dslow]`). On an OTI-037C a pass wrote 39% more than fitted.
+
+#### Figures, with the other three agents' work in (0897bf7d3 / the merge)
+
+The same keys, four steps an image, somebody flipping (`ffclocks.py`), late images: EIGHT WAYS on an OTI-037C 177 / 100
+of 1,042 (seed 5) and 137 / 99 of 771 (seed 11); on a CGA 21 / 8 of 982. One build differs from itself by about ten.
+
+As played (`ffplay.py`, three games; before 240 s each at most, now 120 s): late a minute, late of 100 images in a flip:
+OTI 211, 40.3 / 140, 26.4; CGA 56, 11.8 / 22, 3.4. No stroke went from end to end with nothing between.
+
+A VGA's displays (`ffparts.py`, PVGA1A, four games of 45 s a side): parts of two pages 28 ms at the worst and 14
+before; a page the module has is all on the glass 214 ms on at the worst and 371 before, of 20 and 27 pages seen. How
+long a page takes to reach the module was not measured.
+
+Not sent in the wait: a batch that the rows ahead or the displays left no room for. On a Hercules 559 of 752 go there.
+
+#### Tried and left
+
+- **The sound keeps its counts from the displays** (`ffe_dtime` less `[ffe_sndw]`): more images had "no time", and a
+  page's forced turn made those late.
+- **A page's things drawn with less kept before the sync** (1,600, 2,800 and 3,200 counts for 4,608): no fewer late
+  images at the last, more at the first.
+- **A page's forced turn put off to the next image that can hold it**: no gain seen, and 60 bytes.
+
+#### For the owner, or another day
+
+- **SOUND.DRV's batch** (every program's): a call is 2.5k clocks before its first register, a register 900, of which the
+  write and its waits are 335 here and 794 on a real OPL2. Some 570 a register are the driver's own tests (`opl_regok`, B0h's image).

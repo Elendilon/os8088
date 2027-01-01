@@ -45,5 +45,6 @@
     FFX ffe_dtime
     FFX ffe_hot, ffe_quiet, ffe_owe, ffe_ahq, ffe_dhalf, ffe_owns
     FFX ffe_hold, ffe_nr, ffe_wpo, ffe_step, ffe_clipkd
+    FFX ffe_dage
 ; --- the test build's (FF_TEST), numbered behind all of the others
     FFXT ffe_tlist, ffe_bmy

@@ -784,7 +784,7 @@ def run(card, only=None, pictures=False, catch=None, dres=None, dump=None, half=
         w.dump = dump and dump.replace("%", card)
         sc = Script(w, R)
         end = g.eat("..@ffe_t_end")
-        m.write(g.eat("ffe_tin"), bytes(256))
+        m.write(g.eat("ffe_tin"), bytes(128))
         m.write(g.eat("ffe_tn"), struct.pack("<H", 255))
         m.write(g.eat("ffe_ti"), struct.pack("<H", 0))
         m.write(g.eat("ffe_tgo"), b"\3")

@@ -820,7 +820,7 @@ def played(card, images, shots=True, seed=0, at=None):
                 # its turn - FLIPPER-SPEC 123.6. The first picture for a tap that no image saw half a picture up)
                 want = [{(p * 5 + f["swing"] // 2) // f["swing"]} | ({1} if p else set()) for p, f in zip(fp, swing)]
                 # (and by the picture half way, 2, and at the end of its stroke though it falls again: 123.9)
-                wants = (wants + [[q | {2} for q in want[:3] + want[3:] * (first - 3)]])[-6:]
+                wants = (wants + [[q | {2} for q in want[:3] + want[3:] * (first - 3)]])[-3:]
                 asked = list(now["pose"][:first])
                 sp = T.sprites(card)                   # (one out of the view is asked for as it comes in)
                 if not all(any(a in w[k] for w in wants) for k, a in enumerate(asked) if sp[k]["y"] < now["cam"] + 200 and sp[k]["y"] + sp[k]["h"] > now["cam"]):

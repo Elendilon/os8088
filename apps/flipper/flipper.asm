@@ -53,6 +53,7 @@
 
 %include "ffabi.inc"
 %include "fftab.inc"             ; (a table's code: what ffl_v_link holds it to)
+%define FS_AHEAD 1              ; (the sound in a frame's own wait: ffsnd.inc fs_ahead)
 %include "drivers/sound/sndpkg.inc" ; SOUND.DRV's FM door (ffsnd.inc)
 
 ; SHELL: the window's content is the shell's to size (ffshell.inc ff_shopen)
@@ -209,14 +210,198 @@ ff_ksamp:
 ; is sent then (ffsnd.inc fs_send) - a tone, or an AdLib's batch - in the second image's
 ; time and not the first's. Keeps DS, ES and the stack; the rest is spent
 ; -----------------------------------------------------------------------------
+; ...OR, AH = 1, THE SOUND OF THE FRAME THAT WAITS FOR ITS RETRACE (ffdisp.inc ffe_snda): its
+; events heard, its sub-ticks stepped, and what an AdLib is to be told made, each where it is
+; certain to end in the DI PIT counts there are. DX:CX = the frame's period, known though it
+; is not over; DS:SI = the engine's [ffe_sfx], [ffe_mus], [ffe_fxl] and [ffe_fit]: FFE_FRAME's
+; own answers, and they are its answers still when it is done. What was heard of them is kept
+; (ff_ahx), and the frame's own turn leaves it out, as it does what was not done here. -> AX =
+; the counts that what there is to send is to be sent in, 0 none. AH = 2: that is sent, now
 ff_sndcb:
+    push es
     push ds
+    push ds
+    pop es                      ; ES = the engine's
     mov ds, bx
+    cmp ah, 1
+    je .step
+    ja .now
 ..@ff_t_sndb0:
     call fs_send
 ..@ff_t_sndb1:
     pop ds
+    pop es
     retf
+.now:
+..@ff_t_sndc0:
+    call fs_aheadsend
+..@ff_t_sndc1:
+    pop ds
+    pop es
+    retf
+.step:
+    cmp byte [fs_arm], FS_A_NONE
+    je .no
+    cmp byte [fs_paus], 0
+    jne .no
+    mov [ff_ahp], cx
+    mov [ff_ahp + 2], dx
+    mov ax, FF_AHSTEP           ; WHAT IT MAY TAKE, AT THE WORST: the sub-ticks...
+    cmp word [fs_fx + FSF_PTR], 0
+    je .e0
+    add ax, FF_AHFX
+.e0:
+    cmp byte [es:si], 0FFh      ; ...an effect that begins, another song...
+    je .e1
+    add ax, FF_AHFX
+.e1:
+    cmp word [es:si + 2], 0FFFFh
+    je .e2
+    add ax, FF_AHSONG
+.e2:
+    cmp byte [fs_start], 0
+    je .rows
+    or dx, dx
+    jnz .rows                   ; (three refreshes: as many sub-ticks as a row, or so)
+    add cx, [fs_acc]
+    jc .rows
+    mov dl, [fs_rtick]          ; ...and when the row that plays ends in these sub-ticks,
+.t:
+    sub cx, FS_SUB
+    jb .need
+    dec dl
+    jns .t
+.rows:                          ; each channel of four that has a note to read there, and
+    mov bx, fs_ch               ; all of them where a pattern begins with it
+    mov cl, [fs_row]
+    sub cl, [fs_rows]
+    mov ch, 4
+.c:
+    or cl, cl
+    jz .c2
+    cmp byte [bx + FSC_WAIT], 0
+    jne .c1
+.c2:
+    add ax, FF_AHREAD
+.c1:
+    add bx, FSC_SIZE
+    dec ch
+    jnz .c
+.need:
+    sub di, ax
+    jb .no
+    push di                     ; (at the least, what is left behind them)
+    inc byte [ff_ahd]
+    push ds
+    push es
+    push ds
+    pop es
+    pop ds                      ; DS:SI = the answers, ES = ours
+    mov di, ff_ahx
+    lodsw
+    stosw
+    xchg ax, bx                 ; BX, SI and DI as FFE_FRAME gives them
+    lodsw
+    stosw
+    push ax
+    lodsw
+    stosw
+    xchg ax, di
+    lodsb
+    pop si
+    pop ds
+    mov [fs_fit], al
+..@ff_t_ahd0:
+    call ff_heard
+    mov ax, [ff_ahp]
+    mov dx, [ff_ahp + 2]
+    call fs_ahead
+..@ff_t_ahd1:
+    pop di
+    mov ax, FF_AHTONE
+    cmp byte [fs_arm], FS_A_FM
+    jne .ret
+    mov ax, FF_AHMAKE           ; (by the voices that the chip has to catch up with)
+    mov cl, [fs_dirty]
+    shl cl, 1
+.v:
+    jz .v1
+    shl cl, 1
+    jnc .v
+    add ax, FF_AHVOICE
+    or cl, cl
+    jmp short .v
+.v1:
+    cmp di, ax
+    jb .no
+..@ff_t_ahd2:
+    call fs_aheadmake
+..@ff_t_ahd3:
+    mov al, [fs_fmn]
+    or al, al
+    jz .no
+    mov ah, FF_AHREG / 8
+    mul ah
+    mov cl, 3
+    shl ax, cl
+    add ax, FF_AHCALL
+    jmp short .ret
+.no:
+    xor ax, ax
+.ret:
+    pop ds
+    pop es
+    retf
+
+; PIT counts, over what was seen in games as played (FLIPPER-SPEC 126.25):
+; the sub-ticks of a frame; an effect in them, or begun; another song; a channel's note read
+FF_AHSTEP   equ 900
+FF_AHFX     equ 400
+FF_AHSONG   equ 1500
+FF_AHREAD   equ 550
+; the batch, and a voice of it
+FF_AHMAKE   equ 400
+FF_AHVOICE  equ 350
+; to send: a tone; an AdLib's batch, a call and a register, a real OPL2's waits in it
+; (SPEC.md 34.12.1: 790 clocks a write, and the driver's own 570), and a timer's interrupt
+FF_AHTONE   equ 2000
+FF_AHCALL   equ 1900
+FF_AHREG    equ 344
+
+; ff_heard - WHAT A FRAME'S EVENTS DO TO THE SOUND (FLIPPER-SPEC 14): BX, SI and DI are
+; FFE_FRAME's answers - the effect they chose, what they do to the music, an effect that
+; waits and a song that stands. Keeps CX, DX; clobbers AX, BX, SI, DI
+ff_heard:
+    cmp bl, 0FFh
+    je .nofx
+    push dx
+    mov ax, bx
+    mov dl, ah                  ; (its strength rides over its priority)
+    and dx, 00F8h
+    shr dl, 1
+    and ah, 7
+..@ff_t_sfx:
+    call fs_sfx
+    pop dx
+.nofx:
+    cmp si, 0FFFFh
+    je .nomus
+    call ff_music
+.nomus:
+    mov ax, di                  ; (an effect that waits; a song that stands)
+    cmp al, 0FFh
+    je .nolate
+    call fs_after
+.nolate:
+    or ah, ah
+    jz .nohang
+    push dx
+    mov dl, ah
+    xor dh, dh
+    call fs_hang
+    pop dx
+.nohang:
+    ret
 
 ; -----------------------------------------------------------------------------
 ; ff_key9 - int 09h, OURS WHILE THE GAME RUNS (SPEC.md 53.1.1 lets a bracket have
@@ -1507,8 +1692,10 @@ ff_groups:
     push ax                     ; is turned, the VGA's bands and cast, a ring card's first map
     test byte [ff_ent + FFD_FLAGS], FFDF_LIST
     jnz .fr
+%ifdef FF_TEST
     cmp byte [ff_ent + FFD_ID], FFC_CAST
     je .fr
+%endif
     mov al, FFC_ART
     cmp byte [ff_card], FFK_VGA
     je .fc
@@ -1703,7 +1890,9 @@ ff_dest:
     FF_DEST FFC_BALL, 0, FFK_ALL, ff_link + FFL_BALL0
     FF_DEST FFC_BALL, 1, FFK_VGA, ff_link + FFL_BALL1
     FF_DEST FFC_ART, 0, FFK_VGA, ff_scr
+%ifdef FF_TEST
     FF_DEST FFC_CAST, 0, FFK_VGA, ff_scr ; (and it stays there: ff_castin)
+%endif
     FF_DEST FFC_ART, 0, FFK_ALL, ff_link + FFL_IMG0
     FF_DEST FFC_ART, 1, FFK_HERC, ff_hp2
     FF_DEST FFC_ART, 1, FFK_CGA, ff_link + FFL_POSE
@@ -2156,8 +2345,10 @@ ff_ptotal:
     je .e
     cmp byte [ff_ent + FFD_ID], FFC_BALL
     je .e
+%ifdef FF_TEST
     cmp byte [ff_ent + FFD_ID], FFC_CAST
     je .e
+%endif
 .cnt:
     mov al, [ff_ent + FFD_PLEN + 1]
     xor ah, ah
@@ -2277,11 +2468,13 @@ ff_main:
     jnc .art
     jmp .done
 .art:
-    call ff_castin              ; (the staging buffer's work is done: its 64KB
-    jnc .start                  ; go back for the game's length, but where the table's
-    mov dx, [ff_scr]            ; cast was read last and lives there - a mem slot is
-    call ff_dropclaim           ; legal in a bracket, SPEC.md 53.7, and a free
-.start:                         ; moves nothing)
+%ifdef FF_TEST
+    call ff_castin              ; (but where the table's cast was read last and lives there: the test build's table
+    jnc .start                  ; alone has one, FLIPPER-SPEC 121)
+%endif
+    mov dx, [ff_scr]            ; (the staging buffer's work is done: its 64KB go back for the game's length - a mem
+    call ff_dropclaim           ; slot is legal in a bracket, SPEC.md 53.7, and a free moves nothing)
+.start:
     xor ax, ax
     mov [ff_err], al            ; (FFERR_NONE)
     mov [ff_tabin], al          ; (a game writes among the table's code)
@@ -2395,38 +2588,25 @@ ff_main:
 ..@ff_t_heard:
     mov [fs_fit], ah
     push ax
-    cmp bl, 0FFh                ; THE SOUND, once a frame and AFTER its work
-    je .nofx                    ; (FLIPPER-SPEC 14): the effect the frame's
-    push dx                     ; events chose, what they do to the music,
-    push cx                     ; then the sequencer's sub-ticks for the time
-    mov ax, bx                  ; the frame took
-    mov dl, ah                  ; (its strength rides over its priority)
-    and dx, 00F8h
-    shr dl, 1
-    and ah, 7
-..@ff_t_sfx:
-    call fs_sfx
-    pop cx
-    pop dx
-.nofx:
-    cmp si, 0FFFFh
-    je .nomus
-    call ff_music
-.nomus:
-    mov ax, di                  ; (an effect that waits; a song that stands)
-    cmp al, 0FFh
-    je .nolate
-    call fs_after
-.nolate:
-    or ah, ah
-    jz .nohang
-    push dx
-    mov dl, ah
-    xor dh, dh
-    call fs_hang
-    pop dx
-.nohang:
-    mov ax, cx
+    cmp byte [ff_ahd], 0        ; (most of it was done in the frame's own wait)
+    je .ears
+    mov byte [ff_ahd], 0
+    sub cx, [ff_ahp]            ; what the period was less what it was taken for
+    sbb dx, [ff_ahp + 2]
+    cmp bx, [ff_ahx]            ; and what was asked for since, which is hardly ever
+    jne .ah1
+    mov bl, 0FFh
+.ah1:
+    cmp si, [ff_ahx + 2]
+    jne .ah2
+    mov si, 0FFFFh
+.ah2:
+    cmp di, [ff_ahx + 4]
+    jne .ears
+    mov di, 00FFh
+.ears:
+    call ff_heard               ; THE SOUND, once a frame and AFTER its work (FLIPPER-SPEC
+    mov ax, cx                  ; 14): then the sequencer's sub-ticks for the time it took
 ..@ff_t_snd0:
     call fs_frame
 ..@ff_t_snd1:
@@ -2476,10 +2656,12 @@ ff_main:
     cmp al, FFX_NEW             ; a new game: the table's song from its top
     jne .c5
     call ff_sndsong
+%ifdef FF_TEST
     cmp byte [ff_lent], 0       ; (a cast that help never gave back: asked for again)
     je .c6
     call ff_castrd
 .c6:
+%endif
     jmp .frame
 .c5:
     cmp al, FFX_MUS
@@ -2660,10 +2842,14 @@ ff_help:
     jnc .got
     call ff_dropshell           ; (SHELL: its part, if it stayed, is worth less)
     jnc .ask
+%ifdef FF_TEST
     cmp byte [ff_cast], 1       ; THE CAST'S CLAIM IS LENT, and read again as help shuts
     mov al, FFEN_MEM            ; (FLIPPER-SPEC 121.5): 4.5 s, and only when memory is short
     je .lend
+%endif
+    mov al, FFEN_MEM
     jmp .no
+%ifdef FF_TEST
 .lend:
     xor dx, dx
     call ff_castgo
@@ -2671,6 +2857,7 @@ ff_help:
     mov dx, [ff_scr]
 %if FF_SCRATCH < FFH_VGAB
  %error "ff_help: the cast's claim holds what help keeps of the VGA's memory"
+%endif
 %endif
 .got:
     mov [ff_hclm], dx
@@ -2777,10 +2964,12 @@ ff_help:
     pop es
     ret
 .free:
+%ifdef FF_TEST
     cmp byte [ff_lent], 0
     je .own
     jmp ff_castrd
 .own:
+%endif
     mov dx, [ff_hclm]
     or dx, dx
     jz .f
@@ -3282,6 +3471,7 @@ ff_ballmore:
     xor cx, cx
     ret
 
+%ifdef FF_TEST
 ; ff_castin - WHAT STANDS IN ONE PLACE AND CHANGES ITS PICTURE (FFC_CAST, the VGA's:
 ; FLIPPER-SPEC 121) is at the staging buffer's front: the module is told. CF = 1: the
 ; table has none, and ff_ent is not its entry. Clobbers all but DS, ES
@@ -3326,6 +3516,7 @@ ff_castrd:
 .r:
     pop es
     ret
+%endif
 
 %include "ffunz.inc"            ; fpk_unpack
 %include "ffcode.inc"           ; fpc_unpack: that, and the package's own streams
@@ -3443,8 +3634,10 @@ FFVAR ff_ent, FFD_SIZE          ; a directory entry
 FFVAR ff_hent, FFD_SIZE         ; HELP (ff_help): its chunk's directory entry
 FFVAR ff_hseg, 2                ; ...a segment over the module's room...
 FFVAR ff_hroom, 2               ; ...the room's bytes
+%ifdef FF_TEST
 FFVAR ff_cast, 1                ; this table has a cast (FFC_CAST), and...
 FFVAR ff_lent, 1                ; ...help has its claim, or could not read it again
+%endif
 FFGRP 50
 FFVAR ff_hclm, 2                ; ...the VGA's claim, while help is open
 FFVAR ff_hk, 2                  ; ...its keys, as ff_hread last saw them
@@ -3489,6 +3682,9 @@ FFVAR ff_play, 1                ; the table's song, its number...
 FFVAR ff_plno, 1                ; the song heard: its number (ff_place)...
 FFVAR ff_plseg, 2               ; ...looked for when this, its segment, is another
 FFVAR ff_muscur, 1              ; ...and the song last asked for (ff_music)
+FFVAR ff_ahd, 1                 ; 1: this frame's sound was had in its own wait (ff_sndcb)...
+FFVAR ff_ahp, 4                 ; ...for a frame of so many counts
+FFVAR ff_ahx, 6                 ; ...and these of FFE_FRAME's answers heard: BX, SI, DI
 FFGRP 72
 FFVAR ff_songs, 2 * FFU_MAXSONG ; a segment over each song (0: left out)
 FFGRP 60

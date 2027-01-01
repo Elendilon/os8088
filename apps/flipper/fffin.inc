@@ -190,6 +190,12 @@ fin_move:
     jns .per1
     neg ax
 .per1:
+    cmp ah, cl                  ; (a rate is a byte: 85 clocks for 150, where the answer is one too)
+    jae .per2
+    div cl
+    xor ah, ah
+    ret
+.per2:
     xor dx, dx
     div cx
     ret
@@ -332,23 +338,39 @@ fin_move:
     mov dx, [ffs_y + 2]
     sub ax, [si + FFIN_PY]
     sbb dx, [si + FFIN_PY + 2]
+    push ax                     ; (its low byte's product is asked for near the line alone)
     call .mul
-    mov [fin_a], ax             ; (the high part's product, and the low byte's)
+    mov [fin_a], ax
     mov [fin_a + 2], dx
-    mov [fin_b], di
-    mov [fin_b + 2], bp
-    mov bx, cx
+    xchg bx, cx
     mov ax, [ffs_x]
     mov dx, [ffs_x + 2]
     sub ax, [si + FFIN_PX]
     sbb dx, [si + FFIN_PX + 2]
+    push ax
     call .mul
     sub [fin_a], ax
     sbb [fin_a + 2], dx
-    mov ax, [fin_b]
-    mov dx, [fin_b + 2]
+    pop di
+    pop bp
+    mov ax, [fin_a]             ; 32,768 OR MORE EITHER WAY IS TWO UNITS FROM ITS LINE, and the low
+    mov dx, [fin_a + 2]         ; bytes' products, 32,640 between them at the most, cannot turn it
+    add ax, 8000h
+    adc dx, 0
+    mov ax, [fin_a]
+    mov dx, [fin_a + 2]
+    jnz .far
+    mov ax, di
+    xor ah, ah
+    imul bx
+    mov di, ax
+    push dx
+    mov ax, bp
+    xor ah, ah
+    imul cx
     sub ax, di
-    sbb dx, bp
+    pop di
+    sbb dx, di
     mov al, ah                  ; DX:AX >> 8
     mov ah, dl
     mov dl, dh
@@ -356,6 +378,7 @@ fin_move:
     sbb dh, dh
     add ax, [fin_a]
     adc dx, [fin_a + 2]
+.far:
     cmp word [si + FFIN_DIR], 0
     jl .w1
     not ax
@@ -383,15 +406,7 @@ fin_move:
     pop bx
     xor bp, bp
     ret
-.mul:                           ; DX:AX, a signed 24 bits, by BX: DX:AX = its top 16
-    push ax                     ; bits', BP:DI = its low byte's
-    xor ah, ah
-    push dx
-    imul bx
-    mov di, ax
-    mov bp, dx
-    pop dx
-    pop ax
+.mul:                           ; DX:AX = the top 16 bits of DX:AX, a signed 24, by BX
     mov al, ah
     mov ah, dl
     imul bx
@@ -845,7 +860,7 @@ fin_show:
 .f:
     mov ax, FIN_AWAY
     shr cl, 1
-    jnc .ask
+    jnc .none
     cmp [ffe_pose + bx], ax
     jne .n
     mov ax, [ffs_fp + bx]       ; (the engine's own rounding, ffe_poses)
@@ -857,6 +872,10 @@ fin_show:
     add ax, dx
     xor dx, dx
     div di
+    jmp short .ask
+.none:
+    cmp [ffe_pose + bx], ax     ; (one that is not there and has been told so)
+    je .n
 .ask:
     push cx
     call ffe_setpose

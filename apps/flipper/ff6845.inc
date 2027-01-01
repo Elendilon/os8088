@@ -2842,6 +2842,25 @@ ffv_fresh:
     ret
 .w:
     mov bp, [ffv_fa]
+    mov cx, [ffv_sle]           ; UP TO THE FIRST ONE THAT IS WANTED none is moved, and as a
+.q:                             ; rule there is none: read alone, half the clocks an entry
+    cmp si, cx
+    jae .q9
+    lodsb
+    cbw
+    xchg ax, bx
+    shl bx, 1
+    cmp [bx + ffv_sy0], dx
+    jae .q
+    cmp [bx + ffv_sy1], bp
+    jbe .q
+    lea di, [si - 1]
+    mov ax, bx
+    shr ax, 1                   ; (AL = its number)
+    jmp short .in
+.q9:
+    mov di, si
+    jmp short .end
 .f:
     cmp si, [ffv_sle]
     jae .end
@@ -3893,20 +3912,17 @@ ffv_v_ballc:
     and di, ~1
     mov [ffv_fx0], si
     mov [ffv_fx1], di
-    mov byte [ffv_flo], 2       ; (...and of those, the ones ffv_sover leaves)
     and ax, ~(FV_RL - 1)        ; (...and whole rows)
     add dx, 2 * FV_RL - 1
     and dx, ~(FV_RL - 1)
-    call ffv_fresh
-    mov byte [ffv_flo], 0
+    call ffv_under1
 .wf:
     cmp byte [ffv_nv], 0
     jne .w1
     mov si, ffv_o               ; only the old: its rows from the picture
     mov di, [ffv_bs0]
     mov bx, [ffv_bp0]
-    call ffv_mkbox
-    call ffv_fill
+    call ffv_mkold
     mov word [ffv_nbox], 1
     jmp .made
 .w1:
@@ -3995,8 +4011,7 @@ ffv_v_ballc:
                                 ; share: FLIPPER-SPEC 105.4)
     mov di, [ffv_bs0]
     mov bx, [ffv_bp0]
-    call ffv_mkbox
-    call ffv_fill
+    call ffv_mkold
     mov si, ffv_n
     mov di, [ffv_bs1]
     mov bx, [ffv_bp1]
@@ -4014,8 +4029,7 @@ ffv_v_ballc:
     mov si, ffv_o
     mov di, [ffv_bs1]
     mov bx, [ffv_bp1]
-    call ffv_mkbox
-    call ffv_fill
+    call ffv_mkold
 .t2:
     mov word [ffv_nbox], 2
 .made:
@@ -4099,6 +4113,29 @@ ffv_mkbox2:
     mov [di + BX_BUF], bx
     ret
 
+; ffv_mkold - the box of the footprint at SI, where the ball WAS and is not: the picture and nothing
+; over it, as a rule, and then it is not made at all but goes FROM THE PICTURE TO THE RING (ffv_boxw;
+; BX_BUF 0), 2k to 3k clocks less. It is made in the buffer BX as any other when a sprite the picture is
+; behind for lies on it (ffv_ul), a loose thing is about, or it lies in both of a Hercules's claims.
+; Clobbers all but DS, DI
+ffv_mkold:
+    call ffv_mkbox
+    cmp byte [ffv_lon], 0
+    jne .made
+    cmp byte [ffv_stale], 0
+    je .clear
+    cmp word [ffv_ule], ffv_ul
+    jne .made
+.clear:
+    mov ax, [di + BX_Y]
+    call ffv_src                ; DX = the lines from there to the claim's end
+    cmp dx, [di + BX_H]
+    jb .made
+    mov word [di + BX_BUF], 0
+    ret
+.made:
+    ; (falls into ffv_fill)
+
 ; -----------------------------------------------------------------------------
 ; ffv_fill - the box at DI refilled from the picture into its buffer: a REP
 ; MOVSW a line (bz_boxc's fill, from a flat image). A box may run from one
@@ -4161,6 +4198,68 @@ ffv_fill:
 .r:
     ret
 
+; ffv_under1 - lines AX to DX, bytes [ffv_fx0] to [ffv_fx1]: WHAT THE PICTURE IS BEHIND FOR UNDER
+; THE BALL'S BOXES, in one walk of the list: [ffv_ul] = the sprites ffv_sover is to lay, and the
+; picture brought up to date where one's box meets another's. ffv_fresh walked the list and then
+; ffv_sover did, for each box: 5k clocks of a late image of ESCAPEMENT, most of it lamps elsewhere.
+; A sprite whose picture is right after all stays on the list for ffv_fresh to drop.
+; Clobbers all but DS
+ffv_under1:
+    push ds
+    pop es
+    mov bp, ax                  ; the lines: BP, DX
+    mov cx, [ffv_sle]
+    mov si, ffv_sl
+    mov di, ffv_ul
+    mov byte [ffv_flo], 0
+.s:
+    cmp si, cx
+    jae .e
+    lodsb
+    cbw                         ; (a sprite's number is under 128)
+    xchg ax, bx
+    shl bx, 1
+    cmp [bx + ffv_sy0], dx
+    jae .s
+    cmp [bx + ffv_sy1], bp
+    jbe .s
+    push bx
+    mov bx, [bx + ffv_srec]
+    mov ax, [bx + FFJF_X]
+    cmp ax, [ffv_fx1]
+    jae .n
+    add ax, [bx + FFJF_W]
+    cmp ax, [ffv_fx0]
+    jbe .n
+    pop bx
+    shr bx, 1
+    cmp byte [ffv_smt + bx], 0
+    jne .m
+    mov al, [ffv_poset + bx]
+    cmp al, [ffv_pose + bx]
+    je .s
+    mov al, bl
+    stosb
+    jmp short .s
+.m:
+    mov byte [ffv_flo], 2
+    jmp short .s
+.n:
+    pop bx
+    jmp short .s
+.e:
+    mov [ffv_ule], di
+    cmp byte [ffv_flo], 0
+    je .r
+    mov ax, bp
+    call ffv_fresh
+    mov byte [ffv_flo], 0
+.r:
+    ret
+%if FFJ_MAXSPR2 > 127
+ %error "ffv_under1: a sprite's number is a signed byte"
+%endif
+
 ; ffv_sover - the box at DI has been filled from the picture: THE SPRITES THE PICTURE
 ; IS BEHIND FOR, in the poses asked for, over it - what of each lies in the box,
 ; straight from the store, which is the plate with the sprite on it. Only one whose
@@ -4172,18 +4271,14 @@ ffv_fill:
 ffv_sover:
     push di
     mov bp, di                  ; BP = the box
-    mov si, ffv_sl
+    mov si, ffv_ul              ; (ffv_under1: those there are, of the ball's boxes)
 .s:
-    cmp si, [ffv_sle]
+    cmp si, [ffv_ule]
     jae .r
     lodsb
     xor ah, ah
     mov bx, ax
-    cmp byte [ffv_smt + bx], 0
-    jne .s
     mov cl, [ffv_poset + bx]
-    cmp cl, [ffv_pose + bx]
-    je .s
     shl bx, 1
     mov ax, [ds:bp + BX_Y]
     mov dx, ax
@@ -4264,17 +4359,25 @@ ffv_sover:
     pop es
     push ds
     mov ds, [ffv_sseg]
+    shr bp, 1
+    jc .o
 .l:
     mov cx, bp
-    shr cx, 1
     rep movsw
-    jnc .e
-    movsb
-.e:
     add si, dx
     add di, bx
     dec ax
     jnz .l
+    jmp short .e
+.o:
+    mov cx, bp
+    rep movsw
+    movsb
+    add si, dx
+    add di, bx
+    dec ax
+    jnz .o
+.e:
     pop ds
     pop bp
     pop bx
@@ -4575,35 +4678,49 @@ ffv_clear:
 
 ; -----------------------------------------------------------------------------
 ; ffv_boxw - the box at DI from its buffer into the ring (bz_boxw): a card
-; row a turn through an unrolled block for its width, FV_RL lines of MOVSW;
+; row a turn of an unrolled block for its width, FV_RL lines of MOVSW;
 ; a row that crosses the ring's end goes by ffv_wrun. Clobbers everything
 ; but DS
 ; -----------------------------------------------------------------------------
-%macro FV_BLOCK 1               ; %1 = the box's words a line
-ffv_blk %+ %1:
+%if FV_BW != 12 || FV_IMGB != 80
+ %error "FV_BLOCK's two steps are 12 and 80"
+%endif
+%macro FV_BLOCK 2               ; %1 = the box's words a line, %2 = from a line to the next: 12 in a
+ffv_blk%1_%2:                   ; buffer, 80 in the picture
  %assign %%n FV_RL
  %rep FV_RL
   %rep %1
     movsw
   %endrep
-  %if FV_BW - 2 * %1
-    add si, FV_BW - 2 * %1
+  %if %2 - 2 * %1
+    add si, byte %2 - 2 * %1
   %endif
   %assign %%n %%n - 1
   %if %%n
     add di, bp                  ; the same bytes of the next bank
   %endif
  %endrep
-    jmp ffv_boxw.next
+    add di, FV_RB - (FV_RL - 1) * FV_RING - 2 * %1 ; the next row, bank 0
+    and di, FV_RING - 1
+    dec cx
+    jz %%x
+    cmp di, bp
+    jbe ffv_blk%1_%2
+    jmp ffv_boxw.cross
+%%x:
+    pop ds
+    ret
 %endmacro
+ffv_boxw0:
+    ret
 ffv_boxw:
-    push ds
     mov bx, [di + BX_W]
     mov cx, [di + BX_H]
 %rep FV_LSH
     shr cx, 1                   ; CX = the card rows
 %endrep
-    jcxz .out
+    jcxz ffv_boxw0
+    push ds
     mov ax, [di + BX_Y]
 %rep FV_LSH
     shr ax, 1
@@ -4615,31 +4732,42 @@ ffv_boxw:
     add ax, [di + BX_X]
     add ax, FV_LEFT
     and ax, FV_RING - 1
-    mov si, [di + BX_BUF]
-    mov di, ax                  ; DI = the first row's place in bank 0
-    mov es, [ffv_vseg]
     shl bx, 1
     mov dx, [ffv_blktab + bx - 4] ; DX = the block for this width
+    mov si, [di + BX_BUF]
+    or si, si
+    jnz .buf
+    push ax
+    mov ax, [di + BX_Y]         ; (ffv_mkold's: straight from the picture)
+    call ffv_src
+    add si, [di + BX_X]
+    mov dx, [ffv_blktab + bx - 4 + FV_BLKP]
+    pop di
+    push es
+    mov es, [ffv_vseg]
+    pop ds
+    jmp short .to
+.buf:
+    mov di, ax                  ; DI = the first row's place in bank 0
+    mov es, [ffv_vseg]
+.to:
     mov bp, FV_RING
     sub bp, bx                  ; BP = a bank's step, and the last place a
 .row:                           ; whole line starts at
     cmp di, bp
     ja .cross
     jmp dx                      ; STKBALANCE-OK: into this routine's own block
-.next:
-    sub di, (FV_RL - 1) * FV_RING - FV_RB ; the next row, bank 0
-    sub di, bx
-    dec cx
-    jz .out
-    and di, FV_RING - 1
-    jmp short .row
 .cross:                         ; this row crosses the ring's end
     push cx
     push dx
     push bp
+    mov cx, dx
     mov dx, di
     xor bp, bp
-    mov ah, FV_RL
+    mov ax, FV_RL * 256 + FV_BW ; (AL = from a line to the next: the picture's blocks are last)
+    cmp cx, ffv_blk2_80
+    jb .cl
+    mov al, FV_IMGB
 .cl:
     push dx
     mov cx, bx
@@ -4647,7 +4775,9 @@ ffv_boxw:
     call ffv_wrun
     pop ax
     pop dx
-    add si, FV_BW
+    xor ch, ch
+    mov cl, al
+    add si, cx
     sub si, bx
     add bp, FV_RING
     dec ah
@@ -4664,18 +4794,25 @@ ffv_boxw:
 .out:
     pop ds
     ret
-    FV_BLOCK 2
-    FV_BLOCK 3
-    FV_BLOCK 4
-    FV_BLOCK 5
-    FV_BLOCK 6
+    FV_BLOCK 2, 12
+    FV_BLOCK 3, 12
+    FV_BLOCK 4, 12
+    FV_BLOCK 5, 12
+    FV_BLOCK 6, 12
+    FV_BLOCK 2, 80
+    FV_BLOCK 3, 80
+    FV_BLOCK 4, 80
+    FV_BLOCK 5, 80
+    FV_BLOCK 6, 80
 
 %include "ffhelp.inc"           ; THE HELP PAGES (FLIPPER-SPEC 66)
 
 ; --- data -----------------------------------------------------------------------
     align 2, db 0
 ffv_flltab: dw ffv_fll2, ffv_fll3, ffv_fll4, ffv_fll5, ffv_fll6 ; ffv_fill's lines
-ffv_blktab: dw ffv_blk2, ffv_blk3, ffv_blk4, ffv_blk5, ffv_blk6
+ffv_blktab: dw ffv_blk2_12, ffv_blk3_12, ffv_blk4_12, ffv_blk5_12, ffv_blk6_12
+FV_BLKP     equ $ - ffv_blktab
+            dw ffv_blk2_80, ffv_blk3_80, ffv_blk4_80, ffv_blk5_80, ffv_blk6_80
     align 2, db 0
 ; what the host reads back (tests/flipper/ffe1.py)
 ffv_line:   dw 0                ; the top line asked for
@@ -4754,6 +4891,9 @@ ffv_gln:    dw 0                ; the sprites owed to the glass: how many...
 ffv_sle:    dw ffv_sl           ; ...and the end of those the picture is behind for
 ffv_gl:     times 2 * FFJ_MAXSPR2 db 0
 ffv_sl:     times 2 * FFJ_MAXSPR2 db 0
+ffv_ule:    dw ffv_ul           ; ...and of those, the ones under the ball's boxes (ffv_under1)
+ffv_ul:     times FFJ_MAXSPR2 db 0
+    align 2, db 0
 ffv_gin:    times FFJ_MAXSPR2 db 0 ; (a sprite is on the list)
 ffv_sin:    times FFJ_MAXSPR2 db 0
 ffv_wlo:    dw 0                ; the lines the ring holds, for ffv_glass

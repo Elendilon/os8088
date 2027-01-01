@@ -866,6 +866,10 @@ fs_frame:
     push es
     cmp byte [fs_owed], 0       ; THE LAST FRAME'S OUTPUT WAS LEFT TO fs_send AND NOBODY CAME
     je .mine                    ; (the ball went back to half refresh, a hold): it is sent
+%ifdef FS_AHEAD
+    cmp byte [fs_split], 2      ; (THIS frame's, and fs_ahead left it: with what is left of the
+    je .ahd                     ; time, below)
+%endif
     push ax                     ; now, a frame late for once, and this frame's and the next
     push dx                     ; ones' are fs_frame's own again
     mov word [fs_split], 0      ; (fs_split, fs_owed)
@@ -873,9 +877,21 @@ fs_frame:
     pop dx
     pop ax
 .mine:
+%ifdef FS_AHEAD
+    mov bx, ax                  ; (SIGNED, both: fs_ahead took a frame that was not over for so
+    mov cx, dx                  ; many refreshes, and it was a few counts more or less)
+    mov ax, [fs_acc]
+    cwd
+    add ax, bx
+    adc dx, cx
+    xor cx, cx
+    or dx, dx
+    js .have
+%else
     add ax, [fs_acc]
     adc dx, 0
     xor cx, cx
+%endif
 .q:
     or dx, dx
     jnz .sub
@@ -891,6 +907,9 @@ fs_frame:
     cwd
 .have:
     mov [fs_acc], ax
+%ifdef FS_AHEAD
+    jcxz .run                   ; (one that waited is heard from a sub-tick on: behind a wait that
+%endif                          ; had them, it waits for the next frame's as it did)
     cmp byte [fs_late], 0       ; (an effect that waited, and the channel idle)
     je .run
     cmp word [fs_fx + FSF_PTR], 0
@@ -903,6 +922,13 @@ fs_frame:
     call fs_trig
     pop cx
 .run:
+%ifdef FS_AHEAD
+    cmp byte [fs_split], 3      ; (SENT IN THE WAIT: no sub-tick since, and nothing goes - what the
+    jne .st                     ; batch's cap left over is the next frame's, as it was)
+    mov byte [fs_split], 0
+    jcxz ..@fs_t_end
+.st:
+%endif
     call fs_steps               ; CX sub-ticks, then the arm's output (bzs_run)
     cmp byte [fs_split], 0
     jne .owe
@@ -914,6 +940,37 @@ fs_frame:
     inc byte [fs_owed]
     pop es
     ret
+%ifdef FS_AHEAD
+.ahd:
+    mov word [fs_split], 0      ; (fs_split, fs_owed)
+    jmp .mine
+
+; fs_ahead - THE SUB-TICKS OF A FRAME THAT IS NOT OVER, IN ITS OWN WAIT. DX:AX = what its
+; period will be, for the image only waits for its retrace: the sub-ticks are stepped, and
+; where there is time fs_aheadmake makes the AdLib's batch and fs_aheadsend sends it (without
+; them it is fs_frame's as ever). fs_frame, after that frame and where it was
+; always called, is given what the period turned out to be less this (a few counts, of
+; either sign) and sends: the same registers in the same order at the same moment, and the
+; image behind the retrace has the driver's part of the sound alone to pay. An effect, a cut
+; and a hang of the frame's are to be told before it (flipper.asm ff_heard), as before
+; fs_frame. An arm is open and nothing is paused: the caller asks. Clobbers as fs_frame
+fs_ahead:
+    push es
+    mov byte [fs_split], 2
+    jmp fs_frame.mine
+fs_aheadmake:
+    push es
+    mov es, [fs_pseg]
+    call fs_fmmake
+    pop es
+    ret
+
+; fs_aheadsend - ...and sent, before the frame is over
+fs_aheadsend:
+    call fs_flush
+    mov byte [fs_split], 3
+    ret
+%endif
 
 ; fs_send - THE ARM'S OUTPUT, APART (FLIPPER-SPEC 118.12). fs_frame is two things with
 ; nothing between them but a call: the sub-ticks, and what the arm makes of the state
@@ -2059,11 +2116,23 @@ fs_fnum:
     inc bp
 %endmacro
 fs_fm:
+%ifdef FS_AHEAD
+    call fs_fmmake              ; (on to what fs_ahead has made and not sent)
+    jmp fs_fmsend
+fs_fmmake:
+%else
     mov word [fs_fmn], 0
-    test byte [fs_dirty], 7Fh  ; (the usual frame: the chip has caught up)
+%endif
+    test byte [fs_dirty], 7Fh   ; (the usual frame: the chip has caught up)
     jz fs_spkr
     push bp
+%ifdef FS_AHEAD
+    mov bp, [fs_fmn]
+    shl bp, 1
+    add bp, fs_fmb
+%else
     mov bp, fs_fmb
+%endif
     cld
     test byte [fs_dirty], 40h   ; THE EFFECT FIRST, when it is owed.  Every one of
     jz .mus                     ; its sub-ticks owes it, and in two of five of
@@ -2117,6 +2186,12 @@ fs_fm:
     sub cx, fs_fmb
     shr cx, 1
     mov [fs_fmn], cx
+%ifdef FS_AHEAD
+    ret
+fs_fmsend:
+    xor cx, cx
+    xchg cx, [fs_fmn]
+%endif
     jcxz fs_spkr
     push es
     push ds

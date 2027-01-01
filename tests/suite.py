@@ -28872,10 +28872,24 @@ SOAK += (
           "frozen machine with nothing logged - the same clock and the same "
           "640KB of memory, or what it measures is not what a player has",
           (("vga", 45),))
+    + [Row("flipper-ways-scenes", "soak", py("tests/flipper/ffscene.py"), 260,
+           "EIGHT WAYS on a VGA, scene by scene off the finished picture: who "
+           "loses a fin has it no more as it is won, the shoal is struck and "
+           "gone, a ball gone flat is one ball, he ducks with his eyes out of "
+           "view, the moray and the crab are not dead and a breath cut short "
+           "leaves nothing on him, and the show behind a long game goes on as "
+           "at the launch (FLIPPER-SPEC 126.12, 126.20). The last was red on "
+           "the build before it: the sea stood for up to four minutes",
+           needs=("marty", "nasm", "numpy", "pil"), wants=_FF_WAYS_SHIPPED),
+       Row("flipper-ways-spout", "soak", py("tests/flipper/ffspout.py"), 200,
+           "The whale's column on a VGA, thrown from anywhere in the pit: no "
+           "ball beside the water, no gap that lasts, the plate as it was "
+           "behind it (FLIPPER-SPEC 126.11, 126.13)",
+           needs=("marty", "nasm", "numpy", "pil"), wants=_FF_WAYS_SHIPPED)]
     + _ff("ways-there", ("ffthere.py", "--secs", "42"), _FF_WAYS_SHIPPED,
           "EIGHT WAYS as it is played on a CGA and a Hercules, two games: the "
           "diver is on the glass whenever half of him is in the view, but for "
-          "10 of a hundred of that time and half a second at once (FLIPPER-SPEC "
+          "10 of a hundred of that time and 0.7 s at once (FLIPPER-SPEC "
           "126.15). Red on the build before, which had him away whenever the "
           "ball was near the flippers over his lane: 23 to 59 of a hundred",
           (("cga", 75), ("herc", 75)))
