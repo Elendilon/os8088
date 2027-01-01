@@ -11348,8 +11348,9 @@ the end write them with the mask set **once**. `gfx_fill_gray`'s
 §6.1.2's escape — a clip region actually cutting the run — leaves the row walk
 for a per-cell loop, and `font_run_cell` **stores whole framebuffer bytes**
 because an aligned cell owns one. Off the grid it does not, so the escape reads
-`[font_rn_k7]` beside §6.1.10's `[font_rn_pl]`: a cut run that is *either*
-planar or off-grid goes to `font_run_scell`, which is `gfx_fill` + `font_char`
+the pen's phase - `x & 7`, out of the run's x in `CX`; it was a `.bss` byte,
+`[font_rn_k7]`, until kernel size pass 25 - beside §6.1.10's `[font_rn_pl]`: a
+cut run that is *either* planar or off-grid goes to `font_run_scell`, which is `gfx_fill` + `font_char`
 and blind to the adapter and to the phase alike. Sending an off-grid run to the
 mono cell instead writes each cell's neighbours over with the run's own ground —
 a smeared or blanked cell, and only on a run a clip edge cuts, which is the
@@ -27707,9 +27708,12 @@ the declaration changes nothing there. What holds a VGA to the claim is
 
 **It reaches `font_run` and it does NOT reach `font_str`, and that is the
 whole of what this section can claim today.** `font_char` sends a VGA to its
-`.vram` path — Set/Reset straight from `[gfx_color]` — which calls `font_ink`
-not at all and reads `[font_dith]` not at all; the software renderer
-`font_char_bb` is the only caller, and it is the 1bpp one. `font_run` is
+`.vram` path — Set/Reset straight from `[gfx_color]` — which runs `font_ink`'s
+reduction not at all; the software renderer `font_char_bb` was its only
+caller, and it is the 1bpp one. (Kernel size pass 25 wrote `font_ink` into
+`font_char_bb` for that reason: the `[vid_mono]`/`[gfx_mono1]` test and the
+VGA arm under it, which could not run there, went with the call, and
+`[font_dith]` with them — the loop reads `[gfx_dis]` out of a register.) `font_run` is
 different: §6.1's opaque renderer reduces the inks itself — inline in its
 mono prologue, and from `[gfx_mono1]` and `[gfx_dis]` in its planar one —
 and computes its own checkerboard without asking `[vid_mono]`. So a
@@ -84064,9 +84068,10 @@ can give it black while the black-key core needs white.
 
 Glyphs round to black rather than dithering — a dithered glyph costs half its
 strokes, and Piano's coloured letters want contrast, not texture — **with one
-exception: `[gfx_dis]`**, the disabled flag (§47 rule 1). `font_ink` sets
-`[font_dith]`, which selects a third row loop in `font_char_bb` that ANDs the
-shifted glyph with an alternating AA/55.
+exception: `[gfx_dis]`**, the disabled flag (§47 rule 1). `font_ink` — a block
+of `font_char_bb` since kernel size pass 25, which carries the flag in `CH` —
+selects a third row loop in `font_char_bb` that ANDs the shifted glyph with an
+alternating AA/55.
 
 Without it a disabled string came out **black — pixel-identical to a live
 one** — so a greyed menu item simply stopped saying it was greyed, and

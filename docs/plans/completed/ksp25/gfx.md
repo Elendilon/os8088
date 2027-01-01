@@ -1,5 +1,25 @@
 # ksp25 agent "gfx" - softgfx, font, icons, band, blank
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+font.inc's F1-F19 are committed as one batch. Proof: `h_font.py`, base bytes
+against tip bytes, 1,500 cases each on kern_big, kern_small and kern_mega, 0
+differ; all eleven planted breaks go red. F4-F6 (the two-display entry) are by
+reading. Gates: the four builds (hotpar green), stkbalance 0, ovlchk, checkdocs.
+
+| kernel | `.text` | `.bss` | resident |
+|---|---:|---:|---:|
+| kern_big / kern_emu | -136 | -2 | **-138** |
+| kern_small | -54 | 0 | **-54** |
+| kern_mega | -134 | -2 | **-136** |
+
+`tests/vidext.txt`'s font.inc line goes from 4 dispatch sites to 3 (the gate
+asked): `font_ink`'s unreachable `[vid_mono]` test is gone with the routine.
+
+**DEFERRED: the softgfx.inc items S1-S7** are not in the tree: written, never
+assembled or harnessed (about -73 kern_big est.). Their text is the
+`kernel/softgfx.inc` half of `docs/plans/completed/ksp25/wip/gfx-wip.patch`.
+
 Kernel size pass 25 ([BRIEF.md](BRIEF.md)), section 2's `gfx` row:
 `kernel/softgfx.inc`, `kernel/font.inc`, `kernel/icons.inc`,
 `kernel/band.inc`, `kernel/blank.inc`. Branch `ksp25-gfx`, base `f04724c0a`.
