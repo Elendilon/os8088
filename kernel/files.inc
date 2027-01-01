@@ -2894,9 +2894,12 @@ fm_choose:
 .inplace:
     call ct_cw_gfx_lock
     ; BX = the frontmost VISIBLE file-manager window. "Is this a file-manager
-    ; window" is the W_MENUS test, not an instance walk: fm_kinit is the only
-    ; thing in the kernel that ever stores fm_menus, so the comparison is
-    ; exact and costs one word. Written here, its one caller's (it was
+    ; window" is W_MENUS and W_SEG together, not an instance walk: fm_kinit is
+    ; the only thing in the kernel that ever stores fm_menus, but a PACKAGE's
+    ; org-0 menu set can stand at the same offset, and its W_SEG is not 0
+    ; (SPEC.md 12.3; ui.inc's .ctxwin asks both). W_MENUS alone re-listed and
+    ; retitled such a window (kernel size pass 25, +4). Written here, its one
+    ; caller's (it was
     ; fm_front_win; CX is fm_count's and nothing below reads it - kernel size
     ; pass 17)
     push ax
@@ -2913,8 +2916,10 @@ fm_choose:
     KDOOR wm_idx2ptr              ; BX = window ptr
     test byte [bx+W_FLAGS], 2   ; visible?
     jz .zcont
-    cmp word [bx+W_MENUS], fm_menus
-    je .front                   ; CF = 0: the `cmp` was EQUAL
+    mov ax, [bx+W_MENUS]        ; (AX is banked, and AL is the next pass's to
+    sub ax, fm_menus            ; load)
+    or ax, [bx+W_SEG]
+    jz .front                   ; CF = 0: the `or`
 .zcont:
     loop .znext
 .nofront:
@@ -3005,10 +3010,12 @@ fm_bar_gate_x:
     mov bx, [menu_win]
     or bx, bx
     jz .set                     ; Locator owns the bar: no window, no disk
-    cmp word [bx+W_MENUS], fm_menus
-    jne .set                    ; not a Disk window (fm_choose's test, and
-                                ; exact for its reason - fm_kinit is the only
-                                ; thing that ever stores fm_menus)
+    mov di, [bx+W_MENUS]        ; (DI is the record's, next)
+    sub di, fm_menus
+    or di, [bx+W_SEG]
+    jnz .set                    ; not a Disk window (fm_choose's test, and
+                                ; exact for its reason: the offset AND a
+                                ; kernel window's zero W_SEG)
     KDOOR inst_win_owner                ; DI = its instance record
     or di, di
     jz .set

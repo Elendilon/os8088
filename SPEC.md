@@ -28873,7 +28873,8 @@ survey of what all 24 packages did before it.
 table: three `(w, h)` pairs in `VID_VGA`, `VID_HERC`, `VID_CGA` order** — which
 is 0, 1, 2, so the kind indexes it directly. `SI = 0` withdraws it. A `(0, 0)`
 pair means *no preference on that adapter*, so an app may say only the thing it
-has something to say about and leave the other two to its template.
+has something to say about and leave the other two to its template. A pair with
+**one** zero in it is refused the same way: it is not a size.
 
 It registers **and applies** — the banked rect put back, then the preference, then
 `wm_fit` — and is **FLAGS-preserving**, which is `wm_keeph`'s contract for
@@ -29697,6 +29698,10 @@ still reads **Locator** and §12.3's identity rule survives, but its
 which is exactly how a Finder behaves when a window is open versus when the
 desktop is bare, and it is why the file manager's commands do not have to
 exist as `CMD_*` on a desktop where there is no window to act on.
+**A Disk window is `W_MENUS` = `fm_menus` AND `W_SEG` = 0**, both asked at
+every site that wants to know (`ui.inc`'s `.ctxwin`, `fm_choose`,
+`fm_bar_gate_x`): a package's menu set is an org-0 offset in its own segment
+and can equal `fm_menus` numerically.
 
 That makes Locator the first **kernel** kind whose set carries a non-zero
 `AM_ONCMD`, so `ui_dispatch`'s `.app` route is no longer package-only. Two

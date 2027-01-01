@@ -1840,7 +1840,9 @@ wm_title_metric:
 ;
 ; A (0, 0) pair is "nothing to say about that adapter" and leaves the record
 ; alone, which is what lets a window declare only the CGA entry it cares about.
-; A pair with one zero in it is a pair, not a half-answer: both are written.
+; A pair with EITHER word zero is refused the same way: a size with no width
+; or no height is no size, and no table in the tree has one (the header said
+; "both are written" until kernel size pass 25; the code never did).
 ; -----------------------------------------------------------------------------
 ; wm_nat_take_wh - put the banked SIZE back, leaving the position where it is,
 ;                  AND THEN wm_pref_now: it falls into it
