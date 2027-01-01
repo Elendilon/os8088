@@ -190,6 +190,12 @@ fin_move:
     jns .per1
     neg ax
 .per1:
+    cmp ah, cl                  ; (a rate is a byte: 85 clocks for 150, where the answer is one too)
+    jae .per2
+    div cl
+    xor ah, ah
+    ret
+.per2:
     xor dx, dx
     div cx
     ret

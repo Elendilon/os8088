@@ -753,7 +753,11 @@ ffe_poses:
     cmp word [ffe_pk + bx], 0FFFFh ; (up and home again between two images, and nobody has seen it)
     jne .moved
     mov word [ffe_nr + bx], 0   ; (it stands: its stroke is over)
-    jmp .n
+    inc bx
+    inc bx
+    cmp bx, [ffe_nfl2]
+    jb .f
+    jmp .over
 .out:                           ; (OUT OF THE VIEW: its picture is not even asked for, 500 clocks of a flipper,
     mov word [ffe_nr + bx], 8   ; until it is in it: 8)
     mov word [ffe_pk + bx], 0FFFFh

@@ -292,18 +292,13 @@ ffp_mhit:
     stc
     ret
 .back:                          ; the place tried at ffp_x1, the ball back at the
-    push ds                     ; start
-    pop es
-    mov byte [ffp_clean], 0
+    mov byte [ffp_clean], 0     ; start
     mov si, ffs_x
     mov di, ffp_x1
-    mov cx, 4
-    rep movsw
+    call ffp_at.to
     mov si, [ffp_mst]
     mov di, ffs_x
-    mov cx, 4
-    rep movsw
-    ret
+    jmp ffp_at.to
 
 ; ffp_patch - the byte of the patch at BX (FFH_*) under cell SI, DI, or 0.
 ; ZF by it. Clobbers AX, DX
@@ -1379,28 +1374,22 @@ ffp_bounce_vn:
 .r:
     ret
 
-; ffp_at - [ffp_qx], [ffp_qy] = the dwords at SI and SI + 4
+; ffp_at - [ffp_qx], [ffp_qy] = the dwords at SI and SI + 4. Clobbers SI, DI; ES = DS
 ffp_at:
-    mov ax, [si]
-    mov [ffp_qx], ax
-    mov ax, [si + 2]
-    mov [ffp_qx + 2], ax
-    mov ax, [si + 4]
-    mov [ffp_qy], ax
-    mov ax, [si + 6]
-    mov [ffp_qy + 2], ax
+    mov di, ffp_qx
+.to:
+    push ds
+    pop es
+    movsw
+    movsw
+    movsw
+    movsw
     ret
-; ffp_take - the ball put at [ffp_qx], [ffp_qy]
+; ffp_take - the ball put at [ffp_qx], [ffp_qy]. Clobbers as ffp_at
 ffp_take:
-    mov ax, [ffp_qx]
-    mov [ffs_x], ax
-    mov ax, [ffp_qx + 2]
-    mov [ffs_x + 2], ax
-    mov ax, [ffp_qy]
-    mov [ffs_y], ax
-    mov ax, [ffp_qy + 2]
-    mov [ffs_y + 2], ax
-    ret
+    mov si, ffp_qx
+    mov di, ffs_x
+    jmp short ffp_at.to
 ; ffp_here - [ffp_qx], [ffp_qy] = the ball's place; AL = Sim.cell(level, x, y)
 ffp_here:
     mov al, [ffs_level]
@@ -1467,9 +1456,14 @@ ffp_look:
 ; =============================================================================
 ffp_move:
     mov [ffp_half], cl
+    mov word [ffs_hitdrop], -1
+    call .by
+    jnz .solid
+    jmp ffp_take_free
+.by:                            ; the cell of the place AX, DX from the ball's, on its level
     mov bx, dx
     cwd
-    add ax, [ffs_x]             ; x1, y1: straight into the lookup's place
+    add ax, [ffs_x]             ; (straight into the lookup's place)
     adc dx, [ffs_x + 2]
     mov [ffp_qx], ax
     mov [ffp_qx + 2], dx
@@ -1479,23 +1473,15 @@ ffp_move:
     adc dx, [ffs_y + 2]
     mov [ffp_qy], ax
     mov [ffp_qy + 2], dx
-    mov word [ffs_hitdrop], -1
     mov al, [ffs_level]
-    call ffp_cell
-    jnz .solid
-    jmp ffp_take_free
+    jmp ffp_cell
 .solid:
 ..@ffp_t_wall:
     mov byte [ffp_vdirty], 1
     mov byte [ffp_clean], 0
-    mov bx, [ffp_qx]            ; (x1, y1 are wanted again: the regions, the
-    mov [ffp_x1], bx            ; push out)
-    mov bx, [ffp_qx + 2]
-    mov [ffp_x1 + 2], bx
-    mov bx, [ffp_qy]
-    mov [ffp_y1], bx
-    mov bx, [ffp_qy + 2]
-    mov [ffp_y1 + 2], bx
+    mov si, ffp_qx              ; (x1, y1 are wanted again: the regions, the
+    mov di, ffp_x1              ; push out. AL is kept)
+    call ffp_at.to
 .hit:
     mov bl, al
     and ax, 63
@@ -1621,20 +1607,9 @@ ffp_move:
     mov cl, [ffp_half]
     mov ax, [ffs_vx]
     sar ax, cl
-    cwd
-    add ax, [ffs_x]
-    adc dx, [ffs_x + 2]
-    mov [ffp_qx], ax
-    mov [ffp_qx + 2], dx
-    mov ax, [ffs_vy]
-    sar ax, cl
-    cwd
-    add ax, [ffs_y]
-    adc dx, [ffs_y + 2]
-    mov [ffp_qy], ax
-    mov [ffp_qy + 2], dx
-    mov al, [ffs_level]
-    call ffp_cell
+    mov dx, [ffs_vy]
+    sar dx, cl
+    call .by
     jnz .pushout
     jmp ffp_take_free
 .pushout:
