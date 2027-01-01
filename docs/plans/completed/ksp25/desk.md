@@ -1,5 +1,18 @@
 # ksp25 agent "desk" - the desktop zones, shortcuts, the dock, and the desk modules' doors
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+All of IN HAND is committed as one batch. Proof: the unicorn A/B on both
+kernels (desk_owner / desk_free / desk_cbit / desk_cell_xy; db_paint, db_hit,
+db_click, db_rclick, db_force; and on kern_big the whole desk - reflow, zone
+draw, damage mask, click, select, unselect, the item door): 0 differ. Gates:
+the four builds (hotpar green), stkbalance 0, ovlchk, checkdocs.
+
+| kernel | `.text` | `.bss` | `.cold` | resident |
+|---|---:|---:|---:|---:|
+| kern_big / kern_emu / kern_mega | -35 | 0 | -60 | **-95** |
+| kern_small | -33 | -2 | -21 | **-56** |
+
 Kernel size pass 25 (`docs/plans/completed/ksp25/BRIEF.md`, row `desk`):
 the RESIDENT parts of `desk.inc`, `desksc.inc`, `dock.inc`, `stikmenu.inc`,
 `deskmod.inc`, `winmod.inc`, `extmod.inc`, `wallmod.inc`, `dockmod.inc`.

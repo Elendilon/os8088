@@ -480,13 +480,10 @@ db_force_x:
                                 ; (wm_paint_dmg), and kern_small pays 4 bytes
                                 ; for a test it cannot fail
 %endif
-    cmp ax, [dock_dx1]          ; SIGNED, because empty is 07FFFh..08000h -
-    jge .u2                     ; db_px_add's own compares, on the other span
-    mov [dock_dx1], ax
-.u2:
-    cmp cx, [dock_dx2]
-    jle .out
-    mov [dock_dx2], cx
+    push bx                     ; THE UNION IS db_px_add's, on the other pair
+    mov bx, dock_dx1            ; (kernel size pass 25: one body for both
+    call db_span                ; spans, -13; ~87 clocks a force, which is a
+    pop bx                      ; damage pass that reached the strip)
 .out:
     pop cx
     pop ax
@@ -623,24 +620,23 @@ db_paint:
                                 ; bytes and two register compares an iteration
                                 ; instead of two memory ones: the two `mov`s
                                 ; here cost exactly the four the body saves
-    mov ax, DOCK_X0
-    mov di, dock_ck
-    mov cx, INST_MAX
-.zap:
-    mov bx, ax
-    add bx, DOCK_TILE_W-1
+    mov bx, DOCK_X0 + DOCK_TILE_W-1 ; BX = a tile's RIGHT edge, walked, and
+    mov di, dock_ck             ; its left is a `lea` off it (kernel size pass
+    mov cx, INST_MAX            ; 25, -2 and ~8-20 clocks a tile: it was AX
+.zap:                           ; walked and BX rebuilt from it every pass)
     cmp bx, dx
     jb .znext                   ; wholly left of the damage
+    lea ax, [bx-(DOCK_TILE_W-1)]
     cmp ax, si
     ja .scan1                   ; wholly right of it - AND SO IS EVERY TILE
-                                ; AFTER IT, because AX walks left to right by
+                                ; AFTER IT, because BX walks left to right by
                                 ; DOCK_STEP. Free: the same 2-byte `ja`, and
                                 ; it skips up to eleven passes of this body on
                                 ; the commonest damage shape (SPEC.md 30.3.1's
                                 ; own example, a window closing in one corner)
     and word [di], 0            ; (`and`: a byte under `mov`, and the add
 .znext:                         ; below writes the flags - kernel size pass 16)
-    add ax, DOCK_STEP
+    add bx, DOCK_STEP
     inc di
     inc di
     loop .zap
@@ -673,22 +669,22 @@ db_paint:
     je .next                    ; already drawn that way
     mov [bx], ax
     inc si                      ; ...and something drew (at most 1 + INST_MAX)
+    xor ax, dx                  ; AX = what MOVED (SPEC.md 30.3). The diff
+                                ; lives in the ACCUMULATOR because `test
+                                ; ax,imm16` is 3 bytes where `test dx,imm16`
+                                ; is 4, and `test al,imm8` 2 where `test
+                                ; dl,imm8` is 3 - three sites. The key it WAS
+                                ; dies here: .rebuild asks the key it IS, which
+                                ; is [bx] (kernel size pass 25, -1: DX was
+                                ; banked below for one compare)
     push ax                     ; db_px_tile, written in (kernel size pass 16,
     push bx                     ; -2): this tile's columns join the painted
     push cx                     ; span, wherever it stands - a tile outside the
-    push dx                     ; forced span still puts pixels down, so the
-    call db_tile_rect           ; span is the UNION of the two (SPEC.md
-    call db_px_add              ; 30.3.3). All four banked: db_tile_rect eats
-    pop dx                      ; BX and DX, and DX carries the OLD key across
-    pop cx                      ; the `xor dx, ax` below; CX is the index, AX
-    pop bx                      ; the key, and db_px_add reads AX and CX only
-    pop ax
-
-    xor ax, dx                  ; AX = what MOVED (SPEC.md 30.3), DX = the key
-                                ; it WAS. The diff lives in the ACCUMULATOR
-                                ; because `test ax,imm16` is 3 bytes where
-                                ; `test dx,imm16` is 4, and `test al,imm8` 2
-                                ; where `test dl,imm8` is 3 - three sites
+    call db_tile_rect           ; forced span still puts pixels down, so the
+    call db_px_add              ; span is the UNION of the two (SPEC.md
+    pop cx                      ; 30.3.3). db_tile_rect eats all four and
+    pop bx                      ; db_px_add BX: CX is the index, BX the key's
+    pop ax                      ; cell, AX the diff
 %ifdef REDRAWFULL
     jmp short .rebuild          ; REFERENCE BUILD: erase and rebuild any tile
 %endif                          ; that changed at all, the behaviour this
@@ -706,7 +702,7 @@ db_paint:
     push bx                     ; 16, written in with the body below: -9): the
     push cx                     ; active mark, the inner frame. AX, BX and CX
     call db_mark_rect           ; banked - the diff is tested again at .mini -
-    call gfx_xor_rect           ; and DX not: the old key is dead on this path
+    call gfx_xor_rect           ; and DX is nobody's
     pop cx
     pop bx
     pop ax
@@ -724,11 +720,9 @@ db_paint:
 .rebuild:
     call db_erase_tile        ; a new icon is not a superset of the old one,
                                 ; so this one does start from white. It
-                                ; preserves AX itself (push ax .. kret_dx), so
-                                ; the bracket that used to be here was dead
-    cmp ax, dx                  ; new == diff XOR old, so "new == 0" is
-    je .next                    ; "diff == old": the tile went away, and
-                                ; erased is all it needed
+                                ; preserves every register
+    cmp word [bx], 0            ; the key it IS, stored above: 0 is "the tile
+    je .next                    ; went away", and erased is all it needed
     call db_draw_tile         ; in: CX = index, DI = record
 .next:
     add di, I_RECSZ
@@ -754,8 +748,10 @@ db_paint:
 ; -----------------------------------------------------------------------------
 ; db_px_add  - grow the painted span to cover x AX..CX as well (inclusive)
 ; (db_px_tile, its tile's columns, is written into db_paint's one call site)
-; out: nothing; every register preserved (db_px_add spends flags, which no
-;      caller of it needs)
+; out: nothing; clobbers BX and flags - neither of its two calls (db_paint's
+;      forced span and its tile walk) holds BX across it: the first loads BX
+;      next, the second banks it for db_tile_rect anyway. db_span, its body,
+;      takes the pair's address in BX and is db_force_x's union as well
 ;
 ; SPEC.md 30.3.3. [dock_px1]/[dock_px2] is what db_paint PUT PIXELS ON in
 ; the pass that has just run, which is not [dock_dx1]/[dock_dx2]: that pair is
@@ -770,13 +766,15 @@ db_paint:
 ; out at the top of db_paint where the reason for it is.
 ; -----------------------------------------------------------------------------
 db_px_add:
-    cmp ax, [dock_px1]
-    jge .x2
-    mov [dock_px1], ax
+    mov bx, dock_px1
+db_span:                        ; ...and the union itself, into the pair at
+    cmp ax, [bx]                ; BX - db_force_x's [dock_dx1]/[dock_dx2] too.
+    jge .x2                     ; SIGNED, because empty is 07FFFh..08000h
+    mov [bx], ax
 .x2:
-    cmp cx, [dock_px2]
+    cmp cx, [bx+2]
     jle .out
-    mov [dock_px2], cx
+    mov [bx+2], cx
 .out:
     ret
 
@@ -843,10 +841,12 @@ db_px_hit:
 ; -----------------------------------------------------------------------------
 ; db_key - what tile i should look like, in one word
 ; in:  CX = instance index, DI = its record
-; out: AX = the key, 0 = this slot has no tile
+; out: AX = the key, 0 = this slot has no tile - and on kern_big ZF = 1
+;      exactly then (.none's `xor`; a live key leaves off the `jne` or the
+;      `or` of a set bit), which db_hit reads (kernel size pass 25)
 ; clobbers: AX (the output) and flags - which is strictly LESS than it used to
 ;           (it banked BX and CX for two scratch values it no longer needs), so
-;           no caller can be surprised. There is one caller.
+;           no caller can be surprised. Two callers: db_paint and db_hit.
 ;
 ; Everything db_draw_tile reads: the icon it blits, and the two bits that
 ; decide the marks around it. The icon pointer is rotated rather than added so
@@ -925,13 +925,13 @@ db_key:
 ; db_tile_x - tile i's left edge
 ; in:  CX = instance index
 ; out: AX = x
-; clobbers: BX (flags)
+; clobbers: flags (and no longer BX: the pitch is the accumulator's and the
+;           index is multiplied where it stands - kernel size pass 25, -2)
 ; -----------------------------------------------------------------------------
 db_tile_x:
-    mov ax, cx                  ; tile left = DOCK_X0 + index*DOCK_STEP
-    mov bl, DOCK_STEP           ; (28 is not a power of two: multiply)
-    mul bl                      ; AX = AL*BL - index <= 11, fits AL
-    add ax, DOCK_X0
+    mov al, DOCK_STEP           ; tile left = DOCK_X0 + index*DOCK_STEP (28 is
+    mul cl                      ; not a power of two: multiply). AX = AL*CL -
+    add ax, DOCK_X0             ; the index is <= 11, so CL is all of it
     ret
 
 ; -----------------------------------------------------------------------------
@@ -1038,37 +1038,37 @@ db_draw_tile:
                                 ; ladder's whole run (kernel size pass 21, -2;
                                 ; a tile REDRAW - its key moved - ~40 cycles
                                 ; against a frame and a masked icon blit)
+    call thm_ink                ; "clobbers: nothing (flags preserved)", so it
+    call db_tile_rect           ; goes FIRST and the rect is one call: the 1px
+    call gfx_frame              ; tile frame IS the tile rect, and gfx_frame
+                                ; is "clobbers: flags", so the rect survives it
 
-    call db_tile_x
-    mov si, ax                  ; SI = tile left for the duration
-
-    call thm_ink                ; "clobbers: nothing (flags preserved)", so AX
-    call db_rect_ax           ; is STILL the tile left here: the 1px tile
-    call gfx_frame              ; frame IS the tile rect, and gfx_frame is
-                                ; "clobbers: flags", so the rect survives it
-
+    push ax                     ; THE TILE'S LEFT, on the stack across the
+                                ; icon: SI is the icon's, and the two marks
+                                ; below take it in AX (kernel size pass 25,
+                                ; -7: it was kept in SI and copied three ways)
     mov cx, ax                  ; icon at (left+4, top+2): 16x16 body, off the
     add cx, 4                   ; rect's own x1/y1, which gfx_frame gave back
     lea dx, [bx+2]              ; (a byte under `mov dx, bx / inc / inc`, and
-    push si                     ; no flag below is read: kernel size pass 18)
+                                ; no flag below is read: kernel size pass 18)
     call inst_icon_ptr          ; SI -> 64 bytes in OUR segment, staged if
     jnc .icon                   ; this instance's body lives in LOW_SEG
     mov si, ico_app16 + 2       ; generic fallback: skip the library
 .icon:                          ; record's 2-byte header (SPEC.md 25/30)
     call icon_draw16
-    pop si
+    pop ax                      ; AX = the tile's left
 
     cmp di, [dock_act]          ; active: a second frame just inside the
     jne .mini                   ; first, which reads as a heavier border and
     call thm_ink                ; costs no colour (SPEC.md 39.4). The icon
-    mov ax, si                  ; body is at +4,+2 and 16x16, so it clears
+    push ax                     ; body is at +4,+2 and 16x16, so it clears
     call db_mark_ax           ; both new edges by 2px and 1px
     call gfx_frame
+    pop ax
 
 .mini:
     test byte [di+I_FLAGS], 1   ; minimized: invert the tile interior
     jz .done
-    mov ax, si
     call db_mark_ax
     call gfx_xor_fill
 
@@ -1081,7 +1081,9 @@ db_draw_tile:
 ; out: CF = 1 the point is not in the strip at all;
 ;      CF = 0 the strip owns it, and DI = the LIVE instance record under the
 ;      pointer - or DI = 0 for the bare strip, the gap between two tiles, a
-;      slot past the last, and an empty or dying one.
+;      slot past the last, and an empty or dying one - and ZF = 1 exactly
+;      when DI is 0 (its `or`, which both callers wrote out after the call:
+;      kernel size pass 25)
 ; clobbers: AX, DI (DI the output)
 ;
 ; Lifted whole out of db_click when the right button wanted the same find
@@ -1116,26 +1118,25 @@ db_hit:
     jae .in
     call inst_ptr               ; DI = record (in: AL = index; AX survives)
 %ifdef KERN_BIG
-    call db_key                 ; AX = 0: no tile - empty, dying or a DESK
-    or ax, ax                   ; instance (SPEC.md 30). "Which records have
-    jnz .in                     ; a tile" is ONE question (SPEC.md 29.2 rule
-                                ; 3), and db_key already asks all of it -
-                                ; three bytes under asking it again here
-                                ; (kernel size pass 13). AX is not an output
-                                ; (kernel size pass 17: nothing read the slot)
+    call db_key                 ; AX = 0, ZF = 1: no tile - empty, dying or a
+    jnz .in                     ; DESK instance (SPEC.md 30). "Which records
+    xchg ax, di                 ; have a tile" is ONE question (SPEC.md 29.2
+                                ; rule 3), and db_key already asks all of it
+                                ; (kernel size pass 13) - and answers it in ZF,
+                                ; with the 0 DI wants in AX (kernel size pass
+                                ; 25, -3). AX is not an output
 %else
     cmp byte [di+I_STATE], 1
     je .in                      ; live: DI is the answer
-%endif
     xor di, di                  ; empty or dying: no tile here
-.in:
-%ifdef DOCK_OPT
-    SKIPF1                      ; CF = 0 over .miss's stc - test al, imm8 reads
-.miss:                          ; AL and writes no register - and both into the
-    stc                         ; ONE exit (kernel size pass 16, -2)
-%else
-    clc                         ; ...and falls into the exit the miss jumps to
 %endif
+.in:
+    or di, di                   ; CF = 0, and ZF = 1 for no tile...
+%ifdef DOCK_OPT
+    SKIPAL1                     ; ...over .miss's stc - mov al, imm8 writes no
+.miss:                          ; flag, and AL is a clobber - and both into the
+    stc                         ; ONE exit (kernel size pass 16, -2)
+%endif                          ; (kern_small's miss jumps to the exit itself)
 .out:
     pop bx
     ret
@@ -1175,7 +1176,6 @@ db_click:
 
     call db_hit               ; DI = the live instance under the pointer
     jc .miss
-    or di, di
     jz .consumed                ; bare strip, gap or dead slot: consumed no-op
 
     call gfx_lock               ; ONE bracket for all three commands, and the
@@ -1184,12 +1184,12 @@ db_click:
                                 ; belongs. gfx_lock is "clobbers: flags" and
                                 ; preserves DI, which the restore arm below
                                 ; already relied on
-    test byte [di+I_FLAGS], 1
-    jz .front
-    call inst_restore           ; minimized: restore (clears bit0, wm_show).
-    jmp short .fdone            ; in: DI = record; lock held
-
-.front:
+    ; THE COMMAND IS CHOSEN INTO AX AND CALLED ONCE (kernel size pass 25, -2:
+    ; three calls each jumped to .fdone). All three keep every register and
+    ; none takes AX: inst_restore's in is DI, the other two's BX
+    mov ax, inst_restore        ; minimized: restore (clears bit0, wm_show).
+    test byte [di+I_FLAGS], 1   ; in: DI = record; lock held
+    jnz .cmd
     mov cx, [di+I_WIN]          ; visible: front it - or minimize it, if it is
     jcxz .fdone                 ; already the front one (SPEC.md 30.4). CX is
                                 ; free (the click x is on the stack) and holds
@@ -1197,14 +1197,14 @@ db_click:
     call wm_top                 ; BX = the frontmost VISIBLE window, or 0
     cmp bx, cx
     mov bx, cx                  ; mov does not touch flags: BX = our window for
-    je .fmin                    ; whichever of the two calls is taken
-    call wm_front               ; in: BX
-    jmp short .fdone
-.fmin:
-    call inst_minimize          ; in: BX; sets I_FLAGS bit0 and wm_hides, so
-                                ; the tile inverts (SPEC.md 30.3) and the
-                                ; repaint is 11.91's over the vacated frame
-.fdone:
+    mov ax, inst_minimize       ; whichever of the two is taken. in: BX; sets
+    je .cmd                     ; I_FLAGS bit0 and wm_hides, so the tile
+                                ; inverts (SPEC.md 30.3) and the repaint is
+                                ; 11.91's over the vacated frame
+    mov ax, wm_front            ; in: BX
+.cmd:
+    call ax
+.fdone:                         ; ...and db_rclick's lock goes back HERE
     call gfx_unlock
 
 .consumed:                      ; --- THE SHARED TAIL. db_rclick jumps in
@@ -1253,7 +1253,6 @@ db_rclick:
 
     call db_hit               ; DI = the live instance under the pointer
     jc db_click.miss
-    or di, di
     jz db_click.consumed      ; bare strip: consumed, and no menu
 
     call gfx_lock               ; menu_popup is "clobbers: AX (the result);
@@ -1262,21 +1261,21 @@ db_rclick:
     mov bx, dock_ctx_items      ; menu sits ABOVE the strip rather than on it:
     mov ax, DOCK_CTX_N          ; CX, the press x, is still the anchor
     call menu_popup             ; CF = 1 nothing chosen; else AL = the item,
-    jc .rdone                   ; and 'Close' is the only one there is
+    jc db_click.fdone           ; and 'Close' is the only one there is
 
                                 ; the tracker yielded: take the record only
     cmp byte [di+I_STATE], 1    ; if it is still live (kernel size pass 17:
                                 ; DI is the same slot's record, so the slot
                                 ; is no longer banked and found again, -5)
-    jne .rdone
+    jne db_click.fdone
     mov bx, [di+I_WIN]
     or bx, bx
-    jz .rdone
+    jz db_click.fdone
     call app_close_win          ; in: BX; lock held, UI task (SPEC.md 29.4)
-.rdone:
-    call gfx_unlock
-    jmp db_click.consumed     ; ...and out through db_click's tail, whose
-                                ; five pops are this routine's five pushes
+    jmp short db_click.fdone    ; ...and out through db_click's unlock and
+                                ; tail, whose pops are this routine's pushes
+                                ; (kernel size pass 25, -3: it had an unlock
+                                ; of its own in front of the jump)
 
 ; The whole descriptor (SPEC.md 12.4/30.2): one near pointer to a NUL string,
 ; and the string is menu.inc's - the same bytes the app-name menu's own Close
@@ -1295,13 +1294,20 @@ dock_dx2:   resw 1              ; this x span, and no wider: the union of what
                                 ; OWN FLAG - empty is 07FFFh..08000h, which is
                                 ; what deleted the [dock_full] byte that used
                                 ; to sit above it (see dock_force_x)
+%ifdef DOCK_OPT
 dock_drew:  resb 1              ; ...and DOCK.DRV's dkx_paint's CF: did
-                                ; anything move? (db_paint counts in SI)
+                                ; anything move? (db_paint counts in SI, so
+                                ; kern_small, with no DOCK.DRV, has no reader:
+                                ; kernel size pass 25)
+%endif
 dock_px1:   resw 1              ; the x span dock_paint PUT PIXELS ON in the
 dock_px2:   resw 1              ; pass that has just run - the forced span
                                 ; above unioned with every tile it redrew, and
                                 ; the question dock_px_hit answers about a
                                 ; window (SPEC.md 30.3.3)
+%if dock_dx2 - dock_dx1 != 2 || dock_px2 - dock_px1 != 2
+  %error "db_span unions into a PAIR of adjacent words: [dock_dx1]/[dock_dx2] and [dock_px1]/[dock_px2]"
+%endif
 dock_act:   resw 1              ; the instance record owning the frontmost
                                 ; visible window, 0 = none. Read per tile, so
                                 ; it is resolved once per dock_paint
