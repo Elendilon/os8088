@@ -1,5 +1,24 @@
 # ksp25 agent "wm-a": `kernel/wm.inc`, the top of the file to the comment block above `wm_clip_set`
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+IN HAND's items 1-17 and 19-24 are committed as one batch. Proof: the unicorn
+differential harness (`cases.py`, base and tip kernels' own bytes) runs to the
+end - kern_big 51 cases ALL EQUAL; kern_small 48 cases equal but `wm_snap_ax`,
+whose "mismatch" is the store of `W_X` lent and put back that the new arm no
+longer makes (same final value). Gates: the four builds (hotpar included),
+stkbalance 0, ovlchk, checkdocs.
+
+| kernel | `.text` = resident |
+|---|---:|
+| kern_big / kern_emu / kern_mega | **-118** each |
+| kern_small | **-128** |
+
+**DEFERRED: item 18, `wm_timer`** (-3 kern_big): it armed `[wm_tarm]` and
+`[ui_post]` BEFORE storing `W_TIMER`. A worker preempted between the two lets
+the UI task's scan clear `[wm_tarm]` having found no deadline, and the timer is
+then stored with the gate down: it never fires. The store must come first.
+
 Kernel size pass 25 (`docs/plans/completed/ksp25/BRIEF.md`), RESIDENT. Branch
 `ksp25-wm-a`, base `f04724c0a` (build 897). Owned: `wm.inc` lines 1 to about
 5996 at the base (`wm_strseg` .. the data block `wm_dmg_x1` .. `wm_clip_rn`),
