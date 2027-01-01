@@ -1,5 +1,18 @@
 # ksp25 mega-b: the package call, the reflection, the #GP fixups, the API stubs
 
+## LANDED (by the landing agent; this section wins over what follows)
+
+Batch 1 (`.cold`) is committed: `t_pc.py` and `t_cold.py` are the proof the
+note gives; os88ovlchk and stkbalance accept `mega_pcout_n`'s `retf 10`. Gates:
+`make`, `make mega`, stkbalance 0, ovlchk, checkdocs.
+
+kern_mega: `.cold` **-46**; the other kernels byte-identical.
+
+**DEFERRED: batch 2 (the reflection, R1-R16, about -130 est.)**. It was
+half-applied and unproved, on the hottest kern_mega path, and part of it
+(R10) runs only on a real 286's reset path. It is out of the tree; the text is
+in `docs/plans/completed/ksp25/wip/mega-b-wip.patch` and the table below.
+
 Kernel size pass 25 (`BRIEF.md`), KERN_MEGA agent `mega-b`. Range:
 `kernel/mega.inc` lines 3062-5562 at the base `f04724c0a` - `mega_pcin_*` /
 `mega_pcout_*`, `mega_fkivt`, `mega_svc` / `mega_svc_fb` / `mega_svc_lo` /

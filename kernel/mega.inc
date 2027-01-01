@@ -3065,30 +3065,26 @@ mega_pcin_x:
     call wm_nest_pushd
 mega_pcin_n:
     ; STKBALANCE-NET: +5 - leaves the catch frame on the CALLER's stack; mega_pcout_* takes it off
-    push word [es:gfx_lock_flag]    ; frame +4 the gfx lock, +2 SI, and three
-    push si                         ; words: the previous catch (frame +0) and
-    push ax                         ; the return's two, moved down to them
-    push ax
-    push ax
-    pushf
-    push bp
+    push word [es:gfx_lock_flag]    ; frame +4 the gfx lock, +2 SI, and frame
+    push si                         ; +0's word - the previous catch's, with
+    push bp                         ; BP in it until that is known
+    mov bp, sp                      ; BP = the catch: SP once the retf is done
+    push word [bp+8]                ; the return's CS and IP again, under the
+    push word [bp+6]                ; frame (pushed, not moved down: kernel
+    mov [bp+6], ds                  ; size pass 25, -8) - and frame +6 the
+    pushf                           ; image where the IP was
     push bx
-    mov bp, sp                      ; +0 BX +2 BP +4 F, +16 IP +18 CS
-    mov bx, [bp+16]
-    mov [bp+6], bx                  ; the return to the top
-    mov bx, [bp+18]
-    mov [bp+8], bx
-    mov [bp+16], ds                 ; frame +6 the image
     mov bl, [es:sch_cur]
     xor bh, bh
     add bx, bx
-    mov [bp+18], bx                 ; frame +8 the task
-    push word [ss:bx+mega_pcj]
-    pop word [bp+10]                ; frame +0 the previous catch
-    add bp, 10                      ; the catch: SP once the retf is done
-    mov [ss:bx+mega_pcj], bp        ; (BP and FLAGS come back below)
-    pop bx
+    mov [bp+8], bx                  ; frame +8 the task, where the CS was
+    mov si, [ss:bx+mega_pcj]        ; frame +0 the previous catch, and BP out
+    xchg si, [bp]                   ; of it: the frame is whole BEFORE the
+    mov [ss:bx+mega_pcj], bp        ; cell names it
+    push si
+    mov si, [bp+2]                  ; (SI's own slot)
     pop bp
+    pop bx
     popf
     retf
 
@@ -3097,22 +3093,18 @@ mega_pcout_x:
     call wm_nest_pop
 mega_pcout_n:
     ; STKBALANCE-NET: -5 - takes mega_pcin_*'s catch frame off the caller's stack
-    push bp                         ; (nothing here writes FLAGS: mov, push,
-    mov bp, sp                      ;   pop and lea, so none is saved)
+    push bp                         ; (nothing here writes FLAGS: mov, push
+    mov bp, sp                      ;   and pop, so none is saved)
     push bx                         ; +0 BP +2 IP +4 CS, +6 frame
     mov bx, [bp+14]                 ; the task
-    push word [bp+6]
-    pop word [ss:bx+mega_pcj]       ; its previous catch back
-    mov bx, [bp]                    ; BP, IP and CS up ten bytes, over the
-    mov [bp+10], bx                 ; frame
-    mov bx, [bp+2]
-    mov [bp+12], bx
-    mov bx, [bp+4]
-    mov [bp+14], bx
+    mov bp, [bp+6]
+    mov [ss:bx+mega_pcj], bp        ; its previous catch back
     pop bx
-    lea sp, [bp+10]
     pop bp
-    retf
+    retf 10                         ; ...and the frame's five words go with
+                                    ; the return: they are what is above it
+                                    ; (kernel size pass 25, -19: it moved BP,
+                                    ; IP and CS up over them instead)
 ; mega_fkivt - DI = the record a fault close is closing (mega_fkill, the
 ; incident's first fault, FAR): each IVT cell mega_ivts holds whose segment
 ; is a descriptor mega_fattr names as THAT instance gets the machine's value
@@ -4045,10 +4037,10 @@ mega_slidec:
     popf                            ; mode EVERY selector slides by its
     retf                            ; descriptor, the scratch ones (ODD, SLD)
 .desc:                              ; included (KERN-MEGA-MEMORY-PLAN MC7.4)
-    push bx
+    push dx                         ; (DX and DI under BX and CX: mega_backf's
+    push di                         ; own tail takes them off - kernel size
+    push bx                         ; pass 25, -2)
     push cx
-    push dx
-    push di
     mov di, MEGA_SEL_SLD            ; the scratch it lands on: SLD, but an LZ
     cmp ax, MEGA_SEL_K0             ; MATCH's source slides onto its own, BACK
     jb .sld                         ; - SLD is the decoder's INPUT, which the
@@ -4064,12 +4056,9 @@ mega_slidec:
     add ax, cx
     adc dx, bx                      ; DX:AX = the base, slid
     call mega_gdtaim                ; AX = DI aimed there (ES kept by it, and
-    pop di                          ; by mega_selbasef)
-    pop dx
-    pop cx
+    pop cx                          ; by mega_selbasef)
     pop bx
-    popf
-    retf
+    jmp short mega_backf.t          ; pop di / pop dx / popf / retf
 
 mega_bkaimf:
     pushf
@@ -4097,15 +4086,10 @@ mega_backf:
 .aim:
     mov di, MEGA_SEL_BACK
     call mega_gdtaim
+.t:                                 ; (mega_slidec's tail too)
     pop di
     pop dx
     popf
-    retf
-mega_sldsegf:
-    push di                         ; mega_kaimf with DI = SLD, which is the
-    mov di, MEGA_SEL_SLD            ; whole of it: the same real-mode answer,
-    COLDCALL mega_kaimf             ; the same aim, FLAGS and DX kept by it
-    pop di                          ; (kernel size pass 15, mega_vbaimf's call)
     retf
 ; -----------------------------------------------------------------------------
 ; THE FILE LAYER'S HUGE READ (MEGA-HUGE-PLAN F4, KERN-MEGA-PLAN 14.171): a
@@ -4141,25 +4125,22 @@ mega_hzmap:
     mov si, mega_hzcb
     jmp short .lin
 .pool:
-    inc ax
-    cmp ax, bx                  ; (`dec` keeps CF)
-    dec ax
+    dec bx                      ; (BX >= 1 and AX < BX: X + 1 < the cut is
+    cmp ax, bx                  ; X < the cut - 1, and no `inc` to take back)
     jb .lin                     ; X + 64KB at or under the cut: the pool's
     cmp di, MEGA_SEL_SLD        ; THE STRADDLER, which only the input's 32KB
     jne .lin                    ; grid has: the seam, when there is one
     cmp byte [ss:mega_hzsf], 0
     je .lin
-    mov ax, [ss:mega_hzsm]
-    mov dx, [ss:mega_hzsm + 2]
-    jmp short .o
-.lin:
+    mov si, mega_hzsm           ; ...whose base is the answer: X 0 on from
+    xor ax, ax                  ; it, through the sum below (kernel size
+.lin:                           ; pass 25, -7 with the `dec bx` above)
     xchg ax, dx                 ; (DX = X; AX, the old DX, zeroed next -
     xor ax, ax                  ; kern_mega size pass 3, -1)
     shr dx, 1                   ; DX:AX = X x 32KB
     rcr ax, 1
     add ax, [ss:si]
     adc dx, [ss:si + 2]
-.o:
     pop si
     pop bx
     ret
@@ -4183,10 +4164,8 @@ mega_hzslide:
     shr ax, 11                  ; 800h: one 32KB step, 1000h: two
     add ax, [ss:si]
     mov [ss:si], ax
-    call mega_hzaim
     pop si
-    pop di
-    ret
+    jmp short mega_hzbkaim.t    ; call mega_hzaim / pop di / ret
 mega_hzbump:
     push di
     mov ax, [ss:mega_hzxo]
@@ -4194,9 +4173,7 @@ mega_hzbump:
     inc ax
     mov [ss:mega_hzxo], ax
     mov di, MEGA_SEL_ODD
-    call mega_hzaim
-    pop di
-    ret
+    jmp short mega_hzbkaim.t
 mega_hzback:
     push di
     mov ax, [ss:mega_hzxo]
@@ -4212,6 +4189,7 @@ mega_hzbkaim:
 .b:
     mov [ss:mega_hzxb], ax
     mov di, MEGA_SEL_BACK
+.t:                             ; (mega_hzslide's and mega_hzbump's tail too)
     call mega_hzaim
     pop di
     ret
@@ -4225,10 +4203,10 @@ mega_gdtaim:
     pushf                           ; one descriptor, written whole: an ISR
     cli                             ; that reloads this selector mid-write
     cld                             ; (its push/pop of DS) would read half of
-    push ax                         ; each base. DF is the caller's again at
-    mov ax, 0xFFFF                  ; the popf
-    stosw                           ; the limit...
-    pop ax
+    or word [es:di], byte -1        ; each base. DF is the caller's again at
+    scasw                           ; the popf. The limit, FFFFh, and DI past
+                                    ; it (SCASW only reads: the flags are the
+                                    ; popf's) - kernel size pass 25, -1
     stosw                           ; ...base 15:0...
     xchg ax, dx
     mov ah, 0x92
@@ -4298,12 +4276,22 @@ mega_oddsegc:
     test al, 7
     jz .grid
 .odd:
+    popf                            ; (FLAGS back here: mega_kaimf keeps them)
     push di                         ; mega_kaimf with DI = ODD, as
     mov di, MEGA_SEL_ODD            ; mega_sldsegf is with SLD: the base off
-    COLDCALL mega_kaimf             ; the paragraph, the entry written whole,
-    pop di                          ; AX = ODD, DX and FLAGS kept
+    jmp short mega_sldsegf.k        ; the paragraph, the entry written whole,
+                                    ; AX = ODD, DX and FLAGS kept (its call
+                                    ; and `pop di` are mega_sldsegf's: kernel
+                                    ; size pass 25, -2)
 .grid:
     popf
+    retf
+mega_sldsegf:                       ; (see mega_slidec's block, above)
+    push di                         ; mega_kaimf with DI = SLD, which is the
+    mov di, MEGA_SEL_SLD            ; whole of it: the same real-mode answer,
+.k:
+    COLDCALL mega_kaimf             ; the same aim, FLAGS and DX kept by it
+    pop di                          ; (kernel size pass 15, mega_vbaimf's call)
     retf
 
 section .text
@@ -5333,7 +5321,7 @@ mega_s2segc:
     jz .ret                         ; the null selector: 0, as it was
     push es
     push bx
-    mov bx, ax
+    xchg bx, ax                     ; (BX = the selector; AX is loaded next)
     mov ax, MEGA_SEL_WIN            ; the GDT, as data...
     test bl, 4
     jz .rd
@@ -5348,14 +5336,14 @@ mega_s2segc:
     shl ax, 4                       ; the base over 16: 23:8 up a nibble,
     shr bl, 4                       ; and 7:4 into the low one
     or al, bl
-    jmp short .out
-.high:
-    mov ax, 0xFFFF
 .out:
     pop bx
     pop es
 .ret:
     retf
+.high:                              ; (behind the return: a base below 1MB -
+    mov ax, 0xFFFF                  ; every reflection's two - falls through
+    jmp short .out                  ; with no taken jump, kernel size pass 25)
 
 %ifdef MEGA_E9
 section .mega                   ; protected mode only (KERN-MEGA-SEGMENTS-PLAN)
