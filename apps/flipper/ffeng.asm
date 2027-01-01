@@ -3399,8 +3399,14 @@ ffe_play:
     je .s
     dec byte [ffe_hot]
 .s:
-    cmp byte [ffe_sure], 0      ; (a look has found room for all that are left: .fits)
-    jne .take
+    mov al, [ffe_sure]          ; (a look has found room for all that are left, or for the next: .fits)
+    test al, 3
+    jz .ask
+    test al, 1
+    jnz .take
+    shl byte [ffe_sure], 1      ; (...the look behind it has two steps to go by)
+    jmp .take
+.ask:
     cmp byte [ffe_sn], 1        ; from the second step on the clock is read, and what
     jb .take                    ; one takes; from the third a step has to fit
     jne .kind
@@ -3486,6 +3492,11 @@ ffe_play:
     jc .full
     sub si, ax
     neg si
+    cmp byte [ffe_sure], 4
+    jb .once
+    shr si, 1                   ; (the last look let two steps by)
+    mov byte [ffe_sure], 0
+.once:
     shr byte [ffe_stu], 1       ; (what the last took is not known: [ffe_st] is an older look's)
     jnc .cost
     mov si, FFE_DEARST
@@ -3589,8 +3600,13 @@ ffe_play:
     shl bh, 1
     xor bl, bl
     cmp di, bx
-    jb .take
+    jb .next
     mov byte [ffe_sure], 1
+    jmp short .take
+.next:                          ; ...OR FOR THIS ONE AND THE NEXT: no look before that
+    cmp di, 2 * FFE_SURE
+    jb .take
+    mov byte [ffe_sure], 2
 .take:
     mov al, [ffe_in]
     inc byte [ffe_sn]
@@ -3615,7 +3631,10 @@ ffe_play:
     jne .ev
     xor al, al
     xchg al, [ffe_sure]
-    or [ffe_stu], al            ; (what the last took is not known)
+    and al, 5
+    jz .lk
+    mov byte [ffe_stu], 1       ; (what the last took is not known)
+.lk:
     mov word [ffe_nk], 2        ; A FLIPPER STRUCK: an image of the dear kind, and the
     mov byte [ffe_hot], FFE_HOTN ; next few are to have nothing in them that can wait
     cmp byte [ffe_plain], 0
@@ -4769,7 +4788,7 @@ ffe_ans:    db 0                ; the Shifts that went down in this image, and n
 ffe_sd:     dw 0, 0             ; of each Shift's that wait: lines from the ball to the nearest...
 ffe_sn1:    dw 0, 0             ; ...and which
 ffe_mvd:    db 0                ; 1: the last walk had one that had moved
-ffe_sure:   db 0                ; 1: this image's steps are not looked at any more
+ffe_sure:   db 0                ; 1: this image's steps are not looked at any more; 2: nor the next one; 4: it was not
 ffe_plain:  db 0                ; 1: the plain rule (ffe_homes)
 ffe_vend:   dw 0                ; the view's end, for ffe_poses
             align 2, db 0

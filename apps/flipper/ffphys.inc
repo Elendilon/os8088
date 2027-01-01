@@ -773,11 +773,10 @@ ffp_flipper_cap:
     cmp word [ffq + FFQ_WCAP_K], 0 ; step of it (ffp_flippers_move): the
     je .wl                      ; model's (cap x WCAP_K) >> 10, WCAP_MIN at
     mul word [ffq + FFQ_WCAP_K] ; least
-    mov cl, 10
-    shr ax, cl
-    mov cl, 6
-    shl dx, cl
-    or ax, dx
+    mov al, ah                  ; (>> 8, and by 2: WCAP_K is 17, and under 256 the product
+    mov ah, dl                  ; is under 24 bits)
+    shr ax, 1
+    shr ax, 1
     mov bx, ax
     cmp bx, [ffq + FFQ_WCAP_MIN]
     jge .wl
