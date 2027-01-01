@@ -2395,6 +2395,17 @@ ifneq ($(BOOT2_XSEC),)
 BOOT2_SECS := $(shell echo $$(( $(BOOT2_SECS) + 1 )))
 BOOT2_PAD  := $(shell echo $$(( $(BOOT2_SECS) * 512 )))
 endif
+# ...AND kern_small's IS A SECTOR SHORTER AGAIN (kernel.asm's BOOT2_SMALLSEC,
+# kernel size pass 25): its blob lost the 223 bytes only drv_boot_x reaches,
+# which kern_small does not have, and six sectors end on the first track of
+# both its disks - stage 1 reads the blob in ONE int 13h where seven took two
+# (tests/unit/t_blobruns.py). The same block as the knob's, so a knob on
+# kern_small nets seven; tools/os88ksig.py chooses the canary for whichever
+# length the arm has.
+ifneq ($(KERN_SMALL),)
+BOOT2_SECS := $(shell echo $$(( $(BOOT2_SECS) - 1 )))
+BOOT2_PAD  := $(shell echo $$(( $(BOOT2_SECS) * 512 )))
+endif
 # ...AND EACH ARM'S CANARY IS WALKED OVER ITS OWN SHIPPED SYSTEM DISKS
 # (KSIGGEOM, SPEC.md 18.93.1): kern_small's small360/small720 at --fatcap 2,
 # kern_emu's emu.img at 1.44MB, kern_mega's mega.img and mega120.img. A knob

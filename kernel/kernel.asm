@@ -17,7 +17,7 @@
 ; the ladder below):
 ;   0060:0000  cold entry (the boot sector jumps here)
 ;   0060:0004  boot_cylrun - the loader's head-crossing finding (18.93.1);
-;              0060:0008..000B are free (stage 2 calls the splash NEAR,
+;              0060:0008..000B have no entry (stage 2 calls the splash NEAR,
 ;              SPEC.md 2.9.4); 0060:000C boot_ticks (15.4) and 0060:000E the
 ;              debug registry (57) are fixed words, not entry points
 ;   0060:0010  os8088 API jump table (SPEC.md 20.3): 8-byte SLOTs, 6-byte
@@ -2374,12 +2374,29 @@ XM_MAX_BLKS equ 8               ; the pool's fixed block table, entries: a
 ; all four (tests/blobbodies.txt is the ratchet that keeps it so). Only a
 ; KNOB build keeps a sector more, for the reason above. The paragraphs above
 ; are the history of how it grew; tests/unit/t_blobruns.py prices the seven.
+; ...AND SIX ON kern_small since kernel size pass 25 (docs/plans/completed/
+; ksp25/boot.md): BOOT2_SMALLSEC is back, for one sector. Its blob carried 223
+; bytes no kern_small machine could run - spl_reset and the status line's
+; three drv_boot lines with their digits and captions, all drv_boot_x's, which
+; kern_small does not have (splash.inc, vidsel.inc) - and without them it is
+; under 3,072. What the sector buys is stage 1's SECOND int 13h: both
+; kern_small disks put KERNEL.SYS at LBA 12, so six sectors end exactly on the
+; first track (6@C0H1S4) where seven were 6 + 1 - a whole call, 1-2 revolutions
+; BEFORE THE BAR, to move one sector (tests/unit/t_blobruns.py's small rows).
+; Stage 2's count is unmoved (7), and kern_big's, kern_emu's and kern_mega's
+; blobs are past 3,072 and stay seven. A knob on kern_small is seven again.
+; The literal stays FIRST and stays kern_big's, as before.
 %ifdef KERN_KNOB
   %define BOOT2_KNOBSEC 1
 %else
   %define BOOT2_KNOBSEC 0
 %endif
-BOOT2_SECS  equ 7 + BOOT2_KNOBSEC ; sectors stage 1 reads before it jumps - the
+%ifdef KERN_SMALL
+  %define BOOT2_SMALLSEC 1
+%else
+  %define BOOT2_SMALLSEC 0
+%endif
+BOOT2_SECS  equ 7 + BOOT2_KNOBSEC - BOOT2_SMALLSEC ; sectors stage 1 reads before it jumps - the
                                 ; loader, its screen and the blob half of
                                 ; the boot overlay, one section to BOOT2_PAD.
                                 ; THE TOTAL IS THIS, so
@@ -6448,7 +6465,7 @@ osapi_video:
 ; in the segment slot and the retf. DS must be KERNEL_SEG at the site - the
 ; kernel half's segment slot is PUSHED from it. Expanded once an image: `cp`
 ; in CTRL.DRV (ctrl.inc), `hbg` in HIBER.DRV (hiber.inc), and the boot's in
-; `.boot3` - `b3` (driver.inc) and kern_small's `bvw` (desk.inc); the blob's
+; `.boot3` - `b3` (driver.inc; boot3.inc on kern_small, ksp25); the blob's
 ; `bvs` went in BOOT3-PLAN wave 4. The CS it
 ; stores is the far return's, on the stack, spent before the hop returns - not
 ; a published segment, which is what os88ovlchk's CS rule is about.

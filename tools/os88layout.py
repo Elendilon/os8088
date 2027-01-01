@@ -18,8 +18,16 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 _RE = re.compile(r"^BOOT2_SECS\s+equ\s+(\d+)", re.M)
 
 
-def boot2_pad(root=None):
-    """Bytes of stage 2 in front of `.text` in kernel.bin."""
+def boot2_pad(root=None, equ=None):
+    """Bytes of stage 2 in front of `.text` in kernel.bin.
+
+    The source line's literal is kern_big's. **kern_small's blob is a sector
+    shorter** (kernel.asm's BOOT2_SMALLSEC, kernel size pass 25) and a knob
+    kernel's a sector longer, so a caller holding ANOTHER arm's map passes its
+    equates and is answered from the assembly.
+    """
+    if equ is not None:
+        return equ["BOOT2_PAD"]
     p = os.path.join(root or ROOT, "kernel", "kernel.asm")
     m = _RE.search(open(p, encoding="utf-8", errors="replace").read())
     if not m:

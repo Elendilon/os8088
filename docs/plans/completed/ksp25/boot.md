@@ -15,6 +15,28 @@ less on every kernel (LESSONS.md section 2).
 A successor starts from IDEAS: about 350 bytes of blob and an unread
 `.boot3`/`.ovl` are still in it.
 
+## LANDED (2027-01-01, landing agent land-a) - supersedes IN HAND
+
+Items 1 to 5 of TAKEN landed as written, SPEC.md 2.9.14.2 with them. All
+boot-once; no resident byte moved on any kernel. NOKZIP arm (`secs.py`):
+`.boot2` -25 / -248 / -25 / -25 and `.boot3` / `.ovl` as the table below.
+kern_small's blob is SIX sectors. Every hunk was re-read.
+
+Two host readers took kern_big's blob length for kern_small's and had to be
+taught: `tools/os88layout.py`'s `boot2_pad()` answers from an arm's own
+equates when given them, and `tests/unit/t_api_abi.py` and
+`tools/os88cells.py` pass theirs (`api-abi` went red with 262 failures, which
+is how it was found; green on all four kernels after).
+
+Proved: the loader harness on the REBUILT images, base against tip, `int 13h`
+reads listed - small360 and small720 (CGA, 8088) 9 -> **8**, small360 on a
+Hercules with 128KB 9 -> 8, os8088-360 (CGA) 13 = 13, os8088 (VGA) 8 = 8; in
+every case the expanded kernel equals `kernel.bin` but for the words stage 2
+writes, `boot_cylrun` is the same and the framebuffer is identical. Gates:
+the four makes (fast tier: `blobruns`, `canary`, `blobbodies`, `bootfloor`,
+`resident`, `api-abi`), stkbalance 0 unbalanced, ovlchk, checkdocs. No kernel
+was booted: ROWS TO RUN is what does that, kern_small's first.
+
 ## BASE AND TIP
 
 `.boot2` / `.boot3` / `.ovl`, KZIP arm (`/home/user/ksp25/handoff/
