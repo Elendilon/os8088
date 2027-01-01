@@ -31,10 +31,8 @@ Under `FFE_HURRY` counts from the sync, 1,600, which is the least that any of th
 
 `ffcast.inc`, its spine part and `ffe_ahead`'s are under `FF_TEST`: no table that ships has one. 1.2KB of `FLIPPER.O88`; the module's claim is what it was, for the writer lay in the cover's room.
 
-## A page goes over by lots (VGA, a table with no cover; `ffvdisp.inc` `ffv_dwords`)
+## Tried and left: a page by lots and in two goes (branch history, `228db31f6`)
 
-A page on its way had `FFE_DLCHUNK` in every third image whatever that had, and that is 48k clocks on an OTI-037C: of 32 images in the replays that had over 35k clocks of display two thirds were writing the display OUT OF THE VIEW. That
-one has its rows in lots of `FFV_DLOT` units, half as many, and a quarter in the images between. What is shown then goes over off it in two goes, the upper half before the compose and the lower one behind the next image's ball, and not in the image that wrote
-the last of the other. Whole as before when the ball is within 40 lines of the display or near the view's top, or a loose thing lies on either.
-
-The code lies where a cover would be (`[ffv_cvb]` = 0 is asked); a table with one goes the old way.
+Of 76 images in the replays ("played" and flipping, OTI-037C) that had over 35k clocks of display most were writing the display OUT OF THE VIEW: a page on its way has `FFE_DLCHUNK` in every third image, whatever that has, and that is 48k clocks there.
+It was made to write that one in lots of 24k and 12k, and to copy to the one in the view in two goes, the upper half before the compose and the lower behind the next image's ball. Late images that had over 15k of display went from 64 to 46, and all late images
+from 120 to 122 as played and from 317 to 322 flipping: what one image no longer had, two others had. In two games with the two goes alone parts of two pages were seen for 28 ms at the worst, as before. Nothing gained, so it is out.

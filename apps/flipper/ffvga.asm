@@ -1210,10 +1210,6 @@ ffv_v_ballc:
     call ffv_pearly
     pop ax
 .o11:
-    cmp byte [ffv_dpend], 0     ; (something is to go behind the sync)
-    je .o12
-    and al, ~FFR_NONE
-.o12:
 ..@ffv_t_comp1:
     FF_VERB_OUT
 
@@ -2039,10 +2035,6 @@ ffv_v_ballw:
     out dx, ax
     mov byte [ffv_nw], 0
 .out:
-    cmp byte [ffv_dpend], 0     ; (the second half of a page: ffvdisp.inc)
-    je .page
-    call ffv_dsecond
-.page:
     cmp byte [sp_up], 0         ; (what is still to come of the whale's column)
     je .dry
     call ffv_spafter
@@ -2157,12 +2149,6 @@ ffv_v_dshow:
     call ffv_dbud
     cmp word [fd_src], fd_tcv   ; (the words: the display out of the view first, and the one shown off that)
     jne .clip
-    cmp word [ffv_cvb], 0       ; (a table with no cover has room for a way that costs an image less: ffvdisp.inc)
-    jne .plain
-    call ffv_dwords
-    jc .out                     ; (the one out of the view had some rows, and that is all of this image)
-    jmp short .copy
-.plain:
     cmp byte [fd_nd2], 0
     je .copy
     call fd_write2
@@ -2184,10 +2170,6 @@ ffv_v_dshow:
     cmp ax, [sp_row]
     ja .fit
 .all:
-    cmp word [ffv_cvb], 0
-    jne .one
-    call ffv_dtwoq
-.one:
     mov ax, FD_ALL
 .fit:
     call ffv_dcopy
@@ -2217,24 +2199,18 @@ ffv_v_dshow:
 ; rows that still wait, both displays
 ; FFV_HALF - the ring cards' (FLIPPER-SPEC 67)
 ffv_v_half:                     ; (but with a cast, for a piece of it: ffcast.inc)
-%ifdef FF_TEST
     FF_VERB_IN
     cld
+%ifdef FF_TEST
     call ffv_cst_go
-    FF_VERB_OUT
 %else
     stc                         ; (nobody asks: no FFKF_AHD)
-    retf
 %endif
+    FF_VERB_OUT
 
 ffv_v_dlate:
     FF_VERB_IN
     cld
-    cmp byte [ffv_dpend], 0     ; (a page is half over: the other display stands as it is till the rest has gone, and
-    je .on                      ; there is something that waits)
-    mov ax, 100h
-    jmp short ..@ffv_t_dlate1
-.on:
     call ffv_dbud
 ..@ffv_t_dlate0:
     push ax
@@ -2781,14 +2757,12 @@ ffv_bpatch:
     mov al, cl
     call ffv_bent
 .bands:
-    mov al, [bx + FFBD_N]       ; BP = how many of them
-    cbw
-    xchg ax, bp
-    inc bx                      ; (FFBD_B)
-    inc bx
-%if FFBD_B != 2
- %error "ffv_bpatch: a pose's first band is not two bytes in"
-%endif
+    mov al, [bx + FFBD_N]       ; BP = past the last of them
+    mov ah, FFBB_SIZE
+    mul ah
+    lea bx, [bx + FFBD_B]
+    mov bp, bx
+    add bp, ax
 .b:
     mov cx, [bx + FFBB_X]       ; CL = x, CH = y
     mov dx, [bx + FFBB_W]       ; DL = w, DH = h
@@ -2807,8 +2781,8 @@ ffv_bpatch:
     pop bx
 .bn:
     add bx, byte FFBB_SIZE
-    dec bp
-    jnz .b
+    cmp bx, bp
+    jb .b
     ret
 .cut:                           ; a band - CL its x, CH its w, DL its y, DH its h,
     mov al, cl                  ; DI its bytes - cut to the common part and

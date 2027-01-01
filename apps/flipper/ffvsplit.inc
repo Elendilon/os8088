@@ -637,8 +637,11 @@ ffv_zlamps:
     sub si, [FFZB_ROOM]
     sub si, 3 * FFV_ZN
     mov bp, [FFZB_OFF]
-.l:
     mov ax, [FFZB_ON]           ; (SS is not where they are: BP and AX go by way of BX)
+    push ax
+.l:
+    pop ax
+    push ax
     mov bx, bp
     shr dh, 1
     jc .white
@@ -653,6 +656,7 @@ ffv_zlamps:
 .ln:
     add si, byte 3
     loop .l
+    pop ax
     pop bp
     pop bx
     pop ds

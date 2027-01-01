@@ -57,7 +57,6 @@ ffv_dnone:  db 1                ; no display is in the view
 ffv_dpri:   db 0                ; the view is nearly at the other display
 %ifdef FD_LATCH
 ffv_dcage:  db 0                ; looks the display shown has waited for the time to be copied
-ffv_dpend:  db 0                ; a page is half over: so many rows are still to come (ffv_dtwoq)
 ffv_dpart:  db 0                ; the other has part of a page
 ffv_drest:  db 0                ; the one shown came into the view so
 %endif
@@ -467,7 +466,42 @@ ffv_dcopy:
 .do:
     mov word [bx + fd_span], 0FF10h
     dec byte [fd_nd]
-    call ffv_drow
+    sub ch, cl
+    mov si, [bx + fd_rdst2]
+    mov di, [bx + fd_rdst]
+    push ax
+    xor ah, ah
+    mov al, cl
+    shl ax, 1                   ; (a canvas byte is two addresses)
+    add si, ax
+    add di, ax
+    mov cl, ch
+    xor ch, ch
+    inc cx
+    push ds
+    push es
+    pop ds
+    push cx
+    push si
+    push di
+    shl cx, 1
+    rep movsb
+    pop di
+    pop si
+    pop cx
+    pop ds
+    cmp byte [fd_nl], 2         ; (both lines of a dot row are written)
+    jb .one
+    add si, FFV_STRIDE
+    add di, FFV_STRIDE
+    push ds
+    push es
+    pop ds
+    shl cx, 1
+    rep movsb
+    pop ds
+.one:
+    pop ax
 .n:
     inc bx
     inc bx
@@ -488,146 +522,6 @@ ffv_dcopy:
     pop es
     pop bx
     ret
-
-; ffv_drow - row BX / 2, its bytes CL to CH, off the other display by the latches. ES = the video memory. Keeps
-; AX, BX, DX
-ffv_drow:
-    sub ch, cl
-    mov si, [bx + fd_rdst2]
-    mov di, [bx + fd_rdst]
-    push ax
-    xor ah, ah
-    mov al, cl
-    shl ax, 1                   ; (a canvas byte is two addresses)
-    add si, ax
-    add di, ax
-    mov al, ch
-    inc ax
-    shl ax, 1
-    xchg ax, bp                 ; BP = how many
-    mov al, [fd_nl]             ; (a dot row is one line or two)
-    push ds
-    push es
-    pop ds
-.l:
-    mov cx, bp
-    rep movsb
-    add si, byte FFV_STRIDE
-    sub si, bp
-    add di, byte FFV_STRIDE
-    sub di, bp
-    dec al
-    jnz .l
-    pop ds
-    pop ax
-    ret
-
-; A PAGE THAT IS FORCED GOES OVER IN TWO GOES, ONE ON EACH SIDE OF A SYNC: its upper half where it was, before the image
-; is composed, and the lower one behind the next image's ball (FFV_BALLW). All of it in one was 46k clocks and that
-; image late, two of three times; and the glass has parts of two pages for no more refreshes than it had.
-; Nothing may come between them that reads or writes the shown display or the other: no ball near it or near the view's
-; top, no loose thing on either (ffv_dtwoq), and FFV_DLATE writes nothing ([ffv_dpend]).
-; (A table's with no cover alone: where that would be has the room)
-    FFV_STATE
-; ffv_dwords - FFV_DSHOW's words: AX = the budget (ffv_dbud's), BP = the engine's units. THE DISPLAY OUT OF THE VIEW HAS
-; ITS ROWS IN SMALL LOTS: nobody sees them, and the engine's FFE_DLCHUNK, which a page on its way has in every third image
-; whatever that has, was 48k clocks of it in one. Half as many, and a quarter in the images between when they have
-; anything and no flipper changes. CF = 0: it owes nothing, and AX, BP are as they were. What is shown goes over behind that, and never in the image that wrote the last of it
-ffv_dwords:
-    cmp byte [fd_nd2], 0        ; (CF = 0)
-    je .r
-    mov cx, FFV_DLOT
-    cmp bp, 7 * 24
-    je .cap                     ; (forced)
-    ja .go
-    shr cx, 1
-    cmp ax, cx
-    jae .go
-    cmp byte [ffv_anyo], 0
-    jne .go
-.cap:
-    xchg ax, cx
-.go:
-    call fd_write2
-    mov al, [fd_nd2]
-    mov [ffv_dpart], al
-    or al, al
-    jnz .w
-    mov byte [ffv_dcage], FFV_DCWAIT
-.w:
-    stc
-.r:
-    ret
-FFV_DLOT    equ 150             ; a unit is some 160 clocks on an OTI-037C
-; ffv_dtwoq - may it? Then the lower rows' spans are put by, and are owed no more. Clobbers all but DS
-ffv_dtwoq:
-    cmp byte [fd_nd2], 0        ; (the other has not got all of it: nothing goes)
-    jne .no
-    mov bl, [ffv_dcur]
-    xor bh, bh
-    shl bx, 1
-    shl bx, 1
-    cmp byte [ffv_old], 0
-    je .free
-    mov ax, [ffv_o + B_Y]
-    mov cx, ax
-    sub ax, [ffv_dxy + bx + 2]  ; the ball's box 40 lines off, or more
-    add ax, FFV_BH + 40
-    cmp ax, FV_DLINES + FFV_BH + 2 * 40
-    jb .no
-    sub cx, [ffv_line]          ; ...and that far from a box that goes first
-    cmp cx, FFV_TOPG + 40
-    jl .no
-.free:
-    call ffv_dunder.at          ; (the shown one's)
-    inc ax
-    jnz .no
-    call ffv_dunder
-    inc ax
-    jnz .no
-    push ds
-    pop es
-    mov si, fd_span + FD_ROWS
-    mov di, ffv_drs
-    mov cx, FD_ROWS / 2
-.r:
-    lodsw
-    stosw
-    or ah, ah
-    js .n
-    mov word [si - 2], 0FF10h
-    dec byte [fd_nd]
-    inc byte [ffv_dpend]
-.n:
-    loop .r
-.no:
-    ret
-; ffv_dsecond - ...and they go. Clobbers all but DS
-ffv_dsecond:
-    mov byte [ffv_dpend], 0
-    call ffv_lmode
-    mov es, [fd_dst + 2]
-    mov bx, FD_ROWS
-.r:
-    mov cx, [bx + ffv_drs - FD_ROWS]
-    or ch, ch
-    js .n
-    call ffv_drow
-.n:
-    inc bx
-    inc bx
-    cmp bx, 2 * FD_ROWS
-    jb .r
-    mov ax, 4005h
-    mov dx, 3CEh
-    out dx, ax
-    ret
-    align 2, db 0
-ffv_drs:    times FD_ROWS / 2 dw 0
-    FFV_STAY
-%if FD_ROWS & 1
- %error "ffv_dtwoq halves the rows"
-%endif
 %endif
 
 ; ffv_dzero - ES:DI = a display's first byte, DX = bytes from a line's end to

@@ -1350,12 +1350,7 @@ ffv_spring:
 ; -----------------------------------------------------------------------------
 ; ffv_sptile - THE TILE, a third of a plane at a time: [sp_tn] lines of all its planes are there. Clobbers
 ; everything but DS. -> AL = 0
-; (It lies where a cover would be: the column is a table's with none, as its rows' bytes below. The test build has its
-; cast in that room)
 ; -----------------------------------------------------------------------------
-%ifndef FF_TEST
-    FFV_STATE
-%endif
 ffv_sptile:
     cmp byte [sp_tn], 4 * SP_TROWS
     jb .piece
@@ -1424,7 +1419,6 @@ ffv_sptile:
 .r:
     xor al, al
     ret
-    FFV_STAY
 %if SP_TROWS % 3 || SP_CELLS != 5 || SP_UPL % 4 || SP_UPR % 4 || SP_NZ & 1
  %error "ffv_sptile goes by thirds of a plane; ffv_splean reckons five cells a row; upright it stands on whole addresses"
 %endif
