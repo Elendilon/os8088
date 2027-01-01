@@ -24,7 +24,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "tests" / "flipper")]
 HZ, RUN, STEP = 4772727, 40, 499
-MACHINE = {"vga": "os8088_xt_vga_sb_pvga1a", "cga": "os8088_5150_sb_gla", "herc": "os8088_5150_herc_sb_gla"}
+CAST = (("ffs_t", 2), ("ffov_pic", 7), ("ffov_x", 2), ("ffov_y", 2), ("ffov_mouth", 1), ("ffov_bwant", 13), ("ffov_bshow", 13))
+CALLS = {"lo": "a loose thing", "ro": "the rest of one", "mo": "his mouth", "bo": "one who stands, begun"}
+MACHINE = {"vga": "os8088_xt_vga_sb_" + os.environ.get("FF_WAITS", "pvga1a"), "cga": "os8088_5150_sb_gla", "herc": "os8088_5150_herc_sb_gla"}
 #        a mark of the frame's, and what the stretch from it is
 MARK = {"ffe_t_keys": "keys", "ffe_t_step": "steps", "ffe_t_cam": "view", "ffe_t_pose": "poses", "ffo_t_props0": "table: fins", "ffo_t_ov0": "table: who", "ffo_t_ov1": "table: draws, tells",
         "ffo_t_props1": "poses", "ffe_t_rows": "rows", "ffe_t_disp": "display", "ffe_t_comp": "ball made", "ffe_t_mid": None, "ffe_t_mrise": "colours", "ffe_t_dlate": "display late", "ffe_t_dlate1": "rows ahead",
@@ -75,7 +77,9 @@ def replay(q):
         at = {g.eat("..@" + n): n for n in MARK if "..@" + n in g.e}
         m.pause()
         end = g.eat("..@ffe_t_end")
-        m.breakpoints([dict(type="exec", addr=a, log=True, **({"peek": [[g.eat("ffe_ti"), 2], [g.eat("ffe_miss"), 2], [g.eat("ffe_cam"), 2], [g.eat("ffe_long"), 1]]} if a == end else {})) for a in at])
+        cast = [[g.eat(n), k] for n, k in CAST] if "ffov_pic" in g.e else []
+        calls = {g.eat("..@ffo_t_%s%d" % (n, k)): (n, k) for n in CALLS for k in (0, 1) if "..@ffo_t_%s%d" % (n, k) in g.e}      # (EIGHT WAYS' drawn cast: what each asking took, and the time there was)
+        m.breakpoints([dict(type="exec", addr=a, log=True, **({"peek": [[g.eat("ffe_ti"), 2], [g.eat("ffe_miss"), 2], [g.eat("ffe_cam"), 2], [g.eat("ffe_long"), 1]] + cast} if a == end else {})) for a in at] + [dict(type="exec", addr=a, log=True, peek=[[g.eat("ffov_left"), 2], [g.eat("ffe_hot"), 1], [g.eat("ffe_posed"), 1]]) for a in calls])
         hits, samples = [], []
         for i in range(0, images, RUN):
             part = [k for k, _ in script[i:i + RUN]]
@@ -98,6 +102,10 @@ def replay(q):
     # --- the images: from one look at the keys to the next, of one run each; the first of a run stands behind a hold
     im, cur = [], None
     for a, c, peek, run in hits:
+        if a in calls:
+            if cur:
+                cur.setdefault("calls", []).append([*calls[a], c, *struct.unpack("<HBB", bytes.fromhex(peek))])
+            continue
         n = at[a]
         if n == "ffe_t_keys":
             if cur:
@@ -107,7 +115,8 @@ def replay(q):
         if cur:
             cur["marks"].append((n, c))
             if peek:
-                cur["peek"] = struct.unpack("<HHHB", bytes.fromhex(peek))
+                cur["peek"] = struct.unpack("<HHHB", bytes.fromhex(peek)[:7])
+                cur["cast"] = bytes.fromhex(peek)[7:]
     out, k = [], collections.Counter()
     for v in im:
         if "peek" not in v or "ffe_t_step" not in dict(v["marks"]):
@@ -136,7 +145,7 @@ def replay(q):
                 r = name(s[1], fine)
                 got.setdefault((what, v["i"]), collections.Counter())[r] += STEP
                 inside.setdefault(what, collections.Counter())[r] += STEP
-        spans.append(dict(p, i=v["i"], cam=v["peek"][2], long=v["peek"][3]))
+        spans.append(dict(p, i=v["i"], cam=v["peek"][2], long=v["peek"][3], cast=v.get("cast", b"").hex(), calls=[[p[0], q[2] - p[2], *p[3:]] for p, q in zip(v.get("calls", []), v.get("calls", [])[1:]) if p[1] == 0 and q[1] == 1]))
     N, dear = len(out), {}
     for what in inside:                           # (...and in the tenth of the images it takes longest in)
         most = sorted(spans, key=lambda s: -s.get(what, 0))[:N // 10]
@@ -157,7 +166,7 @@ def parts(r):
 def whole(r):
     """{an image: its clocks from flip to flip}: what stands behind the flip before it, and its own work up to its own. That is what has to fit IMAGE."""
     sp = {s["i"]: s for s in r["spans"]}
-    own = [k for k in dict.fromkeys(k for s in r["spans"] for k in s) if k not in ("i", "cam", "long") and k not in LATER]
+    own = [k for k in dict.fromkeys(k for s in r["spans"] for k in s) if k not in ("i", "cam", "long", "calls", "cast") and k not in LATER]
     return {i: {k: (sp[i - 1] if k in TAIL else s).get(k, 0) for k in own} for i, s in sp.items() if i - 1 in sp}
 
 

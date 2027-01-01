@@ -397,7 +397,31 @@ ffe_v_frame:
     jz ..@ffe_t_mid             ; down: before the wheel and the present)
     call ffe_sdrain
 ..@ffe_t_mid:
-    call ffe_wnow               ; WHAT AN IMAGE NEEDS AFTER ITS STEPS: this one's, or
+    call ffe_wnow
+    ; AN IMAGE THAT IS DONE JUST BEFORE ITS SYNC SHOWS FIRST AND RECKONS BEHIND IT: under FFE_HURRY
+    ; counts from it nobody has time for anything (the wheel keeps FFW_MARG, the displays and the
+    ; rows ahead more), and their looks at the clock were 5k clocks between the last of its work
+    ; and the start address: one late image in six was one that had been ready. ([ffe_kmid] = 1 from here on)
+    mov byte [ffe_kmid], 0
+    jc .late_
+    test byte [ffe_set], FFS_RATE2 | FFS_PATH
+    jnz .late_
+    cmp byte [ffe_wcal], 0      ; (the first image shown has the calibration: as any)
+    je .late_
+    mov dx, [ffe_k + FFK_REFP]
+    shl dx, 1
+    sub dx, ax
+    add dx, byte -FFE_HURRY0    ; (so near it that the blank may have begun: as one that is late; and that one is far over)
+    cmp dx, FFE_HURRY - FFE_HURRY0
+    ja .late_
+    inc byte [ffe_kmid]
+    test byte [ffe_k + FFK_FLAGS], FFKF_PRE
+    jz .late_
+    push ax
+    call ffe_vout
+    FFE_VCALL FFV_FLIP
+    pop ax
+.late_:                         ; WHAT AN IMAGE NEEDS AFTER ITS STEPS: this one's, or
     sub ax, [ffe_sat]           ; the dearest of late, an eighth nearer to this one's
     sub ax, [ffe_dtk]           ; (less what its display took of the time there was;
     mov bx, [ffe_nc]            ; by what was redrawn in it, as ffe_poses found; never
@@ -422,9 +446,10 @@ ffe_v_frame:
     jz .need1                   ; work done and the clock not yet looked at for the waits)
     call ffe_snd
 .need1:
-    mov byte [ffe_kmid], 0
     test byte [ffe_set], FFS_RATE2
     jnz .present
+    cmp byte [ffe_kmid], 0      ; (it is, and there is time for nothing)
+    jne .hurry
     call ffe_passed             ; half refresh: is the first rise behind us?
     jc .present
     mov byte [ffe_kmid], 1
@@ -589,6 +614,11 @@ ffe_v_frame:
     mov cx, [ffe_per]
     mov dx, [ffe_per + 2]
     FF_VERB_OUT
+
+.hurry:                         ; (..@ffe_t_mid's: shown already. 1: no Shift is sampled in a wait that is over)
+    mov byte [ffe_dlw], 1
+    call ffe_dlate.kept
+    jmp ..@ffe_t_wait
 
 ; ffe_snd - THE FRAME'S OWN TURN IS NOT ALL THE FIRST IMAGE'S (FLIPPER-SPEC 118.12). The
 ; spine's sound was stepped and sent between two frames: up to 15k clocks on the speaker
@@ -1877,6 +1907,8 @@ ffe_wcalib:
 ; own has gone by - less FFE_DLMARG
 ; ([ffe_dlmarg]; 0: none, or over a tick). Clobbers DX
 ; -----------------------------------------------------------------------------
+FFE_HURRY   equ 1600            ; (..@ffe_t_mid)
+FFE_HURRY0  equ 128
 FFE_DLMARG  equ 4608            ; counts kept before the sync (the flip on a
                                 ; card that takes it early, the wait's own
                                 ; door; a unit of fd_write is charged 256
@@ -1939,6 +1971,7 @@ FFE_OWNMIN  equ 900             ; PIT counts worth asking a table's page with
 ffe_dlate:
     mov byte [ffe_dlw], 0
     call .pass
+.kept:
     mov al, [ffe_hide]          ; THIS IMAGE'S BALL, FOR THE NEXT (ffe_dbox, ffe_half,
     mov [ffe_dch], al           ; ffe_queue, ffe_display): kept EVERY image, whether or
     mov ax, [ffe_bcx]           ; not the pass had anything to do in it - and AFTER the
@@ -2107,12 +2140,14 @@ FFE_AHMARG  equ 2400            ; counts kept before the sync: a timer tick in i
 ffe_ahead:
     test byte [ffe_k + FFK_FLAGS], FFKF_AHD
     jz .r
+%ifdef FF_TEST                  ; (a VGA's cast in RAM is the test build's alone: ffcast.inc)
     test byte [ffe_k + FFK_FLAGS], FFKF_PRE
     jz .l
     mov al, [ffe_long]          ; (a VGA's cast: none of it in an image the table keeps clear, nor,
     and al, [ffe_ahq]           ; of a table that writes it in its own time too, in a long one:
     or al, [ffe_quiet]          ; FLIPPER-SPEC 120.17)
     jnz .r
+%endif
 .l:
     mov ax, FFE_AHMARG
     xchg ax, [ffe_dlmarg]
@@ -2121,6 +2156,7 @@ ffe_ahead:
     pop word [ffe_dlmarg]
     or ax, ax
     jz .e
+%ifdef FF_TEST
     test byte [ffe_k + FFK_FLAGS], FFKF_PRE
     jz .ring
     push ax                     ; (the VGA's: DX = where the beam is, by the counts since the
@@ -2143,6 +2179,7 @@ ffe_ahead:
     sub ax, 2 * FFE_AHMARG
     jbe .e
 .ring:
+%endif
     mov cx, 4
     FFE_VCALL FFV_HALF
     jc .e
@@ -4621,7 +4658,7 @@ ffe_long:   db 0                ; a long image (ffe_play)
 %ifdef FF_TEST
 ffe_bmy:    dw 0                ; the ball's line as the camera had it
 %endif
-ffe_kmid:   db 0                ; the frame waited for its first rise
+ffe_kmid:   db 0                ; 1: the frame waited for its first rise, or was done under FFE_HURRY counts before its sync
 ffe_need:   dw 0, 0, 0          ; counts from an image's last step to its present, when
 ffe_nc:     dw 0                ; no flipper is redrawn in it, (2) when one is, (4) when it is the ball's
 ffe_nk:     dw 0                ; 2: a flipper struck in this image

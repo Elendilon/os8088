@@ -236,6 +236,21 @@ ffo_props:
     je .tell
     mov ah, FFPL_SOME
 .tell:
+    cmp byte [ffe_long], 0      ; (a long image steps no run)
+    je .b
+    or ah, FFPL_BUSY
+.b:
+    mov [ffo_pl + FFPL_NEW], ah
+    mov word [ffo_pl + FFPL_WAKE], FFO_WAKE
+    push ds                     ; (turn_image leaves its own in ES)
+    pop es
+    mov si, ffo_pl
+    mov ax, FFVP_LOOK
+    FFE_VCALL FFV_PAL
+    cmp byte [ffe_field], 0
+    jne .drawn
+    call ffov_drawn
+.drawn:
     cmp byte [ffs_state], FFST_CARRY ; THE BALL GONE FLAT is there in its place, from the image it is in on
     jne .round
     cmp byte [ffs_path], FFOP_FLAT
@@ -251,17 +266,6 @@ ffo_props:
 .round:
     mov byte [ffo_flat], 0
 .said:
-    cmp byte [ffe_long], 0      ; (a long image steps no run)
-    je .b
-    or ah, FFPL_BUSY
-.b:
-    mov [ffo_pl + FFPL_NEW], ah
-    mov word [ffo_pl + FFPL_WAKE], FFO_WAKE
-    push ds                     ; (turn_image leaves its own in ES)
-    pop es
-    mov si, ffo_pl
-    mov ax, FFVP_LOOK
-    FFE_VCALL FFV_PAL
 ..@ffo_t_props1:
     ret
 %endif
