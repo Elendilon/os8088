@@ -4608,6 +4608,7 @@ ffp_r160:                       ; row x 160, the collision map's row address
 ffp_rowf:   times FFE_MAXROW db 0      ; rows the gate's patch (1), the bank (2) are on
 ffp_rowt:   times 2048 db 0     ; the row of a place (ffp_setup)
 ffp_half:   db 0
+ffp_hm:     db 0                ; 1: ffp_mfastw is at work for ffp_mfast0
 ffp_mat:    db 0
 ffp_mr:     db 0
 ; the real ball's image

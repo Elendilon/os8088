@@ -104,8 +104,12 @@ ffp_cxrow:
     stc
     ret
 
-    FP_MFAST ffp_mfastw, ffp_x0, 0 ; a whole move: where the step began
-    FP_MFAST ffp_mfast0, ffp_x0, 1 ; the first half of two
+    FP_MFAST ffp_mfastw, ffp_x0, [ffp_hm] ; a whole move: where the step began
+ffp_mfast0:                     ; the first half of two: the whole one's lines, and a wall they
+    mov byte [ffp_hm], 1        ; find is told that it is half a move (95 clocks, in the steps of
+    call ffp_mfastw             ; a fast ball alone, for 230 bytes). Keeps the flags
+    mov byte [ffp_hm], 0
+    ret
     FP_MFAST ffp_mfast1, ffp_xs, 1 ; the second
 ; -----------------------------------------------------------------------------
 ; ffp_mhit - FP_MFAST found the cell AL solid: the place tried is the ball's and
@@ -1875,7 +1879,8 @@ ffp_near:
 ; props (after they are copied): the flippers' boxes as bands of whole units,
 ; and the class of every region id. NOTHING here is the model's: each is a
 ; test that says "the exact test below would find nothing", and the exact
-; test is still the one that decides. Clobbers everything but DS
+; test is still the one that decides. FFE_INIT has just made [ffp_z0] to [ffp_z1] 0: what
+; begins as that is not written here. Clobbers everything but DS
 ; =============================================================================
 ffp_setup:
     push ds
@@ -1893,12 +1898,7 @@ ffp_setup:
     mov si, ffo + FFO_FLIP
     mov di, ffp_fbox
     xor bx, bx                  ; BX = 2 i
-.bx:
-    xor ax, ax                  ; (the pivot itself)
-    mov [di], ax
-    mov [di + 2], ax
-    mov [di + 4], ax
-    mov [di + 6], ax
+.bx:                            ; (it is 0 each way: the pivot itself)
     xor cx, cx                  ; CX = p
 .bp:
     mov ax, cx                  ; a = (rest + dir x p) & 1023
@@ -1978,7 +1978,6 @@ ffp_setup:
     sub cx, [ffq + FFQ_W_DN]
     call .list
     mov word [ffp_fany], 0FFFFh
-    mov word [ffp_fany + 2], 0
     mov si, ffo + FFO_FLIP
     mov di, ffp_fband
     mov bp, ffp_fbox
@@ -2003,7 +2002,6 @@ ffp_setup:
     add si, FFF_SIZE
     add bp, 8
     loop .f
-    mov byte [ffp_frest], 0
     ; THE FACES' NORMALS (FLIPPER-SPEC 37): a table by the flipper's place,
     ; 0..SWING, eight bytes a place - nx, ny for side 1, then for side -1.
     ; Here: each flipper's share of the pool ([ffp_ntb]; 0 when the pool has
@@ -2016,10 +2014,7 @@ ffp_setup:
     rep stosw
     mov di, [ffth + FFTH_NTAB]
     xor si, si                  ; SI = 2 i
-    mov [ffp_nfi], si
-    mov [ffp_nfp], si
 .fn0:
-    mov word [ffp_ntb + si], 0
     mov ax, [ffq + FFQ_SWING0 + si]
     inc ax
     shl ax, 1                   ; (a swing is under 8K places)
@@ -2068,16 +2063,13 @@ ffp_setup:
     mov [..@ffp_gr3x], bx
     mov [..@ffp_gr3y], bx
     mov cl, [ffq + FFQ_DRAG_SH] ; the least speed the drag takes anything from
-    mov ax, 1
+    xor ax, ax
     cmp cl, 15
     ja .dm                      ; (no such speed: every step the long way)
+    inc ax
     shl ax, cl
-    mov [ffp_dragm], ax
-    jmp short .dm1
 .dm:
-    mov word [ffp_dragm], 0
-.dm1:
-    mov ax, [ffp_dragm]         ; THE USUAL SPEED, [ffp_vlim]: a measure this or
+    mov [ffp_dragm], ax         ; THE USUAL SPEED, [ffp_vlim]: a measure this or
     sub ax, 1                   ; under has no drag to lose (a size is never over
     adc ax, 0                   ; the measure), is in the limit and moves whole -
     cmp ax, [ffq + FFQ_VMAX]    ; one compare for a step's four
