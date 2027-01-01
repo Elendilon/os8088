@@ -2393,6 +2393,11 @@ mega_fdpost dw 0                    ; ...and the first different after one
 ; six bytes are mega_unh, which has exactly a stub's shape
 ; -----------------------------------------------------------------------------
 section .mega                   ; protected mode only (KERN-MEGA-SEGMENTS-PLAN)
+    db 0                        ; PARITY PAD, never executed (an exception
+                                ; enters at its own stub): the stubs, the
+                                ; reflection (mega_svc, mega_p2d) and mx_copy
+                                ; behind them keep an EVEN shift (kernel size
+                                ; pass 25's close)
 mega_xs:                            ; (MEGA_XSN bytes a stub: the equ is with
                                     ; mega_idt_gate, which multiplies by it)
 %assign mega_v 0
@@ -9256,10 +9261,8 @@ MEGA_SEL_MXT equ (MEGA_GDT_SCR - 3) * 8 ; data, base past the IDT: the tail
 %endif
 
 section .mega                   ; protected mode only (KERN-MEGA-SEGMENTS-PLAN)
-    db 0                        ; PARITY PAD, never executed (mega_selbase
-                                ; returns above it): mega_xminit went to the
-                                ; init tail, and mx_*copy stays EVEN (kern_mega
-                                ; size pass 3)
+                                ; (the PARITY PAD that stood here moved to
+                                ; the front of mega_xs: kernel size pass 25)
 ; mx_maxrun - AX = the largest claim ONE pool block can be given now
 ; (KERN-MEGA-MEMORY-PLAN MC5): the pool as mx_alloc leaves it after its
 ; pack (every movable block UP against the pinned one above it or the pool's
@@ -15100,10 +15103,9 @@ MEGA_FB_S   equ 45
 %ifdef MEGA_E9
 mega_mrm    db "kern_mega: ", 0     ; ...the debug port's line is the toast's
 %endif
-%ifndef MEGA_DIAG
-            db 0                    ; PARITY PAD, never read: the switch's
-%endif                              ; toast (23 bytes) went to the init tail
-                                    ; (megainit.inc), and wm_pkgcall stays EVEN
+                                    ; (the PARITY PAD that stood here went at
+                                    ; kernel size pass 25's close: wm_pkgcall
+                                    ; and ui_task are EVEN without it)
 
 section .mega
 

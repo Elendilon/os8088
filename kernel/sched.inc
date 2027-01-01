@@ -601,6 +601,10 @@ sch_rdiv:   dw 0                        ; N = SCH_RATE: FSXF_RATE's PIT divisor
                                         ; because it IS the table's next row -
                                         ; the %if under SCH_RATE in fsx.inc
 
+%ifdef KERN_MEGA
+    db 0                        ; PARITY PAD, never read: sch_rhook, sch_isr,
+%endif                          ; sch_switch and mega_lincopy behind it keep
+                                ; an EVEN shift (kernel size pass 25's close)
 %ifdef KERN_BIG
 ; -----------------------------------------------------------------------------
 ; sch_rhook - call FSXF_RATE's hook (SPEC.md 53.2.2), from sch_isr only

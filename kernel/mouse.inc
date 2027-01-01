@@ -2506,11 +2506,13 @@ mou_p2_cb:
 %endif
 
 
-%if %isdef(KERN_MEGA) || %isdef(KERN_SMALL)
+%ifdef KERN_SMALL
     nop                         ; PARITY, never executed: follows mou_p2_off's
                                 ; return, before the IRQ12/keyboard ISR run.
 %endif                          ; (kern_big and kern_emu: osapi_mouse_rel's
-                                ; CS form is the odd byte instead - pass 21)
+                                ; CS form is the odd byte instead - pass 21;
+                                ; kern_mega's went at pass 25's close, where
+                                ; the merged cuts above are its odd byte)
 
 ; -----------------------------------------------------------------------------
 ; mou_p2_isr - IRQ12, int 74h (SPEC.md 9.9.3)
@@ -4439,11 +4441,8 @@ mou_eoi:
 mou_isr_ser:                    ; mou_isr_body's leased row, out of line:
     call far [SERFP+SER_IRQ]    ; capture before any mouse read of this UART;
     jmp short mou_isr_body.next ; BX, the index, comes back (srl_irq)
-%ifdef KERN_MEGA
- %ifndef NO_MOUPRIV
-    nop                         ; PARITY PAD, never executed (kern_mega's
- %endif                         ; ENTER is the size it was, so its arm is
-%endif                          ; the odd one here)
+                                ; (kern_mega's PARITY PAD that stood here
+                                ; went with the one after mou_p2_off)
 
 ; -----------------------------------------------------------------------------
 ; mou_byte - one received byte, from port BX

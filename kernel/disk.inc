@@ -1460,9 +1460,11 @@ dsk_bytes_secs_x:
     shr ax, cl
     mov dx, ax
     ret
-                                ; (a PARITY nop stood here for dsk_xfer's
-                                ; entry: dsk_bpb_bank's -3 in kernel size
-                                ; pass 21 is the odd byte that took it)
+%ifdef KERN_MEGA
+    nop                         ; PARITY PAD, never executed: dsk_xfer's entry
+%endif                          ; on kern_mega (kernel size pass 25's close).
+                                ; (The others' went: dsk_bpb_bank's -3 in
+                                ; kernel size pass 21 is the odd byte)
 
 ; -----------------------------------------------------------------------------
 ; dsk_rd1_x / dsk_wr1_x - ONE sector, to or from dsk_secbuf (SPEC.md 18.94.1)
@@ -1949,6 +1951,9 @@ dsk_xfer:
                                 ; batching below pushed .fail out of short
                                 ; range
 %endif
+%ifdef KERN_MEGA
+    nop                         ; PARITY PAD, never executed: dsk_runcap's loop
+%endif                          ; (.nocache) on kern_mega (kernel size pass 25)
 %ifdef KERN_BIG
 .rahmiss:                       ; A FILL'S 06h THAT SHUT THE GATE (BR-16,
     cmp [dsk_mntok], dl         ; SPEC.md 18.9.1) fails THIS transfer: the AT
@@ -7398,6 +7403,9 @@ dsk_free_clus_x:
     mov [dsk_ch], ax            ; AX = DI, CF = 0 (pass 3, -3; through AX,
     jmp .counted                ; which .counted reloads: -2)
 %endif
+%ifdef KERN_MEGA
+    nop                         ; PARITY PAD, never executed: dsk_next_clus_x
+%endif                          ; keeps an EVEN shift on kern_mega too
                                 ; (.slow, the per-cluster fallback, is above:
                                 ; behind .c12's jump)
 
