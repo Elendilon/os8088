@@ -353,7 +353,7 @@ ff_sndcb:
     pop es
     retf
 
-; PIT counts, over what was seen in games as played (docs/plans/floppy-flipper/opt-d.md):
+; PIT counts, over what was seen in games as played (FLIPPER-SPEC 126.25):
 ; the sub-ticks of a frame; an effect in them, or begun; another song; a channel's note read
 FF_AHSTEP   equ 900
 FF_AHFX     equ 400
