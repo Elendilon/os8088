@@ -398,10 +398,6 @@ ffe_v_frame:
     call ffe_sdrain
 ..@ffe_t_mid:
     call ffe_wnow
-    mov [ffe_kel], ax
-    jnc .kel
-    mov word [ffe_kel], 0FFFFh  ; (ffe_passed's, below: it is asked only when this does not say)
-.kel:
     ; AN IMAGE THAT IS DONE JUST BEFORE ITS SYNC SHOWS FIRST AND RECKONS BEHIND IT: under FFE_HURRY
     ; counts from it nobody has time for anything (the wheel keeps FFW_MARG, the displays and the
     ; rows ahead more), and their looks at the clock were 5k clocks between the last of its work
@@ -454,11 +450,7 @@ ffe_v_frame:
     jnz .present
     cmp byte [ffe_kmid], 0      ; (it is, and there is time for nothing)
     jne .hurry
-    mov ax, [ffe_k + FFK_REFP]  ; half refresh: is the first rise behind us?
-    add ax, FFE_BAND
-    cmp [ffe_kel], ax
-    jae .present
-    call ffe_passed
+    call ffe_passed             ; half refresh: is the first rise behind us?
     jc .present
     mov byte [ffe_kmid], 1
     pushf                       ; no: wait for it, and its window is the
@@ -1984,8 +1976,6 @@ FFE_OWNMIN  equ 900             ; PIT counts worth asking a table's page with
 ; -----------------------------------------------------------------------------
 ffe_dlate:
     mov byte [ffe_dlw], 0
-    cmp byte [ffe_near], 0      ; (its rise is all but here: ffe_snda)
-    jne .kept
     call .pass
 .kept:
     mov al, [ffe_hide]          ; THIS IMAGE'S BALL, FOR THE NEXT (ffe_dbox, ffe_half,
@@ -2159,8 +2149,6 @@ FFE_AHMARG  equ 2400            ; counts kept before the sync: a timer tick in i
 ffe_ahead:
     test byte [ffe_k + FFK_FLAGS], FFKF_AHD
     jz .r
-    cmp byte [ffe_near], 0
-    jne .r
 %ifdef FF_TEST                  ; (a VGA's cast in RAM is the test build's alone: ffcast.inc)
     test byte [ffe_k + FFK_FLAGS], FFKF_PRE
     jz .l
@@ -2210,8 +2198,6 @@ ffe_ahead:
 .e:
     test byte [ffe_dlw], 2
     jz .r
-    cmp word [ffe_sndw], 0      ; (ffe_sndo waits)
-    jne .r
     call ffe_wnow
     jc .r
     jmp ffe_kwait
@@ -4588,10 +4574,9 @@ ffe_mus:    dw 0FFFFh           ; ...and its music: a sting (low), a cut
 ffe_fxl:    dw 00FFh            ; ...an effect that waits (low), a hang
 ffe_fit:    db 0                ; ...and the fitting
 ffe_sndw:   dw 0                ; the counts the sound that waits is sent in (ffe_snda), 0 none
-ffe_near:   db 0                ; 1: no time for anything more in this image (ffe_snda)
 ffe_mwd:    db 0                ; 1: the song was asked for in this frame's wait (ffe_mwant)
-%if ffe_mus != ffe_sfx + 2 || ffe_fxl != ffe_sfx + 4
- %error "the spine reads the frame's three answers as they stand (ff_sndcb)"
+%if ffe_mus != ffe_sfx + 2 || ffe_fxl != ffe_sfx + 4 || ffe_fit != ffe_sfx + 6
+ %error "the spine reads the frame's answers as they stand (ff_sndcb)"
 %endif
 ffth:       times FFTH_SIZE db 0        ; the table's head, copied (fftab.inc)
 ffe_nfl2:   dw 0                        ; 2 x its flippers

@@ -210,46 +210,40 @@ ff_ksamp:
 ; is sent then (ffsnd.inc fs_send) - a tone, or an AdLib's batch - in the second image's
 ; time and not the first's. Keeps DS, ES and the stack; the rest is spent
 ; -----------------------------------------------------------------------------
-; ...OR, AH = 1, THE SOUND OF THE FRAME THAT WAITS FOR ITS RETRACE (ffdisp.inc ffe_snda), in
-; three goes, each where it is certain to end in the DI PIT counts there are; AX = 0: it was
-; not done, and the frame's own turn does it. 1: its events heard, its sub-ticks stepped. DX:CX
-; = the frame's period, known though it is not over; DS:SI = the engine's [ffe_sfx], [ffe_mus]
-; and [ffe_fxl], AL its fitting: FFE_FRAME's own answers, and they are its answers still when
-; it is done. What was heard of them is kept (ff_ahx), and the frame's own turn leaves it out.
-; 3: the AdLib's batch made; AX = the counts that what there is to send is to be sent in.
-; 2: that is sent, now
+; ...OR, AH = 1, THE SOUND OF THE FRAME THAT WAITS FOR ITS RETRACE (ffdisp.inc ffe_snda): its
+; events heard, its sub-ticks stepped, and what an AdLib is to be told made, each where it is
+; certain to end in the DI PIT counts there are. DX:CX = the frame's period, known though it
+; is not over; DS:SI = the engine's [ffe_sfx], [ffe_mus], [ffe_fxl] and [ffe_fit]: FFE_FRAME's
+; own answers, and they are its answers still when it is done. What was heard of them is kept
+; (ff_ahx), and the frame's own turn leaves it out, as it does what was not done here. -> AX =
+; the counts that what there is to send is to be sent in, 0 none. AH = 2: that is sent, now
 ff_sndcb:
-    cmp ah, 2
-    je .now
-    ja .make
-    or ah, ah
-    jnz .step
-    push ds
-    mov ds, bx
-..@ff_t_sndb0:
-    call fs_send
-..@ff_t_sndb1:
-    pop ds
-    retf
-.now:
-    push ds
-    mov ds, bx
-..@ff_t_sndc0:
-    call fs_aheadsend
-..@ff_t_sndc1:
-    pop ds
-    retf
-.step:
     push es
     push ds
     push ds
     pop es                      ; ES = the engine's
     mov ds, bx
+    cmp ah, 1
+    je .step
+    ja .now
+..@ff_t_sndb0:
+    call fs_send
+..@ff_t_sndb1:
+    pop ds
+    pop es
+    retf
+.now:
+..@ff_t_sndc0:
+    call fs_aheadsend
+..@ff_t_sndc1:
+    pop ds
+    pop es
+    retf
+.step:
     cmp byte [fs_arm], FS_A_NONE
     je .no
     cmp byte [fs_paus], 0
     jne .no
-    mov [fs_fit], al
     mov [ff_ahp], cx
     mov [ff_ahp + 2], dx
     mov ax, FF_AHSTEP           ; WHAT IT MAY TAKE, AT THE WORST: the sub-ticks...
@@ -294,27 +288,36 @@ ff_sndcb:
     dec ch
     jnz .c
 .need:
-    cmp di, ax
+    sub di, ax
     jb .no
+    push di                     ; (at the least, what is left behind them)
     inc byte [ff_ahd]
-    mov bx, [es:si]
-    mov [ff_ahx], bx
-    mov di, [es:si + 4]
-    mov [ff_ahx + 4], di
-    mov si, [es:si + 2]
-    mov [ff_ahx + 2], si
+    push ds
+    push es
+    push ds
+    pop es
+    pop ds                      ; DS:SI = the answers, ES = ours
+    mov di, ff_ahx
+    lodsw
+    stosw
+    xchg ax, bx                 ; BX, SI and DI as FFE_FRAME gives them
+    lodsw
+    stosw
+    push ax
+    lodsw
+    stosw
+    xchg ax, di
+    lodsb
+    pop si
+    pop ds
+    mov [fs_fit], al
 ..@ff_t_ahd0:
     call ff_heard
     mov ax, [ff_ahp]
     mov dx, [ff_ahp + 2]
     call fs_ahead
 ..@ff_t_ahd1:
-    mov al, 1
-    jmp short .ret
-.make:
-    push es
-    push ds
-    mov ds, bx
+    pop di
     mov ax, FF_AHTONE
     cmp byte [fs_arm], FS_A_FM
     jne .ret

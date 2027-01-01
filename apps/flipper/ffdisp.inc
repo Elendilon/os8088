@@ -16,50 +16,36 @@
 ; Not in attract (its images are made in MUSWANT) nor over a game's end (ffn_end is before
 ; the song). Clobbers all but DS, ES
 ; -----------------------------------------------------------------------------
-FFE_NEAR    equ 1100            ; PIT counts to the rise under which nothing more is begun, or
-                                ; asked (and what each thing that is has to spare)
-FFE_SNDMUS  equ 1000            ; ...and what the song's part may take
+FFE_NEAR    equ 1536            ; PIT counts to the rise that stay when each thing is done: the late pass's look
+                                ; at the clock, the start address, and the blank before the sync (whole 256s)
+FFE_SNDMUS  equ 768             ; ...and what the song's part may take
 ffe_snda:
-    mov byte [ffe_near], 0
-    mov word [ffe_sndw], 0
     test byte [ffe_set], FFS_PATH | FFS_RATE2 | FFS_ONE
     jnz .r
-    call ffe_torise
-    jc .r
-    cmp bx, FFE_NEAR
-    rcl byte [ffe_near], 1
-    cmp bx, FFE_NEAR + FFE_SNDMUS
-    jb .r
     cmp byte [ffe_attr], 0
     jne .r
     cmp word [ffs_state], FFST_OVER
     je .r
+    call ffe_torise
+    jc .r
+    cmp bh, (FFE_NEAR + FFE_SNDMUS) >> 8
+    jb .r
     inc byte [ffe_mwd]
     call [ffth + FFTH_MUSWANT]
-    mov ah, 1                   ; its events heard, its sub-ticks...
-    mov al, [ffe_fit]
-    call .go
-    jz .r
-    mov ah, 3                   ; ...what an AdLib is to be told...
-    call .go
-    mov [ffe_sndw], ax          ; ...and the counts it is to be told in, 0 none (ffe_sndo)
-    ret
-.go:                            ; the spine's AH (ff_sndcb), with the time there is -> AX, and ZF: 0
-    push ax
     call ffe_torise
-    pop ax
-    jc .no
-    sub bx, FFE_NEAR + 300      ; (and the late pass's look behind it)
-    jb .no
-    mov di, bx
-    mov si, ffe_sfx
+    jc .r
+    sub bh, FFE_NEAR >> 8
+    jb .r
+    mov di, bx                  ; its events heard, its sub-ticks, and what an AdLib is to be
+    mov si, ffe_sfx             ; told, in the DI counts there are...
+    mov ah, 1
     call ffe_snd.call
-    or ax, ax
+    mov [ffe_sndw], ax          ; ...and the counts it is to be told in, 0 none (ffe_sndo)
 .r:
     ret
-.no:
-    xor ax, ax
-    ret
+%if (FFE_NEAR | FFE_SNDMUS) & 255
+ %error "ffe_snda looks at the high bytes"
+%endif
 
 ; ffe_torise - BX = the PIT counts to the rise the image waits for, DX:CX = the period its frame
 ; has then: two refreshes, or three when the second rise has gone by. CF = 1: not to be said
@@ -93,32 +79,28 @@ ffe_torise:
 ; and it goes behind the rise as it did. The Shifts are sampled while it waits (27).
 ; Clobbers all but DS, ES
 ; -----------------------------------------------------------------------------
-FFE_SNDWIN  equ 300             ; counts: over a round of the loop
 ffe_sndo:
     xor si, si
     xchg si, [ffe_sndw]
     or si, si
-    jz .r
+    jz ffe_torise.r
 .l:
     call ffe_torise             ; (it and the sampler keep SI)
-    jc .r
+    jc ffe_torise.r
     sub bx, si
-    jb .r
-    cmp bx, FFE_SNDWIN
-    jb .go
+    jb ffe_torise.r
+    or bh, bh                   ; (256 counts: over a round of this)
+    jz .go
     call ffe_ksamp
     jmp short .l
 .go:
     or byte [ffe_dlw], 4        ; (the wait has been waited)
     mov ah, 2
     jmp ffe_snd.call
-.r:
-    ret
 ; the song the state wants, once a frame: here, when ffe_snda has not had it
 ffe_mwant:
-    cmp byte [ffe_mwd], 0
-    mov byte [ffe_mwd], 0
-    jne ffe_snda.r
+    shr byte [ffe_mwd], 1       ; (1, and then 0)
+    jc ffe_torise.r
     jmp [ffth + FFTH_MUSWANT]
 
 ; =============================================================================
