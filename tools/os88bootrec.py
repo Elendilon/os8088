@@ -4,6 +4,8 @@
     python3 tools/os88bootrec.py wrap build/os8088-360.img -o OUT.img
     python3 tools/os88bootrec.py names OUT.json 017B 0060:72AC 179B:0166
     python3 tools/os88bootrec.py report OUT.json BOOTLOG.TXT
+    python3 tools/os88bootrec.py wrap build/os8088-720.img -o OUT.img --auto
+    python3 tools/os88bootrec.py auto OUT.json DIR|IMAGE   (the files it left)
 
 SPEC.md 127.6 is the contract, tools/bootrec/bootrec.asm the recorder.
 
@@ -16,6 +18,7 @@ from the kernel's own map and listing - so a report's numbers mean something
 only with the .json written beside the image. KEEP THAT FILE.
 """
 import argparse
+import base64
 import json
 import os
 import re
@@ -31,7 +34,7 @@ sys.path.insert(0, HERE)
 from os88fat import Fat12          # noqa: E402
 import os88layout                   # noqa: E402
 
-MON_KB = 48
+MON_KB = 56
 LF_BOOT, LF_ROLL = 1, 2
 HDR = 4
 LOG_BYTES = 8192
@@ -176,6 +179,145 @@ def add_file(fat, name, data):
     lbas = [fat.cluster_lba(c) + i for c in fat.chain(first)
             for i in range(fat.spc)]
     return lbas[:-(-len(data) // 512)]
+
+
+# --- the automatic session's disk (SPEC.md 127.6.1) ----------------------------
+# The letters are atab's rows in bootrec.asm, in its order.
+TESTS = (("a", "no os8088: HLT, the ROM's handlers, 18 a second"),
+         ("b", "no os8088: HLT, the ROM's handlers, 291 a second, mode 2"),
+         ("c", "no os8088: HLT, our int 08h and no ROM, 1165 a second"),
+         ("d", "no os8088: HLT, sch_isr's shape and stacks, 18 a second"),
+         ("e", "no os8088: HLT, the same, 291 a second"),
+         ("f", "no os8088: HLT, the same, every line but the timer masked"),
+         ("g", "no os8088: NOP for HLT, otherwise e (the control)"),
+         ("h", "os8088 as it is"),
+         ("i", "os8088, the CPU taken for an 8088"),
+         ("j", "os8088, IRQ3 masked"),
+         ("k", "os8088, only the timer may end a HLT"),
+         ("l", "os8088, the ROM's int 08h never entered"),
+         ("m", "os8088, the CPU cache flushed round the HLT"),
+         ("n", "os8088 as it is, arrow keys held"))
+WHY = {0: "", 1: "boot stopped", 2: "boot going round", 3: "desktop stopped",
+       4: "asked for", 5: "timer stopped", 6: "REGISTER/SP CHANGED OVER HLT",
+       7: "STACK MEMORY CHANGED OVER HLT", 8: "time up: it ran",
+       9: "A HANDLER RETURNED WITH A WRONG SP", 10: "WRONG FRAME PUSHED AT HLT",
+       11: "ROM INT 08 RETURNED A WRONG SP", 12: "ROM INT 08 CHANGED BX",
+       0x80: "FAULT 00", 0x83: "FAULT: stray INT 3", 0x86: "FAULT 06",
+       0x87: "FAULT 07", 0x8D: "FAULT 0D"}
+AL_HDR, AL_LN, AL_DMP, NREP, REPSZ = 84, 27, 500, 9, 8192
+DLOW, NEVX, EVSZ = 224, 512, 12
+BSS = 0x8000
+DUMP = DLOW * 512 + MON_KB * 1024 - BSS
+# ...and what its disk carries none of: programs, which no test opens. Every
+# driver but DROP's stays, so the boot is the shipped disk's.
+STRIP = ("APPS", "GAMES", "MEDIA", "INSTALL.O88", "README.TXT", "BOOTHD.SYS",
+         "SYSTEM/TASKMGR.O88", "SYSTEM/THEWIRE.O88", "SYSTEM/RLAPPLY.O88",
+         "SYSTEM/WALLIMP.O88", "SYSTEM/SYSCHECK.O88", "SYSTEM/FSCHECK.DRV")
+
+
+def strip(fat, name):
+    """Free a root entry, or a folder's, and all under it if it is one."""
+    o = None
+    d, _, leaf = name.rpartition("/")
+    if d:
+        up = fat.find(d)[2]
+        for c in fat.chain(struct.unpack_from("<H", up, 26)[0]) if up else ():
+            at = fat.cluster_off(c)
+            for k in range(at, at + fat.spc * fat.bps, 32):
+                if bytes(fat.img[k:k + 11]) == fat.raw11(leaf):
+                    o, e = k, bytes(fat.img[k:k + 32])
+    else:
+        o, e = fat.find(name)[1:]
+    if o is None:
+        return
+
+    def free(ent):
+        first = struct.unpack_from("<H", ent, 26)[0]
+        if not first:
+            return
+        ch = fat.chain(first)
+        if ent[11] & 0x10:
+            for c in ch:
+                at = fat.cluster_off(c)
+                d = bytes(fat.img[at:at + fat.spc * fat.bps])
+                for k in range(0, len(d), 32):
+                    x = d[k:k + 32]
+                    if x[0] not in (0, 0xE5, 0x2E) and not x[11] & 0x08:
+                        free(x)
+        for c in ch:
+            fat.put(c, 0)
+    free(e)
+    fat.img[o] = 0xE5
+
+
+def compact(fat):
+    """Every file's clusters down into the lowest free ones, so what is free is
+    one run at the top. Folders stay where they are (their `..` name them), and
+    so does KERNEL.SYS, which is lowest already."""
+    prev = {}                           # cluster -> who names it
+
+    def walk(offs):
+        for o in offs:
+            x = fat.img[o:o + 32]
+            if x[0] in (0, 0xE5, 0x2E) or x[11] & 0x08:
+                continue
+            ch = fat.chain(struct.unpack_from("<H", x, 26)[0])
+            if x[11] & 0x10:
+                for c in ch:
+                    at = fat.cluster_off(c)
+                    walk(range(at, at + fat.spc * fat.bps, 32))
+                continue
+            for k, c in enumerate(ch):
+                prev[c] = ("dir", o) if k == 0 else ("fat", ch[k - 1])
+    walk(range(fat.root_off, fat.root_off + fat.nroot * 32, 32))
+    n = fat.spc * fat.bps
+    while True:
+        c, t = max(prev), min(fat.free_clusters())
+        if t > c:
+            return
+        fat.img[fat.cluster_off(t):fat.cluster_off(t) + n] = \
+            fat.img[fat.cluster_off(c):fat.cluster_off(c) + n]
+        nxt = fat.get(c)
+        fat.put(t, nxt)
+        fat.put(c, 0)
+        kind, who = prev.pop(c)
+        if kind == "dir":
+            struct.pack_into("<H", fat.img, who + 26, t)
+        else:
+            fat.put(who, t)
+        prev[t] = (kind, who)
+        if nxt in prev:
+            prev[nxt] = ("fat", t)
+
+
+def add_run(fat, name, data):
+    """add_file in ONE run, the highest that fits. Its first LBA."""
+    need = -(-len(data) // (fat.spc * fat.bps))
+    free = set(fat.free_clusters())
+    for top in sorted(free, reverse=True):
+        run = range(top - need + 1, top + 1)
+        if all(c in free for c in run):
+            break
+    else:
+        raise SystemExit("os88bootrec: no run of %d clusters for %s"
+                         % (need, name))
+    fat.free_clusters = lambda: list(run)
+    try:
+        lba = add_file(fat, name, data)
+    finally:
+        del fat.free_clusters
+    assert lba == list(range(lba[0], lba[0] + len(lba)))
+    return lba[0]
+
+
+def autolog():
+    h = (b"os8088 tests: . not run, > started, P ran, X report, H hung the PC"
+         .ljust(AL_HDR - 2) + b"\r\n")
+    b = h + b"".join(b"%s=. 00000000 why=00 rep=-\r\n" % n.encode()
+                     for n, _ in TESTS)
+    assert len(h) == AL_HDR and len(b) == AL_HDR + AL_LN * len(TESTS) <= AL_DMP
+    b = b.ljust(AL_DMP) + b"0"
+    return (b.ljust(510) + b"\r\n").ljust(512 + NREP * REPSZ)
 
 
 def loglba_seed(fat):
@@ -339,6 +481,15 @@ def wrap(a):
     for n in DROP:
         if fat.find(n)[2] is not None:
             fat.delete(n)
+    if a.auto:
+        for n in STRIP + DROP:
+            strip(fat, n)
+        compact(fat)
+        word(102, add_run(fat, "DUMP1.BIN", bytes(DUMP)))
+        word(104, add_run(fat, "DUMP2.BIN", bytes(DUMP)))
+        word(100, add_run(fat, "AUTOLOG.TXT", autolog()))
+        word(98, 1)
+        word(106, a.auto_shift)
     room = (len(mon) + LOG_BYTES + 4096) // (fat.spc * fat.bps)
     for n in DROP2:
         if len(fat.free_clusters()) < room and fat.find(n)[2] is not None:
@@ -359,6 +510,7 @@ def wrap(a):
     mon[38:38 + len(title)] = title
     while len(mon) % 512:
         mon.append(0)
+    assert bss == BSS
     if len(mon) > bss:
         raise SystemExit("os88bootrec: %d bytes of recorder and tables, and "
                          "its bss is at %d" % (len(mon), bss))
@@ -385,6 +537,11 @@ def wrap(a):
                     for (s, o), n in zip(order, names)],
           "vars": vnames, "segs": {k: v for k, v in segs.items()},
           "cold": equ.get("COLD_SEG"), "blob": blob, "blocks": nsum,
+          "kern": base64.b64encode(zlib.compress(img, 9)).decode(),
+          "ksegs": {n: [segs[n], section_len(off, sect, n)]
+                    for n in (".text", ".cold")},
+          "equ": {"stacks": [off.get("mou_pstack"), off.get("sch_chstack"),
+                             off.get("sch_stacks")], "low": 0x0C79},
           "syms": sorted([sect[n], off[n], n] for n in off
                          if sect[n] in (".text", ".cold", ".vga", ".bss",
                                         ".ovl", ".boot3", ".boot2"))}
@@ -442,6 +599,10 @@ def report(a):
         js = json.load(f)
     with open(a.log, "rb") as f:
         text = f.read(8000).decode("latin1")
+    reptext(js, text)
+
+
+def reptext(js, text):
     print(text.rstrip("\0 "))
     print("\n--- decoded, newest first ---")
     for m in re.finditer(r"\b([0-9A-F]{4})@([0-9A-F]{4})\b", text):
@@ -465,6 +626,107 @@ def report(a):
                                               int(m[2], 16))))
 
 
+def autoread(a):
+    """AUTOLOG.TXT and the two dumps, out of a folder or a disk image."""
+    out = {}
+    if os.path.isdir(a.src):
+        have = {n.upper(): n for n in os.listdir(a.src)}
+        for n in ("AUTOLOG.TXT", "DUMP1.BIN", "DUMP2.BIN"):
+            if n in have:
+                with open(os.path.join(a.src, have[n]), "rb") as f:
+                    out[n] = f.read()
+    else:
+        fat = Fat12(a.src)
+        for n in ("AUTOLOG.TXT", "DUMP1.BIN", "DUMP2.BIN"):
+            out[n] = fat.read(n)
+    return out
+
+
+def auto(a):
+    with open(a.json) as f:
+        js = json.load(f)
+    fs = autoread(a)
+    log = fs["AUTOLOG.TXT"]
+    print(log[:AL_HDR].decode("latin1").strip())
+    reps = []
+    for i, (n, what) in enumerate(TESTS):
+        ln = log[AL_HDR + i * AL_LN:][:AL_LN].decode("latin1")
+        st, val, why, rep = ln[2], ln[4:12], int(ln[17:19], 16), ln[24]
+        v = int(val, 16)
+        if i < 7:
+            t = "%d wakes" % v
+        elif v >> 16:
+            t = "in the BOOT, tick %d" % (v & 0xFFFF)
+        else:
+            t = "%.1f s of desktop" % (v / 18.2065)
+        print("  %s  %s  %-58s %-22s %s%s" % (
+            n, st, what, t if st in "PX" else "", WHY.get(why, hex(why))
+            if st in "PX" else "", "  [report %s]" % rep if rep != "-" else ""))
+        if rep != "-" and st in "PX":
+            reps.append((n, int(rep), st))
+    nd = log[AL_DMP] - 48
+    for n, r, st in reps:
+        if st == "P" and not a.all:
+            continue
+        print("\n===== test %s, report %d =====" % (n, r))
+        at = 512 + (r - 1) * REPSZ
+        reptext(js, log[at:at + 8000].decode("latin1"))
+    for k in range(nd):
+        d = fs.get("DUMP%d.BIN" % (k + 1))
+        if d and len(d) == DUMP:
+            print("\n===== DUMP%d.BIN =====" % (k + 1))
+            dump(js, d)
+
+
+def dump(js, d):
+    low, mon = d[:DLOW * 512], d[DLOW * 512:]
+    w = lambda b, o: struct.unpack_from("<H", b, o)[0]     # noqa: E731
+    at = (w(mon, 1024) - BSS - 1026) // EVSZ
+    print("interrupt edges, newest last (H hlt r out, 0 tick R into the ROM, "
+          "1-7 in, A-H their return, ! a return with no frame)")
+    ev = [mon[1026 + ((at + i) % NEVX) * EVSZ:][:EVSZ] for i in range(NEVX)]
+    for e in [e for e in ev if e[0]][-64:]:
+        _, cs, ip, fl, ss, sp = struct.unpack("<6H", e)
+        print("  %s %d  %04X:%04X fl %04X  sp %04X:%04X  %s" % (
+            chr(e[0]), e[1], cs, ip, fl, ss, sp, resolve(js, cs, ip)))
+    print("the kernel's code against what was built (a few are its own "
+          "variables; 0CCh is the recorder's):")
+    kern = zlib.decompress(base64.b64decode(js["kern"]))
+    o = next(o for _, o, x in js["syms"] if x == "api_coldseg")
+    home, slid = struct.pack("<H", js["cold"]), low[0x600 + o:0x602 + o]
+    for sec, (seg, n) in js["ksegs"].items():
+        src = os88layout.seg_at(seg, 0x60) - os88layout.seg_at(0x60, 0x60)
+        cur = seg
+        if sec == ".cold":
+            cur = struct.unpack("<H", slid)[0]
+        runs = []
+        o = min(x[1] for x in js["syms"] if x[0] == sec)    # (its vstart)
+        n = min(n, len(kern) - src, len(low) - cur * 16)
+        mem = low[cur * 16:cur * 16 + n]
+        want = kern[src:src + n]
+        while o < n:
+            if want[o:o + 2] == home and mem[o:o + 2] == slid:
+                o += 2                  # a far call's segment: `.cold` slid
+                continue
+            if mem[o] != want[o] and mem[o] != 0xCC:
+                e = o
+                while e < n and mem[e] != want[e]:
+                    e += 1
+                runs.append((o, e - o))
+                o = e
+            o += 1
+        print("  %s at %04X: %d runs differ" % (sec, cur, len(runs)))
+        for o, k in runs[:80]:
+            print("    %04X +%-3d %s  %s -> %s" % (
+                o, k, resolve(js, seg, o), want[o:o + min(k, 8)].hex(),
+                mem[o:o + min(k, 8)].hex()))
+    lo = js["equ"]["low"] * 16
+    print("the interrupt and idle stacks, LOW_SEG %04X:" % js["equ"]["low"])
+    for o in range(0x6D0, 0x860, 16):
+        print("  %04X  %s" % (o, " ".join("%04X" % w(low, lo + o + i)
+                                          for i in range(0, 16, 2))))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -479,6 +741,15 @@ def main():
     w.add_argument("--hang", metavar="spin|cli|ud:LABEL", help="TEST ONLY: "
                    "make the boot stop at LABEL - looping, looping with "
                    "interrupts off, or on an invalid opcode")
+    w.add_argument("--auto", action="store_true", help="the automatic "
+                   "session's disk: no programs, and room for its log and dumps")
+    w.add_argument("--auto-shift", type=int, default=0, help="TEST ONLY: "
+                   "every test's length shifted right by this")
+    u = sub.add_parser("auto")
+    u.add_argument("json")
+    u.add_argument("src", help="a folder with the files, or a disk image")
+    u.add_argument("--all", action="store_true", help="the reports of the "
+                   "tests that ran to their end as well")
     n = sub.add_parser("names")
     n.add_argument("json")
     n.add_argument("what", nargs="+")
@@ -486,7 +757,7 @@ def main():
     r.add_argument("json")
     r.add_argument("log")
     a = p.parse_args()
-    {"wrap": wrap, "names": names, "report": report}[a.cmd](a)
+    {"wrap": wrap, "names": names, "report": report, "auto": auto}[a.cmd](a)
 
 
 if __name__ == "__main__":

@@ -28,9 +28,9 @@ bits 16
 org 0
 
 %ifndef MON_KB
-%define MON_KB 48
+%define MON_KB 56
 %endif
-BSS         equ 0x7800          ; the image and its tables end under here
+BSS         equ 0x8000          ; the image and its tables end under here
 MON_TOP     equ MON_KB * 1024
 
 STALL_S     equ 30              ; seconds without a sign of life in the boot
@@ -42,6 +42,13 @@ NSMP        equ 28              ; CS:IP samples kept
 NTRC        equ 14              ; steps kept by the slow trace
 NEVT        equ 128             ; row 1's marks kept, a power of two
 NPAGE       equ 4
+NEVX        equ 512             ; interrupt edges kept whole, for the dump
+NTEST       equ 14              ; the automatic session's tests (atab)
+AL_HDR      equ 84              ; AUTOLOG.TXT's first sector: a heading this
+AL_LN       equ 27              ; long, then a line this long a test
+AL_DMP      equ 500             ; ...and how many dumps are written, a digit
+NREP        equ 9               ; reports AUTOLOG.TXT has room for
+DLOW        equ 224             ; a dump: this many sectors from 0000:0000,
 PGSZ        equ 2000            ; 25 x 80 characters
 KSEG        equ 0x0060
 VTXT        equ 0xB800
@@ -77,6 +84,10 @@ h_gfx:      dw 0                ; 88  [gfx_lock_flag]
 h_fsx:      dw 0                ; 90  [fsx_task]: a program that took the screen
 h_stamp:    dd 0                ; 92  ...and this disk's own number (brboot.asm)
 h_desks:    dw DESK_S * 18      ; 96  DESK_S, in ticks (wrap --desk-secs)
+h_auto:     dw 0                ; 98  1 = this disk carries the three files of
+h_alog:     dw 0                ; 100 the automatic session: AUTOLOG.TXT's first
+h_dump:     dw 0, 0             ; 102 sector, DUMP1.BIN's and DUMP2.BIN's
+h_ash:      dw 0                ; 106 TEST ONLY: every test's length, >> this
 LF_BOOT     equ 1               ; planted at the handoff, once
 LF_ROLL     equ 2               ; planted again and again once ui_task runs
 
@@ -254,11 +265,25 @@ start:
     xor ax, ax
     rep stosw
     mov [drive], dl
+    push ds                     ; what a restart of the automatic session puts
+    mov ax, 0x0040              ; back: the BIOS's data as the ROM left it
+    mov ds, ax
+    xor si, si
+    mov di, bda
+    mov cx, 128
+    rep movsw
+    pop ds
+    add word [bda+0x13], MON_KB ; (brboot.asm took it)
+    in al, 0x21
+    mov [imr0], al
     call textmode
     mov ax, page0
     call clrpage
     call hwtests
+    call autochk                ; an automatic session under way goes on
+    jnc .go
     call menu
+.go:
     call install
 
     ; --- the disk's own boot sector, where the BIOS would have put it --------
@@ -888,8 +913,10 @@ menu:
     SAY '8  all of 2 to 7 together'
     AT 20, 0
     SAY '9  SLOW TRACE: very slow, only if we ask for it'
+    cmp byte [h_auto], 0
+    je .drain
     AT 21, 0
-    SAY 'H  HLT TEST without os8088      N  the same test without HLT'
+    SAY 'A  AUTOMATIC: every test by itself, about 30 minutes. START WITH THIS'
 .drain:                         ; nothing typed before the menu counts
     mov ah, 1
     int 0x16
@@ -900,6 +927,11 @@ menu:
 .drained:
     AT 22, 0
     SAY 'PHOTOGRAPH THIS SCREEN, then press 1.   (1 starts by itself in      s)'
+    cmp byte [h_auto], 0
+    je .said
+    AT 22, 0
+    SAY 'Press A and leave it alone.             (A starts by itself in      s)'
+.said:
     call flush
     call ticksnow
     mov [t0], ax
@@ -926,20 +958,38 @@ menu:
     jz .w
     xor ah, ah
     int 0x16
-    and al, 0xDF                ; a letter, either case (a digit loses a bit)
-    cmp al, 'H'
-    je .ht
-    cmp al, 'N'
-    je .ht
-    or al, 0x20
+    cmp byte [h_auto], 0
+    je .dig
+    mov ah, al
+    and ah, 0xDF
+    cmp ah, 'A'
+    je .auto
+.dig:
     sub al, '1'
     cmp al, 8
     ja .w
     jmp short .got
-.ht:
-    jmp near halttest
 .one:
     xor al, al
+    cmp byte [h_auto], 0
+    je .got
+    cmp byte [adone], 0         ; finished: its results are not written over
+    je .nd                      ; because nobody was there
+    call ticksnow
+    mov [t0], ax
+    jmp .w
+.nd:
+    cmp byte [asess], 0
+    je .auto
+    call autorun                ; half done: on with it
+    jmp short .ar
+.auto:
+    call autonew
+.ar:
+    jc .no
+    ret
+.no:
+    jmp menu
 .got:
     mov [var], al
     xor ah, ah
@@ -968,28 +1018,556 @@ masks: dw 0, 0x01, 0x02, 0x40, 0x08, 0x10, 0x04, 0x5F, 0x80
 %endmacro
 
 ; =============================================================================
-; halttest - IS IT THE CPU CARD, OR IS IT os8088? (docs/FIELD-NOTES.md 79)
+; THE AUTOMATIC SESSION (SPEC.md 127.6.1): every test there is, one after
+; another, with nobody at the machine, each result on the disk before the next
 ;
-; Before a byte of os8088 is read and with every vector the ROM's own but the
-; CPU faults': `sti` / `hlt` for ever, as the idle task has it, and after every
-; wake each register and the 32 words either side of SP are checked. What a
-; wake may change is the spent frames under SP, and nothing else. In minutes:
+; AUTOLOG.TXT's first sector is the state, one line a test, and is written
+; BEFORE a test starts ('>') and after it ends. So a machine that hangs hard is
+; switched off and on by the user, the disk boots, finds a test that started
+; and never ended, calls it 'H' and goes on with the next. A test that ends in
+; a fault, or os8088's time being up, writes its four pages to AUTOLOG.TXT,
+; the first two faults in os8088 a memory dump each, and restarts the PC itself.
 ;
-;   1-4    the 8253 as the ROM left it (mode 3)
-;   5 on   in mode 2, which is what os8088 runs it in
+; Two kinds. BARE: os8088 is not loaded and the loop is ours, each change of
+; its shape one step nearer to what the idle task and sch_isr do. OS: os8088,
+; AUTO_S seconds of desktop, with one thing about the idle `hlt` changed.
+; =============================================================================
+BF_NOP  equ 0x01                ; a `nop` for the `hlt`: the control
+BF_F16  equ 0x02                ; 291 ticks a second...
+BF_F64  equ 0x04                ; ...or 1165, and not the 18.2
+BF_M2   equ 0x08                ; the 8253 in mode 2, as os8088 has it
+BF_OWN  equ 0x10                ; our int 08h: looks at the frame the CPU pushed
+BF_CHN  equ 0x20                ; ...and calls the ROM's from a stack of its own
+BF_LOW  equ 0x40                ; on os8088's stacks: the same words of memory
+BF_TMR  equ 0x80                ; every line but the timer's masked
+MF_TMR  equ 0x0100              ; [mask]: the same, round os8088's `hlt`
+MF_CF   equ 0x0200              ; the CPU's cache flushed either side of it
+MF_NOROM equ 0x0400             ; the ROM's int 08h never entered
+AUTO_S  equ 120
+LOWSEG  equ 0x0C79              ; kern_big's LOW_SEG, and where its idle task's
+LOWSP   equ 0x084E              ; `hlt` and sch_isr's chain have SP
+LOWCH   equ 0x07D6
+atab:                           ; flags; ticks (bare, at the test's own rate),
+    dw 0, 1638                  ; a  or 0 = os8088 with that [mask]
+    dw BF_F16 | BF_M2, 17476    ; b
+    dw BF_F64 | BF_M2 | BF_OWN, 58250 ; c
+    dw BF_M2 | BF_OWN | BF_CHN | BF_LOW, 2184 ; d
+    dw BF_F16 | BF_M2 | BF_OWN | BF_CHN | BF_LOW, 17476 ; e
+    dw BF_F16 | BF_M2 | BF_OWN | BF_CHN | BF_LOW | BF_TMR, 17476 ; f
+    dw BF_F16 | BF_M2 | BF_OWN | BF_CHN | BF_LOW | BF_NOP, 17476 ; g
+    dw 0, 0                     ; h  os8088 as it is
+    dw 0x01, 0                  ; i  the CPU as an 8088
+    dw 0x40, 0                  ; j  IRQ3 masked
+    dw MF_TMR, 0                ; k
+    dw MF_NOROM, 0              ; l
+    dw MF_CF, 0                 ; m
+    dw 0, 0                     ; n  as h, with somebody on the arrow keys
+%if ($ - atab) != NTEST * 4
+%error "atab is not NTEST long"
+%endif
+
+autochk:                        ; CF = 0: a session goes on, start os8088 now
+    cmp byte [h_auto], 0
+    je .menu
+    call stread
+    jc .menu
+    xor dx, dx                  ; DL = not run yet, DH = run or started
+    mov bx, stbuf + AL_HDR + 2
+    mov cx, NTEST
+.l: cmp byte [bx], '.'
+    jne .r
+    inc dx
+    jmp short .n
+.r: inc dh
+    cmp byte [bx], '>'          ; started, and the machine came back by itself
+    jne .n                      ; or by its switch, with no report written
+    mov byte [bx], 'H'
+.n: add bx, AL_LN
+    loop .l
+    or dh, dh
+    jz .menu                    ; never started
+    mov byte [asess], 1
+    push dx
+    call stwrite
+    pop dx
+    or dl, dl
+    jz .done
+    AT 16, 0
+    SAY 'AUTOMATIC TESTS: going on with the next one in 10 seconds.'
+    AT 17, 0
+    SAY 'Leave the PC alone. (A key now = the menu instead.)'
+    call flush
+    mov cx, 10 * 18
+    call wkey
+    jnz .menu
+    jmp near autorun
+.done:
+    mov byte [adone], 1
+    AT 15, 0
+    SAY '** TESTS FINISHED. Send us AUTOLOG.TXT, DUMP1.BIN, DUMP2.BIN off this disk **'
+    call flush
+.menu:
+    stc
+    ret
+
+wkey:                           ; CX ticks or a key: ZF = 0 a key (taken)
+    call ticksnow
+    mov [t0], ax
+.w: mov ah, 1
+    int 0x16
+    jnz .k
+    call ticksnow
+    sub ax, [t0]
+    cmp ax, cx
+    jb .w
+    xor ax, ax
+    ret
+.k: xor ah, ah
+    int 0x16
+    or ax, 1
+    ret
+
+autonew:                        ; a new session, from the menu. CF as autorun
+    call stread
+    jc .bad
+    mov bx, stbuf + AL_HDR + 2
+    mov cx, NTEST
+.l: mov byte [bx], '.'
+    mov byte [bx+AL_LN-5], '-'
+    add bx, AL_LN
+    loop .l
+    mov byte [stbuf+AL_DMP], '0'
+    call stwrite
+    jnc autorun
+.bad:
+    call nowrite
+    stc
+    ret
+nowrite:
+    AT 23, 0
+    SAY 'CANNOT WRITE TO THIS DISK. Take its write protection off. Any key = again'
+    call flush
+    mov cx, 60 * 18
+    call wkey
+    AT 23, 0
+    mov cx, 40
+    mov ax, '  '
+    rep stosw
+    ret
+
+; autorun - the next test, and the one after it, until one is os8088's.
+; CF = 0: start os8088. 1: the menu
+autorun:
+    mov bx, stbuf + AL_HDR + 2
+    xor si, si                  ; SI = the test
+.f: cmp byte [bx], '.'
+    je .got
+    add bx, AL_LN
+    inc si
+    cmp si, NTEST
+    jb .f
+    stc                         ; (only os8088's tests are last, and they end
+    ret                         ; in a restart: autochk says it is finished)
+.got:
+    mov [atest], si
+    mov [aline], bx
+    mov byte [bx], '>'
+.wr:
+    call stwrite
+    jnc .ok
+    call nowrite
+    jmp short .wr
+.ok:
+    mov ax, [atest]
+    add al, 'a' - '1'           ; (everything that prints [var] adds the '1')
+    mov [var], al
+    mov byte [auto], 1
+    mov ax, page0 + 16 * 80     ; over the menu: the hardware page stays up
+    mov di, ax
+    mov cx, 9 * 40
+    mov ax, '  '
+    rep stosw
+    AT 16, 0
+    SAY 'AUTOMATIC TEST '
+    mov al, [var]
+    add al, '1'
+    stosb
+    SAY ' of a to n. Leave the PC alone; it restarts by itself.'
+    AT 17, 0
+    SAY 'If NOTHING on the screen changes for 5 minutes, switch the PC off and on'
+    AT 18, 0
+    SAY 'with this disk in the drive, and it goes on with the next test.'
+    call flush
+    mov si, [atest]
+    shl si, 1
+    shl si, 1
+    mov ax, [si+atab]
+    mov dx, [si+atab+2]
+    or dx, dx
+    jz .os
+    mov cl, [h_ash]
+    shr dx, cl
+    call bare
+    call stread                 ; it ended: nothing was wrong
+    jc .menu
+    mov bx, [aline]
+    mov byte [bx], 'P'
+    mov ax, [htn+2]
+    mov dx, [htn]
+    call stval
+    call stwrite
+    jmp near autorun
+.menu:
+    stc
+    ret
+.os:
+    mov [mask], ax
+    mov ax, AUTO_S * 18
+    mov cl, [h_ash]
+    shr ax, cl
+    mov [alim], ax
+    cmp word [atest], NTEST - 1
+    jne .go
+    AT 20, 0
+    SAY 'LAST TEST: when the desktop comes up, MOVE THE POINTER WITH THE ARROW KEYS'
+    AT 21, 0
+    SAY 'without stopping until the PC restarts by itself (2 minutes). A key = start'
+    call flush
+    mov ax, 0x0E07
+    int 0x10
+    mov cx, 60 * 18
+    mov al, [h_ash]
+    or al, al
+    jz .lw
+    mov cx, 18
+.lw:
+    call wkey
+.go:
+    clc
+    ret
+
+stval:                          ; AX:DX in hex into [aline]'s value
+    mov di, [aline]
+    add di, 2
+    call hex4
+    mov ax, dx
+    jmp near hex4
+
+; --- the state sector, and the disk -------------------------------------------
+stread:
+    mov ah, 2
+    jmp short stio
+stwrite:
+    mov ah, 3
+stio:
+    push cs
+    pop es
+    mov bx, stbuf
+    mov dx, [h_alog]
+    mov al, 1
+; secio - AH = 2 read / 3 write, AL sectors from LBA DX (one track's worth),
+; ES:BX. CF = 1 it failed three times
+secio:
+    push si
+    mov si, 3
+.t: push ax
+    push bx
+    push dx
+    push si
+    push ax
+    mov ax, dx
+    mov si, [h_boot]
+    xor dx, dx
+    div word [si+24]
+    inc dx
+    mov cl, dl
+    xor dx, dx
+    div word [si+26]
+    mov ch, al
+    mov dh, dl
+    mov dl, [drive]
+    pop ax
+    int 0x13
+    sti
+    cld
+    pop si
+    pop dx
+    pop bx
+    jnc .ok
+    mov [werr], ah
+    xor ah, ah
+    push dx
+    mov dl, [drive]
+    int 0x13
+    pop dx
+    pop ax
+    dec si
+    jnz .t
+    pop si
+    stc
+    ret
+.ok:
+    pop ax
+    pop si
+    clc
+    ret
+
+; wrrun - CX sectors at ES:0 to LBA DX, in runs that cross neither a track nor
+; a 64KB page. ES must be 512-aligned. CF as secio
+wrrun:
+    jcxz .e
+    push cx
+    push dx
+    mov ax, dx                  ; to the track's end
+    xor dx, dx
+    mov si, [h_boot]
+    div word [si+24]
+    mov ax, [si+24]
+    sub ax, dx
+    cmp ax, cx
+    jbe .a
+    mov ax, cx
+.a: mov dx, es                  ; to the page's
+    and dx, 0x0FFF
+    neg dx
+    add dx, 0x1000
+    mov cl, 5
+    shr dx, cl
+    cmp ax, dx
+    jbe .b
+    mov ax, dx
+.b: pop dx
+    push ax
+    mov ah, 3
+    xor bx, bx
+    call secio
+    pop ax
+    pop cx
+    jc .e
+    add dx, ax
+    sub cx, ax
+    push cx
+    mov cl, 5
+    shl ax, cl
+    pop cx
+    mov si, es
+    add si, ax
+    mov es, si
+    jmp short wrrun
+.e: ret
+
+; autoend - a test ended in `snap`: its pages are built, the machine is ours
+autoend:
+    mov ax, page1
+    mov [pg], ax
+    AT 24, 0
+    SAY 'SAVING TO THE DISK - leave it alone, the PC restarts by itself  '
+    call flush
+.again:
+    call ismine
+    jc .other
+    call stread
+    jnc .rd
+.other:
+    AT 24, 0
+    SAY 'PUT THE TEST DISK BACK IN THE DRIVE, write protection off, press a key'
+    call flush
+    mov cx, 60 * 18
+    call wkey
+    jmp short .again
+.rd:
+    mov bx, [aline]
+    mov al, 'X'
+    cmp byte [why], WHY_TIME
+    jne .x
+    mov al, 'P'
+.x: mov [bx], al
+    mov ax, [htn+2]
+    mov dx, [htn]
+    cmp byte [bare_on], 0
+    jne .v
+    xor ax, ax                  ; os8088: ticks since the desktop came up, or
+    mov dx, [mt]                ; FFFF0000 + ticks, in the boot
+    sub dx, [deskt]
+    cmp byte [desk], 0
+    jne .v
+    dec ax
+.v: call stval
+    add di, 5                   ; ' why='
+    mov al, [why]
+    call hex2
+    xor cx, cx                  ; the next report nobody has
+    mov si, stbuf + AL_HDR + 2
+    mov dx, NTEST
+.c: cmp byte [si+AL_LN-5], '-'
+    je .cn
+    inc cx
+.cn:
+    add si, AL_LN
+    dec dx
+    jnz .c
+    push cx
+    cmp cx, NREP
+    jae .st
+    add di, 5                   ; ' rep='
+    mov al, cl
+    add al, '1'
+    stosb
+.st:
+    call stwrite
+    pop cx
+    jc .other
+    cmp cx, NREP
+    jae .dump
+    ; --- the four pages ---------------------------------------------------
+    mov ax, 16                  ; (8,000 bytes of text in sixteen sectors)
+    mul cx
+    inc ax
+    add ax, [h_alog]
+    mov [lba], ax
+    call crlf
+    mov si, page0
+    mov cx, (PGSZ * NPAGE + 511) / 512
+.sec:
+    push cx
+    push cs
+    pop es
+    mov di, bounce
+    mov cx, 256
+    rep movsw
+    push si
+    mov bx, bounce
+    mov dx, [lba]
+    mov ax, 0x0301
+    call secio
+    pop si
+    inc word [lba]
+    pop cx
+    loop .sec
+.dump:
+    cmp byte [bare_on], 0
+    jne .re
+    cmp byte [why], WHY_TIME
+    je .re
+    mov bl, [stbuf+AL_DMP]
+    sub bl, '0'
+    cmp bl, 2
+    jae .re
+    inc byte [stbuf+AL_DMP]
+    xor bh, bh
+    shl bx, 1
+    mov dx, [bx+h_dump]
+    push ds                     ; whole tracks: the ROM's table, but with the
+    push cs                     ; disk's own last sector in it (an XT's says 8)
+    pop es
+    xor ax, ax
+    mov ds, ax
+    lds si, [0x0078]
+    mov di, dptb
+    mov cx, 11
+    rep movsb
+    pop ds
+    mov si, [h_boot]
+    mov al, [si+24]
+    mov [dptb+4], al
+    xor ax, ax
+    mov es, ax
+    mov word [es:0x0078], dptb
+    mov [es:0x007A], cs
+    mov cx, DLOW
+    call wrrun
+    jc .re
+    mov ax, cs                  ; ...and everything the recorder holds
+    add ax, BSS / 16
+    mov es, ax
+    mov cx, (MON_TOP - BSS) / 512
+    call wrrun
+    call stwrite                ; (only now: a dump that is there)
+.re:
+    ; --- and round again, by int 19h: the vectors, the BIOS's data, the timer
+    ; and the line masks as the ROM had them when it loaded us. Not FFFF:0000 -
+    ; the XT's ROM can fail its own timer test (101, and it halts) when it is
+    ; entered warm with the 8253 and the 8259 running
+    call textmode
+    cli
+    xor ax, ax
+    mov es, ax
+    mov si, ivt
+    xor di, di
+    mov cx, 512
+    rep movsw
+    mov ax, 0x0040
+    mov es, ax
+    mov si, bda
+    xor di, di
+    mov cx, 128
+    rep movsw
+    mov al, 0x36
+    out 0x43, al
+    xor al, al
+    out 0x40, al
+    out 0x40, al
+    mov al, [imr0]
+    out 0x21, al
+    mov ax, 0x0003              ; (the mode the data area says it is in)
+    cmp byte [bda+0x49], 7
+    jne .vm
+    mov al, 7
+.vm:
+    sti
+    int 0x10
+    mov dl, [drive]
+    int 0x19
+    jmp $
+
+crlf:                           ; a line end in the pages' last two columns
+    mov cx, 25 * NPAGE
+    mov di, page0 + 78
+.l: mov word [di], 0x0A0D
+    add di, 80
+    loop .l
+    ret
+
+; =============================================================================
+; bare - one of atab's tests without os8088. AX = BF_*, DX = ticks to run for.
+; Comes back only if nothing was wrong; [htn] is how many wakes that was
 ;
-; AL = 'N': the same loop with a `nop` for the `hlt`, the control. Keys are
-; taken off the ROM's buffer and counted, so held keys are part of the test.
-; Ends only by a fault (the report, WHY = a CPU fault or this test's own) or a
-; restart. IF = 0 outside the two instructions, so every interrupt lands on
-; the one being tested.
+; The stack above SP is filled before each `hlt` and every register loaded, and
+; both are checked after it. IF = 0 but for the one instruction, so every
+; interrupt lands on the thing being tested. With BF_OWN the handler also looks
+; at the frame the CPU pushed, and with BF_CHN at SP and BX across the ROM.
 ; =============================================================================
 HT_BP equ 0x5A01
-halttest:
-    mov [htk], al
-    call ht_page
+bare:
+    mov [bfl], al
+    mov [htlim], dx
+    mov cl, 6
+    shr dx, cl
+    inc dx
+    mov [htstep], dx
+    mov byte [bare_on], 1
+    xor ax, ax
+    mov [htn], ax
+    mov [htn+2], ax
+    mov [htl], ax
+    mov [htnest], ax
+    mov [htbusy], al
+    mov [htin], al
+    mov ax, labs                ; (a report walks the rings)
+    mov [labp], ax
+    mov word [dskp], dsk
+    mov word [smpp], smp
+    mov word [trp], trc
+    mov ax, cs
+    mov [htss], ax
+    mov word [htt], MON_TOP - 1024 - 64
+    test byte [bfl], BF_LOW
+    jz .nl
+    mov word [htss], LOWSEG
+    mov word [htt], LOWSP
+.nl:
     cli
-    push es                     ; the faults alone: the ROM keeps the rest
+    push es
     xor ax, ax
     mov es, ax
     push ds
@@ -1003,34 +1581,62 @@ halttest:
     push es
     pop ds
     mov es, ax
+    mov [es:0x046C], ax         ; the ROM's own count is the test's clock
+    mov [es:0x046E], ax
     HOOK 0x00, f00, old00
     HOOK 0x03, hs03, old03
     HOOK 0x06, f06, old06
     HOOK 0x07, f07, old07
     HOOK 0x0D, f0D, old0D
+    test byte [bfl], BF_OWN
+    jz .rom8
+    HOOK 0x08, bt08, old08
+.rom8:
     pop es
-    mov ax, labs                ; (the report walks the rings)
-    mov [labp], ax
-    mov word [dskp], dsk
-    mov word [smpp], smp
-    mov word [trp], trc
-    call ticksnow
-    mov [t0], ax
-    mov [htl], ax
+    in al, 0x21
+    mov [htimr], al
+    test byte [bfl], BF_TMR
+    jz .im
+    mov al, 0xFE
+    out 0x21, al
+.im:
+    mov al, 0x36
+    test byte [bfl], BF_M2
+    jz .m3
+    mov al, 0x34
+.m3:
+    out 0x43, al
+    xor bl, bl                  ; the divisor's high byte: 0 = 65,536
+    test byte [bfl], BF_F16
+    jz .d1
+    mov bl, 0x10
+.d1:
+    test byte [bfl], BF_F64
+    jz .d2
+    mov bl, 0x04
+.d2:
+    xor al, al
+    out 0x40, al
+    mov al, bl
+    out 0x40, al
 .round:
     mov cx, 16                  ; wakes between two looks at the clock
 .wake:
     push cx
-    mov di, MON_TOP - 1024 - 64 ; the words that must not change: ABOVE SP
+    mov es, [htss]              ; the words that must not change: ABOVE SP
+    mov di, [htt]
     mov cx, 32
     mov ax, 0xA55A
 .fill:
-    mov [di], ax
-    add di, 2
+    stosw
     inc ax
     loop .fill
+    push cs
+    pop es
     mov [htsp], sp
-    mov sp, MON_TOP - 1024 - 64
+    mov ss, [htss]
+    mov sp, [htt]
+    mov byte [htin], 1
     mov ax, 0x1111
     mov bx, 0x2222
     mov cx, 0x3333
@@ -1038,8 +1644,8 @@ halttest:
     mov si, 0x5555
     mov di, 0x6666
     mov bp, HT_BP
-    cmp byte [htk], 'N'
-    je .nop
+    test byte [bfl], BF_NOP
+    jnz .nop
     stc
     sti
     hlt
@@ -1053,8 +1659,8 @@ halttest:
 .nopd:
     cli
 .back:
-    jnc .bad                    ; (FLAGS: cmp left it clear, stc set it)
-    cmp sp, MON_TOP - 1024 - 64
+    jnc .bad
+    cmp sp, [cs:htt]
     jne .bad
     cmp ax, 0x1111
     jne .bad
@@ -1070,27 +1676,31 @@ halttest:
     jne .bad
     cmp bp, HT_BP
     jne .bad
-    push ax
-    push bx
     mov ax, ds
     mov bx, cs
     cmp ax, bx
-    jne .bad2
+    jne .bad
     mov ax, es
     cmp ax, bx
-    jne .bad2
-    pop bx
-    pop ax
+    jne .bad
+    mov ax, ss
+    cmp ax, [htss]
+    jne .bad
+    mov ax, cs
+    mov ss, ax
     mov sp, [htsp]
-    mov di, MON_TOP - 1024 - 64
+    mov byte [htin], 0
+    mov es, [htss]
+    mov di, [htt]
     mov cx, 32
     mov ax, 0xA55A
 .chk:
-    cmp [di], ax
+    scasw
     jne .badm
-    add di, 2
     inc ax
     loop .chk
+    push cs
+    pop es
     add word [htn], 1
     adc word [htn+2], 0
     pop cx
@@ -1104,88 +1714,173 @@ halttest:
     jz .nokey
     xor ah, ah
     int 0x16
-    inc word [htkeys]
 .nokey:
     call ticksnow
-    sub ax, [htl]
-    cmp ax, 18
+    cmp ax, [htlim]
+    jae .end
+    mov dx, ax
+    sub dx, [htl]
+    cmp dx, [htstep]
     jb .same
-.sec:
-    add word [htl], 18
-    inc word [htsec]
-    sub ax, 18
-    cmp ax, 18
-    jae .sec
-    cmp word [htsec], 240
-    jb .m3
-    cmp byte [htm2], 0
-    jne .m3
-    mov byte [htm2], 1
-    cli
-    mov al, 0x34                ; channel 0 to mode 2, as sched_init has it
-    out 0x43, al
-    xor al, al
-    out 0x40, al
-    out 0x40, al
-    sti
-.m3:
-    call ht_line
+    mov [htl], ax
+    AT 20, 0
+    SAY 'without os8088: ticks '
+    mov ax, [htl]
+    call dec5
+    SAY ' of '
+    mov ax, [htlim]
+    call dec5
+    SAY ', wakes '
+    mov ax, [htn+2]
+    call hex4
+    mov ax, [htn]
+    call hex4
+    SAY '  ALL GOOD SO FAR   '
+    call flush
 .same:
     cli
     jmp .round
-.badm:                          ; AX = what should be there, DI = where
+.badm:                          ; AX = what should be there, DI = past it
+    push cs
+    pop es
     mov byte [why], WHY_HLTM
     jmp short .take
-.bad2:
-    pop bx
-    pop ax
 .bad:
     mov byte [cs:why], WHY_HLT
 .take:                          ; the registers as they came back, in the
     pushf                       ; report's own frame
     push cs
     call near snap
-WHY_HLT  equ 6
-WHY_HLTM equ 7
+.end:
+    cli                         ; as the ROM had it, for the disk and the next
+    push es
+    xor ax, ax
+    mov es, ax
+    mov si, ivt
+    xor di, di
+    mov cx, 512
+    rep movsw
+    mov [es:0x046C], ax
+    pop es
+    mov al, [htimr]
+    out 0x21, al
+    mov al, 0x36
+    out 0x43, al
+    xor al, al
+    out 0x40, al
+    out 0x40, al
+    sti
+    mov byte [bare_on], 0
+    ret
+
+; the bare tests' int 08h, in sch_isr's shape: nine pushes, and the ROM called
+; on a second stack with the first one's SP in BX
+bt08:
+    push ax
+    push cx
+    push dx
+    push bx
+    push si
+    push di
+    push bp
+    push es
+    push ds
+    push cs
+    pop ds
+    mov bp, sp
+    cmp byte [htbusy], 0        ; a tick inside the ROM's: counted, no chain
+    jne .nest
+    cmp byte [htin], 0
+    je .okf
+    mov ax, [ss:bp+18]
+    mov bx, cs
+    cmp [ss:bp+20], bx
+    jne .badf
+    cmp ax, bare.hltd
+    je .okf
+    cmp ax, bare.nopd
+    je .okf
+.badf:
+    mov byte [why], WHY_ISRF    ; the frame the CPU pushed is not the `hlt`'s
+.bad:
+    pushf
+    push cs
+    call near snap
+.okf:
+    test byte [bfl], BF_CHN
+    jz .nochain
+    mov bx, sp
+    mov [htbx], bx
+    inc byte [htbusy]
+    mov sp, LOWCH
+    pushf
+    call far [old08]
+    mov byte [cs:why], WHY_CHSP
+    cmp sp, LOWCH
+    jne .bad
+    mov byte [cs:why], WHY_CHBX
+    cmp bx, [cs:htbx]
+    jne .bad
+    mov sp, bx
+    mov byte [why], 0
+    mov byte [htbusy], 0
+    jmp short .out
+.nest:
+    inc word [htnest]
+.nochain:
+    xor ax, ax
+    mov es, ax
+    inc word [es:0x046C]
+    mov al, 0x20
+    out 0x20, al
+.out:
+    pop ds
+    pop es
+    pop bp
+    pop di
+    pop si
+    pop bx
+    pop dx
+    pop cx
+    pop ax
+    iret
 
 hs03:                           ; a stray INT 3
     mov byte [cs:why], 0x83
     jmp near snap
+WHY_HLT  equ 6
+WHY_HLTM equ 7
+WHY_TIME equ 8
+WHY_RET  equ 9
+WHY_ISRF equ 10
+WHY_CHSP equ 11
+WHY_CHBX equ 12
 
-ht_page:
-    mov ax, page0 + 16 * 80     ; over the menu: the hardware page stays up
-    mov di, ax
-    mov cx, 9 * 40
-    mov ax, '  '
-    rep stosw
-    AT 16, 0
-    SAY 'HLT TEST: the CPU card and the ROM, no os8088 loaded.  Mode '
-    mov al, [htk]
-    stosb
-    AT 17, 0
-    SAY 'Leave it 10 minutes. Press and hold keys (arrows) now and then.'
-    AT 18, 0
-    SAY 'If the count stops or a BOOT REPORT appears: PHOTOGRAPH IT.'
-ht_line:
-    AT 20, 0
-    SAY 'seconds '
-    mov ax, [htsec]
-    call dec5
-    SAY '   wakes '
-    mov ax, [htn+2]
-    call hex4
-    mov ax, [htn]
-    call hex4
-    SAY '   keys '
-    mov ax, [htkeys]
-    call dec5
-    SAY '   timer mode '
-    mov al, '3'
-    sub al, [htm2]
-.m: stosb
-    AT 22, 0
-    SAY 'ALL GOOD SO FAR'
-    call flush
+; evx - one interrupt edge, whole, into the big ring (the dump carries it):
+; AL = its mark, ES:BX -> the frame. 12 bytes: mark, depth of IRQ0's chain;
+; CS, IP, FLAGS; SS, SP
+evx:
+    push di
+    push ax
+    mov di, [evxp]
+    mov ah, [irqd+7]
+    mov [di], ax
+    mov ax, [es:bx+2]
+    mov [di+2], ax
+    mov ax, [es:bx]
+    mov [di+4], ax
+    mov ax, [es:bx+4]
+    mov [di+6], ax
+    mov ax, es
+    mov [di+8], ax
+    mov [di+10], bx
+    add di, 12
+    cmp di, evxr + NEVX * 12
+    jb .n
+    mov di, evxr
+.n: mov [evxp], di
+    pop ax
+    pop di
     ret
 
 ; =============================================================================
@@ -1236,6 +1931,7 @@ install:
     mov word [dskp], dsk
     mov word [smpp], smp
     mov word [trp], trc
+    mov word [evxp], evxr
     mov byte [armed], 1
     sti
     ret
@@ -1681,6 +2377,8 @@ i03:
     cmp byte [desk], 0
     jne .nd
     mov byte [desk], 1
+    mov ax, [mt]
+    mov [deskt], ax
     call coldfix
     les bx, [x_sp]
 .nd:
@@ -1697,16 +2395,43 @@ i03:
 .halt:
     inc word [hlts]
     mov al, 'H'
+    call evx
     call hmark
+    test byte [mask+1], MF_TMR >> 8
+    jz .ha
+    in al, 0x21                 ; only the tick may end this one; the line
+    mov [hlimr], al             ; masks go back at IRQ0's front, before the
+    or al, 0xFE                 ; kernel can switch tasks
+    out 0x21, al
+    mov byte [hlon], 1
+.ha:
+    test byte [mask+1], MF_CF >> 8
+    jz .hb
+    call cflush
+.hb:
     LEAVE_
     sti
     hlt
     cli
     ENTER_
+    call hlback
+    test byte [mask+1], MF_CF >> 8
+    jz .hc
+    call cflush
+.hc:
+    les bx, [x_sp]
     mov al, 'r'
+    call evx
     call hmark
     LEAVE_
     iret
+hlback:                         ; the masks the test `k` took, back
+    cmp byte [hlon], 0
+    je .r
+    mov byte [hlon], 0
+    mov al, [hlimr]
+    out 0x21, al
+.r: ret
 
 coldfix:                        ; the table's `.cold` rows name the segment it
     mov ax, KSEG                ; was built at; a CGA machine slid it down
@@ -1760,6 +2485,7 @@ roll:                           ; a few labels re-planted a tick: which kernel
 ; =============================================================================
 NGEN  equ 4
 NBK   equ 6
+BKSZ  equ 10                    ; IP, CS, FLAGS, and the frame's own offset, SS
 istubs:
 %rep 7 * NGEN
     call irqc                   ; three bytes: the return address says which
@@ -1825,6 +2551,10 @@ irqc:
     mov cl, 2
     shr ax, cl                  ; AX = the line less one
     add bx, 2                   ; ES:BX -> the CPU's frame
+    push ax
+    add al, '1'
+    call evx
+    pop ax
     call frameout
     mov bx, ax
     inc bx
@@ -1848,11 +2578,14 @@ frameout:                       ; AX = the slot, ES:BX -> IP, CS, FLAGS: kept,
     mul ah                      ; AL = slot
     xor dh, dh
     add ax, dx
-    mov dx, 6
+    mov dx, BKSZ
     mul dx
     mov di, ax
     add di, bk
     pop ax
+    mov [di+6], bx
+    mov dx, es
+    mov [di+8], dx
     mov dx, [es:bx]
     mov [di], dx
     mov dx, [es:bx+2]
@@ -1879,28 +2612,78 @@ backc:                          ; IF = 0: our own flags came back with the iret
     xor dx, dx
     mov cx, 3
     div cx                      ; AX = the slot
+    ; WHOSE RETURN IS IT? The one whose frame stood exactly here: the handler's
+    ; iret took six bytes and our own call put two back. The newest first, and
+    ; a task switch may have put them out of order. NONE = A HANDLER CAME BACK
+    ; WITH SP WHERE IT WAS NOT, which is the fault itself, caught at the iret
+    ; and not at whatever the next return runs into
     mov si, ax
-    dec byte [irqd+si]
-    mov dl, [irqd+si]
-    push dx
     push ax
+    mov dl, [irqd+si]
+    xor dh, dh                  ; DX = how deep
     mov ah, NBK
     mul ah
-    xor dh, dh
     add ax, dx
-    mov dx, 6
+    push dx
+    mov dx, BKSZ
     mul dx
-    mov di, ax
-    add di, bk
-    mov ax, [di]
-    mov [es:bx-4], ax           ; over our return address and below it, so the
-    mov ax, [di+2]              ; iret leaves the stack as the CPU found it
-    mov [es:bx-2], ax
-    mov ax, [di+4]
-    mov [es:bx], ax
-    sub word [x_sp], 4
-    pop bx                      ; the slot: 0-6 are IRQ1-7, 7 is IRQ0's ROM
     pop dx
+    mov di, ax
+    add di, bk                  ; DI = past the newest
+    mov cx, dx
+    jcxz .lost
+    mov ax, bx
+    sub ax, 4
+    mov bp, es
+.find:
+    sub di, BKSZ
+    cmp [di+6], ax
+    jne .fn
+    cmp [di+8], bp
+    je .found
+.fn:
+    loop .find
+.lost:
+    pop ax
+    mov [rtslot], ax
+    mov byte [why], WHY_RET
+    mov al, '!'
+    call evx
+    LEAVE_
+    pushf
+    push cs
+    call near snap
+.found:                         ; CX = its place, counted from 1
+    dec byte [irqd+si]
+    push word [di]
+    push word [di+2]
+    push word [di+4]
+    sub dx, cx                  ; the newer ones down over it
+    jz .last
+    push es
+    push cs
+    pop es
+    lea si, [di+BKSZ]
+    mov cx, dx
+.mv:
+    push cx
+    mov cx, BKSZ / 2
+    rep movsw
+    pop cx
+    loop .mv
+    pop es
+.last:
+    pop word [es:bx]            ; over our return address and below it, so the
+    pop word [es:bx-2]          ; iret leaves the stack as the CPU found it
+    pop word [es:bx-4]
+    sub word [x_sp], 4
+    sub bx, 4
+    pop ax                      ; the slot: 0-6 are IRQ1-7, 7 is IRQ0's ROM
+    push ax
+    add al, 'A'
+    call evx
+    pop bx
+    mov dl, [irqd+bx]
     or dl, dl
     jnz .q
     inc bx
@@ -2010,6 +2793,10 @@ i08:
     cmp byte [front], 0
     je .plain
     les bx, [x_sp]
+    mov al, 'R'
+    call evx
+    test byte [mask+1], MF_NOROM >> 8
+    jnz .norom
     mov ax, 7
     call frameout
     mov bx, 1
@@ -2018,8 +2805,21 @@ i08:
 .plain:
     LEAVE_
     jmp far [cs:old08]
+.norom:                         ; the test `l`: the count and the EOI are ours,
+    xor ax, ax                  ; and nothing opens the interrupts
+    mov es, ax
+    add word [es:0x046C], 1
+    adc word [es:0x046E], 0
+    mov al, 0x20
+    out 0x20, al
+    LEAVE_
+    iret
 i08f:
     ENTER_
+    call hlback
+    les bx, [x_sp]
+    mov al, '0'
+    call evx
     mov bx, 1
     mov al, '0'                 ; in the kernel's
     call mark1
@@ -2095,6 +2895,14 @@ tick:
     jae .take
     jmp short .live
 .dk:
+    cmp byte [auto], 0
+    je .dk1
+    mov cx, [mt]
+    sub cx, [deskt]
+    mov al, WHY_TIME
+    cmp cx, [alim]
+    jae .take
+.dk1:
     mov al, WHY_DESK
     mov cx, [quiet]
     cmp cx, [h_desks]
@@ -2552,6 +3360,9 @@ snap:
     out 0x40, al
     sti
     call textmode
+    cmp byte [auto], 0
+    je .rotate
+    jmp near autoend
 
 .rotate:
     mov byte [cur], 0
@@ -2606,35 +3417,8 @@ pause:                          ; ~20 s, or a key. By the 8253 and not [046C],
 ; carry the number ours was stamped with; otherwise nothing is written, the
 ; screen says so, and the next time round asks again
 save:
-    xor ah, ah
-    mov dl, [drive]
-    int 0x13
-    mov si, 3
-.id:
-    mov ax, 0x0201
-    mov bx, bounce
-    mov cx, 1
-    mov dh, 0
-    mov dl, [drive]
-    push si
-    int 0x13
-    pop si
-    sti
-    cld
-    jnc .got
-    xor ah, ah
-    int 0x13
-    dec si
-    jnz .id
-    jmp short .other
-.got:
-    mov ax, [bounce+376]
-    cmp ax, [h_stamp]
-    jne .other
-    mov ax, [bounce+378]
-    cmp ax, [h_stamp+2]
-    je .ours
-.other:
+    call ismine
+    jnc .ours
     mov byte [saved], 0
     mov di, page1 + 24 * 80
     SAY 'To save this report, put the RECORDER DISK back in the drive.       '
@@ -2645,13 +3429,7 @@ save:
     mov ax, page1
     mov [pg], ax
     call flush
-    mov si, page0               ; the pages lie one after another
-    mov cx, 25 * NPAGE
-    lea di, [si+78]
-.crlf:
-    mov word [di], 0x0A0D
-    add di, 80
-    loop .crlf
+    call crlf                   ; (the pages lie one after another)
     xor ah, ah
     mov dl, [drive]
     int 0x13
@@ -2721,6 +3499,27 @@ save:
     SAY ') - the photographs are enough.'
     ret
 
+ismine:                         ; CF = 1: not the disk we came from
+    xor ah, ah
+    mov dl, [drive]
+    int 0x13
+    push cs
+    pop es
+    mov bx, bounce
+    xor dx, dx
+    mov ax, 0x0201
+    call secio
+    jc .r
+    mov ax, [bounce+376]
+    cmp ax, [h_stamp]
+    jne .no
+    mov ax, [bounce+378]
+    cmp ax, [h_stamp+2]
+    je .r
+.no:
+    stc
+.r: ret
+
 ; =============================================================================
 ; The report's pages
 ; =============================================================================
@@ -2778,16 +3577,35 @@ pagea:
     SAY 'the desktop came up and then stopped'
     jmp .wd
 .n3:
-    cmp al, WHY_HLT
-    jne .n5
-    SAY 'HLT TEST: a register or SP was not what it was before the HLT'
+    sub al, WHY_HLT
+    cmp al, WHY_CHBX - WHY_HLT
+    ja .n6
+    xor ah, ah
+    mov bx, ax
+    shl bx, 1
+    mov si, [bx+.whyt]
+.wt:
+    lodsb
+    or al, al
+    jz .wte
+    stosb
+    jmp short .wt
+.wte:
+    cmp byte [why], WHY_RET
+    jne .wd0
+    VAL ' slot ', rtslot
+.wd0:
     jmp .wd
-.n5:
-    cmp al, WHY_HLTM
-    jne .n6
-    SAY 'HLT TEST: memory above the stack pointer changed (DI, want AX)'
-    jmp .wd
+.whyt: dw .w6, .w7, .w8, .w9, .w10, .w11, .w12
+.w6:  db 'BARE: a register or SP was not what it was before the HLT', 0
+.w7:  db 'BARE: memory above the stack pointer changed (ES:DI-2, want AX)', 0
+.w8:  db 'the time was up: it ran', 0
+.w9:  db 'AN INTERRUPT HANDLER CAME BACK WITH A WRONG SP', 0
+.w10: db 'BARE: the frame the CPU pushed at the HLT is wrong (SS:BP+18)', 0
+.w11: db 'BARE: the ROM int 08h came back with a wrong SP', 0
+.w12: db 'BARE: the ROM int 08h came back with another BX', 0
 .n6:
+    mov al, [why]
     cmp al, WHY_KEYS
     jne .n4
     SAY 'asked for with Shift+Shift+Ctrl'
@@ -3198,6 +4016,9 @@ img_end:
 ; =============================================================================
 absolute BSS
 bounce:  resb 512               ; 512-aligned: BSS is
+stbuf:   resb 512               ; AUTOLOG.TXT's first sector
+evxp:    resw 1                 ; the next slot of evxr - AND THESE TWO STAY
+evxr:    resb NEVX * 12         ; HERE: os88bootrec.py finds them in a dump
 page0:   resb PGSZ              ; the hardware page; in the file's order
 page1:   resb PGSZ
 page2:   resb PGSZ
@@ -3205,6 +4026,7 @@ page3:   resb PGSZ
 shad:    resb PGSZ              ; what the text screen shows
 ivt:     resb 1024
 ivt2:    resb 512
+bda:     resb 256
 old00: resd 1
 old01: resd 1
 old03: resd 1
@@ -3233,7 +4055,7 @@ labs:    resb NLAB * 4
 dsk:     resb NDSK * DK_SZ
 smp:     resb NSMP * 4
 inxt:    resb 7 * NGEN * 4
-bk:      resb 8 * NBK * 6
+bk:      resb 8 * NBK * BKSZ
 irqg:    resb 7
 irqd:    resb 8
          resb 1
@@ -3272,9 +4094,18 @@ jv:      resd 1
 evp:     resw 1
 htsp:    resw 1
 htn:     resd 1
-htkeys:  resw 1
-htsec:   resw 1
 htl:     resw 1
+htlim:   resw 1
+htstep:  resw 1
+htss:    resw 1
+htt:     resw 1
+htbx:    resw 1
+htnest:  resw 1
+atest:   resw 1
+aline:   resw 1
+alim:    resw 1
+deskt:   resw 1
+rtslot:  resw 1
 evr:     resb NEVT
 x_sp:    resw 1                 ; (les bx, [x_sp]: SP then SS)
 x_ss:    resw 1
@@ -3305,8 +4136,18 @@ p_isr:   resb 1
 p_61:    resb 1
 p_msr:   resb 1
 drive:   resb 1
-htk:     resb 1
-htm2:    resb 1
+bfl:     resb 1
+bare_on: resb 1
+htbusy:  resb 1
+htin:    resb 1
+htimr:   resb 1
+hlimr:   resb 1
+hlon:    resb 1
+auto:    resb 1
+adone:   resb 1
+imr0:    resb 1
+asess:   resb 1
+dptb:    resb 12
 spt:     resb 1
 var:     resb 1
 vk:      resb 1

@@ -6971,6 +6971,22 @@ $(DEBUGBOOT): $(BUILD)/debug-boot%img: $(BUILD)/os8088%img tools/os88bootrec.py 
 		--readme tools/bootrec/BOOTREC.TXT \
 		--title "$(notdir $<) $(shell git rev-parse --short HEAD 2>/dev/null)"
 
+# DEBUGAUTO - the same recorder's AUTOMATIC SESSION (SPEC.md 127.6.1): a disk
+# with no programs that runs every test by itself and keeps the results, for a
+# user there is one round with. What comes back is read with the .json:
+# tools/os88bootrec.py auto.
+DEBUGAUTO := $(BUILD)/debug-auto-720.img $(BUILD)/debug-auto.img
+.PHONY: debugauto
+#> [Test] debugauto :: the recorder's automatic session: 14 tests and crash dumps onto the disk, nobody at the machine (SPEC.md 127.6.1)
+debugauto: $(DEBUGAUTO)
+	@echo "debugauto: build/debug-auto{-720,}.img and a .json each - send the"
+	@echo "           image, KEEP the .json (tools/os88bootrec.py auto)"
+$(DEBUGAUTO): $(BUILD)/debug-auto%img: $(BUILD)/os8088%img tools/os88bootrec.py \
+              tools/bootrec/bootrec.asm tools/bootrec/brboot.asm tools/bootrec/BOOTAUTO.TXT
+	python3 tools/os88bootrec.py wrap $< -o $@ --build $(BUILD) --auto \
+		--readme tools/bootrec/BOOTAUTO.TXT \
+		--title "$(notdir $<) $(shell git rev-parse --short HEAD 2>/dev/null)"
+
 # PICOMEMTEST - the PicoMEM field disks (SPEC.md 34.10.1, 72.2, 9.12.7):
 # covoxtest's shape, with 'DW' = bit 0 (SOUND.DRV) | bit 4 (ETHER.DRV) |
 # bit 6 (USBMOUSE.DRV, whose second backend is the card's USB mouse) so all
